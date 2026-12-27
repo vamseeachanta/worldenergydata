@@ -9,6 +9,8 @@ top-1 match-rate aggregation — without rendering any HTML.
 
 from __future__ import annotations
 
+import pytest
+
 from worldenergydata.field_development import ConceptType, FieldConcept
 from worldenergydata.field_development.portfolio_matched import (
     CrosswalkMatch,
@@ -37,8 +39,6 @@ def _match(name="Synthetic Alpha", concept=ConceptType.TLP):
 # Crosswalk loading
 # --------------------------------------------------------------------------- #
 def test_default_matched_crosswalk_is_withheld(missing_private_data):
-    import pytest
-
     with pytest.raises(PrivateDataMissing):
         load_matched_crosswalk()
 
@@ -157,10 +157,78 @@ def test_portfolio_row_is_match_property():
 # End-to-end build over the real curated data
 # --------------------------------------------------------------------------- #
 def test_default_portfolio_matches_curated_crosswalk():
-    import pytest
-
     try:
         rows = build_portfolio()
     except PrivateDataMissing as exc:
         pytest.skip(str(exc))
     assert [row.match for row in rows] == load_matched_crosswalk()
+
+
+@pytest.fixture
+def catalog(tmp_path, monkeypatch):
+    monkeypatch.setenv("WORLDENERGYDATA_OFFSHORE_ASSETS_DIR", str(tmp_path))
+    curated = tmp_path / "curated"
+    curated.mkdir()
+
+    def write(fields, matches, satellites=""):
+        (curated / "fields.csv").write_text(
+            "FIELD_NAME,COUNTRY,BLOCK,WATER_DEPTH_M\n" + fields
+        )
+        (curated / "subseaiq_bsee_block_crosswalk.csv").write_text(
+            "og_field_name,bsee_block_code,host_concept,matched\n" + matches
+        )
+        (curated / "subseaiq_hosts.csv").write_text(
+            f"host_name,host_concept,tieback_fields\nBravo,tlp,{satellites}\n"
+        )
+
+    return write
+
+
+def test_portfolio_joins_name_and_normalized_block(catalog, tmp_path, monkeypatch):
+    from scripts.field_development import build_fdp_portfolio_matched as report
+
+    fields = ["Alpha,US,Green Canyon 0254,100\n", "Alpha,US,MC123,1000\n"]
+    for order in (fields, reversed(fields)):
+        catalog("".join(order), "Alpha,GC254,fixed_jacket,1\nAlpha,MC123,tlp,1\n")
+        rows = build_portfolio()
+        assert [row.concept.water_depth_m for row in rows] == [100, 1000]
+        assert summarize(rows)["top1_match_rate"] == 1
+    monkeypatch.setattr(report, "OUT_DIR", tmp_path)
+    monkeypatch.setattr(report, "build_fdp_html", lambda c, **kw: str(c.water_depth_m))
+    report.main()
+    index = (tmp_path / "index.html").read_text()
+    for page, depth in [("alpha-gc254.html", "100.0"), ("alpha-mc123.html", "1000.0")]:
+        assert page in index and (tmp_path / page).read_text() == depth
+
+
+def test_portfolio_rejects_ambiguous_block(catalog):
+    catalog("Alpha,US,GC254,100\nAlpha,US,GC0254,1000\n", "Alpha,GC254,tlp,1\n")
+    with pytest.raises(ValueError, match="ambiguous"):
+        build_portfolio()
+
+
+def test_satellite_registry_only_corrects_actual(catalog):
+    for satellites, actual in [
+        ("", "subsea_tieback"),
+        ("Alpha (5)", "subsea_tieback"),
+        ("Alpha (5)", "tlp"),
+    ]:
+        catalog("Alpha,US,MC123,1000\n", f"Alpha,MC123,{actual},1\n", satellites)
+        [row] = build_portfolio()
+        assert row.actual == ConceptType.SUBSEA_TIEBACK
+        assert row.recommended == ConceptType.TLP
+        assert row.concept.distance_to_host_km is None
+        assert row.concept.host_spare_capacity is None
+        assert summarize([row])["top1_match_rate"] == 0
+
+
+def test_authored_concept_is_isolated(monkeypatch):
+    from worldenergydata.field_development.portfolio_concepts import concept_for
+
+    field = concept_for("julia")
+    monkeypatch.setattr(field, "host_spare_capacity", False)
+    monkeypatch.setattr(field, "water_depth_m", float("nan"))
+    fresh = concept_for("julia")
+    assert fresh is not None and fresh.water_depth_m == 2160
+    assert fresh.host_spare_capacity is True
+    assert top_recommendation(fresh) == ConceptType.SUBSEA_TIEBACK

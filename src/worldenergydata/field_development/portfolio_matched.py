@@ -1,5 +1,5 @@
 # ABOUTME: Build the BSEE-matched FDP portfolio — engine recommendation vs as-built.
-# ABOUTME: Issue #567 — crosswalk→FieldConcept, host-enriched, probe-blind recommend.
+# ABOUTME: Issue #567 — crosswalk→FieldConcept, blind recommendation.
 """
 worldenergydata.field_development.portfolio_matched
 ===================================================
@@ -7,12 +7,10 @@ worldenergydata.field_development.portfolio_matched
 Assembles the **BSEE-matched** field portfolio: the SubseaIQ fields that
 crosswalk to a real BSEE block (``subseaiq_bsee_block_crosswalk.csv``, the rows
 flagged ``matched``). For each field it builds a :class:`FieldConcept` whose
-``concept_type`` is the **as-built** host concept (the ★ ground truth), applies
-the calibration-v2 host layer to the *inputs*
-(:func:`correct_satellite_labels` then :func:`enrich_concepts`), and runs the
-recommendation engine on a **probe** copy with the answer stripped — mirroring
-:func:`worldenergydata.field_development.calibration.backtest_fields` so the
-engine can never see the concept it is being scored against.
+``concept_type`` is the **as-built** host concept (the ★ ground truth), corrects
+satellite labels for evaluation, and scores only the independent catalog inputs.
+The registry describes the development that was built, so it cannot establish
+host distance or capacity for the blind recommendation.
 
 This is the data layer behind ``scripts/field_development/build_fdp_portfolio_matched.py``;
 it is HTML-free and unit-tested. The summary it emits (per-field actual vs
@@ -23,19 +21,17 @@ restricted to the matched-field universe.
 from __future__ import annotations
 
 import csv
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
 from worldenergydata.field_development.data_availability import require_available_source
 from worldenergydata.field_development.enums import ConceptType
-from worldenergydata.field_development.host_enrichment import (
-    correct_satellite_labels,
-    enrich_concepts,
-)
+from worldenergydata.field_development.host_enrichment import correct_satellite_labels
 from worldenergydata.field_development.models import FieldConcept
 from worldenergydata.field_development.recommendation import recommend
-from worldenergydata.field_development.subseaiq import load_subseaiq_fields
+from worldenergydata.field_development.subseaiq import bsee_block_key, iter_field_blocks
 from worldenergydata.private_data import offshore_assets_dir
 
 
@@ -52,9 +48,9 @@ class CrosswalkMatch:
 
 @dataclass
 class PortfolioRow:
-    """A matched field: its enriched concept, source row, and engine pick."""
+    """A matched field: its catalog inputs, source row, and engine pick."""
 
-    concept: FieldConcept  # host-enriched; ``concept_type`` is the as-built actual
+    concept: FieldConcept  # ``concept_type`` is the as-built actual
     match: CrosswalkMatch
     recommended: Optional[ConceptType]
 
@@ -150,20 +146,35 @@ def build_portfolio(
 ) -> list[PortfolioRow]:
     """Build the matched-field portfolio rows from the curated data.
 
-    Pipeline (mirrors calibration v2): load matched crosswalk → join fields.csv
-    inputs → set as-built ``concept_type`` → :func:`correct_satellite_labels`
-    (fix the ground truth for known tieback satellites) → :func:`enrich_concepts`
-    (fill host-proximity inputs) → recommend on the blind probe.
+    Join only on a normalized name and block. The satellite registry is
+    name-only, so do not apply its corrections to names shared across blocks.
     """
     matches = load_matched_crosswalk(crosswalk_path)
-    catalog = {f.name: f for f in load_subseaiq_fields(csv_path=fields_path)}
-    concepts = [
-        to_concept_from_crosswalk(m, base=catalog.get(m.og_field_name)) for m in matches
-    ]
-    enriched = enrich_concepts(correct_satellite_labels(concepts))
+    catalog = defaultdict(list)
+    for block, field in iter_field_blocks(fields_path):
+        key = bsee_block_key(block)
+        if key is not None:
+            catalog[field.name.casefold(), key].append(field)
+
+    concepts = []
+    for match in matches:
+        key = bsee_block_key(match.bsee_block_code) or bsee_block_key(match.block)
+        candidates = catalog.get((match.og_field_name.casefold(), key), [])
+        if len(candidates) > 1:
+            raise ValueError("ambiguous field name and block in catalog")
+        concepts.append(
+            to_concept_from_crosswalk(match, candidates[0] if candidates else None)
+        )
+
+    names = Counter(c.name.casefold() for c in concepts)
+    corrected = correct_satellite_labels(concepts)
     return [
-        PortfolioRow(concept=c, match=m, recommended=top_recommendation(c))
-        for m, c in zip(matches, enriched)
+        PortfolioRow(
+            concept=actual if names[c.name.casefold()] == 1 else c,
+            match=m,
+            recommended=top_recommendation(c),
+        )
+        for m, c, actual in zip(matches, concepts, corrected)
     ]
 
 

@@ -3,7 +3,7 @@
 """
 Build an FDP portfolio for the BSEE-matched Gulf-of-Mexico fields.
 
-Reads the matched SubseaIQ→BSEE block crosswalk, builds a host-enriched
+Reads the matched SubseaIQ→BSEE block crosswalk, builds a catalog-based
 :class:`FieldConcept` per field (``concept_type`` = the as-built host concept),
 runs the recommendation engine on a *blind probe* (answer stripped), and renders:
 
@@ -24,6 +24,7 @@ from __future__ import annotations
 import html
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 from worldenergydata.field_development import build_fdp_html
@@ -38,6 +39,23 @@ OUT_DIR = Path(__file__).parents[2] / "reports" / "field_development" / "bsee_ma
 
 def _slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def _page_names(rows: list[PortfolioRow]) -> list[str]:
+    """Keep established links for unique names and disambiguate shared names by block."""
+    slugs = [_slug(row.match.og_field_name) for row in rows]
+    counts = Counter(slugs)
+    pages = [
+        (
+            f"{slug}-{_slug(row.match.bsee_block_code or row.match.block)}.html"
+            if counts[slug] > 1
+            else f"{slug}.html"
+        )
+        for row, slug in zip(rows, slugs)
+    ]
+    if len(set(pages)) != len(pages):
+        raise ValueError("ambiguous field page names")
+    return pages
 
 
 def _pretty(value: str | None) -> str:
@@ -75,7 +93,7 @@ def _narrative(row: PortfolioRow) -> str:
             f"The engine's top recommendation ({rec}) matches the concept actually "
             f"built ({actual}). The recommendation is produced on a blind probe — "
             f"the as-built concept is stripped before scoring — so the agreement "
-            f"reflects the depth, basin and host-proximity signal, not the answer."
+            f"reflects the independent catalog inputs."
         )
     return (
         f"The engine's top recommendation ({rec}) differs from the concept actually "
@@ -87,7 +105,7 @@ def _narrative(row: PortfolioRow) -> str:
     )
 
 
-def _row_html(row: PortfolioRow) -> str:
+def _row_html(row: PortfolioRow, page: str) -> str:
     actual = row.actual.value if row.actual else None
     rec = row.recommended.value if row.recommended else None
     if actual is None:
@@ -100,7 +118,7 @@ def _row_html(row: PortfolioRow) -> str:
     depth_sort = depth if depth is not None else -1
     depth_txt = f"{depth:g} m" if depth is not None else "—"
     return (
-        f'<tr><td><a href="{_slug(row.match.og_field_name)}.html">'
+        f'<tr><td><a href="{page}">'
         f"{html.escape(row.match.og_field_name)}</a></td>"
         f"<td>{html.escape(row.match.block or '—')}</td>"
         f"<td>{html.escape(row.match.operator or '—')}</td>"
@@ -138,15 +156,14 @@ rows.forEach(function(r){tb.appendChild(r);});});});
 
 
 def build_index(rows: list[PortfolioRow], summary: dict) -> str:
-    body = "".join(_row_html(r) for r in rows)
+    body = "".join(_row_html(r, page) for r, page in zip(rows, _page_names(rows)))
     rate = summary["top1_match_rate"]
     return f"""<!doctype html><html><head><meta charset="utf-8">
 <title>FDP Portfolio — BSEE-matched Gulf of Mexico</title>
 <style>{_INDEX_CSS}</style></head><body><div class="wrap">
 <h1>Field Development Plan Portfolio — BSEE-matched Gulf of Mexico</h1>
 <p class="sub">{summary['n_total']} SubseaIQ fields that crosswalk to a real BSEE
-block. For each, the worldenergydata field-development engine (epic #567,
-calibration v2: basin prior + host enrichment) recommends a concept from the
+block. For each, the worldenergydata field-development engine (epic #567) recommends a concept from the independent
 field inputs on a <b>blind probe</b> — the as-built concept is stripped before
 scoring — and we compare its top pick to what was actually built.</p>
 <div class="cards">
@@ -174,16 +191,14 @@ def main() -> None:
     rows = build_portfolio()
     summary = summarize(rows)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    for row in rows:
+    for row, filename in zip(rows, _page_names(rows)):
         page = build_fdp_html(
             row.concept,
             actuals=_actuals(row),
             narrative=_narrative(row),
             title=f"Field Development Plan — {row.match.og_field_name}",
         )
-        (OUT_DIR / f"{_slug(row.match.og_field_name)}.html").write_text(
-            page, encoding="utf-8"
-        )
+        (OUT_DIR / filename).write_text(page, encoding="utf-8")
     (OUT_DIR / "index.html").write_text(build_index(rows, summary), encoding="utf-8")
     (OUT_DIR / "_summary.json").write_text(
         json.dumps(summary, indent=2), encoding="utf-8"

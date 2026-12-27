@@ -26,6 +26,7 @@ the same input yields the same ranking.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from math import isfinite
 
 from worldenergydata.field_development.basin import region_fit as _region_fit
 from worldenergydata.field_development.basin import region_to_basin as _region_to_basin
@@ -70,6 +71,14 @@ class CriteriaWeights:
     risk: float = 0.08
     depth_fit: float = 0.24
     region_fit: float = 0.18
+
+    def __post_init__(self) -> None:
+        values = self.as_dict().values()
+        if not all(isfinite(v) and v >= 0 for v in values):
+            raise ValueError("criteria weights must be finite and nonnegative")
+        total = sum(values)
+        if not isfinite(total) or total <= 0:
+            raise ValueError("criteria weights must have a finite positive sum")
 
     def as_dict(self) -> dict[str, float]:
         return {c: getattr(self, c) for c in CRITERIA}
@@ -197,16 +206,25 @@ _DRY_TREE = {
 }
 
 
+def _tieback_distance(c: FieldConcept) -> float | None:
+    if c.tieback_distance_km is not None:
+        return c.tieback_distance_km
+    return c.distance_to_host_km
+
+
 def _tieback_possible(c: FieldConcept, th: Thresholds) -> bool:
     """A tieback needs a reachable host: known distance, within the hard max,
     and spare capacity not explicitly ruled out. Without a host there is nothing
     to tie back to — so this gates *feasibility*, distinct from *attractiveness*.
     """
-    if c.distance_to_host_km is None:
-        return False
-    if c.distance_to_host_km > th.tieback_hard_max_km:
-        return False
-    return c.host_spare_capacity is not False
+    distance = _tieback_distance(c)
+    return (
+        distance is not None
+        and isfinite(distance)
+        and isfinite(th.tieback_hard_max_km)
+        and 0 < distance <= th.tieback_hard_max_km
+        and c.host_spare_capacity is not False
+    )
 
 
 def feasible_concepts(c: FieldConcept, th: Thresholds) -> list[ConceptType]:
@@ -224,9 +242,6 @@ def feasible_concepts(c: FieldConcept, th: Thresholds) -> list[ConceptType]:
             for concept, (lo, hi) in HOST_DEPTH_ENVELOPES_M.items()
             if lo <= c.water_depth_m <= hi
         ]
-        # FLNG shares FPSO's envelope (stranded-gas variant).
-        if ConceptType.FPSO in feasible:
-            feasible.append(ConceptType.FLNG)
     if ConceptType.SUBSEA_TIEBACK in feasible and not _tieback_possible(c, th):
         feasible.remove(ConceptType.SUBSEA_TIEBACK)
     return feasible
@@ -234,10 +249,9 @@ def feasible_concepts(c: FieldConcept, th: Thresholds) -> list[ConceptType]:
 
 def _tieback_attractive(c: FieldConcept, th: Thresholds) -> bool:
     """Host-vs-tieback pivot (briefing §A5): near + spare capacity + marginal."""
-    if c.distance_to_host_km is None:
-        return False
-    near = c.distance_to_host_km <= th.tieback_max_km
-    spare = c.host_spare_capacity is not False  # None treated as possible
+    distance = _tieback_distance(c)
+    near = distance is not None and distance <= th.tieback_max_km
+    spare = c.host_spare_capacity is True
     marginal = (
         c.recoverable_reserves_mmboe is None
         or c.recoverable_reserves_mmboe <= th.tieback_marginal_mmboe
@@ -257,15 +271,19 @@ def _choose_topology(c: FieldConcept) -> Topology | None:
     return Topology.SATELLITE if c.num_wells <= 3 else Topology.CLUSTER
 
 
-def _processing_triggers(c: FieldConcept, th: Thresholds) -> list[str]:
+def _processing_triggers(
+    c: FieldConcept, th: Thresholds, distance: float | None
+) -> list[str]:
     """Boosting / processing recommendations (briefing §A4)."""
     out: list[str] = []
-    if c.distance_to_host_km and c.distance_to_host_km >= th.tieback_max_km:
+    if distance is None or not isfinite(distance):
+        return out
+    if distance >= th.tieback_max_km:
         out.append("multiphase_boosting")
     if (
         c.fluid_type
         and c.fluid_type.value in ("gas", "gas_condensate")
-        and (c.distance_to_host_km and c.distance_to_host_km >= th.hydrate_risk_km)
+        and distance >= th.hydrate_risk_km
     ):
         out.append("subsea_compression")
     return out
@@ -309,7 +327,13 @@ def _score_concept(
             rationale.append("marginal reserves favour a low-CAPEX tieback")
 
     # --- Tieback feasibility / flow assurance ---
+    distance = (
+        c.distance_to_shore_km if concept == ConceptType.SUBSEA_TO_SHORE else None
+    )
     if is_tieback:
+        distance = _tieback_distance(c)
+        if c.host_spare_capacity is None:
+            warnings.append("host spare capacity is unverified")
         if tieback_pref:
             rationale.append(
                 f"host within {th.tieback_max_km:g} km with spare capacity"
@@ -317,16 +341,15 @@ def _score_concept(
         else:
             scores["risk"] = max(0.0, scores["risk"] - 0.25)
             warnings.append("tieback not clearly attractive (distance/capacity/size)")
-        d = c.distance_to_host_km
-        if d is not None and d > th.flow_assurance_warn_km:
+        if distance is not None and distance > th.flow_assurance_warn_km:
             scores["risk"] = max(0.0, scores["risk"] - 0.15)
             warnings.append(
-                f"tieback {d:g} km exceeds ~{th.flow_assurance_warn_km:g} km — "
+                f"tieback {distance:g} km exceeds ~{th.flow_assurance_warn_km:g} km — "
                 "flow-assurance economics deteriorate (insulation/heating needed)"
             )
-        if d is not None and d > th.hydrate_risk_km:
+        if distance is not None and distance > th.hydrate_risk_km:
             warnings.append(
-                f"tieback {d:g} km is a long offset — active heating / boosting "
+                f"tieback {distance:g} km is a long offset — active heating / boosting "
                 "likely required"
             )
 
@@ -383,7 +406,7 @@ def _score_concept(
         concept_type=concept,
         tree_type=_choose_tree_type(concept, c),
         topology=_choose_topology(c) if concept not in _DRY_TREE else None,
-        processing=_processing_triggers(c, th) if concept not in _DRY_TREE else [],
+        processing=_processing_triggers(c, th, distance),
         scores={k: round(v, 4) for k, v in scores.items()},
         total_score=round(total, 4),
         rationale=rationale,
@@ -394,7 +417,7 @@ def _score_concept(
 def _weighted_total(scores: dict[str, float], weights: CriteriaWeights) -> float:
     """Normalized simple additive weighting over the criteria."""
     w = weights.as_dict()
-    wsum = sum(w.values()) or 1.0
+    wsum = sum(w.values())
     return sum(scores[k] * w[k] for k in CRITERIA) / wsum
 
 

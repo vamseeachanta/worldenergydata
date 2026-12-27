@@ -68,6 +68,7 @@ def _source_url(value: object) -> bool:
         return False
     try:
         parsed = urlsplit(value)
+        _ = parsed.port  # urllib validates port syntax and range on access.
         return parsed.scheme in {"http", "https"} and bool(parsed.hostname)
     except ValueError:
         return False
@@ -142,6 +143,8 @@ def resolve_depth(
     preferred = set(preference)
     by_source: dict[str, Mapping[str, Any]] = {}
     for candidate in candidates:
+        if not isinstance(candidate, Mapping):
+            continue
         source_id = candidate.get("source_id")
         if not isinstance(source_id, str) or source_id not in preferred:
             continue

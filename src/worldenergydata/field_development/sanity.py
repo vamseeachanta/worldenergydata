@@ -23,6 +23,7 @@ spar ~2,450 m, Whale semisub ~2,600 m, Stones FPSO >2,900 m). They are
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 
 from worldenergydata.field_development.enums import ConceptType, TreeType
 from worldenergydata.field_development.models import FieldConcept
@@ -36,6 +37,7 @@ HOST_DEPTH_ENVELOPES_M: dict[ConceptType, tuple[float, float]] = {
     ConceptType.SPAR: (600.0, 2450.0),
     ConceptType.SEMISUB_FPS: (600.0, 2600.0),
     ConceptType.FPSO: (0.0, 3000.0),
+    ConceptType.FLNG: (0.0, 3000.0),
     ConceptType.SUBSEA_TIEBACK: (0.0, 3000.0),
     ConceptType.SUBSEA_TO_SHORE: (0.0, 3000.0),
 }
@@ -44,6 +46,7 @@ HOST_DEPTH_ENVELOPES_M: dict[ConceptType, tuple[float, float]] = {
 _WET_TREE_CONCEPTS = {
     ConceptType.SEMISUB_FPS,
     ConceptType.FPSO,
+    ConceptType.FLNG,
     ConceptType.SUBSEA_TIEBACK,
     ConceptType.SUBSEA_TO_SHORE,
 }
@@ -112,12 +115,15 @@ def _check_wet_tree_well_tree_parity(c: FieldConcept) -> list[SanityViolation]:
 def _check_tieback_distance(c: FieldConcept) -> list[SanityViolation]:
     """A subsea tieback must have a positive tieback distance."""
     if c.concept_type == ConceptType.SUBSEA_TIEBACK:
-        if not c.tieback_distance_km or c.tieback_distance_km <= 0:
+        distance = c.tieback_distance_km
+        if distance is None or not isfinite(distance) or distance <= 0:
             return [
                 SanityViolation(
                     code="tieback_missing_distance",
                     field="tieback_distance_km",
-                    message=("subsea_tieback concept requires tieback_distance_km > 0"),
+                    message=(
+                        "subsea_tieback concept requires finite tieback_distance_km > 0"
+                    ),
                 )
             ]
     return []
