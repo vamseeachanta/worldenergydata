@@ -2,6 +2,7 @@
 
 import json
 
+import pytest
 from typer.testing import CliRunner
 
 from worldenergydata.cli.commands.landman import app
@@ -60,3 +61,23 @@ def test_verbose_status_shows_both_labels(tmp_path):
     text = " ".join(result.output.split())
     assert "Reference only" in text
     assert "Configured only" in text
+
+
+def test_status_reports_decimal_megabytes(tmp_path):
+    with (tmp_path / "county.json").open("wb") as data:
+        data.truncate(10_000_000)
+    result = CliRunner().invoke(app, ["status", "--data-path", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    assert "10.00 MB" in result.output
+
+
+@pytest.mark.parametrize("existing_file", [True, False])
+def test_status_requires_an_existing_directory_for_explicit_path(
+    tmp_path, existing_file
+):
+    path = tmp_path / "county.json"
+    if existing_file:
+        path.touch()
+    result = CliRunner().invoke(app, ["status", "--data-path", str(path)])
+    assert result.exit_code == 2, result.output
+    assert "No data files found" not in result.output

@@ -108,3 +108,58 @@ def test_name_length_edges(option, name, code):
     """The validator accepts 2 to 200 characters, both limits included."""
     result = _run(option, name)
     assert result.exit_code == code, result.output
+
+
+@pytest.mark.parametrize(
+    ("filters", "matches"),
+    [
+        (["--section", "12"], True),
+        (["--section", "1"], False),
+        (["--section", "13"], False),
+        (["--section", "12, Block 42, T-1-S"], True),
+        (["--township", "1S"], True),
+        (["--section", "12", "--township", "1S"], True),
+        (["--section", "12", "--township", "2S"], False),
+        (["--section", "12", "--range", "36E"], False),
+    ],
+)
+def test_lease_location_components(tmp_path, filters, matches):
+    out = tmp_path / "leases.json"
+    result = _run(*filters, "--format", "json", "--output", str(out))
+    assert result.exit_code == 0, result.output
+    leases = json.loads(out.read_text())["lease_records"]
+    expected = ["SYN-TX-MIDLAND-L001"] if matches else []
+    assert [row["lease_id"] for row in leases] == expected
+
+
+@pytest.mark.parametrize("option", ["--section", "--township", "--range"])
+@pytest.mark.parametrize("value", ["", "  "])
+def test_blank_location_is_refused(option, value):
+    result = _run(option, value)
+    assert result.exit_code != 0
+    assert "Total records found" not in result.output
+
+
+def test_csv_does_not_claim_success_with_stale_acres(tmp_path):
+    out = tmp_path / "leases.csv"
+    out.write_text("gross_acres\n80\n")
+    result = _run("--format", "csv", "--output", str(out))
+    assert result.exit_code != 0
+    assert "csv" in result.output.lower()
+    assert out.read_text() == "gross_acres\n80\n"
+
+
+def test_interrupted_json_write_preserves_export(tmp_path, monkeypatch):
+    out = tmp_path / "leases.json"
+    out.write_text('{"gross_acres": 160}')
+
+    def fail(data, stream, **kwargs):
+        stream.write("{")
+        raise OSError("interrupted export")
+
+    monkeypatch.setattr(json, "dump", fail)
+    result = _run("--format", "json", "--output", str(out))
+    assert result.exit_code != 0
+    assert "interrupted export" in result.output
+    assert out.read_text() == '{"gross_acres": 160}'
+    assert list(tmp_path.iterdir()) == [out]

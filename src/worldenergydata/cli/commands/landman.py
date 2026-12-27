@@ -20,9 +20,11 @@ Examples:
 """
 
 import json
+import re
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Optional
 
 import typer
@@ -57,7 +59,6 @@ class OutputFormat(str, Enum):
 
     table = "table"
     json = "json"
-    csv = "csv"
 
 
 _PROVIDER_STATUS_TEXT = {
@@ -126,6 +127,14 @@ def search(
         worldenergydata landman search --state NM --county LEA --section 12 --township 24S --range 36E  # noqa: E501
         worldenergydata landman search --state TX --county MIDLAND --format json --output results.json  # noqa: E501
     """
+    for option, value in (
+        ("--section", section),
+        ("--township", township),
+        ("--range", range_),
+    ):
+        if value is not None and not value.strip():
+            raise typer.BadParameter("Must not be blank", param_hint=option)
+
     try:
         # Display search parameters
         params_table = Table(show_header=False)
@@ -242,19 +251,6 @@ def search(
                     task, advance=20, description="[cyan]Formatting output..."
                 )
 
-                # Handle output
-                if output_format == OutputFormat.json:
-                    result_dict = result.to_dict()
-                    if output_file:
-                        with open(output_file, "w") as f:
-                            json.dump(result_dict, f, indent=2, default=str)
-                        console.print(f"[green]Results saved to {output_file}[/green]")
-                    else:
-                        console.print_json(data=result_dict)
-                else:
-                    # Display as table
-                    _display_search_results(result, verbose)
-
                 # Show warnings/errors
                 if result.warnings:
                     for warning in result.warnings:
@@ -263,6 +259,18 @@ def search(
                     for error in result.errors:
                         console.print(f"[red]Error:[/red] {error}")
                     raise typer.Exit(1)
+
+                # Handle output
+                if output_format == OutputFormat.json:
+                    result_dict = result.to_dict()
+                    if output_file:
+                        _save_json(output_file, result_dict)
+                        console.print(f"[green]Results saved to {output_file}[/green]")
+                    else:
+                        console.print_json(data=result_dict)
+                else:
+                    # Display as table
+                    _display_search_results(result, verbose)
 
                 console.print(
                     f"\n[dim]Total records found: {result.total_records}[/dim]"
@@ -704,11 +712,13 @@ def providers(
 
 @app.command()
 def status(
-    data_path: Path = typer.Option(
-        Path("./data/landman"),
+    data_path: Optional[Path] = typer.Option(
+        None,
         "--data-path",
         "-d",
-        help="Path to Landman data directory",
+        exists=True,
+        file_okay=False,
+        help="Path to Landman data directory (default: ./data/landman)",
     ),
     verbose: bool = typer.Option(
         False, "--verbose", "-v", help="Show detailed status information"
@@ -777,7 +787,9 @@ def status(
                 task, advance=30, description="[cyan]Checking data directories..."
             )
 
-            # Check data directory
+            # A fresh install may not have a default cache yet.
+            if data_path is None:
+                data_path = Path("./data/landman")
             if data_path.exists():
                 total_files = 0
                 total_size = 0
@@ -799,7 +811,7 @@ def status(
                                 status_data["last_updated"] = mtime.isoformat()
 
                 status_data["data_files"] = total_files
-                status_data["data_size_mb"] = total_size / (1024 * 1024)
+                status_data["data_size_mb"] = total_size / 1_000_000
 
             progress.update(task, advance=40, description="[cyan]Formatting results...")
 
@@ -934,6 +946,26 @@ def callback() -> None:
     pass
 
 
+def _save_json(destination: Path, data: dict) -> None:
+    """Replace the destination only after a complete write on the same filesystem."""
+    pending = NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=destination.parent, delete=False
+    )
+    path = Path(pending.name)
+    try:
+        with pending:
+            json.dump(data, pending, indent=2, default=str)
+        path.replace(destination)
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def _lease_components(description: str) -> set[str]:
+    """Compare whole fixture components, treating T-1-S and T1S alike."""
+    parts = (" ".join(part.upper().split()) for part in description.split(","))
+    return {re.sub(r"^([TR])-?(\d+)-?([NSEW])$", r"\1\2\3", part) for part in parts}
+
+
 def _search_leases(landman, state, county, legal, owner, lessee, provider):
     """Search leases and return them in an OwnerSearchResult (lease_records).
 
@@ -959,14 +991,23 @@ def _search_leases(landman, state, county, legal, owner, lessee, provider):
     ):
         if value is not None:
             criteria[key] = value
+    # The offline provider compares full descriptions exactly. Apply the
+    # CLI's component filters to its complete county results instead.
+    components = _lease_components(legal) if legal and provider == "fixture" else set()
     leases = landman.get_lease_records(
         state=state.upper(),
         county=county.upper(),
         owner_name=owner,
-        legal_description=legal,
+        legal_description=None if components else legal,
         lessee=lessee,
         provider=provider,
     )
+    if components:
+        leases = [
+            lease
+            for lease in leases
+            if components <= _lease_components(lease.legal_description)
+        ]
     return OwnerSearchResult(
         search_id=str(uuid.uuid4()),
         search_criteria=criteria,

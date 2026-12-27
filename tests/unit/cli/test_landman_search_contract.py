@@ -239,3 +239,22 @@ def test_cli_import_failure_fails(monkeypatch):
     assert "Could not import Landman module:" in result.output
     assert "synthetic missing dependency" in result.output
     assert "Total records found:" not in result.output
+
+
+def test_failed_provider_preserves_previous_export(monkeypatch, tmp_path):
+    def fail(criteria):
+        raise RuntimeError("synthetic provider failure")
+
+    monkeypatch.setattr(
+        Landman, "_get_provider", lambda *args: SimpleNamespace(search_ownership=fail)
+    )
+    out = tmp_path / "results.json"
+    previous = '{"lease_records": [{"gross_acres": 160}]}'
+    out.write_text(previous)
+    result = CliRunner().invoke(
+        app, ["search", "-s", "NM", "-c", "LEA", "-f", "json", "--output", str(out)]
+    )
+    assert result.exit_code == 1
+    assert "synthetic provider failure" in result.output
+    assert out.read_text() == previous
+    assert "Results saved" not in result.output
