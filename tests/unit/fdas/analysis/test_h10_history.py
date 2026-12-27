@@ -69,6 +69,26 @@ def test_quote_matches_the_recorded_h10_convention():
     assert H10_AUD_HISTORY_URL.startswith("https://www.federalreserve.gov/")
 
 
+@pytest.mark.parametrize("end_tags", [("</tr>",), ("</td>", "</tr>")])
+def test_implicit_row_ends_keep_rates_and_no_data_through_the_last_row(end_tags):
+    html = page()
+    for tag in end_tags:
+        html = html.replace(tag, "")
+    assert read_h10_daily_usd_per_aud(html) == read_h10_daily_usd_per_aud(page())
+
+
+def test_implicit_row_end_rejects_a_missing_rate_cell():
+    html = page().replace("</thead>", "</thead><tr><th>2-JAN-00</th>")
+    with pytest.raises(ValueError, match="cells"):
+        read_h10_daily_usd_per_aud(html)
+
+
+@pytest.mark.parametrize("cut", ["0.6500", "</table>"])
+def test_truncated_table_never_returns_partial_history(cut):
+    with pytest.raises(ValueError, match="table"):
+        read_h10_daily_usd_per_aud(page().split(cut)[0])
+
+
 def test_refuses_a_page_of_another_currency():
     with pytest.raises(ValueError, match="Australian"):
         read_h10_daily_usd_per_aud(
@@ -81,6 +101,36 @@ def test_refuses_a_unit_line_that_is_not_usd_per_aud():
         read_h10_daily_usd_per_aud(
             page(unit="(Rates in Australian dollars per U.S. dollar)")
         )
+
+
+@pytest.mark.parametrize(
+    "decoy",
+    [
+        f"<!--{UNIT}-->",
+        f"<script>{UNIT}</script>",
+        f'<span class="tableunit">{UNIT}</span>',
+    ],
+    ids=["comment", "script", "conflict"],
+)
+def test_refuses_an_inverted_quote_even_with_a_correct_unit_elsewhere(decoy):
+    html = page(rows=[("3-JAN-00", "1.5000")], unit="(Rates in AUD per USD)")
+    with pytest.raises(ValueError, match="unit"):
+        read_h10_daily_usd_per_aud(html.replace("</h5>", "</h5>" + decoy))
+
+
+def test_refuses_a_unit_belonging_to_another_table():
+    html = page().replace("</span>", "</span><table></table>")
+    with pytest.raises(ValueError, match="unit"):
+        read_h10_daily_usd_per_aud(html)
+
+
+def test_only_visible_text_in_the_unit_span_counts():
+    with pytest.raises(ValueError, match="unit"):
+        read_h10_daily_usd_per_aud(page(unit=f"<script>{UNIT}</script>"))
+    inline = UNIT.replace("U.S.", "<span>U.S.</span>")
+    assert read_h10_daily_usd_per_aud(page(unit=inline)) == read_h10_daily_usd_per_aud(
+        page()
+    )
 
 
 def test_refuses_dates_out_of_order_or_repeated():

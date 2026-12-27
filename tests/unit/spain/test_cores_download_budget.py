@@ -351,3 +351,19 @@ def test_urlopen_getter_refuses_non_text_url_or_method(monkeypatch, field, bad):
     with pytest.raises(TypeError, match=f"{field} must be text"):
         cores_source._urlopen_get(kwargs.pop("url"), **kwargs)
     assert opened == []
+
+
+def test_truncated_workbook_cannot_replace_a_cached_download(tmp_path, monkeypatch):
+    source, _ = _source(tmp_path)
+    path = source.download("oil", validate_links=False)
+    metadata = source.metadata()
+
+    class Truncated(_Reply):
+        headers = {**XLSX, "Content-Length": "10"}
+
+    monkeypatch.setattr(cores_source, "urlopen", lambda *a, **kw: Truncated(GAS))
+    source = CoresWorkbookSource(cache_root=tmp_path)
+    with pytest.raises(CoresSourceError, match="Content-Length"):
+        source.download("oil", force_refresh=True, validate_links=False, max_bytes=10)
+    assert path.read_bytes() == OIL
+    assert source.metadata() == metadata

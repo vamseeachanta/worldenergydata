@@ -16,11 +16,17 @@ from worldenergydata.cost.timeseries.eia_well_costs import (
     EIA_WELL_COST_SERIES,
     build_eia_well_cost_observations,
 )
+from worldenergydata.cost.timeseries.normalization import (
+    DeflatorBasis,
+    build_deflator,
+    compare_against_inflation,
+)
 from worldenergydata.cost.timeseries.schema import (
     CostComponent,
     PriceBasis,
     Provenance,
 )
+from worldenergydata.cost.timeseries.series import annual_means
 
 ROOT = Path(__file__).resolve().parents[3]
 CSV = ROOT / "data/modules/cost/curated/cost_component_timeseries.csv"
@@ -93,3 +99,47 @@ def test_curated_csv_holds_exactly_the_module_rows():
     assert sorted(held, key=repr) == sorted(
         build_eia_well_cost_observations(), key=repr
     )
+
+
+@pytest.fixture
+def well_window():
+    rows = read_timeseries_csv(CSV)
+    return (
+        [r for r in rows if 1998 <= r.year <= 2007],
+        build_deflator(rows, DeflatorBasis.CPI),
+    )
+
+
+@pytest.mark.parametrize("selection", ["all", "nominal", "usd_per_ft"])
+def test_refuse_mixed_well_costs(well_window, selection):
+    rows, cpi = well_window
+    if selection == "nominal":
+        rows = [r for r in rows if r.price_basis is PriceBasis.NOMINAL]
+    elif selection == "usd_per_ft":
+        rows = [r for r in rows if r.unit == selection]
+    with pytest.raises(ValueError, match="unit|price_basis"):
+        annual_means(rows, CostComponent.WELL_COST_DRILL, region="US")
+    with pytest.raises(ValueError, match="unit|price_basis"):
+        compare_against_inflation(
+            rows, cpi, CostComponent.WELL_COST_DRILL, 2000, region="US"
+        )
+
+
+@pytest.mark.parametrize(
+    "unit,growth,excess",
+    [("usd_thousand_per_well", 20.67, 18.0), ("usd_per_ft", 20.45, 17.7)],
+)
+def test_well_inflation_requires_nominal_prices(well_window, unit, growth, excess):
+    rows, cpi = well_window
+    component = CostComponent.WELL_COST_DRILL
+    nominal = [
+        r for r in rows if r.unit == unit and r.price_basis is PriceBasis.NOMINAL
+    ]
+    real = [r for r in rows if r.unit == unit and r.price_basis is PriceBasis.REAL]
+    assert annual_means(real, component, region="US")[2007] == SUMMARY[unit, "real"][-1]
+    verdict = compare_against_inflation(nominal, cpi, component, 2000, region="US")
+    assert verdict.end_nominal == SUMMARY[unit, "nominal"][-1]
+    assert verdict.nominal_cagr_pct == pytest.approx(growth, abs=0.005)
+    assert verdict.excess_cagr_pct == pytest.approx(excess, abs=0.05)
+    with pytest.raises(ValueError, match="nominal"):
+        compare_against_inflation(real, cpi, component, 2000, region="US")

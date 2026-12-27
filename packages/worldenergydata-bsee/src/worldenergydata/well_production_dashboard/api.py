@@ -102,7 +102,8 @@ class DashboardAPI:
             if well_data.empty:
                 return jsonify({"error": f"Well {well_id} not found"}), 404
 
-            return jsonify({"well_id": well_id, "data": well_data.to_dict("records")})
+            records = well_data.astype(object).where(well_data.notna(), None)
+            return jsonify({"well_id": well_id, "data": records.to_dict("records")})
 
         @self.app.route("/api/dashboard/data", methods=["GET"])
         def get_dashboard_data():
@@ -175,8 +176,10 @@ class DashboardAPI:
             if self.dashboard.well_data is None:
                 return jsonify({"error": "No data loaded"}), 404
 
+            if "field" not in self.dashboard.well_data:
+                return jsonify({"error": f"Field {field_name} not found"}), 404
             field_data = self.dashboard.well_data[
-                self.dashboard.well_data.get("field") == field_name
+                self.dashboard.well_data["field"] == field_name
             ]
 
             if field_data.empty:

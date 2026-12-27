@@ -32,9 +32,10 @@ HEADER = (
 
 
 def _row(day, month, year, price, hub="AAA", administered="N", schedule="100"):
+    cap_applied = "N" if administered == "Y" else ""
     return (
         f"{day} {month} {year},{hub},Synthetic hub A,{schedule},{price},"
-        f"{administered},,,,"
+        f"{administered},{cap_applied},,,"
         f"01 Jan 2026 11:31:21,01 Jan 2026 11:32:29"
     )
 
