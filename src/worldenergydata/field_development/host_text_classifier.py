@@ -9,7 +9,8 @@ Tension-Leg Platform (eTLP)" or "Semisubmersible FPU") onto a
 :class:`ConceptType` and, from that, the authoritative dry-vs-wet tree split
 (:data:`recommendation._DRY_TREE`).
 
-Explicit tree descriptions override hull defaults. Otherwise dry-tree keywords are matched **before** wet-tree keywords so a host like
+Explicit tree descriptions override hull defaults. Otherwise dry-tree
+keywords are matched **before** wet-tree keywords so a host like
 "Extended Tension-Leg Platform (eTLP)" resolves *dry* (TLP) even though its
 downstream description mentions an "FPU". Within the wet group, "FPSO" is
 matched before "tieback" so "FPSO ... with subsea tieback" reads as an FPSO
