@@ -30,7 +30,7 @@ from pathlib import Path
 from statistics import median
 
 from .ogor_input import OGOR_SOURCE, read_ogor_csv, screen_data_from_ogor
-from .screen import run_screen
+from .screen import _number, run_screen
 
 GAP = "not captured"
 OGOR_URL = "https://www.data.bsee.gov/Main/OGOR-A.aspx"
@@ -77,12 +77,16 @@ def _shift(month: str, offset: int) -> str:
 
 def _rates(well: dict) -> dict[str, float | None]:
     """Calendar-day oil rate (bopd) per reported month; None if volume blank."""
-    return {
-        row["month"]: (
-            None if row["oil_bbl"] is None else row["oil_bbl"] / _days(row["month"])
+    # Wells excluded for missing metadata still contribute reported volumes.
+    rates = {}
+    for row in well["production"]:
+        month, volume = row["month"], row["oil_bbl"]
+        if month in rates:
+            raise ValueError("duplicate production month")
+        rates[month] = (
+            None if volume is None else _number(volume, "oil_bbl") / _days(month)
         )
-        for row in well["production"]
-    }
+    return rates
 
 
 def file_source(path: Path) -> dict:
@@ -102,11 +106,11 @@ def file_source(path: Path) -> dict:
 
 def _trend(wells: list[dict], operator_no: str, months: list[str]) -> dict:
     own = [well for well in wells if well["operator_no"] == operator_no]
-    fields = {well["field_key"] for well in own if well["field_key"]}
+    fields = {well["field_key"] for well in own if well.get("field_key")}
     peers = [
         well
         for well in wells
-        if well["operator_no"] != operator_no and well["field_key"] in fields
+        if well["operator_no"] != operator_no and well.get("field_key") in fields
     ]
     own_rates = [_rates(well) for well in own]
     peer_rates = [_rates(well) for well in peers]
@@ -166,12 +170,14 @@ def _idle(
             status = None
         elif signal["status"] != "EVALUATED":
             status = "not evaluated"
+        elif signal["prior_rate_bopd"] < signal["min_prior_rate_bopd"]:
+            status = "prior rate below minimum"
         else:
             status = "triggered" if signal["triggered"] else "below threshold"
         idle.append(
             {
                 "well_key": well["well_key"],
-                "field_key": well["field_key"],
+                "field_key": well.get("field_key"),
                 "last_positive_month": last,
                 "prior_rate_bopd": rates[last] if last else None,
                 "zero_months": _months_between(cursor, as_of) if contiguous else None,
@@ -213,8 +219,13 @@ def build_page(
     months = [_shift(as_of, -offset) for offset in range(config["history_months"])][
         ::-1
     ]
-    wells = [well for well in data["wells"] if well["operator_no"] == operator_no]
-    keys = {well["well_key"] for well in wells}
+    keys = {
+        well["well_key"] for well in data["wells"] if well["operator_no"] == operator_no
+    }
+    attributed = [
+        well for well in data["wells"] if well.get("production_basis") == "well"
+    ]
+    wells = [well for well in attributed if well["operator_no"] == operator_no]
     screened = {
         row["well_key"]: row for row in result["wells"] if row["well_key"] in keys
     }
@@ -222,7 +233,7 @@ def build_page(
     operator = next(
         (row for row in result["operators"] if row["operator_no"] == operator_no), None
     )
-    vintage = {well["well_key"]: well["first_production_year"] for well in wells}
+    vintage = {well["well_key"]: well.get("first_production_year") for well in wells}
     excluded = [row for row in result["excluded"] if row["well_key"] in keys]
     idle, unreported = _idle(wells, screened, as_of)
     at_cutoff = [_rates(well).get(as_of) for well in wells]
@@ -235,7 +246,8 @@ def build_page(
     ]
     fields: dict[str, int] = {}
     for well in wells:
-        fields[well["field_key"] or GAP] = fields.get(well["field_key"] or GAP, 0) + 1
+        field = well.get("field_key") or GAP
+        fields[field] = fields.get(field, 0) + 1
     return {
         "operator_no": operator_no,
         "operator_name": registry[operator_no].get("operator_name"),
@@ -246,7 +258,10 @@ def build_page(
             "wells_in_extract": len(wells),
             "wells_screened": len(screened),
             "wells_excluded": len(excluded),
-            "candidate_wells": sum(row["candidate"] for row in ranked),
+            "candidate_wells": sum(
+                any(signal["triggered"] for signal in row["signals"].values())
+                for row in ranked
+            ),
             "fields": sorted(fields.items(), key=lambda item: (-item[1], item[0])),
             "oil_bopd_at_cutoff": sum(reported) if reported else None,
             "wells_reporting_at_cutoff": len(reported),
@@ -258,7 +273,7 @@ def build_page(
             "field_hhi": operator["concentration"]["hhi"] if operator else None,
             "size_band": (config["min_operator_wells"], config["max_operator_wells"]),
         },
-        "trend": _trend(data["wells"], operator_no, months[-MAX_TREND_MONTHS:]),
+        "trend": _trend(attributed, operator_no, months[-MAX_TREND_MONTHS:]),
         "idle": idle,
         "unreported": unreported,
         "candidates": [
@@ -290,17 +305,33 @@ def _float(value: float | int | None) -> float | None:
     return None if value is None else float(value)
 
 
-def _signal_text(signal: dict, name: str) -> tuple[str, str]:
+def _signal_text(
+    signal: dict, name: str, current: float | None, zero_months: int | None
+) -> tuple[str, str]:
     """(result, inputs) for one signal: value vs threshold, then its inputs."""
-    if signal["status"] != "EVALUATED":
+    if signal["status"] != "EVALUATED" or (name == "idle" and zero_months is None):
         if name == "idle":
+            if current is None:
+                return "not evaluated", "cutoff oil unknown"
+            if current == 0:
+                return "not evaluated", "zero at cutoff, duration unknown"
             return "not evaluated", "not idle at cutoff"
         return "not evaluated", f"{_count(signal['peer_count'], 'peer')}"
-    mark = "≥" if signal["triggered"] else "<"
+    threshold = signal["threshold"]
     if name == "idle":
-        result = f"{signal['value']} {mark} {signal['threshold']}"
-        return result, f"prior {_num(signal['prior_rate_bopd'], 1)} bopd"
-    result = f"{signal['value']:.2f} {mark} {signal['threshold']:.2f}"
+        # The screen zeros its scoring input when the prior rate is too low.
+        mark = "≥" if zero_months >= threshold else "<"
+        prior, minimum = signal["prior_rate_bopd"], signal["min_prior_rate_bopd"]
+        inputs = f"prior {prior:.1f}"
+        if prior < minimum:
+            inputs += f" < {minimum:.1f}"
+        return f"{zero_months} {mark} {threshold}", f"{inputs} bopd"
+    mark = "≥" if signal["triggered"] else "<"
+    if signal["value"] == threshold == 0:
+        mark = "="
+    result = f"{signal['value']:.2f} {mark} {threshold:.2f}"
+    if mark == "=":
+        result += " (positive excess required)"
     digits = 1 if name == "underperformance" else 2
     inputs = (
         f"{_num(_float(signal['observed']), digits)} vs "
@@ -405,6 +436,7 @@ def _idle_rows(page: dict) -> list[list[str]]:
 
 def _candidate_rows(page: dict) -> list[list[str]]:
     rows = []
+    durations = {well["well_key"]: well["zero_months"] for well in page["idle"]}
     for row in page["candidates"]:
         current = row["signals"]["underperformance"]["observed"]
         cells = [
@@ -416,7 +448,9 @@ def _candidate_rows(page: dict) -> list[list[str]]:
             _num(float(row["score"]), 1),
         ]
         for name, _ in SIGNAL_LABELS:
-            result, inputs = _signal_text(row["signals"][name], name)
+            result, inputs = _signal_text(
+                row["signals"][name], name, current, durations.get(row["well_key"])
+            )
             cells.append(f"{result}; {inputs}")
         rows.append(cells)
     return rows

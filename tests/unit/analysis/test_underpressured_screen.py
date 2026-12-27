@@ -8,6 +8,7 @@ import pytest
 
 from worldenergydata.analysis.underpressured_screen.observations import (
     load_observations,
+    normalize_observations,
 )
 from worldenergydata.analysis.underpressured_screen.screen import (
     TIER_MILD,
@@ -41,6 +42,73 @@ def make_observations(rows):
         "source_name": "kansas_kgs_proration",
     }
     return pd.DataFrame([{**defaults, **row} for row in rows])
+
+
+def _texas_wells(**columns):
+    frame = pd.DataFrame(
+        {
+            "api14": ["a"],
+            "field_name": "Synthetic",
+            "test_year": 2021,
+            "pressure_kind": "BHP_measured",
+            "pressure_psia": 1000,
+            "reference_depth_ft": 4000,
+            "usable_for_virgin_pressure_proxy": True,
+            **columns,
+        }
+    )
+    normalized = normalize_observations(
+        frame,
+        {
+            "schema": "texas_rrc_pressure_v1",
+            "name": "synthetic",
+            "state": "TX",
+            "era": "test",
+            "require_usable_proxy": True,
+        },
+    )
+    return earliest_per_well(
+        classify_tiers(estimate_bhp(normalized, BHP_SETTINGS), TIERS)
+    )
+
+
+@pytest.mark.parametrize(
+    "flag", ["is_earliest_observation_for_well", "usable_for_virgin_pressure_proxy"]
+)
+def test_nullable_numeric_flags_select_severe_pressure(flag):
+    wells = _texas_wells(
+        api14=["a", "a", "b"], pressure_psia=[2000, 1000, 2000], **{flag: [0, 1, None]}
+    )
+    selected = wells.set_index("well_key").loc["a"]
+    assert selected["bhp_gradient_psi_ft"] == 0.25
+    assert selected["pressure_tier"] == TIER_SEVERE
+
+
+@pytest.mark.parametrize(
+    "column,value",
+    [
+        ("pressure_psia", -99),
+        ("pressure_psia", True),
+        ("reference_depth_ft", True),
+        ("api14", ""),
+        ("api14", "   "),
+        ("api14", None),
+    ],
+)
+def test_invalid_measurement_or_identity_cannot_pass_participation(column, value):
+    wells = _texas_wells(**{column: [value]})
+    gate = run_participation_gate(wells, {"required_states": {"TX": {"min_wells": 1}}})
+    assert gate["states"]["TX"]["well_count"] == 0
+    assert not gate["passed"]
+
+
+@pytest.mark.parametrize("year", [0, 2020.5, True, "invalid", None])
+def test_invalid_year_cannot_preempt_valid_history(year):
+    wells = _texas_wells(
+        api14=["a", "a"], test_year=[year, 2021], pressure_psia=[1000, 2000]
+    )
+    assert wells["test_year"].tolist() == [2021]
+    assert wells["bhp_gradient_psi_ft"].tolist() == [0.5]
 
 
 class TestEstimateBhp:

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import MAXYEAR, MINYEAR
 from decimal import Decimal, Inexact, localcontext
 from numbers import Real
 from pathlib import Path
@@ -54,7 +55,8 @@ def estimate_bhp(observations: pd.DataFrame, settings: dict) -> pd.DataFrame:
 
     Shut-in wellhead readings get the average-temperature-and-z static gas-column
     correction; measured BHP and non-shut-in WHP values pass through unchanged.
-    Non-finite depth or pressure yields null estimates and a NOT_EVALUATED method.
+    Non-finite or boolean measurements and negative absolute pressures
+    yield null estimates and a NOT_EVALUATED method.
     """
     frame = observations.copy()
     # Empty and all-null loader columns may be object-typed. Normalize working
@@ -70,9 +72,15 @@ def estimate_bhp(observations: pd.DataFrame, settings: dict) -> pd.DataFrame:
     # NumPy 2.2 manual, numpy.isfinite (definition and Notes): exclude both
     # infinities and NaN before arithmetic, including the pass-through path.
     # https://numpy.org/doc/2.2/reference/generated/numpy.isfinite.html
-    finite_inputs = np.isfinite(depth) & np.isfinite(pressure)
-    depth = depth.where(finite_inputs)
-    pressure = pressure.where(finite_inputs)
+    valid_inputs = (
+        np.isfinite(depth)
+        & np.isfinite(pressure)
+        & (pressure >= 0)
+        & ~frame["pressure_psia"].map(pd.api.types.is_bool)
+        & ~frame["reference_depth_ft"].map(pd.api.types.is_bool)
+    )
+    depth = depth.where(valid_inputs)
+    pressure = pressure.where(valid_inputs)
     exponent = (
         0.01875
         * settings["gas_sg"]
@@ -85,7 +93,7 @@ def estimate_bhp(observations: pd.DataFrame, settings: dict) -> pd.DataFrame:
     frame["bhp_method"] = np.where(
         is_shut_in_whp, "static_gas_column_avg_zt", "as_reported"
     )
-    frame.loc[~finite_inputs, "bhp_method"] = "NOT_EVALUATED"
+    frame.loc[~valid_inputs, "bhp_method"] = "NOT_EVALUATED"
     has_depth = depth > 0
     frame["bhp_gradient_psi_ft"] = np.where(
         has_depth, frame["bhp_psia_est"] / depth, np.nan
@@ -211,7 +219,18 @@ def _rate(value: object) -> Decimal | None:
 
 def earliest_per_well(frame: pd.DataFrame) -> pd.DataFrame:
     """One row per well: its earliest test with a usable gradient."""
-    usable = frame[frame["bhp_gradient_psi_ft"].notna()].copy()
+    keys = frame["well_key"].astype("string").str.strip()
+    years = pd.to_numeric(frame["test_year"], errors="coerce")
+    valid = (
+        frame["bhp_gradient_psi_ft"].notna()
+        & keys.notna()
+        & keys.ne("")
+        & ~frame["test_year"].map(pd.api.types.is_bool)
+        & years.between(MINYEAR, MAXYEAR)
+        & years.eq(years.round())
+    )
+    usable = frame[valid].copy()
+    usable["test_year"] = years[valid].astype(int)
     sort_columns = ["well_key", "test_year"]
     if "screen_observation_priority" in usable:
         sort_columns.append("screen_observation_priority")
