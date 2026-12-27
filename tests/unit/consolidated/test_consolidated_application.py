@@ -1,6 +1,10 @@
-from pathlib import Path
+from runpy import run_path
 
 import pytest
+
+from worldenergydata.testing.cleanup.consolidate_tests import (
+    TestConsolidator as Consolidator,
+)
 
 
 @pytest.mark.parametrize(
@@ -12,27 +16,17 @@ import pytest
         "st_malo",
     ],
 )
-def test_field_application(field_name):
-    """Test application functionality for different fields."""
-    # TODO: Implement consolidated field application test
-    # This consolidates multiple test_application methods
+def test_generated_application_rejects_unprocessed_input(
+    field_name, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    Consolidator(tmp_path).write_consolidated_tests(tmp_path)
+    check = run_path(str(tmp_path / "test_consolidated_application.py"))[
+        "test_field_application"
+    ]
+    with pytest.raises(pytest.fail.Exception, match="Missing"):
+        check(field_name)
 
-    # Common setup
-    data_path = Path(f"data/bsee/{field_name}")
-
-    # Field-specific processing
-    if field_name == "anchor":
-        # Anchor field specific tests
-        pass
-    elif field_name == "julia":
-        # Julia field specific tests
-        pass
-    elif field_name == "jack":
-        # Jack field specific tests
-        pass
-    elif field_name == "st_malo":
-        # St. Malo field specific tests
-        pass
-
-    # Common assertions
-    assert data_path.exists() or True  # Placeholder
+    (tmp_path / "data" / "bsee" / field_name).mkdir(parents=True)
+    with pytest.raises(pytest.fail.Exception, match="not implemented"):
+        check(field_name)

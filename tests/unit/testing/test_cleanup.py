@@ -76,32 +76,6 @@ def test_refuse_to_discard_assertions(tmp_path):
         )
 
 
-@pytest.mark.parametrize(
-    "filename, function",
-    [
-        ("test_consolidated_application.py", "test_field_application"),
-        ("test_consolidated_excel.py", "test_excel_data_extraction"),
-    ],
-)
-def test_generated_cases_require_data(tmp_path, monkeypatch, filename, function):
-    monkeypatch.chdir(tmp_path)
-    Consolidator(tmp_path).write_consolidated_tests(tmp_path)
-    namespace = {"__name__": "generated"}
-    exec((tmp_path / filename).read_text(), namespace)
-    case = namespace[function]
-    for value in case.pytestmark[0].args[1]:
-        with pytest.raises(pytest.fail.Exception, match="Missing"):
-            case(value)
-        if function == "test_field_application":
-            (tmp_path / "data" / "bsee" / value).mkdir(parents=True)
-        else:
-            reports = tmp_path / "data" / "reports"
-            reports.mkdir(parents=True, exist_ok=True)
-            (reports / f"{value}.xlsx").touch()
-        with pytest.raises(pytest.fail.Exception, match="not implemented"):
-            case(value)
-
-
 def test_import_cleanup_preserves_module_prologue(tmp_path):
     source = tmp_path / "test_rate.py"
     source.write_text(

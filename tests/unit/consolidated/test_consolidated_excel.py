@@ -1,6 +1,10 @@
-from pathlib import Path
+from runpy import run_path
 
 import pytest
+
+from worldenergydata.testing.cleanup.consolidate_tests import (
+    TestConsolidator as Consolidator,
+)
 
 
 @pytest.mark.parametrize(
@@ -12,26 +16,17 @@ import pytest
         "excel_aligned_npv",
     ],
 )
-def test_excel_data_extraction(excel_type):
-    """Test Excel data extraction for different report types."""
-    # TODO: Implement consolidated Excel extraction test
+def test_generated_excel_rejects_unprocessed_input(excel_type, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    Consolidator(tmp_path).write_consolidated_tests(tmp_path)
+    check = run_path(str(tmp_path / "test_consolidated_excel.py"))[
+        "test_excel_data_extraction"
+    ]
+    with pytest.raises(pytest.fail.Exception, match="Missing"):
+        check(excel_type)
 
-    # Common Excel processing
-    excel_path = Path(f"data/reports/{excel_type}.xlsx")
-
-    # Type-specific processing
-    if excel_type == "field_economics":
-        # Field economics extraction
-        pass
-    elif excel_type == "npv_accuracy":
-        # NPV accuracy validation
-        pass
-    elif excel_type == "field_comparison":
-        # Field comparison table extraction
-        pass
-    elif excel_type == "excel_aligned_npv":
-        # Excel-aligned NPV extraction
-        pass
-
-    # Common assertions
-    assert True  # Placeholder
+    reports = tmp_path / "data" / "reports"
+    reports.mkdir(parents=True)
+    (reports / f"{excel_type}.xlsx").touch()
+    with pytest.raises(pytest.fail.Exception, match="not implemented"):
+        check(excel_type)
