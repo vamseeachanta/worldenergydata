@@ -149,7 +149,7 @@ class DataValidator:
         self._validate_required_field(value, field_name, field_schema.required)
 
         # Guard: Skip further validation for null values in nullable fields
-        if value is None and field_schema.nullable:
+        if field_schema.nullable and ValidationRules.is_missing(value):
             logger.debug("Skipping validation for %s - null and nullable", field_name)
             return
 
@@ -288,7 +288,13 @@ class DataValidator:
         fields = rule.get("fields", [])
         if len(fields) < 2:
             return
-        CrossFieldRules.validate_date_consistency(record, fields[0], fields[1])
+        schemas = self.schema.fields
+        if isinstance(schemas, dict):
+            schemas = schemas.values()
+        formats = {
+            field.name: field.date_format for field in schemas if field.date_format
+        }
+        CrossFieldRules.validate_date_consistency(record, fields[0], fields[1], formats)
 
     def _validate_production_consistency_rule(self, record: Dict[str, Any], rule: Dict):
         """Validate production data consistency."""

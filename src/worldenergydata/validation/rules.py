@@ -2,8 +2,10 @@
 Validation rules engine for energy data.
 """
 
+import calendar
+import math
 import re
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Callable, Dict, List, Optional, Union
 
 import pandas as pd
@@ -20,14 +22,62 @@ from .exceptions import (
 )
 from .schema import DataType, DateFormat
 
+# Keep fixed widths: strptime alone accepts single-digit months and days.
+_DATE_FORMATS = {
+    DateFormat.YYYYMM: (r"\d{6}", "%Y%m"),
+    DateFormat.YYYY_MM_DD: (r"\d{4}-\d{2}-\d{2}", "%Y-%m-%d"),
+    DateFormat.MM_DD_YYYY: (r"\d{2}/\d{2}/\d{4}", "%m/%d/%Y"),
+    DateFormat.DD_MM_YYYY: (r"\d{2}/\d{2}/\d{4}", "%d/%m/%Y"),
+    DateFormat.YYYYMMDD: (r"\d{8}", "%Y%m%d"),
+}
+
+
+def _date_format(fmt: DateFormat | str) -> DateFormat:
+    """Resolve the two schema enums and their string layouts."""
+    if not isinstance(fmt, str):
+        return DateFormat[fmt.name]
+    for kind, (_, layout) in _DATE_FORMATS.items():
+        if fmt in (kind.name, layout):
+            return kind
+    return DateFormat(fmt)
+
+
+def _calendar_dates(value: str, fmt: Optional[DateFormat] = None) -> set[datetime]:
+    """Return all valid readings, since slash dates may have two."""
+    dates = set()
+    for kind, (pattern, layout) in _DATE_FORMATS.items():
+        if fmt is not None and fmt != kind:
+            continue
+        if re.fullmatch(pattern, value):
+            try:
+                parsed = datetime.strptime(value, layout)
+            except ValueError:
+                continue
+            if kind != DateFormat.YYYYMM or 1900 <= parsed.year <= 2100:
+                dates.add(parsed)
+    return dates
+
+
+def _timestamp(value: str) -> datetime:
+    if not re.match(r"^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}", value):
+        raise ValueError("Expected a date and time with seconds")
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
 
 class ValidationRules:
     """Core validation rules for data quality checks."""
 
     @staticmethod
+    def is_missing(value: Any) -> bool:
+        return pd.api.types.is_scalar(value) and pd.isna(value)
+
+    @staticmethod
     def validate_required(value: Any, field_name: str, required: bool) -> bool:
         """Validate required field."""
-        if required and (value is None or value == ""):
+        if required and (
+            ValidationRules.is_missing(value)
+            or (isinstance(value, str) and value == "")
+        ):
             raise RequiredFieldError("Required field is missing", field=field_name)
         return True
 
@@ -39,12 +89,12 @@ class ValidationRules:
 
         type_validators = {
             DataType.STRING.value: lambda v: isinstance(v, str),
-            DataType.INTEGER.value: lambda v: isinstance(v, int)
+            DataType.INTEGER.value: lambda v: (
+                isinstance(v, int) and not isinstance(v, bool)
+            )
             or (isinstance(v, str) and v.isdigit()),
-            DataType.FLOAT.value: lambda v: isinstance(v, (int, float))
-            or ValidationRules._is_numeric_string(v),
-            DataType.DECIMAL.value: lambda v: isinstance(v, (int, float))
-            or ValidationRules._is_numeric_string(v),
+            DataType.FLOAT.value: ValidationRules._is_numeric_string,
+            DataType.DECIMAL.value: ValidationRules._is_numeric_string,
             DataType.BOOLEAN.value: lambda v: isinstance(v, bool)
             or v in ["true", "false", "True", "False", "0", "1"],
             DataType.DATE.value: lambda v: ValidationRules._is_date_string(v),
@@ -79,6 +129,11 @@ class ValidationRules:
         numeric_value = ValidationRules._to_numeric(value)
         if numeric_value is None:
             return True
+
+        if not math.isfinite(numeric_value):
+            raise RangeValidationError(
+                "Value must be finite", field=field_name, value=value
+            )
 
         if min_value is not None and numeric_value < min_value:
             raise RangeValidationError(
@@ -180,53 +235,37 @@ class ValidationRules:
         if not isinstance(value, str):
             value = str(value)
 
-        format_patterns = {
-            DateFormat.YYYYMM: r"^\d{6}$",
-            DateFormat.YYYY_MM_DD: r"^\d{4}-\d{2}-\d{2}$",
-            DateFormat.MM_DD_YYYY: r"^\d{2}/\d{2}/\d{4}$",
-            DateFormat.DD_MM_YYYY: r"^\d{2}/\d{2}/\d{4}$",
-            DateFormat.YYYYMMDD: r"^\d{8}$",
-            DateFormat.ISO8601: r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}",
-        }
-
-        pattern = format_patterns.get(date_format)
-        if pattern and not re.match(pattern, value):
+        try:
+            fmt = _date_format(date_format)
+        except ValueError as exc:
+            raise DateFormatError("Unsupported date format", field=field_name) from exc
+        if fmt == DateFormat.ISO8601:
+            valid = "T" in value and ValidationRules._is_datetime_string(value)
+        else:
+            valid = bool(_calendar_dates(value, fmt))
+        if not valid:
             raise DateFormatError(
                 "Invalid date format",
                 field=field_name,
                 value=value,
-                rule=f"Expected format: {date_format.value}",
+                rule=f"Expected format: {fmt.value}",
             )
-
-        # Additional validation for actual date values
-        if date_format == DateFormat.YYYYMM:
-            year = int(value[:4])
-            month = int(value[4:6])
-            if not (1900 <= year <= 2100) or not (1 <= month <= 12):
-                raise DateFormatError(
-                    "Invalid date values",
-                    field=field_name,
-                    value=value,
-                    rule="Valid year (1900-2100) and month (1-12)",
-                )
-
         return True
 
     @staticmethod
-    def _is_numeric_string(value: str) -> bool:
-        """Check if string represents a number."""
-        try:
-            float(value)
-            return True
-        except (ValueError, TypeError):
-            return False
+    def _is_numeric_string(value: Any) -> bool:
+        """Accept finite numbers and numeric strings, excluding booleans."""
+        number = ValidationRules._to_numeric(value)
+        return number is not None and math.isfinite(number)
 
     @staticmethod
     def _to_numeric(value: Any) -> Optional[float]:
         """Convert value to numeric."""
+        if pd.api.types.is_bool(value):
+            return None
         try:
             return float(value)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             return None
 
     @staticmethod
@@ -235,29 +274,18 @@ class ValidationRules:
         if not isinstance(value, str):
             return False
 
-        # Try common date patterns
-        patterns = [
-            r"^\d{4}-\d{2}-\d{2}$",  # YYYY-MM-DD
-            r"^\d{2}/\d{2}/\d{4}$",  # MM/DD/YYYY or DD/MM/YYYY
-            r"^\d{6}$",  # YYYYMM
-            r"^\d{8}$",  # YYYYMMDD
-        ]
-
-        return any(re.match(pattern, value) for pattern in patterns)
+        return bool(_calendar_dates(value))
 
     @staticmethod
     def _is_datetime_string(value: Any) -> bool:
-        """Check if value is a valid datetime string."""
+        """Check calendar and clock values as well as the timestamp shape."""
         if not isinstance(value, str):
             return False
-
-        # Try common datetime patterns
-        patterns = [
-            r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$",  # YYYY-MM-DD HH:MM:SS
-            r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}",  # ISO 8601
-        ]
-
-        return any(re.match(pattern, value) for pattern in patterns)
+        try:
+            _timestamp(value)
+            return True
+        except ValueError:
+            return False
 
 
 class CrossFieldRules:
@@ -265,63 +293,84 @@ class CrossFieldRules:
 
     @staticmethod
     def validate_date_consistency(
-        data: Dict[str, Any], start_field: str, end_field: str
+        data: Dict[str, Any],
+        start_field: str,
+        end_field: str,
+        date_formats: Optional[Dict[str, DateFormat]] = None,
     ) -> bool:
-        """Validate that end date is after start date."""
-        start_date = data.get(start_field)
-        end_date = data.get(end_field)
+        """Validate that the end date is no earlier than the start."""
+        if any(
+            ValidationRules.is_missing(data.get(f)) for f in (start_field, end_field)
+        ):
+            return True
 
-        if start_date is None or end_date is None:
-            return True  # Skip if either is missing
+        def parse(field: str) -> date:
+            value = data[field]
+            if isinstance(value, date):
+                return value
+            if not isinstance(value, str):
+                raise ValueError("Expected a date")
+            fmt = (date_formats or {}).get(field)
+            dates = _calendar_dates(value, _date_format(fmt) if fmt else None)
+            if not dates:
+                return _timestamp(value)
+            if len(dates) > 1:
+                raise ValueError("Ambiguous slash date without a declared format")
+            return dates.pop()
 
-        # Convert to comparable format
         try:
-            if isinstance(start_date, str):
-                start_date = datetime.fromisoformat(start_date.replace("/", "-"))
-            if isinstance(end_date, str):
-                end_date = datetime.fromisoformat(end_date.replace("/", "-"))
-
-            if end_date < start_date:
-                raise CrossFieldValidationError(
-                    "End date must be after start date",
-                    fields=[start_field, end_field],
-                    rule="date_consistency",
-                )
-        except (ValueError, TypeError):
-            # Skip validation if dates can't be parsed
-            pass
-
+            reversed_dates = parse(end_field) < parse(start_field)
+        except (ValueError, TypeError) as exc:
+            raise CrossFieldValidationError(
+                "Cannot compare supplied dates",
+                fields=[start_field, end_field],
+                rule="date_consistency",
+            ) from exc
+        if reversed_dates:
+            raise CrossFieldValidationError(
+                "End date must be after start date",
+                fields=[start_field, end_field],
+                rule="date_consistency",
+            )
         return True
 
     @staticmethod
     def validate_production_consistency(data: Dict[str, Any]) -> bool:
         """Validate production data consistency."""
-        days_on_prod = data.get("DAYS_ON_PROD", 0)
-        oil_prod = data.get("MON_O_PROD_VOL", 0)
-        gas_prod = data.get("MON_G_PROD_VOL", 0)
+        days = CrossFieldRules._measurement(data, "DAYS_ON_PROD")
+        month = data.get("PRODUCTION_DATE")
+        if month is not None:
+            month = str(month)
+            ValidationRules.validate_date_format(
+                month, "PRODUCTION_DATE", DateFormat.YYYYMM
+            )
+            limit = calendar.monthrange(int(month[:4]), int(month[4:]))[1]
+            if days > limit:
+                raise ConsistencyError(
+                    f"Production days exceed the {limit} days in {month}",
+                    field="DAYS_ON_PROD",
+                    rule="production_consistency",
+                )
 
-        # Convert to numeric
-        try:
-            days_on_prod = float(days_on_prod) if days_on_prod is not None else 0
-            oil_prod = float(oil_prod) if oil_prod is not None else 0
-            gas_prod = float(gas_prod) if gas_prod is not None else 0
-        except (ValueError, TypeError):
-            return True  # Skip validation if conversion fails
-
-        # If no production days, volumes should be zero
-        if days_on_prod == 0 and (oil_prod > 0 or gas_prod > 0):
+        volumes = ("MON_O_PROD_VOL", "MON_G_PROD_VOL", "MON_W_PROD_VOL")
+        if days == 0 and any(
+            CrossFieldRules._measurement(data, field) != 0
+            for field in volumes
+            if not ValidationRules.is_missing(data.get(field))
+        ):
             raise ConsistencyError(
                 "Production volumes should be zero when days on production is zero",
                 field="DAYS_ON_PROD",
                 rule="production_consistency",
             )
-
-        # If there are production days, at least one volume should be non-zero
-        if days_on_prod > 0 and oil_prod == 0 and gas_prod == 0:
-            # This is a warning, not necessarily an error
-            pass  # Could log warning here
-
         return True
+
+    @staticmethod
+    def _measurement(data: Dict[str, Any], field: str) -> float:
+        value = ValidationRules._to_numeric(data.get(field))
+        if value is None or not math.isfinite(value):
+            raise ConsistencyError("Expected a finite number", field=field)
+        return value
 
     @staticmethod
     def validate_sum_consistency(
@@ -331,21 +380,10 @@ class CrossFieldRules:
         tolerance: float = 0.01,
     ) -> bool:
         """Validate that component fields sum to total field."""
-        components = []
-        for field in component_fields:
-            value = data.get(field, 0)
-            try:
-                components.append(float(value) if value is not None else 0)
-            except (ValueError, TypeError):
-                return True  # Skip validation if conversion fails
-
-        total = data.get(total_field, 0)
-        try:
-            total = float(total) if total is not None else 0
-        except (ValueError, TypeError):
-            return True
-
-        calculated_total = sum(components)
+        calculated_total = sum(
+            CrossFieldRules._measurement(data, f) for f in component_fields
+        )
+        total = CrossFieldRules._measurement(data, total_field)
 
         if abs(calculated_total - total) > tolerance:
             raise ConsistencyError(
@@ -361,15 +399,9 @@ class CrossFieldRules:
         data: Dict[str, Any], percentage_fields: List[str], tolerance: float = 0.01
     ) -> bool:
         """Validate that percentage fields sum to 100."""
-        percentages = []
-        for field in percentage_fields:
-            value = data.get(field, 0)
-            try:
-                percentages.append(float(value) if value is not None else 0)
-            except (ValueError, TypeError):
-                return True  # Skip validation if conversion fails
-
-        total_percentage = sum(percentages)
+        total_percentage = sum(
+            CrossFieldRules._measurement(data, f) for f in percentage_fields
+        )
 
         if abs(total_percentage - 100.0) > tolerance:
             raise ConsistencyError(
