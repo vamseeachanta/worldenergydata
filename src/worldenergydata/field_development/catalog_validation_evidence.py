@@ -5,6 +5,7 @@ import datetime
 import importlib.util
 import io
 import json
+import math
 import re
 from pathlib import Path
 
@@ -29,6 +30,15 @@ def validate_date(row):
     precision, value = row.get("precision"), row.get("event_date")
     require(precision in PRECISIONS, "unsupported date precision")
     require(value or precision == "unknown", "blank date requires unknown precision")
+    if precision == "range":
+        bounds = value.split("/") if isinstance(value, str) else []
+        require(
+            len(bounds) == 2 and len(bounds[0]) == len(bounds[1]), "invalid date range"
+        )
+        for bound in bounds:
+            unit = {4: "year", 7: "month", 10: "day"}.get(len(bound))
+            validate_date({"precision": unit, "event_date": bound})
+        require(bounds[0] <= bounds[1], "reversed date range")
     if precision in {"day", "upper_bound_day"}:
         try:
             require(isinstance(value, str) and len(value) == 10, "invalid day date")
@@ -42,7 +52,9 @@ def validate_date(row):
     }
     if precision in patterns:
         require(
-            isinstance(value, str) and re.fullmatch(patterns[precision], value),
+            isinstance(value, str)
+            and re.fullmatch(patterns[precision], value)
+            and int(value[:4]) > 0,
             "date does not match precision",
         )
 
@@ -59,6 +71,8 @@ def validate_evidence(tables):
     sources = unique(tables.get("sources", []), "source_ref")
     for row in tables.get("milestone_observations", []):
         validate_date(row)
+        require(common.nonblank(row.get("scope")), "invalid milestone scope")
+        require(common.nonblank(row.get("subject")), "invalid milestone subject")
     for table in ("field_observations", "cost_observations", "milestone_observations"):
         for row in tables.get(table, []):
             require(
@@ -75,7 +89,25 @@ def validate_evidence(tables):
         validate_inherited_parent(row)
 
 
+def validate_depth(depth):
+    if isinstance(depth, dict):
+        low, high = depth.get("min"), depth.get("max")
+    else:
+        low = high = depth
+    require(
+        all(type(v) in {int, float} and math.isfinite(v) for v in (low, high))
+        and 0 <= low <= high,
+        "invalid water depth",
+    )
+
+
 def validate_field(row):
+    require(
+        row.get("development") is None or isinstance(row["development"], str),
+        "invalid field development",
+    )
+    if row.get("water_depth_m") is not None:
+        validate_depth(row["water_depth_m"])
     require(
         all(
             isinstance(row.get(k), str) and row[k].strip()

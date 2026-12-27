@@ -25,6 +25,7 @@ validation = common.validation
 canonical = common.canonical
 digest_bytes = common.digest_bytes
 validate_evidence = common.validate_evidence
+build_relationships = common.load_peer("catalog_build_registry").build_relationships
 
 
 def csv_bytes(rows):
@@ -209,7 +210,37 @@ def read_bundle(out_dir, public_only=False):
         relationships=read_optional_csv("entity_relationships.csv"),
     )
     validation.validate_bundle(bundle)
+    _validate_scope_bindings(bundle)
     return bundle
+
+
+def _validate_scope_bindings(bundle):
+    dataset = bundle["manifest"]["dataset_id"]
+    entities, evidence = bundle["entities"], bundle["evidence"]
+    links = {r["record_id"]: r for r in bundle["links"]["records"]}
+    for row in evidence["cost_observations"]:
+        link = links[common.record_id(dataset, "cost_observations", row)]
+        name = row["entity_or_scope"]
+        scope = input_contract.cost_scope(row)
+        target = input_contract.name_candidate(entities, scope, name)
+        if (
+            (scope is not None and target is None)
+            or link["table"] != "cost_observations"
+            or link["subject"] != name
+            or link["entity_id"] != (target["entity_id"] if target else None)
+            or link["link_status"] != ("candidate" if target else "unresolved")
+        ):
+            raise ValueError("cost link does not match observation scope")
+
+    # Rebuild native IDs before CSV turns null dates and vintages into empty cells.
+    expected = build_relationships(dataset, evidence, entities)
+    supported = {
+        r["relationship_id"]: r for r in validation.parsed_csv(csv_bytes(expected))
+    }
+    for row in bundle["relationships"]:
+        if row["status"] == "supported" and row["predicate"] in {"part_of", "phase_of"}:
+            if supported.get(row["relationship_id"]) != row:
+                raise ValueError("relationship does not match membership evidence")
 
 
 def _read_pinned_artifacts(out, manifest):

@@ -61,32 +61,21 @@ def build_links(dataset, evidence, entities, parent_csv):
 
 
 def _linked_entity(dataset, table, row, entities, by_id):
-    name = row.get(
-        "name",
-        row.get("subject", row.get("entity_or_scope", row.get("project", ""))),
-    )
+    name = row.get("name", row.get("project", ""))
     entity = None
     if table == "field_observations":
         entity = by_id.get(f"{dataset}:{row['entity_id']}")
         if not entity:
             raise ValueError("missing original entity identity")
     if table == "cost_observations":
-        scope = {
-            "project": "development",
-            "block": "block",
-            "contract_bundle": "contract_bundle",
-        }.get(row["scope_type"])
-        entity = input_contract.name_candidate(entities, scope, name)
-    if table == "milestone_observations":
-        scope = next(
-            (
-                s
-                for s in ("field", "well", "phase", "development")
-                if row["scope"].startswith(s)
-            ),
-            None,
+        name = row["entity_or_scope"]
+        entity = input_contract.name_candidate(
+            entities, input_contract.cost_scope(row), name
         )
-        entity = input_contract.name_candidate(entities, scope, name)
+    if table == "milestone_observations":
+        name = row["subject"]
+        if row["scope"] in {"field", "well", "phase", "development"}:
+            entity = input_contract.name_candidate(entities, row["scope"], name)
     return name, entity
 
 

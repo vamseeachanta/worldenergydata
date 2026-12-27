@@ -67,11 +67,19 @@ def build_registry(dataset, observations):
     return sorted(entities, key=lambda row: row["entity_id"])
 
 
+def _parent_scope(row):
+    return row.get("parent_entity_id") or row.get("development") or row.get("project")
+
+
 def supplement_registry(dataset, evidence, entities):
     """Retain typed scopes; ambiguous names or parent scopes never merge silently."""
     parent_scopes = {}
+    for row in evidence["field_observations"]:
+        scope = TYPE_MAP.get(row["entity_type"], row["entity_type"])
+        if scope in {"phase", "well"}:
+            parent_scopes[scope, row["name"]] = _parent_scope(row)
     for scope, name, table, row in input_contract.scope_claims(evidence):
-        parent = row.get("parent_entity_id", row.get("development", row.get("project")))
+        parent = _parent_scope(row)
         key = scope, name
         if scope in {"well", "phase"}:
             if key in parent_scopes and parent_scopes[key] != parent:
@@ -104,8 +112,10 @@ def supplement_registry(dataset, evidence, entities):
 def build_relationships(dataset, evidence, entities):
     output = []
     for row in evidence["field_observations"]:
+        if row.get("development") in {None, "", "Unassigned"}:
+            continue
         target = input_contract.name_candidate(
-            entities, "development", row.get("development")
+            entities, "development", row["development"]
         )
         subject = f"{dataset}:{row['entity_id']}"
         if not target or subject == target["entity_id"]:

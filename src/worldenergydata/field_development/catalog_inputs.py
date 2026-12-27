@@ -130,9 +130,10 @@ def pinned_inputs(snapshot, legacy_csv, parent_csv, validate):
         inherited_cost_parent=hashlib.sha256(parent_raw).hexdigest(),
         original_manifest=hashlib.sha256(manifest_raw).hexdigest(),
     )
+    parent = manifest.get("inherited_cost_input")
+    require(isinstance(parent, dict), "invalid inherited cost parent pin")
     require(
-        hashes["inherited_cost_parent"]
-        == manifest.get("inherited_cost_input", {}).get("sha256"),
+        hashes["inherited_cost_parent"] == parent.get("sha256"),
         "parent cost input digest mismatch",
     )
     validate(tables)
@@ -147,22 +148,27 @@ def name_candidate(entities, scope, name):
     return matches[0] if matches else None
 
 
+def cost_scope(row):
+    if row["scope_type"] == "project" and row["entity_or_scope"] == "Unassigned":
+        return None
+    return {
+        "project": "development",
+        "block": "block",
+        "contract_bundle": "contract_bundle",
+    }.get(row["scope_type"])
+
+
 def scope_claims(evidence):
     for row in evidence["field_observations"]:
         if row.get("development") not in {None, "", "Unassigned"}:
             yield "development", row["development"], "field_observations", row
     for row in evidence["cost_observations"]:
-        scope = {
-            "project": "development",
-            "block": "block",
-            "contract_bundle": "contract_bundle",
-        }.get(row["scope_type"])
+        scope = cost_scope(row)
         if scope:
             yield scope, row["entity_or_scope"], "cost_observations", row
     for row in evidence["milestone_observations"]:
-        scope = next((s for s in ("well", "phase") if row["scope"].startswith(s)), None)
-        if scope:
-            yield scope, row["subject"], "milestone_observations", row
+        if row["scope"] in {"well", "phase"}:
+            yield row["scope"], row["subject"], "milestone_observations", row
 
 
 def parent_link(row, cached_parent, fingerprint):

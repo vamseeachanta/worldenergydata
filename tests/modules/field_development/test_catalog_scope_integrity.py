@@ -1,0 +1,227 @@
+"""Publication and readback regressions for source-scoped catalog evidence."""
+
+import json
+
+import pytest
+
+from tests.modules.field_development import catalog_test_support as support
+from tests.modules.field_development.test_catalog_input_contract import replace_table
+
+api = support.api
+inputs = support.inputs
+
+
+def public_bundle(api, inputs):
+    matrix = support.reviewed_matrix(api.build_integration(*inputs))
+    return api.public_export(api.build_integration(*inputs, eligibility=matrix))
+
+
+def read_public(api, inputs, tmp_path):
+    out = tmp_path / "public"
+    api.write_bundle(public_bundle(api, inputs), out)
+    return api.read_bundle(out, public_only=True)
+
+
+def reject_rewritten(api, bundle, tmp_path, reason):
+    out = tmp_path / "public"
+    support.tamper_persisted_bundle(api, bundle, out)
+    with pytest.raises(ValueError, match=reason):
+        api.read_bundle(out, public_only=True)
+    with pytest.raises(ValueError, match=reason):
+        api.write_bundle(bundle, tmp_path / "invalid")
+
+
+@pytest.mark.parametrize("key", ["permission_ref", "approval_ref", "basis"])
+@pytest.mark.parametrize("value", [True, "   "])
+@pytest.mark.parametrize("readback", [False, True])
+def test_signoff_requires_text(api, inputs, tmp_path, key, value, readback):
+    bundle = public_bundle(api, inputs)
+    api.write_bundle(bundle, tmp_path / "public")
+    matrix = bundle["eligibility"]
+    cost = next(r for r in matrix if r["table"] == "cost_observations")
+    cost.update(decision="permission_granted", permission_ref="fixture permission")
+    cost[key] = value
+    if readback:
+        bundle["manifest"]["eligibility_sha256"] = api.row_fingerprint(matrix)
+        reject_rewritten(api, bundle, tmp_path, "eligibility")
+    else:
+        with pytest.raises(ValueError, match="signoff|permission"):
+            api.build_integration(*inputs, eligibility=matrix)
+
+
+@pytest.mark.parametrize("registered", [True, False])
+def test_phase_parent_conflict(api, inputs, registered):
+    milestones = [
+        dict(
+            scope="phase",
+            subject="Phase 1",
+            source_ref="s1",
+            precision="year",
+            event_date=year,
+            development=parent,
+            parent_entity_id=None,
+        )
+        for year, parent in [("2020", "A"), ("2026", "B")]
+    ]
+    if registered:
+        fields = support.field_rows()
+        fields[-1].update(name="Phase 1", development="A")
+        replace_table(inputs, "field_observations", fields)
+        milestones.pop(0)
+    replace_table(inputs, "milestone_observations", milestones)
+    with pytest.raises(ValueError, match="parent"):
+        api.build_integration(*inputs)
+
+
+@pytest.mark.parametrize("other,value,misnamed", [("Alpha", 1, 0), ("Kaminho", 6, 1)])
+def test_cost_uses_explicit_scope(api, inputs, tmp_path, other, value, misnamed):
+    rows = support.evidence_tables([])["cost_observations"]
+    rows.append(dict(rows[0], cost_id="c2", entity_or_scope=other, value=value))
+    rows[misnamed]["name"] = rows[1 - misnamed]["entity_or_scope"]
+    replace_table(inputs, "cost_observations", rows)
+    bundle = read_public(api, inputs, tmp_path)
+    reader = api.CatalogEvidence(bundle)
+    assert {
+        e["primary_name"]: [
+            r["observation"]["value"]
+            for r in reader.entity(e["entity_id"])["records"]
+            if r["table"] == "cost_observations"
+        ]
+        for e in bundle["entities"]
+        if e["entity_type"] == "development"
+    } == {"Dalia": [3.4], other: [value]}
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_development_has_memberships_without_field_depths(
+    api, inputs, tmp_path, reverse
+):
+    fields = support.field_rows()[:2]
+    for row in fields:
+        row.update(development="Alpha", water_depth_scope="field")
+    replace_table(inputs, "field_observations", fields[::-1] if reverse else fields)
+    bundle = read_public(api, inputs, tmp_path)
+    alpha = next(e for e in bundle["entities"] if e["primary_name"] == "Alpha")
+    view = api.CatalogEvidence(bundle).entity(alpha["entity_id"])
+    assert len(view["relationships"]) == 2
+    assert view["records"] == []
+
+
+def test_unassigned_project_remains_unresolved(api, inputs, tmp_path):
+    costs = support.evidence_tables([])["cost_observations"]
+    costs[0]["entity_or_scope"] = "Unassigned"
+    replace_table(inputs, "cost_observations", costs)
+    bundle = read_public(api, inputs, tmp_path)
+    assert bundle["relationships"] == []
+    assert all(e["primary_name"] != "Unassigned" for e in bundle["entities"])
+    cost = next(
+        r for r in bundle["links"]["records"] if r["table"] == "cost_observations"
+    )
+    assert cost["entity_id"] is None and cost["link_status"] == "unresolved"
+
+
+@pytest.mark.parametrize("target", ["ao-cameia", "development:kaminho"])
+def test_reject_redirected_cost(api, inputs, tmp_path, target):
+    fields = support.field_rows()
+    fields[0]["development"] = "Kaminho"
+    replace_table(inputs, "field_observations", fields)
+    bundle = read_public(api, inputs, tmp_path)
+    cost = next(
+        r for r in bundle["links"]["records"] if r["table"] == "cost_observations"
+    )
+    cost["entity_id"] = bundle["manifest"]["dataset_id"] + ":" + target
+    reject_rewritten(api, bundle, tmp_path, "cost")
+
+
+@pytest.mark.parametrize("change", ["id", "target", "both"])
+def test_reject_redirected_membership(api, inputs, tmp_path, change):
+    fields = support.field_rows()
+    fields[0]["development"] = "Kaminho"
+    replace_table(inputs, "field_observations", fields)
+    bundle = read_public(api, inputs, tmp_path)
+    relation = bundle["relationships"][0]
+    dataset = bundle["manifest"]["dataset_id"]
+    if change == "id":
+        relation["relationship_id"] = dataset + ":relationship:" + "0" * 64
+    else:
+        relation["object_entity_id"] = dataset + ":development:dalia"
+        if change == "both":
+            del relation["relationship_id"]
+            relation["effective_date"] = None
+            relation["relationship_id"] = (
+                dataset + ":relationship:" + api.row_fingerprint(relation)
+            )
+    reject_rewritten(api, bundle, tmp_path, "relationship")
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_wellhead_does_not_identify_a_well(api, inputs, tmp_path, existing):
+    row = support.evidence_tables([])["milestone_observations"][0]
+    rows = [dict(row, scope="wellhead")]
+    if existing:
+        rows.append(dict(row, scope="well"))
+    replace_table(inputs, "milestone_observations", rows)
+    bundle = read_public(api, inputs, tmp_path)
+    assert sum(e["entity_type"] == "well" for e in bundle["entities"]) == int(existing)
+    rid = api.record_id(
+        bundle["manifest"]["dataset_id"], "milestone_observations", rows[0]
+    )
+    assert api.CatalogEvidence(bundle).record(rid)["entity_id"] is None
+
+
+@pytest.mark.parametrize(
+    "value",
+    [-1700, True, {"min": 1200, "max": 600}, {"min": False, "max": 600}, {"min": 1}],
+)
+def test_invalid_depth(api, inputs, value):
+    fields = support.field_rows()
+    fields[0]["water_depth_m"] = value
+    replace_table(inputs, "field_observations", fields)
+    with pytest.raises(ValueError, match="depth"):
+        api.build_integration(*inputs)
+
+
+@pytest.mark.parametrize(
+    "changes,reason",
+    [
+        ({"scope": None}, "scope"),
+        ({"subject": None}, "subject"),
+        ({"subject": "  "}, "subject"),
+        ({"precision": "range", "event_date": True}, "range"),
+        ({"precision": "range", "event_date": "2026/2020"}, "range"),
+        ({"precision": "year", "event_date": "0000"}, "date"),
+    ],
+)
+def test_invalid_milestone(api, inputs, changes, reason):
+    well = support.evidence_tables([])["milestone_observations"][1]
+    replace_table(inputs, "milestone_observations", [dict(well, **changes)])
+    with pytest.raises(ValueError, match=reason):
+        api.build_integration(*inputs)
+
+
+@pytest.mark.parametrize(
+    "bounds", ["2020/2026", "2020-02/2020-03", "2020-02-29/2020-03-01"]
+)
+def test_ordered_date_range_preserved(api, inputs, tmp_path, bounds):
+    row = support.evidence_tables([])["milestone_observations"][0]
+    row.update(precision="range", event_date=bounds)
+    replace_table(inputs, "milestone_observations", [row])
+    assert read_public(api, inputs, tmp_path)["evidence"]["milestone_observations"] == [
+        row
+    ]
+
+
+def test_invalid_development(api, inputs):
+    fields = support.field_rows()
+    fields[0]["development"] = False
+    replace_table(inputs, "field_observations", fields)
+    with pytest.raises(ValueError, match="development"):
+        api.build_integration(*inputs)
+
+
+def test_null_parent_pin(api, inputs):
+    path = inputs[0] / "manifest.json"
+    manifest = json.loads(path.read_text())
+    support.write_json(path, dict(manifest, inherited_cost_input=None))
+    with pytest.raises(ValueError, match="parent|inherited"):
+        api.build_integration(*inputs)

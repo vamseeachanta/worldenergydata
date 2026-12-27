@@ -20,6 +20,7 @@ TYPE_MAP = common.TYPE_MAP
 HASH = common.HASH
 require = common.require
 unique = common.unique
+nonblank = common.nonblank
 fingerprint = common.fingerprint
 
 
@@ -195,8 +196,8 @@ def validate_public_eligibility(bundle):
         )
         require(
             decision.get("reviewer") == "Vamsee"
-            and decision.get("approval_ref")
-            and decision.get("basis"),
+            and nonblank(decision.get("approval_ref"))
+            and nonblank(decision.get("basis")),
             "missing owner eligibility evidence",
         )
         require(
@@ -204,6 +205,6 @@ def validate_public_eligibility(bundle):
         )
         if decision["decision"] == "permission_granted":
             require(
-                decision.get("permission_ref"),
+                nonblank(decision.get("permission_ref")),
                 "missing eligibility permission evidence",
             )

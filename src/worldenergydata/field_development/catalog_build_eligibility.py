@@ -15,6 +15,7 @@ else:
     _spec.loader.exec_module(common)
 
 input_contract = common.input_contract
+nonblank = common.validation.nonblank
 
 
 def eligibility_matrix(links, decisions):
@@ -68,14 +69,14 @@ def _validate_eligibility_update(row, update):
     }:
         if (
             update.get("reviewer") != "Vamsee"
-            or not update.get("approval_ref")
+            or not nonblank(update.get("approval_ref"))
             or update.get("reviewed_sha256") != row["sha256"]
-            or not update.get("basis")
+            or not nonblank(update.get("basis"))
         ):
             raise ValueError(
                 "eligibility requires signoff evidence claim on record digest"
             )
-        if update["decision"] == "permission_granted" and not update.get(
-            "permission_ref"
+        if update["decision"] == "permission_granted" and not nonblank(
+            update.get("permission_ref")
         ):
             raise ValueError("permission record required")
