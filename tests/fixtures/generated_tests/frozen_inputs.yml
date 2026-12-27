@@ -1,0 +1,23 @@
+# Factories create the named inputs in pytest's temporary directory.
+- id: well_status
+  factory: tests.unit.bsee.data.test_borehole_well_status:_recorded_archive
+  inputs: [5010delimit.zip, source_manifest.json]
+  call: scripts.bsee.build_well_status_snapshot:build
+  hook: write_well_status_snapshot
+  mutate: 5010delimit.zip
+  exception: worldenergydata.common.input_snapshot:InputIntegrityError
+  match: input changed during build
+  outputs: [well_status.csv, well_status.json]
+  sidecar: well_status.json
+  digests: {source.archive_sha256: 5010delimit.zip, csv_sha256: well_status.csv}
+- id: field_reserves
+  factory: tests.fixtures.generated_tests.builders:reserves_files
+  inputs: [Hist.zip, manifest.json]
+  call: scripts.bsee.build_field_reserves_snapshot:build
+  hook: write_field_reserves_snapshot
+  mutate: Hist.zip
+  exception: worldenergydata.common.input_snapshot:InputIntegrityError
+  match: input changed during build
+  outputs: [field_reserves_history.csv, field_reserves_history.json]
+  sidecar: field_reserves_history.json
+  digests: {source.archive_sha256: Hist.zip, csv_sha256: field_reserves_history.csv}

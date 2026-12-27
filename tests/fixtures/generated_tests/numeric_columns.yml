@@ -1,0 +1,19 @@
+# Synthetic inputs from test_adapter_volume_text. Only marked columns are strict.
+- id: ukcs_oil
+  factory: tests.unit.production.unified.test_adapter_volume_text:_frame
+  args: [field, [5.0, 1.0]]
+  call: worldenergydata.production.unified.adapters.ukcs_adapter:UkcsAdapter
+  method: _loader_to_standard_columns
+  field: oil_bbl
+  prohibit_separators: true
+  exception: ValueError
+  match: oil_bbl
+- id: brazil_oil
+  factory: tests.unit.production.unified.test_adapter_volume_text:_frame
+  args: [field_name, [5.0, 1.0]]
+  call: worldenergydata.production.unified.adapters.brazil_anp_adapter:BrazilAnpAdapter
+  method: _loader_to_standard_columns
+  field: oil_bbl
+  prohibit_separators: true
+  exception: ValueError
+  match: oil_bbl

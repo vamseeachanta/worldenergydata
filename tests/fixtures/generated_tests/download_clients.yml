@@ -1,0 +1,33 @@
+# Synthetic responses from the CORES and NSTA download budget tests.
+# Refresh an existing cache. Protect the final file and any completion record.
+- id: cores
+  call: worldenergydata.spain.production.cores_source:CoresWorkbookSource
+  cache_arg: cache_root
+  cache: [raw/gas-production.xlsx, metadata/cores_refresh_metadata.json]
+  method: download_all
+  kwargs: {validate_links: false, force_refresh: true}
+  budget: max_bytes
+  transport: urlopen
+  chunk: 65536
+  headers: {Content-Type: application/vnd.ms-excel}
+  responses:
+    - {request: crude-oil-production.xlsx, body: oooooooooo}
+    - {request: gas-production.xlsx, body: ggggggg}
+  exception: worldenergydata.spain.production.cores_source:CoresDownloadBudgetExceeded
+  interrupted: InterruptedError
+- id: nsta
+  call: worldenergydata.ukcs.production.nsta_client:NSTAClient
+  cache_arg: cache_dir
+  cache: [nsta_production_2022_monthly.csv]
+  method: download
+  kwargs: {year: 2022, force_refresh: true}
+  budget: max_total_bytes
+  transport: requests
+  chunk: 65536
+  responses:
+    - request: {resultOffset: 0}
+      body: '{"features":[{"attributes":{"FIELDNAME":"A"}}],"exceededTransferLimit":true}'
+    - request: {resultOffset: 1}
+      body: '{"features":[{"attributes":{"FIELDNAME":"B"}}]}'
+  exception: worldenergydata.ukcs.production.nsta_client:NSTADownloadBudgetExceeded
+  interrupted: InterruptedError
