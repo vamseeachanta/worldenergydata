@@ -20,6 +20,10 @@ See tests/fixtures/generated_tests for complete input examples.
   A method selects an instance method on a no-argument constructor.
   For fractional baselines specify a valid integer control for that parameter.
 
+Unquoted numbers must be plain decimals and flags true or false: 12:30, 010,
+1_000, 0x10, .inf, .nan and yes are refused instead of becoming numbers.
+A column factory must return at least one row with the declared field.
+
 Output embeds the reviewed rows and references the original MCP fixtures.
 To change a test, review the input and generate to a fresh path.
 """
