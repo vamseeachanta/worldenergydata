@@ -1,4 +1,4 @@
-<!DOCTYPE html><html><head><meta charset='utf-8'><title>Lower Tertiary Comprehensive Field Report</title><style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:1200px;margin:2em auto;padding:0 1em;color:#222;}h1{border-bottom:2px solid #333;padding-bottom:0.4em;}h2{margin-top:2em;color:#003366;border-bottom:1px solid #ccc;padding-bottom:0.3em;}h3{margin-top:1.5em;color:#444;}table{border-collapse:collapse;margin:1em 0;font-size:0.9em;}th,td{border:1px solid #ccc;padding:0.4em 0.7em;text-align:left;}th{background:#f4f4f4;}.meta{color:#666;font-size:0.9em;margin-bottom:1em;}.caveat{background:#fff3cd;border-left:4px solid #f0ad4e;padding:0.6em 1em;margin:1em 0;}.exec-summary{background:#eef6fc;border-left:4px solid #3a7bd5;padding:1em 1.5em;margin:1em 0;}.field-section{border:1px solid #ddd;padding:1em 1.4em;margin:1em 0;border-radius:4px;background:#fafafa;}code{background:#f4f4f4;padding:0.1em 0.3em;border-radius:3px;}td,th{overflow-wrap:anywhere;}table{table-layout:fixed;width:100%;}@media print{@page{size:A4 landscape;margin:12mm;}body{margin:0;max-width:none;font-size:10pt;}table{font-size:8pt;}.field-section{break-before:page;}tr{break-inside:avoid;}}</style></head><body><h1>Lower Tertiary Comprehensive Field Report</h1><div class='meta'>Revision: D &middot; Issue date: 2026-12-17 &middot; 10 GoM Lower Tertiary fields</div><h2>Executive Summary</h2><div class='exec-summary'><ul><li>Economic basis: constant scenario oil price $70.0/bbl; discount rate 10.0%; before corporate tax. Costs are assumed (unsourced configuration value, #651), at the configuration dates.</li><li>Portfolio totals: 10 fields, $52,500 M aggregate scenario capex</li><li>Strongest economics: <strong>Shenandoah</strong> (NPV $8,569.8 M @ 10.0%, breakeven $26.3/bbl)</li><li>Marginal at base case: Julia (NPV &lt; 0 at $70.0/bbl with documented decline-curve cashflow)</li><li>Operator concentration: Among fields with uncontested configuration working interests (publicly sourced for Julia only), BP has the largest working-interest-weighted scenario capex share, 41.1% across two fields.</li><li>Dominant tech generation: <strong>Subsea 20K</strong> (5 fields, $28,400 M total scenario capex)</li><li>Pre-FID configurations: 2 fields classified pre-FID; current sanction status is not established. Capital estimates are assumed.</li><li>Caveats: cashflow basis is documented decline-curve (OGOR-grounded follow-up under #367); HSE coverage minimum-viable pending #366; live cost benchmarking pending #343 + #344</li></ul></div><h2>Revision history</h2><table border="1" class="dataframe">
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>Lower Tertiary Comprehensive Field Report</title><style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:1200px;margin:2em auto;padding:0 1em;color:#222;}h1{border-bottom:2px solid #333;padding-bottom:0.4em;}h2{margin-top:2em;color:#003366;border-bottom:1px solid #ccc;padding-bottom:0.3em;}h3{margin-top:1.5em;color:#444;}table{border-collapse:collapse;margin:1em 0;font-size:0.9em;}th,td{border:1px solid #ccc;padding:0.4em 0.7em;text-align:left;}th{background:#f4f4f4;}.meta{color:#666;font-size:0.9em;margin-bottom:1em;}.caveat{background:#fff3cd;border-left:4px solid #f0ad4e;padding:0.6em 1em;margin:1em 0;}.exec-summary{background:#eef6fc;border-left:4px solid #3a7bd5;padding:1em 1.5em;margin:1em 0;}.field-section{border:1px solid #ddd;padding:1em 1.4em;margin:1em 0;border-radius:4px;background:#fafafa;}code{background:#f4f4f4;padding:0.1em 0.3em;border-radius:3px;}td,th{overflow-wrap:anywhere;}table{table-layout:fixed;width:100%;}@media print{@page{size:A4 landscape;margin:12mm;}body{margin:0;max-width:none;font-size:10pt;}table{font-size:8pt;}.field-section{break-before:page;}tr{break-inside:avoid;}}</style></head><body><h1>Lower Tertiary Comprehensive Field Report</h1><div class='meta'>Revision: E &middot; Issue date: 2026-12-27 &middot; 10 GoM Lower Tertiary fields</div><h2>Executive Summary</h2><div class='exec-summary'><ul><li>Economic basis: constant scenario oil price $70.0/bbl; discount rate 10.0%; before corporate tax. Costs are assumed (unsourced configuration value, #651), at the configuration dates.</li><li>Portfolio totals: 10 fields, $52,500 M aggregate scenario capex</li><li>Strongest economics: <strong>Shenandoah</strong> (NPV $8,569.8 M @ 10.0%, breakeven $26.3/bbl)</li><li>Marginal at base case: Julia (NPV &lt; 0 at $70.0/bbl with documented decline-curve cashflow)</li><li>Operator concentration: Among fields with uncontested configuration working interests (publicly sourced for Julia only), BP has the largest working-interest-weighted scenario capex share, 41.1% across two fields.</li><li>Dominant tech generation: <strong>Subsea 20K</strong> (5 fields, $28,400 M total scenario capex)</li><li>Pre-FID configurations: 2 fields classified pre-FID; current sanction status is not established. Capital estimates are assumed.</li><li>Caveats: cashflow basis is documented decline-curve (OGOR-grounded follow-up under #367); HSE coverage minimum-viable pending #366; live cost benchmarking pending #343 + #344</li></ul></div><h2>Revision history</h2><table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th>revision</th>
@@ -27,8 +27,13 @@
       <td>2026-12-17</td>
       <td>Concentration comparisons rebuilt from the current configuration, excluding all three fields with contradicted or unverified working interests.</td>
     </tr>
+    <tr>
+      <td>E</td>
+      <td>2026-12-27</td>
+      <td>Annual MIRR now uses annual cashflows and the scenario reinvestment rate throughout the project horizon.</td>
+    </tr>
   </tbody>
-</table><p>Revision history: each row identifies an issue and its reason.</p><h2>Economic basis</h2><p>Oil-price deck: $70.0/bbl, constant nominal scenario; discount rate: 10.0%; reinvestment rate: 6.0%; horizon: 20 years; plateau duration: 3 years; annual decline: 8.0%. Unsourced field inputs are assumed (unsourced configuration value, #651). Generic discount, reinvestment and decline rates and horizon defaults are assumed, based on previous experience. Capital is charged at inception; oil-only cashflows deduct operating costs and the configured royalty, before corporate tax. NPV is discounted to model inception, without calendar-year alignment. Gas revenue, escalation and decommissioning are not modelled. Paired development entries retain combined capital and plateau rates; separate field splits are not established. Configuration dates govern the input basis; the issue date does not refresh those inputs. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).</p><h2>Portfolio Economics — All Fields</h2><table border="1" class="dataframe">
+</table><p>Revision history: each row identifies an issue and its reason.</p><h2>Economic basis</h2><p>Oil-price deck: $70.0/bbl, constant nominal scenario; discount rate: 10.0%; reinvestment rate: 6.0%; horizon: 20 years; plateau duration: 3 years; annual decline: 8.0%. Unsourced field inputs are assumed (unsourced configuration value, #651). Generic discount, reinvestment and decline rates and horizon defaults are assumed, based on previous experience. Capital is charged at inception; oil-only cashflows deduct operating costs and the configured royalty, before corporate tax. NPV is discounted to model inception, without calendar-year alignment. Gas revenue, escalation and decommissioning are not modelled. Paired development entries retain combined capital and plateau rates; separate field splits are not established. Configuration dates govern the input basis; the issue date does not refresh those inputs. MIRR uses annual cashflows and annual reinvestment.</p><h2>Portfolio Economics — All Fields</h2><table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th>field_id</th>
@@ -60,7 +65,7 @@
       <td>75.0</td>
       <td>2,177.4</td>
       <td>17.3</td>
-      <td>Not established</td>
+      <td>9.0</td>
       <td>5.0</td>
       <td>55.2</td>
       <td>documented_decline_curve_v1</td>
@@ -79,7 +84,7 @@
       <td>75.0</td>
       <td>2,577.4</td>
       <td>19.2</td>
-      <td>Not established</td>
+      <td>9.4</td>
       <td>5.0</td>
       <td>52.5</td>
       <td>documented_decline_curve_v1</td>
@@ -98,7 +103,7 @@
       <td>75.0</td>
       <td>4,372.9</td>
       <td>36.9</td>
-      <td>Not established</td>
+      <td>12.2</td>
       <td>3.0</td>
       <td>40.3</td>
       <td>documented_decline_curve_v1</td>
@@ -117,7 +122,7 @@
       <td>94.0</td>
       <td>2,247.6</td>
       <td>15.6</td>
-      <td>Not established</td>
+      <td>8.6</td>
       <td>5.0</td>
       <td>57.8</td>
       <td>documented_decline_curve_v1</td>
@@ -136,7 +141,7 @@
       <td>34.0</td>
       <td>-1,403.0</td>
       <td>4.0</td>
-      <td>Not established</td>
+      <td>5.3</td>
       <td>12.0</td>
       <td>91.0</td>
       <td>documented_decline_curve_v1</td>
@@ -155,7 +160,7 @@
       <td>120.0</td>
       <td>2,443.8</td>
       <td>14.6</td>
-      <td>Not established</td>
+      <td>8.4</td>
       <td>6.0</td>
       <td>59.6</td>
       <td>documented_decline_curve_v1</td>
@@ -174,7 +179,7 @@
       <td>75.0</td>
       <td>1,777.4</td>
       <td>15.6</td>
-      <td>Not established</td>
+      <td>8.6</td>
       <td>5.0</td>
       <td>57.9</td>
       <td>documented_decline_curve_v1</td>
@@ -193,7 +198,7 @@
       <td>100.0</td>
       <td>8,569.8</td>
       <td>91.7</td>
-      <td>Not established</td>
+      <td>17.0</td>
       <td>2.0</td>
       <td>26.3</td>
       <td>documented_decline_curve_v1</td>
@@ -212,7 +217,7 @@
       <td>50.0</td>
       <td>1,384.9</td>
       <td>16.8</td>
-      <td>Not established</td>
+      <td>8.9</td>
       <td>5.0</td>
       <td>55.9</td>
       <td>documented_decline_curve_v1</td>
@@ -231,7 +236,7 @@
       <td>80.0</td>
       <td>3,295.9</td>
       <td>22.1</td>
-      <td>Not established</td>
+      <td>9.9</td>
       <td>4.0</td>
       <td>49.0</td>
       <td>documented_decline_curve_v1</td>
@@ -565,7 +570,7 @@
       <td>Live benchmark requires #343 (operator registry) + #344 (restatement lineage) to seed the project_revision_view.</td>
     </tr>
   </tbody>
-</table><p>Cost comparison availability, using scenario capital costs.</p><h2>Per-Field Detail</h2><div class='field-section'><h3>Anchor (<code>anchor</code>)</h3><div class='meta'>Status: <b>producing</b> &middot; Operator: <b>Chevron</b> &middot; First oil: <b>2024-08-01</b> &middot; Capex: <b>$5,600 M</b> &middot; Plateau: <b>75 thousand bbl/day</b><br>NPV at 10.0%: <b>$2,177.4 M</b> &middot; Payback: <b>5.0 yr</b> &middot; Breakeven: <b>$55.2/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).</p><h4>Sensitivity</h4><table border="1" class="dataframe">
+</table><p>Cost comparison availability, using scenario capital costs.</p><h2>Per-Field Detail</h2><div class='field-section'><h3>Anchor (<code>anchor</code>)</h3><div class='meta'>Status: <b>producing</b> &middot; Operator: <b>Chevron</b> &middot; First oil: <b>2024-08-01</b> &middot; Capex: <b>$5,600 M</b> &middot; Plateau: <b>75 thousand bbl/day</b><br>NPV at 10.0%: <b>$2,177.4 M</b> &middot; Payback: <b>5.0 yr</b> &middot; Breakeven: <b>$55.2/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.</p><h4>Sensitivity</h4><table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th>oil_price_usd_per_bbl</th>
@@ -654,7 +659,7 @@
       <td>Oil price $70.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.oil_price_usd_per_bbl</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -667,7 +672,7 @@
       <td>Royalty 12.5%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_FEDERAL_ROYALTY</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -680,7 +685,7 @@
       <td>discount_rate: 10.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.discount_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -693,7 +698,7 @@
       <td>reinvestment_rate: 6.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.reinvestment_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -706,7 +711,7 @@
       <td>annual_decline: 8.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.annual_decline</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -719,7 +724,7 @@
       <td>project_years: 20</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.project_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -732,7 +737,7 @@
       <td>plateau_years: 3</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.plateau_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -745,7 +750,7 @@
       <td>Sensitivity oil-price deck: $50.0/bbl, $60.0/bbl, $70.0/bbl, $80.0/bbl, $100.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.sensitivity_prices</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -823,7 +828,7 @@
       <td>Technology classification</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#_resolved_dev_system</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -836,7 +841,7 @@
       <td>NPV, rates, payback, breakeven and sensitivities</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#analyze_field</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>computed from the scenario inputs above</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -849,7 +854,7 @@
       <td>Portfolio totals and technology comparisons</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed; plateau-equivalent recovery proxy, not reserves</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -862,7 +867,7 @@
       <td>Operator concentration</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed from eligible configuration working interests; contradicted or unverified interests excluded</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -875,7 +880,7 @@
       <td>HSE and disclosed-cost completeness</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>not established; placeholder values are not measurements</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -888,7 +893,7 @@
       <td>Report revision and issue date</td>
       <td>worldenergydata</td>
       <td>config/analysis/lower_tertiary/comprehensive_revision.yml</td>
-      <td>sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d</td>
+      <td>sha256:d7c2e1413776e8f1ee18158dfe48ea3b29b50cd56716351988e4ea52de24a3fd</td>
       <td>issued revision record</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -898,7 +903,7 @@
       <td>Not applicable</td>
     </tr>
   </tbody>
-</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Big Foot (<code>big_foot</code>)</h3><div class='meta'>Status: <b>producing</b> &middot; Operator: <b>Chevron</b> &middot; First oil: <b>2018-11-01</b> &middot; Capex: <b>$5,200 M</b> &middot; Plateau: <b>75 thousand bbl/day</b><br>NPV at 10.0%: <b>$2,577.4 M</b> &middot; Payback: <b>5.0 yr</b> &middot; Breakeven: <b>$52.5/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).</p><h4>Sensitivity</h4><table border="1" class="dataframe">
+</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Big Foot (<code>big_foot</code>)</h3><div class='meta'>Status: <b>producing</b> &middot; Operator: <b>Chevron</b> &middot; First oil: <b>2018-11-01</b> &middot; Capex: <b>$5,200 M</b> &middot; Plateau: <b>75 thousand bbl/day</b><br>NPV at 10.0%: <b>$2,577.4 M</b> &middot; Payback: <b>5.0 yr</b> &middot; Breakeven: <b>$52.5/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.</p><h4>Sensitivity</h4><table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th>oil_price_usd_per_bbl</th>
@@ -987,7 +992,7 @@
       <td>Oil price $70.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.oil_price_usd_per_bbl</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -1000,7 +1005,7 @@
       <td>Royalty 12.5%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_FEDERAL_ROYALTY</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -1013,7 +1018,7 @@
       <td>discount_rate: 10.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.discount_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1026,7 +1031,7 @@
       <td>reinvestment_rate: 6.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.reinvestment_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1039,7 +1044,7 @@
       <td>annual_decline: 8.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.annual_decline</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1052,7 +1057,7 @@
       <td>project_years: 20</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.project_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1065,7 +1070,7 @@
       <td>plateau_years: 3</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.plateau_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1078,7 +1083,7 @@
       <td>Sensitivity oil-price deck: $50.0/bbl, $60.0/bbl, $70.0/bbl, $80.0/bbl, $100.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.sensitivity_prices</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -1156,7 +1161,7 @@
       <td>Technology classification</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#_resolved_dev_system</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -1169,7 +1174,7 @@
       <td>NPV, rates, payback, breakeven and sensitivities</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#analyze_field</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>computed from the scenario inputs above</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1182,7 +1187,7 @@
       <td>Portfolio totals and technology comparisons</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed; plateau-equivalent recovery proxy, not reserves</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1195,7 +1200,7 @@
       <td>Operator concentration</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed from eligible configuration working interests; contradicted or unverified interests excluded</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1208,7 +1213,7 @@
       <td>HSE and disclosed-cost completeness</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>not established; placeholder values are not measurements</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1221,7 +1226,7 @@
       <td>Report revision and issue date</td>
       <td>worldenergydata</td>
       <td>config/analysis/lower_tertiary/comprehensive_revision.yml</td>
-      <td>sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d</td>
+      <td>sha256:d7c2e1413776e8f1ee18158dfe48ea3b29b50cd56716351988e4ea52de24a3fd</td>
       <td>issued revision record</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1231,7 +1236,7 @@
       <td>Not applicable</td>
     </tr>
   </tbody>
-</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Cascade/Chinook (<code>cascade_chinook</code>)</h3><div class='meta'>Status: <b>producing</b> &middot; Operator: <b>Murphy</b> &middot; First oil: <b>2012-02-01</b> &middot; Capex: <b>$2,900 M</b> &middot; Plateau: <b>75 thousand bbl/day</b><br>NPV at 10.0%: <b>$4,372.9 M</b> &middot; Payback: <b>3.0 yr</b> &middot; Breakeven: <b>$40.3/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).</p><h4>Sensitivity</h4><table border="1" class="dataframe">
+</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Cascade/Chinook (<code>cascade_chinook</code>)</h3><div class='meta'>Status: <b>producing</b> &middot; Operator: <b>Murphy</b> &middot; First oil: <b>2012-02-01</b> &middot; Capex: <b>$2,900 M</b> &middot; Plateau: <b>75 thousand bbl/day</b><br>NPV at 10.0%: <b>$4,372.9 M</b> &middot; Payback: <b>3.0 yr</b> &middot; Breakeven: <b>$40.3/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.</p><h4>Sensitivity</h4><table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th>oil_price_usd_per_bbl</th>
@@ -1320,7 +1325,7 @@
       <td>Oil price $70.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.oil_price_usd_per_bbl</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -1333,7 +1338,7 @@
       <td>Royalty 12.5%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_FEDERAL_ROYALTY</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -1346,7 +1351,7 @@
       <td>discount_rate: 10.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.discount_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1359,7 +1364,7 @@
       <td>reinvestment_rate: 6.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.reinvestment_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1372,7 +1377,7 @@
       <td>annual_decline: 8.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.annual_decline</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1385,7 +1390,7 @@
       <td>project_years: 20</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.project_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1398,7 +1403,7 @@
       <td>plateau_years: 3</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.plateau_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1411,7 +1416,7 @@
       <td>Sensitivity oil-price deck: $50.0/bbl, $60.0/bbl, $70.0/bbl, $80.0/bbl, $100.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.sensitivity_prices</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -1515,7 +1520,7 @@
       <td>Technology classification</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#_resolved_dev_system</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -1528,7 +1533,7 @@
       <td>NPV, rates, payback, breakeven and sensitivities</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#analyze_field</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>computed from the scenario inputs above</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1541,7 +1546,7 @@
       <td>Portfolio totals and technology comparisons</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed; plateau-equivalent recovery proxy, not reserves</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1554,7 +1559,7 @@
       <td>Operator concentration</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed from eligible configuration working interests; contradicted or unverified interests excluded</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1567,7 +1572,7 @@
       <td>HSE and disclosed-cost completeness</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>not established; placeholder values are not measurements</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1580,7 +1585,7 @@
       <td>Report revision and issue date</td>
       <td>worldenergydata</td>
       <td>config/analysis/lower_tertiary/comprehensive_revision.yml</td>
-      <td>sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d</td>
+      <td>sha256:d7c2e1413776e8f1ee18158dfe48ea3b29b50cd56716351988e4ea52de24a3fd</td>
       <td>issued revision record</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1590,7 +1595,7 @@
       <td>Not applicable</td>
     </tr>
   </tbody>
-</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Jack/St. Malo (<code>jack_st_malo</code>)</h3><div class='meta'>Status: <b>producing</b> &middot; Operator: <b>Chevron</b> &middot; First oil: <b>2014-12-01</b> &middot; Capex: <b>$7,500 M</b> &middot; Plateau: <b>94 thousand bbl/day</b><br>NPV at 10.0%: <b>$2,247.6 M</b> &middot; Payback: <b>5.0 yr</b> &middot; Breakeven: <b>$57.8/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).</p><h4>Sensitivity</h4><table border="1" class="dataframe">
+</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Jack/St. Malo (<code>jack_st_malo</code>)</h3><div class='meta'>Status: <b>producing</b> &middot; Operator: <b>Chevron</b> &middot; First oil: <b>2014-12-01</b> &middot; Capex: <b>$7,500 M</b> &middot; Plateau: <b>94 thousand bbl/day</b><br>NPV at 10.0%: <b>$2,247.6 M</b> &middot; Payback: <b>5.0 yr</b> &middot; Breakeven: <b>$57.8/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.</p><h4>Sensitivity</h4><table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th>oil_price_usd_per_bbl</th>
@@ -1679,7 +1684,7 @@
       <td>Oil price $70.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.oil_price_usd_per_bbl</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -1692,7 +1697,7 @@
       <td>Royalty 12.5%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_FEDERAL_ROYALTY</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -1705,7 +1710,7 @@
       <td>discount_rate: 10.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.discount_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1718,7 +1723,7 @@
       <td>reinvestment_rate: 6.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.reinvestment_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1731,7 +1736,7 @@
       <td>annual_decline: 8.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.annual_decline</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1744,7 +1749,7 @@
       <td>project_years: 20</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.project_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1757,7 +1762,7 @@
       <td>plateau_years: 3</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.plateau_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1770,7 +1775,7 @@
       <td>Sensitivity oil-price deck: $50.0/bbl, $60.0/bbl, $70.0/bbl, $80.0/bbl, $100.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.sensitivity_prices</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -1874,7 +1879,7 @@
       <td>Technology classification</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#_resolved_dev_system</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -1887,7 +1892,7 @@
       <td>NPV, rates, payback, breakeven and sensitivities</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#analyze_field</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>computed from the scenario inputs above</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1900,7 +1905,7 @@
       <td>Portfolio totals and technology comparisons</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed; plateau-equivalent recovery proxy, not reserves</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1913,7 +1918,7 @@
       <td>Operator concentration</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed from eligible configuration working interests; contradicted or unverified interests excluded</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1926,7 +1931,7 @@
       <td>HSE and disclosed-cost completeness</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>not established; placeholder values are not measurements</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1939,7 +1944,7 @@
       <td>Report revision and issue date</td>
       <td>worldenergydata</td>
       <td>config/analysis/lower_tertiary/comprehensive_revision.yml</td>
-      <td>sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d</td>
+      <td>sha256:d7c2e1413776e8f1ee18158dfe48ea3b29b50cd56716351988e4ea52de24a3fd</td>
       <td>issued revision record</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -1949,7 +1954,7 @@
       <td>Not applicable</td>
     </tr>
   </tbody>
-</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Julia (<code>julia</code>)</h3><div class='meta'>Status: <b>producing</b> &middot; Operator: <b>ExxonMobil</b> &middot; First oil: <b>2016-03-01</b> &middot; Capex: <b>$4,700 M</b> &middot; Plateau: <b>34 thousand bbl/day</b><br>NPV at 10.0%: <b>$-1,403.0 M</b> &middot; Payback: <b>12.0 yr</b> &middot; Breakeven: <b>$91.0/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).</p><h4>Sensitivity</h4><table border="1" class="dataframe">
+</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Julia (<code>julia</code>)</h3><div class='meta'>Status: <b>producing</b> &middot; Operator: <b>ExxonMobil</b> &middot; First oil: <b>2016-03-01</b> &middot; Capex: <b>$4,700 M</b> &middot; Plateau: <b>34 thousand bbl/day</b><br>NPV at 10.0%: <b>$-1,403.0 M</b> &middot; Payback: <b>12.0 yr</b> &middot; Breakeven: <b>$91.0/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.</p><h4>Sensitivity</h4><table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th>oil_price_usd_per_bbl</th>
@@ -2038,7 +2043,7 @@
       <td>Oil price $70.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.oil_price_usd_per_bbl</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2051,7 +2056,7 @@
       <td>Royalty 12.5%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_FEDERAL_ROYALTY</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2064,7 +2069,7 @@
       <td>discount_rate: 10.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.discount_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2077,7 +2082,7 @@
       <td>reinvestment_rate: 6.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.reinvestment_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2090,7 +2095,7 @@
       <td>annual_decline: 8.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.annual_decline</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2103,7 +2108,7 @@
       <td>project_years: 20</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.project_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2116,7 +2121,7 @@
       <td>plateau_years: 3</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.plateau_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2129,7 +2134,7 @@
       <td>Sensitivity oil-price deck: $50.0/bbl, $60.0/bbl, $70.0/bbl, $80.0/bbl, $100.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.sensitivity_prices</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2207,7 +2212,7 @@
       <td>Technology classification</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#_resolved_dev_system</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2220,7 +2225,7 @@
       <td>NPV, rates, payback, breakeven and sensitivities</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#analyze_field</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>computed from the scenario inputs above</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2233,7 +2238,7 @@
       <td>Portfolio totals and technology comparisons</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed; plateau-equivalent recovery proxy, not reserves</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2246,7 +2251,7 @@
       <td>Operator concentration</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed from eligible configuration working interests; contradicted or unverified interests excluded</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2259,7 +2264,7 @@
       <td>HSE and disclosed-cost completeness</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>not established; placeholder values are not measurements</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2272,7 +2277,7 @@
       <td>Report revision and issue date</td>
       <td>worldenergydata</td>
       <td>config/analysis/lower_tertiary/comprehensive_revision.yml</td>
-      <td>sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d</td>
+      <td>sha256:d7c2e1413776e8f1ee18158dfe48ea3b29b50cd56716351988e4ea52de24a3fd</td>
       <td>issued revision record</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2282,7 +2287,7 @@
       <td>Not applicable</td>
     </tr>
   </tbody>
-</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Kaskida (<code>kaskida</code>)</h3><div class='meta'>Status: <b>pre_fid</b> &middot; Operator: <b>BP</b> &middot; First oil: <b>2032-01-01</b> &middot; Capex: <b>$10,000 M</b> &middot; Plateau: <b>120 thousand bbl/day</b><br>NPV at 10.0%: <b>$2,443.8 M</b> &middot; Payback: <b>6.0 yr</b> &middot; Breakeven: <b>$59.6/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).</p><h4>Sensitivity</h4><table border="1" class="dataframe">
+</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Kaskida (<code>kaskida</code>)</h3><div class='meta'>Status: <b>pre_fid</b> &middot; Operator: <b>BP</b> &middot; First oil: <b>2032-01-01</b> &middot; Capex: <b>$10,000 M</b> &middot; Plateau: <b>120 thousand bbl/day</b><br>NPV at 10.0%: <b>$2,443.8 M</b> &middot; Payback: <b>6.0 yr</b> &middot; Breakeven: <b>$59.6/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.</p><h4>Sensitivity</h4><table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th>oil_price_usd_per_bbl</th>
@@ -2358,7 +2363,7 @@
       <td>Opex $15.0/boe</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_OPEX_PER_BOE</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2371,7 +2376,7 @@
       <td>Oil price $70.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.oil_price_usd_per_bbl</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2384,7 +2389,7 @@
       <td>Royalty 12.5%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_FEDERAL_ROYALTY</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2397,7 +2402,7 @@
       <td>discount_rate: 10.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.discount_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2410,7 +2415,7 @@
       <td>reinvestment_rate: 6.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.reinvestment_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2423,7 +2428,7 @@
       <td>annual_decline: 8.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.annual_decline</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2436,7 +2441,7 @@
       <td>project_years: 20</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.project_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2449,7 +2454,7 @@
       <td>plateau_years: 3</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.plateau_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2462,7 +2467,7 @@
       <td>Sensitivity oil-price deck: $50.0/bbl, $60.0/bbl, $70.0/bbl, $80.0/bbl, $100.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.sensitivity_prices</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2527,7 +2532,7 @@
       <td>Working-interest shares</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2540,7 +2545,7 @@
       <td>Technology classification</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#_resolved_dev_system</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2553,7 +2558,7 @@
       <td>NPV, rates, payback, breakeven and sensitivities</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#analyze_field</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>computed from the scenario inputs above</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2566,7 +2571,7 @@
       <td>Portfolio totals and technology comparisons</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed; plateau-equivalent recovery proxy, not reserves</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2579,7 +2584,7 @@
       <td>Operator concentration</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed from eligible configuration working interests; contradicted or unverified interests excluded</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2592,7 +2597,7 @@
       <td>HSE and disclosed-cost completeness</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>not established; placeholder values are not measurements</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2605,7 +2610,7 @@
       <td>Report revision and issue date</td>
       <td>worldenergydata</td>
       <td>config/analysis/lower_tertiary/comprehensive_revision.yml</td>
-      <td>sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d</td>
+      <td>sha256:d7c2e1413776e8f1ee18158dfe48ea3b29b50cd56716351988e4ea52de24a3fd</td>
       <td>issued revision record</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2615,7 +2620,7 @@
       <td>Not applicable</td>
     </tr>
   </tbody>
-</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>North Platte (<code>north_platte</code>)</h3><div class='meta'>Status: <b>pre_fid</b> &middot; Operator: <b>TotalEnergies</b> &middot; First oil: <b>2030-01-01</b> &middot; Capex: <b>$6,000 M</b> &middot; Plateau: <b>75 thousand bbl/day</b><br>NPV at 10.0%: <b>$1,777.4 M</b> &middot; Payback: <b>5.0 yr</b> &middot; Breakeven: <b>$57.9/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).</p><h4>Sensitivity</h4><table border="1" class="dataframe">
+</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>North Platte (<code>north_platte</code>)</h3><div class='meta'>Status: <b>pre_fid</b> &middot; Operator: <b>TotalEnergies</b> &middot; First oil: <b>2030-01-01</b> &middot; Capex: <b>$6,000 M</b> &middot; Plateau: <b>75 thousand bbl/day</b><br>NPV at 10.0%: <b>$1,777.4 M</b> &middot; Payback: <b>5.0 yr</b> &middot; Breakeven: <b>$57.9/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.</p><h4>Sensitivity</h4><table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th>oil_price_usd_per_bbl</th>
@@ -2691,7 +2696,7 @@
       <td>Opex $15.0/boe</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_OPEX_PER_BOE</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2704,7 +2709,7 @@
       <td>Oil price $70.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.oil_price_usd_per_bbl</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2717,7 +2722,7 @@
       <td>Royalty 12.5%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_FEDERAL_ROYALTY</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2730,7 +2735,7 @@
       <td>discount_rate: 10.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.discount_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2743,7 +2748,7 @@
       <td>reinvestment_rate: 6.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.reinvestment_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2756,7 +2761,7 @@
       <td>annual_decline: 8.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.annual_decline</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2769,7 +2774,7 @@
       <td>project_years: 20</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.project_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2782,7 +2787,7 @@
       <td>plateau_years: 3</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.plateau_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2795,7 +2800,7 @@
       <td>Sensitivity oil-price deck: $50.0/bbl, $60.0/bbl, $70.0/bbl, $80.0/bbl, $100.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.sensitivity_prices</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2860,7 +2865,7 @@
       <td>Working-interest shares</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2873,7 +2878,7 @@
       <td>Technology classification</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#_resolved_dev_system</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -2886,7 +2891,7 @@
       <td>NPV, rates, payback, breakeven and sensitivities</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#analyze_field</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>computed from the scenario inputs above</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2899,7 +2904,7 @@
       <td>Portfolio totals and technology comparisons</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed; plateau-equivalent recovery proxy, not reserves</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2912,7 +2917,7 @@
       <td>Operator concentration</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed from eligible configuration working interests; contradicted or unverified interests excluded</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2925,7 +2930,7 @@
       <td>HSE and disclosed-cost completeness</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>not established; placeholder values are not measurements</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2938,7 +2943,7 @@
       <td>Report revision and issue date</td>
       <td>worldenergydata</td>
       <td>config/analysis/lower_tertiary/comprehensive_revision.yml</td>
-      <td>sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d</td>
+      <td>sha256:d7c2e1413776e8f1ee18158dfe48ea3b29b50cd56716351988e4ea52de24a3fd</td>
       <td>issued revision record</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -2948,7 +2953,7 @@
       <td>Not applicable</td>
     </tr>
   </tbody>
-</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Shenandoah (<code>shenandoah</code>)</h3><div class='meta'>Status: <b>under_development</b> &middot; Operator: <b>Beacon Offshore Energy</b> &middot; First oil: <b>2025-10-01</b> &middot; Capex: <b>$1,800 M</b> &middot; Plateau: <b>100 thousand bbl/day</b><br>NPV at 10.0%: <b>$8,569.8 M</b> &middot; Payback: <b>2.0 yr</b> &middot; Breakeven: <b>$26.3/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).</p><h4>Sensitivity</h4><table border="1" class="dataframe">
+</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Shenandoah (<code>shenandoah</code>)</h3><div class='meta'>Status: <b>under_development</b> &middot; Operator: <b>Beacon Offshore Energy</b> &middot; First oil: <b>2025-10-01</b> &middot; Capex: <b>$1,800 M</b> &middot; Plateau: <b>100 thousand bbl/day</b><br>NPV at 10.0%: <b>$8,569.8 M</b> &middot; Payback: <b>2.0 yr</b> &middot; Breakeven: <b>$26.3/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.</p><h4>Sensitivity</h4><table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th>oil_price_usd_per_bbl</th>
@@ -3024,7 +3029,7 @@
       <td>Opex $15.0/boe</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_OPEX_PER_BOE</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3037,7 +3042,7 @@
       <td>Oil price $70.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.oil_price_usd_per_bbl</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3050,7 +3055,7 @@
       <td>Royalty 12.5%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_FEDERAL_ROYALTY</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3063,7 +3068,7 @@
       <td>discount_rate: 10.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.discount_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3076,7 +3081,7 @@
       <td>reinvestment_rate: 6.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.reinvestment_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3089,7 +3094,7 @@
       <td>annual_decline: 8.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.annual_decline</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3102,7 +3107,7 @@
       <td>project_years: 20</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.project_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3115,7 +3120,7 @@
       <td>plateau_years: 3</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.plateau_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3128,7 +3133,7 @@
       <td>Sensitivity oil-price deck: $50.0/bbl, $60.0/bbl, $70.0/bbl, $80.0/bbl, $100.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.sensitivity_prices</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3193,7 +3198,7 @@
       <td>Working-interest shares</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3206,7 +3211,7 @@
       <td>Technology classification</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#_resolved_dev_system</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3219,7 +3224,7 @@
       <td>NPV, rates, payback, breakeven and sensitivities</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#analyze_field</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>computed from the scenario inputs above</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3232,7 +3237,7 @@
       <td>Portfolio totals and technology comparisons</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed; plateau-equivalent recovery proxy, not reserves</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3245,7 +3250,7 @@
       <td>Operator concentration</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed from eligible configuration working interests; contradicted or unverified interests excluded</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3258,7 +3263,7 @@
       <td>HSE and disclosed-cost completeness</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>not established; placeholder values are not measurements</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3271,7 +3276,7 @@
       <td>Report revision and issue date</td>
       <td>worldenergydata</td>
       <td>config/analysis/lower_tertiary/comprehensive_revision.yml</td>
-      <td>sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d</td>
+      <td>sha256:d7c2e1413776e8f1ee18158dfe48ea3b29b50cd56716351988e4ea52de24a3fd</td>
       <td>issued revision record</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3281,7 +3286,7 @@
       <td>Not applicable</td>
     </tr>
   </tbody>
-</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Stones (<code>stones</code>)</h3><div class='meta'>Status: <b>producing</b> &middot; Operator: <b>Shell</b> &middot; First oil: <b>2016-09-01</b> &middot; Capex: <b>$3,800 M</b> &middot; Plateau: <b>50 thousand bbl/day</b><br>NPV at 10.0%: <b>$1,384.9 M</b> &middot; Payback: <b>5.0 yr</b> &middot; Breakeven: <b>$55.9/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).</p><h4>Sensitivity</h4><table border="1" class="dataframe">
+</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Stones (<code>stones</code>)</h3><div class='meta'>Status: <b>producing</b> &middot; Operator: <b>Shell</b> &middot; First oil: <b>2016-09-01</b> &middot; Capex: <b>$3,800 M</b> &middot; Plateau: <b>50 thousand bbl/day</b><br>NPV at 10.0%: <b>$1,384.9 M</b> &middot; Payback: <b>5.0 yr</b> &middot; Breakeven: <b>$55.9/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.</p><h4>Sensitivity</h4><table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th>oil_price_usd_per_bbl</th>
@@ -3370,7 +3375,7 @@
       <td>Oil price $70.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.oil_price_usd_per_bbl</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3383,7 +3388,7 @@
       <td>Royalty 12.5%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_FEDERAL_ROYALTY</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3396,7 +3401,7 @@
       <td>discount_rate: 10.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.discount_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3409,7 +3414,7 @@
       <td>reinvestment_rate: 6.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.reinvestment_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3422,7 +3427,7 @@
       <td>annual_decline: 8.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.annual_decline</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3435,7 +3440,7 @@
       <td>project_years: 20</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.project_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3448,7 +3453,7 @@
       <td>plateau_years: 3</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.plateau_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3461,7 +3466,7 @@
       <td>Sensitivity oil-price deck: $50.0/bbl, $60.0/bbl, $70.0/bbl, $80.0/bbl, $100.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.sensitivity_prices</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3526,7 +3531,7 @@
       <td>Working-interest shares</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3539,7 +3544,7 @@
       <td>Technology classification</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#_resolved_dev_system</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3552,7 +3557,7 @@
       <td>NPV, rates, payback, breakeven and sensitivities</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#analyze_field</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>computed from the scenario inputs above</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3565,7 +3570,7 @@
       <td>Portfolio totals and technology comparisons</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed; plateau-equivalent recovery proxy, not reserves</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3578,7 +3583,7 @@
       <td>Operator concentration</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed from eligible configuration working interests; contradicted or unverified interests excluded</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3591,7 +3596,7 @@
       <td>HSE and disclosed-cost completeness</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>not established; placeholder values are not measurements</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3604,7 +3609,7 @@
       <td>Report revision and issue date</td>
       <td>worldenergydata</td>
       <td>config/analysis/lower_tertiary/comprehensive_revision.yml</td>
-      <td>sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d</td>
+      <td>sha256:d7c2e1413776e8f1ee18158dfe48ea3b29b50cd56716351988e4ea52de24a3fd</td>
       <td>issued revision record</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3614,7 +3619,7 @@
       <td>Not applicable</td>
     </tr>
   </tbody>
-</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Tiber-Guadalupe (Phase 1) (<code>tiber</code>)</h3><div class='meta'>Status: <b>under_development</b> &middot; Operator: <b>BP</b> &middot; First oil: <b>2030-01-01</b> &middot; Capex: <b>$5,000 M</b> &middot; Plateau: <b>80 thousand bbl/day</b><br>NPV at 10.0%: <b>$3,295.9 M</b> &middot; Payback: <b>4.0 yr</b> &middot; Breakeven: <b>$49.0/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2025-09-29; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).</p><h4>Sensitivity</h4><table border="1" class="dataframe">
+</table><p>Numeric-input and calculation references; source digests are in the companion manifest.</p></div><div class='field-section'><h3>Tiber-Guadalupe (Phase 1) (<code>tiber</code>)</h3><div class='meta'>Status: <b>under_development</b> &middot; Operator: <b>BP</b> &middot; First oil: <b>2030-01-01</b> &middot; Capex: <b>$5,000 M</b> &middot; Plateau: <b>80 thousand bbl/day</b><br>NPV at 10.0%: <b>$3,295.9 M</b> &middot; Payback: <b>4.0 yr</b> &middot; Breakeven: <b>$49.0/bbl</b> &middot; Cashflow basis: <code>documented_decline_curve_v1</code></div><p>Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2025-09-29; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.</p><h4>Sensitivity</h4><table border="1" class="dataframe">
   <thead>
     <tr style="text-align: right;">
       <th>oil_price_usd_per_bbl</th>
@@ -3690,7 +3695,7 @@
       <td>Opex $15.0/boe</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_OPEX_PER_BOE</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3703,7 +3708,7 @@
       <td>Oil price $70.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.oil_price_usd_per_bbl</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3716,7 +3721,7 @@
       <td>Royalty 12.5%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#DEFAULT_FEDERAL_ROYALTY</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3729,7 +3734,7 @@
       <td>discount_rate: 10.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.discount_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3742,7 +3747,7 @@
       <td>reinvestment_rate: 6.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.reinvestment_rate</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3755,7 +3760,7 @@
       <td>annual_decline: 8.0%</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.annual_decline</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3768,7 +3773,7 @@
       <td>project_years: 20</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.project_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3781,7 +3786,7 @@
       <td>plateau_years: 3</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.plateau_years</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed, based on previous experience</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3794,7 +3799,7 @@
       <td>Sensitivity oil-price deck: $50.0/bbl, $60.0/bbl, $70.0/bbl, $80.0/bbl, $100.0/bbl</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#run_portfolio.sensitivity_prices</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3859,7 +3864,7 @@
       <td>Working-interest shares</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3872,7 +3877,7 @@
       <td>Technology classification</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#_resolved_dev_system</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>assumed (unsourced configuration value, #651)</td>
       <td>Not established</td>
       <td>Not established</td>
@@ -3885,7 +3890,7 @@
       <td>NPV, rates, payback, breakeven and sensitivities</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py#analyze_field</td>
-      <td>sha256:1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32</td>
+      <td>sha256:8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e</td>
       <td>computed from the scenario inputs above</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3898,7 +3903,7 @@
       <td>Portfolio totals and technology comparisons</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#run_portfolio_analytics</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed; plateau-equivalent recovery proxy, not reserves</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3911,7 +3916,7 @@
       <td>Operator concentration</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_operator_concentration</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>computed from eligible configuration working interests; contradicted or unverified interests excluded</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3924,7 +3929,7 @@
       <td>HSE and disclosed-cost completeness</td>
       <td>worldenergydata</td>
       <td>packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py#analyze_hse_per_field</td>
-      <td>sha256:504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165</td>
+      <td>sha256:9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808</td>
       <td>not established; placeholder values are not measurements</td>
       <td>Not applicable</td>
       <td>Not applicable</td>
@@ -3937,7 +3942,7 @@
       <td>Report revision and issue date</td>
       <td>worldenergydata</td>
       <td>config/analysis/lower_tertiary/comprehensive_revision.yml</td>
-      <td>sha256:7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d</td>
+      <td>sha256:d7c2e1413776e8f1ee18158dfe48ea3b29b50cd56716351988e4ea52de24a3fd</td>
       <td>issued revision record</td>
       <td>Not applicable</td>
       <td>Not applicable</td>

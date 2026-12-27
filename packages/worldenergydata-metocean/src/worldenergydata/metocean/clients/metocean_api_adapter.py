@@ -89,7 +89,8 @@ def fetch_hindcast(
     skips a day it fails to open) raises ``ValueError`` and is not cached.
 
     The result is cached as CSV in ``cache_dir`` under a hash of the request;
-    a cache hit needs no backend. NorKyst800 returns every depth level as
+    a complete cache hit needs no backend. Missing days trigger a refetch.
+    NorKyst800 returns every depth level as
     ``<variable>_<depth>m`` columns; metocean-api 1.1.14 ignores a depth
     selection for this product, so the adapter offers none. The backend
     runs with ``cache_dir`` as the working directory, because it writes
@@ -122,7 +123,9 @@ def fetch_hindcast(
     key = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
     path = cache / f"{dataset}-{key[:16]}.csv"
     if path.exists():
-        return pd.read_csv(path, index_col=0, parse_dates=True)
+        cached = pd.read_csv(path, index_col=0, parse_dates=True)
+        if not _missing_days(cached.index, start, end):
+            return cached
 
     try:
         from metocean_api.ts import TimeSeries

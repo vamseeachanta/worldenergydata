@@ -12,6 +12,7 @@ import yaml
 
 from .exceptions import RequiredFieldError, ValidationError
 from .rules import CrossFieldRules, CustomValidators, ValidationRules
+from .schema import DateFormat
 from .schemas import DataType, FieldSchema, ValidationSchema
 
 logger = logging.getLogger(__name__)
@@ -57,6 +58,13 @@ class DataValidator:
 
         # Convert data to consistent format
         if isinstance(data, pd.DataFrame):
+            if not data.columns.is_unique:
+                duplicate = data.columns[data.columns.duplicated()][0]
+                error = ValidationError("Duplicate column", field=str(duplicate))
+                self.errors.append(error)
+                if self.strict:
+                    raise error
+                return False, self.errors
             records = data.to_dict("records")
         elif isinstance(data, dict):
             records = [data]
@@ -71,9 +79,9 @@ class DataValidator:
             try:
                 self._validate_record(record, idx)
             except ValidationError as e:
+                self.errors.append(e)
                 if self.strict:
                     raise
-                self.errors.append(e)
 
         # Validate cross-field rules if no errors
         if not self.errors and len(records) > 0:
@@ -81,9 +89,9 @@ class DataValidator:
                 try:
                     self._validate_cross_fields(record, idx)
                 except ValidationError as e:
+                    self.errors.append(e)
                     if self.strict:
                         raise
-                    self.errors.append(e)
 
         return len(self.errors) == 0, self.errors
 
@@ -428,6 +436,11 @@ class ValidationManager:
                 min_length=field_dict.get("min_length"),
                 max_length=field_dict.get("max_length"),
                 pattern=field_dict.get("pattern"),
+                date_format=(
+                    DateFormat(field_dict["date_format"])
+                    if field_dict.get("date_format") is not None
+                    else None
+                ),
                 allowed_values=field_dict.get("allowed_values"),
                 precision=field_dict.get("precision"),
                 scale=field_dict.get("scale"),

@@ -8,7 +8,7 @@ import threading
 import time
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -21,6 +21,16 @@ _CONNECTION_TIMEOUT = 30.0
 # Reuse the contention polling interval from that file's WRITER rendezvous.
 # This is a scheduling policy, not a SQLite correctness threshold.
 _CONNECTION_RETRY_INTERVAL = 0.01
+
+
+def _utc_timestamp(value: datetime) -> str:
+    """Naive inputs are local wall times. Store fixed-width UTC for SQLite."""
+    utc = value.astimezone(timezone.utc).replace(tzinfo=None)
+    return utc.isoformat(timespec="microseconds")
+
+
+def _cutoff(days: int) -> str:
+    return _utc_timestamp(datetime.now(timezone.utc) - timedelta(days=days))
 
 
 def _is_setup_contention(error: sqlite3.OperationalError) -> bool:
@@ -58,7 +68,7 @@ class TestExecutionRecord:
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for storage."""
         data = asdict(self)
-        data["timestamp"] = self.timestamp.isoformat(timespec="microseconds")
+        data["timestamp"] = _utc_timestamp(self.timestamp)
         if self.tags:
             data["tags"] = json.dumps(self.tags)
         return data
@@ -126,12 +136,33 @@ class PerformanceDatabase:
             """
             )
 
-            # Create summary statistics table
+            # Serialize the one-time migration against other pytest workers.
+            conn.execute("BEGIN IMMEDIATE")
+            columns = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(test_statistics)")
+            }
+            legacy = columns and "module" not in columns
+            if legacy:
+                # Older trackers stored local wall time without an offset.
+                conn.create_function(
+                    "to_utc",
+                    1,
+                    lambda value: _utc_timestamp(datetime.fromisoformat(value)),
+                )
+                conn.execute("UPDATE test_executions SET timestamp = to_utc(timestamp)")
+                conn.execute("DROP TABLE test_statistics")
+
+            conn.execute(
+                """CREATE INDEX IF NOT EXISTS idx_execution_history
+                   ON test_executions(test_name, module, timestamp)"""
+            )
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS test_statistics (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    test_name TEXT UNIQUE NOT NULL,
+                    test_name TEXT NOT NULL,
+                    module TEXT NOT NULL,
                     total_runs INTEGER DEFAULT 0,
                     total_passes INTEGER DEFAULT 0,
                     total_failures INTEGER DEFAULT 0,
@@ -141,10 +172,17 @@ class PerformanceDatabase:
                     std_duration REAL,
                     last_run_timestamp TEXT,
                     last_run_status TEXT,
-                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(module, test_name)
                 )
             """
             )
+
+            if legacy:
+                for module, name in conn.execute(
+                    "SELECT DISTINCT module, test_name FROM test_executions"
+                ):
+                    self._refresh_statistics(conn, module, name)
 
             # Create performance trends table
             conn.execute(
@@ -282,105 +320,81 @@ class PerformanceDatabase:
             conn.commit()
 
     def _update_statistics(self, conn: sqlite3.Connection, record: TestExecutionRecord):
-        """Update test statistics."""
-        # Check if statistics exist for this test
-        result = conn.execute(
+        self._refresh_statistics(conn, record.module, record.test_name)
+
+    def _refresh_statistics(self, conn: sqlite3.Connection, module: str, name: str):
+        """Derive all fields from the same retained history, including backfills."""
+        key = (module, name)
+        latest = conn.execute(
             """
-            SELECT * FROM test_statistics WHERE test_name = ?
-        """,
-            (record.test_name,),
+            SELECT timestamp, status FROM test_executions
+            WHERE module = ? AND test_name = ?
+            ORDER BY timestamp DESC, id DESC LIMIT 1
+            """,
+            key,
         ).fetchone()
-
-        if result:
-            # Update existing statistics
+        if latest is None:
             conn.execute(
-                """
-                UPDATE test_statistics
-                SET total_runs = total_runs + 1,
-                    total_passes = total_passes + ?,
-                    total_failures = total_failures + ?,
-                    last_run_timestamp = ?,
-                    last_run_status = ?,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE test_name = ?
-            """,
-                (
-                    1 if record.status == "passed" else 0,
-                    1 if record.status == "failed" else 0,
-                    record.timestamp.isoformat(timespec="microseconds"),
-                    record.status,
-                    record.test_name,
-                ),
+                "DELETE FROM test_statistics WHERE module = ? AND test_name = ?", key
             )
-        else:
-            # Create new statistics entry
-            conn.execute(
-                """
-                INSERT INTO test_statistics (
-                    test_name, total_runs, total_passes, total_failures,
-                    avg_duration, min_duration, max_duration,
-                    last_run_timestamp, last_run_status
-                ) VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?)
-            """,
-                (
-                    record.test_name,
-                    1 if record.status == "passed" else 0,
-                    1 if record.status == "failed" else 0,
-                    record.duration,
-                    record.duration,
-                    record.duration,
-                    record.timestamp.isoformat(timespec="microseconds"),
-                    record.status,
-                ),
-            )
+            return
 
-        # Update duration statistics
-        self._update_duration_stats(conn, record.test_name)
-
-    def _update_duration_stats(self, conn: sqlite3.Connection, test_name: str):
-        """Update duration statistics for a test."""
-        result = conn.execute(
+        stats = conn.execute(
             """
-            SELECT
-                AVG(duration) as avg_duration,
-                MIN(duration) as min_duration,
-                MAX(duration) as max_duration,
-                AVG(duration * duration) - AVG(duration) * AVG(duration) as variance
-            FROM test_executions
-            WHERE test_name = ? AND status != 'skipped'
-        """,
-            (test_name,),
-        ).fetchone()
-
-        if result:
-            variance = result["variance"] or 0.0
-            std_duration = float(max(variance, 0.0) ** 0.5)
-
-            conn.execute(
-                """
-                UPDATE test_statistics
-                SET avg_duration = ?,
-                    min_duration = ?,
-                    max_duration = ?,
-                    std_duration = ?
-                WHERE test_name = ?
-            """,
-                (
-                    result["avg_duration"],
-                    result["min_duration"],
-                    result["max_duration"],
-                    std_duration,
-                    test_name,
-                ),
+            SELECT COUNT(*), SUM(status = 'passed'), SUM(status = 'failed'),
+                   AVG(elapsed), MIN(elapsed), MAX(elapsed),
+                   AVG(elapsed * elapsed) - AVG(elapsed) * AVG(elapsed) AS variance
+            FROM (
+                SELECT status, CASE WHEN status != 'skipped' THEN duration END AS elapsed
+                FROM test_executions WHERE module = ? AND test_name = ?
             )
+            """,
+            key,
+        ).fetchone()
+        std = max(stats["variance"] or 0.0, 0.0) ** 0.5
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO test_statistics (
+                id, module, test_name, total_runs, total_passes, total_failures,
+                avg_duration, min_duration, max_duration, std_duration,
+                last_run_timestamp, last_run_status
+            ) VALUES (
+                (SELECT id FROM test_statistics WHERE module = ? AND test_name = ?),
+                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            )
+            """,
+            (*key, *key, *stats[:-1], std, *latest),
+        )
 
-    def get_test_history(self, test_name: str, limit: int = 100) -> pd.DataFrame:
+    def get_report_statistics(self, days: int) -> Dict[str, Any]:
+        """Count distinct tests and weight the overview by individual executions."""
+        with self._get_connection() as conn:
+            row = conn.execute(
+                """
+                SELECT COUNT(*) AS total_unique_tests, SUM(runs) AS total_executions,
+                       100.0 * SUM(passes) / SUM(runs) AS overall_success_rate,
+                       SUM(elapsed) AS total_duration
+                FROM (
+                    SELECT COUNT(*) AS runs, SUM(status = 'passed') AS passes,
+                           SUM(duration) AS elapsed
+                    FROM test_executions WHERE timestamp > ?
+                    GROUP BY module, test_name
+                )
+                """,
+                (_cutoff(days),),
+            ).fetchone()
+            return dict(row) if row["total_unique_tests"] else {}
+
+    def get_test_history(
+        self, test_name: str, limit: int = 100, *, module: Optional[str] = None
+    ) -> pd.DataFrame:
         """
         Get execution history for a test.
 
         Args:
             test_name: Name of the test
             limit: Maximum number of records to return
+            module: Restrict history to this module if provided
 
         Returns:
             DataFrame with test execution history
@@ -388,12 +402,14 @@ class PerformanceDatabase:
         with self._get_connection() as conn:
             query = """
                 SELECT * FROM test_executions
-                WHERE test_name = ?
-                ORDER BY timestamp DESC
+                WHERE test_name = ? AND (? IS NULL OR module = ?)
+                ORDER BY timestamp DESC, id DESC
                 LIMIT ?
             """
 
-            df = pd.read_sql_query(query, conn, params=(test_name, limit))
+            df = pd.read_sql_query(
+                query, conn, params=(test_name, module, module, limit)
+            )
 
             if not df.empty:
                 df["timestamp"] = pd.to_datetime(df["timestamp"], format="ISO8601")
@@ -414,7 +430,7 @@ class PerformanceDatabase:
             DataFrame with slowest tests
         """
         with self._get_connection() as conn:
-            if time_window:
+            if time_window is not None:
                 query = """
                     SELECT
                         test_name,
@@ -423,13 +439,13 @@ class PerformanceDatabase:
                         MAX(duration) as max_duration,
                         COUNT(*) as execution_count
                     FROM test_executions
-                    WHERE datetime(timestamp) > datetime('now', ? || ' days')
+                    WHERE timestamp > ?
                         AND status != 'skipped'
                     GROUP BY test_name, module
                     ORDER BY avg_duration DESC
                     LIMIT ?
                 """
-                params = (-time_window, limit)
+                params = (_cutoff(time_window), limit)
             else:
                 query = """
                     SELECT
@@ -470,12 +486,12 @@ class PerformanceDatabase:
                     SUM(CASE WHEN status = 'skipped' THEN 1 ELSE 0 END) as skipped_tests,
                     MAX(duration) as max_duration
                 FROM test_executions
-                WHERE datetime(timestamp) > datetime('now', ? || ' days')
+                WHERE timestamp > ?
                 GROUP BY DATE(timestamp)
                 ORDER BY date DESC
             """
 
-            df = pd.read_sql_query(query, conn, params=(-days,))
+            df = pd.read_sql_query(query, conn, params=(_cutoff(days),))
 
             if not df.empty:
                 df["date"] = pd.to_datetime(df["date"])
@@ -509,13 +525,14 @@ class PerformanceDatabase:
             return df
 
     def detect_performance_regression(
-        self, test_name: str, threshold: float = 1.5
+        self, test_name: str, threshold: float = 1.5, *, module: Optional[str] = None
     ) -> Optional[Dict[str, Any]]:
         """
         Detect if a test has regressed in performance.
 
         Args:
             test_name: Name of the test
+            module: Required when multiple modules share the name
             threshold: Multiplier for standard deviation (default 1.5)
 
         Returns:
@@ -527,15 +544,18 @@ class PerformanceDatabase:
             # large regressions and can hide exactly the slowdown being tested.
             rows = conn.execute(
                 """
-                SELECT duration, timestamp
+                SELECT duration, timestamp, module
                 FROM test_executions
                 WHERE test_name = ? AND status != 'skipped'
-                ORDER BY timestamp DESC
+                  AND (? IS NULL OR module = ?)
+                ORDER BY timestamp DESC, id DESC
             """,
-                (test_name,),
+                (test_name, module, module),
             ).fetchall()
 
-            if len(rows) < 2:
+            if len({row["module"] for row in rows}) > 1:
+                raise ValueError("Specify module for an ambiguous test name")
+            if len(rows) < 3:
                 return None
 
             recent = rows[0]
@@ -555,7 +575,9 @@ class PerformanceDatabase:
                     "avg_duration": avg_duration,
                     "std_duration": std_duration,
                     "threshold": upper_bound,
-                    "regression_factor": recent["duration"] / avg_duration,
+                    "regression_factor": (
+                        recent["duration"] / avg_duration if avg_duration else None
+                    ),
                     "timestamp": recent["timestamp"],
                 }
 
@@ -568,14 +590,18 @@ class PerformanceDatabase:
         Args:
             days: Number of days of history to keep
         """
+        if isinstance(days, bool) or not isinstance(days, int) or days < 0:
+            raise ValueError("Retention must be a nonnegative integer number of days")
+        cutoff = _cutoff(days)
         with self._get_connection() as conn:
-            conn.execute(
-                """
-                DELETE FROM test_executions
-                WHERE datetime(timestamp) < datetime('now', ? || ' days')
-            """,
-                (-days,),
-            )
+            conn.execute("BEGIN IMMEDIATE")
+            affected = conn.execute(
+                "SELECT DISTINCT module, test_name FROM test_executions WHERE timestamp < ?",
+                (cutoff,),
+            ).fetchall()
+            conn.execute("DELETE FROM test_executions WHERE timestamp < ?", (cutoff,))
+            for module, name in affected:
+                self._refresh_statistics(conn, module, name)
 
             conn.commit()
 

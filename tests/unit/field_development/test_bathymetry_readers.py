@@ -278,7 +278,7 @@ def test_missing_inspection_evidence_refused() -> None:
 def test_geotiff_float32_lowest_value_is_missing_not_depth(tmp_path: Path) -> None:
     """Undeclared float32 fill outside the survey is missing, never a depth.
 
-    The BOEM west GeoTIFF (published 2024-09-25) declares nodata 0.0, yet a
+    The BOEM west GeoTIFF declares nodata 0.0, yet a
     raw read of 92.25-92.00 W, 25.75-26.00 N holds 967,428 cells equal to the
     float32 lowest value (-3.4028235e38). Its own band statistics
     (aux.xml STATISTICS_MINIMUM -3224.479 m) exclude them. Read as positive-up
