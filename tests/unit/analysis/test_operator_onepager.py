@@ -87,6 +87,24 @@ def test_only_well_production_enters_totals_and_trends():
     assert all(row["operator_bopd"] == 10 for row in page["trend"]["rows"])
 
 
+def test_lease_basis_well_stays_in_inventory_but_not_in_totals():
+    """Two operator wells: one well-basis at 10 bopd, one lease-basis at 100.
+
+    Both count in the inventory; only the well-basis one feeds the totals:
+    10 bopd at cutoff and 10 x (31 + 29 + 31) = 910 bbl.
+    """
+    data = inputs()
+    data["registry"][0]["well_count_total"] = 2
+    data["wells"][0] = well("a", [10] * 3)
+    data["wells"].append({**well("lease", [100] * 3), "production_basis": "lease"})
+    summary = _page("op-a", data, sources=[])["summary"]
+    assert summary["wells_in_extract"] == 2
+    assert summary["wells_screened"] == 1
+    assert summary["wells_excluded"] == 1
+    assert summary["oil_bopd_at_cutoff"] == 10
+    assert summary["oil_bbl_window"] == 910
+
+
 @pytest.mark.parametrize("volume", [-310, float("nan"), float("inf"), True, "310"])
 def test_missing_vintage_does_not_bypass_volume_checks(volume):
     data = inputs()

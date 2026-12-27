@@ -219,9 +219,10 @@ def build_page(
     months = [_shift(as_of, -offset) for offset in range(config["history_months"])][
         ::-1
     ]
-    keys = {
-        well["well_key"] for well in data["wells"] if well["operator_no"] == operator_no
-    }
+    # Every operator well counts toward the inventory and the exclusion list;
+    # only well-basis production feeds the rate, volume, idle and trend figures.
+    inventory = [well for well in data["wells"] if well["operator_no"] == operator_no]
+    keys = {well["well_key"] for well in inventory}
     attributed = [
         well for well in data["wells"] if well.get("production_basis") == "well"
     ]
@@ -255,7 +256,7 @@ def build_page(
         "months": months,
         "policy_source": config["policy_source"],
         "summary": {
-            "wells_in_extract": len(wells),
+            "wells_in_extract": len(inventory),
             "wells_screened": len(screened),
             "wells_excluded": len(excluded),
             "candidate_wells": sum(
