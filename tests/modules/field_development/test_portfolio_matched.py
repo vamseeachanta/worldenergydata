@@ -249,7 +249,9 @@ def test_failed_block_join_is_listed_but_not_scored(catalog, fields, evidence):
     assert evidence in row.missing[0]
     s = summarize([row])
     assert (s["n_scored"], s["n_unscored"], s["n_matched"]) == (0, 1, 0)
-    assert s["top1_match_rate"] == 0.0 and s["fields"][0]["missing"] == list(row.missing)
+    assert s["top1_match_rate"] == 0.0 and s["fields"][0]["missing"] == list(
+        row.missing
+    )
 
 
 def test_blank_crosswalk_block_is_not_scored(catalog):

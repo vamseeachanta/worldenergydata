@@ -310,7 +310,10 @@ def test_route_only_tieback_does_not_assert_capacity(route):
 def test_confirmed_capacity_keeps_the_capacity_rationale():
     top = recommend(
         FieldConcept(
-            name="X", water_depth_m=1000, distance_to_host_km=20, host_spare_capacity=True
+            name="X",
+            water_depth_m=1000,
+            distance_to_host_km=20,
+            host_spare_capacity=True,
         )
     )[0]
     assert "host within 60 km with spare capacity" in top.rationale
