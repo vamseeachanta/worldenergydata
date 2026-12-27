@@ -10,9 +10,11 @@ status-code meanings, API numbers and spud dates are not specified there.
 from __future__ import annotations
 
 import copy
+import math
 import re
 from collections import defaultdict
 from datetime import datetime
+from numbers import Real
 from typing import Any
 
 from ..fetch.policy import origin_of
@@ -69,9 +71,13 @@ def features(value: Any) -> list[dict]:
 
 
 def _key(value: Any) -> str | None:
-    if value is None or str(value).strip() == "":
+    if isinstance(value, bool) or not isinstance(value, (str, Real)):
+        return None
+    if isinstance(value, Real) and not math.isfinite(value):
         return None
     text = str(value).strip()
+    if not text:
+        return None
     return str(int(text)) if text.isdecimal() else text
 
 

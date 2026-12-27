@@ -178,7 +178,8 @@ def capex_adjustment_for(
     """
     mult = _concept_capex_mult(concept)
     mult *= 1.0 + _depth_capex_penalty(depth_fit)
-    mult *= 1.0 + _tieback_capex_penalty(tieback_km)
+    if concept in _TIEBACK_CONCEPTS:
+        mult *= 1.0 + _tieback_capex_penalty(tieback_km)
     return round(max(_CAPEX_ADJ_MIN, min(_CAPEX_ADJ_MAX, mult)), 4)
 
 
@@ -187,7 +188,7 @@ def capex_adjustment_for(
 # --------------------------------------------------------------------------- #
 def _reserves_opex_scale(reserves_mmboe: Optional[float]) -> float:
     """Sub-linear (sqrt) OPEX scaling vs a reference field size."""
-    if not reserves_mmboe or reserves_mmboe <= 0:
+    if reserves_mmboe is None:
         return 1.0
     raw = math.sqrt(reserves_mmboe / _OPEX_REF_RESERVES_MMBOE)
     return max(_OPEX_RESERVES_MIN, min(_OPEX_RESERVES_MAX, raw))
@@ -238,6 +239,8 @@ def estimate_per_concept_costs(
 
     depth_fit = _depth_fit(ct, concept.water_depth_m)
     tieback_km = concept.distance_to_host_km if ct in _TIEBACK_CONCEPTS else None
+    if ct == ConceptType.SUBSEA_TIEBACK and concept.tieback_distance_km is not None:
+        tieback_km = concept.tieback_distance_km
     capex_adj = capex_adjustment_for(ct, depth_fit, tieback_km)
     opex_factor = opex_factor_for(ct, concept.recoverable_reserves_mmboe)
 
@@ -292,7 +295,7 @@ def estimate_per_concept_costs(
         res = concept.recoverable_reserves_mmboe
         est.rationale.append(
             f"base OPEX {base_opex:g} $MM/yr × {opex_factor:g} factor"
-            + (f" (reserves {res:g} MMboe)" if res else "")
+            + (f" (reserves {res:g} MMboe)" if res is not None else "")
             + f" = {est.annual_opex_mm:g} $MM/yr"
         )
 
@@ -303,8 +306,7 @@ def _lifecycle_cost(est: PerConceptCostEstimate, field_life_years: float) -> flo
     """Rough lifecycle cost (CAPEX + OPEX×life) for portfolio ranking; inf if N/A."""
     if est.capex_mm is None or est.annual_opex_mm is None:
         return float("inf")
-    life = field_life_years or _DEFAULT_FIELD_LIFE_YEARS
-    return est.capex_mm + est.annual_opex_mm * life
+    return est.capex_mm + est.annual_opex_mm * field_life_years
 
 
 def estimate_field_cost_portfolio(
@@ -316,7 +318,11 @@ def estimate_field_cost_portfolio(
     result is keyed by :class:`ConceptType` for O(1) lookup while preserving the
     cheapest-first ordering (Python dicts are insertion-ordered).
     """
-    life = concept.field_life_years or _DEFAULT_FIELD_LIFE_YEARS
+    life = concept.field_life_years
+    if life is None:
+        life = _DEFAULT_FIELD_LIFE_YEARS
+    elif not math.isfinite(life) or life < 0:
+        raise ValueError("field_life_years must be finite and nonnegative")
     estimates = {
         sc.concept_type: estimate_per_concept_costs(concept, sc)
         for sc in scored_concepts
