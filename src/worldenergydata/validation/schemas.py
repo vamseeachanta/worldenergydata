@@ -5,7 +5,7 @@ This module contains schema definitions that specify the validation
 requirements for BSEE data, financial data, and configuration data.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
@@ -158,9 +158,6 @@ class ValidationSchema:
         to return an empty (valid) result without checking anything (#1093).
         Subclasses with their own rules still override it.
         """
-        from .validators import DataValidator
-
-        result = ValidationResult()
         if isinstance(data, pd.DataFrame):
             records = data.to_dict("records")
         elif isinstance(data, dict):
@@ -168,15 +165,38 @@ class ValidationSchema:
         elif isinstance(data, list) and all(isinstance(r, dict) for r in data):
             records = data
         else:
+            result = ValidationResult()
             result.add_error(
                 "dataset",
                 "Expected a dict, a list of dicts or a pandas DataFrame",
                 rule="data_type_check",
             )
             return result
+        result = self._validate_records(records)
+        if result.is_valid and records and self.cross_field_rules:
+            frame = data if isinstance(data, pd.DataFrame) else pd.DataFrame(records)
+            for rule in self.cross_field_rules:
+                if not isinstance(rule, dict):
+                    result.merge(rule.validate(frame))
+        return result
+
+    def _validate_records(self, records: List[dict]) -> ValidationResult:
+        from .exceptions import ValidationError
+        from .validators import DataValidator
+
+        result = ValidationResult()
         checker = DataValidator(self, strict=False)
         for idx, record in enumerate(records):
             checker._validate_record(record, idx)
+        # Dictionary rules operate on records, object rules on the whole frame.
+        for rule in self.cross_field_rules:
+            if not isinstance(rule, dict) or checker.errors:
+                continue
+            for idx, record in enumerate(records):
+                try:
+                    checker._apply_cross_field_rule(record, rule, idx)
+                except ValidationError as error:
+                    checker.errors.append(error)
         for error in checker.errors:
             result.add_error(
                 error.field or "dataset",
@@ -236,7 +256,7 @@ class BSEEProductionSchema(ValidationSchema):
                 required=False,
                 nullable=True,
                 min_value=0,
-                description="Oil volume produced in barrels per day",
+                description="Oil volume in barrels produced during the reporting month",
             )
         )
 
@@ -325,12 +345,11 @@ class BSEEProductionSchema(ValidationSchema):
         def validate_production_consistency(df: pd.DataFrame) -> List[str]:
             errors = []
 
-            # Check for records with zero production in all categories
-            zero_production = (
-                (df["OIL_VOLUME"].fillna(0) == 0)
-                & (df["GAS_VOLUME"].fillna(0) == 0)
-                & (df["WATER_VOLUME"].fillna(0) == 0)
-            )
+            columns = ["OIL_VOLUME", "GAS_VOLUME", "WATER_VOLUME"]
+            volumes = df.filter(items=columns).apply(pd.to_numeric, errors="coerce")
+            if volumes.empty:
+                return errors
+            zero_production = volumes.fillna(0).eq(0).all(axis=1)
 
             if zero_production.any():
                 zero_count = zero_production.sum()
@@ -338,15 +357,13 @@ class BSEEProductionSchema(ValidationSchema):
                     f"Found {zero_count} records with zero production in all categories"
                 )
 
-            # Check for unrealistic production rates. Invalid numeric values are
-            # reported by field validators; cross-field checks should not raise.
-            if "DAYS_ON_PRODUCTION" in df.columns:
-                oil_volume = pd.to_numeric(df["OIL_VOLUME"], errors="coerce")
-                days_on_production = pd.to_numeric(
-                    df["DAYS_ON_PRODUCTION"], errors="coerce"
-                ).fillna(1)
-                days_on_production = days_on_production.replace(0, 1)
-                high_oil_rate = (oil_volume / days_on_production) > 10000
+            if "DAYS_ON_PRODUCTION" not in df:
+                return errors
+            days = pd.to_numeric(df["DAYS_ON_PRODUCTION"], errors="coerce")
+            if (days.eq(0) & volumes.gt(0).any(axis=1)).any():
+                errors.append("Positive production with zero days on production")
+            if "OIL_VOLUME" in volumes:
+                high_oil_rate = volumes["OIL_VOLUME"] / days.where(days > 0) > 10000
                 if high_oil_rate.any():
                     high_count = high_oil_rate.sum()
                     errors.append(
@@ -374,16 +391,27 @@ class BSEEProductionSchema(ValidationSchema):
             )
             return result
 
-        # Check required fields
-        required_fields = [
-            "API_WELL_NUMBER",
-            "PRODUCTION_DATE",
-            "LEASE_NUMBER",
-            "FIELD_NAME",
-        ]
-        required_rule = RequiredFieldRule(required_fields)
-        required_result = required_rule.validate(data)
-        result.merge(required_result)
+        # Field schemas use lowercase names, while the frame rules use uppercase.
+        data = data.rename(columns=lambda name: str(name).upper())
+        if not data.columns.is_unique:
+            result.add_error("dataset", "Duplicate production columns")
+            return result
+        fields = data.rename(columns=str.lower)
+        if fields.empty:
+            result.merge(RequiredFieldRule(self.get_required_fields()).validate(fields))
+            return result
+        records = fields.to_dict("records")
+        for record in records:
+            produced = record.get("production_date")
+            if isinstance(produced, date) and pd.notna(produced):
+                record["production_date"] = produced.strftime("%Y-%m-%d")
+            # Missing counts can promote the whole integer column to float.
+            days = record.get("days_on_production")
+            if pd.api.types.is_scalar(days) and pd.isna(days):
+                record["days_on_production"] = None
+            elif isinstance(days, float) and days.is_integer():
+                record["days_on_production"] = int(days)
+        result.merge(self._validate_records(records))
 
         # Apply field validators
         for field_name, validator in self.field_validators.items():
@@ -393,8 +421,8 @@ class BSEEProductionSchema(ValidationSchema):
 
         # Apply cross-field rules
         for rule in self.cross_field_rules:
-            cross_result = rule.validate(data)
-            result.merge(cross_result)
+            if not isinstance(rule, dict):
+                result.merge(rule.validate(data))
 
         return result
 
@@ -852,6 +880,9 @@ class FinancialDataSchema(ValidationSchema):
                 rule="data_type_check",
             )
             return result
+
+        required = [name.upper() for name in self.get_required_fields()]
+        result.merge(RequiredFieldRule(required).validate(data))
 
         # Apply field validators
         for field_name, validator in self.field_validators.items():

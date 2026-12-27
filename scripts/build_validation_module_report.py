@@ -294,8 +294,10 @@ def render(result: dict) -> str:
         "tests/unit/test_validation_framework.py": "Framework unit workflow",
         "tests/unit/validation/test_base.py": "Result containers and base interfaces",
         "tests/unit/validation/test_exceptions.py": "Exception interface",
+        "tests/unit/validation/test_hand_calculated_values.py": "Hand-calculated boundaries",
         "tests/unit/validation/test_rules.py": "Static and wrapper rules",
         "tests/unit/validation/test_schema.py": "Dataclass schemas",
+        "tests/unit/validation/test_schema_contracts.py": "Field and cross-field constraints",
         "tests/unit/validation/test_schemas.py": "Object schemas",
         "tests/unit/validation/test_validators.py": "Record validators",
     }
@@ -399,7 +401,7 @@ schema.add_field(FieldSchema(
 accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <p>The displayed bound symbols are supplied from the public example. The complete calculation is identified in the reference register [3].</p>
 <h3>4.2 Other output interface</h3>
-<p>Direct rule and predefined data-frame validators return a result object with errors, warnings, information and metadata. That interface differs from the record validator's tuple and exception interface. Its generic schema validate method returns an empty result; adding fields alone does not execute field checks through that method [3].</p>
+<p>Direct rules and data-frame schemas return a result object with errors, warnings, information and metadata. The generic schema validates declared fields and applies registered cross-field rules to records that pass the field checks [3].</p>
 </section>
 <section class="report-section" id="method"><h2>5 Theory and method</h2>
 <p>Range validation is performed by testing an inequality after field type checking. The finite numeric input is denoted x, the lower bound L and the upper bound U; all have the same units [2].</p>
@@ -434,7 +436,6 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <section class="report-section" id="recommendations"><h2>8 Limits and recommendations</h2>
 <p>Use is limited to contracts whose checks have been exercised explicitly. The following controls are derived from the implementation and the public range criteria [2, 3].</p>
 <h3>8.1 Limits of use</h3>
-<p>The following limits are observations from code inspection. The alternate-enumeration and generic-schema defects are also characterized by strict expected-failure tests; correcting either defect requires its expected-failure marker to be removed and the report to be updated.</p>
 <p>Numeric range dispatch keys on the data-type value, so both schema enumerations reach the range check, and the generic schema validate method runs the field checks (#1093). Numeric strings and booleans can pass its numeric type checks; nulls and non-finite values require caller checks. Range checks do not perform unit conversion. A missing required key can contribute multiple issues, and unknown cross-field rule types are silently ignored. Precision, scale, default values and named custom-validator declarations are stored without enforcement in the demonstrated record workflow.</p>
 <p>Object-style cross-field rules in predefined data-frame schemas differ from the dictionary rules expected by the record validator. Several predefined column names and metadata field names also differ. File extension support does not establish data-contract compatibility; file workflows are not qualified by this example. Dataset values are logged by the existing validator, so logging configuration is part of application data handling.</p>
 <h3>8.2 Recommendations</h3>

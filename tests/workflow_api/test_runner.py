@@ -9,6 +9,7 @@ import hashlib
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EXAMPLE_OUTPUTS = (
@@ -57,6 +58,59 @@ def test_run_workflow_unknown_id_error_envelope():
     assert env.status == "error"
     assert env.warnings
     assert "does-not-exist" in env.warnings[0]
+
+
+@pytest.fixture
+def acreage_cfg():
+    example = REPO_ROOT / "examples/workflows/federal-acreage-evidence"
+    cfg = yaml.safe_load((example / "input.yml").read_text())
+    cfg["data"]["file"] = str(example / cfg["data"]["file"])
+    cfg["tract"].update(aliquots=["NE-NE"], gross_area_acres=40)
+    return cfg
+
+
+def test_inline_overrides(acreage_cfg, monkeypatch):
+    from worldenergydata.federal_acreage import federal_acreage
+    from worldenergydata.workflow_api import run_workflow
+
+    areas = []
+    write_outputs = federal_acreage.write_outputs
+
+    def capture(result, *args):
+        areas.append(result.acreage.gross_area_acres.value)
+        return write_outputs(result, *args)
+
+    monkeypatch.setattr(federal_acreage, "write_outputs", capture)
+    params = {"tract": {"aliquots": ["NE-NE", "NW-NE"], "gross_area_acres": 80}}
+    env = run_workflow("federal-acreage-evidence", cfg=acreage_cfg, params=params)
+    assert env.status == "ok", env.warnings
+    assert areas == [80]
+    assert acreage_cfg["tract"]["gross_area_acres"] == 40
+
+
+def test_inline_invalid_override(acreage_cfg):
+    from worldenergydata.workflow_api import run_workflow
+
+    env = run_workflow(cfg=acreage_cfg, params={"tract": {"section": 0}})
+    assert env.status == "error"
+    assert "section" in env.warnings[0]
+
+
+@pytest.mark.parametrize("workflow_id", ["does-not-exist", "bsee-production-summary"])
+def test_inline_wrong_id(acreage_cfg, workflow_id):
+    from worldenergydata.workflow_api import run_workflow
+
+    env = run_workflow(workflow_id, cfg=acreage_cfg)
+    assert env.status == "error"
+    assert workflow_id in env.warnings[0]
+
+
+def test_false_params_rejected():
+    from worldenergydata.workflow_api import run_workflow
+
+    env = run_workflow("bsee-production-summary", params=False)
+    assert env.status == "error"
+    assert "params" in env.warnings[0]
 
 
 def test_run_workflow_excludes_save_cfg_dump():
