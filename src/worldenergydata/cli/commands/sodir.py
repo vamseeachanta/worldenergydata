@@ -21,6 +21,7 @@ from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import List, Optional
+from uuid import uuid4
 
 import typer
 from rich.console import Console
@@ -116,6 +117,11 @@ def portfolio_summary_rows(portfolio: dict) -> list[tuple[str, str]]:
                 (label, "[yellow]Not established (no field value available)[/yellow]")
             )
             continue
+        if key == "average_recovery_factor" and not 0 <= value <= 1:
+            raise ValueError("Average recovery factor must be between 0 and 1")
+        # One decimal can lose over 1% below five units.
+        if kind == "total" and abs(value) < 5 and round(value, 1) != value:
+            pattern = pattern.replace(".1f", ".3g")
         text = pattern.format(value)
         if isinstance(covered, int) and isinstance(total, int) and covered < total:
             text += f" ({kind} over {covered} of {total} fields; {total - covered} without data)"
@@ -295,7 +301,10 @@ def collect(
 
                 console.print(results_table)
                 console.print(collection_closing_line(data_types, collected))
-                console.print(f"[dim]Data saved to: {output}[/dim]")
+                if set(data_types).intersection(collected):
+                    console.print(f"[dim]Data saved to: {output}[/dim]")
+                if set(data_types).difference(collected):
+                    raise typer.Exit(1)
 
             except ImportError as e:
                 progress.update(task, completed=100)
@@ -374,6 +383,10 @@ def analyze(
             )
             raise typer.Exit(1)
 
+        if not math.isfinite(oil_price):
+            console.print("[red]Error:[/red] --oil-price must be finite")
+            raise typer.Exit(1)
+
         # Display analysis parameters
         params_table = Table(show_header=False)
         params_table.add_column("Parameter", style="dim")
@@ -422,7 +435,7 @@ def analyze(
                     include_npv=include_npv,
                     include_forecasting=include_forecast,
                     discount_rate=discount_rate,
-                    oil_price_scenario="mid",
+                    oil_price=oil_price,
                     fields=[field] if field else [],
                 )
 
@@ -452,6 +465,7 @@ def analyze(
                         results["field"] = analysis.analyze_field(field)
                     except KeyError as e:
                         console.print(f"[yellow]Warning:[/yellow] {e}")
+                        raise typer.Exit(1)
 
                 elif analysis_type == AnalysisType.portfolio:
                     results["portfolio"] = analysis.analyze_portfolio()
@@ -468,19 +482,26 @@ def analyze(
                     results["portfolio"] = analysis.analyze_portfolio()
                     results["temporal"] = analysis.analyze_temporal_trends()
 
+                summary_rows = (
+                    portfolio_summary_rows(results["portfolio"])
+                    if results.get("portfolio")
+                    else []
+                )
                 progress.update(task, advance=30, description="[cyan]Saving results...")
 
                 # Save results
                 import json
 
                 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-                results_file = output / f"sodir_analysis_{timestamp}.json"
+                results_file = output / f"sodir_analysis_{timestamp}_{uuid4().hex}.json"
 
                 # Convert results to serializable format
                 serializable_results = _convert_results_to_serializable(results)
 
-                with open(results_file, "w") as f:
-                    json.dump(serializable_results, f, indent=2, default=str)
+                with open(results_file, "x") as f:
+                    json.dump(
+                        serializable_results, f, indent=2, default=str, allow_nan=False
+                    )
 
                 if verbose:
                     console.print(f"\n[dim]Results: {serializable_results}[/dim]")
@@ -489,7 +510,7 @@ def analyze(
                 console.print(f"[dim]Results saved to: {results_file}[/dim]")
 
                 # Display summary
-                if "portfolio" in results and results["portfolio"]:
+                if summary_rows:
                     summary_table = Table(
                         title="Portfolio Summary",
                         show_header=True,
@@ -498,7 +519,7 @@ def analyze(
                     summary_table.add_column("Metric")
                     summary_table.add_column("Value", justify="right")
 
-                    for label, value in portfolio_summary_rows(results["portfolio"]):
+                    for label, value in summary_rows:
                         summary_table.add_row(label, value)
 
                     console.print(summary_table)
@@ -571,8 +592,11 @@ def status(
 
                 for f in data_path.rglob("*"):
                     if f.is_file():
+                        stat = f.stat()
+                        if stat.st_size == 0:
+                            continue
                         total_files += 1
-                        total_size += f.stat().st_size
+                        total_size += stat.st_size
 
                         # Categorize by data type
                         stem = f.stem.lower()
@@ -591,7 +615,7 @@ def status(
                                 break
 
                         # Get most recent modification time
-                        mtime = datetime.fromtimestamp(f.stat().st_mtime)
+                        mtime = datetime.fromtimestamp(stat.st_mtime)
                         if status_data[
                             "last_updated"
                         ] == "Unknown" or mtime > datetime.fromisoformat(
@@ -767,20 +791,25 @@ def _convert_results_to_serializable(results: dict) -> dict:
     """Convert analysis results to JSON-serializable format."""
     from dataclasses import asdict, is_dataclass
 
+    import numpy as np
     import pandas as pd
 
     def convert_value(v):
-        if v is None:
+        if v is None or v is pd.NA or v is pd.NaT:
             return None
+        if isinstance(v, (float, np.floating)):
+            return float(v) if math.isfinite(v) else None
+        if isinstance(v, np.integer):
+            return int(v)
         if isinstance(v, pd.DataFrame):
-            return v.to_dict(orient="records")
+            return convert_value(v.to_dict(orient="records"))
         if isinstance(v, pd.Series):
-            return v.to_dict()
+            return convert_value(v.to_dict())
         if is_dataclass(v) and not isinstance(v, type):
-            return asdict(v)
+            return convert_value(asdict(v))
         if isinstance(v, dict):
             return {k: convert_value(val) for k, val in v.items()}
-        if isinstance(v, list):
+        if isinstance(v, (list, tuple)):
             return [convert_value(item) for item in v]
         if isinstance(v, datetime):
             return v.isoformat()

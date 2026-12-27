@@ -374,10 +374,9 @@ class CashflowEngine:
         """Resolve the USD/Mcf gas series from the deck's gas marker (#824)."""
         marker = self.fiscal_terms.gas_price_marker if self.fiscal_terms else None
         if by_marker is None:
-            if marker is not None and gas_prices is not None:
+            if marker is not None:
                 raise CashflowError(
-                    f"Fiscal deck gas_price_marker is {marker}; supply "
-                    "gas_prices_by_marker instead of an unlabelled gas_prices series"
+                    f"Fiscal deck gas_price_marker {marker} requires gas_prices_by_marker"
                 )
             return gas_prices
         if gas_prices is not None:
@@ -636,7 +635,7 @@ class CashflowEngine:
                 (#824). The fiscal deck's ``gas_price_marker`` selects one;
                 it is then priced as ``gas_prices``. Give either this or
                 ``gas_prices``, not both. A deck that names a gas marker
-                refuses an unlabelled ``gas_prices`` series. No FX, heating
+                requires ``gas_prices_by_marker``. No FX, heating
                 value or marker basis conversion is applied.
 
         Returns:

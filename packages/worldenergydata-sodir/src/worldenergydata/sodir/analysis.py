@@ -41,6 +41,7 @@ class AnalysisConfig:
     # Analysis parameters
     discount_rate: float = 0.08
     oil_price_scenario: str = "mid"  # low, mid, high
+    oil_price: Optional[float] = None  # Explicit USD/bbl overrides the scenario
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert config to dictionary"""
@@ -59,6 +60,7 @@ class AnalysisConfig:
             "max_workers": self.max_workers,
             "discount_rate": self.discount_rate,
             "oil_price_scenario": self.oil_price_scenario,
+            "oil_price": self.oil_price,
         }
 
 
@@ -381,7 +383,11 @@ class SodirAnalysis:
     ) -> Dict[str, float]:
         """Calculate economic metrics"""
         # Simplified economic calculation
-        oil_price = {"low": 60, "mid": 80, "high": 100}[self.config.oil_price_scenario]
+        oil_price = self.config.oil_price
+        if oil_price is None:
+            oil_price = {"low": 60, "mid": 80, "high": 100}[
+                self.config.oil_price_scenario
+            ]
 
         economics = {
             "oil_price_assumption": oil_price,
