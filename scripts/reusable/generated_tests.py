@@ -74,6 +74,15 @@ def unique(pairs):
     return result
 
 
+# YAML 1.1 turns 12:30 into 750, 010 into 8, 1_000 into 1000 and yes into True.
+# Reviewed numbers and flags must read the same to a person and to the loader.
+PLAIN = {
+    "int": re.compile(r"[-+]?(?:0|[1-9][0-9]*)"),
+    "float": re.compile(r"[-+]?(?:(?:0|[1-9][0-9]*)\.[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?"),
+    "bool": re.compile(r"true|false"),
+}
+
+
 class ReviewLoader(yaml.SafeLoader):
     def construct_mapping(self, node, deep=False):
         return unique(self.construct_pairs(node, deep=deep))
@@ -81,6 +90,21 @@ class ReviewLoader(yaml.SafeLoader):
     def compose_node(self, parent, index):
         require(not self.check_event(yaml.AliasEvent), "YAML aliases are unsupported")
         return super().compose_node(parent, index)
+
+    def construct_plain(self, node):
+        kind = node.tag.rsplit(":", 1)[-1]
+        require(
+            PLAIN[kind].fullmatch(node.value),
+            f"ambiguous YAML {kind} {node.value!r}: quote it as text or write it"
+            " as a plain decimal or true/false",
+        )
+        return getattr(super(), f"construct_yaml_{kind}")(node)
+
+
+for _kind in PLAIN:
+    ReviewLoader.add_constructor(
+        f"tag:yaml.org,2002:{_kind}", ReviewLoader.construct_plain
+    )
 
 
 def relative(value):
@@ -380,8 +404,19 @@ class Column(Numeric):
         load = self.invoke()
         load(factory(*self.args))
         records = factory(*self.args)
+        # An empty or column-less baseline leaves no value to mutate: the
+        # review is wrong, not the loader, so say so instead of IndexError.
+        require(
+            len(records) > 0,
+            f"{self.id}: factory {self.factory} returned no rows to mutate;"
+            " supply at least one row in args",
+        )
+        columns = records[0] if isinstance(records, list) else records.columns
+        require(
+            self.field in columns,
+            f"{self.id}: factory {self.factory} returned no {self.field} column",
+        )
         if isinstance(records, list):
-            assert self.field in records[0]
             records[0][self.field] = "1,234"
         else:
             records[self.field] = records[self.field].astype(object)

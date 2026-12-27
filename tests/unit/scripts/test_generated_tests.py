@@ -79,6 +79,11 @@ def test_dry_and_repeat_never_replace_a_test(tmp_path):
         ("numeric_inputs", "TypeError", "TypeError\n  waiver: yes"),
         ("numeric_inputs", "TypeError", "TypeError\n  exception: ValueError"),
         ("numeric_inputs", "int32", "timedelta64"),
+        ("numeric_inputs", "max_bytes: 10", "max_bytes: 12:30"),
+        ("numeric_inputs", "max_bytes: 10", "max_bytes: 010"),
+        ("numeric_inputs", "max_bytes: 10", "max_bytes: 1_0"),
+        ("numeric_columns", "[5.0, 1.0]", "[5.0, 1:30]"),
+        ("numeric_columns", "true", "yes"),
         ("download_clients", "raw/gas-production.xlsx", "../other"),
         ("mcp_tools", "bsee_well_status.json", "missing.json"),
         ("mcp_tools", "rel: 0", "rel: .nan"),
@@ -167,3 +172,58 @@ def test_refused_cases_require_an_explicit_exception(monkeypatch):
 
     monkeypatch.setattr(generated_tests, "resolve", lambda target: refuse)
     case.check(case.variants()[1], None, monkeypatch)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["12:30", "1:30.5", "010", "0x10", "0b10", "1_000", "1_0.5", ".inf", "-.inf",
+     ".nan", "yes", "No", "on", "OFF", "True", "!!int 12:30", "!!float 1:30"],
+)
+def test_ambiguous_yaml_scalars_are_refused(text):
+    with pytest.raises(ValueError, match="ambiguous YAML"):
+        yaml.load(f"value: {text}", Loader=generated_tests.ReviewLoader)
+
+
+@pytest.mark.parametrize(
+    "text,value",
+    [("10", 10), ("0", 0), ("-3", -3), ("+7", 7), ("0.125", 0.125), (".5", 0.5),
+     ("1.0e+3", 1000.0), ("2.", 2.0), ("true", True), ("false", False),
+     ('"12:30"', "12:30"), ("'010'", "010"), ("1e5", "1e5"), ("~", None)],
+)
+def test_plain_yaml_scalars_load_unchanged(text, value):
+    loaded = yaml.load(f"value: {text}", Loader=generated_tests.ReviewLoader)["value"]
+    assert loaded == value and type(loaded) is type(value)
+
+
+def column_case(name):
+    spec = yaml.safe_load((SPECS / "numeric_columns.yml").read_text())
+    return generated_tests.Column(**next(row for row in spec if row["id"] == name))
+
+
+@pytest.mark.parametrize("name", ["ukcs_oil", "brazil_oil"])
+def test_empty_production_frame_is_a_configuration_error(name):
+    case = column_case(name)
+    case.args[1] = []
+    with pytest.raises(ValueError, match=f"{name}: factory .* returned no rows"):
+        case.check("grouped", None, None)
+
+
+@pytest.mark.parametrize(
+    "records,message",
+    [
+        ([], "no rows"),
+        ([{"other": 1}], "no oil_bbl column"),
+        (lambda: __import__("pandas").DataFrame({"other": [1]}), "no oil_bbl column"),
+        (lambda: __import__("pandas").DataFrame({"oil_bbl": []}), "no rows"),
+    ],
+)
+def test_column_factory_without_a_mutable_value_is_refused(
+    records, message, monkeypatch
+):
+    case = column_case("ukcs_oil")
+    make = records if callable(records) else lambda: [dict(r) for r in records]
+    loader = SimpleNamespace(**{case.method: lambda frame: None})
+    targets = {case.factory: lambda *args: make(), case.call: lambda: loader}
+    monkeypatch.setattr(generated_tests, "resolve", targets.__getitem__)
+    with pytest.raises(ValueError, match=message):
+        case.check("grouped", None, None)
