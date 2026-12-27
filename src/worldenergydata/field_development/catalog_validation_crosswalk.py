@@ -19,7 +19,7 @@ fingerprint = common.fingerprint
 
 
 def validate_ledger(ledger):
-    ledger_ids = unique(ledger, "legacy_row_fingerprint")
+    unique(ledger, "legacy_row_fingerprint")
     for group in ledger:
         require(
             type(group["multiplicity"]) is int and group["multiplicity"] > 0,
@@ -41,10 +41,10 @@ def validate_ledger(ledger):
             == group["legacy_row_fingerprint"],
             "legacy fingerprint mismatch",
         )
-    return ledger_ids
+    return {g["legacy_row_fingerprint"]: g for g in ledger}
 
 
-def validate_candidate(row):
+def validate_candidate(row, group):
     candidate = row.get("candidate_payload", {})
     require(
         candidate and fingerprint(candidate) == row["candidate_sha256"],
@@ -65,6 +65,14 @@ def validate_candidate(row):
     require(
         candidate.get("match_status") in {"pending", "conflicting"},
         "match decision candidate must retain original pending/conflicting status",
+    )
+    require(
+        all(
+            candidate.get(key) == row.get(key) == group.get(key)
+            for key in ("legacy_field_id", "multiplicity")
+        )
+        and group.get("legacy_field_id") == group["attributes"].get("FIELD_ID"),
+        "candidate legacy identity or multiplicity mismatch",
     )
     return candidate
 
@@ -92,7 +100,7 @@ def validate_accepted(row, candidate, entities, accepted):
 
 
 def validate_crosswalk(bundle, entity_ids, source_ids):
-    ledger_ids = validate_ledger(bundle["ledger"])
+    ledger = validate_ledger(bundle["ledger"])
     decisions = decision_index(bundle)
     keys, accepted = set(), {}
     for row in bundle["crosswalk"]:
@@ -100,8 +108,7 @@ def validate_crosswalk(bundle, entity_ids, source_ids):
         require(key not in keys, "duplicate crosswalk key")
         keys.add(key)
         require(
-            row["entity_id"] in entity_ids
-            and row["legacy_row_fingerprint"] in ledger_ids,
+            row["entity_id"] in entity_ids and row["legacy_row_fingerprint"] in ledger,
             "dangling crosswalk",
         )
         require(
@@ -117,7 +124,7 @@ def validate_crosswalk(bundle, entity_ids, source_ids):
             <= source_ids,
             "unknown adjudication/evidence source",
         )
-        candidate = validate_candidate(row)
+        candidate = validate_candidate(row, ledger[row["legacy_row_fingerprint"]])
         validate_decision_binding(row, candidate, decisions.get(key))
         if row["match_status"] == "accepted":
             validate_accepted(row, candidate, bundle["entities"], accepted)
