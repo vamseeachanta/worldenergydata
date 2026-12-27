@@ -37,28 +37,28 @@ class TestBSEEIncidentsImporterURLIntegration:
         return MagicMock()
 
     @pytest.fixture
-    def mock_well_zip(self):
-        """Create a real ZIP file with mock well data CSV."""
-        # Create CSV content with all required fields for MemoryProcessor
-        csv_content = """API_WELL_NUMBER,well_name,incident_id,incident_date,operator_name,incident_type,severity,facility,lat,lon,surface_area_code,bottom_area_code,well_type_code,status_code
-API-001,Well A,INC-001,2024-01-15,Shell Offshore Inc.,injury,recordable,Platform A,28.5,-89.2,1,1,1,1
-API-002,Well B,INC-002,2024-01-16,BP America,spill,minor,Platform B,29.1,-88.7,1,1,1,1"""
+    def mock_investigation_zip(self):
+        csv_content = """DATE_OCCURRED,MILITARY_TIME,LEASE_NUMBER,AREA_BLOCK,ACCIDENT_TYPE,PANEL_DISTRICT,STATUS
+1/15/2024,07:30,00001,AA 1,Injury,North,Closed
+1/16/2024,14:00,00002,AA 2,Pollution,North,Open"""
 
         # Create ZIP in memory
         zip_buffer = io.BytesIO()
         with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
-            zip_file.writestr("well_data.txt", csv_content)
+            zip_file.writestr("IncInvRawData/mv_acc_investigations.txt", csv_content)
 
         return zip_buffer.getvalue()
 
     @responses.activate
-    def test_full_http_download_and_processing(self, db_session, mock_well_zip):
+    def test_full_http_download_and_processing(
+        self, db_session, mock_investigation_zip
+    ):
         """Test complete workflow with actual HTTP download (mocked at requests level)."""
         # Mock HTTP response from BSEE server
         responses.add(
             responses.GET,
-            "https://www.data.bsee.gov/Other/Files/IncidentInvestigationsRawData.zip",
-            body=mock_well_zip,
+            "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip",
+            body=mock_investigation_zip,
             status=200,
             headers={"Content-Type": "application/zip"},
         )
@@ -70,14 +70,19 @@ API-002,Well B,INC-002,2024-01-16,BP America,spill,minor,Platform B,29.1,-88.7,1
         assert len(responses.calls) == 1
         assert (
             responses.calls[0].request.url
-            == "https://www.data.bsee.gov/Other/Files/IncidentInvestigationsRawData.zip"
+            == "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip"
         )
 
         # Verify data was processed correctly
         assert isinstance(result, list)
         assert len(result) == 2
-        assert result[0]["incident_id"] == "INC-001"
-        assert result[1]["incident_id"] == "INC-002"
+        first, second = map(importer.normalize_data, result)
+        assert importer.validate_data(first)
+        assert first["bsee_incident_id"] == "INCINV-20240115-00001-0"
+        assert first["incident_date"] == datetime(2024, 1, 15, 7, 30)
+        assert first["lease_number"] == "00001"
+        assert first["investigation_status"] == "Closed"
+        assert second["incident_type"] == "spill"
 
     @responses.activate
     def test_http_timeout_handling(self, db_session):
@@ -85,7 +90,7 @@ API-002,Well B,INC-002,2024-01-16,BP America,spill,minor,Platform B,29.1,-88.7,1
         # Mock timeout exception
         responses.add(
             responses.GET,
-            "https://www.data.bsee.gov/Other/Files/IncidentInvestigationsRawData.zip",
+            "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip",
             body=Exception("Connection timeout"),
         )
 
@@ -100,7 +105,7 @@ API-002,Well B,INC-002,2024-01-16,BP America,spill,minor,Platform B,29.1,-88.7,1
         # Mock 404 response
         responses.add(
             responses.GET,
-            "https://www.data.bsee.gov/Other/Files/IncidentInvestigationsRawData.zip",
+            "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip",
             status=404,
             body="Not Found",
         )
@@ -111,12 +116,12 @@ API-002,Well B,INC-002,2024-01-16,BP America,spill,minor,Platform B,29.1,-88.7,1
             importer.fetch_data()
 
     @responses.activate
-    def test_http_500_error_with_retry(self, db_session, mock_well_zip):
+    def test_http_500_error_with_retry(self, db_session, mock_investigation_zip):
         """Test retry logic for 500 Internal Server Error."""
         # First attempt: 500 error
         responses.add(
             responses.GET,
-            "https://www.data.bsee.gov/Other/Files/IncidentInvestigationsRawData.zip",
+            "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip",
             status=500,
             body="Internal Server Error",
         )
@@ -124,8 +129,8 @@ API-002,Well B,INC-002,2024-01-16,BP America,spill,minor,Platform B,29.1,-88.7,1
         # Second attempt: Success
         responses.add(
             responses.GET,
-            "https://www.data.bsee.gov/Other/Files/IncidentInvestigationsRawData.zip",
-            body=mock_well_zip,
+            "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip",
+            body=mock_investigation_zip,
             status=200,
         )
 
@@ -231,26 +236,27 @@ class TestBSEEPenaltiesImporterURLIntegration:
         return MagicMock()
 
     @pytest.fixture
-    def mock_war_zip(self):
-        """Create a real ZIP file with mock WAR data CSV."""
-        csv_content = """incident_id,incident_date,operator_name,penalty_amount,compliance_deadline,compliance_achieved
-PEN-001,2024-01-15,Shell Offshore Inc.,50000.00,2024-06-15,True
-PEN-002,2024-01-20,BP America,25000.00,2024-07-20,False"""
+    def mock_inc_zip(self):
+        csv_content = """INC_DATE,REGION,BUS_ASC_CODE,BUS_ASC_NAME,WARNING_INCS,COMP_SHUTIN_INCS,FAC_SHUTIN_INCS
+1/15/2024,G,00012,Example,3,0,1"""
 
         zip_buffer = io.BytesIO()
         with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
-            zip_file.writestr("war_data.txt", csv_content)
+            zip_file.writestr("INCSRawData/mv_incs_by_oper.txt", csv_content)
+            zip_file.writestr("mv_incs_warnings_gulf.txt", "TOTAL\n3")
 
         return zip_buffer.getvalue()
 
     @responses.activate
-    def test_full_http_download_with_longest_timeout(self, db_session, mock_war_zip):
-        """Test WAR data download with longest timeout (2400s = 40 minutes)."""
+    def test_download_preserves_inc_counts_without_paid_amounts(
+        self, db_session, mock_inc_zip
+    ):
+        """Only the operator table contributes violation counts."""
         # Mock HTTP response
         responses.add(
             responses.GET,
             "https://www.data.bsee.gov/Company/Files/INCSRawData.zip",
-            body=mock_war_zip,
+            body=mock_inc_zip,
             status=200,
         )
 
@@ -266,27 +272,31 @@ PEN-002,2024-01-20,BP America,25000.00,2024-07-20,False"""
 
         # Verify data processing
         assert len(result) == 2
-        assert result[0]["incident_id"] == "PEN-001"
-        assert result[1]["incident_id"] == "PEN-002"
+        warning, shutin = map(importer.normalize_data, result)
+        assert importer.validate_data(warning)
+        assert warning["bsee_incident_id"] == "INC-20240115-00012-WARNING-0"
+        assert warning["inc_count"] == 3
+        assert shutin["violation_type"] == "fac_shutin"
+        assert shutin["inc_count"] == 1
+        assert warning["penalty_amount"] is None
+        assert shutin["penalty_status"] is None
 
     @pytest.mark.slow
     @responses.activate
-    def test_very_large_war_file_download(self, db_session):
-        """Test handling of very large WAR file (120+ MB) with chunked processing."""
+    def test_large_inc_file_download(self, db_session):
+        """Read all operator rows."""
         # Create very large mock data
         csv_rows = [
-            "incident_id,incident_date,operator_name,penalty_amount,compliance_deadline,compliance_achieved"
+            "INC_DATE,REGION,BUS_ASC_CODE,BUS_ASC_NAME,WARNING_INCS,COMP_SHUTIN_INCS,FAC_SHUTIN_INCS"
         ]
         for i in range(500):  # 500 rows for large file simulation
-            csv_rows.append(
-                f"PEN-{i:05d},2024-01-15,Operator-{i},50000.00,2024-06-15,True"
-            )
+            csv_rows.append(f"1/15/2024,G,{i:05d},Example,1,0,0")
 
         csv_content = "\n".join(csv_rows)
 
         zip_buffer = io.BytesIO()
         with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
-            zip_file.writestr("war.txt", csv_content)
+            zip_file.writestr("mv_incs_by_oper.txt", csv_content)
 
         # Mock large file response
         responses.add(
@@ -305,7 +315,7 @@ PEN-002,2024-01-20,BP America,25000.00,2024-07-20,False"""
 
     @pytest.mark.slow
     @responses.activate
-    def test_network_interruption_recovery(self, db_session, mock_war_zip):
+    def test_network_interruption_recovery(self, db_session, mock_inc_zip):
         """Test recovery from network interruption during download."""
 
         def callback_network_error(request):
@@ -324,7 +334,7 @@ PEN-002,2024-01-20,BP America,25000.00,2024-07-20,False"""
         responses.add(
             responses.GET,
             "https://www.data.bsee.gov/Company/Files/INCSRawData.zip",
-            body=mock_war_zip,
+            body=mock_inc_zip,
             status=200,
         )
 
@@ -349,16 +359,15 @@ class TestCrossImporterIntegration:
         """Test all three importers can download concurrently without conflicts."""
         # Mock all three BSEE endpoints
 
-        # Well data
-        well_csv = "API_WELL_NUMBER,well_name,incident_id,incident_date,operator_name,incident_type,severity,facility,lat,lon,surface_area_code,bottom_area_code,well_type_code,status_code\nAPI-001,Well A,INC-001,2024-01-15,Shell,injury,recordable,Platform A,28.5,-89.2,1,1,1,1"
-        well_zip = io.BytesIO()
-        with zipfile.ZipFile(well_zip, "w", zipfile.ZIP_DEFLATED) as zf:
-            zf.writestr("well.txt", well_csv)
+        investigation_csv = "DATE_OCCURRED,LEASE_NUMBER,AREA_BLOCK,ACCIDENT_TYPE\n1/15/2024,00001,AA 1,Injury"
+        investigation_zip = io.BytesIO()
+        with zipfile.ZipFile(investigation_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("mv_acc_investigations.txt", investigation_csv)
 
         responses.add(
             responses.GET,
-            "https://www.data.bsee.gov/Other/Files/IncidentInvestigationsRawData.zip",
-            body=well_zip.getvalue(),
+            "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip",
+            body=investigation_zip.getvalue(),
             status=200,
         )
 
@@ -375,16 +384,16 @@ class TestCrossImporterIntegration:
             status=200,
         )
 
-        # WAR data
-        war_csv = "incident_id,incident_date,operator_name,penalty_amount,compliance_deadline,compliance_achieved\nPEN-001,2024-01-15,Shell,50000.00,2024-06-15,True"
-        war_zip = io.BytesIO()
-        with zipfile.ZipFile(war_zip, "w", zipfile.ZIP_DEFLATED) as zf:
-            zf.writestr("war.txt", war_csv)
+        # INC data
+        inc_csv = "INC_DATE,REGION,BUS_ASC_CODE,BUS_ASC_NAME,WARNING_INCS,COMP_SHUTIN_INCS,FAC_SHUTIN_INCS\n1/15/2024,G,00012,Example,1,0,0"
+        inc_zip = io.BytesIO()
+        with zipfile.ZipFile(inc_zip, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("mv_incs_by_oper.txt", inc_csv)
 
         responses.add(
             responses.GET,
             "https://www.data.bsee.gov/Company/Files/INCSRawData.zip",
-            body=war_zip.getvalue(),
+            body=inc_zip.getvalue(),
             status=200,
         )
 
@@ -422,3 +431,45 @@ class TestCrossImporterIntegration:
         # All should produce datetime objects for incident_date
         # All should map operator_name → operator
         # All should set bsee_incident_id from incident_id
+
+
+@pytest.mark.parametrize(
+    "importer_type, member",
+    [
+        (BSEEIncidentsImporterURL, "mv_acc_investigations.txt"),
+        (BSEEPenaltiesImporterURL, "mv_incs_by_oper.txt"),
+    ],
+)
+@pytest.mark.parametrize("wrong_member", [True, False])
+def test_rejects_unrelated_well_archives(
+    monkeypatch, importer_type, member, wrong_member
+):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as archive:
+        archive.writestr(
+            "well.txt" if wrong_member else member,
+            "API_WELL_NUMBER,ACTIVITY\n001,Drill",
+        )
+    importer = importer_type(MagicMock())
+    monkeypatch.setattr(
+        importer.scraper, "download_zip_to_memory", lambda *a, **kw: data.getvalue()
+    )
+    with pytest.raises(ValueError, match=member):
+        importer.fetch_data()
+
+
+def test_paid_amount_requires_separate_civil_penalty_summary(tmp_path):
+    path = tmp_path / "paid.csv"
+    header = "incident_id,incident_date,operator_name,severity,penalty_amount,penalty_status\n"
+    path.write_text(header + "C1,2024-01-15,Example,minor,12500,paid\n")
+    importer = BSEEPenaltiesImporterURL(MagicMock(), paid_summary_csv=path)
+    (row,) = importer.fetch_data()
+    assert importer.normalize_data(row)["penalty_amount"] == 12500
+    for invalid in (
+        header + "C1,2024-01-15,Example,minor,12500,proposed\n",
+        header + "C1,2024-01-15,Example,minor,,paid\n",
+        "API_WELL_NUMBER,ACTIVITY\n001,Drill\n",
+    ):
+        path.write_text(invalid)
+        with pytest.raises(ValueError, match="paid"):
+            importer.fetch_data()

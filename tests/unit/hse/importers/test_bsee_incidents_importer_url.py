@@ -69,7 +69,7 @@ class TestBSEEIncidentsImporterURL:
         assert importer.db_session == db_session
         assert (
             importer.BSEE_INCIDENT_DATA_URL
-            == "https://www.data.bsee.gov/Other/Files/IncidentInvestigationsRawData.zip"
+            == "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip"
         )
         assert importer.use_optimized is True
         assert hasattr(importer, "scraper")
@@ -103,7 +103,7 @@ class TestBSEEIncidentsImporterURL:
 
             # Verify scraper was called with correct URL
             mock_download.assert_called_once_with(
-                "https://www.data.bsee.gov/Other/Files/IncidentInvestigationsRawData.zip",
+                "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip",
                 data_type="default",
             )
 

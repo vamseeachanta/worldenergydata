@@ -48,11 +48,21 @@ def _bsee_comparison(leases: tuple[str, ...], observations: list[dict]) -> dict:
             raise ValueError(f"Duplicate BSEE P50 lease estimate: {lease}")
         if row["CURRENCY"] != "USD" or row["UNIT"] != "lease total":
             raise ValueError(f"Unexpected BSEE P50 units: {lease}")
-        cost = float(row["ESTIMATE_USD_MM"])
-        count = int(row["ASSET_COUNT"])
-        if not isfinite(cost) or cost < 0 or count < 0:
+        estimate, count = row["ESTIMATE_USD_MM"], row["ASSET_COUNT"]
+        if isinstance(estimate, bool) or isinstance(count, bool):
             raise ValueError(f"Invalid BSEE P50 lease estimate: {lease}")
-        selected[lease] = (cost, count, row)
+        cost = float(estimate)
+        if isinstance(count, str):
+            count = int(count)
+        if (
+            not isfinite(cost)
+            or cost < 0
+            or not isfinite(count)
+            or count < 0
+            or count % 1
+        ):
+            raise ValueError(f"Invalid BSEE P50 lease estimate: {lease}")
+        selected[lease] = (cost, int(count), row)
     if not selected:
         return {
             "bsee_p50_musd": None,
@@ -127,7 +137,12 @@ def well_plugging_by_field(
         cost = 0.0
         for lease, count in priced_leases.items():
             depth = lease_depths_ft.get(lease)
-            if not isinstance(depth, (int, float)) or not isfinite(depth) or depth <= 0:
+            if (
+                isinstance(depth, bool)
+                or not isinstance(depth, (int, float))
+                or not isfinite(depth)
+                or depth <= 0
+            ):
                 raise ValueError(f"Missing or invalid bottom lease depth: {lease}")
             cost += (
                 count

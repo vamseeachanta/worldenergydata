@@ -222,7 +222,7 @@ def test_wrong_dataset_response_is_rejected():
 
 
 @pytest.mark.parametrize(
-    "timeout,limit", [(0, 1), (float("nan"), 1), (1, 0), (1, True)]
+    "timeout,limit", [(True, 1), (0, 1), (float("nan"), 1), (1, 0), (1, True)]
 )
 def test_invalid_resource_bounds_are_rejected(timeout, limit):
     with pytest.raises(ValueError):

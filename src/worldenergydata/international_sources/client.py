@@ -86,7 +86,11 @@ class SourceClient:
     """
 
     def __init__(self, *, socket_timeout_seconds: float, max_bytes: int, opener=None):
-        if not math.isfinite(socket_timeout_seconds) or socket_timeout_seconds <= 0:
+        if (
+            isinstance(socket_timeout_seconds, bool)
+            or not math.isfinite(socket_timeout_seconds)
+            or socket_timeout_seconds <= 0
+        ):
             raise ValueError("socket_timeout_seconds must be finite and positive")
         if type(max_bytes) is not int or max_bytes <= 0:
             raise ValueError("max_bytes must be a positive integer")

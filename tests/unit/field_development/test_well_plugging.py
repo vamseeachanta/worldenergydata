@@ -97,7 +97,7 @@ def test_each_bottom_lease_is_priced_independently_within_one_field():
     assert badges[rows[0]["field_id"]]["cost_musd"] == 34.3
 
 
-@pytest.mark.parametrize("depth", [None, 0, -1, float("nan"), float("inf")])
+@pytest.mark.parametrize("depth", [None, True, 0, -1, float("nan"), float("inf")])
 def test_priced_boreholes_require_a_finite_positive_lease_depth(depth):
     rows, summary, registry, depths, observations = snapshot()
     depths[rows[0]["bottom_lease"]] = depth
@@ -198,3 +198,20 @@ def test_missing_snapshot_stops_the_poster_build(tmp_path, monkeypatch):
             builder._well_plugging()
     finally:
         builder._well_plugging.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "column, value",
+    [
+        ("ESTIMATE_USD_MM", False),
+        ("ESTIMATE_USD_MM", True),
+        ("ASSET_COUNT", True),
+        ("ASSET_COUNT", 1.9),
+        ("ASSET_COUNT", -0.5),
+    ],
+)
+def test_invalid_bsee_lease_totals_are_rejected(column, value):
+    inputs = snapshot()
+    inputs[-1][0][column] = value
+    with pytest.raises(ValueError, match="BSEE P50"):
+        well_plugging_by_field(*inputs)
