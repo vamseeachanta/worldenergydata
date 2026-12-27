@@ -252,8 +252,12 @@ def build_pack(payload: dict) -> dict:
             "synthetic",
         }:
             raise ValueError("Regulator evidence cannot establish ownership")
-        if _day(record["observed_on"]) > as_of:
+        observed = _day(record["observed_on"])
+        if observed > as_of:
             raise ValueError("Observation follows as_of")
+        retrieved = datetime.fromisoformat(source["retrieved_at"])
+        if observed > retrieved.astimezone(timezone.utc).date():
+            raise ValueError("Observation follows source retrieval")
         value = record["value"]
         if type(value) not in {str, int, float}:
             raise ValueError("Observation value must be text or a finite number")
@@ -261,16 +265,13 @@ def build_pack(payload: dict) -> dict:
             _text(value)
         elif isinstance(value, float) and not math.isfinite(value):
             raise ValueError("Observation value must be finite")
-        identity = tuple(
-            record[key]
-            for key in (
-                "section",
-                "subject",
-                "label",
-                "source_id",
-                "locator",
-                "observed_on",
-            )
+        identity = (
+            section,
+            record["subject"],
+            record["label"],
+            record["source_id"],
+            record["locator"],
+            observed,
         )
         if identity in seen:
             raise ValueError("Duplicate observation identity")
