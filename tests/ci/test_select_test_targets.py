@@ -133,7 +133,7 @@ def test_noncode_only_change_skips_full_tree():
         r = select([path], REPO_ROOT)
         assert r["scope"] == "skip", path
         # skip still runs the cheap always-on set, never module/full dirs
-        assert r["xdist"] == [t for t in ALWAYS_XDIST if (REPO_ROOT / t).is_dir()]
+        assert r["xdist"] == [t for t in ALWAYS_XDIST if (REPO_ROOT / t).exists()]
 
 
 def test_config_repo_structure_routes_to_its_contract():
@@ -527,3 +527,31 @@ def test_dependency_scan_failure_runs_full_tree(tmp_path, monkeypatch, failure):
         "seq": ["tests/integration", "tests/performance"],
     }
     assert select_fast([changed], tmp_path)["scope"] == "modules"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "data/modules/cost/curated/cost_component_timeseries.csv",
+        "data/modules/bsee/atlas/2023/2023plays.csv",
+        "data/catalog/curation.yml",
+        "data/catalog/CATALOG.md",
+    ],
+)
+def test_catalogued_data_paths_select_curation_report(path):
+    """A data file or catalog edit must run the row-count check (#2864).
+
+    Three cost PRs added rows to a catalogued CSV; no PR gate ran
+    test_counts, so the drift surfaced only in the nightly full run.
+    """
+    assert (REPO_ROOT / path).is_file()
+    suite = "tests/unit/audit/test_curation_report.py"
+    assert (REPO_ROOT / suite).is_file()
+    for chooser in (select, select_fast):
+        result = chooser([path], REPO_ROOT)
+        assert result["scope"] != "full", chooser.__name__
+        assert result["xdist"].count(suite) == 1, chooser.__name__
+    for fast in (False, True):
+        matrix = to_matrix([path], REPO_ROOT, fast=fast)
+        targets = [t for shard in matrix["include"] for t in shard["targets"].split()]
+        assert targets.count(suite) == 1, fast

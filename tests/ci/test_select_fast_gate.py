@@ -60,8 +60,10 @@ def test_shared_code_change_on_pr_adds_the_modules_that_import_it(path):
     r = select_fast([path], REPO_ROOT)
     assert r["scope"] == "modules"
     always = [t for t in ALWAYS_XDIST if (REPO_ROOT / t).exists()]
-    assert r["xdist"][: len(always)] == always
-    extra = r["xdist"][len(always) :]
+    # An always-on test file drops out when its importer directory is selected.
+    for t in always:
+        assert t in r["xdist"] or any(t.startswith(d + "/") for d in r["xdist"]), t
+    extra = [t for t in r["xdist"] if t not in always]
     assert extra and all(t.startswith("tests/unit/") for t in extra)
     # Never the whole tree.
     assert len(extra) < len(list((REPO_ROOT / "tests" / "unit").iterdir())) // 2
