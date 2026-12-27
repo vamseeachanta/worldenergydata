@@ -1,5 +1,8 @@
 """Regression tests for pandas labels and the exported validation schemas."""
 
+from datetime import datetime, timedelta
+
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -54,6 +57,62 @@ def test_lease_area_code():
     for code in ("GOM", "ATL", "ALA", "PAC", "ZZ"):
         valid, errors = validator.validate(dict(lease, AREA_CODE=code))
         assert not valid and errors[0].field == "AREA_CODE"
+
+
+# Area_Code enumeration of the BSEE Lease List (68 codes) and the AREA_CODE
+# domain of the BSEE protraction layer metadata (69 codes): 75 in their union.
+BSEE_LEASE_LIST_CODES = (
+    "AB AC AP AT BA BM BS CA CC CD CH CP CS DC DD DT EB EC EF EI EL EW FM GA GB "
+    "GC GH GI GV HE HH HI KC KW LL LP LU MA MC MI MO MP MQ MU PA PB PE PI PL PN "
+    "PR PS RK SA SM SP SS ST SX TP TS VK VN VR WC WD WP WR"
+).split()
+BSEE_PROTRACTION_CODES = (
+    "AC AM AP AT BA BM BS CA CC CE CH CP CS DC DD DT EB EC EI EL EW FM FP GA GB "
+    "GC GI GV HC HE HH HI KC KW LL LP LS LU MA MC MI MO MP MQ MU PB PE PI PL PN "
+    "PR PS RK SA SE SM SP SS ST SX TP TS TV VK VN VR WC WD WR"
+).split()
+
+
+def test_lease_area_codes_match_bsee_enumerations():
+    assert (len(BSEE_LEASE_LIST_CODES), len(BSEE_PROTRACTION_CODES)) == (68, 69)
+    allowed = BSEESchemas.lease_schema().get_field("AREA_CODE").allowed_values
+    assert len(allowed) == len(set(allowed)) == 75
+    assert set(allowed) == set(BSEE_LEASE_LIST_CODES) | set(BSEE_PROTRACTION_CODES)
+
+
+@pytest.mark.parametrize("code", ["HE", "AP", "FM", "AB", "WP", "TV", "MC"])
+def test_published_gulf_area_codes_pass(code):
+    validator = DataValidator(BSEESchemas.lease_schema(), strict=False)
+    lease = dict(LEASE_NUMBER="G35967", BLOCK_NUMBER="388", LEASE_EFF_DATE="2017-07-01")
+    assert validator.validate(dict(lease, AREA_CODE=code)) == (True, [])
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "HN",
+        "FG",
+        "mc",
+        " MC",
+        "MC\n",
+        "",
+        None,
+        float("nan"),
+        pd.NaT,
+        True,
+        np.bool_(True),
+        np.int32(3),
+        np.timedelta64(1, "D"),
+        datetime(2017, 7, 1),
+        timedelta(days=1),
+        1j,
+    ],
+)
+def test_unpublished_or_malformed_area_codes_fail(code):
+    validator = DataValidator(BSEESchemas.lease_schema(), strict=False)
+    lease = dict(LEASE_NUMBER="G35967", BLOCK_NUMBER="388", LEASE_EFF_DATE="2017-07-01")
+    valid, errors = validator.validate(dict(lease, AREA_CODE=code))
+    assert not valid and [e.field for e in errors] == ["AREA_CODE"]
 
 
 def test_lease_expiration_must_be_later():

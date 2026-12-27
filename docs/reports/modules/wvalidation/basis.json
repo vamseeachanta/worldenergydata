@@ -53,7 +53,7 @@
     }
   ],
   "existing_tests": {
-    "passed": 418,
+    "passed": 446,
     "failed": 0,
     "command": "PYTHONPATH=src uv run --no-project --with pytest --with 'pandas<3' --with PyYAML --with pytest-asyncio python -m pytest --noconftest tests/unit/validation tests/unit/test_validation_framework.py tests/test_validation_framework.py -q -rA -p no:cacheprovider -o addopts='' --basetemp=$TMPDIR/validation-tests",
     "files": [
@@ -99,13 +99,13 @@
       },
       {
         "path": "tests/unit/validation/test_validation_regressions.py",
-        "passed": 17,
-        "sha256": "5ce30d9c4e0417136db744138a42cf69810262e1e672e8c2ca8ae41a37edfc16"
+        "passed": 41,
+        "sha256": "eb3b6364dd469bc126962582d0cd5deb5e703ce108ab9cd2418f23404516bfa6"
       },
       {
         "path": "tests/unit/validation/test_validators.py",
-        "passed": 57,
-        "sha256": "dd0ccdf6fcb9c693a4d70e716f4b76f8bc5c80258606f11f62e58d17eb6a29e1"
+        "passed": 61,
+        "sha256": "1f1abf919234f6d4a894b258bc465817d919e378138c955ee6a2b4913dd636c7"
       }
     ]
   }

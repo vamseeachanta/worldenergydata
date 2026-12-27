@@ -412,14 +412,18 @@ class BSEESchemas:
                 name="AREA_CODE",
                 data_type=DataType.STRING,
                 required=True,
-                # Supported protractions from the BSEE leasing area dictionary,
-                # regional tables and HSE report index in this repository.
+                # Gulf of America area codes published by BSEE: the 68-code
+                # Area_Code enumeration of the Lease List
+                # (data.bsee.gov/Main/HtmlPage.aspx?page=leaseListFields) united
+                # with the 69-code AREA_CODE domain of the protraction layer
+                # (data.bsee.gov/Mapping/Files/protclip_meta.html): 75 codes.
+                # Other OCS regions are not listed: no official enumeration has
+                # been verified for them.
                 allowed_values=(
-                    "AC AL AM AT BA BF BG BH BL BM BS BU CA CB CC CG CH CI CS DC DD DS "
-                    "EB EC EI EW FG FK FL GA GB GC GI HA HB HE HI HN HS KB KC KL KN KW "
-                    "LL LT LU MA MB MC MI MO MP MT MU NA NB NC NO NP OR PA PB PC PE PI "
-                    "PL PN PP PS PT SA SB SC SE SG SJ SL SM SN SO SP SR SS ST SX TA TB "
-                    "UA UK VK VN VR WA WC WD WR"
+                    "AB AC AM AP AT BA BM BS CA CC CD CE CH CP CS DC DD DT EB EC EF EI "
+                    "EL EW FM FP GA GB GC GH GI GV HC HE HH HI KC KW LL LP LS LU MA MC "
+                    "MI MO MP MQ MU PA PB PE PI PL PN PR PS RK SA SE SM SP SS ST SX TP "
+                    "TS TV VK VN VR WC WD WP WR"
                 ).split(),
                 description="Lease area code",
             )
