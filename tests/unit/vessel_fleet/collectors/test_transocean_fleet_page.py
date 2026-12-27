@@ -43,7 +43,6 @@ _ROWS = [
     ("Deepwater Achiever [Valaris DS-12]", "Ultra-Deepwater", "12,000 ft."),
     ("Transocean Norge", "Harsh Environment", "10,000 ft."),
     ("Valaris 72", "Shallow Water", "400 ft."),
-    ("Thunderhorse PDQ", "Managed Platform", "0 ft."),
     ("Unrated Rig", "Shallow Water", "TBA"),
 ]
 
@@ -51,7 +50,12 @@ _ROWS = [
 @pytest.fixture
 def records(monkeypatch):
     collector = FleetPageCollector(transocean.CONFIG)
-    monkeypatch.setattr(collector, "get_text", lambda url, **kw: _page(_ROWS))
+    managed = [
+        ("Platform A", "Managed Platform", "0 ft."),
+        ("Platform B", "Managed Platform", "0 ft."),
+    ]
+    page = _page(_ROWS[:-1] + managed + _ROWS[-1:])
+    monkeypatch.setattr(collector, "get_text", lambda url, **kw: page)
     return collector.collect()
 
 
@@ -63,7 +67,7 @@ def test_borr_config_points_at_the_validated_fleet_page():
     assert borr.CONFIG.fleet_url == "https://www.borrdrilling.com/our-fleet"
 
 
-def test_every_row_is_collected_first_and_last(records):
+def test_owned_rig_feed_excludes_managed_platforms(records):
     names = [r["VESSEL_NAME"] for r in records]
     assert names == [n for n, _, _ in _ROWS]
     assert names[0] == "Deepwater Atlas"
@@ -72,8 +76,8 @@ def test_every_row_is_collected_first_and_last(records):
 
 def test_water_depth_is_a_number_in_feet(records):
     depths = [r.get("WATER_DEPTH_RATING_FT") for r in records]
-    assert depths[:5] == [12000.0, 12000.0, 10000.0, 400.0, 0.0]
-    assert all(isinstance(d, float) for d in depths[:5])
+    assert depths[:4] == [12000.0, 12000.0, 10000.0, 400.0]
+    assert all(isinstance(d, float) for d in depths[:4])
 
 
 def test_unparsed_depth_is_left_out_not_kept_as_text(records):
@@ -95,7 +99,10 @@ def test_records_save_with_known_vessels(records, tmp_path):
     assert math.isnan(loaded[len(records) - 1]["WATER_DEPTH_RATING_FT"])
 
 
-@pytest.mark.parametrize("text", ["nan ft.", "NaN", "inf ft.", "-10 ft.", "1,2a ft."])
+@pytest.mark.parametrize(
+    "text",
+    ["nan ft.", "NaN", "inf ft.", "-10 ft.", "1,2a ft.", "400,0 ft.", "1,,200 ft."],
+)
 def test_depth_text_that_is_not_a_depth_is_left_out(monkeypatch, text):
     collector = FleetPageCollector(transocean.CONFIG)
     page = _page([("Odd Rig", "Shallow Water", text)])

@@ -22,6 +22,12 @@ A build file contains reviewed: true, a unique batch slug and ONE of:
 Use a new batch name for each addition. Existing IDs must match exactly.
 Inventory uses the recorded decisions directly and dates the summary by the
 latest check or pull. Review the diff before writing.
+
+Accepted input: every cell is printable text without surrounding spaces and
+is not a pandas or YAML missing-value marker (MISSING). YAML null, booleans,
+dates and any non-text value are refused. A ft_in value is "F ft I in" with
+I below 12 and a positive total. A write refuses outputs built from a file
+that has changed since, so overlapping builds cannot drop each other's rows.
 """
 
 from __future__ import annotations
@@ -56,6 +62,13 @@ BUOYANCY_OD_IN PRESSURE_RATING_PSI BOP_TYPE BORE_SIZE_IN HEIGHT_FT ANNULAR_COUNT
 SHEAR_RAM_COUNT PIPE_RAM_COUNT CASING_SHEAR_RAM MAX_ANGLE_DEG STIFFNESS_FT_KIP_PER_DEG
 POSITION STROKE_FT OUTER_BARREL_LENGTH_FT INNER_BARREL_LENGTH_FT CONNECTOR_TYPE
 DATA_SOURCE NOTES""".split()
+# Default pandas 2.3 missing-value markers (read_csv na_values,
+# https://pandas.pydata.org/pandas-docs/version/2.3/reference/api/pandas.read_csv.html)
+# and YAML 1.1 null and NaN spellings, which ReviewedLoader keeps as text.
+MISSING = frozenset(
+    {"#N/A N/A", *"#N/A #NA -1.#IND -1.#QNAN -NaN -nan 1.#IND 1.#QNAN <NA>".split()}
+    | set("N/A NA NULL NaN None n/a nan null ~ Null .nan .NaN .NAN".split())
+)
 NUMERIC = {
     k
     for k in RISER
@@ -101,6 +114,7 @@ def items(obj, key):
 
 
 def cell(value, name):
+    """Return nonblank printable text; refuse other types and missing markers."""
     require(
         isinstance(value, str)
         and value.strip() == value
@@ -108,6 +122,7 @@ def cell(value, name):
         and value.isprintable(),
         f"invalid or blank {name}",
     )
+    require(value not in MISSING, f"missing value {value!r} in {name}")
     return value
 
 
@@ -153,6 +168,7 @@ def observations(data):
 
 
 def check_observation(row):
+    fields(row, OBS)
     for key in OBS:
         cell(row[key], key)
     url(row["source_url"])
@@ -169,10 +185,11 @@ def check_observation(row):
                 urlsplit(row["source_url"]).netloc == "www.bsee.gov", "bad B source"
             )
         if row["unit"] == "ft_in":
-            require(
-                re.fullmatch(r"[0-9]+ ft [0-9]+ in", value),
-                "invalid ft_in transcription",
-            )
+            parts = re.fullmatch(r"([0-9]+) ft ([0-9]+) in", value)
+            require(parts, "invalid ft_in transcription")
+            feet, inches = (int(part) for part in parts.groups())
+            require(inches < 12, "ft_in inches must be below 12")
+            require(12 * feet + inches > 0, "expected a positive reported value")
         else:
             require(decimal(value, "value") > 0, "expected a positive reported value")
     else:
@@ -219,6 +236,11 @@ def components(data):
 
 
 def check_component(row):
+    fields(row, RISER)
+    for key in RISER:
+        # An empty string is an omitted optional cell; anything else is checked.
+        if not (isinstance(row[key], str) and row[key] == ""):
+            cell(row[key], key)
     for key in ["COMPONENT_ID", "COMPONENT_TYPE", "DATA_SOURCE", "NOTES"]:
         cell(row[key], key)
     require(
@@ -418,17 +440,23 @@ def build(root, data):
     require(
         not test.exists() or read(test) == checks, f"existing test differs: {test.name}"
     )
-    outputs = {test: checks}
+    outputs = {test: (read(test) if test.exists() else None, checks)}
     if additions.tell():
         outputs[path] = (
-            original + ("" if original.endswith("\n") else eol) + additions.getvalue()
+            original,
+            original + ("" if original.endswith("\n") else eol) + additions.getvalue(),
         )
     if riser:
         loader = root / FLEET / "loaders/drilling_riser_loader.py"
-        outputs[loader] = register_types(read(loader), batch)
+        base = read(loader)
+        outputs[loader] = (base, register_types(base, batch))
     else:
         doc = path.with_suffix(".md")
-        outputs[doc] = observation_doc(read(doc), catalog.values(), data["revision"])
+        base = read(doc)
+        outputs[doc] = (
+            base,
+            observation_doc(base, catalog.values(), data["revision"]),
+        )
     return outputs
 
 
@@ -533,8 +561,9 @@ def inventory(root, data):
         f"{decisions} {decision} an access or terms decision."
     )
     path = root / "docs/hse/source-inventory.md"
+    base = read(path)
     text = replace_once(
-        r"(?<=^## Summary\n\n)On [^\n]*?access or terms decision\.", summary, read(path)
+        r"(?<=^## Summary\n\n)On [^\n]*?access or terms decision\.", summary, base
     )
     header = (
         "## Sources\n\n| Source | Authority | Access | Held | Records held | Latest date held "
@@ -545,16 +574,40 @@ def inventory(root, data):
         header + "\n".join(lines) + "\n",
         text,
     )
-    return {path: text}
+    return {path: (base, text)}
+
+
+def current(path):
+    return read(path) if path.exists() else None
+
+
+def stale(outputs):
+    """Refuse outputs whose target changed after they were built from it."""
+    for path, (base, content) in outputs.items():
+        now = current(path)
+        require(
+            now in (base, content),
+            f"{path.name} changed since the build read it; build again",
+        )
 
 
 def write(root, outputs, dry):
+    """Write {absolute path: (text read at build or None, new text)}."""
+    require(isinstance(outputs, dict), "expected build outputs")
     changes = {}
-    for path, content in outputs.items():
-        require(path.resolve() == path, f"unsafe output path {path}")
-        before = read(path) if path.exists() else ""
+    for path, pair in outputs.items():
+        require(
+            isinstance(path, Path) and path.resolve() == path,
+            f"unsafe output path {path}",
+        )
+        require(isinstance(pair, tuple) and len(pair) == 2, f"bad output {path}")
+        base, content = pair
+        require(base is None or isinstance(base, str), f"bad base {path}")
+        require(isinstance(content, str), f"bad content {path}")
+        before = current(path)
         if before != content:
-            changes[path] = (before, content)
+            changes[path] = (before or "", content)
+    stale(outputs)
     # Stage every file before replacing any target. A validation or staging
     # failure must leave the catalog, documentation and tests in sync.
     with ExitStack() as cleanup:
@@ -579,6 +632,8 @@ def write(root, outputs, dry):
             if path.exists():
                 temp.chmod(path.stat().st_mode & 0o777)
             staged[path] = temp
+        # Check again just before replacing, after the slow staging step.
+        stale(outputs)
         for path, temp in staged.items():
             temp.replace(path)
             print(f"Updated {path.relative_to(root).as_posix()}")

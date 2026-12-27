@@ -9,7 +9,8 @@ Unlike the block-diagram renderer (which uses arbitrary auto-layout), this view
 uses *real coordinates*: the manifold sits at the origin, subsea trees are
 placed on a ring around it, and the host is offset north by the actual
 ``tieback_distance_km`` or ``distance_to_host_km``. Shore terminals use
-``distance_to_shore_km`` when supplied. Without an applicable distance,
+``distance_to_shore_km``, then ``tieback_distance_km``; a nonfinite
+offset is refused. Without an applicable distance,
 the 1.5 km default is labelled schematic. A north arrow and scale bar show the
 drawing convention; well locations remain synthetic.
 
@@ -30,13 +31,15 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from worldenergydata.field_development.enums import ConceptType
 from worldenergydata.field_development.graph import (
     GraphSpec,
     NodeType,
     concept_to_graph,
 )
-from worldenergydata.field_development.models import FieldConcept
+from worldenergydata.field_development.models import (
+    FieldConcept,
+    applicable_offset_km,
+)
 from worldenergydata.field_development.symbols import render_symbol
 
 # Marker size (px) per node type for the plan-view symbols.
@@ -65,19 +68,9 @@ class Point:
     y_km: float
 
 
-def _host_offset_km(concept: FieldConcept) -> float | None:
-    if concept.concept_type == ConceptType.SUBSEA_TO_SHORE:
-        if concept.distance_to_shore_km is not None:
-            return concept.distance_to_shore_km
-        return concept.tieback_distance_km
-    if concept.tieback_distance_km is not None:
-        return concept.tieback_distance_km
-    return concept.distance_to_host_km
-
-
 def layout_caption(concept: FieldConcept) -> str:
     """Disclose assumed geometry on both the SVG and its report caption."""
-    if _host_offset_km(concept) is None:
+    if applicable_offset_km(concept) is None:
         return "Plan-view field layout (schematic; assumed host offset 1.5 km)"
     return "Plan-view field layout (host offset to scale; schematic well positions)"
 
@@ -125,7 +118,7 @@ def compute_positions(
         for mf in manifolds:
             _ring_around(pos, pos[mf.id], owners[mf.id])
 
-    host_offset = _host_offset_km(concept)
+    host_offset = applicable_offset_km(concept)
     if host_offset is None:
         host_offset = DEFAULT_HOST_OFFSET_KM
     pos["host"] = Point(0.0, host_offset)

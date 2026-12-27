@@ -173,6 +173,22 @@ def _serve(days, hours=24, tz=None):
     return import_data
 
 
+def test_incomplete_legacy_cache_is_refetched(tmp_path, stub_backend, monkeypatch):
+    days = ["2018-01-01", "2018-01-02", "2018-01-03"]
+    request = dict(dataset="NorKyst800", start=days[0], end=days[-1], variables=["u"])
+    monkeypatch.setattr(_StubSeries, "import_data", _serve(days))
+    full = _fetch(tmp_path, **request)
+    # Reproduce the CSV left by an older adapter after a one-day outage.
+    path = next(tmp_path.glob("*.csv"))
+    full.drop(full.loc[days[1]].index).to_csv(path)
+
+    refreshed = _fetch(tmp_path, **request)
+    assert len(refreshed) == 72
+    pd.testing.assert_frame_equal(refreshed, full)
+    pd.testing.assert_frame_equal(_fetch(tmp_path, **request), full)
+    assert len(stub_backend) == 2
+
+
 def test_missing_day_is_refused_and_not_cached(tmp_path, stub_backend, monkeypatch):
     # NorKyst800 in metocean-api 1.1.14 skips a day it cannot open and goes on.
     kwargs = dict(dataset="NorKyst800", start="2018-01-01", end="2018-01-03")

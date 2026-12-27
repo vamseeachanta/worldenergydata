@@ -13,6 +13,8 @@ CONFIG = ContractorConfig(
     vessel_type="drilling_rig",
     owner="Transocean Ltd.",
     table_selector="table.our-rigs",
+    # Management alone establishes neither ownership nor a depth rating.
+    excluded_table_types=("Managed Platform",),
     field_mapping={
         "Rig Name": "VESSEL_NAME",
         "Name": "VESSEL_NAME",

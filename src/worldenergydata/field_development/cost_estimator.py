@@ -43,7 +43,10 @@ from worldenergydata.field_development.integrations import (
     dev_system_for,
     estimate_economics,
 )
-from worldenergydata.field_development.models import FieldConcept
+from worldenergydata.field_development.models import (
+    FieldConcept,
+    applicable_offset_km,
+)
 from worldenergydata.field_development.recommendation import (
     _CONCEPT_PROFILES,
     ScoredConcept,
@@ -101,6 +104,10 @@ _OPEX_FACTOR_MAX = 2.00
 # Default field life (years) used only to rank a portfolio by lifecycle cost when
 # the field life is not supplied.
 _DEFAULT_FIELD_LIFE_YEARS = 20.0
+
+# Concepts whose CAPEX carries the long-offset flow-assurance penalty — i.e. the
+# ones that actually flow back to a remote host/shore.
+_TIEBACK_CONCEPTS = {ConceptType.SUBSEA_TIEBACK, ConceptType.SUBSEA_TO_SHORE}
 
 
 @dataclass
@@ -174,7 +181,8 @@ def capex_adjustment_for(
     """
     mult = _concept_capex_mult(concept)
     mult *= 1.0 + _depth_capex_penalty(depth_fit)
-    mult *= 1.0 + _tieback_capex_penalty(tieback_km)
+    if concept in _TIEBACK_CONCEPTS:
+        mult *= 1.0 + _tieback_capex_penalty(tieback_km)
     return round(max(_CAPEX_ADJ_MIN, min(_CAPEX_ADJ_MAX, mult)), 4)
 
 
@@ -183,7 +191,7 @@ def capex_adjustment_for(
 # --------------------------------------------------------------------------- #
 def _reserves_opex_scale(reserves_mmboe: Optional[float]) -> float:
     """Sub-linear (sqrt) OPEX scaling vs a reference field size."""
-    if not reserves_mmboe or reserves_mmboe <= 0:
+    if reserves_mmboe is None:
         return 1.0
     raw = math.sqrt(reserves_mmboe / _OPEX_REF_RESERVES_MMBOE)
     return max(_OPEX_RESERVES_MIN, min(_OPEX_RESERVES_MAX, raw))
@@ -233,10 +241,9 @@ def estimate_per_concept_costs(
     eco = estimate_economics(concept)
 
     depth_fit = _depth_fit(ct, concept.water_depth_m)
-    tieback_km = {
-        ConceptType.SUBSEA_TIEBACK: concept.distance_to_host_km,
-        ConceptType.SUBSEA_TO_SHORE: concept.distance_to_shore_km,
-    }.get(ct)
+    # Price the same offset the plan view draws (shore, then explicit tieback,
+    # then host); a nonfinite applicable offset is refused there.
+    tieback_km = applicable_offset_km(concept) if ct in _TIEBACK_CONCEPTS else None
     capex_adj = capex_adjustment_for(ct, depth_fit, tieback_km)
     opex_factor = opex_factor_for(ct, concept.recoverable_reserves_mmboe)
 
@@ -291,7 +298,7 @@ def estimate_per_concept_costs(
         res = concept.recoverable_reserves_mmboe
         est.rationale.append(
             f"base OPEX {base_opex:g} $MM/yr × {opex_factor:g} factor"
-            + (f" (reserves {res:g} MMboe)" if res else "")
+            + (f" (reserves {res:g} MMboe)" if res is not None else "")
             + f" = {est.annual_opex_mm:g} $MM/yr"
         )
 
@@ -302,8 +309,7 @@ def _lifecycle_cost(est: PerConceptCostEstimate, field_life_years: float) -> flo
     """Rough lifecycle cost (CAPEX + OPEX×life) for portfolio ranking; inf if N/A."""
     if est.capex_mm is None or est.annual_opex_mm is None:
         return float("inf")
-    life = field_life_years or _DEFAULT_FIELD_LIFE_YEARS
-    return est.capex_mm + est.annual_opex_mm * life
+    return est.capex_mm + est.annual_opex_mm * field_life_years
 
 
 def estimate_field_cost_portfolio(
@@ -315,7 +321,11 @@ def estimate_field_cost_portfolio(
     result is keyed by :class:`ConceptType` for O(1) lookup while preserving the
     cheapest-first ordering (Python dicts are insertion-ordered).
     """
-    life = concept.field_life_years or _DEFAULT_FIELD_LIFE_YEARS
+    life = concept.field_life_years
+    if life is None:
+        life = _DEFAULT_FIELD_LIFE_YEARS
+    elif not math.isfinite(life) or life < 0:
+        raise ValueError("field_life_years must be finite and nonnegative")
     estimates = {
         sc.concept_type: estimate_per_concept_costs(concept, sc)
         for sc in scored_concepts
