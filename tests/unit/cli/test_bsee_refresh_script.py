@@ -11,6 +11,7 @@ import pytest
 from typer.testing import CliRunner
 
 from worldenergydata.cli.commands import bsee
+from worldenergydata.common import data_resolver
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / "scripts" / "refresh_bsee_all.py"
@@ -28,16 +29,29 @@ def _plain(output):
     return " ".join(text.split())
 
 
+def _write_one_bin(cfg):
+    """Stand-in router: a legacy refresh writes one binary file."""
+    if cfg["meta"]["mode"] == "legacy":
+        paths = cfg["parameters"]["filepath"]
+        target = Path(paths["apm" if cfg["data"]["apm"] else "production"]["bin"])
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "sample.bin").write_bytes(b"1")
+    return {}, None
+
+
 @pytest.fixture
-def dispatch(monkeypatch):
+def dispatch(monkeypatch, tmp_path):
+    monkeypatch.setenv("WED_DATA_ROOT", str(tmp_path))
+    data_resolver.get_data_root.cache_clear()
     child = Mock(return_value=subprocess.CompletedProcess([], 0))
     monkeypatch.setattr(subprocess, "run", child)
     legacy = Mock()
-    legacy.return_value.router.return_value = ({}, None)
+    legacy.return_value.router.side_effect = _write_one_bin
     module = ModuleType(LEGACY_MODULE)
     module.DataRefresh = legacy
     monkeypatch.setitem(sys.modules, LEGACY_MODULE, module)
-    return child, legacy
+    yield child, legacy
+    data_resolver.get_data_root.cache_clear()
 
 
 @pytest.mark.parametrize(
