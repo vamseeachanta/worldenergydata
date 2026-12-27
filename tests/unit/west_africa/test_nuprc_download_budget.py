@@ -316,7 +316,9 @@ def test_real_socket_reply_that_breaks_off_is_charged():
             except OSError:
                 return
             conn.recv(65536)
-            conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 5000\r\n\r\n" + b"x" * 900)
+            conn.sendall(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 5000\r\n\r\n" + b"x" * 900
+            )
             conn.shutdown(socket.SHUT_RDWR)
             conn.close()
 

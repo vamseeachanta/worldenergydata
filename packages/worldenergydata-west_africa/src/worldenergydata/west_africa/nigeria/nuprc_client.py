@@ -461,7 +461,9 @@ def _parse_volume(volume_raw: str) -> float:
     NaN, infinity and negative values are returned and are left to the
     caller's finite and nonnegative check.
     """
-    text = volume_raw.replace(",", "") if _COMMA_GROUPED.match(volume_raw) else volume_raw
+    text = (
+        volume_raw.replace(",", "") if _COMMA_GROUPED.match(volume_raw) else volume_raw
+    )
     try:
         return float(text)
     except ValueError as exc:
