@@ -140,13 +140,12 @@ def test_import_independently_authored_xml():
     ]
 
 
-@pytest.mark.parametrize("count", [None, 0])
-def test_sparse_graph_substitutes_schematic_hardware(count):
-    """Contract limitation: missing/zero counts draw 1 tree and 1 manifold.
-
-    This pins a substitution, not an evaluated hardware inventory. Source:
-    graph.py _tree_count and _build_subsea, revision cited above.
-    """
+@pytest.mark.parametrize(
+    "count, expected",
+    [(None, {"host", "mf-1", "tree-1", "export"}), (0, {"host", "export"})],
+)
+def test_sparse_graph_defaults_only_unknown_counts(count, expected):
+    """Only unknown counts need schematic equipment placeholders."""
     graph = concept_to_graph(
         FieldConcept(
             name="Synthetic example",
@@ -154,4 +153,4 @@ def test_sparse_graph_substitutes_schematic_hardware(count):
             num_manifolds=count,
         )
     )
-    assert graph.node_ids() == {"host", "mf-1", "tree-1", "export"}
+    assert graph.node_ids() == expected
