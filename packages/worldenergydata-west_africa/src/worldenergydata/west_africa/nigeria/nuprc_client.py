@@ -92,7 +92,8 @@ class NuprcClient:
     With ``max_total_bytes`` set, each PDF may read only the bytes the earlier
     replies left; once none are left no request starts, and an over-budget
     reply raises :class:`NuprcDownloadBudgetExceeded` without being cached.
-    Cache hits and the bodies of retried error replies cost nothing.
+    Cache hits and the bodies of retried error replies cost nothing. A reply
+    that breaks off partway is charged the bytes it took before the retry.
     """
 
     def __init__(
@@ -154,9 +155,33 @@ class NuprcClient:
                         f"{url} exceeds the caller byte budget of "
                         f"{self.max_total_bytes}"
                     )
+        except NuprcDownloadBudgetExceeded:
+            raise
+        except BaseException:
+            # A reply that breaks off partway (IncompleteRead,
+            # ChunkedEncodingError) raises before yielding the bytes already
+            # received, and download_pdf retries it.  Charge those bytes, so
+            # the next attempt sees only what is truly left.
+            self.bytes_read += self._unyielded_bytes(resp, len(payload), remaining)
+            raise
         finally:
             resp.close()
         return bytes(payload)
+
+    @classmethod
+    def _unyielded_bytes(cls, resp: Any, yielded: int, remaining: int) -> int:
+        """Bytes a broken reply received but did not yield.
+
+        ``resp.raw.tell()`` (urllib3) gives the bytes taken off the wire.
+        When it is missing or not a count >= 0, charge the whole rest of the
+        budget plus the probe byte (``remaining + 1 - yielded``): the bound is
+        conservative, so the cap still holds.
+        """
+        try:
+            received = cls._count(resp.raw.tell(), "received bytes")
+        except Exception:
+            return max(0, remaining + 1 - yielded)
+        return max(0, received - yielded)
 
     def _cache_key(self, url: str) -> str:
         return hashlib.md5(url.encode()).hexdigest()
@@ -436,7 +461,9 @@ def _parse_volume(volume_raw: str) -> float:
     NaN, infinity and negative values are returned and are left to the
     caller's finite and nonnegative check.
     """
-    text = volume_raw.replace(",", "") if _COMMA_GROUPED.match(volume_raw) else volume_raw
+    text = (
+        volume_raw.replace(",", "") if _COMMA_GROUPED.match(volume_raw) else volume_raw
+    )
     try:
         return float(text)
     except ValueError as exc:
