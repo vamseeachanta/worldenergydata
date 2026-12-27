@@ -232,3 +232,53 @@ def test_authored_concept_is_isolated(monkeypatch):
     assert fresh is not None and fresh.water_depth_m == 2160
     assert fresh.host_spare_capacity is True
     assert top_recommendation(fresh) == ConceptType.SUBSEA_TIEBACK
+
+
+@pytest.mark.parametrize(
+    ("fields", "evidence"),
+    [
+        ("Alpha,US,MC124,1000\n", "no catalog record"),
+        ("Alpha,US,,1000\n", "no catalog record"),
+    ],
+)
+def test_failed_block_join_is_listed_but_not_scored(catalog, fields, evidence):
+    catalog(fields, "Alpha,MC123,fixed_jacket,1\n")
+    [row] = build_portfolio()
+    assert row.actual == ConceptType.FIXED_JACKET
+    assert row.recommended is None and row.is_match is None
+    assert evidence in row.missing[0]
+    s = summarize([row])
+    assert (s["n_scored"], s["n_unscored"], s["n_matched"]) == (0, 1, 0)
+    assert s["top1_match_rate"] == 0.0 and s["fields"][0]["missing"] == list(row.missing)
+
+
+def test_blank_crosswalk_block_is_not_scored(catalog):
+    catalog("Alpha,US,MC123,1000\n", "Alpha,,tlp,1\n")
+    [row] = build_portfolio()
+    assert row.recommended is None and "crosswalk block" in row.missing[0]
+
+
+def test_unscored_row_renders_missing_evidence(catalog):
+    from scripts.field_development import build_fdp_portfolio_matched as report
+
+    catalog("Alpha,US,MC124,1000\n", "Alpha,MC123,fixed_jacket,1\n")
+    [row] = build_portfolio()
+    assert "not scored" in report._actuals(row)["Match"]
+    assert "not scored" in report._narrative(row)
+    assert 'class="na">n/a' in report._row_html(row, "alpha.html")
+
+
+@pytest.mark.parametrize("second_matched", ["1", "0"])
+@pytest.mark.parametrize("second_name", ["Alpha", "Al-pha"])
+def test_satellite_correction_needs_a_catalog_unique_name(
+    catalog, second_matched, second_name
+):
+    catalog(
+        f"Alpha,US,MC123,1000\n{second_name},US,GC254,100\n",
+        f"Alpha,MC123,tlp,1\n{second_name},GC254,fixed_jacket,{second_matched}\n",
+        "Alpha (5)",
+    )
+    rows = build_portfolio()
+    assert rows[0].actual == ConceptType.TLP
+    s = summarize(rows)
+    assert s["n_matched"] == s["n_scored"] == len(rows)

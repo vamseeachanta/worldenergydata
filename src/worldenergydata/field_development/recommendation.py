@@ -333,9 +333,12 @@ def _score_concept(
     if is_tieback:
         distance = _tieback_distance(c)
         if tieback_pref:
-            rationale.append(
-                f"host within {th.tieback_max_km:g} km with spare capacity"
+            capacity = (
+                "with spare capacity"
+                if c.host_spare_capacity is True
+                else "(spare capacity unknown)"
             )
+            rationale.append(f"host within {th.tieback_max_km:g} km {capacity}")
         else:
             scores["risk"] = max(0.0, scores["risk"] - 0.25)
             warnings.append("tieback not clearly attractive (distance/capacity/size)")
@@ -349,6 +352,11 @@ def _score_concept(
             warnings.append(
                 f"tieback {distance:g} km is a long offset — active heating / boosting "
                 "likely required"
+            )
+        if c.distance_to_host_km is None and c.tieback_distance_km is not None:
+            warnings.append(
+                f"host offset not given — tieback route {distance:g} km used; "
+                "host and spare capacity not verified"
             )
 
     # --- NUI / minimal facility is for marginal, low-well-count fields; ---

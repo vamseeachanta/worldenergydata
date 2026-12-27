@@ -18,6 +18,11 @@ Host water-depth envelopes are first-pass bands from the briefing §A3 (anchored
 on real platforms, e.g. Bullwinkle jacket 412 m, Big Foot ETLP 1,580 m, Perdido
 spar ~2,450 m, Whale semisub ~2,600 m, Stones FPSO >2,900 m). They are
 *screening* bands, not hard physics — hence a flag, not an exception.
+
+FLNG is **ASSUMED**, not sourced: §A3 has no FLNG row, so FLNG borrows the
+FPSO envelope (0-3,000 m) and the FPSO wet-tree rule, as the recommendation
+engine already did. Treat an FLNG depth or tree-parity violation as a
+screening assumption to be confirmed, not a briefing rule.
 """
 
 from __future__ import annotations
@@ -37,7 +42,7 @@ HOST_DEPTH_ENVELOPES_M: dict[ConceptType, tuple[float, float]] = {
     ConceptType.SPAR: (600.0, 2450.0),
     ConceptType.SEMISUB_FPS: (600.0, 2600.0),
     ConceptType.FPSO: (0.0, 3000.0),
-    ConceptType.FLNG: (0.0, 3000.0),
+    ConceptType.FLNG: (0.0, 3000.0),  # ASSUMED: FPSO envelope, no §A3 row
     ConceptType.SUBSEA_TIEBACK: (0.0, 3000.0),
     ConceptType.SUBSEA_TO_SHORE: (0.0, 3000.0),
 }
@@ -46,10 +51,19 @@ HOST_DEPTH_ENVELOPES_M: dict[ConceptType, tuple[float, float]] = {
 _WET_TREE_CONCEPTS = {
     ConceptType.SEMISUB_FPS,
     ConceptType.FPSO,
-    ConceptType.FLNG,
+    ConceptType.FLNG,  # ASSUMED: FPSO wet-tree rule, no §A3 source
     ConceptType.SUBSEA_TIEBACK,
     ConceptType.SUBSEA_TO_SHORE,
 }
+# Concepts whose rules above are assumed (no briefing source); messages say so.
+ASSUMED_RULE_CONCEPTS = frozenset({ConceptType.FLNG})
+_ASSUMED_NOTE = " (ASSUMED screening rule borrowed from FPSO; no briefing source)"
+
+
+def _assumed(c: FieldConcept) -> str:
+    return _ASSUMED_NOTE if c.concept_type in ASSUMED_RULE_CONCEPTS else ""
+
+
 # Concepts whose trees are necessarily dry (surface, on the host).
 _DRY_TREE_CONCEPTS = {ConceptType.TLP, ConceptType.SPAR}
 
@@ -106,6 +120,7 @@ def _check_wet_tree_well_tree_parity(c: FieldConcept) -> list[SanityViolation]:
                     message=(
                         f"wet-tree concept expects one subsea tree per well "
                         f"(num_trees={c.num_trees} != num_wells={c.num_wells})"
+                        f"{_assumed(c)}"
                     ),
                 )
             ]
@@ -145,6 +160,7 @@ def _check_depth_envelope(c: FieldConcept) -> list[SanityViolation]:
                 message=(
                     f"water_depth_m={c.water_depth_m} outside the practical band "
                     f"[{lo}, {hi}] m for concept '{c.concept_type.value}'"
+                    f"{_assumed(c)}"
                 ),
             )
         ]
@@ -173,7 +189,7 @@ def _check_tree_type_consistency(c: FieldConcept) -> list[SanityViolation]:
                 field="tree_type",
                 message=(
                     f"concept '{c.concept_type.value}' uses wet (subsea) trees, "
-                    f"got tree_type='{c.tree_type.value}'"
+                    f"got tree_type='{c.tree_type.value}'{_assumed(c)}"
                 ),
             )
         ]

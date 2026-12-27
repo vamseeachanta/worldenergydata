@@ -74,7 +74,9 @@ def _actuals(row: PortfolioRow) -> dict:
         "Concept (as built)": _pretty(actual),
         "Engine top pick": _pretty(rec),
     }
-    if actual is not None:
+    if row.missing:
+        out["Match"] = "not scored — missing: " + "; ".join(row.missing)
+    elif actual is not None:
         out["Match"] = "✓ match" if row.is_match else "✗ differs"
     return out
 
@@ -88,6 +90,12 @@ def _narrative(row: PortfolioRow) -> str:
             f"fidelity)."
         )
     actual = _pretty(row.actual.value)
+    if row.missing:
+        return (
+            f"This field is not scored: the as-built concept is {actual}, but "
+            f"the catalog inputs could not be joined (missing: "
+            f"{'; '.join(row.missing)}). No recommendation is made without them."
+        )
     if row.is_match:
         return (
             f"The engine's top recommendation ({rec}) matches the concept actually "
@@ -108,7 +116,7 @@ def _narrative(row: PortfolioRow) -> str:
 def _row_html(row: PortfolioRow, page: str) -> str:
     actual = row.actual.value if row.actual else None
     rec = row.recommended.value if row.recommended else None
-    if actual is None:
+    if row.is_match is None:
         match_cell = '<td data-sort="2" class="na">n/a</td>'
     elif row.is_match:
         match_cell = '<td data-sort="1" class="yes">Y</td>'
@@ -171,13 +179,16 @@ scoring — and we compare its top pick to what was actually built.</p>
 <div class="v">{summary['n_total']}</div></div>
 <div class="card"><div class="k">With as-built concept</div>
 <div class="v">{summary['n_with_actual']}</div></div>
+<div class="card"><div class="k">Scored</div>
+<div class="v">{summary['n_scored']}</div></div>
 <div class="card"><div class="k">Top-1 matches</div>
 <div class="v">{summary['n_matched']}</div></div>
 <div class="card"><div class="k">Top-1 match rate</div>
 <div class="v">{rate:.0%}</div></div>
 </div>
 <p class="sub" style="font-size:12px">Click any header to sort. Match rate is over
-the {summary['n_with_actual']} fields with a recorded as-built concept.</p>
+the {summary['n_scored']} scored fields: a recorded as-built concept and a catalog
+record joined on name and block. Unjoined fields are listed as n/a.</p>
 <table><thead><tr><th>Field</th><th>Block</th><th>Operator</th>
 <th>Water depth</th><th>Concept (as built)</th><th>Engine top pick</th>
 <th>Match</th></tr></thead><tbody>{body}</tbody></table>
@@ -206,7 +217,7 @@ def main() -> None:
     print(
         f"wrote {summary['n_total']} FDPs + index to {OUT_DIR} "
         f"(top-1 match {summary['top1_match_rate']:.0%} over "
-        f"{summary['n_with_actual']} fields with an as-built concept)"
+        f"{summary['n_scored']} scored fields)"
     )
 
 

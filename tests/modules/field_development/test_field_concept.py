@@ -217,4 +217,12 @@ def test_sanity_rechecks_updated_tieback_distance(distance):
 )
 def test_flng_sanity(inputs, code):
     c = FieldConcept(name="X", concept_type="flng", **inputs)
-    assert [v.code for v in sanity_check(c)] == [code]
+    [violation] = sanity_check(c)
+    assert violation.code == code
+    assert "ASSUMED" in violation.message
+
+
+def test_sourced_concept_rules_are_not_marked_assumed():
+    c = FieldConcept(name="X", concept_type="fpso", water_depth_m=3100)
+    [violation] = sanity_check(c)
+    assert "ASSUMED" not in violation.message

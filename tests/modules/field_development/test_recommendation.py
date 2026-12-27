@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from worldenergydata.field_development import (
@@ -293,3 +294,24 @@ def test_invalid_weights_refused(capex):
             FieldConcept(name="X", water_depth_m=1000, distance_to_host_km=100),
             weights=CriteriaWeights(**weights),
         )
+
+
+@pytest.mark.parametrize("route", [20, np.int32(20)])
+def test_route_only_tieback_does_not_assert_capacity(route):
+    top = recommend(
+        FieldConcept(name="X", water_depth_m=1000, tieback_distance_km=route)
+    )[0]
+    assert top.concept_type == ConceptType.SUBSEA_TIEBACK
+    assert "host within 60 km (spare capacity unknown)" in top.rationale
+    assert not any("with spare capacity" in r for r in top.rationale)
+    assert any("host offset not given" in w for w in top.warnings)
+
+
+def test_confirmed_capacity_keeps_the_capacity_rationale():
+    top = recommend(
+        FieldConcept(
+            name="X", water_depth_m=1000, distance_to_host_km=20, host_spare_capacity=True
+        )
+    )[0]
+    assert "host within 60 km with spare capacity" in top.rationale
+    assert not any("host offset not given" in w for w in top.warnings)

@@ -28,7 +28,10 @@ from typing import Optional
 
 from worldenergydata.field_development.data_availability import require_available_source
 from worldenergydata.field_development.enums import ConceptType
-from worldenergydata.field_development.host_enrichment import correct_satellite_labels
+from worldenergydata.field_development.host_enrichment import (
+    _norm,
+    correct_satellite_labels,
+)
 from worldenergydata.field_development.models import FieldConcept
 from worldenergydata.field_development.recommendation import recommend
 from worldenergydata.field_development.subseaiq import bsee_block_key, iter_field_blocks
@@ -53,15 +56,22 @@ class PortfolioRow:
     concept: FieldConcept  # ``concept_type`` is the as-built actual
     match: CrosswalkMatch
     recommended: Optional[ConceptType]
+    # Evidence that is missing, so the row is listed but not scored.
+    missing: tuple[str, ...] = ()
 
     @property
     def actual(self) -> Optional[ConceptType]:
         return self.concept.concept_type
 
     @property
+    def is_scored(self) -> bool:
+        """True when the row has ground truth and its catalog inputs joined."""
+        return self.actual is not None and not self.missing
+
+    @property
     def is_match(self) -> Optional[bool]:
-        """True/False top-1 match, or None when there is no ground truth."""
-        if self.actual is None:
+        """True/False top-1 match, or None when the row cannot be scored."""
+        if not self.is_scored:
             return None
         return self.recommended == self.actual
 
@@ -141,22 +151,37 @@ def top_recommendation(concept: FieldConcept) -> Optional[ConceptType]:
     return picks[0].concept_type if picks else None
 
 
+def _missing_evidence(match: CrosswalkMatch, key, found: bool) -> tuple[str, ...]:
+    if key is None:
+        return ("crosswalk block is blank or not a BSEE block",)
+    if not found:
+        return ("no catalog record with this field name at this block",)
+    return ()
+
+
 def build_portfolio(
     crosswalk_path: Optional[Path] = None, fields_path: Optional[Path] = None
 ) -> list[PortfolioRow]:
     """Build the matched-field portfolio rows from the curated data.
 
-    Join only on a normalized name and block. The satellite registry is
-    name-only, so do not apply its corrections to names shared across blocks.
+    Join only on a normalized name and block. A row whose join fails keeps its
+    as-built label but is not scored: it gets no recommendation and names the
+    missing evidence. The satellite registry is name-only and joins with
+    :func:`host_enrichment._norm`, so its correction is applied only to a name
+    whose ``_norm`` key is unique across every catalog record (any block) and
+    every matched crosswalk row.
     """
     matches = load_matched_crosswalk(crosswalk_path)
     catalog = defaultdict(list)
+    catalog_names: Counter = Counter()
     for block, field in iter_field_blocks(fields_path):
+        catalog_names[_norm(field.name)] += 1
         key = bsee_block_key(block)
         if key is not None:
             catalog[field.name.casefold(), key].append(field)
 
     concepts = []
+    missing = []
     for match in matches:
         key = bsee_block_key(match.bsee_block_code) or bsee_block_key(match.block)
         candidates = catalog.get((match.og_field_name.casefold(), key), [])
@@ -165,27 +190,34 @@ def build_portfolio(
         concepts.append(
             to_concept_from_crosswalk(match, candidates[0] if candidates else None)
         )
+        missing.append(_missing_evidence(match, key, bool(candidates)))
 
-    names = Counter(c.name.casefold() for c in concepts)
+    names = Counter(_norm(c.name) for c in concepts)
     corrected = correct_satellite_labels(concepts)
-    return [
-        PortfolioRow(
-            concept=actual if names[c.name.casefold()] == 1 else c,
-            match=m,
-            recommended=top_recommendation(c),
+    rows = []
+    for m, c, actual, gaps in zip(matches, concepts, corrected, missing):
+        unique = names[_norm(c.name)] == 1 and catalog_names[_norm(c.name)] == 1
+        rows.append(
+            PortfolioRow(
+                concept=actual if unique and not gaps else c,
+                match=m,
+                recommended=None if gaps else top_recommendation(c),
+                missing=gaps,
+            )
         )
-        for m, c, actual in zip(matches, concepts, corrected)
-    ]
+    return rows
 
 
 def summarize(rows: list[PortfolioRow]) -> dict:
     """Per-field {name, block, actual, recommended, match} + aggregate top-1 rate.
 
-    The match rate's denominator is only the fields with a known as-built concept
-    (rows without ground truth are still listed but cannot be scored).
+    The match rate's denominator is only the scored fields: a known as-built
+    concept and a joined catalog record. Rows without ground truth or with a
+    failed join are still listed, with their missing evidence, but not scored.
     """
     per_field: list[dict] = []
     n_actual = 0
+    n_scored = 0
     n_matched = 0
     for r in rows:
         actual = r.actual.value if r.actual else None
@@ -193,6 +225,8 @@ def summarize(rows: list[PortfolioRow]) -> dict:
         is_match = r.is_match
         if actual is not None:
             n_actual += 1
+        if r.is_scored:
+            n_scored += 1
             if is_match:
                 n_matched += 1
         per_field.append(
@@ -202,12 +236,15 @@ def summarize(rows: list[PortfolioRow]) -> dict:
                 "actual": actual,
                 "recommended": recommended,
                 "match": is_match,
+                "missing": list(r.missing),
             }
         )
     return {
         "fields": per_field,
         "n_total": len(rows),
         "n_with_actual": n_actual,
+        "n_scored": n_scored,
+        "n_unscored": len(rows) - n_scored,
         "n_matched": n_matched,
-        "top1_match_rate": (n_matched / n_actual) if n_actual else 0.0,
+        "top1_match_rate": (n_matched / n_scored) if n_scored else 0.0,
     }
