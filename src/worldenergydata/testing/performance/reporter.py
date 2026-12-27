@@ -172,17 +172,7 @@ class PerformanceReporter:
         report["regressions"] = self.analyzer.detect_regressions(lookback_days=days)
 
         # Statistics
-        stats = self.db.get_test_statistics()
-
-        if not stats.empty:
-            report["statistics"] = {
-                "total_unique_tests": len(stats),
-                "total_executions": int(stats["total_runs"].sum()),
-                "overall_success_rate": float(stats["success_rate"].mean()),
-                "total_duration": float(stats["avg_duration"].sum()),
-            }
-        else:
-            report["statistics"] = {}
+        report["statistics"] = self.db.get_report_statistics(days)
 
         # Recommendations
         report["recommendations"] = self.analyzer.get_optimization_recommendations()

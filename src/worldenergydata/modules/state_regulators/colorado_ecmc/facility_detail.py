@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 
 import pandas as pd
@@ -26,7 +27,7 @@ def parse_facility_detail_html(
 
     rows = []
     for initial_table in initial_tables:
-        block_context = _present_values(_initial_test_block_context(initial_table))
+        block_context = _initial_test_block_context(initial_table)
         fields = {**context, **block_context, **_initial_test_fields(initial_table)}
         for test_type, measure in _initial_test_measures(initial_table):
             rows.append(
@@ -80,30 +81,6 @@ def _page_context(page_text: str) -> dict:
         "api12_status": "NOT_EVALUATED",
         "facility_id": _first_group(r"FacilityID:\s*(\d+)", page_text),
         "field": _clean_field(_first_group(r"Field:\s*([A-Z0-9 ()/-]+)", page_text)),
-        "formation_code": _first_group(
-            r"Formation\s+([A-Z0-9]+)\s+Formation Classification", page_text
-        ),
-        "formation": _first_group(
-            r"Completed Information for Formation\s+([A-Z0-9 ]+?)"
-            r"(?:\s+1st Production Date|\s+Formation Name|$)",
-            page_text,
-        ),
-        "wellbore": _first_group(r"Wellbore\s+#(\d+)", page_text),
-        "measured_td_ft": _number(
-            _first_group(r"Measured TD:\s*([\d,]+)\s*ft", page_text)
-        ),
-        "vertical_td_ft": _number(
-            _first_group(r"Vertical TD:\s*([\d,]+)\s*ft", page_text)
-        ),
-        "interval_top_ft": _number(
-            _first_group(r"Interval Top:\s*([\d,]+)\s*ft", page_text)
-        ),
-        "interval_bottom_ft": _number(
-            _first_group(r"Interval Bottom:\s*([\d,]+)\s*ft", page_text)
-        ),
-        "first_production_date": _date(
-            _first_group(r"1st Production Date:\s*([0-9/]+)", page_text)
-        ),
     }
 
 
@@ -128,18 +105,20 @@ def _initial_test_block_context(table) -> dict:
         if wellbore_container is not None
         else None
     )
-    wellbore_context = (
-        _present_values(_page_context(heading.get_text(" ", strip=True)))
-        if heading is not None
-        else {}
-    )
+    heading_text = heading.get_text(" ", strip=True) if heading is not None else ""
     return {
-        **wellbore_context,
+        "wellbore": _first_group(r"Wellbore\s+#(\d+)", heading_text),
+        "measured_td_ft": _number(
+            _first_group(r"Measured TD:\s*([\d,]+)\s*ft", heading_text)
+        ),
+        "vertical_td_ft": _number(
+            _first_group(r"Vertical TD:\s*([\d,]+)\s*ft", heading_text)
+        ),
         "formation_code": _first_group(
-            r"Formation\s+([A-Z0-9]+)\s+Formation Classification", block_text
+            r"Formation\s+([A-Z0-9-]+)\s+Formation Classification", block_text
         ),
         "formation": _first_group(
-            r"Completed Information for Formation\s+([A-Z0-9 ]+?)"
+            r"Completed Information for Formation\s+([A-Z0-9 -]+?)"
             r"(?:\s+1st Production Date|\s+Formation Name|$)",
             block_text,
         ),
@@ -230,17 +209,18 @@ def _clean_field(value):
     return str(value).split("-", 1)[0].strip()
 
 
-def _present_values(values: dict) -> dict:
-    return {key: value for key, value in values.items() if not pd.isna(value)}
-
-
 def _number(value):
     if pd.isna(value):
         return pd.NA
-    match = re.search(r"-?\d+(?:,\d{3})*(?:\.\d+)?", str(value))
+    match = re.fullmatch(
+        r"[+-]?(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?",
+        str(value).strip(),
+    )
     if not match:
         return pd.NA
     number = float(match.group(0).replace(",", ""))
+    if not math.isfinite(number):
+        return pd.NA
     return int(number) if number.is_integer() else number
 
 

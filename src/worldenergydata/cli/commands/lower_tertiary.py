@@ -8,6 +8,7 @@ Usage:
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Optional
 
@@ -19,6 +20,7 @@ from worldenergydata.lower_tertiary.comprehensive_report import (
     render_all,
 )
 from worldenergydata.lower_tertiary.portfolio_analytics import (
+    ANALYTICS_CSV_NAMES,
     portfolio_analytics_to_csv,
     portfolio_analytics_to_html,
     run_portfolio_analytics,
@@ -35,6 +37,17 @@ app = typer.Typer(
     help="Lower Tertiary portfolio analyses (10 GoM fields)",
     no_args_is_help=True,
 )
+
+
+def _check_outputs(output_html: Optional[Path], *csv_paths: Path) -> None:
+    if output_html is None:
+        return
+    html = output_html.resolve()
+    for csv in csv_paths:
+        if html == csv.resolve() or (
+            html.exists() and csv.exists() and html.samefile(csv)
+        ):
+            raise typer.BadParameter("--output-html must differ from CSV output paths")
 
 
 @app.command("portfolio-economics")
@@ -57,6 +70,13 @@ def portfolio_economics(
     ),
 ) -> None:
     """Run portfolio-level economics across all 10 LT-2026 fields."""
+    if not -1 < discount_rate <= 1:
+        raise typer.BadParameter(
+            "--discount-rate must be greater than -1 and at most 1"
+        )
+    if not math.isfinite(oil_price):
+        raise typer.BadParameter("--oil-price must be finite")
+    _check_outputs(output_html, output_csv)
     run = run_portfolio(
         discount_rate=discount_rate,
         oil_price_usd_per_bbl=oil_price,
@@ -77,7 +97,7 @@ def portfolio_analytics(
     output_dir: Path = typer.Option(
         ...,
         "--output-dir",
-        help="Directory to write the four section CSVs",
+        help="Directory to write the selected section CSVs",
     ),
     output_html: Optional[Path] = typer.Option(
         None,
@@ -91,18 +111,18 @@ def portfolio_analytics(
     ),
 ) -> None:
     """Run cross-field analytics across all 10 LT-2026 fields (#376)."""
-    run = run_portfolio_analytics()
-    csv_paths = portfolio_analytics_to_csv(run, output_dir)
-    if section == "all":
-        for name, path in csv_paths.items():
-            console.print(f"[green]Wrote {name} CSV:[/] {path}")
-    elif section in csv_paths:
-        console.print(f"[green]Wrote {section} CSV:[/] {csv_paths[section]}")
-    else:
+    if section != "all" and section not in ANALYTICS_CSV_NAMES:
         console.print(
-            f"[red]Unknown section {section!r}. Valid: {sorted(csv_paths.keys()) + ['all']}[/]"
+            f"[red]Unknown section {section!r}. Valid: {sorted(ANALYTICS_CSV_NAMES) + ['all']}[/]"
         )
         raise typer.Exit(code=1)
+    _check_outputs(
+        output_html, *(output_dir / name for name in ANALYTICS_CSV_NAMES.values())
+    )
+    run = run_portfolio_analytics()
+    csv_paths = portfolio_analytics_to_csv(run, output_dir, section=section)
+    for name, path in csv_paths.items():
+        console.print(f"[green]Wrote {name} CSV:[/] {path}")
     if output_html is not None:
         html_path = portfolio_analytics_to_html(run, output_html)
         console.print(f"[green]Wrote HTML:[/] {html_path}")

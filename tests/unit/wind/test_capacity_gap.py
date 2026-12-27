@@ -76,9 +76,9 @@ def test_stored_uswtdb_capacity_matches_the_archive():
             (standing["eia_id"] == int(r["eia_plant_code"]))
             & (standing["p_year"] <= int(r["year"]))
         ]
-        assert mine["t_cap"].sum() / 1000 == pytest.approx(
-            float(r["uswtdb_mw_by_year_end"]), abs=0.051
-        )
+        mw = mine["t_cap"].sum() / 1000
+        assert mw == pytest.approx(float(r["uswtdb_mw_by_year_end"]))
+        assert float(r["counted_mw"]) == pytest.approx(min(mw, float(r["eia_mw"])))
 
 
 def test_every_project_is_later_in_eia_and_says_what_eia_said():
@@ -117,3 +117,60 @@ def test_sidecars(stem):
     for s in side["sources"]:
         assert s["url"].startswith("https://") and s["licence_or_terms"]
         assert len(s["sha256"]) == 64
+
+
+@pytest.mark.parametrize("year,month", [(None, 3), (2021, None)])
+def test_incomplete_operating_date_cannot_establish_late_service(year, month):
+    u = units((1, "A", "TX", 50, 2021, 3, None), (1, "A", "TX", 50, year, month, None))
+    with pytest.raises(ValueError, match="operating"):
+        cg.late_projects(u, turbines((1, 2020, 100_000)), 2020)
+
+
+def gap_2020(projects, doe=120_000, eia=118_625):
+    series = pd.DataFrame(
+        {"doe_total_mw": doe, "eia_total_mw": eia}, index=cg.GAP_YEARS
+    )
+    return cg.gap_by_year(series, projects).set_index("year").loc[2020]
+
+
+def test_late_capacity_keeps_precision_at_one_percent():
+    u = units((1, "A", "TX", 10, 2021, 3, None))
+    projects = cg.late_projects(u, turbines(*[(1, 2020, 1660)] * 6), 2020)
+    # 1210 - 9.96 = 1200.04 MW, just over 1% of 120,000 MW.
+    assert gap_2020(projects, eia=118_790)["finding"] == "partly explained"
+    assert projects.iloc[0]["counted_mw"] == pytest.approx(9.96)
+
+
+@pytest.mark.parametrize("missing", ["turbine", "unit"])
+def test_missing_capacity_is_not_a_partial_total(missing):
+    mw = None if missing == "unit" else 2.5
+    kw = None if missing == "turbine" else 2500
+    u = units((1, "A", "TX", 97.5, 2021, 3, None), (1, "A", "TX", mw, 2021, 3, None))
+    t = turbines(*[(1, 2020, 2500)] * 39, (1, 2020, kw))
+    with pytest.raises(ValueError, match="capacity"):
+        cg.late_projects(u, t, 2020)
+
+
+def test_duplicate_plant_in_year_cannot_explain_gap():
+    project = dict(year=2020, eia_plant_code=1, counted_mw=100)
+    assert gap_2020(pd.DataFrame([project]))["finding"] == "partly explained"
+    with pytest.raises(ValueError, match="Duplicate"):
+        gap_2020(pd.DataFrame([project, project]))
+
+
+@pytest.mark.parametrize(
+    "doe,eia,mw",
+    [
+        (0, 121_050, 100),
+        (120_000, float("inf"), 100),
+        (120_000, 121_050, -100),
+        (120_000, 121_050, float("nan")),
+        (120_000, 121_050, 0),
+    ],
+)
+def test_invalid_mw_has_no_finding(doe, eia, mw):
+    projects = pd.DataFrame(
+        {"year": [2020, 2020], "eia_plant_code": [1, 2], "counted_mw": [200, mw]}
+    )
+    with pytest.raises(ValueError, match="MW"):
+        gap_2020(projects, doe, eia)

@@ -18,7 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 from decimal import Decimal, Inexact, localcontext
-from numbers import Real
+from numbers import Integral, Real
 from pathlib import Path
 
 import numpy as np
@@ -44,9 +44,44 @@ GAS_WELL_MIN_GOR_SCF_PER_BBL = 100_000.0
 _GAS_WELL_MIN_MCF_PER_BBL = Decimal(GAS_WELL_MIN_GOR_SCF_PER_BBL) / 1000
 
 
+_PRESSURE_KINDS = {
+    "BHP_measured",
+    "BHP_calc",
+    "WHP_shut_in",
+    "WHP_flowing_tubing",
+    "WHP_casing",
+    "WHP_flowing_tubing_initial_test",
+    "WHP_casing_initial_test",
+}
+
+
 def load_config(config_path: str | Path) -> dict:
     with Path(config_path).open("r", encoding="utf-8") as handle:
         return yaml.safe_load(handle)
+
+
+def _positive_number(value: object) -> float:
+    if not isinstance(value, (Real, Decimal)) or isinstance(
+        value, (bool, np.timedelta64)
+    ):
+        return np.nan
+    number = float(value)
+    return number if np.isfinite(number) and number > 0 else np.nan
+
+
+def _positive_setting(settings: dict, key: str) -> float:
+    number = _positive_number(settings.get(key))
+    if np.isnan(number):
+        raise ValueError(f"{key} must be finite and positive")
+    return number
+
+
+def _gradient_limits(tiers: dict) -> tuple[float, float]:
+    normal = _positive_setting(tiers, "hydrostatic_normal_min")
+    mild = _positive_setting(tiers, "mild_underpressure_min")
+    if mild >= normal:
+        raise ValueError("mild_underpressure_min must be below hydrostatic_normal_min")
+    return normal, mild
 
 
 def estimate_bhp(observations: pd.DataFrame, settings: dict) -> pd.DataFrame:
@@ -54,7 +89,7 @@ def estimate_bhp(observations: pd.DataFrame, settings: dict) -> pd.DataFrame:
 
     Shut-in wellhead readings get the average-temperature-and-z static gas-column
     correction; measured BHP and non-shut-in WHP values pass through unchanged.
-    Non-finite depth or pressure yields null estimates and a NOT_EVALUATED method.
+    Invalid measurements or unsupported kinds yield NOT_EVALUATED.
     """
     frame = observations.copy()
     # Empty and all-null loader columns may be object-typed. Normalize working
@@ -63,50 +98,44 @@ def estimate_bhp(observations: pd.DataFrame, settings: dict) -> pd.DataFrame:
         frame["reference_depth_ft"].to_numpy(dtype=float, na_value=np.nan),
         index=frame.index,
     )
-    pressure = pd.Series(
-        frame["pressure_psia"].to_numpy(dtype=float, na_value=np.nan),
-        index=frame.index,
-    )
-    # NumPy 2.2 manual, numpy.isfinite (definition and Notes): exclude both
-    # infinities and NaN before arithmetic, including the pass-through path.
-    # https://numpy.org/doc/2.2/reference/generated/numpy.isfinite.html
-    finite_inputs = np.isfinite(depth) & np.isfinite(pressure)
-    depth = depth.where(finite_inputs)
-    pressure = pressure.where(finite_inputs)
-    exponent = (
-        0.01875
-        * settings["gas_sg"]
-        * depth
-        / (settings["z_avg"] * settings["t_avg_rankine"])
-    )
-    multiplier = np.exp(exponent)
-    is_shut_in_whp = frame["pressure_kind"].fillna("").astype(str).eq("WHP_shut_in")
-    frame["bhp_psia_est"] = pressure.where(~is_shut_in_whp, pressure * multiplier)
+    pressure = frame["pressure_psia"].map(_positive_number).astype(float)
+    frame["pressure_psia"] = pressure
+    kind = frame["pressure_kind"].astype("string").str.strip()
+    frame["pressure_kind"] = kind
+    is_shut_in_whp = kind.eq("WHP_shut_in").fillna(False)
+    depth = depth.where(np.isfinite(depth) & (depth > 0))
+    gas_sg = _positive_setting(settings, "gas_sg")
+    z = _positive_setting(settings, "z_avg")
+    temperature = _positive_setting(settings, "t_avg_rankine")
+    with np.errstate(over="ignore"):
+        multiplier = np.exp(0.01875 * gas_sg * depth / (z * temperature))
+        bhp = pressure.where(~is_shut_in_whp, pressure * multiplier)
+        gradient = bhp / depth
+    usable = kind.isin(_PRESSURE_KINDS) & np.isfinite(bhp) & np.isfinite(gradient)
+    frame["bhp_psia_est"] = bhp.where(usable)
+    frame["bhp_gradient_psi_ft"] = gradient.where(usable)
     frame["bhp_method"] = np.where(
         is_shut_in_whp, "static_gas_column_avg_zt", "as_reported"
     )
-    frame.loc[~finite_inputs, "bhp_method"] = "NOT_EVALUATED"
-    has_depth = depth > 0
-    frame["bhp_gradient_psi_ft"] = np.where(
-        has_depth, frame["bhp_psia_est"] / depth, np.nan
-    )
+    frame.loc[~usable, "bhp_method"] = "NOT_EVALUATED"
     return frame
 
 
 def classify_tiers(frame: pd.DataFrame, tiers: dict) -> pd.DataFrame:
     frame = frame.copy()
+    normal, mild = _gradient_limits(tiers)
     gradient = frame["bhp_gradient_psi_ft"]
     frame["pressure_tier"] = np.select(
         [
-            gradient >= tiers["hydrostatic_normal_min"],
-            gradient >= tiers["mild_underpressure_min"],
+            gradient >= normal,
+            gradient >= mild,
             gradient.notna(),
         ],
         [TIER_NORMAL, TIER_MILD, TIER_SEVERE],
         default=None,
     )
     frame["near_vacuum"] = (frame["pressure_kind"] == "WHP_shut_in") & (
-        frame["pressure_psia"] < tiers["near_vacuum_whp_psia"]
+        frame["pressure_psia"] < _positive_setting(tiers, "near_vacuum_whp_psia")
     )
     if "bhp_method" in frame:
         not_evaluated = frame["bhp_method"].eq("NOT_EVALUATED")
@@ -209,14 +238,31 @@ def _rate(value: object) -> Decimal | None:
     return Decimal(repr(as_float))
 
 
+def _identified(keys: pd.Series) -> pd.Series:
+    return keys.astype("string").str.strip().ne("").fillna(False)
+
+
 def earliest_per_well(frame: pd.DataFrame) -> pd.DataFrame:
     """One row per well: its earliest test with a usable gradient."""
-    usable = frame[frame["bhp_gradient_psi_ft"].notna()].copy()
+    gradient = frame["bhp_gradient_psi_ft"]
+    usable = frame[
+        _identified(frame["well_key"])
+        & gradient.notna()
+        & ~gradient.isin([np.inf, -np.inf])
+    ]
     sort_columns = ["well_key", "test_year"]
     if "screen_observation_priority" in usable:
         sort_columns.append("screen_observation_priority")
-    usable = usable.sort_values(sort_columns)
-    return usable.groupby("well_key", as_index=False).first()
+    if "test_date" in usable:
+        sort_columns.append("test_date")
+
+    def sort_key(column):
+        if column.name == "test_date":
+            return pd.to_datetime(column, format="mixed", errors="coerce", utc=True)
+        return column
+
+    ordered = usable.sort_values(sort_columns, key=sort_key)
+    return ordered.drop_duplicates("well_key", ignore_index=True)
 
 
 def rank_fields(wells: pd.DataFrame, settings: dict) -> pd.DataFrame:
@@ -254,11 +300,12 @@ def rank_fields(wells: pd.DataFrame, settings: dict) -> pd.DataFrame:
 
 def apply_field_tier(ranking: pd.DataFrame, tiers: dict) -> pd.DataFrame:
     ranking = ranking.copy()
+    normal, mild = _gradient_limits(tiers)
     gradient = ranking["median_gradient_psi_ft"]
     ranking["field_tier"] = np.select(
         [
-            gradient >= tiers["hydrostatic_normal_min"],
-            gradient >= tiers["mild_underpressure_min"],
+            gradient >= normal,
+            gradient >= mild,
             gradient.notna(),
         ],
         [TIER_NORMAL, TIER_MILD, TIER_SEVERE],
@@ -285,8 +332,15 @@ def run_participation_gate(wells: pd.DataFrame, gate: dict) -> dict:
     """Verify configured state/source participation without tier claims."""
     results = {}
     for state, rules in gate.get("required_states", {}).items():
-        state_wells = wells[wells["state"] == state]
-        min_wells = int(rules.get("min_wells", 1))
+        state_wells = wells[(wells["state"] == state) & _identified(wells["well_key"])]
+        minimum = rules.get("min_wells", 1)
+        if (
+            not isinstance(minimum, Integral)
+            or isinstance(minimum, (bool, np.timedelta64))
+            or minimum < 0
+        ):
+            raise ValueError("min_wells must be a non-negative integer")
+        min_wells = int(minimum)
         well_count = int(state_wells["well_key"].nunique())
         results[state] = {
             "well_count": well_count,
