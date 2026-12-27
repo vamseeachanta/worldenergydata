@@ -244,7 +244,7 @@ class PerformanceDashboard:
             )
 
         # Filter successful runs
-        history = history[history["status"] == "passed"]
+        history = history[history["status"] == "passed"].sort_values("timestamp")
 
         if history.empty:
             return self._create_empty_figure(
@@ -341,9 +341,7 @@ class PerformanceDashboard:
                 efficiencies.append(result["efficiency_percentage"])
                 times.append(result["parallel_execution_time"])
             else:
-                speedups.append(1)
-                efficiencies.append(100)
-                times.append(0)
+                return self._create_empty_figure("No timing data for parallelization")
 
         # Create subplots
         fig = make_subplots(

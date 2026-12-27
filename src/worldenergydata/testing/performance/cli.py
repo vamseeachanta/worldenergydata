@@ -2,6 +2,7 @@
 Command-line interface for test performance tracking.
 """
 
+import math
 from pathlib import Path
 
 import click
@@ -45,7 +46,7 @@ def report(days, format, output):
 
 @cli.command()
 @click.option("--limit", default=10, help="Number of tests to show")
-@click.option("--days", help="Time window in days")
+@click.option("--days", type=click.IntRange(min=1), help="Time window in days")
 def slowest(limit, days):
     """Show slowest tests."""
     db = PerformanceDatabase()
@@ -70,9 +71,14 @@ def slowest(limit, days):
 @click.option(
     "--threshold", default=2.0, help="Standard deviations for regression detection"
 )
-@click.option("--days", default=7, help="Lookback period in days")
+@click.option(
+    "--days", type=click.IntRange(min=1), default=7, help="Lookback period in days"
+)
 def regressions(threshold, days):
     """Detect performance regressions."""
+    if not math.isfinite(threshold):
+        raise click.BadParameter("must be finite", param_hint="--threshold")
+
     db = PerformanceDatabase()
     analyzer = PerformanceAnalyzer(db)
 
@@ -110,6 +116,10 @@ def analyze(test_name):
         click.echo(f"No data available for test: {test_name}")
         return
 
+    if result["status"] == "no_valid_runs":
+        click.echo(f"No valid runs for test: {test_name}")
+        return
+
     click.echo(f"Stability Analysis: {test_name}")
     click.echo("-" * 80)
     click.echo(f"Total runs: {result.get('total_runs', 0)}")
@@ -124,7 +134,12 @@ def analyze(test_name):
 
 
 @cli.command()
-@click.option("--workers", default=4, help="Number of parallel workers")
+@click.option(
+    "--workers",
+    type=click.IntRange(min=1),
+    default=4,
+    help="Number of parallel workers",
+)
 def parallel(workers):
     """Analyze parallelization efficiency."""
     db = PerformanceDatabase()
@@ -161,7 +176,9 @@ def dashboard(output):
 
 
 @cli.command()
-@click.option("--days", default=90, help="Days of history to keep")
+@click.option(
+    "--days", type=click.IntRange(min=1), default=90, help="Days of history to keep"
+)
 def cleanup(days):
     """Clean up old performance records."""
     db = PerformanceDatabase()

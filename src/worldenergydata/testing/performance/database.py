@@ -400,6 +400,26 @@ class PerformanceDatabase:
 
             return df
 
+    def get_regression_samples(
+        self, test_name: str, cutoff: datetime, limit: int = 50
+    ) -> tuple[pd.Series, pd.Series]:
+        """Limit the baseline and recent timings independently."""
+        with self._get_connection() as conn:
+            samples = []
+            for comparison in ("<=", ">"):
+                query = f"""
+                    SELECT duration FROM test_executions
+                    WHERE test_name = ? AND status != 'skipped'
+                      AND timestamp {comparison} ?
+                    ORDER BY timestamp DESC, id DESC
+                    LIMIT ?
+                """
+                params = (test_name, cutoff.isoformat(timespec="microseconds"), limit)
+                samples.append(
+                    pd.read_sql_query(query, conn, params=params)["duration"]
+                )
+            return samples[0], samples[1]
+
     def get_slowest_tests(
         self, limit: int = 10, time_window: Optional[int] = None
     ) -> pd.DataFrame:

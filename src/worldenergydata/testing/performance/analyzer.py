@@ -55,13 +55,11 @@ class PerformanceAnalyzer:
                 range(len(trends)), trends["success_rate"].values, 1
             )[0]
 
-        # Identify performance changes
-        recent_avg = trends.tail(7)["avg_duration"].mean()
-        historical_avg = (
-            trends.head(len(trends) - 7)["avg_duration"].mean()
-            if len(trends) > 7
-            else recent_avg
-        )
+        def per_run(window):
+            return window["total_duration"].sum() / window["total_tests"].sum()
+
+        recent_avg = per_run(trends.tail(7))
+        historical_avg = per_run(trends.iloc[:-7]) if len(trends) > 7 else recent_avg
 
         performance_change = (
             ((recent_avg - historical_avg) / historical_avg * 100)
@@ -74,7 +72,7 @@ class PerformanceAnalyzer:
             "total_days": len(trends),
             "total_tests_run": int(trends["total_tests"].sum()),
             "avg_daily_tests": float(trends["total_tests"].mean()),
-            "avg_test_duration": float(trends["avg_duration"].mean()),
+            "avg_test_duration": float(per_run(trends)),
             "duration_trend": "increasing" if duration_trend > 0 else "decreasing",
             "duration_trend_rate": float(duration_trend),
             "success_rate_trend": "improving" if success_trend > 0 else "declining",
@@ -142,48 +140,37 @@ class PerformanceAnalyzer:
         """
         regressions = []
 
-        # Get all test statistics
+        cutoff = datetime.now() - timedelta(days=lookback_days)
         stats = self.db.get_test_statistics()
 
-        for _, test_stat in stats.iterrows():
-            test_name = test_stat["test_name"]
-
-            # Get recent history
-            history = self.db.get_test_history(test_name, limit=50)
-
-            if len(history) < 10:  # Need enough data for statistics
+        for test_name in stats["test_name"]:
+            historical, recent = self.db.get_regression_samples(test_name, cutoff)
+            if (
+                recent.empty
+                or len(historical) < 2
+                or len(historical) + len(recent) < 10
+            ):
                 continue
 
-            # Filter to recent executions
-            cutoff_date = datetime.now() - timedelta(days=lookback_days)
-            recent = history[history["timestamp"] > cutoff_date]
+            historical_mean = historical.mean()
+            historical_std = historical.std()
+            recent_mean = recent.mean()
 
-            if recent.empty:
-                continue
-
-            # Calculate if recent performance is worse
-            historical = history[history["timestamp"] <= cutoff_date]
-
-            if not historical.empty:
-                historical_mean = historical["duration"].mean()
-                historical_std = historical["duration"].std()
-                recent_mean = recent["duration"].mean()
-
-                if recent_mean > historical_mean + (threshold_std * historical_std):
-                    regressions.append(
-                        {
-                            "test_name": test_name,
-                            "recent_avg": float(recent_mean),
-                            "historical_avg": float(historical_mean),
-                            "historical_std": float(historical_std),
-                            "regression_factor": float(recent_mean / historical_mean),
-                            "std_deviations": float(
-                                (recent_mean - historical_mean) / historical_std
-                            ),
-                            "recent_runs": len(recent),
-                            "historical_runs": len(historical),
-                        }
-                    )
+            if recent_mean > historical_mean + (threshold_std * historical_std):
+                regressions.append(
+                    {
+                        "test_name": test_name,
+                        "recent_avg": float(recent_mean),
+                        "historical_avg": float(historical_mean),
+                        "historical_std": float(historical_std),
+                        "regression_factor": float(recent_mean / historical_mean),
+                        "std_deviations": float(
+                            (recent_mean - historical_mean) / historical_std
+                        ),
+                        "recent_runs": len(recent),
+                        "historical_runs": len(historical),
+                    }
+                )
 
         # Sort by regression factor
         regressions.sort(key=lambda x: x["regression_factor"], reverse=True)
@@ -361,7 +348,7 @@ class PerformanceAnalyzer:
         Returns:
             Dictionary with parallelization metrics
         """
-        stats = self.db.get_test_statistics()
+        stats = self.db.get_test_statistics().dropna(subset=["avg_duration"])
 
         if stats.empty:
             return {"status": "no_data"}
