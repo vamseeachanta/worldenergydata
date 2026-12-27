@@ -41,7 +41,7 @@ class InteractiveDashboardComponents:
             "date_selector": DateRangeSelector(),
             "chart_library": WellChartLibrary(),
             "audit_drilldown": AuditTrailDrilldown(),
-            "anomaly_highlighter": AnomalyHighlighter(),
+            "anomaly_highlighter": AnomalyHighlighter(self.config.anomaly_threshold),
             "freshness_indicator": DataFreshnessIndicator(),
             "filter_chain": FilterChain(),
             "chart_interactions": ChartInteractions(),
@@ -80,7 +80,7 @@ class InteractiveDashboardComponents:
         filter_chain.clear()
 
         # Add quality filter
-        if "quality_min" in filters and filters["quality_min"]:
+        if filters.get("quality_min") is not None:
             filter_chain.add_filter(
                 "quality",
                 lambda df: self.components["quality_filter"].filter_by_quality(
@@ -94,8 +94,8 @@ class InteractiveDashboardComponents:
                 "date",
                 lambda df: self.components["date_selector"].filter_by_date_range(
                     df,
-                    pd.to_datetime(filters["date_start"]),
-                    pd.to_datetime(filters["date_end"]),
+                    filters["date_start"],
+                    filters["date_end"],
                 ),
             )
 
@@ -106,7 +106,7 @@ class InteractiveDashboardComponents:
                 lambda df: (
                     df[df["well_name"].isin(filters["wells"])]
                     if "well_name" in df.columns
-                    else df
+                    else df.iloc[:0]
                 ),
             )
 

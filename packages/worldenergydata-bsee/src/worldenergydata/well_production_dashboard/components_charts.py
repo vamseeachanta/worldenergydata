@@ -115,7 +115,7 @@ class WellChartLibrary:
 
         # Calculate changes
         if "oil" in data.columns:
-            values = data["oil"].values
+            values = data["oil"].to_numpy(dtype=float)
             changes = np.diff(values)
 
             fig = go.Figure(

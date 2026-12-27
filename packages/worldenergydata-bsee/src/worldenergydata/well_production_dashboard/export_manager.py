@@ -10,12 +10,19 @@ import json
 import logging
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
+from decimal import Decimal
+from numbers import Real
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any, Dict, List, Optional
 
+import numpy as np
 import pandas as pd
 
 from worldenergydata.common.result_display import coverage_note
+
+from .components_filters import DateRangeSelector
+from .verification_adapter import valid_score
 
 # Import comprehensive report exporters
 try:
@@ -28,9 +35,7 @@ try:
     from worldenergydata.bsee.reports.comprehensive.exporters.base import (
         ExportResult as BaseExportResult,
     )
-    from worldenergydata.bsee.reports.comprehensive.exporters.base import (
-        ReportExporter,
-    )
+    from worldenergydata.bsee.reports.comprehensive.exporters.base import ReportExporter
     from worldenergydata.bsee.reports.comprehensive.exporters.batch import (
         BatchExporter,
     )
@@ -129,8 +134,15 @@ class VerificationMetadata:
     last_audit_date: Optional[datetime] = None
     data_sources: List[str] = field(default_factory=list)
 
+    def validate(self) -> None:
+        if not valid_score(self.quality_score) or not valid_score(
+            self.data_completeness
+        ):
+            raise ValueError("Quality and completeness must be fractions in [0, 1]")
+
     def to_dict(self) -> Dict[str, Any]:
         """Convert metadata to dictionary"""
+        self.validate()
         return {
             "quality_score": self.quality_score,
             "verification_date": (
@@ -160,6 +172,13 @@ class ExportConfiguration:
     date_range: Optional[tuple] = None
     wells_filter: Optional[List[str]] = None
     quality_threshold: Optional[float] = None
+
+    @property
+    def has_filters(self) -> bool:
+        return any(
+            value is not None
+            for value in (self.wells_filter, self.date_range, self.quality_threshold)
+        )
 
     def __post_init__(self):
         """Validate configuration"""
@@ -417,27 +436,70 @@ class WellDashboardExportManager:
         try:
             # Prepare JSON-serializable data
             json_data = self._prepare_json_data(dashboard_data, config)
+            records = len(json_data.get("well_data", []))
 
             # Write to file
             output_path = Path(output_path)
             output_path.parent.mkdir(parents=True, exist_ok=True)
 
-            with open(output_path, "w") as f:
-                json.dump(json_data, f, indent=2, default=str)
-
-            file_size = output_path.stat().st_size
+            stream = NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=output_path.parent, delete=False
+            )
+            temporary = Path(stream.name)
+            try:
+                with stream:
+                    json.dump(json_data, stream, indent=2, default=str, allow_nan=False)
+                file_size = temporary.stat().st_size
+                temporary.replace(output_path)
+            finally:
+                temporary.unlink(missing_ok=True)
 
             return ExportResult(
                 success=True,
                 format="json",
                 file_path=str(output_path),
                 file_size=file_size,
-                metadata={"records": len(json_data.get("well_data", []))},
+                metadata={"records": records},
             )
 
         except Exception as e:
             logger.error(f"JSON export failed: {str(e)}")
             return ExportResult(success=False, format="json", error_message=str(e))
+
+    @staticmethod
+    def _select_observations(dashboard_data, config):
+        """Select once before building any section, including direct JSON exports."""
+        if not config.has_filters:
+            return dashboard_data
+        if "well_data" not in dashboard_data:
+            if dashboard_data.get("configuration") == asdict(config):
+                return dashboard_data  # Already prepared by export_batch.
+            raise ValueError("Dashboard filters require well_data")
+
+        frame = dashboard_data["well_data"]
+        selected = frame
+        if config.wells_filter is not None:
+            key = "well_id" if "well_id" in frame else "well_name"
+            selected = selected[selected[key].isin(config.wells_filter)]
+        if config.date_range is not None:
+            selected = DateRangeSelector().filter_by_date_range(
+                selected, *config.date_range
+            )
+        if config.quality_threshold is not None:
+            if not valid_score(config.quality_threshold):
+                raise ValueError("Quality threshold must be a fraction in [0, 1]")
+            scores = selected["quality_score"]
+            selected = selected.loc[
+                scores.map(
+                    lambda score: valid_score(score)
+                    and score >= config.quality_threshold
+                )
+            ]
+
+        # Precomputed metrics, charts and verification describe the full snapshot.
+        if len(selected) != len(frame):
+            return {"well_data": selected.copy()}
+        return dashboard_data
 
     def prepare_export_data(
         self, dashboard_data: Dict[str, Any], config: ExportConfiguration
@@ -452,6 +514,7 @@ class WellDashboardExportManager:
         Returns:
             Prepared data for export
         """
+        dashboard_data = self._select_observations(dashboard_data, config)
         prepared_data = {
             "export_date": datetime.now().isoformat(),
             "configuration": asdict(config),
@@ -598,7 +661,7 @@ class WellDashboardExportManager:
             Dictionary with BSEE row names as keys and column data as values
         """
         bsee_data = {}
-        default_values = [0] * len(well_data)
+        default_values = [None] * len(well_data)
 
         for bsee_row in self._BSEE_ROW_ORDER:
             column_name = self._BSEE_COLUMN_MAP.get(bsee_row)
@@ -639,6 +702,7 @@ class WellDashboardExportManager:
         Returns:
             Quality assessment string
         """
+        metadata.validate()
         score = metadata.quality_score
         thresholds = self.config["quality_thresholds"]
 
@@ -655,6 +719,8 @@ class WellDashboardExportManager:
         self, dashboard_data: Dict[str, Any], config: ExportConfiguration
     ) -> Dict[str, pd.DataFrame]:
         """Prepare data for Excel export"""
+        if config.has_filters and dashboard_data.get("configuration") != asdict(config):
+            dashboard_data = self.prepare_export_data(dashboard_data, config)
         excel_sheets = {}
 
         # Summary sheet
@@ -694,6 +760,8 @@ class WellDashboardExportManager:
         self, dashboard_data: Dict[str, Any], config: ExportConfiguration
     ) -> Dict[str, Any]:
         """Prepare data for PDF export"""
+        if config.has_filters and dashboard_data.get("configuration") != asdict(config):
+            dashboard_data = self.prepare_export_data(dashboard_data, config)
         pdf_data = {"title": "Well Production Dashboard Report", "sections": []}
 
         # Executive summary section
@@ -744,6 +812,7 @@ class WellDashboardExportManager:
         self, dashboard_data: Dict[str, Any], config: ExportConfiguration
     ) -> Dict[str, Any]:
         """Prepare data for JSON export"""
+        dashboard_data = self._select_observations(dashboard_data, config)
         json_data = {}
 
         # Convert DataFrames to dictionaries
@@ -757,7 +826,20 @@ class WellDashboardExportManager:
             else:
                 json_data[key] = value
 
-        return json_data
+        return self._json_values(json_data)
+
+    @classmethod
+    def _json_values(cls, value):
+        """Keep missing observations null and NumPy numbers numeric in JSON."""
+        if isinstance(value, dict):
+            return {key: cls._json_values(v) for key, v in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [cls._json_values(v) for v in value]
+        if pd.api.types.is_scalar(value) and pd.isna(value):
+            return None
+        if isinstance(value, np.generic):
+            return value.item()
+        return value
 
     def _create_summary(self, dashboard_data: Dict[str, Any]) -> Dict[str, Any]:
         """Create summary section for export"""
@@ -776,7 +858,13 @@ class WellDashboardExportManager:
             dashboard_data["well_data"], pd.DataFrame
         ):
             df = dashboard_data["well_data"]
-            summary["total_wells"] = len(df)
+            # Count distinct IDs, falling back to well names in older exports.
+            for key in ("well_id", "well_name"):
+                if key in df and df[key].notna().all():
+                    summary["total_wells"] = df[key].nunique()
+                    break
+            else:
+                summary["total_wells"] = None if len(df) else 0
 
             for column, key, how in (
                 ("oil_production", "total_production_oil", "sum"),
@@ -785,12 +873,20 @@ class WellDashboardExportManager:
             ):
                 if column not in df.columns:
                     continue
-                counted = int(df[column].notna().sum())
+                values = df[column].dropna()
+                counted = len(values)
                 if counted:
-                    summary[key] = getattr(df[column], how)()
-                summary["coverage"][column] = coverage_note(
-                    counted, len(df), "rows"
-                )
+                    if any(
+                        isinstance(v, (bool, np.bool_))
+                        or not isinstance(v, (str, Real, Decimal))
+                        for v in values
+                    ):
+                        raise ValueError(f"Invalid number in {column}")
+                    numbers = pd.to_numeric(values, errors="raise")
+                    if not np.isfinite(numbers).all() or numbers.isna().any():
+                        raise ValueError(f"Invalid number in {column}")
+                    summary[key] = getattr(numbers, how)()
+                summary["coverage"][column] = coverage_note(counted, len(df), "rows")
 
         return summary
 

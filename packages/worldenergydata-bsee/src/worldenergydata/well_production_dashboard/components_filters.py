@@ -5,7 +5,7 @@ This module provides quality filtering, date filtering, and filter chain functio
 """
 
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
@@ -39,16 +39,15 @@ class QualityFilter:
     ) -> pd.DataFrame:
         """Filter data by quality score threshold."""
         if "quality_score" not in data.columns:
-            logger.warning("No quality_score column found, returning all data")
-            return data
+            return data.iloc[:0].copy()
 
-        return data[data["quality_score"] >= min_score].copy()
+        scores = pd.to_numeric(data["quality_score"], errors="coerce")
+        return data[scores.between(min_score, 100)].copy()
 
     def filter_by_status(self, data: pd.DataFrame, statuses: List[str]) -> pd.DataFrame:
         """Filter data by verification status."""
         if "verification_status" not in data.columns:
-            logger.warning("No verification_status column found, returning all data")
-            return data
+            return data.iloc[:0].copy()
 
         return data[data["verification_status"].isin(statuses)].copy()
 
@@ -146,36 +145,48 @@ class DateRangeSelector:
 
     def create_date_range_picker(self, component_id: str) -> Dict[str, Any]:
         """Create date range picker component."""
-        today = datetime.now().date()
+        start, today = self.presets["Last 30 Days"]
 
         if not DASH_AVAILABLE:
             return {
                 "id": component_id,
-                "start_date": (today - timedelta(days=30)).isoformat(),
+                "start_date": start.isoformat(),
                 "end_date": today.isoformat(),
                 "display_format": "YYYY-MM-DD",
             }
 
         return dcc.DatePickerRange(
             id=component_id,
-            start_date=today - timedelta(days=30),
+            start_date=start,
             end_date=today,
             display_format="YYYY-MM-DD",
             style={"marginBottom": "10px"},
         )
 
     def filter_by_date_range(
-        self, data: pd.DataFrame, start_date: datetime, end_date: datetime
+        self, data: pd.DataFrame, start_date: date | str | None, end_date: date | str
     ) -> pd.DataFrame:
-        """Filter data by date range."""
+        """Include the whole final calendar day for date picker selections."""
         if "date" not in data.columns:
-            logger.warning("No date column found, returning all data")
-            return data
+            return data.iloc[:0].copy()
 
-        # Ensure date column is datetime
-        data["date"] = pd.to_datetime(data["date"])
+        dates = pd.to_datetime(data["date"])
 
-        mask = (data["date"] >= start_date) & (data["date"] <= end_date)
+        def bound(value):
+            stamp = pd.Timestamp(value)
+            if stamp.tzinfo is None and dates.dt.tz is not None:
+                stamp = stamp.tz_localize(dates.dt.tz)
+            return stamp
+
+        end = bound(end_date)
+        if end == end.normalize() and not (
+            isinstance(end_date, str) and ":" in end_date
+        ):
+            mask = dates < end + pd.DateOffset(days=1)
+        else:
+            mask = dates <= end
+        if start_date is not None:
+            mask &= dates >= bound(start_date)
         return data[mask].copy()
 
     def calculate_freshness(self, data: pd.DataFrame) -> Dict[str, Any]:
@@ -185,12 +196,14 @@ class DateRangeSelector:
 
         # Use last_updated if available, otherwise use date
         date_col = "last_updated" if "last_updated" in data.columns else "date"
-        latest_date = pd.to_datetime(data[date_col]).max()
+        updates = pd.to_datetime(data[date_col])
+        now = datetime.now(updates.dt.tz)
+        latest_date = updates[updates <= now].max()
 
         if pd.isna(latest_date):
             return {"days_old": -1, "freshness_score": 0, "status": "unknown"}
 
-        days_old = (datetime.now() - latest_date).days
+        days_old = (now - latest_date).days
 
         # Calculate freshness score (100 = today, 0 = 30+ days old)
         freshness_score = max(0, min(100, 100 - (days_old * 3.33)))
@@ -237,24 +250,24 @@ class DateRangeSelector:
             "score": freshness["freshness_score"],
         }
 
-    def get_preset_ranges(self) -> Dict[str, Tuple[datetime, datetime]]:
+    def get_preset_ranges(self) -> Dict[str, Tuple[Optional[date], date]]:
         """Get preset date range options."""
         return self.presets
 
-    def _create_preset_ranges(self) -> Dict[str, Tuple[datetime, datetime]]:
+    def _create_preset_ranges(self) -> Dict[str, Tuple[Optional[date], date]]:
         """Create preset date ranges."""
         today = datetime.now().date()
 
         return {
-            "Last 7 Days": (today - timedelta(days=7), today),
-            "Last 30 Days": (today - timedelta(days=30), today),
-            "Last 90 Days": (today - timedelta(days=90), today),
+            "Last 7 Days": (today - timedelta(days=6), today),
+            "Last 30 Days": (today - timedelta(days=29), today),
+            "Last 90 Days": (today - timedelta(days=89), today),
             "Year to Date": (datetime(today.year, 1, 1).date(), today),
             "Last Year": (
                 datetime(today.year - 1, 1, 1).date(),
                 datetime(today.year - 1, 12, 31).date(),
             ),
-            "All Time": (datetime(2000, 1, 1).date(), today),
+            "All Time": (None, today),
         }
 
 
@@ -274,7 +287,9 @@ class DataFreshnessIndicator:
         if not isinstance(last_update, datetime):
             last_update = pd.to_datetime(last_update)
 
-        age = datetime.now() - last_update
+        age = datetime.now(last_update.tzinfo) - last_update
+        if pd.isna(age) or age < timedelta(0):
+            return {"days": -1, "hours": 0, "status": "unknown", "last_update": None}
         days = age.days
         hours = age.seconds // 3600
 
@@ -296,6 +311,8 @@ class DataFreshnessIndicator:
 
     def get_freshness_color(self, days_old: int) -> str:
         """Get color code based on data age."""
+        if days_old < 0:
+            return "secondary"
         if days_old <= self.freshness_thresholds["fresh"]:
             return "success"
         elif days_old <= self.freshness_thresholds["recent"]:
@@ -307,7 +324,9 @@ class DataFreshnessIndicator:
         """Create freshness badge component."""
         age_info = self.calculate_age(last_update)
 
-        if age_info["days"] == 0:
+        if age_info["days"] < 0:
+            text = "Update time unknown"
+        elif age_info["days"] == 0:
             text = f"Updated {age_info['hours']} hours ago"
         else:
             text = f"Updated {age_info['days']} days ago"
@@ -340,11 +359,8 @@ class FilterChain:
         result = data
 
         for name, filter_func in self.filters.items():
-            try:
-                result = filter_func(result)
-                logger.debug(f"Applied filter '{name}', rows: {len(result)}")
-            except Exception as e:
-                logger.error(f"Error applying filter '{name}': {e}")
+            result = filter_func(result)
+            logger.debug(f"Applied filter '{name}', rows: {len(result)}")
 
         return result
 
