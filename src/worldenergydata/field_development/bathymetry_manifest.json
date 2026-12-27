@@ -296,7 +296,7 @@
         "last_modified": "Fri, 07 Feb 2025 19:05:36 GMT",
         "etag": "\"67a65980-de894e46\""
       },
-      "license": "Public domain (GEBCO grid is placed in the public domain; attribution requested)",
+      "license": "Public domain (GEBCO grid is placed in the public domain; users must acknowledge the source)",
       "retrieval_date_utc": "2026-12-26T06:52:28+00:00",
       "sha256": "2e8ffbb6bf4774149e4a973c4d92a094cf655838f371dd85a6eeb9a90257fcff",
       "units": "1",
