@@ -223,3 +223,27 @@ def test_rejects_bad_headers_and_empty_input():
             ",".join(FARM_FIELDS).encode() + b'\n"unterminated',
             encode(SOURCE_FIELDS, source_row()),
         )
+
+
+def test_anchored_floating_requires_floating_or_mixed_foundation():
+    with pytest.raises(ValueError, match="anchored_floating"):
+        load(farm_row(installation_method="anchored_floating"))
+    load(farm_row(foundation_type="mixed", installation_method="anchored_floating"))
+
+
+def test_whitespace_does_not_split_countries_or_inflate_coverage():
+    data = load(
+        farm_row(country="UK"),
+        farm_row(farm_id="second", country="UK ", soil_summary="  ", notes=" "),
+    )
+    summary = summarize_offshore_foundations(data)
+    assert summary["by_country"] == {"UK": 2}
+    assert summary["field_coverage"]["soil_summary"] == 0
+    assert summary["field_coverage"]["notes"] == 0
+
+
+def test_citation_for_whitespace_only_soil_is_rejected():
+    row = farm_row(soil_summary=" ")
+    row["field_sources"] += ";soil_summary:src-a"
+    with pytest.raises(ValueError, match="source cited for empty soil_summary"):
+        load(row)

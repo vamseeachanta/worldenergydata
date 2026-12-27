@@ -30,11 +30,13 @@ public-domain BSEE extract (``publication.is_real_extract: true`` in the config)
 
 from __future__ import annotations
 
+import calendar
 import copy
 import csv
 import hashlib
 import io
 import os
+import re
 import shutil
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -104,6 +106,20 @@ def environment_digest(env: dict) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _is_real_extract(record: dict) -> bool:
+    flag = record.get("is_real_extract")
+    if not isinstance(flag, bool):
+        raise PilotError("is_real_extract must be a boolean")
+    return flag
+
+
+def _normalize_api12(api12: list) -> list[str]:
+    wells = [str(value) for value in api12]
+    if not wells or any(not re.fullmatch(r"[0-9]{12}", well) for well in wells):
+        raise ValueError("API12 selection requires 12-digit well identifiers")
+    return wells
+
+
 def build_snapshot_descriptor(config: dict, snapshot_key: str, api12: list) -> dict:
     """Build the pinned BSEE source-snapshot descriptor for a variant.
 
@@ -114,7 +130,7 @@ def build_snapshot_descriptor(config: dict, snapshot_key: str, api12: list) -> d
     """
     snap = config["snapshots"][snapshot_key]
     pub = config["publication"]
-    is_real = bool(pub["is_real_extract"])
+    is_real = _is_real_extract(pub)
     fixture_bytes = read_fixture_bytes(snap["fixture"])
     sha256 = hashlib.sha256(fixture_bytes).hexdigest()
 
@@ -132,7 +148,7 @@ def build_snapshot_descriptor(config: dict, snapshot_key: str, api12: list) -> d
     selection = {
         "area": snap["query"]["area"],
         "block": snap["query"]["block"],
-        "api12": list(api12),
+        "api12": _normalize_api12(api12),
         # RELATIVIZED file reference (basename only) — never an absolute path.
         "fixture_ref": os.path.basename(snap["fixture"]),
     }
@@ -169,7 +185,7 @@ def assert_federal_claim_allowed(descriptor: dict) -> None:
         or descriptor.get("redistribution_rights") == "public-domain"
         or descriptor.get("license") == "cc-by-4.0"
     )
-    if claims_federal and not descriptor.get("is_real_extract"):
+    if claims_federal and not _is_real_extract(descriptor):
         raise PilotError(
             "federal BSEE / public-domain / cc-by-4.0 claim requires a committed REAL "
             "public-domain BSEE extract as the pinned snapshot; the synthetic fixture "
@@ -180,7 +196,7 @@ def assert_federal_claim_allowed(descriptor: dict) -> None:
 def resolve_visibility(config: dict) -> dict:
     """Derive HF visibility + license from the MAJOR-1 gate (never hardcoded)."""
     pub = config["publication"]
-    is_real = bool(pub["is_real_extract"])
+    is_real = _is_real_extract(pub)
     return {
         "private": not is_real,  # synthetic -> PRIVATE HF repo
         "public": is_real,
@@ -272,31 +288,29 @@ def execute_variant(
     Reuses the shared runner's cfg builders + container-hash normalization; the
     only divergence is that this adapter runs the engine under a root IT controls
     so the deterministic output bytes can be captured (the shared runner rmtree's
-    them). Param-injected relative files are RE-absolutized against the example
-    dir (the shared runner absolutizes before the param merge).
+    them). Resolve the pinned fixture relative to the repository, as for the
+    descriptor and metrics.
     """
     row = R._resolve_wed_registry_row(workflow_id)
-    example_dir = (repo_root() / row["input"]).parent
     snap = config["snapshots"][snapshot_key]
-    fixture_name = os.path.basename(snap["fixture"])
+    fixture = str((repo_root() / snap["fixture"]).resolve())
     params = {
         "data": {
             "groups": [
                 {
                     "label": group_label,
-                    "api12": list(api12),
+                    "api12": _normalize_api12(api12),
                     "bottom_block": {
                         "area": snap["query"]["area"],
                         "number": snap["query"]["block"],
                     },
                     "bottom_lease": None,
-                    "production": {"files": [fixture_name]},
+                    "production": {"files": [fixture]},
                 }
             ]
         }
     }
     cfg = R._build_wed_cfg(row, params)
-    cfg = R._absolutize_input_paths(cfg, example_dir)  # re-absolutize param files
     locator = ResultLocator.from_row(row)
     root = tempfile.mkdtemp(prefix="wed927_pilot_")
     try:
@@ -343,18 +357,30 @@ def compute_metrics(fixture_bytes: bytes, api12: list) -> dict:
             source="BSEE pilot snapshot",
         )
         rows = [rows[i] for i in checked.index]
-    sel = set(api12)
+    sel = set(_normalize_api12(api12))
+    selected = [row for row in rows if row["API_WELL_NUMBER"] in sel]
+    if not selected:
+        raise ValueError("BSEE pilot snapshot has no selected production rows")
     total_oil = 0.0
     wells = set()
     peak_rate = 0.0
-    for row in rows:
-        if row["API_WELL_NUMBER"] not in sel:
-            continue
+    for row in selected:
         oil = float(row["OIL_PRODUCTION"])
-        days = float(row["DAYS_ON_PROD"])
         total_oil += oil
-        wells.add(row["API_WELL_NUMBER"])
-        if days > 0:
+        if (
+            oil > 0
+            or float(row["GAS_PRODUCTION"]) > 0
+            or float(row["WATER_PRODUCTION"]) > 0
+        ):
+            wells.add(row["API_WELL_NUMBER"])
+        if oil > 0:
+            month = row["PROD_DATE"]
+            if not re.fullmatch(r"[0-9]{6}", month):
+                raise ValueError("Expected YYYYMM for PROD_DATE")
+            _, limit = calendar.monthrange(int(month[:4]), int(month[4:]))
+            days = float(row["DAYS_ON_PROD"])
+            if not 0 < days <= limit:
+                raise ValueError(f"Invalid DAYS_ON_PROD for {month}")
             peak_rate = max(peak_rate, oil / days)
     return {
         "total_oil_bbl": total_oil,
@@ -448,7 +474,7 @@ def build_outputs(out_bytes: dict, config: dict):
         name = PurePosixPath(key).name
         if name.endswith(".xlsx"):
             # canonical (timestamp-independent) digest for provenance only.
-            xlsx_digest = hashlib.sha256(blob).hexdigest()
+            xlsx_digest = R._canonical_zip_digest(io.BytesIO(blob))
             continue
         if not name.endswith(_TEXT_SUFFIXES):
             continue

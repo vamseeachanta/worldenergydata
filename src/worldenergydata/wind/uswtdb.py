@@ -5,6 +5,7 @@ import hashlib
 import io
 import math
 import re
+import warnings
 import zipfile
 from dataclasses import dataclass
 from typing import Optional, Tuple, Union
@@ -123,14 +124,27 @@ def load_uswtdb_csv(source: bytes, release: str = RELEASE) -> USWTDBData:
                     row[field]
                 ):
                     raise ValueError(f"line {line}: invalid {field}")
-            if row["case_id"] in seen:
+            case_id = int(row["case_id"])
+            if case_id in seen:
                 raise ValueError(f"line {line}: duplicate case_id")
-            seen.add(row["case_id"])
+            seen.add(case_id)
             values = {field: row[field] or None for field in IDENTIFIERS}
             values.update(
                 {field: _number(row[field], field, line) for field in MEASUREMENTS}
             )
-            turbines.append(USWTDBTurbine(**values))
+            turbine = USWTDBTurbine(**values)
+            hub, tip = turbine.t_hh, turbine.t_ttlh
+            if hub is not None and tip is not None and tip < hub:
+                raise ValueError(f"line {line}: t_ttlh below t_hh")
+            diameter, area = turbine.t_rd, turbine.t_rsa
+            if diameter is not None and area is not None:
+                expected = math.pi * diameter * diameter / 4
+                # The retained release contains discrepancies. Keep the source values.
+                if not math.isclose(area, expected, rel_tol=0.01, abs_tol=0.01):
+                    warnings.warn(
+                        f"line {line}: t_rsa inconsistent with t_rd", stacklevel=2
+                    )
+            turbines.append(turbine)
     except csv.Error as error:
         raise ValueError(f"line {reader.line_num}: malformed CSV") from error
     if not turbines:

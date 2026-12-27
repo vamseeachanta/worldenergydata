@@ -246,3 +246,28 @@ def test_fresh_checkout_replay_same_run_id(pilot_config, tmp_path, monkeypatch):
         "run_id"
     ]
     assert rid1 == rid2 and len(rid1) == 64  # identity is path-independent
+
+
+@pytest.mark.parametrize("flag", ["false", "true", 1, None])
+def test_extract_flag_requires_boolean(pilot_config, flag):
+    config = copy.deepcopy(pilot_config)
+    config["publication"]["is_real_extract"] = flag
+    with pytest.raises(P.PilotError, match="is_real_extract"):
+        P.resolve_visibility(config)
+    with pytest.raises(P.PilotError, match="is_real_extract"):
+        P.build_snapshot_descriptor(config, "wr718", ["177154051100"])
+    with pytest.raises(P.PilotError):
+        P.assert_federal_claim_allowed(
+            {"source_authority": "BSEE", "is_real_extract": flag}
+        )
+
+
+def test_report_uses_runner_canonical_xlsx_digest(pilot_summary):
+    for entry in pilot_summary["entries"]:
+        (digest,) = [
+            out["sha256"]
+            for out in entry["payload"]["outputs"]
+            if out["basename"].endswith(".xlsx")
+        ]
+        assert entry["xlsx_digest"] == digest
+        assert digest in pilot_summary["report_html"]

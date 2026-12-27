@@ -176,3 +176,77 @@ def test_bsee_reference_golden(pilot_config):
         assert result_hash(payload) == g["result_hash"], v["id"]
         got = {o["basename"]: o["sha256"] for o in payload["outputs"]}
         assert got == g["outputs"], v["id"]
+
+
+_HEADER = (
+    b"LEASE_NUMBER,API_WELL_NUMBER,COMPLETION_NAME,PROD_DATE,DAYS_ON_PROD,"
+    b"OIL_PRODUCTION,GAS_PRODUCTION,WATER_PRODUCTION,PROD_INTERVAL_CD,"
+    b"UNIT_AGT_NUMBER,UNIT_ALOC_SUFFIX,PRODUCT_CODE\n"
+)
+
+
+def _snapshot(days=10, oil=3000, gas=0, water=0):
+    return (
+        _HEADER
+        + (f"G1,608124000100,A1,202402,{days},{oil},{gas},{water},S01,,,O\n").encode()
+    )
+
+
+def test_integer_api12_selects_the_same_production_as_text():
+    assert P.compute_metrics(_snapshot(), [608124000100]) == {
+        "total_oil_bbl": 3000,
+        "cumulative_oil_mmbbl": 0.003,
+        "producing_well_count": 1,
+        "peak_oil_rate_bopd": 300,
+    }
+
+
+@pytest.mark.parametrize("api", ["60812400010", "60812400010X", 608124000100.0])
+def test_invalid_api12_is_rejected(api):
+    with pytest.raises(ValueError, match="API12"):
+        P.compute_metrics(_snapshot(), [api])
+
+
+@pytest.mark.parametrize("days", [40, 30, 0, -1, "NaN", "inf"])
+def test_oil_requires_valid_producing_days(days):
+    with pytest.raises(ValueError, match="DAYS_ON_PROD"):
+        P.compute_metrics(_snapshot(days=days), ["608124000100"])
+
+
+def test_leap_day_can_be_a_producing_day():
+    result = P.compute_metrics(_snapshot(days=29), ["608124000100"])
+    assert result["peak_oil_rate_bopd"] == pytest.approx(3000 / 29)
+
+
+@pytest.mark.parametrize(
+    "days,gas,water,count", [(0, 0, 0, 0), (2, 10, 0, 1), (2, 0, 5, 1)]
+)
+def test_producers_require_positive_volume(days, gas, water, count):
+    data = _snapshot(days=days, oil=0, gas=gas, water=water)
+    assert P.compute_metrics(data, ["608124000100"])["producing_well_count"] == count
+
+
+@pytest.mark.parametrize("data", [b"", _HEADER, _snapshot()])
+def test_missing_observations_do_not_become_valid_zeros(data):
+    with pytest.raises(ValueError, match="no .*rows"):
+        P.compute_metrics(data, ["608124000200"])
+
+
+def test_engine_uses_snapshot_directory(tmp_path, monkeypatch):
+    config = P.load_config()
+    variant = config["variants"][0]
+    snap = config["snapshots"][variant["snapshot"]]
+    data = P.read_fixture_bytes(snap["fixture"])
+    example = tmp_path / snap["fixture"]
+    example.parent.mkdir(parents=True)
+    example.write_bytes(data)
+    snap["fixture"] = "archive/sample_production.csv"
+    archive = tmp_path / snap["fixture"]
+    archive.parent.mkdir()
+    archive.write_bytes(data.replace(b",31000,", b",32000,"))
+    monkeypatch.setattr(P, "repo_root", lambda: tmp_path)
+    entry = P.build_projection_for_variant(config, variant)
+    assert entry["metrics"]["total_oil_bbl"] == 91000
+    summary = json.loads(entry["out_bytes"]["prod_summ_bsee_production_summary.json"])
+    total = sum(row["O_CUMMULATIVE_PROD_MMBBL"] for row in summary["records"])
+    assert total == pytest.approx(0.091)

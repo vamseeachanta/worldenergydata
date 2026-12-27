@@ -100,7 +100,9 @@ def test_bsee_pilot_captures_bytes_per_relative_path(tmp_path, monkeypatch):
         "snapshots": {"s": {"fixture": "f.csv", "query": {"area": "A", "block": 1}}}
     }
 
-    payload, out_bytes = bsee_pilot.execute_variant("wf", ["0"], "g", "s", config)
+    payload, out_bytes = bsee_pilot.execute_variant(
+        "wf", ["608124000100"], "g", "s", config
+    )
 
     assert out_bytes == {"README.md": TOP_BYTES, "sub/README.md": NESTED_BYTES}
     digests = {o["relative_path"]: o["sha256"] for o in payload["outputs"]}

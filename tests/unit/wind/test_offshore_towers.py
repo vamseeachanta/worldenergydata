@@ -79,3 +79,11 @@ def test_duplicate_farm_rejected(foundations):
 def test_empty_or_incomplete_tower_data_rejected(foundations, source):
     with pytest.raises(ValueError):
         wind.load_offshore_towers(source, foundations)
+
+
+def test_duplicate_mass_key_rejected(foundations):
+    row = json.loads((DATA / "towers.json").read_bytes())[0]
+    row["tower_mass_t"] = 200
+    source = json.dumps([row]).encode().replace(b"}", b', "tower_mass_t": 20}')
+    with pytest.raises(ValueError, match="duplicate.*tower_mass_t"):
+        wind.load_offshore_towers(source, foundations)

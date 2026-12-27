@@ -63,7 +63,11 @@ and capacity accept ASCII digits only. Other numbers accept a dot decimal
 separator and optional exponent; grouped thousands, decimal commas, whitespace,
 non-finite values and numeric overflow are rejected. Measurements must be
 nonnegative; longitude must be within [-180, 180], latitude within [-90, 90].
-These are parser checks, not physical plausibility or survey accuracy checks.
+Uniqueness uses the integer value of `case_id`. Total height below a reported
+hub height is rejected. When both rotor fields are present, the reader warns
+if the reported area differs from the circular area by more than 1% and
+0.01 m². This consistency check preserves both source values. Eight rows
+in release 9.1 trigger the warning.
 Reported zero remains zero. An empty optional cell alone becomes `None`;
 placeholder strings and negative sentinels are not treated as missing.
 

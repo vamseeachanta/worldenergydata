@@ -166,3 +166,20 @@ def test_source_order_bom_and_unmapped_columns():
 def test_empty_or_malformed_csv_is_rejected(raw):
     with pytest.raises(ValueError):
         load_uswtdb_csv(raw)
+
+
+def test_case_id_padding_does_not_create_another_turbine():
+    rows = sample(case_id="3000001"), sample(case_id="03000001")
+    with pytest.raises(ValueError, match="line 3.*duplicate case_id"):
+        load_uswtdb_csv(encode(*rows))
+
+
+def test_inconsistent_swept_area_is_flagged_without_rewriting_source():
+    with pytest.warns(UserWarning, match="line 2.*t_rsa.*t_rd"):
+        data = load_uswtdb_csv(encode(sample(t_rd="90", t_rsa="1590.43")))
+    assert data.turbines[0].t_rsa == 1590.43
+
+
+def test_total_height_below_hub_is_rejected():
+    with pytest.raises(ValueError, match="line 2.*t_ttlh"):
+        load_uswtdb_csv(encode(sample(t_hh="80", t_ttlh="65")))
