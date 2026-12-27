@@ -189,9 +189,9 @@ flag. No pressure or temperature screening threshold is applied.
 | Field | Type | Units | Notes |
 |---|---|---|---|
 | `water_depth_m` | float | m | Dominant concept gate (briefing §A2). |
-| `distance_to_host_km` | float | km | To nearest existing host (tieback pivot). |
+| `distance_to_host_km` | float | km | To nearest existing host (tieback pivot). Finite, ≥ 0; NaN, infinity, booleans and timedeltas are refused. |
 | `host_spare_capacity` | bool | — | Host has spare processing/slot capacity. |
-| `distance_to_shore_km` | float | km | For subsea-to-shore / export. |
+| `distance_to_shore_km` | float | km | For subsea-to-shore / export. Shore concepts draw and price this offset, then `tieback_distance_km`. Finite, ≥ 0. |
 | `seabed_terrain` | str | — | Free text (e.g. flat, rugose, slope). |
 
 ## Concept / architecture (recommended or selected)
@@ -199,7 +199,7 @@ flag. No pressure or temperature screening threshold is applied.
 |---|---|---|---|
 | `concept_type` | enum | — | `fixed_jacket`, `compliant_tower`, `tlp`, `spar`, `semisub_fps`, `fpso`, `flng`, `subsea_tieback`, `subsea_to_shore`, `nui`. |
 | `tree_type` | enum | — | `dry` (TLP/Spar) or `wet` (subsea). |
-| `tieback_distance_km` | float | km | Required > 0 for `subsea_tieback`. |
+| `tieback_distance_km` | float | km | Required > 0 for `subsea_tieback`; drawn and priced before `distance_to_host_km`. Finite. |
 | `topology` | enum | — | `satellite`, `cluster`, `daisy_chain`, `pigging_loop`. |
 | `flowline_diameter_in` | float | in | Nominal flowline diameter. |
 | `flowline_material` | enum | — | `rigid`, `flexible`, `pipe_in_pipe`. |
