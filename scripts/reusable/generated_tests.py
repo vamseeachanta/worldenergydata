@@ -78,7 +78,9 @@ def unique(pairs):
 # Reviewed numbers and flags must read the same to a person and to the loader.
 PLAIN = {
     "int": re.compile(r"[-+]?(?:0|[1-9][0-9]*)"),
-    "float": re.compile(r"[-+]?(?:(?:0|[1-9][0-9]*)\.[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?"),
+    "float": re.compile(
+        r"[-+]?(?:(?:0|[1-9][0-9]*)\.[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?"
+    ),
     "bool": re.compile(r"true|false"),
 }
 

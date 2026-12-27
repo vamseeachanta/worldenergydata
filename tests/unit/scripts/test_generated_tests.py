@@ -176,8 +176,25 @@ def test_refused_cases_require_an_explicit_exception(monkeypatch):
 
 @pytest.mark.parametrize(
     "text",
-    ["12:30", "1:30.5", "010", "0x10", "0b10", "1_000", "1_0.5", ".inf", "-.inf",
-     ".nan", "yes", "No", "on", "OFF", "True", "!!int 12:30", "!!float 1:30"],
+    [
+        "12:30",
+        "1:30.5",
+        "010",
+        "0x10",
+        "0b10",
+        "1_000",
+        "1_0.5",
+        ".inf",
+        "-.inf",
+        ".nan",
+        "yes",
+        "No",
+        "on",
+        "OFF",
+        "True",
+        "!!int 12:30",
+        "!!float 1:30",
+    ],
 )
 def test_ambiguous_yaml_scalars_are_refused(text):
     with pytest.raises(ValueError, match="ambiguous YAML"):
@@ -186,9 +203,22 @@ def test_ambiguous_yaml_scalars_are_refused(text):
 
 @pytest.mark.parametrize(
     "text,value",
-    [("10", 10), ("0", 0), ("-3", -3), ("+7", 7), ("0.125", 0.125), (".5", 0.5),
-     ("1.0e+3", 1000.0), ("2.", 2.0), ("true", True), ("false", False),
-     ('"12:30"', "12:30"), ("'010'", "010"), ("1e5", "1e5"), ("~", None)],
+    [
+        ("10", 10),
+        ("0", 0),
+        ("-3", -3),
+        ("+7", 7),
+        ("0.125", 0.125),
+        (".5", 0.5),
+        ("1.0e+3", 1000.0),
+        ("2.", 2.0),
+        ("true", True),
+        ("false", False),
+        ('"12:30"', "12:30"),
+        ("'010'", "010"),
+        ("1e5", "1e5"),
+        ("~", None),
+    ],
 )
 def test_plain_yaml_scalars_load_unchanged(text, value):
     loaded = yaml.load(f"value: {text}", Loader=generated_tests.ReviewLoader)["value"]
