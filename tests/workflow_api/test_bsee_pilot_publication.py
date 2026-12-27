@@ -9,6 +9,7 @@ import os
 import re
 from pathlib import Path
 
+import numpy as np
 import pytest
 from assetutilities.workflow_api import inputs, metrics
 from assetutilities.workflow_api import report as report_mod
@@ -138,11 +139,43 @@ def test_published_dataset_public_cc_by_4_0_under_real_extract(pilot_config):
 def test_rolling_report_has_inputs_outputs_and_revision_links(pilot_summary):
     html = pilot_summary["report_html"]
     assert "Inputs" in html and "Outputs" in html
-    assert "hf://revision/" in html  # links to exact revisions
     assert "Source snapshot provenance" in html  # provenance section
-    for rev in pilot_summary["revisions"].values():
-        assert rev in html  # each pinned revision linked
     assert "snapshot_identity" in html
+    # In-memory revisions are simulated: shown as text, never linked or pinned.
+    assert "OFFLINE SIMULATION" in html and "no dataset was published" in html
+    assert "hf://revision/" not in html
+    assert "FINAL (pinned)" not in html and "DRAFT (unpinned)" in html
+    assert html.count("<h4>Simulated revision (in-memory port, not retrievable)") == 3
+    for rev in pilot_summary["revisions"].values():
+        assert rev in html
+
+
+class _Records:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def records(self):
+        return self.rows
+
+
+def test_real_port_revisions_are_pinned_links(pilot_config, pilot_summary):
+    accepted = [
+        (e, pilot_summary["revisions"][e["variant"]["id"]])
+        for e in pilot_summary["entries"]
+    ]
+    html = P.render_rolling_report(
+        pilot_config, accepted, _Records(pilot_summary["ledger"]), simulated=False
+    )
+    assert "FINAL (pinned)" in html and "OFFLINE SIMULATION" not in html
+    assert "Simulated revision" not in html
+    for rev in pilot_summary["revisions"].values():
+        assert f"hf://revision/{rev}" in html
+
+
+@pytest.mark.parametrize("flag", ["false", 0, None, np.bool_(True)])
+def test_simulated_flag_requires_boolean(pilot_config, flag):
+    with pytest.raises(P.PilotError, match="simulated"):
+        P.render_rolling_report(pilot_config, [], _Records([]), simulated=flag)
 
 
 # --- AC8: clean-room replay reproduces the accepted outputs ------------------

@@ -226,6 +226,38 @@ def test_producers_require_positive_volume(days, gas, water, count):
     assert P.compute_metrics(data, ["608124000100"])["producing_well_count"] == count
 
 
+@pytest.mark.parametrize(
+    "oil,gas,water",
+    [(0, "", 5), (0, "NaN", 5), (0, " nan ", 5), (0, 10, ""), (3000, "", "NaN")],
+)
+def test_known_positive_volume_counts_despite_missing_fields(oil, gas, water):
+    data = _snapshot(days=2, oil=oil, gas=gas, water=water)
+    assert P.compute_metrics(data, ["608124000100"])["producing_well_count"] == 1
+
+
+@pytest.mark.parametrize(
+    "gas,water", [("", 0), ("NaN", 0), (0, ""), (" ", "nan"), ("", "")]
+)
+def test_missing_volume_without_known_production_is_indeterminate(gas, water):
+    data = _snapshot(days=0, oil=0, gas=gas, water=water)
+    with pytest.raises(ValueError, match="indeterminate"):
+        P.compute_metrics(data, ["608124000100"])
+
+
+@pytest.mark.parametrize("oil", ["", "NaN", " "])
+def test_missing_oil_is_rejected(oil):
+    with pytest.raises(ValueError, match="OIL_PRODUCTION"):
+        P.compute_metrics(_snapshot(oil=oil), ["608124000100"])
+
+
+@pytest.mark.parametrize("bad", ["inf", "-inf", "-5", "1_000", "True", "0x10", "5 t"])
+@pytest.mark.parametrize("column", ["oil", "gas", "water"])
+def test_malformed_or_negative_volume_is_rejected(column, bad):
+    kwargs = {"oil": 3000, "gas": 0, "water": 0, column: bad}
+    with pytest.raises(ValueError, match="_PRODUCTION"):
+        P.compute_metrics(_snapshot(**kwargs), ["608124000100"])
+
+
 @pytest.mark.parametrize("data", [b"", _HEADER, _snapshot()])
 def test_missing_observations_do_not_become_valid_zeros(data):
     with pytest.raises(ValueError, match="no .*rows"):

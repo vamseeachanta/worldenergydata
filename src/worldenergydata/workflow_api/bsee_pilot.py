@@ -35,6 +35,7 @@ import copy
 import csv
 import hashlib
 import io
+import math
 import os
 import re
 import shutil
@@ -341,6 +342,9 @@ def execute_variant(
 # ---------------------------------------------------------------------------
 
 
+_VOLUME_COLUMNS = ("OIL_PRODUCTION", "GAS_PRODUCTION", "WATER_PRODUCTION")
+
+
 def compute_metrics(fixture_bytes: bytes, api12: list) -> dict:
     """Algorithm-scoped metric VALUES over the selected wells (from snapshot bytes).
 
@@ -361,24 +365,41 @@ def compute_metrics(fixture_bytes: bytes, api12: list) -> dict:
     selected = [row for row in rows if row["API_WELL_NUMBER"] in sel]
     if not selected:
         raise ValueError("BSEE pilot snapshot has no selected production rows")
+    # Parse as the BSEE production loader does: blank and NaN cells are
+    # missing; other text must parse with pd.to_numeric to a finite,
+    # nonnegative value. Missing oil leaves the oil total unestablished.
+    volumes = {}
+    for column in _VOLUME_COLUMNS + ("DAYS_ON_PROD",):
+        text = pd.Series([row[column] for row in selected], dtype=object).str.strip()
+        missing = text.eq("") | text.str.lower().eq("nan")
+        values = pd.to_numeric(text.mask(missing), errors="coerce")
+        bad = (values.isna() & ~missing) | values.isin([math.inf, -math.inf])
+        bad |= values.lt(0)
+        if bad.any():
+            raise ValueError(f"{column} has invalid value(s): {list(text[bad][:3])}")
+        if column == "OIL_PRODUCTION" and missing.any():
+            raise ValueError("missing OIL_PRODUCTION: oil total not established")
+        volumes[column] = values.astype(float).tolist()
     total_oil = 0.0
     wells = set()
     peak_rate = 0.0
-    for row in selected:
-        oil = float(row["OIL_PRODUCTION"])
+    for i, row in enumerate(selected):
+        oil = volumes["OIL_PRODUCTION"][i]
         total_oil += oil
-        if (
-            oil > 0
-            or float(row["GAS_PRODUCTION"]) > 0
-            or float(row["WATER_PRODUCTION"]) > 0
-        ):
+        known = [volumes[c][i] for c in _VOLUME_COLUMNS]
+        if any(v > 0 for v in known if not math.isnan(v)):
             wells.add(row["API_WELL_NUMBER"])
+        elif any(math.isnan(v) for v in known):
+            raise ValueError(
+                f"producer status indeterminate for {row['API_WELL_NUMBER']} "
+                f"{row['PROD_DATE']}: missing volume and no known positive volume"
+            )
         if oil > 0:
             month = row["PROD_DATE"]
             if not re.fullmatch(r"[0-9]{6}", month):
                 raise ValueError("Expected YYYYMM for PROD_DATE")
             _, limit = calendar.monthrange(int(month[:4]), int(month[4:]))
-            days = float(row["DAYS_ON_PROD"])
+            days = volumes["DAYS_ON_PROD"][i]
             if not 0 < days <= limit:
                 raise ValueError(f"Invalid DAYS_ON_PROD for {month}")
             peak_rate = max(peak_rate, oil / days)
@@ -600,12 +621,19 @@ def promote(projection, *, hf_port, ledger, egress):
 # ---------------------------------------------------------------------------
 
 
-def _run_view(entry, revision):
+def _run_view(entry, revision, simulated=False):
     d = entry["descriptor"]
+    optional = {
+        "Metrics": ", ".join(f"{k}={v}" for k, v in entry["metrics"].items()),
+        "Native xlsx (canonical digest, not projected)": entry["xlsx_digest"],
+    }
+    if simulated:
+        optional[_SIMULATED_REVISION_LABEL] = revision
     return {
         "run_id": entry["run_id"],
         "status": "succeeded",
-        "hf_revision": revision,
+        # A simulated revision is not retrievable, so it is never linked.
+        "hf_revision": None if simulated else revision,
         "inputs": [
             {"name": "source_authority", "value": d["source_authority"]},
             {"name": "public_locator", "value": d["public_locator"]["uri"]},
@@ -625,23 +653,39 @@ def _run_view(entry, revision):
             {"name": o["role"], "value": o["curated_label"]}
             for o in entry["projection"].outputs
         ],
-        "optional": {
-            "Metrics": ", ".join(f"{k}={v}" for k, v in entry["metrics"].items()),
-            "Native xlsx (canonical digest, not projected)": entry["xlsx_digest"],
-        },
+        "optional": optional,
     }
 
 
-def render_rolling_report(config: dict, accepted: list, ledger) -> str:
-    """Render the ONE rolling HTML report across all accepted variant runs."""
+_SIMULATED_REVISION_LABEL = "Simulated revision (in-memory port, not retrievable)"
+_SIMULATION_NOTICE = (
+    "<p class='offline-simulation'><strong>OFFLINE SIMULATION:</strong> "
+    "no dataset was published. The run ledger was produced with an in-memory "
+    "port; its revision identifiers are simulated, cannot be retrieved from "
+    "Hugging Face and are not publication evidence.</p>"
+)
+
+
+def render_rolling_report(
+    config: dict, accepted: list, ledger, *, simulated: bool = True
+) -> str:
+    """Render the ONE rolling HTML report across all accepted variant runs.
+
+    ``simulated`` (a ``bool``) marks revisions created by ``InMemoryHfPort``:
+    the report is then a DRAFT with an offline-simulation notice, and each
+    revision is shown as unlinked text. Only a real port's revisions are
+    linked and pinned.
+    """
+    if not isinstance(simulated, bool):
+        raise PilotError("simulated must be a boolean")
     algorithm_id = config["algorithm"]["algorithm_id"]
     visibility = resolve_visibility(config)
-    run_views = [_run_view(e, rev) for e, rev in accepted]
+    run_views = [_run_view(e, rev, simulated) for e, rev in accepted]
     fragment = report_mod.render_report(
         algorithm=algorithm_id,
         runs=run_views,
         ledger=ledger.records(),
-        pinned=True,
+        pinned=not simulated,
         title=f"BSEE production-summary run ledger ({algorithm_id})",
     )
     provenance_rows = "".join(
@@ -687,6 +731,7 @@ def render_rolling_report(config: dict, accepted: list, ledger) -> str:
         f"<p><strong>HF dataset:</strong> {config['publication']['hf_repo']} "
         f"&mdash; <strong>visibility:</strong> {banner}</p>"
         f"{attribution_html}"
+        f"{_SIMULATION_NOTICE if simulated else ''}"
         "<h2>Source snapshot provenance</h2>"
         "<table border='1'><thead><tr><th>variant</th><th>source_authority</th>"
         "<th>public_locator</th><th>vintage</th><th>retrieved_at</th>"
@@ -733,7 +778,9 @@ def run_pilot(config: dict | None = None, *, hf_port=None, write_report: bool = 
         )
         accepted.append((entry, revision))
 
-    report_html = render_rolling_report(config, accepted, ledger)
+    report_html = render_rolling_report(
+        config, accepted, ledger, simulated=isinstance(hf_port, InMemoryHfPort)
+    )
     report_path = repo_root() / config["report_path"]
     if write_report:
         report_path.parent.mkdir(parents=True, exist_ok=True)

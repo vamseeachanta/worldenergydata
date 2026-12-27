@@ -183,3 +183,24 @@ def test_inconsistent_swept_area_is_flagged_without_rewriting_source():
 def test_total_height_below_hub_is_rejected():
     with pytest.raises(ValueError, match="line 2.*t_ttlh"):
         load_uswtdb_csv(encode(sample(t_hh="80", t_ttlh="65")))
+
+
+# 90 m rotor: pi * 90**2 / 4 = 6361.725124 m2, so 1% is 63.617251 m2.
+@pytest.mark.parametrize(
+    "diameter,area,warns",
+    [
+        ("90", "6425.75", True),  # +1.006407%: math.isclose missed this
+        ("90", "6425.35", True),  # +1.000120%
+        ("90", "6425.34", False),  # +0.999963%
+        ("90", "6298.10", True),  # -1.000124%
+        ("90", "6298.11", False),  # -0.999967%
+        ("0.1", "0.0179", True),  # 0.007854 m2 expected, 0.010046 m2 off
+        ("0.1", "0.0178", False),  # 0.009946 m2 off, inside the 0.01 m2 floor
+    ],
+)
+def test_swept_area_warning_uses_one_percent_of_calculated_area(
+    diameter, area, warns, recwarn
+):
+    load_uswtdb_csv(encode(sample(t_rd=diameter, t_rsa=area)))
+    flagged = [w for w in recwarn if "t_rsa inconsistent" in str(w.message)]
+    assert bool(flagged) is warns

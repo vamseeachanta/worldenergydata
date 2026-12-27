@@ -140,7 +140,8 @@ def load_uswtdb_csv(source: bytes, release: str = RELEASE) -> USWTDBData:
             if diameter is not None and area is not None:
                 expected = math.pi * diameter * diameter / 4
                 # The retained release contains discrepancies. Keep the source values.
-                if not math.isclose(area, expected, rel_tol=0.01, abs_tol=0.01):
+                # Tolerance: 1% of the calculated area, at least 0.01 m2.
+                if abs(area - expected) > max(0.01, 0.01 * expected):
                     warnings.warn(
                         f"line {line}: t_rsa inconsistent with t_rd", stacklevel=2
                     )

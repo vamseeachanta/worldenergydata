@@ -59,7 +59,8 @@ def orchestration(monkeypatch, tmp_path):
         records.append({"run_id": entry["run_id"], "state": "accepted"})
         return f"revision-{entry['variant']['id']}"
 
-    def render(config_arg, accepted, ledger_arg):
+    def render(config_arg, accepted, ledger_arg, *, simulated):
+        assert isinstance(simulated, bool)
         assert config_arg is config
         assert ledger_arg is ledger
         assert [e for e, _ in accepted] == entries
