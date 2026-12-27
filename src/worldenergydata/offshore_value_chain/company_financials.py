@@ -52,10 +52,13 @@ def rank_companies(
     if metric == "BACKLOG_M":
         same.append("BACKLOG_MEASURE")
     for column in same:
-        kinds = sorted(rows[column].dropna().unique())
+        if rows[column].isna().any():
+            raise ValueError(f"Cannot rank with missing {column}")
+        kinds = sorted(rows[column].unique())
         if len(kinds) > 1:
             raise ValueError(f"Cannot rank across {column}: {', '.join(kinds)}")
     if rows["COMPANY"].duplicated().any():
         raise ValueError("A company has more than one row; choose one segment each")
     columns = ["COMPANY", "REPORTED_SEGMENT", metric, *same]
+    rows = rows.assign(**{metric: pd.to_numeric(rows[metric], errors="raise")})
     return rows.sort_values(metric, ascending=False)[columns].reset_index(drop=True)

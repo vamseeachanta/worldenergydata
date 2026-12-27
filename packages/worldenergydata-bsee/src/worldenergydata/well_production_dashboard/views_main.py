@@ -261,30 +261,30 @@ class WellDetailView:
         if verification_data.empty:
             return section
 
-        # Current status
-        latest_verification = (
-            verification_data.iloc[-1] if not verification_data.empty else {}
-        )
-        if isinstance(latest_verification, pd.Series):
-            latest_verification = latest_verification.to_dict()
-
-        status = latest_verification.get("status", "pending")
-        # No recorded score is not a zero score (PRO-123).
-        quality_score = latest_verification.get("quality_score")
-        timestamp = latest_verification.get("date", datetime.now())
+        # Compare instants, including when dates are stored in the index.
+        dates = verification_data.get("date")
+        if dates is None and isinstance(verification_data.index, pd.DatetimeIndex):
+            dates = verification_data.index
+        status, quality_score, timestamp = "pending", None, None
+        if dates is not None:
+            times = pd.DatetimeIndex(
+                pd.to_datetime(dates, format="mixed", errors="coerce", utc=True)
+            )
+            if times.notna().any():
+                position = times.argmax()
+                latest = verification_data.iloc[position]
+                status = latest.get("status", "pending")
+                quality_score = latest.get("quality_score")
+                timestamp = times[position]
 
         section["current_status"] = self.status_badge.create(
             status, quality_score, timestamp
         )
 
         # Quality timeline
-        if "quality_score" in verification_data.columns:
+        if dates is not None and "quality_score" in verification_data.columns:
             section["quality_timeline"] = {
-                "dates": (
-                    verification_data.index.tolist()
-                    if isinstance(verification_data.index, pd.DatetimeIndex)
-                    else verification_data["date"].tolist()
-                ),
+                "dates": dates.tolist(),
                 "scores": verification_data["quality_score"].tolist(),
                 "average": verification_data["quality_score"].mean(),
             }
@@ -405,31 +405,13 @@ class WellDetailView:
         self, well_id: str, verification_id: str
     ) -> Dict[str, Any]:
         """Get detailed verification information."""
-        # Placeholder for verification details retrieval
         return {
             "well_id": well_id,
             "verification_id": verification_id,
-            "audit_trail": [
-                {"timestamp": datetime.now().isoformat(), "action": "Data loaded"},
-                {
-                    "timestamp": datetime.now().isoformat(),
-                    "action": "Quality checks performed",
-                },
-                {
-                    "timestamp": datetime.now().isoformat(),
-                    "action": "Verification completed",
-                },
-            ],
-            "quality_checks": {
-                "completeness": 0.95,
-                "accuracy": 0.92,
-                "consistency": 0.88,
-            },
-            "validation_rules": [
-                {"rule": "Production > 0", "passed": True},
-                {"rule": "Date sequence valid", "passed": True},
-                {"rule": "No duplicate entries", "passed": True},
-            ],
+            "status": "unavailable",
+            "audit_trail": [],
+            "quality_checks": {},
+            "validation_rules": [],
         }
 
 

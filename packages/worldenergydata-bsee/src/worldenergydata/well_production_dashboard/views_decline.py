@@ -10,6 +10,7 @@ from typing import Any, Dict
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import curve_fit
 from scipy.stats import linregress
 
 from worldenergydata.common.decline import exponential_rate, hyperbolic_rate
@@ -21,6 +22,16 @@ if PLOTLY_AVAILABLE:
     import plotly.graph_objects as go
 
 
+def _months(dates: np.ndarray) -> np.ndarray:
+    """Dated dashboard rows are monthly. Numeric inputs are elapsed months."""
+    dates = np.asarray(dates)
+    if pd.api.types.is_datetime64_any_dtype(dates) or (
+        len(dates) and isinstance(dates[0], datetime)
+    ):
+        return np.arange(len(dates))
+    return dates.astype(float)
+
+
 class DeclineCurveAnalyzer:
     """Analyzes production decline curves."""
 
@@ -28,17 +39,7 @@ class DeclineCurveAnalyzer:
         self, production: np.ndarray, dates: np.ndarray
     ) -> Dict[str, float]:
         """Fit exponential decline curve to production data."""
-        # Convert dates to numeric time - always use numeric for regression
-        if len(dates) > 0 and (
-            isinstance(dates[0], (pd.Timestamp, datetime))
-            or (
-                hasattr(dates, "dtype")
-                and pd.api.types.is_datetime64_any_dtype(dates.dtype)
-            )
-        ):
-            time = np.arange(len(production))
-        else:
-            time = np.asarray(dates, dtype=float)
+        time = _months(dates)
 
         # Remove zeros and negative values
         mask = production > 0
@@ -61,23 +62,34 @@ class DeclineCurveAnalyzer:
             "initial_production": initial_production,
             "decline_rate": decline_rate,
             "r_squared": r_value**2,
+            "last_month": float(time.max()),
         }
 
     def fit_hyperbolic_decline(
         self, production: np.ndarray, dates: np.ndarray
     ) -> Dict[str, float]:
         """Fit hyperbolic decline curve to production data."""
-        # Simplified hyperbolic fitting
-        exp_params = self.fit_exponential_decline(production, dates)
+        time = _months(dates)
+        mask = production > 0
+        t, rates = time[mask], production[mask]
+        if len(np.unique(t)) < 3 or np.ptp(rates) == 0:
+            raise ValueError("Hyperbolic fit needs varying rates at three distinct times")
 
-        # Estimate b-factor (typically between 0 and 1)
-        b_factor = 0.5  # Default value
-
+        (qi, monthly_decline, b), _ = curve_fit(
+            hyperbolic_rate,
+            t,
+            rates,
+            p0=(rates.max(), 0.1, 0.5),
+            bounds=(0, np.inf),
+            x_scale="jac",
+        )
+        residuals = rates - hyperbolic_rate(t, qi, monthly_decline, b)
         return {
-            "initial_production": exp_params["initial_production"],
-            "decline_rate": exp_params["decline_rate"],
-            "b_factor": b_factor,
-            "r_squared": exp_params["r_squared"] * 0.95,  # Slightly lower R-squared
+            "initial_production": qi,
+            "decline_rate": monthly_decline * 12,
+            "b_factor": b,
+            "r_squared": 1 - np.sum(residuals**2) / np.sum((rates - rates.mean()) ** 2),
+            "last_month": float(time.max()),
         }
 
     def calculate_fitted_values(
@@ -102,16 +114,10 @@ class DeclineCurveAnalyzer:
         qi = params["initial_production"]
         D = params["decline_rate"] / 12  # Convert to monthly
 
+        future_time = params.get("last_month", 0) + np.arange(1, periods + 1)
         if decline_type == "exponential":
-            # Start from last known production
-            future_time = np.arange(1, periods + 1)
-            forecast = exponential_rate(future_time, qi, D)
-        else:  # hyperbolic
-            b = params.get("b_factor", 0.5)
-            future_time = np.arange(1, periods + 1)
-            forecast = hyperbolic_rate(future_time, qi, D, b)
-
-        return forecast
+            return exponential_rate(future_time, qi, D)
+        return hyperbolic_rate(future_time, qi, D, params.get("b_factor", 0.5))
 
     def calculate_eur(
         self,

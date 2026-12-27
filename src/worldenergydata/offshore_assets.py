@@ -89,9 +89,11 @@ def load_support_fleet(path: Path = FLEET) -> list[dict[str, str]]:
 def fleet_counts(path: Path = FLEET) -> dict[str, int]:
     """Count sampled hulls by role and company-wide aircraft by model."""
     counts = Counter()
+    models = {}
     for row in load_support_fleet(path):
         kind = row["TYPE"]
         if kind == "helicopter":
-            kind = f"{kind} {row['NAME_OR_CLASS']}"
+            model = row["NAME_OR_CLASS"].strip()
+            kind = f"{kind} {models.setdefault(model.casefold(), model)}"
         counts[kind] += int(row["FLEET_COUNT"])
     return dict(counts)

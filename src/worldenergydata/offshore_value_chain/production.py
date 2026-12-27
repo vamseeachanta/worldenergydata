@@ -14,6 +14,7 @@ import math
 from collections.abc import Iterable
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 CURATED = (
@@ -47,7 +48,9 @@ def add_volumes(volumes: Iterable[tuple[float, str]]) -> tuple[float, str]:
     pairs = list(volumes)
     for value, _ in pairs:
         # A missing or negative volume would lower the total unseen.
-        if not (math.isfinite(value) and value >= 0):
+        if isinstance(value, (bool, np.bool_)) or not (
+            math.isfinite(value) and value >= 0
+        ):
             raise ValueError(f"Volume must be finite and nonnegative, got {value}")
     units = {unit for _, unit in pairs}
     if len(units) != 1:
@@ -66,10 +69,13 @@ def total(rows: pd.DataFrame, column: str) -> tuple[float, str]:
     if rows.empty or rows[column].isna().any():
         raise ValueError("A total needs a value in every row")
     for label in ("YEAR", "BASIS"):
-        if rows[label].nunique() > 1:
-            raise ValueError(f"Cannot add rows with different {label}")
+        if rows[label].isna().any() or rows[label].nunique() > 1:
+            raise ValueError(f"Cannot add rows with missing or different {label}")
     if "ROW_TYPE" in rows and (rows["ROW_TYPE"] == "region_total").any():
         raise ValueError("Drop the region total rows before adding operators")
-    if "SCOPE" in rows and (rows["SCOPE"] != "total_company").any():
+    if "SCOPE" in rows and not rows["SCOPE"].isin(["total_company"]).all():
         raise ValueError("Company sub-totals overlap; add total_company rows only")
+    for key in (["REGION", "OPERATOR", "YEAR"], ["COMPANY", "YEAR", "SCOPE"]):
+        if set(key).issubset(rows.columns) and rows.duplicated(key).any():
+            raise ValueError(f"Duplicate production rows for {key}")
     return add_volumes((value, UNITS[column]) for value in rows[column])

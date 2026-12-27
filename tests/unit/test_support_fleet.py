@@ -77,3 +77,21 @@ def test_rejects_bad_row_or_duplicate(tmp_path, change):
         )
     with pytest.raises(ValueError, match="fleet.csv:3"):
         load_support_fleet(path)
+
+
+def test_aircraft_model_identity_across_operators(tmp_path):
+    sample = next(row for row in load_support_fleet() if row["TYPE"] == "helicopter")
+    path = tmp_path / "fleet.csv"
+    with path.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=COLUMNS)
+        writer.writeheader()
+        for owner, model, count in [("A", "S-92", 3), ("B", "s-92 ", 2)]:
+            writer.writerow(
+                dict(
+                    sample,
+                    OWNER_OR_OPERATOR=owner,
+                    NAME_OR_CLASS=model,
+                    FLEET_COUNT=count,
+                )
+            )
+    assert fleet_counts(path) == {"helicopter S-92": 5}

@@ -112,12 +112,14 @@ class EconomicMetricsCalculator:
         return oil_revenue + gas_revenue
 
     def calculate_npv(
-        self, cash_flows: np.ndarray, discount_rate: float = 0.1
+        self,
+        cash_flows: np.ndarray,
+        discount_rate: float = monthly_rate(DEFAULT_ANNUAL_DISCOUNT_RATE),
     ) -> float:
         """Calculate Net Present Value at ``discount_rate`` per row.
 
-        The rate must match the row period: for monthly rows pass
-        ``monthly_rate(annual_rate)`` (PRO-142).
+        The default assumes monthly rows at 10% annually. Explicit rates
+        must match the row period (PRO-142).
         """
         return net_present_value(cash_flows, discount_rate)
 

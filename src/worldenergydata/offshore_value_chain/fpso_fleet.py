@@ -48,7 +48,7 @@ def select_units(fleet: pd.DataFrame, count: Mapping[str, object]) -> pd.DataFra
     chosen = {
         column: str(count[selector]).split("|")
         for selector, column in SELECTORS.items()
-        if pd.notna(count[selector])
+        if pd.notna(count[selector]) and str(count[selector]).strip()
     }
     if not chosen:
         raise ValueError("This count does not apply to the units in the table")
