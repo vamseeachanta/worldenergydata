@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import date as date_type
+from datetime import datetime, time, timedelta, timezone
+from numbers import Real
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from dateutil.parser import parse as parse_date
 from openpyxl import load_workbook
 from openpyxl.utils.datetime import WINDOWS_EPOCH
 
@@ -104,15 +107,59 @@ def _measurements(values: pd.Series) -> pd.Series:
 
 
 def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series:
+    """Return naive test timestamps; a value outside the domain becomes NaT.
+
+    Accepted, element by element: a datetime, date, pandas or NumPy timestamp;
+    a finite real workbook serial day count from ``epoch`` (Python or NumPy
+    integer or float); and text stating a full calendar date, with or without
+    a time and offset. A stated offset is dropped and the reported wall-clock
+    date kept, so every value is compared on one naive scale.
+    Refused (NaT, so the row counts as missing its test date): None, NaN, NA,
+    NaT, masked entries, booleans (NumPy included), timedelta values
+    (``np.timedelta64`` included, although NumPy makes it an integer), time
+    values, complex numbers, infinite serials, time-only or partial-date text,
+    and malformed text.
+    """
     if pd.api.types.is_datetime64_any_dtype(values):
-        return values
-    numeric = values.map(pd.api.types.is_number) & ~values.map(pd.api.types.is_bool)
-    dates = pd.to_datetime(values.mask(numeric), format="mixed", errors="coerce")
-    if numeric.any():
-        dates.loc[numeric] = pd.to_datetime(
-            values[numeric].astype(float), unit="D", origin=epoch, errors="coerce"
-        )
-    return dates
+        return values.dt.tz_localize(None) if values.dt.tz is not None else values
+    parsed_text: dict[str, pd.Timestamp] = {}
+    dates = []
+    for value in values:
+        date = pd.NaT
+        if isinstance(value, (bool, np.bool_, np.timedelta64, timedelta, time)):
+            pass
+        elif isinstance(value, str):
+            text = value.strip()
+            if text not in parsed_text:
+                # A component missing from the text is filled from ``default``:
+                # two different defaults disagree unless a full date is stated.
+                try:
+                    first, second = (
+                        parse_date(text, default=default)
+                        for default in (datetime(2000, 1, 1), datetime(2001, 2, 2))
+                    )
+                    parsed_text[text] = (
+                        pd.Timestamp(first.replace(tzinfo=None))
+                        if first.date() == second.date()
+                        else pd.NaT
+                    )
+                except (ValueError, OverflowError):
+                    parsed_text[text] = pd.NaT
+            date = parsed_text[text]
+        elif isinstance(value, (datetime, date_type, np.datetime64)):
+            try:
+                date = pd.Timestamp(value)
+            except (ValueError, OverflowError):
+                date = pd.NaT
+            if not pd.isna(date) and date.tzinfo is not None:
+                date = date.tz_localize(None)
+        elif isinstance(value, Real) and np.isfinite(float(value)):
+            try:
+                date = pd.Timestamp(epoch) + pd.to_timedelta(float(value), unit="D")
+            except (ValueError, OverflowError):
+                date = pd.NaT
+        dates.append(date)
+    return pd.Series(pd.DatetimeIndex(dates), index=values.index, name=values.name)
 
 
 def read_completion_workbook(path: str | Path) -> pd.DataFrame:
