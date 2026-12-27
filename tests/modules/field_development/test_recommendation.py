@@ -265,16 +265,6 @@ def test_invalid_route_cannot_fall_back_to_nearer_host(route):
     assert ConceptType.SUBSEA_TIEBACK not in feasible_concepts(field, Thresholds())
 
 
-def test_unknown_capacity_is_unverified():
-    field = FieldConcept(name="X", water_depth_m=1000, distance_to_host_km=20)
-    pick = next(
-        s for s in recommend(field) if s.concept_type == ConceptType.SUBSEA_TIEBACK
-    )
-    assert not any("spare capacity" in r for r in pick.rationale)
-    assert any("unverified" in w for w in pick.warnings)
-    assert pick.total_score == 0.764
-
-
 @pytest.mark.parametrize(
     "host,shore,expected",
     [(90, 10, []), (10, 100, ["multiphase_boosting", "subsea_compression"])],

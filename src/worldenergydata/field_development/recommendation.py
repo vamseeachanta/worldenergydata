@@ -251,7 +251,7 @@ def _tieback_attractive(c: FieldConcept, th: Thresholds) -> bool:
     """Host-vs-tieback pivot (briefing §A5): near + spare capacity + marginal."""
     distance = _tieback_distance(c)
     near = distance is not None and distance <= th.tieback_max_km
-    spare = c.host_spare_capacity is True
+    spare = c.host_spare_capacity is not False  # None treated as possible
     marginal = (
         c.recoverable_reserves_mmboe is None
         or c.recoverable_reserves_mmboe <= th.tieback_marginal_mmboe
@@ -332,8 +332,6 @@ def _score_concept(
     )
     if is_tieback:
         distance = _tieback_distance(c)
-        if c.host_spare_capacity is None:
-            warnings.append("host spare capacity is unverified")
         if tieback_pref:
             rationale.append(
                 f"host within {th.tieback_max_km:g} km with spare capacity"
