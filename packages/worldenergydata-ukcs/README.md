@@ -31,7 +31,11 @@ Source definitions checked on 25 December 2026
   sheet name, one-based header row and exact field and date headings to
   `field_metadata.read_fdp_consents`. Check these against the edition in hand.
   Pass the result as `fdp_consents` to the fields reader. Without the workbook
-  consent stays unevaluated. No date establishes FID or first oil here.
+  consent stays unevaluated. Consent is reported as published only when a
+  matching row holds an Excel date cell or ISO `YYYY-MM-DD` or `YYYY-MM`
+  text. Other text such as `N/A`, `TBC` or `11:23` is kept in `raw_values`
+  and leaves consent unknown. Impossible ISO dates and numeric cells are
+  refused. No date establishes FID or first oil here.
 
 Use `field_metadata.read_fields_theme_metadata` and
 `field_metadata.read_wells_theme_water_depth` with complete ArcGIS JSON bytes,
