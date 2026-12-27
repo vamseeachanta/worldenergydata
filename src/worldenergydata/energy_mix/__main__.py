@@ -72,7 +72,7 @@ def main() -> None:
             with args.output.open("xb") as stream:
                 stream.write(result)
         else:
-            sys.stdout.write(result.decode("utf-8"))
+            sys.stdout.buffer.write(result)
         return
     records = load_export(raw)
     manifest = emit_manifest(

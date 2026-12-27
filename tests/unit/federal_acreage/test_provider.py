@@ -60,3 +60,26 @@ def test_fixture_uses_repository_licence():
         "Synthetic authored fixture distributed under the repository licence (MIT); "
         "no live MLRS records or title evidence."
     )
+
+
+@pytest.mark.parametrize("name", ["pilot_result.json", "pilot_report.html"])
+def test_router_protects_fixture_before_writing(tmp_path, name):
+    fixture = tmp_path / name
+    fixture.write_bytes(FIXTURE.read_bytes())
+    cfg = dict(
+        data=dict(source="fixture", file=name),
+        Analysis=dict(analysis_root_folder=tmp_path, result_folder=tmp_path),
+        meta=dict(label="pilot"),
+    )
+    with pytest.raises(ValueError, match="fixture"):
+        FederalAcreage().router(cfg)
+    assert fixture.read_bytes() == FIXTURE.read_bytes()
+    assert list(tmp_path.iterdir()) == [fixture]
+
+
+def test_mutated_tract_cannot_move_fixture_grid():
+    provider = FixtureRecordProvider(FIXTURE)
+    tract = provider.tract
+    tract.section = 13
+    with pytest.raises(ValueError, match="section grid"):
+        provider.records_for_tract(tract)

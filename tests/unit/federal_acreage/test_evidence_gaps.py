@@ -143,3 +143,54 @@ def test_report_label_cannot_escape_destination(tmp_path, label):
     with pytest.raises(ValueError, match="filename slug"):
         write_outputs(result, tmp_path, label)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_nonconcurrent_leases_at_common_data_date():
+    from datetime import datetime, timezone
+
+    tract, sources = inputs()
+    tract.aliquots = ["NE-NE", "NW-NE"]
+    tract.gross_area_acres = 80
+    january = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    sources[0].retrieved_at = january
+    sources.append(
+        sources[0].model_copy(
+            update={"source_id": "later", "retrieved_at": january.replace(month=7)}
+        )
+    )
+    records = [
+        lease("EARLY", ["NE-NE"], expiration_date="2026-03-01"),
+        lease("LATE", ["NW-NE"], source_id="later", effective_date="2026-06-01"),
+    ]
+    result = evaluate(tract, records, sources)
+    assert result.data_as_of == january
+    assert result.acreage.federal_record_coverage_acres.value == 80
+    assert result.acreage.leased_acres.status == "ambiguous"
+    assert result.acreage.expired_or_nonleased_acres.status == "ambiguous"
+    assert [(e.kind, e.record_serials) for e in result.exceptions] == [
+        ("stale_status", ["LATE"])
+    ]
+
+
+def test_expired_before_effective_date():
+    tract, sources = inputs()
+    record = lease(
+        "FUTURE", ["NE-NE"], record_status="expired", effective_date="2027-01-01"
+    )
+    result = evaluate(tract, [record], sources)
+    assert result.acreage.expired_or_nonleased_acres.status == "ambiguous"
+    assert result.acreage.leased_acres.status == "ambiguous"
+    assert result.exceptions[0].kind == "stale_status"
+
+
+def test_hectares_just_outside_pilot_tolerance():
+    # Sixteen cells total 640 acres. The lower allowed limit is
+    # 639.5 * 0.40468564224 = 258.79646821248 hectares.
+    tract, sources = inputs()
+    quarters = ("NE", "NW", "SE", "SW")
+    cells = [f"{a}-{b}" for a in quarters for b in quarters]
+    record = lease("METRIC", cells, area={"value": 258.79646821, "unit": "hectares"})
+    result = evaluate(tract, [record], sources)
+    assert result.records[0].area_acres.status == "ambiguous"
+    assert result.acreage.leased_acres.status == "ambiguous"
+    assert result.exceptions[0].kind == "unit_ambiguous"

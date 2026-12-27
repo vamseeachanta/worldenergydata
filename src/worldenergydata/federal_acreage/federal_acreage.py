@@ -32,7 +32,8 @@ class FederalAcreage:
         if cfg["data"]["source"] != "fixture":
             raise ValueError("Federal acreage pilot requires data.source=fixture")
         root = Path(cfg["Analysis"]["analysis_root_folder"])
-        provider = FixtureRecordProvider(root / cfg["data"]["file"])
+        fixture = root / cfg["data"]["file"]
+        provider = FixtureRecordProvider(fixture)
         tract = (
             TractOfInterest.model_validate(cfg["tract"])
             if "tract" in cfg
@@ -43,6 +44,7 @@ class FederalAcreage:
             result,
             cfg["Analysis"]["result_folder"],
             cfg.get("meta", {}).get("label", "federal_acreage_evidence"),
+            fixture=fixture,
         )
         cfg.setdefault("federal_acreage", {}).update(
             status="completed",

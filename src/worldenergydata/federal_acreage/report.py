@@ -156,7 +156,11 @@ Lots, irregular surveys and multi-section tracts are not evaluated.</p>
 
 
 def write_outputs(
-    result: AcreageEvidenceResult, result_folder: str | Path, label: str
+    result: AcreageEvidenceResult,
+    result_folder: str | Path,
+    label: str,
+    *,
+    fixture: Path | None = None,
 ) -> dict[str, Path]:
     if not re.fullmatch(r"[A-Za-z0-9_-]+", label):
         raise ValueError("Output label must be a simple filename slug")
@@ -166,6 +170,10 @@ def write_outputs(
         "result_json": folder / f"{label}_result.json",
         "report_html": folder / f"{label}_report.html",
     }
+    if fixture is not None:
+        for path in outputs.values():
+            if path.exists() and path.samefile(fixture):
+                raise ValueError("Output would overwrite the input fixture")
     outputs["result_json"].write_text(
         result.model_dump_json(indent=2) + "\n", encoding="utf-8"
     )

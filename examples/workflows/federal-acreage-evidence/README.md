@@ -27,8 +27,8 @@ The pilot fixes nominal cells at 40 acres; this does not establish surveyed area
 The hectare conversion uses the international acre, not the survey-foot acre:
 NIST *Handbook 44* (2026), Appendix C, **Units of Area**
 ([public source](https://www.nist.gov/document/2026-nist-handbook-44-appendix-c))
-gives 1 acre = 0.40468564224 hectares exactly. The implementation uses its
-rounded reciprocal. The existing fixture's 0.5-acre discrepancy tolerance is a
+provides the conversion basis. The implementation divides hectares by
+0.40468564224. The existing fixture's 0.5-acre discrepancy tolerance is a
 synthetic demonstration policy, not a statutory or survey acceptance limit.
 Live use requires validation of the acre definition, actual surveyed areas,
 record completeness and a justified tolerance; these are not established here.

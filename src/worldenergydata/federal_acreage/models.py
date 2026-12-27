@@ -31,10 +31,12 @@ class SourceRef(Contract):
     retrieved_at: datetime
     license_note: str = Field(min_length=1)
 
-    @field_validator("retrieved_at")
+    @field_validator("retrieved_at", mode="before")
     @classmethod
-    def require_timezone(cls, value: datetime) -> datetime:
-        if value.tzinfo is None:
+    def require_timezone(cls, value: object) -> datetime:
+        if isinstance(value, str):
+            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if not isinstance(value, datetime) or value.utcoffset() is None:
             raise ValueError("retrieved_at requires a timezone")
         return value
 
@@ -71,11 +73,11 @@ def valid_aliquots(values: list[str]) -> list[str]:
 class TractOfInterest(Contract):
     tract_id: str = Field(min_length=1)
     label: str
-    state: str
-    principal_meridian: str
-    township: str
-    range: str
-    section: int = Field(ge=1, le=36)
+    state: str = Field(pattern=r"\S")
+    principal_meridian: str = Field(pattern=r"\S")
+    township: str = Field(pattern=r"\S")
+    range: str = Field(pattern=r"\S")
+    section: int = Field(strict=True, ge=1, le=36)
     aliquots: list[str] = Field(min_length=1)
     gross_area_acres: float = Field(gt=0)
 
@@ -94,6 +96,13 @@ class TractOfInterest(Contract):
 class RecordArea(Contract):
     value: float = Field(ge=0)
     unit: Literal["acres", "hectares"]
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def reject_boolean(cls, value: object) -> object:
+        if isinstance(value, bool):
+            raise ValueError("Record area cannot be a boolean")
+        return value
 
 
 class FederalLandRecord(Contract):

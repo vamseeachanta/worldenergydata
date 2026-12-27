@@ -153,12 +153,15 @@ def status() -> None:
     status_table.add_column("Files", justify="right")
     status_table.add_column("Size", justify="right")
 
+    def _count(value: object) -> int | None:
+        return value if type(value) is int and value >= 0 else None
+
     def _human_size(n: int) -> str:
-        for unit in ("B", "KB", "MB", "GB"):
-            if abs(n) < 1024:
+        for unit in ("B", "KiB", "MiB", "GiB"):
+            if n < 1024:
                 return f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}"
             n /= 1024  # type: ignore[assignment]
-        return f"{n:.1f} TB"
+        return f"{n:.1f} TiB"
 
     module_dirs = sorted(p for p in modules_dir.iterdir() if p.is_dir())
 
@@ -179,7 +182,9 @@ def status() -> None:
 
         try:
             meta = json.loads(meta_path.read_text())
-        except (json.JSONDecodeError, OSError):
+            if not isinstance(meta, dict):
+                raise ValueError("Expected a metadata object")
+        except (ValueError, OSError):
             status_table.add_row(
                 module_name,
                 "[red]read error[/red]",
@@ -191,16 +196,14 @@ def status() -> None:
             continue
 
         last_refresh = meta.get("last_refresh")
-        if last_refresh:
+        age_days = None
+        if isinstance(last_refresh, str):
             try:
                 lr_dt = datetime.fromisoformat(last_refresh.replace("Z", "+00:00"))
-                age_days = (now - lr_dt).days
+                if lr_dt <= now:
+                    age_days = (now - lr_dt).days
             except (ValueError, TypeError):
-                lr_dt = None
-                age_days = None
-        else:
-            lr_dt = None
-            age_days = None
+                pass
 
         # Colour-code by freshness
         if age_days is not None:
@@ -212,21 +215,24 @@ def status() -> None:
                 age_style = "red"
             age_str = f"[{age_style}]{age_days}[/{age_style}]"
             lr_str = f"[{age_style}]{last_refresh[:10]}[/{age_style}]"
+        elif last_refresh is not None:
+            age_str = "-"
+            lr_str = "[red]invalid[/red]"
         else:
             age_str = "[red]never[/red]"
             lr_str = "[red]never[/red]"
 
-        record_count = meta.get("record_count")
-        file_count = meta.get("file_count", 0)
-        total_size = meta.get("total_size_bytes", 0)
+        record_count = _count(meta.get("record_count"))
+        file_count = _count(meta.get("file_count"))
+        total_size = _count(meta.get("total_size_bytes"))
 
         status_table.add_row(
             module_name,
             lr_str,
             age_str,
             f"{record_count:,}" if record_count is not None else "-",
-            str(file_count),
-            _human_size(total_size),
+            str(file_count) if file_count is not None else "-",
+            _human_size(total_size) if total_size is not None else "-",
         )
 
     console.print(status_table)

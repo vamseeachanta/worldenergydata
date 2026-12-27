@@ -83,3 +83,37 @@ def test_reversed_lease_dates_rejected():
             aliquots=["NE-NE"],
             source_id="fixture-mlrs-synthetic",
         )
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("section", True),
+        ("section", "1"),
+        ("township", ""),
+        ("state", "  "),
+        ("principal_meridian", " "),
+        ("range", ""),
+    ],
+)
+def test_invalid_grid(field, value):
+    tract = json.loads(FIXTURE.read_text())["tract"]
+    with pytest.raises(ValidationError, match=field):
+        TractOfInterest.model_validate(tract | {field: value})
+
+
+@pytest.mark.parametrize("stamp", ["20260101", 20260101, "2026-01-01T12:00:00"])
+def test_retrieval_requires_explicit_timezone(stamp):
+    from worldenergydata.federal_acreage.models import SourceRef
+
+    source = json.loads(FIXTURE.read_text())["sources"][0]
+    with pytest.raises(ValidationError, match="retrieved_at"):
+        SourceRef.model_validate(source | {"retrieved_at": stamp})
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_boolean_record_area(value):
+    from worldenergydata.federal_acreage.models import RecordArea
+
+    with pytest.raises(ValidationError, match="value"):
+        RecordArea(value=value, unit="hectares")
