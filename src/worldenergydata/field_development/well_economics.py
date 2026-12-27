@@ -26,6 +26,7 @@ from datetime import date
 from numbers import Real
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 from worldenergydata.bsee.analysis.cost.models import (
@@ -157,15 +158,32 @@ def _year_of(datestr) -> int | None:
 
 
 def _finite_number(value) -> bool:
+    """True for a finite real number.
+
+    Accepted: Python ``int`` and ``float``, NumPy integer and floating scalars
+    (``np.int32`` included) and other ``numbers.Real`` values. Refused:
+    booleans (NumPy included), ``np.timedelta64`` (NumPy registers it as an
+    integer), NaN, infinity, None, masked entries, ``Decimal``, complex,
+    date, time, timedelta and text values.
+    """
     return (
-        isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
+        isinstance(value, Real)
+        and not isinstance(value, (bool, np.bool_, np.timedelta64))
+        and math.isfinite(value)
     )
 
 
-def _rig_days(well: dict, key: str) -> float:
+def _rig_days(well: dict, key: str) -> float | None:
+    """Rig-day count for one activity, or None when the count is unknown.
+
+    A missing key or None (``build_wells_facts.py`` writes None for blank,
+    NaN and infinite source cells) is unknown, not zero. An explicit 0 means
+    the activity did not happen. Any other value must pass
+    :func:`_finite_number` and be nonnegative, or ValueError is raised.
+    """
     value = well.get(key)
     if value is None:
-        return 0
+        return None
     if not _finite_number(value) or value < 0:
         raise ValueError(f"{key} must be a finite nonnegative number")
     return value
@@ -215,11 +233,27 @@ def load_revenue_map(csv_path: str | Path) -> dict[str, tuple[float, str]]:
     return out
 
 
+NORM_DURATION_SOURCE = "td_minus_spud"
+NORM_SUPPRESSED_REASON = (
+    "norm medians are not on a TD-minus-spud calendar basis: the V30 "
+    "DRILLING_DAYS column switches to WAR-union rig-days above 250 days (#1062)"
+)
+
+
 def norms_comparison(well: dict, field_id: str, norms_path: str | Path) -> dict:
-    """Compare spud-to-TD calendar days with #848 field and play medians.
+    """Show #848 field and play drill-day medians; compare only like with like.
+
+    The medians are always reported (``state`` ``ok``). A ``well_vs_*_pct``
+    is added only when that median declares ``duration_source`` equal to
+    :data:`NORM_DURATION_SOURCE`, the well's spud and TD dates are text that
+    ``date.fromisoformat`` reads as a calendar date, and TD is after spud. A median without that
+    declaration (every median the current V30 build writes, see #1062) gets
+    ``comparison_state`` ``suppressed`` and a reason instead of a percentage.
 
     Degrades to ``{"state": "pending"}`` on absent, malformed, or partial
-    contract — never crashes, never fabricates.
+    contract — never crashes, never fabricates. A median must pass
+    :func:`_finite_number` and be positive; ``n`` must be a built-in
+    positive ``int``.
     """
     p = Path(norms_path)
     if not p.exists():
@@ -246,6 +280,7 @@ def norms_comparison(well: dict, field_id: str, norms_path: str | Path) -> dict:
         days = None
 
     out = {"state": "ok"}
+    suppressed = False
     for side, metric in metrics.items():
         if not isinstance(metric, dict) or metric.get("basis") != BASIS_DAYS:
             return {"state": "pending"}
@@ -254,8 +289,13 @@ def norms_comparison(well: dict, field_id: str, norms_path: str | Path) -> dict:
             return {"state": "pending"}
         out[f"{side}_median"] = median
         out[f"{side}_n"] = n
-        if days is not None and days > 0:
+        if metric.get("duration_source") != NORM_DURATION_SOURCE:
+            suppressed = True
+        elif days is not None and days > 0:
             out[f"well_vs_{side}_pct"] = round((days - median) / median * 100, 1)
+    if suppressed:
+        out["comparison_state"] = "suppressed"
+        out["comparison_reason"] = NORM_SUPPRESSED_REASON
     return out
 
 
@@ -319,10 +359,11 @@ def compute_well_economics(
     drill_days = _rig_days(well, "drilling_rig_days")
     compl_days = _rig_days(well, "completion_rig_days")
 
+    known = [d for d in (drill_days, compl_days) if d is not None]
     drill_cost = compl_cost = total_cost = None
-    if drill_days > 0 or compl_days > 0:
+    if any(d > 0 for d in known):
         spud_year = _year_of(well.get("spud_date"))
-        if drill_days > 0 and spud_year:
+        if drill_days and spud_year:
             cell = _rate_cell(
                 loader,
                 year_range,
@@ -335,7 +376,7 @@ def compute_well_economics(
             )
             rate_cells.append(cell)
             drill_cost = drill_days * cell.usd_per_day
-        if compl_days > 0:
+        if compl_days:
             fo_year = _year_of(well.get("first_oil"))
             td_year = _year_of(well.get("td_date"))
             if fo_year:
@@ -357,8 +398,11 @@ def compute_well_economics(
                 )
                 rate_cells.append(cell)
                 compl_cost = compl_days * cell.usd_per_day
-        if (not drill_days or drill_cost is not None) and (
-            not compl_days or compl_cost is not None
+        # A total needs every activity known and, if it happened, priced.
+        if (
+            len(known) == 2
+            and (not drill_days or drill_cost is not None)
+            and (not compl_days or compl_cost is not None)
         ):
             total_cost = (drill_cost or 0) + (compl_cost or 0)
 
@@ -375,11 +419,12 @@ def compute_well_economics(
     ratio = reason = None
     if total_cost is None:
         coverage = "suppressed"
-        reason = (
-            "missing activity vintage — incomplete proxy cost"
-            if drill_days or compl_days
-            else "insufficient day data — no proxy cost"
-        )
+        if not any(known):
+            reason = "insufficient day data — no proxy cost"
+        elif len(known) < 2:
+            reason = "unknown rig-day count — incomplete proxy cost"
+        else:
+            reason = "missing activity vintage — incomplete proxy cost"
     elif rev_mm is None:
         coverage = "suppressed"
         reason = "no benchmark revenue row"

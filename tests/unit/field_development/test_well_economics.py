@@ -4,6 +4,7 @@
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from worldenergydata.bsee.analysis.cost.models import WaterDepthBand
@@ -103,7 +104,61 @@ def test_unpriced_activity_suppresses_total(loader, rates_dir, missing):
 
 
 @pytest.mark.parametrize("key", ["drilling_rig_days", "completion_rig_days"])
-@pytest.mark.parametrize("days", [float("nan"), float("inf"), -1, True, False])
+@pytest.mark.parametrize("unknown", [None, "absent"])
+def test_unknown_rig_days_suppress_total(loader, rates_dir, key, unknown):
+    # build_wells_facts.py writes None for blank, NaN and infinite cells.
+    well = dict(BASELINE)
+    if unknown == "absent":
+        del well[key]
+    else:
+        well[key] = None
+    result = we.compute_well_economics(
+        well, FIELD_CTX, (18, ""), loader, rates_dir, CFG
+    )
+    assert result.construction_cost_usd is None
+    assert result.coverage_ratio is None
+    assert result.coverage_status == "suppressed"
+    assert result.coverage_reason.startswith("unknown rig-day count")
+
+
+@pytest.mark.parametrize("key", ["drilling_rig_days", "completion_rig_days"])
+def test_explicit_zero_rig_days_is_no_activity(loader, rates_dir, key):
+    # 10 days at $100,000 (drilling) or $80,000 (completion) per day.
+    expected = {"drilling_rig_days": 800_000, "completion_rig_days": 1_000_000}
+    result = we.compute_well_economics(
+        {**BASELINE, key: 0}, FIELD_CTX, (18, ""), loader, rates_dir, CFG
+    )
+    assert result.construction_cost_usd == expected[key]
+    assert result.coverage_ratio == 18_000_000 / expected[key]
+    assert result.coverage_status == "indicative"
+
+
+@pytest.mark.parametrize("days", [np.int32(10), np.float64(10.0)])
+def test_numpy_rig_days(loader, rates_dir, days):
+    well = {**BASELINE, "drilling_rig_days": days, "completion_rig_days": days}
+    result = we.compute_well_economics(
+        well, FIELD_CTX, (18, ""), loader, rates_dir, CFG
+    )
+    assert result.construction_cost_usd == 1_800_000
+
+
+@pytest.mark.parametrize("key", ["drilling_rig_days", "completion_rig_days"])
+@pytest.mark.parametrize(
+    "days",
+    [
+        float("nan"),
+        float("inf"),
+        -1,
+        True,
+        False,
+        np.bool_(True),
+        np.timedelta64(10, "D"),
+        np.ma.masked,
+        10 + 0j,
+        "10",
+        "ten",
+    ],
+)
 def test_invalid_rig_days(loader, rates_dir, key, days):
     with pytest.raises(ValueError, match=key):
         we.compute_well_economics(
@@ -140,11 +195,39 @@ def norms(tmp_path):
 
 
 def test_norms_use_elapsed_calendar_days(norms):
+    doc = json.loads(norms.read_text())
+    entry = doc["entries"][0]
+    for metric in (entry["field"], entry["play"]["metric"]):
+        metric["duration_source"] = "td_minus_spud"
+    norms.write_text(json.dumps(doc))
     result = we.norms_comparison(BASELINE, "big_foot", norms)
+    assert "comparison_state" not in result
     assert result["well_vs_field_pct"] == 64.4
     assert result["well_vs_play_pct"] == 50
     undated = dict(BASELINE, td_date=None)
     assert "well_vs_field_pct" not in we.norms_comparison(undated, "big_foot", norms)
+
+
+def test_mixed_basis_norms_suppress_percentages(norms):
+    # The V30 build writes medians without a duration source (#1062).
+    result = we.norms_comparison(BASELINE, "big_foot", norms)
+    assert result["field_median"] == 36.5
+    assert result["play_median"] == 40
+    assert not any(key.startswith("well_vs_") for key in result)
+    assert result["comparison_state"] == "suppressed"
+    assert "#1062" in result["comparison_reason"]
+
+
+@pytest.mark.parametrize("dates", [("2020-01-01", "2020-01-01"), ("x", "y")])
+def test_nonpositive_or_malformed_span_omits_percentage(norms, dates):
+    doc = json.loads(norms.read_text())
+    doc["entries"][0]["field"]["duration_source"] = "td_minus_spud"
+    del doc["entries"][0]["play"]
+    norms.write_text(json.dumps(doc))
+    well = dict(BASELINE, spud_date=dates[0], td_date=dates[1])
+    result = we.norms_comparison(well, "big_foot", norms)
+    assert result["field_median"] == 36.5
+    assert "well_vs_field_pct" not in result
 
 
 @pytest.mark.parametrize("side", ["field", "play"])
@@ -397,7 +480,8 @@ def test_norms_degradation_variants(tmp_path):
     assert cmp_["state"] == "ok"
     assert cmp_["field_median"] == 36.5
     assert cmp_["play_median"] == 47.0
-    assert cmp_["well_vs_field_pct"] == pytest.approx((15 - 36.5) / 36.5 * 100, abs=0.1)
+    assert "well_vs_field_pct" not in cmp_
+    assert cmp_["comparison_state"] == "suppressed"
 
 
 # 10 — no hardcoded monetary literals in the module
