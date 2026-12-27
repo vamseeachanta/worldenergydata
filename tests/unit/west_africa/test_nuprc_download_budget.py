@@ -175,3 +175,161 @@ def test_download_refuses_malformed_url(mock_requests, url):
     with pytest.raises((TypeError, ValueError)):
         client.download_pdf(url)
     mock_requests.get.assert_not_called()
+
+
+# --- #2752 follow-up: a reply that breaks off partway is still charged ---
+#
+# Arithmetic, worked by hand: budget B, a broken reply that took k bytes off
+# the wire before raising, then retries.  Each retry may read only B - k bytes
+# (plus one probe byte to detect overflow).  B = 1000, k = 900: the retry gets
+# 100 left, reads 101 and is refused, bytes_read = 900 + 101 = 1001.
+# B = 1399, k = 400, then a full 1000-byte reply: 999 left, 1000 > 999, so it
+# is refused with bytes_read = 400 + 1000 = 1400.
+
+
+class FakeRaw:
+    def __init__(self, told):
+        self.told = told
+
+    def tell(self):
+        return self.told
+
+
+class BrokenResponse(FakeResponse):
+    """Reply whose connection drops after ``received`` wire bytes.
+
+    Like urllib3, the bytes of the unfinished chunk are lost: the error is
+    raised before they are yielded.  ``raw.tell()`` reports ``told``.
+    """
+
+    def __init__(self, received, told="received", yielded=0):
+        super().__init__(body=b"x" * yielded)
+        self.received = received
+        self.raw = FakeRaw(received if told == "received" else told)
+
+    def iter_content(self, chunk_size=1):
+        from requests.exceptions import ChunkedEncodingError
+
+        yield from super().iter_content(chunk_size)
+        self.pulled = self.received
+        raise ChunkedEncodingError("Connection broken: IncompleteRead")
+
+
+@patch(REQUESTS)
+def test_broken_reply_bytes_are_charged_before_the_retry(mock_requests):
+    first = BrokenResponse(900)
+    second = FakeResponse(body=b"x" * 1000)
+    mock_requests.get.side_effect = [first, second]
+    client = NuprcClient(max_total_bytes=1000, max_retries=2, cache_enabled=False)
+    with pytest.raises(NuprcDownloadBudgetExceeded):
+        client.download_pdf("https://example.com/a.pdf")
+    assert first.closed and second.closed
+    assert second.pulled == 101
+    assert client.bytes_read == 1001
+    assert mock_requests.get.call_count == 2
+
+
+@patch(REQUESTS)
+def test_broken_then_complete_reply_cannot_exceed_budget(mock_requests):
+    mock_requests.get.side_effect = [
+        BrokenResponse(400),
+        FakeResponse(body=b"x" * 1000),
+    ]
+    client = NuprcClient(max_total_bytes=1399, max_retries=1, cache_enabled=False)
+    with pytest.raises(NuprcDownloadBudgetExceeded):
+        client.download_pdf("https://example.com/a.pdf")
+    assert client.bytes_read == 1400
+
+
+@patch(REQUESTS)
+def test_broken_reply_counts_only_unyielded_bytes(mock_requests):
+    # 300 bytes yielded, 700 more received and lost: 1000 in all.
+    mock_requests.get.side_effect = [BrokenResponse(1000, yielded=300)]
+    client = NuprcClient(max_total_bytes=5000, max_retries=0, cache_enabled=False)
+    with pytest.raises(NuprcAPIError):
+        client.download_pdf("https://example.com/a.pdf")
+    assert client.bytes_read == 1000
+
+
+@patch(REQUESTS)
+def test_broken_reply_with_numpy_tell_is_charged(mock_requests):
+    mock_requests.get.side_effect = [BrokenResponse(0, told=np.int64(900))]
+    client = NuprcClient(max_total_bytes=1000, max_retries=0, cache_enabled=False)
+    with pytest.raises(NuprcAPIError):
+        client.download_pdf("https://example.com/a.pdf")
+    assert client.bytes_read == 900
+
+
+@pytest.mark.parametrize(
+    "told",
+    [
+        None,
+        math.nan,
+        900.0,
+        True,
+        np.bool_(True),
+        np.timedelta64(900),
+        np.datetime64("2026-01-01"),
+        np.ma.masked,
+        900j,
+        "900",
+        -1,
+    ],
+)
+@patch(REQUESTS)
+def test_broken_reply_without_usable_tell_spends_the_budget(mock_requests, told):
+    # No trustworthy count: charge the rest of the budget plus the probe byte,
+    # 0 + 1000 + 1 = 1001, so no retry may start.
+    mock_requests.get.side_effect = [BrokenResponse(900, told=told)]
+    client = NuprcClient(max_total_bytes=1000, max_retries=2, cache_enabled=False)
+    with pytest.raises(NuprcDownloadBudgetExceeded):
+        client.download_pdf("https://example.com/a.pdf")
+    assert client.bytes_read == 1001
+    assert mock_requests.get.call_count == 1
+
+
+@patch(REQUESTS)
+def test_broken_reply_without_raw_spends_the_budget(mock_requests):
+    broken = BrokenResponse(900)
+    del broken.raw
+    mock_requests.get.side_effect = [broken]
+    client = NuprcClient(max_total_bytes=1000, max_retries=2, cache_enabled=False)
+    with pytest.raises(NuprcDownloadBudgetExceeded):
+        client.download_pdf("https://example.com/a.pdf")
+    assert client.bytes_read == 1001
+
+
+def test_real_socket_reply_that_breaks_off_is_charged():
+    """A local server announces 5000 bytes, sends 900, then shuts the socket."""
+    import socket
+    import threading
+
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(4)
+    srv.settimeout(5)
+
+    def serve():
+        for _ in range(3):
+            try:
+                conn, _ = srv.accept()
+            except OSError:
+                return
+            conn.recv(65536)
+            conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 5000\r\n\r\n" + b"x" * 900)
+            conn.shutdown(socket.SHUT_RDWR)
+            conn.close()
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    url = "http://127.0.0.1:%d/a.pdf" % srv.getsockname()[1]
+    client = NuprcClient(
+        max_total_bytes=1000, max_retries=2, cache_enabled=False, timeout=5
+    )
+    try:
+        with pytest.raises(NuprcDownloadBudgetExceeded):
+            client.download_pdf(url)
+    finally:
+        srv.close()
+    # 900 lost on the first attempt, then 100 left: 101 read and refused.
+    assert client.bytes_read == 1001
