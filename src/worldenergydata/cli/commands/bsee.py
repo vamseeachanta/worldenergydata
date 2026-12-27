@@ -19,6 +19,7 @@ import sys
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Optional
 
 import typer
@@ -27,7 +28,7 @@ from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
-from worldenergydata.common.data_resolver import get_data_root
+from worldenergydata.common.data_resolver import get_data_root, get_module_data_safe
 
 # Initialize console
 console = Console()
@@ -71,6 +72,87 @@ class DataType(str, Enum):
     pipeline_location = "pipeline_location"
     infrastructure = "infrastructure"  # All 4 infrastructure types combined
     all = "all"
+
+
+def _legacy_config() -> dict:
+    """Resolve the packaged BSEE defaults against the selected data root."""
+    import yaml
+
+    path = Path(__file__).resolve().parents[2] / "base_configs/modules/bsee/bsee.yml"
+    cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+    root = get_data_root().resolve()
+
+    def resolve(value):
+        if isinstance(value, dict):
+            return {key: resolve(item) for key, item in value.items()}
+        if isinstance(value, str):
+            return str(root / Path(value.replace("\\", "/")).relative_to("data"))
+        return value
+
+    cfg["parameters"]["filepath"] = resolve(cfg["parameters"]["filepath"])
+    cfg["meta"] = {"mode": "legacy"}
+    return cfg
+
+
+def _query_config(output: Path, *, api, block, lease, field=None) -> dict:
+    """The legacy routers consume API groups and write intermediate CSVs."""
+    cfg = _legacy_config()
+    if api and len(api) == 12 and api.isdecimal() and not (block or lease or field):
+        numbers = [int(api)]
+    else:
+        import pandas as pd
+
+        from worldenergydata.bsee.data.field_names import FieldNameResolver
+        from worldenergydata.bsee.data.utils.api_well_normalizer import (
+            normalize_api_well_number,
+        )
+
+        binary = Path(cfg["parameters"]["filepath"]["bin_dir"])
+        wells = pd.read_pickle(binary / "borehole/mv_boreholes_all.bin")
+        if block:
+            wells = wells[wells["BOTM_BLOCK_NUMBER"].astype(str).str.strip() == block]
+        if lease:
+            wells = wells[
+                wells["BOTM_LEASE_NUMBER"].str.strip() == lease.replace("OCS-G-", "G")
+            ]
+        ids = normalize_api_well_number(wells["API_WELL_NUMBER"]).dropna()
+        if field:
+            names = FieldNameResolver(binary).get_all_field_names()
+            codes = [
+                code
+                for code, name in names.items()
+                if name.casefold() == field.casefold()
+            ]
+            fields = pd.read_pickle(binary / "apiraw/mv_api_list_all.bin")
+            matches = fields["BOTM_FLD_NAME_CD"].str.strip().isin([field, *codes])
+            ids = ids[
+                ids.isin(
+                    normalize_api_well_number(fields.loc[matches, "API_WELL_NUMBER"])
+                )
+            ]
+        if api:
+            ids = ids[ids.str.startswith(api) if len(api) == 10 else ids == api]
+        numbers = [int(number) for number in ids.unique()]
+        if not numbers:
+            raise ValueError("No matching BSEE wells")
+
+    output = output.resolve()
+    (output / "Data").mkdir(parents=True, exist_ok=True)
+    cfg["Analysis"] = {
+        "result_folder": str(output),
+        "analysis_root_folder": str(output),
+        "file_name_for_overwrite": "bsee",
+    }
+    cfg["data"] = {
+        "api": api,
+        "field": field,
+        "block": block,
+        "lease": lease,
+        "refresh": False,
+        "groups": [{"api12": numbers, "bottom_block": None, "bottom_lease": None}],
+    }
+    cfg["bsee"] = {"data": cfg["data"].copy()}
+    return cfg
 
 
 def _record_count(data: object) -> int | None:
@@ -186,24 +268,11 @@ def analyze(
                     task, advance=20, description="[cyan]Loading BSEE module..."
                 )
 
-                # Build configuration
-                cfg = {
-                    "basename": "bsee",
-                    "data": {
-                        "block": block,
-                        "field": field,
-                        "lease": lease,
-                        "api": api,
-                        "refresh": False,
-                    },
-                    "analysis": {
-                        "flag": True,
-                    },
-                    "output": str(output),
-                    "meta": {
-                        "mode": "legacy",
-                    },
-                }
+                cfg = _query_config(
+                    output, api=api, block=block, field=field, lease=lease
+                )
+                cfg["analysis"] = {"flag": True}
+                cfg["output"] = str(output)
 
                 progress.update(
                     task, advance=30, description="[cyan]Running analysis..."
@@ -391,6 +460,8 @@ def report(
                     if result.get("error"):
                         console.print(f"[dim]Error: {result.get('error')}[/dim]")
 
+                    raise typer.Exit(1)
+
                 if verbose:
                     console.print(f"\n[dim]Report result: {result}[/dim]")
 
@@ -400,9 +471,12 @@ def report(
                     f"[yellow]Warning:[/yellow] Could not import report module: {e}"
                 )
                 console.print("[dim]Ensure all dependencies are installed.[/dim]")
+                raise typer.Exit(1) from e
 
         console.print(f"[dim]Output directory: {output}[/dim]")
 
+    except typer.Exit:
+        raise
     except Exception as e:
         console.print(f"[red]Error:[/red] {str(e)}")
         if verbose:
@@ -484,24 +558,13 @@ def data(
 
                 bsee_data_module = BSEEData()
 
-                # Build configuration
-                cfg = {
-                    "basename": "bsee",
-                    "data": {
-                        "block": block,
-                        "lease": lease,
-                        "api": api,
-                        "refresh": False,
-                    },
-                    "meta": {
-                        "mode": "legacy",
-                    },
-                }
-
                 progress.update(task, advance=40, description="[cyan]Fetching data...")
 
-                # Route through BSEE data
-                cfg, data_result = bsee_data_module.router(cfg)
+                with TemporaryDirectory() as working_dir:
+                    cfg = _query_config(
+                        Path(working_dir), api=api, block=block, lease=lease
+                    )
+                    cfg, data_result = bsee_data_module.router(cfg)
 
                 progress.update(
                     task, advance=30, description="[cyan]Processing results..."
@@ -509,6 +572,13 @@ def data(
 
                 # Display results
                 well_data = data_result.get("well_data")
+                # Each CLI query builds one group. Count the wells inside it.
+                if (
+                    isinstance(well_data, list)
+                    and well_data
+                    and isinstance(well_data[0], list)
+                ):
+                    well_data = well_data[0]
                 production_data = data_result.get("production_data")
 
                 results_table = Table(
@@ -552,6 +622,7 @@ def data(
                 console.print(
                     f"[yellow]Warning:[/yellow] Could not import BSEE data module: {e}"
                 )
+                raise typer.Exit(1) from e
 
         console.print(retrieval_closing_line(retrieval_rows))
 
@@ -1085,6 +1156,9 @@ def refresh(
             f"{registry_args[0]} is only supported with --type all"
         )
 
+    if data_type in (DataType.block, DataType.lease):
+        raise typer.BadParameter(f"Refresh does not support --type {data_type.value}")
+
     if data_type == DataType.all:
         script = Path(__file__).resolve().parents[4] / "scripts" / "refresh_bsee_all.py"
         if not script.is_file():
@@ -1179,6 +1253,12 @@ def refresh(
                     description=f"[cyan]Refreshing {data_type.value} data...",
                 )
 
+                if not use_enhanced:
+                    cfg["parameters"] = _legacy_config()["parameters"]
+                    apm = cfg["parameters"]["filepath"]["apm"]
+                    if data_type == DataType.well and Path(apm["zip"]).is_dir():
+                        Path(apm["bin"]).mkdir(parents=True, exist_ok=True)
+
                 # Run refresh
                 result_cfg, _ = refresh_module.router(cfg)
 
@@ -1246,21 +1326,15 @@ def stats(
                 )
 
                 # Check for data directories and count files
-                data_root = get_data_root()
-                data_dirs = [
-                    data_root / "bsee",
-                    data_root / "raw",
-                    data_root / "processed",
-                ]
-
+                data_dir = get_module_data_safe("bsee")
                 total_files = 0
                 total_size = 0
-                for data_dir in data_dirs:
-                    if data_dir.exists():
-                        for f in data_dir.rglob("*"):
-                            if f.is_file():
-                                total_files += 1
-                                total_size += f.stat().st_size
+                for f in data_dir.rglob("*"):
+                    if f.is_file():
+                        total_files += 1
+                        total_size += f.stat().st_size
+                stats_data["data_files"] = total_files
+                stats_data["data_size_mb"] = total_size / 1_000_000
 
                 progress.update(
                     task, advance=40, description="[cyan]Gathering statistics..."
@@ -1272,10 +1346,6 @@ def stats(
 
                     _bsee_data = BSEEData()  # noqa: F841
                     stats_data["module_loaded"] = True
-                    # Note: Would need to actually query data to get real counts
-                    stats_data["data_files"] = total_files
-                    stats_data["data_size_mb"] = total_size / (1024 * 1024)
-
                 except ImportError:
                     pass
 
@@ -1316,13 +1386,12 @@ def stats(
         if verbose:
             table.add_row("", "")
             table.add_row("[dim]Data Directories[/dim]", "")
-            for data_dir in data_dirs:
-                status = (
-                    "[green]Exists[/green]"
-                    if data_dir.exists()
-                    else "[yellow]Not found[/yellow]"
-                )
-                table.add_row(f"  {data_dir}", status)
+            status = (
+                "[green]Exists[/green]"
+                if data_dir.exists()
+                else "[yellow]Not found[/yellow]"
+            )
+            table.add_row(f"  {data_dir}", status)
 
         console.print(table)
 

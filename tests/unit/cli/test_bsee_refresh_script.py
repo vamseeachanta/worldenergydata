@@ -114,8 +114,6 @@ def test_missing_script_reports_checkout_requirement(dispatch, tmp_path, monkeyp
     [
         ("well", {"apm"}),
         ("production", {"production"}),
-        ("block", set()),
-        ("lease", set()),
         ("platform", {"platform"}),
         ("pipeline_permit", {"pipeline_permit"}),
         ("deepwater_structure", {"deepwater_structure"}),
@@ -139,10 +137,18 @@ def test_typed_refresh_retains_existing_router(dispatch, data_type, enabled):
         name for name, value in config["data"].items() if value and name != "refresh"
     } == enabled
     assert config["meta"]["mode"] == (
-        "legacy"
-        if data_type in ("well", "production", "block", "lease")
-        else "enhanced"
+        "legacy" if data_type in ("well", "production") else "enhanced"
     )
+
+
+@pytest.mark.parametrize("kind", ["block", "lease"])
+def test_unsupported_refresh_never_dispatches(dispatch, kind):
+    child, legacy = dispatch
+    result = runner.invoke(bsee.app, ["refresh", "--type", kind])
+    assert result.exit_code == 2
+    assert kind in result.output
+    legacy.assert_not_called()
+    child.assert_not_called()
 
 
 @pytest.mark.parametrize(

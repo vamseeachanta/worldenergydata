@@ -211,7 +211,10 @@ class WellAPI12:
         """
 
         API12_num = cfg["data"]["groups"][0]["api12"][0]
-        survey_data_path = r"data\modules\bsee\bin\dsptsdelimit"
+        bin_dir = cfg.get("parameters", {}).get("filepath", {}).get(
+            "bin_dir", "data/modules/bsee/bin"
+        )
+        survey_data_path = os.path.join(bin_dir, "dsptsdelimit")
         library_name = "worldenergydata"
         library_file_cfg = {"filepath": survey_data_path, "library_name": library_name}
         library_path = wwy.get_library_filepath(
