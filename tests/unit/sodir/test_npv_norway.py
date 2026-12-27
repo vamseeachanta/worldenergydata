@@ -117,6 +117,25 @@ class TestNorwayNPVCalculator:
         assert revenue["gas_revenue"].iloc[0] > 0
         assert revenue["oil_revenue"].iloc[0] == 0
 
+    def test_calculate_revenue_gas_only_profile(self):
+        # No oil column at all (#2859): oil revenue is 0, total equals gas.
+        # 50 bcf * 0.0283 = 1.415e9 Sm3 * 2.5 NOK / 10 NOK/USD = 3.5375e8 USD
+        profile = pd.DataFrame(
+            {"gas_production_bcf": np.array([50, 40], dtype=np.int32)},
+            index=[5, 9],
+        )
+        revenue = self.calculator.calculate_revenue(profile)
+        assert list(revenue.index) == [5, 9]
+        assert list(revenue["oil_revenue"]) == [0, 0]
+        assert revenue["gas_revenue"].tolist() == pytest.approx([3.5375e8, 2.83e8])
+        assert revenue["total_revenue"].tolist() == pytest.approx([3.5375e8, 2.83e8])
+
+    def test_calculate_npv_gas_only_profile_is_finite(self):
+        profile = pd.DataFrame({"gas_production_bcf": [0, 0, 50, 80, 60]})
+        result = self.calculator.calculate_npv(profile)
+        assert np.isfinite(result.npv)
+        assert result.cash_flows["revenue"].notna().all()
+
     def test_calculate_revenue_both(self):
         profile = pd.DataFrame(
             {
