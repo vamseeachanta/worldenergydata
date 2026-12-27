@@ -467,6 +467,27 @@ class WellDashboardExportManager:
             return ExportResult(success=False, format="json", error_message=str(e))
 
     @staticmethod
+    def _usable_id(value) -> bool:
+        """An identifier is a non-blank string or an integer (not bool/timedelta)."""
+        if isinstance(value, str):
+            return bool(value.strip())
+        return isinstance(value, (int, np.integer)) and not isinstance(
+            value, (bool, np.bool_, np.timedelta64)
+        )
+
+    @classmethod
+    def _well_key(cls, frame) -> Optional[str]:
+        """The one identifier column used to both select and count wells.
+
+        ``well_id`` when every row has a usable ID, else ``well_name`` when
+        every row has a usable name, else None (wells cannot be attributed).
+        """
+        for key in ("well_id", "well_name"):
+            if key in frame and all(cls._usable_id(v) for v in frame[key]):
+                return key
+        return None
+
+    @staticmethod
     def _select_observations(dashboard_data, config):
         """Select once before building any section, including direct JSON exports."""
         if not config.has_filters:
@@ -479,22 +500,37 @@ class WellDashboardExportManager:
         frame = dashboard_data["well_data"]
         selected = frame
         if config.wells_filter is not None:
-            key = "well_id" if "well_id" in frame else "well_name"
-            selected = selected[selected[key].isin(config.wells_filter)]
+            wells = config.wells_filter
+            if isinstance(wells, str) or not all(
+                WellDashboardExportManager._usable_id(well) for well in wells
+            ):
+                raise ValueError("Wells filter must list non-blank identifiers")
+            key = WellDashboardExportManager._well_key(selected)
+            if key is None and len(selected):
+                raise ValueError(
+                    "A wells filter needs a well_id or well_name in every row"
+                )
+            if key is not None:
+                selected = selected[selected[key].isin(wells)]
         if config.date_range is not None:
+            if isinstance(config.date_range, str) or len(config.date_range) != 2:
+                raise ValueError("date_range must be a (start, end) pair")
             selected = DateRangeSelector().filter_by_date_range(
                 selected, *config.date_range
             )
         if config.quality_threshold is not None:
             if not valid_score(config.quality_threshold):
                 raise ValueError("Quality threshold must be a fraction in [0, 1]")
-            scores = selected["quality_score"]
-            selected = selected.loc[
-                scores.map(
-                    lambda score: valid_score(score)
-                    and score >= config.quality_threshold
-                )
-            ]
+            if "quality_score" not in selected:
+                # No quality evidence, as with an all-null column: none clear it.
+                selected = selected.iloc[:0]
+            else:
+                selected = selected.loc[
+                    selected["quality_score"].map(
+                        lambda score: valid_score(score)
+                        and score >= config.quality_threshold
+                    )
+                ]
 
         # Precomputed metrics, charts and verification describe the full snapshot.
         if len(selected) != len(frame):
@@ -858,11 +894,10 @@ class WellDashboardExportManager:
             dashboard_data["well_data"], pd.DataFrame
         ):
             df = dashboard_data["well_data"]
-            # Count distinct IDs, falling back to well names in older exports.
-            for key in ("well_id", "well_name"):
-                if key in df and df[key].notna().all():
-                    summary["total_wells"] = df[key].nunique()
-                    break
+            # Same identifier rule as the wells filter (_well_key).
+            key = self._well_key(df)
+            if key is not None:
+                summary["total_wells"] = df[key].nunique()
             else:
                 summary["total_wells"] = None if len(df) else 0
 

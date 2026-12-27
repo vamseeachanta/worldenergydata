@@ -8,6 +8,7 @@ import logging
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
+import numpy as np
 import pandas as pd
 
 from .components_base import (
@@ -166,22 +167,54 @@ class DateRangeSelector:
     def filter_by_date_range(
         self, data: pd.DataFrame, start_date: date | str | None, end_date: date | str
     ) -> pd.DataFrame:
-        """Include the whole final calendar day for date picker selections."""
+        """Select observations from ``start_date`` through ``end_date``.
+
+        Bounds are ``date``, ``datetime``/``pd.Timestamp`` or text that
+        ``pd.Timestamp`` parses; ``start_date`` may be ``None`` (no lower
+        bound). A calendar date (a ``date`` that is not a ``datetime``, or
+        ISO date-only text such as ``"2024-01-02"``) includes that whole final
+        day. A ``datetime``, ``pd.Timestamp`` or text with a time is an exact
+        cutoff, midnight included. Booleans, numbers, NaN/NaT, None as the end,
+        timedelta, complex and malformed text raise ValueError.
+
+        The ``date`` column may mix ISO dates and timestamps. Missing dates are
+        never selected; numbers, booleans and other non-date values raise.
+        """
         if "date" not in data.columns:
             return data.iloc[:0].copy()
 
-        dates = pd.to_datetime(data["date"])
+        column = data["date"]
+        if not pd.api.types.is_datetime64_any_dtype(column) and not all(
+            isinstance(v, (str, date, np.datetime64))
+            or (
+                pd.api.types.is_scalar(v)
+                and not isinstance(v, (bool, np.bool_))
+                and pd.isna(v)
+                and not isinstance(v, np.timedelta64)
+            )
+            for v in column
+        ):
+            raise ValueError("Dates must be dates, timestamps or date text")
+        dates = pd.to_datetime(column, format="mixed")
 
         def bound(value):
+            if not isinstance(value, (str, date)):
+                raise ValueError(f"Invalid date bound: {value!r}")
             stamp = pd.Timestamp(value)
+            if pd.isna(stamp):
+                raise ValueError(f"Invalid date bound: {value!r}")
             if stamp.tzinfo is None and dates.dt.tz is not None:
                 stamp = stamp.tz_localize(dates.dt.tz)
             return stamp
 
         end = bound(end_date)
-        if end == end.normalize() and not (
-            isinstance(end_date, str) and ":" in end_date
-        ):
+        whole_day = not isinstance(end_date, datetime)
+        if isinstance(end_date, str):
+            try:
+                date.fromisoformat(end_date.strip())
+            except ValueError:
+                whole_day = False
+        if whole_day:
             mask = dates < end + pd.DateOffset(days=1)
         else:
             mask = dates <= end
@@ -196,7 +229,7 @@ class DateRangeSelector:
 
         # Use last_updated if available, otherwise use date
         date_col = "last_updated" if "last_updated" in data.columns else "date"
-        updates = pd.to_datetime(data[date_col])
+        updates = pd.to_datetime(data[date_col], format="mixed")
         now = datetime.now(updates.dt.tz)
         latest_date = updates[updates <= now].max()
 

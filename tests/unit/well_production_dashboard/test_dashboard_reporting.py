@@ -237,3 +237,156 @@ def test_future_updates():
     badge = DataFreshnessIndicator().create_freshness_badge(future)
     assert badge["status"] == "unknown"
     assert badge["color"] != "success"
+
+
+# Round 2 review points.
+def _noon_frame():
+    return pd.DataFrame(
+        {"date": pd.date_range("2024-01-01 12:00", periods=2), "oil": [100, 110]}
+    )
+
+
+@pytest.mark.parametrize(
+    "end, expected",
+    [
+        (datetime(2024, 1, 2, 0, 0), 100),
+        (pd.Timestamp("2024-01-02"), 100),
+        ("2024-01-02T00:00", 100),
+        ("2024-01-02", 210),
+        (datetime(2024, 1, 2).date(), 210),
+        (datetime(2024, 1, 2, 12, 0), 210),
+    ],
+)
+def test_explicit_midnight_cutoff(end, expected):
+    selector = DateRangeSelector()
+    selected = selector.filter_by_date_range(_noon_frame(), "2024-01-01", end)
+    assert selected["oil"].sum() == expected
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        None,
+        np.nan,
+        pd.NaT,
+        20240102,
+        np.int32(20240102),
+        np.timedelta64(1, "D"),
+        timedelta(days=1),
+        1 + 2j,
+        "not a date",
+        "",
+        np.ma.masked,
+    ],
+)
+def test_invalid_date_bounds(bad):
+    selector = DateRangeSelector()
+    with pytest.raises(ValueError):
+        selector.filter_by_date_range(_noon_frame(), "2024-01-01", bad)
+    if bad is not None:
+        with pytest.raises(ValueError):
+            selector.filter_by_date_range(_noon_frame(), bad, "2024-01-02")
+
+
+@pytest.mark.parametrize(
+    "bad", [True, 20240101, np.int32(1), np.timedelta64(1, "D"), 1 + 2j, "nope"]
+)
+def test_invalid_date_values(bad):
+    frame = pd.DataFrame({"date": ["2024-01-01", bad], "oil": [100, 110]})
+    with pytest.raises((ValueError, TypeError)):
+        DateRangeSelector().filter_by_date_range(frame, None, "2024-01-02")
+
+
+def test_missing_dates_are_not_selected():
+    frame = pd.DataFrame({"date": ["2024-01-01", None, np.nan], "oil": [100, 1, 2]})
+    selected = DateRangeSelector().filter_by_date_range(frame, None, "2024-01-02")
+    assert selected["oil"].sum() == 100
+
+
+def test_mixed_date_text(manager, tmp_path):
+    frame = pd.DataFrame(
+        {
+            "well_id": ["W1", "W1"],
+            "date": ["2024-01-01", "2024-01-02 12:00"],
+            "oil_production": [100, 110],
+            "quality_score": [0.9, 0.9],
+        }
+    )
+    selected = DateRangeSelector().filter_by_date_range(
+        frame, "2024-01-01", "2024-01-02"
+    )
+    assert selected["oil_production"].sum() == 210
+    config = ExportConfiguration(
+        formats=["json"], date_range=("2024-01-01", "2024-01-02")
+    )
+    (result,) = manager.export_batch(
+        {"well_data": frame}, str(tmp_path / "mixed"), config
+    )
+    assert result.success, result.error_message
+    report = json.loads((tmp_path / "mixed.json").read_text())
+    assert report["summary"]["total_production_oil"] == 210
+
+
+def test_absent_quality_column(manager, tmp_path):
+    frame = pd.DataFrame(
+        {
+            "well_id": ["A", "B"],
+            "date": ["2024-01-01", "2024-01-02"],
+            "oil_production": [100, 110],
+        }
+    )
+    config = ExportConfiguration(
+        formats=["json"], quality_threshold=0.8, include_verification=False
+    )
+    (result,) = manager.export_batch({"well_data": frame}, str(tmp_path / "q"), config)
+    assert result.success, result.error_message
+    report = json.loads((tmp_path / "q.json").read_text())
+    assert report["raw_data"] == []
+    assert report["summary"]["total_wells"] == 0
+
+
+@pytest.mark.parametrize("missing", [None, np.nan, "", "  "])
+def test_well_name_fallback(manager, tmp_path, missing):
+    frame = pd.DataFrame(
+        {
+            "well_id": [missing, missing],
+            "well_name": ["A", "B"],
+            "oil_production": [100, 110],
+        }
+    )
+    assert manager._create_summary({"well_data": frame})["total_wells"] == 2
+    config = ExportConfiguration(formats=["json"], wells_filter=["A"])
+    (result,) = manager.export_batch({"well_data": frame}, str(tmp_path / "w"), config)
+    assert result.success, result.error_message
+    report = json.loads((tmp_path / "w.json").read_text())
+    assert report["summary"]["total_wells"] == 1
+    assert report["summary"]["total_production_oil"] == 100
+
+
+def test_blank_ids_without_names(manager):
+    frame = pd.DataFrame({"well_id": ["", ""], "oil_production": [100, 110]})
+    assert manager._create_summary({"well_data": frame})["total_wells"] is None
+    with pytest.raises(ValueError):
+        manager.prepare_export_data(
+            {"well_data": frame}, ExportConfiguration(wells_filter=["A"])
+        )
+
+
+def test_integer_ids(manager):
+    frame = pd.DataFrame(
+        {"well_id": np.array([7, 7, 8], dtype="int32"), "oil_production": [1, 2, 3]}
+    )
+    assert manager._create_summary({"well_data": frame})["total_wells"] == 2
+
+
+@pytest.mark.parametrize(
+    "wells", ["A", [None], [np.nan], [""], [True], [np.timedelta64(1, "D")]]
+)
+def test_invalid_wells_filter(manager, wells):
+    frame = pd.DataFrame({"well_id": ["A"], "oil_production": [100]})
+    with pytest.raises(ValueError):
+        manager.prepare_export_data(
+            {"well_data": frame}, ExportConfiguration(wells_filter=wells)
+        )
