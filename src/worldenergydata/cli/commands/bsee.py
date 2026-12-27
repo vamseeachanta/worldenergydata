@@ -14,6 +14,7 @@ Examples:
     worldenergydata bsee refresh --type well
 """
 
+import os
 import subprocess
 import sys
 from datetime import datetime
@@ -28,7 +29,11 @@ from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
-from worldenergydata.common.data_resolver import get_data_root, get_module_data_safe
+from worldenergydata.common.data_resolver import (
+    DataNotFoundError,
+    get_data_root,
+    get_data_root_safe,
+)
 
 # Initialize console
 console = Console()
@@ -94,8 +99,14 @@ def _legacy_config() -> dict:
     return cfg
 
 
-def _query_config(output: Path, *, api, block, lease, field=None) -> dict:
-    """The legacy routers consume API groups and write intermediate CSVs."""
+def _query_config(
+    output: Path, *, api, block, lease, field=None, production=False
+) -> dict:
+    """The legacy routers consume API groups and write intermediate CSVs.
+
+    ``production`` sets the ``production_data`` flag; ProductionRouter skips
+    the production loader without it.
+    """
     cfg = _legacy_config()
     if api and len(api) == 12 and api.isdecimal() and not (block or lease or field):
         numbers = [int(api)]
@@ -149,10 +160,39 @@ def _query_config(output: Path, *, api, block, lease, field=None) -> dict:
         "block": block,
         "lease": lease,
         "refresh": False,
+        "production_data": production,
         "groups": [{"api12": numbers, "bottom_block": None, "bottom_lease": None}],
     }
     cfg["bsee"] = {"data": cfg["data"].copy()}
     return cfg
+
+
+def _bin_snapshot(folder: Path) -> dict[Path, tuple[int, int]]:
+    """Modification time and size of each binary file under ``folder``."""
+    if not folder.is_dir():
+        return {}
+    marks = {}
+    for path in folder.rglob("*.bin"):
+        if path.is_file():
+            info = path.stat()
+            marks[path] = (info.st_mtime_ns, info.st_size)
+    return marks
+
+
+def _production_record_count(data: object) -> int | None:
+    """Production rows across the per-group ``{api12: DataFrame}`` results."""
+    if not isinstance(data, list):
+        return None
+    total = 0
+    for group in data:
+        if not isinstance(group, dict):
+            return None
+        for frame in group.values():
+            count = _record_count(frame)
+            if count is None:
+                return None
+            total += count
+    return total
 
 
 def _record_count(data: object) -> int | None:
@@ -164,7 +204,11 @@ def _record_count(data: object) -> int | None:
 
 def retrieval_status(data: object) -> tuple[str, str]:
     """Return (records, status) cells; missing data never read as 0 or Available."""
-    count = _record_count(data)
+    return count_status(_record_count(data))
+
+
+def count_status(count: int | None) -> tuple[str, str]:
+    """(records, status) cells for a record count; None means not found."""
     if count is None:
         return "Not established", "[yellow]Not found[/yellow]"
     if count == 0:
@@ -562,7 +606,11 @@ def data(
 
                 with TemporaryDirectory() as working_dir:
                     cfg = _query_config(
-                        Path(working_dir), api=api, block=block, lease=lease
+                        Path(working_dir),
+                        api=api,
+                        block=block,
+                        lease=lease,
+                        production=data_type == DataType.production,
                     )
                     cfg, data_result = bsee_data_module.router(cfg)
 
@@ -579,7 +627,10 @@ def data(
                     and isinstance(well_data[0], list)
                 ):
                     well_data = well_data[0]
-                production_data = data_result.get("production_data")
+                production_requested = data_type == DataType.production
+                production_count = _production_record_count(
+                    data_result.get("production_data")
+                )
 
                 results_table = Table(
                     title="Data Retrieved", show_header=True, header_style="bold cyan"
@@ -588,10 +639,14 @@ def data(
                 results_table.add_column("Records", justify="right")
                 results_table.add_column("Status")
 
-                retrieval_rows = [
-                    ("Well Data", *retrieval_status(well_data)),
-                    ("Production Data", *retrieval_status(production_data)),
-                ]
+                retrieval_rows = [("Well Data", *retrieval_status(well_data))]
+                if production_requested:
+                    retrieval_rows.append(
+                        (
+                            "Production Data",
+                            *count_status(production_count),
+                        )
+                    )
                 for label, count_text, status_text in retrieval_rows:
                     results_table.add_row(label, count_text, status_text)
 
@@ -610,9 +665,11 @@ def data(
                         },
                         # None means not found; 0 means found and empty.
                         "well_data_count": _record_count(well_data),
-                        "production_data_count": _record_count(production_data),
                         "retrieved_at": datetime.now().isoformat(),
                     }
+                    if production_requested:
+                        # Rows summed over every well's production frame.
+                        output_data["production_data_count"] = production_count
                     with open(output, "w") as f:
                         json.dump(output_data, f, indent=2, default=str)
                     console.print(f"[dim]Data saved to: {output}[/dim]")
@@ -1253,11 +1310,16 @@ def refresh(
                     description=f"[cyan]Refreshing {data_type.value} data...",
                 )
 
+                target = None
                 if not use_enhanced:
                     cfg["parameters"] = _legacy_config()["parameters"]
-                    apm = cfg["parameters"]["filepath"]["apm"]
-                    if data_type == DataType.well and Path(apm["zip"]).is_dir():
-                        Path(apm["bin"]).mkdir(parents=True, exist_ok=True)
+                    paths = cfg["parameters"]["filepath"]
+                    target = paths[
+                        "apm" if data_type == DataType.well else "production"
+                    ]
+                    if data_type == DataType.well and Path(target["zip"]).is_dir():
+                        Path(target["bin"]).mkdir(parents=True, exist_ok=True)
+                    before = _bin_snapshot(Path(target["bin"]))
 
                 # Run refresh
                 result_cfg, _ = refresh_module.router(cfg)
@@ -1265,6 +1327,17 @@ def refresh(
                 progress.update(
                     task, advance=50, description="[cyan]Completing refresh..."
                 )
+
+                if target is not None:
+                    after = _bin_snapshot(Path(target["bin"]))
+                    written = [p for p, mark in after.items() if before.get(p) != mark]
+                    if not written:
+                        console.print(
+                            f"\n[red]Error:[/red] {data_type.value} refresh wrote no "
+                            f"binary files from {target['zip']}"
+                        )
+                        raise typer.Exit(1)
+                    console.print(f"[dim]Binary files written: {len(written)}[/dim]")
 
                 console.print("\n[green]Data refresh completed successfully[/green]")
 
@@ -1303,6 +1376,16 @@ def stats(
     of wells, production records, and data freshness.
     """
     try:
+        data_dir = get_data_root() / "modules" / "bsee"
+    except DataNotFoundError as e:
+        # An explicit WED_DATA_ROOT that does not resolve is an error, never a
+        # silent fallback to the project's own data directory.
+        if os.environ.get("WED_DATA_ROOT"):
+            console.print(f"[red]Error:[/red] {e}")
+            raise typer.Exit(1) from e
+        data_dir = get_data_root_safe() / "modules" / "bsee"
+
+    try:
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
@@ -1326,7 +1409,6 @@ def stats(
                 )
 
                 # Check for data directories and count files
-                data_dir = get_module_data_safe("bsee")
                 total_files = 0
                 total_size = 0
                 for f in data_dir.rglob("*"):
