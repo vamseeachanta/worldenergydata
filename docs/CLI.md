@@ -99,6 +99,9 @@ worldenergydata bsee data --block 759 --type production
 worldenergydata bsee data --lease OCS-G-12345 --output data.json
 ```
 
+`--type production` loads production records and reports `production_data_count`,
+the rows summed over every selected well. Other types leave production out.
+
 ### `bsee refresh`
 
 Refresh BSEE data from source.
@@ -115,6 +118,9 @@ worldenergydata bsee refresh --type production --force
 worldenergydata bsee refresh --type all --verbose
 ```
 
+A `well` or `production` refresh exits 1 when it writes no binary file, for
+example when the archive directory is empty.
+
 ### `bsee stats`
 
 Display BSEE data statistics.
@@ -127,6 +133,10 @@ Display BSEE data statistics.
 worldenergydata bsee stats
 worldenergydata bsee stats --verbose
 ```
+
+Only files under `<data root>/modules/bsee` are counted, in decimal MB
+(1 MB = 1,000,000 bytes). A `WED_DATA_ROOT` that is not a directory is an
+error (exit 1), never a fallback to another data directory.
 
 ### `bsee lease-history`
 
