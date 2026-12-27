@@ -121,6 +121,8 @@ def _svg(
 def cost_chart(rows: list[tuple[int, int]], standalone: bool = False) -> str:
     """Line chart of the world average installed cost, from a zero baseline."""
     left, right, top, bottom, ymax = 60, 452, 84, 344, 7000
+    if not rows or rows[0][0] == rows[-1][0]:
+        raise ValueError("Cost chart requires at least two distinct years")
     first, last = rows[0], rows[-1]
 
     def xy(year: int, value: int) -> tuple[float, float]:
