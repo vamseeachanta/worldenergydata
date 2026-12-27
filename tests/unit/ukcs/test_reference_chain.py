@@ -451,3 +451,68 @@ def test_source_label_alone_does_not_establish_publication(chain_inputs):
     assert result["metadata_coverage"]["operator"] == "supplied"
     assert result["metadata_coverage"]["fdp_consent"] == "unknown"
     assert result["field_metadata"]["recommendation_ready"] is False
+
+
+@pytest.mark.parametrize("text", ["N/A", "TBC", "11:23"])
+def test_undated_consent_text_is_not_reported_published(chain_inputs, text):
+    from io import BytesIO
+
+    from worldenergydata.ukcs.field_metadata import (
+        read_fdp_consents,
+        read_fields_theme_metadata,
+    )
+    from worldenergydata.ukcs.report import build_report_facts, render_report_html
+
+    book = BytesIO()
+    pd.DataFrame({"Field": ["Forties"], "Consent": [text]}).to_excel(
+        book, sheet_name="FDP", index=False, engine="openpyxl"
+    )
+    stamp = "2026-12-25T00:00:00+00:00"
+    consents = read_fdp_consents(
+        book.getvalue(),
+        "Forties",
+        source_url="https://example.invalid/fdp.xlsx",
+        retrieved_at=stamp,
+        sheet="FDP",
+        field_column="Field",
+        date_column="Consent",
+    )
+    assert consents["raw_values"] == [text]
+    raw = b'{"features":[{"attributes":{"OBJECTID":7,"FIELDNAME":"FORTIES","CURR_OPER":"Op"}}]}'
+    fields = read_fields_theme_metadata(
+        raw,
+        "Forties",
+        source_url="https://example.invalid/fields",
+        retrieved_at=stamp,
+        fdp_consents=consents,
+    )
+    assert fields["fdp_consent"] == "UNKNOWN"
+    chain_inputs.update(fields_metadata=fields)
+    result = run_ukcs_reference_chain(**chain_inputs)
+    assert result["metadata_coverage"]["fdp_consent"] == "unknown"
+    facts = build_report_facts(
+        result, source_url="https://example.invalid/pprs", licence="x", input_echo={}
+    )
+    html = render_report_html(facts)
+    assert facts["metadata_coverage"]["fdp_consent"] == "unknown"
+    row = html.split("fdp_consent", 1)[1].split("</tr>", 1)[0]
+    assert "unknown" in row and "published" not in row
+
+
+def test_hand_built_undated_consents_with_source_stay_unknown(chain_inputs):
+    record = {
+        "field_name": "Forties",
+        "operator": "Synthetic",
+        "source": {"url": "https://example.invalid/f", "sha256": "0" * 64},
+        "fdp_consents": {
+            "field_name": "Forties",
+            "dates": ["N/A", "11:23"],
+            "source": {
+                "url": "https://example.invalid/c",
+                "retrieved_at": "2026-12-25T00:00:00+00:00",
+                "sha256": "0" * 64,
+            },
+        },
+    }
+    result = run_ukcs_reference_chain(**chain_inputs, fields_metadata=record)
+    assert result["metadata_coverage"]["fdp_consent"] == "unknown"

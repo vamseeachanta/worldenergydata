@@ -29,7 +29,11 @@ from worldenergydata.ukcs.field_concept import (
     field_water_depth,
     ukcs_field_to_concept_with_metadata,
 )
-from worldenergydata.ukcs.field_metadata import FIELD_ATTRIBUTES, normalize_field_name
+from worldenergydata.ukcs.field_metadata import (
+    FIELD_ATTRIBUTES,
+    fdp_consent_published,
+    normalize_field_name,
+)
 
 
 def run_ukcs_reference_chain(
@@ -214,9 +218,9 @@ def _metadata_coverage(concept, fields, depth_from_wells):
         coverage[key] = (
             origin if any(row[key] for row in fields.get("equity", [])) else "unknown"
         )
-    consents = fields.get("fdp_consents") or {}
+    consents = fields.get("fdp_consents")
     coverage["fdp_consent"] = "unknown"
-    if any(consents.get("dates", [])):
+    if consents is not None and fdp_consent_published(consents):
         coverage["fdp_consent"] = "published" if _has_source(consents) else "supplied"
     return coverage
 

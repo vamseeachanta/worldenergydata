@@ -6,7 +6,9 @@ dates are invented to exercise the reader and are not NSTA values.
 
 import hashlib
 import json
+from datetime import datetime, time, timedelta
 
+import numpy as np
 import pytest
 
 from worldenergydata.ukcs.field_concept import (
@@ -15,6 +17,7 @@ from worldenergydata.ukcs.field_concept import (
 )
 from worldenergydata.ukcs.field_metadata import (
     FIELD_ATTRIBUTES,
+    fdp_consent_published,
     read_fields_theme_metadata,
 )
 
@@ -381,7 +384,6 @@ def test_field_type_is_mapped_conservatively(code, fluid):
 
 
 def test_consent_workbook_keeps_missing_cells_dates_and_sheet_offsets():
-    from datetime import datetime
     from io import BytesIO
 
     import pandas as pd
@@ -409,3 +411,117 @@ def test_consent_workbook_keeps_missing_cells_dates_and_sheet_offsets():
     assert read_fdp_consents(raw, "C", **args)["matched"] is False
     with pytest.raises(ValueError, match="headings"):
         read_fdp_consents(raw, "A", **{**args, "header_row": 1})
+
+
+def _consent_book(values):
+    from io import BytesIO
+
+    import pandas as pd
+
+    book = BytesIO()
+    pd.DataFrame({"Field": ["Forties"] * len(values), "Consent": values}).to_excel(
+        book, index=False, sheet_name="FDP", engine="openpyxl"
+    )
+    return book.getvalue()
+
+
+def _consents(values, field="Forties"):
+    from worldenergydata.ukcs.field_metadata import read_fdp_consents
+
+    return read_fdp_consents(
+        _consent_book(values),
+        field,
+        source_url=URL,
+        retrieved_at=RETRIEVED,
+        sheet="FDP",
+        field_column="Field",
+        date_column="Consent",
+    )
+
+
+@pytest.mark.parametrize("text", ["N/A", "TBC", "11:23", "04/03/2001", "2001"])
+def test_undated_consent_text_is_kept_but_not_published(text):
+    consents = _consents([text])
+    assert consents["dates"] == [None]
+    assert consents["raw_values"] == [text]
+    meta = read_fields_theme_metadata(
+        _bytes(_feature(1, "FORTIES")),
+        "Forties",
+        source_url=URL,
+        retrieved_at=RETRIEVED,
+        fdp_consents=consents,
+    )
+    assert meta["fdp_consent"] == "UNKNOWN"
+
+
+@pytest.mark.parametrize("text", ["2001-02-30", "2001-13", "2001-00-10"])
+def test_iso_shaped_but_impossible_consent_date_is_refused(text):
+    with pytest.raises(ValueError, match="invalid FDP consent date at row 2"):
+        _consents([text])
+
+
+def test_iso_text_dates_are_published_and_raw_text_kept():
+    consents = _consents([" 2001-03-04 ", "1999-04", "TBC"])
+    assert consents["dates"] == ["2001-03-04", "1999-04", None]
+    assert consents["raw_values"] == ["2001-03-04", "1999-04", "TBC"]
+    meta = read_fields_theme_metadata(
+        _bytes(_feature(1, "FORTIES")),
+        "Forties",
+        source_url=URL,
+        retrieved_at=RETRIEVED,
+        fdp_consents=consents,
+    )
+    assert meta["fdp_consent"] == "PUBLISHED"
+
+
+@pytest.mark.parametrize(
+    "dates",
+    [
+        ["N/A"],
+        ["11:23"],
+        [True],
+        [float("nan")],
+        [20010304],
+        "2001-03-04",
+        None,
+        [np.int32(2001)],
+        [np.bool_(True)],
+        [np.timedelta64(1, "D")],
+        [np.datetime64("2001-03-04")],
+        [np.ma.masked],
+        [datetime(2001, 3, 4)],
+        [timedelta(days=1)],
+        [1 + 2j],
+        [b"2001-03-04"],
+    ],
+)
+def test_hand_built_consent_evidence_without_dates_is_refused(dates):
+    consents = {"field_name": "Forties", "dates": dates}
+    kwargs = dict(source_url=URL, retrieved_at=RETRIEVED, fdp_consents=consents)
+    raw = _bytes(_feature(1, "FORTIES"))
+    if dates in (["N/A"], ["11:23"]):
+        assert read_fields_theme_metadata(raw, "Forties", **kwargs)["fdp_consent"] == (
+            "UNKNOWN"
+        )
+    else:
+        with pytest.raises(ValueError, match="FDP consent"):
+            read_fields_theme_metadata(raw, "Forties", **kwargs)
+
+
+@pytest.mark.parametrize("cell", [20010304, np.int32(2001), 1.5])
+def test_native_number_consent_cells_are_refused(cell):
+    with pytest.raises(ValueError, match="invalid FDP consent date at row 2"):
+        _consents([cell])
+
+
+def test_blank_consent_cells_keep_consent_unknown():
+    consents = _consents(["", "  "])
+    assert consents["dates"] == [None, None]
+    assert consents["raw_values"] == [None, None]
+    assert fdp_consent_published(consents) is False
+
+
+def test_native_time_only_consent_cell_is_not_published():
+    consents = _consents([time(11, 23)])
+    assert consents["dates"] == [None]
+    assert fdp_consent_published(consents) is False

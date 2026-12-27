@@ -22,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from datetime import datetime
 from io import BytesIO
 from statistics import median
@@ -32,6 +33,7 @@ __all__ = [
     "LICENSEE_SLOTS",
     "FIELD_EXTRA_COLUMNS",
     "FIELDS_THEME",
+    "fdp_consent_published",
     "WELLS_THEME",
     "normalize_field_name",
     "read_fdp_consents",
@@ -118,6 +120,43 @@ def _clean_text(key: str, value: Any) -> Any:
     raise ValueError(f"unsupported value type for {key}: {type(value).__name__}")
 
 
+#: Unambiguous ISO 8601 calendar text: ``YYYY-MM-DD`` or ``YYYY-MM``.
+_ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}(?:-[0-9]{2})?")
+
+
+def _consent_date(where: str, value: Any) -> str | None:
+    """Return a recognizable consent date, or ``None`` when there is none.
+
+    Accepts text or ``None`` only (``_clean_text``). ISO ``YYYY-MM-DD`` or
+    ``YYYY-MM`` text is returned trimmed; an impossible ISO date such as
+    ``2001-02-30`` raises ``ValueError``. Other text (``N/A``, ``TBC``, a time
+    such as ``11:23``, or day/month text whose order would be a guess) is not
+    date evidence and returns ``None``.
+    """
+    text = _clean_text(where, value)
+    if text is None or not _ISO_DATE.fullmatch(text):
+        return None
+    try:
+        datetime.strptime(text, "%Y-%m-%d" if len(text) == 10 else "%Y-%m")
+    except ValueError as exc:
+        raise ValueError(f"invalid {where}: {text!r}") from exc
+    return text
+
+
+def fdp_consent_published(consents: Dict[str, Any]) -> bool:
+    """True only when ``consents["dates"]`` holds a recognizable date.
+
+    ``consents`` is a ``read_fdp_consents`` result or a dict of the same shape.
+    ``dates`` must be a list of text or ``None``; anything else (booleans,
+    numbers including NumPy types, NaN, datetimes) raises ``ValueError``.
+    """
+    dates = consents.get("dates") if isinstance(consents, dict) else None
+    if not isinstance(dates, list):
+        raise ValueError("FDP consent dates must be a list")
+    found = [_consent_date(f"FDP consent date {i}", d) for i, d in enumerate(dates)]
+    return any(found)
+
+
 def _licensees(attrs: Dict[str, Any]) -> tuple:
     rows = []
     for slot, lic_key, eq_key in LICENSEE_SLOTS:
@@ -192,8 +231,14 @@ def read_fdp_consents(
     """Read the offshore FDP register. Supply the original consent workbook only.
 
     Select the sheet and exact headings from the supplied edition. Rows are
-    one-based. Preserve every matching date in source order and missing cells
-    as None. Excel dates are rendered in ISO format without guessing text dates.
+    one-based. Every matching row is kept in source order. ``raw_values``
+    holds each date cell as trimmed text, with Excel date cells rendered as
+    ISO dates and blank cells as None. ``dates`` holds only recognizable dates:
+    Excel date cells and ISO ``YYYY-MM-DD`` or ``YYYY-MM`` text. Other text
+    such as ``N/A``, ``TBC`` or ``11:23`` becomes None there, so it never
+    reports a published consent. Text dates in other orders are not guessed.
+    Native time-only cells, numbers and impossible ISO dates raise
+    ``ValueError``.
     """
     import pandas as pd
 
@@ -217,22 +262,27 @@ def read_fdp_consents(
     if any(headings.count(key) != 1 for key in (field_column, date_column)):
         raise ValueError("missing or ambiguous FDP column headings")
     wanted = normalize_field_name(field_name)
-    rows, dates = [], []
+    rows, dates, raw_values = [], [], []
     columns = [headings.index(key) for key in (field_column, date_column)]
     for index, (name, date) in enumerate(
         frame.iloc[1:, columns].itertuples(index=False, name=None), header_row + 1
     ):
         if isinstance(name, str) and normalize_field_name(name) == wanted:
-            if isinstance(date, datetime):
+            where = f"FDP consent date at row {index}"
+            if date is pd.NaT:
+                date = ""
+            elif isinstance(date, datetime):
                 date = date.date().isoformat()
             if not isinstance(date, str):
-                raise ValueError(f"invalid FDP consent date at row {index}")
-            dates.append(date.strip() or None)
+                raise ValueError(f"invalid {where}")
+            raw_values.append(_clean_text(where, date))
+            dates.append(_consent_date(where, date))
             rows.append(index)
     return {
         "field_name": field_name.strip(),
         "matched": bool(rows),
         "dates": dates,
+        "raw_values": raw_values,
         "source": {
             "theme": "NSTA offshore field consents",
             "url": source_url.strip(),
@@ -281,9 +331,15 @@ def read_fields_theme_metadata(
     wanted = normalize_field_name(field_name)
     consent = "NOT_EVALUATED"
     if fdp_consents is not None:
-        if normalize_field_name(fdp_consents["field_name"]) != wanted:
+        name = (
+            fdp_consents.get("field_name") if isinstance(fdp_consents, dict) else None
+        )
+        if not isinstance(name, str):
+            raise ValueError("FDP consents need a field_name")
+        if normalize_field_name(name) != wanted:
             raise ValueError("FDP consents are for a different field")
-        consent = "PUBLISHED" if any(fdp_consents["dates"]) else "UNKNOWN"
+        published = fdp_consent_published(fdp_consents)
+        consent = "PUBLISHED" if published else "UNKNOWN"
     matches = [row for row in rows if normalize_field_name(row["name"]) == wanted]
     record = matches[0]["values"] if matches else {}
     distinct = {
