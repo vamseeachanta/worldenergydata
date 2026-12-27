@@ -163,3 +163,13 @@ def test_manifold_step_export(tmp_path: Path):
     out = export_manifold_step(assy, tmp_path / "manifold.step")
     assert out.exists() and out.stat().st_size > 0
     assert "ISO-10303" in out.read_text(encoding="utf-8", errors="ignore")[:200]
+
+
+def test_straight_intermediate_point_is_not_a_bend():
+    assert multibend_jumper_bends([(0, 0, 0), (5, 0, 0), (10, 0, 0)]) == 0
+
+
+@pytest.mark.parametrize("x", [math.nan, math.inf, 0])
+def test_bends_reject_nonfinite_or_zero_length_segments(x):
+    with pytest.raises(ValueError):
+        multibend_jumper_bends([(0, 0, 0), (x, 0, 0), (10, 0, 0)])

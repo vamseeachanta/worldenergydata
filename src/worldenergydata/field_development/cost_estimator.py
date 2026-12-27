@@ -102,10 +102,6 @@ _OPEX_FACTOR_MAX = 2.00
 # the field life is not supplied.
 _DEFAULT_FIELD_LIFE_YEARS = 20.0
 
-# Concepts whose CAPEX carries the long-offset flow-assurance penalty — i.e. the
-# ones that actually flow back to a remote host/shore.
-_TIEBACK_CONCEPTS = {ConceptType.SUBSEA_TIEBACK, ConceptType.SUBSEA_TO_SHORE}
-
 
 @dataclass
 class PerConceptCostEstimate:
@@ -174,7 +170,7 @@ def capex_adjustment_for(
     Args:
         concept: The development concept being priced.
         depth_fit: Depth-fit score in [0, 1] from ``recommendation._depth_fit``.
-        tieback_km: Host offset for tieback concepts; ``None`` to skip.
+        tieback_km: Host or shore offset for tieback concepts; ``None`` to skip.
     """
     mult = _concept_capex_mult(concept)
     mult *= 1.0 + _depth_capex_penalty(depth_fit)
@@ -237,7 +233,10 @@ def estimate_per_concept_costs(
     eco = estimate_economics(concept)
 
     depth_fit = _depth_fit(ct, concept.water_depth_m)
-    tieback_km = concept.distance_to_host_km if ct in _TIEBACK_CONCEPTS else None
+    tieback_km = {
+        ConceptType.SUBSEA_TIEBACK: concept.distance_to_host_km,
+        ConceptType.SUBSEA_TO_SHORE: concept.distance_to_shore_km,
+    }.get(ct)
     capex_adj = capex_adjustment_for(ct, depth_fit, tieback_km)
     opex_factor = opex_factor_for(ct, concept.recoverable_reserves_mmboe)
 

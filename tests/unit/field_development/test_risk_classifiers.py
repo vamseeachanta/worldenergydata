@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from worldenergydata.field_development.decommission_risk import (
     classify_decommissioning,
 )
@@ -87,3 +89,23 @@ def test_decommissioning_modeled_vs_low_confidence():
 def test_decommissioning_no_match_or_no_name():
     assert classify_decommissioning("Anchor Semisub", DECOM_ROWS) is None
     assert classify_decommissioning(None, DECOM_ROWS) is None
+
+
+@pytest.mark.parametrize("cost", [True, False, "-5", "-0.01", "NaN", "Inf"])
+def test_invalid_removal_cost_has_no_badge(cost):
+    row = dict(facility_name="Test", host_type="Mini-TLP", cost_musd=cost)
+    assert classify_decommissioning("Test", [row]) is None
+
+
+@pytest.mark.parametrize("host", [None, " ", float("nan"), "unknown"])
+def test_unclassified_host_has_no_badge(host):
+    row = dict(facility_name="Test", host_type=host, cost_musd=90)
+    assert classify_decommissioning("Test", [row]) is None
+
+
+def test_conflicting_liabilities_have_no_badge_in_either_order():
+    rows = [
+        dict(facility_name="Test", host_type="Mini-TLP", cost_musd=c) for c in (25, 125)
+    ]
+    assert classify_decommissioning("Test", rows) is None
+    assert classify_decommissioning("Test", rows[::-1]) is None

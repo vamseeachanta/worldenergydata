@@ -239,3 +239,13 @@ def test_default_portfolio_is_withheld(missing_private_data):
 
     with pytest.raises(PrivateDataMissing):
         build_portfolio()
+
+
+def test_region_case_variants_share_coverage():
+    rows = [field("A", ConceptType.TLP, "Brazil"), field("B", region=" BRAZIL ")]
+    report = comparison.compare_portfolio(reversed(rows))
+    (region,) = report["regions"]
+    assert region["region"] == "Brazil"
+    assert region["typed"] == 1 and region["total"] == 2
+    assert region["coverage_fraction"] == 0.5
+    assert {r["region"] for r in report["fields"]} == {"Brazil"}

@@ -136,7 +136,11 @@ def compare_portfolio(rows: Iterable[PortfolioRow]) -> dict:
     """
     fields = canonical_fields(rows)
     by_region: dict[str, list[dict]] = {}
+    # Keep the spelling from the first field in canonical order.
+    labels: dict[str, str] = {}
     for record in fields:
+        region = record["region"]
+        record["region"] = labels.setdefault(region.casefold(), region)
         by_region.setdefault(record["region"], []).append(record)
     return {
         "universe": "BSEE-matched field portfolio; not a global field census",

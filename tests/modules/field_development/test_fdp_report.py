@@ -88,3 +88,62 @@ def test_renders_without_concept_type_using_recommendation():
     html = build_fdp_html(bare)
     assert html.startswith("<!doctype html>")
     assert html.count("<svg") >= 2
+
+
+def test_shore_terminal_uses_shore_distance_for_geometry_and_cost():
+    from worldenergydata.field_development.layout import compute_positions
+
+    field = FieldConcept(
+        name="Test",
+        concept_type=ConceptType.SUBSEA_TO_SHORE,
+        water_depth_m=2500,
+        num_wells=3,
+        distance_to_host_km=10,
+        distance_to_shore_km=90,
+    )
+    assert compute_positions(field)["host"].y_km == 90
+    html = build_fdp_html(field)
+    assert re.search(r"subsea_to_shore ★</td>(?:<td>[^<]*</td>){2}<td>1\.2375×", html)
+
+
+def test_nearby_host_with_unknown_capacity():
+    html = build_fdp_html(
+        FieldConcept(
+            name="Test", water_depth_m=2500, num_wells=3, distance_to_host_km=20
+        )
+    )
+    assert "host within 60 km" in html
+    assert "spare capacity unknown" in html
+    assert "with spare capacity" not in html
+
+
+def test_long_tieback_shows_all_warnings():
+    html = build_fdp_html(
+        FieldConcept(
+            name="Test",
+            water_depth_m=2500,
+            num_wells=3,
+            distance_to_host_km=90,
+            host_spare_capacity=True,
+        ),
+        top_n=1,
+    )
+    assert "tieback not clearly attractive" in html
+    assert "insulation/heating" in html
+    assert "active heating / boosting" in html
+
+
+def test_zero_wells_suppresses_both_drawings():
+    html = build_fdp_html(_julia().model_copy(update={"num_wells": 0}))
+    assert "<svg" not in html
+    assert "zero wells" in html
+    assert "4 wells drawn" not in html
+
+
+def test_known_wet_trees_supply_missing_well_count():
+    html = build_fdp_html(
+        _julia().model_copy(update={"num_wells": None, "num_trees": 8})
+    )
+    drawings = re.findall(r"<svg\b.*?</svg>", html, re.S)
+    assert [svg.count(">XT ") for svg in drawings] == [8, 8]
+    assert "4 wells drawn" not in html
