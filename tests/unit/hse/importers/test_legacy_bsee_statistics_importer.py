@@ -228,9 +228,24 @@ def test_integral_decimal_count_text_is_exact(importer, field, text, expected):
 
 
 @pytest.mark.parametrize("field", COUNT_FIELDS)
-def test_negative_count_preserves_legacy_sign_behavior(importer, field):
-    """Legacy parsing preserves -1; count-range validation is deferred to #1599."""
-    assert importer.normalize_data({field: "-1.0"})[field] == -1
+@pytest.mark.parametrize("value", ["-1.0", 1.5, True, float("inf")])
+def test_invalid_counts_fail_validation(importer, field, value):
+    row = {
+        "incident_id": "1",
+        "operator_name": "test",
+        "report_date": "2024-01-01",
+        "severity": "minor",
+        "incident_type": "spill",
+        field: value,
+    }
+    normalized = importer.normalize_data(row)
+    assert normalized[field] is None
+    assert not importer.validate_data(normalized)
+    assert any(field in error for error in importer.validation_errors)
+    row[field] = 2.0
+    valid = importer.normalize_data(row)
+    assert type(valid[field]) is int
+    assert importer.validate_data(valid)
 
 
 @pytest.mark.parametrize("field", COUNT_FIELDS)
@@ -293,3 +308,52 @@ def test_direct_dictionary_lists_are_preserved(importer, field, value):
     else:
         assert normalized["operator"] is value
     assert raw[field] is value
+
+
+def test_reject_conflicting_headers(importer, tmp_path):
+    path = tmp_path / "counts.csv"
+    path.write_text('\ufeff"fatality_count",fatality_count\n0,2\n', encoding="utf-8")
+    importer.csv_file_path = str(path)
+    with pytest.raises(ValueError, match="duplicate.*fatality_count"):
+        importer.fetch_data()
+
+
+def test_preserve_supplied_classification_only(importer):
+    raw = {"total_incidents": 2}
+    assert (
+        importer.normalize_data({**raw, "incident_type": "fire"})["incident_type"]
+        == "fire"
+    )
+    assert importer.normalize_data(raw).get("incident_type") is None
+
+
+def test_public_listing_rejects_production_and_keeps_period_totals(monkeypatch):
+    from worldenergydata.hse.incident_statistics import CATEGORIES, LISTING_URL
+    from worldenergydata.hse.monthly_refresh_fetch import CitizenFetcher
+
+    source = (
+        Path(__file__).resolve().parents[4]
+        / "src/worldenergydata/modules/hse/importers/bsee_statistics_importer_url.py"
+    )
+    spec = importlib.util.spec_from_file_location("legacy_statistics_url", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    session = MagicMock()
+    reader = module.BSEEStatisticsImporterURL(session)
+    assert reader.BSEE_INCIDENT_STATS_URL == LISTING_URL
+    response = MagicMock(text="lease,month,oil\nG12345,202501,100")
+    fetch = MagicMock(return_value=response)
+    monkeypatch.setattr(CitizenFetcher, "fetch", fetch)
+    with pytest.raises(ValueError, match="no incident totals"):
+        reader.fetch_data()
+    fetch.assert_called_once_with(LISTING_URL)
+    response.text = "<button>2024 CY</button>" + "".join(
+        f"<h4>{category}</h4><p>{i}</p>" for i, category in enumerate(CATEGORIES, 1)
+    )
+    (row,) = reader.fetch_data()
+    assert row["report_date"] == "2024-12-31"
+    assert row["fatality_count"] == 1
+    assert row["fires"] == 4
+    assert "total_incidents" not in row
+    assert reader.import_data()["error_count"] == 1
+    session.add.assert_not_called()

@@ -367,6 +367,13 @@ def _validate_workbook_response(
         raise CoresSourceError(f"{workbook.filename} returned HTTP {response.status}")
     if not response.content:
         raise CoresSourceError(f"{workbook.filename} download was empty")
+    # Bounded HTTP reads can return EOF before the advertised length.
+    length = _header(response.headers, "content-length").strip()
+    if length and (not length.isdecimal() or int(length) != len(response.content)):
+        raise CoresSourceError(
+            f"{workbook.filename} Content-Length {length!r} does not match "
+            f"{len(response.content)} bytes received"
+        )
     content_type = _header(response.headers, "content-type").lower()
     valid_type = any(
         token in content_type for token in ("spreadsheet", "excel", "octet-stream")

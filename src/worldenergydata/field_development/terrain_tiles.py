@@ -243,9 +243,9 @@ def dem_tile_conventions(row: dict[str, Any]) -> dict[str, Any]:
 
     The horizontal CRS and NoData come from the GeoTIFF tags. The staged tiles
     carry no vertical CRS, so the vertical datum and units come from the
-    publisher's FGDC metadata, and the result names that basis. A missing
-    field or a non-metre unit raises :class:`TerrainFetchError`; nothing is
-    inferred. Engineering suitability is outside this check.
+    publisher's FGDC metadata, and the result names that basis. Only the
+    inspected NAD83 and NAVD88 conventions of the pinned tile are supported.
+    Engineering suitability is outside this check.
     """
     evidence = row.get("convention_evidence") or {}
     if evidence.get("status") != "inspected":
@@ -255,12 +255,19 @@ def dem_tile_conventions(row: dict[str, Any]) -> dict[str, Any]:
     crs = geotiff.get("crs_authority")
     nodata = geotiff.get("nodata")
     datum = vertical.get("altdatum")
+    basis = vertical.get("basis")
     units = vertical.get("altunits")
-    if not isinstance(crs, str) or not crs.startswith("EPSG:"):
+    if not isinstance(crs, str) or crs != "EPSG:4269":
         raise TerrainFetchError("horizontal CRS is not established")
     if isinstance(nodata, bool) or not isinstance(nodata, (int, float)):
         raise TerrainFetchError("NoData value is not established")
-    if not isinstance(datum, str) or not datum.strip():
+    if (
+        not isinstance(datum, str)
+        or datum != "North American Vertical Datum of 1988"
+        or not isinstance(basis, str)
+        or basis
+        != "publisher FGDC metadata beside the tile, section spref/vertdef/altsys"
+    ):
         raise TerrainFetchError("vertical datum is not established")
     if not isinstance(units, str) or units.strip().lower() not in _METRE_UNIT_NAMES:
         raise TerrainFetchError("vertical units are not established as metres")
