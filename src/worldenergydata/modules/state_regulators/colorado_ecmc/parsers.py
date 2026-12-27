@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from math import isfinite
+from numbers import Real
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -32,6 +34,16 @@ from worldenergydata.modules.state_regulators.colorado_ecmc.schema import (
 )
 
 
+def _finite_numeric(values: pd.Series) -> pd.Series:
+    # pandas accepts True as 1, including in mixed object columns.
+    if pd.api.types.is_bool_dtype(values) or pd.api.types.is_object_dtype(values):
+        values = values.mask(
+            values.map(lambda value: isinstance(value, (bool, np.bool_)))
+        )
+    numbers = pd.to_numeric(values, errors="coerce")
+    return numbers.where(np.isfinite(numbers))
+
+
 def read_production_csv(path: str | Path, settings: dict) -> pd.DataFrame:
     """Read an ECMC Form 7 production CSV into normalized pressure rows."""
     source_path = Path(path)
@@ -41,7 +53,10 @@ def read_production_csv(path: str | Path, settings: dict) -> pd.DataFrame:
     frame = frame.rename(columns=PRODUCTION_RENAME)
     for column in PRODUCTION_NUMERIC_COLUMNS:
         if column in frame:
-            frame[column] = pd.to_numeric(frame[column], errors="coerce")
+            if column.endswith("_psig") or column == "report_month":
+                frame[column] = _finite_numeric(frame[column])
+            else:
+                frame[column] = pd.to_numeric(frame[column], errors="coerce")
     for column in ["facility_id", "operator_number"]:
         if column in frame:
             frame[column] = frame[column].map(clean_identifier).astype("string")
@@ -97,14 +112,26 @@ def build_pressure_observations(
     production: pd.DataFrame, wells: pd.DataFrame, settings: dict
 ) -> pd.DataFrame:
     """Build curated Colorado gas wellhead pressure observations."""
+    atmosphere = settings["atmospheric_psi"]
+    if (
+        isinstance(atmosphere, bool)
+        or not isinstance(atmosphere, Real)
+        or not isfinite(atmosphere)
+        or atmosphere <= 0
+    ):
+        raise ValueError("atmospheric_psi must be a finite positive number")
     joined = _join_production_wells(production, wells)
+    valid_month = _finite_numeric(joined["report_month"]).isin(range(1, 13))
+    joined = joined[
+        valid_month & pd.to_datetime(joined["test_date"], errors="coerce").notna()
+    ]
     candidates = []
     for source_column, (
         normalized_column,
         pressure_kind,
         priority,
     ) in PRESSURE_COLUMN_SPECS.items():
-        pressure = pd.to_numeric(joined[normalized_column], errors="coerce")
+        pressure = _finite_numeric(joined[normalized_column])
         use = pressure.gt(0)
         if not use.any():
             continue
@@ -141,6 +168,7 @@ def _finalize_observations(observations: pd.DataFrame) -> pd.DataFrame:
         "test_date",
         "well_key",
         "facility_id",
+        "formation_code",
         "pressure_kind",
         "pressure_psig_reported",
     ]
@@ -251,37 +279,24 @@ def _join_production_wells(
         .copy()
         .reset_index(names="source_row_index")
     )
-    wells_unique = wells[wells["api12"].notna()].drop_duplicates("api12")
-    joined = frame.merge(
-        wells_unique,
-        on="api12",
-        how="left",
-        suffixes=("", "_well"),
-        validate="many_to_one",
-    )
-    missing = (
-        joined["field"].isna()
-        if "field" in joined
-        else pd.Series(True, index=joined.index)
-    )
-    if missing.any() and "facility_id" in joined and "facility_id" in wells:
-        fallback = frame[missing].merge(
-            wells[wells["facility_id"].notna()].drop_duplicates("facility_id"),
-            on="facility_id",
-            how="left",
-            suffixes=("", "_well"),
-            validate="many_to_one",
+    # Select one whole well row. Only unique, non-null keys can supply a match.
+    wells = wells.drop_duplicates().reset_index(drop=True)
+    lookup = wells[["api12", "facility_id"]].reset_index(names="well_row")
+    match = pd.Series(pd.NA, index=frame.index, dtype="Int64")
+    for keys in (["api12", "facility_id"], ["api12"], ["facility_id"]):
+        missing = match.isna()
+        if not missing.any():
+            break
+        if len(keys) == 1:
+            # A fallback is ambiguous if the other identifier also found a well.
+            other = "facility_id" if keys == ["api12"] else "api12"
+            missing &= ~frame[other].isin(lookup[other].dropna())
+        unique = lookup.dropna(subset=keys).drop_duplicates(keys, keep=False)
+        selected = frame.loc[missing, keys].join(
+            unique.set_index(keys)["well_row"], on=keys
         )
-        for column in WELL_OUTPUT_COLUMNS:
-            if column in joined and column in fallback:
-                replacement = pd.Series(
-                    fallback[column].to_numpy(),
-                    index=joined.loc[missing].index,
-                )
-                joined.loc[missing, column] = joined.loc[missing, column].fillna(
-                    replacement
-                )
-    return joined
+        match.loc[missing] = selected["well_row"]
+    return frame.join(wells, on=match, rsuffix="_well", validate="many_to_one")
 
 
 def _candidate_rows(
@@ -334,9 +349,11 @@ def _candidate_rows(
 
 
 def _select_reference_depth(frame: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
-    tvd = pd.to_numeric(frame.get("max_tvd_ft"), errors="coerce")
-    md = pd.to_numeric(frame.get("max_md_ft"), errors="coerce")
+    tvd = pd.to_numeric(frame["max_tvd_ft"], errors="coerce").astype(float)
+    md = pd.to_numeric(frame["max_md_ft"], errors="coerce").astype(float)
+    invalid = np.isinf(tvd) | np.isinf(md) | tvd.gt(md)
     depth = tvd.where(tvd.gt(0), md)
+    depth = depth.where(depth.gt(0) & ~invalid)
     source = pd.Series(pd.NA, index=frame.index, dtype="object")
     source.loc[tvd.gt(0)] = "Max_TVD"
     source.loc[~tvd.gt(0) & md.gt(0)] = "Max_MD"
@@ -361,18 +378,13 @@ def _empty() -> pd.DataFrame:
 
 
 def _positive_count(frame: pd.DataFrame, columns: list[str]) -> int:
-    return int(
-        sum(
-            pd.to_numeric(frame[column], errors="coerce").gt(0).sum()
-            for column in columns
-        )
-    )
+    return int(sum(_finite_numeric(frame[column]).gt(0).sum() for column in columns))
 
 
 def _has_positive(frame: pd.DataFrame, columns: list[str]) -> pd.Series:
     result = pd.Series(False, index=frame.index)
     for column in columns:
-        result = result | pd.to_numeric(frame[column], errors="coerce").gt(0)
+        result = result | _finite_numeric(frame[column]).gt(0)
     return result
 
 

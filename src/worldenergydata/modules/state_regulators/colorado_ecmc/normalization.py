@@ -9,7 +9,8 @@ import pandas as pd
 
 def month_end(year: pd.Series, month: pd.Series) -> pd.Series:
     years = pd.to_numeric(year, errors="coerce").astype("Int64")
-    months = pd.to_numeric(month, errors="coerce").astype("Int64")
+    months = pd.to_numeric(month, errors="coerce")
+    months = months.where(months.isin(range(1, 13))).astype("Int64")
     text = years.astype("string") + "-" + months.astype("string").str.zfill(2) + "-01"
     return pd.to_datetime(text, errors="coerce") + pd.offsets.MonthEnd(0)
 

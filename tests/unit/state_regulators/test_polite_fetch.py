@@ -4,6 +4,8 @@ import json
 import shutil
 import threading
 from datetime import datetime, timezone
+from email.message import Message
+from http.client import IncompleteRead
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Iterator, cast
 
@@ -384,3 +386,34 @@ def test_dry_run_combines_cooldown_and_pacing(tmp_path: Any, server: Any) -> Non
     assert report["estimated_seconds"] >= 118
     assert state["requests"] == []
     assert fetcher.store.state["hosts"]["127.0.0.1"]["attempts"] == []
+
+
+def test_repeated_limits_apply_longest_wait(tmp_path, server):
+    origin, state = server
+    limits = Message()
+    limits["RateLimit-Limit"] = "10"
+    limits["RateLimit-Limit"] = "10;w=3600"
+    state["responses"] = [(200, limits, b"first")]
+    clock = Clock()
+    fetcher = make_fetcher(tmp_path, origin, clock, max_sleep_seconds=400)
+    fetcher.run([origin + "/first", origin + "/next"])
+    assert clock.waits == [360]
+
+
+def test_incomplete_body_keeps_cooldown_on_restart(tmp_path, server):
+    origin, state = server
+    headers = {"Transfer-Encoding": "chunked", "Retry-After": "120"}
+    state["responses"] = [(200, headers, b"8\r\npart")]
+    clock = Clock()
+    with pytest.raises(IncompleteRead):
+        make_fetcher(tmp_path, origin, clock).fetch(origin + "/first")
+    resumed = make_fetcher(tmp_path, origin, clock)
+    assert not resumed.store.state["completed"]
+    resumed.fetch(origin + "/next")
+    assert clock.waits == [120]
+
+
+def test_retry_after_asctime_is_utc():
+    now = datetime(2026, 10, 11, tzinfo=timezone.utc)
+    headers = {"Retry-After": "Sun Oct 11 00:01:00 2026"}
+    assert header_delay(headers, 2, 60, now) == 60

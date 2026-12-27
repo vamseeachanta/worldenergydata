@@ -11,6 +11,8 @@ from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import urlsplit
 
+from .http import check_length
+
 
 def validate_response(
     url: str, payload: bytes, headers: Mapping[str, str], status: int = 200
@@ -25,9 +27,11 @@ def validate_response(
         raise ValueError("Cannot cache a non-200 response")
     if not payload:
         raise ValueError("Cannot cache an empty payload")
-    media = {k.lower(): v for k, v in headers.items()}.get("content-type", "")
+    fields = {k.lower(): v for k, v in headers.items()}
+    check_length(len(payload), fields.get("content-length"))
+    media = fields.get("content-type", "")
     media = media.split(";", 1)[0].strip().lower()
-    text = payload.lstrip().lower()
+    text = payload.lstrip().removeprefix(b"\xef\xbb\xbf").lstrip().lower()
     html = media in {"text/html", "application/xhtml+xml"} or text.startswith(
         (b"<!doctype html", b"<html", b"<head", b"<body", b"<title", b"<h1")
     )

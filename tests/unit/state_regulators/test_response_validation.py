@@ -17,6 +17,13 @@ from worldenergydata.modules.state_regulators.fetch.storage import CacheStore
     "url,payload,headers,status",
     [
         ("data.csv", b"", {}, 200),
+        ("data.csv", b"a,b\n1,2\n", {"content-length": "12"}, 200),
+        (
+            "data.csv",
+            b"\xef\xbb\xbf<html><title>Server Error</title></html>",
+            {"Content-Type": "application/octet-stream"},
+            200,
+        ),
         ("data.csv", b"<html>unavailable</html>", {}, 200),
         ("data.zip", b"failure", {"Content-Type": "text/html"}, 200),
         ("page.aspx", b"<html><title>Server Error</title></html>", {}, 200),
@@ -68,6 +75,12 @@ def test_invalid_response_never_mutates_cache(tmp_path, url, payload, headers, s
     "suffix,payload,headers",
     [
         (".csv", b"", {}),
+        (".csv", b"a,b\n1,2\n", {"content-length": "12"}),
+        (
+            ".csv",
+            b"\xef\xbb\xbf<html><title>Server Error</title></html>",
+            {"Content-Type": "application/octet-stream"},
+        ),
         (".csv", b"<html>error</html>", {}),
         (".xls", b'{"error":"unavailable"}', {"Content-Type": "application/json"}),
         (".xlsx", b'{"error":"unavailable"}', {"Content-Type": "application/json"}),

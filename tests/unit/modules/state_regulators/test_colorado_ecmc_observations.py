@@ -6,6 +6,7 @@ import pytest
 from worldenergydata.modules.state_regulators.colorado_ecmc.parsers import (
     build_pressure_observations,
     build_quality_stats,
+    read_production_csv,
 )
 
 SETTINGS = {
@@ -289,3 +290,114 @@ def _well(api12, facility_id, max_tvd_ft=7994, max_md_ft=8150):
 
 def _wells():
     return pd.DataFrame([_well("051233249800", "420193")])
+
+
+def test_depth_match_uses_both_identifiers_in_either_order():
+    production = _production_rows([{"gas_pressure_tubing_psig": 85}])
+    wells = pd.DataFrame(
+        [
+            _well("051233249800", "420194", 4000),
+            _well("051233249800", "420193", 8000),
+        ]
+    )
+    for order in (wells, wells.iloc[::-1]):
+        rows = build_pressure_observations(production, order, SETTINGS)
+        assert rows["gradient_psi_ft"].item() == pytest.approx(99.7 / 8000)
+
+
+@pytest.mark.parametrize(
+    "other_api,other_facility",
+    [
+        ("051233249800", "420193"),
+        ("051233249800", "420194"),
+        ("051233249801", "420193"),
+    ],
+)
+def test_ambiguous_well_does_not_supply_a_depth(other_api, other_facility):
+    production = _production_rows([{"gas_pressure_tubing_psig": 85}])
+    wells = pd.DataFrame(
+        [
+            _well(other_api, other_facility, 4000),
+            _well(other_api, other_facility, 8000),
+        ]
+    )
+    assert build_pressure_observations(production, wells, SETTINGS).empty
+
+
+@pytest.mark.parametrize(
+    "tvd,md",
+    [(12000, 8000), (float("inf"), 8000), (None, float("inf")), (8000, float("inf"))],
+)
+def test_invalid_depth_pair_produces_no_gradient(tvd, md):
+    production = _production_rows([{"gas_pressure_tubing_psig": 85}])
+    wells = _wells().assign(max_tvd_ft=tvd, max_md_ft=md)
+    assert build_pressure_observations(production, wells, SETTINGS).empty
+
+
+@pytest.mark.parametrize("value", [-20, 0, True, float("nan"), float("inf"), "14.7"])
+def test_invalid_atmospheric_pressure_is_rejected(value):
+    production = _production_rows([{"gas_pressure_tubing_psig": 85}])
+    with pytest.raises(ValueError, match="atmospheric_psi"):
+        build_pressure_observations(
+            production, _wells(), dict(SETTINGS, atmospheric_psi=value)
+        )
+
+
+@pytest.mark.parametrize(
+    "month,pressure",
+    [
+        (1, "True"),
+        (1, "inf"),
+        (0, 85),
+        (13, 85),
+        ("", 85),
+        ("x", 85),
+        (1.5, 85),
+        ("True", 85),
+    ],
+)
+def test_invalid_csv_pressure_or_month_is_never_ranked(tmp_path, month, pressure):
+    path = tmp_path / "production.csv"
+    path.write_text(
+        "DocNum,ReportMonth,ReportYear,FacilityId,ApiCountyCode,ApiSequenceNumber,"
+        "ApiSidetrack,GasPressureTubing,GasPressureCasing,WaterPressureTubing,WaterPressureCasing\n"
+        f"1,{month},2025,420193,123,32498,0,{pressure},,,\n"
+    )
+    production = read_production_csv(path, {})
+    assert build_pressure_observations(production, _wells(), SETTINGS).empty
+
+
+def test_distinct_formations_keep_their_production():
+    production = _production_rows(
+        [
+            {"gas_pressure_tubing_psig": 85, "formation_code": "NBRR", "gas_mcf": 120},
+            {"gas_pressure_tubing_psig": 85, "formation_code": "JSND", "gas_mcf": 60},
+        ]
+    )
+    rows = build_pressure_observations(production, _wells(), SETTINGS)
+    assert rows.set_index("formation_code")["gas_mcf"].to_dict() == {
+        "NBRR": 120,
+        "JSND": 60,
+    }
+
+
+def test_conflicting_single_identifier_matches_are_ambiguous():
+    production = _production_rows([{"gas_pressure_tubing_psig": 85}])
+    wells = pd.DataFrame(
+        [
+            _well("051233249800", "420194", 4000),
+            _well("051233249801", "420193", 8000),
+        ]
+    )
+    assert build_pressure_observations(production, wells, SETTINGS).empty
+
+
+@pytest.mark.parametrize(
+    "missing,expected", [("max_tvd_ft", 8150), ("max_md_ft", 7994)]
+)
+def test_nullable_missing_depth_keeps_the_available_depth(missing, expected):
+    production = _production_rows([{"gas_pressure_tubing_psig": 85}])
+    wells = _wells().astype({"max_tvd_ft": "Float64", "max_md_ft": "Float64"})
+    wells.loc[0, missing] = pd.NA
+    rows = build_pressure_observations(production, wells, SETTINGS)
+    assert rows["reference_depth_ft"].item() == expected
