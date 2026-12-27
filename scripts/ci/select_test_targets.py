@@ -52,6 +52,9 @@ ALWAYS_XDIST = [
     "tests/workflows",
     "tests/governance",
     "tests/integration/reporting",
+    # Catalog row counts and coverage, about 1 s: any data edit can drift them
+    # and no module owns data/catalog/curation.yml (#2864).
+    "tests/unit/audit/test_curation_report.py",
 ]
 
 # Changing any of these can affect every module -> run the whole tree.
