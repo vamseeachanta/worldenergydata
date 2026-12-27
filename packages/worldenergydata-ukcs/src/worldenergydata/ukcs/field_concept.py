@@ -1,14 +1,7 @@
-"""UKCS field-metadata -> FieldConcept normalizer (#717).
+"""UKCS field metadata to FieldConcept via the shared #715 mapping.
 
-The current UK NSTA production slice has sparse metadata. The mapping therefore
-populates only fields that are defensible from the approved fixture/source path:
-name, UK basin-region key, optional water depth, and source label. The concept
-screening output is a wiring proof, not a published UK field recommendation.
-
-#795 adds the operator from the NSTA fields theme
-(:mod:`worldenergydata.ukcs.field_metadata`). Field status and the raw dates
-stay in that metadata record, outside ``FieldConcept``. When the field-level
-depth is missing, the wells-theme median depth fills it.
+Field type is a screening proxy for reservoir fluid. Dates, status and raw
+equity remain separate evidence because FieldConcept has no equivalent.
 """
 
 from __future__ import annotations
@@ -38,19 +31,31 @@ def _clean_text(value: Any) -> Optional[str]:
     return text or None
 
 
+def field_water_depth(value: Any) -> Optional[float]:
+    """Use the same missing-depth rule for the mapping, wells and economics."""
+    depth = number_from(value)
+    return depth if depth is not None and math.isfinite(depth) else None
+
+
+def _fluid_type(value: Any) -> Optional[str]:
+    # Exact NSTA feature subtypes only. Unknown codes leave the prior unset.
+    return {"OIL": "oil", "GAS": "gas", "COND": "condensate"}.get(value)
+
+
 _UK_MAPPING = FieldMetaMapping(
     {
         "name": FieldMapEntry("field_name", _title_name),
         "operator": FieldMapEntry("operator", _clean_text),
+        "fluid_type": FieldMapEntry("field_type", _fluid_type),
         "region": FieldMapEntry("region"),
-        "water_depth_m": FieldMapEntry("water_depth_m", number_from),
+        "water_depth_m": FieldMapEntry("water_depth_m", field_water_depth),
         "data_source": FieldMapEntry("source"),
     }
 )
 
 
 def ukcs_field_to_concept(field_meta: Dict[str, Any]):
-    """Build a sparse UK ``FieldConcept`` from approved UKCS metadata."""
+    """Build a UK ``FieldConcept`` from approved UKCS metadata."""
     meta = dict(field_meta)
     if "field_name" not in meta and "field" in meta:
         meta["field_name"] = meta["field"]
@@ -60,7 +65,7 @@ def ukcs_field_to_concept(field_meta: Dict[str, Any]):
 
 
 def uk_field_meta_mapping() -> FieldMetaMapping:
-    """Return the UKCS sparse FieldConcept mapping."""
+    """Return the UKCS FieldConcept mapping."""
     return _UK_MAPPING
 
 
@@ -90,7 +95,7 @@ def ukcs_field_to_concept_with_metadata(
 
     ``fields_metadata`` is the record returned by
     :func:`worldenergydata.ukcs.field_metadata.read_fields_theme_metadata`;
-    only its operator enters the concept. ``wells_depth`` is the record from
+    its operator and field type inform the concept. ``wells_depth`` is the record from
     :func:`worldenergydata.ukcs.field_metadata.read_wells_theme_water_depth`;
     its median depth is used only when ``field_meta`` has no finite water depth.
     Either may be ``None``; anything else that is not a ``dict`` raises
@@ -112,11 +117,12 @@ def ukcs_field_to_concept_with_metadata(
         raise ValueError("field_meta needs a non-blank field name to link metadata")
     if fields_metadata is not None:
         _link(name, fields_metadata, "fields-theme metadata")
-        if fields_metadata.get("operator") is not None:
-            meta["operator"] = fields_metadata["operator"]
+        for key in ("operator", "field_type"):
+            if fields_metadata.get(key) is not None:
+                meta[key] = fields_metadata[key]
     if wells_depth is not None:
         _link(name, wells_depth, "wells-theme depth")
-        depth = number_from(meta.get("water_depth_m"))
+        depth = field_water_depth(meta.get("water_depth_m"))
         well_depth = wells_depth.get("water_depth_m")
         well_value = None
         if well_depth is not None:
@@ -135,6 +141,6 @@ def ukcs_field_to_concept_with_metadata(
                     f"wells_depth water_depth_m must be finite metres >= 0, "
                     f"not {well_depth!r}"
                 )
-        if depth is None or not math.isfinite(depth):
+        if depth is None:
             meta["water_depth_m"] = well_value
     return ukcs_field_to_concept(meta)
