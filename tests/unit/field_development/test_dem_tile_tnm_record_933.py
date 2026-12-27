@@ -45,6 +45,22 @@ def test_publication_date_matches_the_fgdc_pubdate():
     assert record["publication_date"].replace("-", "") == pubdate
 
 
+@pytest.mark.parametrize("old,new", [("n30w096", "n31w096"), ("20260623", "20240229")])
+def test_historical_head_cannot_certify_another_url(old, new):
+    product_row = deepcopy(_probe_row())
+    product = product_row["tnm_product"]
+    product["download_url"] = product["download_url"].replace(old, new)
+    _refused(product_row)
+
+
+def test_historical_head_and_product_must_identify_the_pinned_tile():
+    row = deepcopy(_probe_row())
+    product = row["tnm_product"]
+    adjacent = product["download_url"].replace("n30w096", "n31w096")
+    product["download_url"] = product["object_match"]["historical_url"] = adjacent
+    _refused(row)
+
+
 @pytest.mark.parametrize(
     "key, value",
     [

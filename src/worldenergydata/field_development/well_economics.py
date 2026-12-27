@@ -20,7 +20,10 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 from dataclasses import dataclass, field
+from datetime import date
+from numbers import Real
 from pathlib import Path
 
 import yaml
@@ -30,6 +33,7 @@ from worldenergydata.bsee.analysis.cost.models import (
     WaterDepthBand,
     classify_water_depth_band,
 )
+from worldenergydata.field_development.phase_norms import BASIS_DAYS
 
 SCHEMA_VERSION = "1.0"
 FT_TO_M = 0.3048
@@ -152,6 +156,21 @@ def _year_of(datestr) -> int | None:
         return None
 
 
+def _finite_number(value) -> bool:
+    return (
+        isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(value)
+    )
+
+
+def _rig_days(well: dict, key: str) -> float:
+    value = well.get(key)
+    if value is None:
+        return 0
+    if not _finite_number(value) or value < 0:
+        raise ValueError(f"{key} must be a finite nonnegative number")
+    return value
+
+
 def load_revenue_map(csv_path: str | Path) -> dict[str, tuple[float, str]]:
     """api12 -> (est_revenue_mm, revenue_flag), string-keyed.
 
@@ -169,6 +188,8 @@ def load_revenue_map(csv_path: str | Path) -> dict[str, tuple[float, str]]:
         if missing:
             raise ValueError(f"{csv_path}: missing column(s) {sorted(missing)}")
         for line, r in enumerate(reader, 2):
+            if None in r:
+                raise ValueError(f"{csv_path} line {line}: surplus CSV fields")
             api = (r.get("api12") or "").strip().zfill(12)
             raw = (r.get("est_revenue_mm") or "").strip()
             if not raw:
@@ -182,6 +203,8 @@ def load_revenue_map(csv_path: str | Path) -> dict[str, tuple[float, str]]:
                     f"{csv_path} line {line}: est_revenue_mm {raw!r} is not a "
                     "number; text and thousands separators are not parsed"
                 ) from exc
+            if not math.isfinite(mm):
+                raise ValueError(f"{csv_path} line {line}: nonfinite est_revenue_mm")
             entry = (mm, (r.get("revenue_flag") or "").strip())
             if out.get(api, entry) != entry:
                 raise ValueError(
@@ -193,7 +216,7 @@ def load_revenue_map(csv_path: str | Path) -> dict[str, tuple[float, str]]:
 
 
 def norms_comparison(well: dict, field_id: str, norms_path: str | Path) -> dict:
-    """Well-vs-field/play drill-days comparison from the #848 norms contract.
+    """Compare spud-to-TD calendar days with #848 field and play medians.
 
     Degrades to ``{"state": "pending"}`` on absent, malformed, or partial
     contract — never crashes, never fabricates.
@@ -210,25 +233,29 @@ def norms_comparison(well: dict, field_id: str, norms_path: str | Path) -> dict:
             and e["metric_id"] == "drill_days_median"
             and e.get("field")
         )
-    except (json.JSONDecodeError, KeyError, StopIteration):
+        play = entry.get("play", {})
+        metrics = {"field": entry["field"]}
+        if play.get("status") == "ok":
+            metrics["play"] = play["metric"]
+    except (ValueError, KeyError, StopIteration, TypeError, AttributeError):
         return {"state": "pending"}
-    days = well.get("drilling_rig_days")
-    field_median = entry["field"]["value"]
-    out = {
-        "state": "ok",
-        "field_median": field_median,
-        "field_n": entry["field"]["n"],
-    }
-    if days:
-        out["well_vs_field_pct"] = round((days - field_median) / field_median * 100, 1)
-    play = entry.get("play") or {}
-    if play.get("status") == "ok" and play.get("metric"):
-        out["play_median"] = play["metric"]["value"]
-        out["play_n"] = play["metric"]["n"]
-        if days:
-            out["well_vs_play_pct"] = round(
-                (days - out["play_median"]) / out["play_median"] * 100, 1
-            )
+    try:
+        spud = date.fromisoformat(well.get("spud_date"))
+        days = (date.fromisoformat(well.get("td_date")) - spud).days
+    except (TypeError, ValueError):
+        days = None
+
+    out = {"state": "ok"}
+    for side, metric in metrics.items():
+        if not isinstance(metric, dict) or metric.get("basis") != BASIS_DAYS:
+            return {"state": "pending"}
+        median, n = metric.get("value"), metric.get("n")
+        if not _finite_number(median) or median <= 0 or type(n) is not int or n <= 0:
+            return {"state": "pending"}
+        out[f"{side}_median"] = median
+        out[f"{side}_n"] = n
+        if days is not None and days > 0:
+            out[f"well_vs_{side}_pct"] = round((days - median) / median * 100, 1)
     return out
 
 
@@ -278,6 +305,8 @@ def compute_well_economics(
     """
     if revenue is not None and not (isinstance(revenue, tuple) and len(revenue) == 2):
         raise TypeError("revenue must be a (est_revenue_mm, revenue_flag) tuple")
+    if revenue is not None and not _finite_number(revenue[0]):
+        raise ValueError("revenue must be a finite number")
 
     region = cfg["region"]
     hpht = bool(cfg.get("hpht_fields", {}).get(field_ctx["id"], False))
@@ -287,8 +316,8 @@ def compute_well_economics(
     notes = [NOMINAL_NOTE]
     rate_cells: list[RateCell] = []
 
-    drill_days = well.get("drilling_rig_days") or 0
-    compl_days = well.get("completion_rig_days") or 0
+    drill_days = _rig_days(well, "drilling_rig_days")
+    compl_days = _rig_days(well, "completion_rig_days")
 
     drill_cost = compl_cost = total_cost = None
     if drill_days > 0 or compl_days > 0:
@@ -328,8 +357,10 @@ def compute_well_economics(
                 )
                 rate_cells.append(cell)
                 compl_cost = compl_days * cell.usd_per_day
-        parts = [c for c in (drill_cost, compl_cost) if c is not None]
-        total_cost = sum(parts) if parts else None
+        if (not drill_days or drill_cost is not None) and (
+            not compl_days or compl_cost is not None
+        ):
+            total_cost = (drill_cost or 0) + (compl_cost or 0)
 
     rev_mm = rev_flag = None
     if revenue is not None:
@@ -344,7 +375,11 @@ def compute_well_economics(
     ratio = reason = None
     if total_cost is None:
         coverage = "suppressed"
-        reason = "insufficient day data — no proxy cost"
+        reason = (
+            "missing activity vintage — incomplete proxy cost"
+            if drill_days or compl_days
+            else "insufficient day data — no proxy cost"
+        )
     elif rev_mm is None:
         coverage = "suppressed"
         reason = "no benchmark revenue row"

@@ -25,6 +25,12 @@ from worldenergydata.private_data import PrivateDataMissing
         ("WD030", ("WD", 30)),
         ("East Breaks 602", ("EB", 602)),
         ("Main Pass Block 123", ("MP", 123)),
+        ("Corpus Christi 744", ("CC", 744)),
+        ("Mustang Island 744", ("MU", 744)),
+        ("Sabine Pass 17", None),
+        ("Sabine Pass LA 17", ("SA", 17)),
+        ("Sabine Pass Texas 17", ("SX", 17)),
+        ("Green Canyon 254.5", None),
         ("Galveston Area 255", ("GA", 255)),
         ("PL 218 - 6706/12", None),
         ("", None),
@@ -102,3 +108,40 @@ def test_crosswalk_retains_unparsed_external_rows(sources):
     assert len(rows) == 3
     assert rows[-1].match_type == "unparsed"
     assert not any(r.matched for r in rows)
+
+
+def test_only_gulf_blocks_can_match(tmp_path):
+    fields = tmp_path / "fields.csv"
+    fields.write_text(
+        "FIELD_NAME,COUNTRY,BLOCK,US_GOM_FLAG\n"
+        "Licence,Norway,PL 023,N\n"
+        "Field,US,South Pelto 23,Y\n"
+    )
+    licence, field = build_bsee_crosswalk(["PL023"], fields, gom_only=False)
+    assert not licence.matched and licence.bsee_block_key is None
+    assert field.matched and field.bsee_block_key == "PL23"
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [("150,5", 150.5), ("1,234.5", 1234.5), ("NaN", None), ("inf", None)],
+)
+def test_depth_conventions(tmp_path, raw, expected):
+    fields = tmp_path / "fields.csv"
+    fields.write_text(f'FIELD_NAME,WATER_DEPTH_M\nField,"{raw}"\n')
+    assert load_subseaiq_fields(fields)[0].water_depth_m == expected
+
+
+def test_ambiguous_depth_is_refused(tmp_path):
+    fields = tmp_path / "fields.csv"
+    fields.write_text('FIELD_NAME,WATER_DEPTH_M\nField,"1,234"\n')
+    with pytest.raises(ValueError, match="WATER_DEPTH_M"):
+        load_subseaiq_fields(fields)
+
+
+def test_external_sources_are_preserved_or_unknown(tmp_path):
+    fields = tmp_path / "fields.csv"
+    fields.write_text("FIELD_NAME,DATA_SOURCE\nA,Synthetic survey 2025\nB,\n")
+    a, b = load_subseaiq_fields(fields)
+    assert a.data_source == "Synthetic survey 2025"
+    assert b.data_source is None

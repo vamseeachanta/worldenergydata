@@ -1,6 +1,7 @@
 # ABOUTME: TDD suite for per-well economics (issue #849) — rig-day proxy cost,
 # ABOUTME: benchmark revenue verbatim, coverage matrix with honest degradation.
 
+import json
 from pathlib import Path
 
 import pytest
@@ -76,6 +77,92 @@ A008 = {
     "first_oil": "2022-07-01",
     "status": "producing",
 }
+
+BASELINE = dict(
+    A004,
+    drilling_rig_days=10,
+    completion_rig_days=10,
+    spud_date="2020-01-01",
+    td_date="2020-03-01",
+    first_oil="2020-05-01",
+)
+
+
+@pytest.mark.parametrize(
+    "missing", [{"spud_date": None}, {"first_oil": None, "td_date": None}]
+)
+def test_unpriced_activity_suppresses_total(loader, rates_dir, missing):
+    args = FIELD_CTX, (18, ""), loader, rates_dir, CFG
+    priced = we.compute_well_economics(BASELINE, *args)
+    assert priced.construction_cost_usd == 1_800_000
+    assert priced.coverage_ratio == 10
+    partial = we.compute_well_economics(dict(BASELINE, **missing), *args)
+    assert partial.construction_cost_usd is None
+    assert partial.coverage_ratio is None
+    assert partial.coverage_status == "suppressed"
+
+
+@pytest.mark.parametrize("key", ["drilling_rig_days", "completion_rig_days"])
+@pytest.mark.parametrize("days", [float("nan"), float("inf"), -1, True, False])
+def test_invalid_rig_days(loader, rates_dir, key, days):
+    with pytest.raises(ValueError, match=key):
+        we.compute_well_economics(
+            {**BASELINE, key: days}, FIELD_CTX, (18, ""), loader, rates_dir, CFG
+        )
+
+
+@pytest.mark.parametrize("raw", ["1,234", "NaN", "Inf"])
+def test_invalid_revenue_csv(tmp_path, raw):
+    path = tmp_path / "benchmark.csv"
+    path.write_text(f"api12,est_revenue_mm\n608124006001,{raw}\n")
+    with pytest.raises(ValueError, match="line 2"):
+        we.load_revenue_map(path)
+
+
+@pytest.mark.parametrize("mm", [float("nan"), float("inf")])
+def test_nonfinite_revenue_tuple(loader, rates_dir, mm):
+    with pytest.raises(ValueError, match="revenue"):
+        we.compute_well_economics(BASELINE, FIELD_CTX, (mm, ""), loader, rates_dir, CFG)
+
+
+@pytest.fixture
+def norms(tmp_path):
+    metric = {"value": 36.5, "n": 24, "basis": "calendar_days"}
+    entry = {
+        "field_id": "big_foot",
+        "metric_id": "drill_days_median",
+        "field": metric,
+        "play": {"status": "ok", "metric": dict(metric, value=40)},
+    }
+    path = tmp_path / "norms.json"
+    path.write_text(json.dumps({"entries": [entry]}))
+    return path
+
+
+def test_norms_use_elapsed_calendar_days(norms):
+    result = we.norms_comparison(BASELINE, "big_foot", norms)
+    assert result["well_vs_field_pct"] == 64.4
+    assert result["well_vs_play_pct"] == 50
+    undated = dict(BASELINE, td_date=None)
+    assert "well_vs_field_pct" not in we.norms_comparison(undated, "big_foot", norms)
+
+
+@pytest.mark.parametrize("side", ["field", "play"])
+@pytest.mark.parametrize(
+    "bad",
+    [{"value": 0, "n": 24}, {"value": 36.5}, {"value": float("inf"), "n": 2}, None],
+)
+def test_partial_norms_are_pending(norms, side, bad):
+    doc = json.loads(norms.read_text())
+    entry = doc["entries"][0]
+    if bad is not None:
+        bad = {"basis": "calendar_days", **bad}
+    if side == "field":
+        entry["field"] = bad
+    else:
+        entry["play"]["metric"] = bad
+    norms.write_text(json.dumps(doc))
+    assert we.norms_comparison(BASELINE, "big_foot", norms) == {"state": "pending"}
 
 
 # 1 — exact unit arithmetic USD -> $MM

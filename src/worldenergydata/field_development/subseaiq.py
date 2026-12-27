@@ -23,6 +23,7 @@ Default reads use the configured offshore asset catalog.
 from __future__ import annotations
 
 import csv
+import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -34,6 +35,7 @@ from worldenergydata.field_development.models import FieldConcept
 from worldenergydata.private_data import offshore_assets_dir
 
 # BOEM Gulf-of-Mexico planning-area name → official abbreviation.
+# https://www.data.boem.gov/Main/HtmlPage.aspx?page=ogorAFields
 AREA_ABBR: dict[str, str] = {
     "MISSISSIPPI CANYON": "MC",
     "GREEN CANYON": "GC",
@@ -66,9 +68,12 @@ AREA_ABBR: dict[str, str] = {
     "LLOYD RIDGE": "LL",
     "DE SOTO CANYON": "DC",
     "GALVESTON": "GA",
-    "SABINE PASS": "SB",
+    "SABINE PASS LA": "SA",
+    "SABINE PASS LOUISIANA": "SA",
+    "SABINE PASS TX": "SX",
+    "SABINE PASS TEXAS": "SX",
     "PORT ISABEL": "PI",
-    "CORPUS CHRISTI": "MU",
+    "CORPUS CHRISTI": "CC",
 }
 
 
@@ -129,14 +134,15 @@ def bsee_block_key(block: str) -> Optional[tuple[str, int]]:
     Handles full area names ("Green Canyon 254"), already-abbreviated codes
     ("MC26"), and multi-block fields ("Mississippi Canyon 108, 109" → first
     block). Zero-padding is normalized via integer block numbers. Returns None
-    if no GoM area/block can be parsed (e.g. a North Sea "PL 218" licence).
+    if no area/block can be parsed. Abbreviations alone cannot establish
+    Gulf origin. Sabine Pass requires a state, e.g. "Sabine Pass LA 17".
     """
     if not block:
         return None
     s = str(block).upper().split(",")[0].strip()
     # Full area name + number. Drop stray "BLOCK"/"AREA"/"LEASE" filler words
     # ("Main Pass Block 123", "Galveston Area 255").
-    m = re.match(r"([A-Z][A-Z ]+?)\s+0*(\d+)", s)
+    m = re.fullmatch(r"([A-Z][A-Z ]+?)\s+0*(\d+)", s)
     if m:
         area = re.sub(r"\b(BLOCK|AREA|LEASE)\b", " ", m.group(1)).strip()
         area = re.sub(r"\s+", " ", area)
@@ -172,11 +178,22 @@ def _year(text: str) -> Optional[int]:
     return int(m.group(0)) if m else None
 
 
-def _float(text: str) -> Optional[float]:
+def _water_depth(text: Optional[str]) -> Optional[float]:
+    raw = (text or "").strip()
+    if "," in raw:
+        if re.fullmatch(r"[+-]?\d{1,3},\d{3}", raw):
+            raise ValueError(f"ambiguous WATER_DEPTH_M {raw!r}, use a decimal point")
+        if re.fullmatch(r"[+-]?\d{1,3}(,\d{3})+(\.\d+)?", raw):
+            raw = raw.replace(",", "")
+        elif re.fullmatch(r"[+-]?\d+,\d+", raw):
+            raw = raw.replace(",", ".")
+        else:
+            raise ValueError(f"invalid WATER_DEPTH_M {raw!r}")
     try:
-        return float(str(text).replace(",", ""))
-    except (TypeError, ValueError):
+        depth = float(raw)
+    except ValueError:
         return None
+    return depth if math.isfinite(depth) else None
 
 
 def _load_facility_picks(
@@ -227,6 +244,7 @@ def load_subseaiq_fields(
         One :class:`FieldConcept` per field (rows with an empty name are skipped).
     """
     path = _curated_fields_path(csv_path)
+    default_source = "SubseaIQ (og-website-db, ~2014)" if csv_path is None else None
     picks = _load_facility_picks(facilities_csv) if enrich_facilities else {}
     out: list[FieldConcept] = []
     with open(path, newline="", encoding="utf-8") as fh:
@@ -241,11 +259,12 @@ def load_subseaiq_fields(
                     name=name,
                     operator=operator,
                     region=(row.get("COUNTRY") or None),
-                    water_depth_m=_float(row.get("WATER_DEPTH_M")),
+                    water_depth_m=_water_depth(row.get("WATER_DEPTH_M")),
                     fluid_type=_fluid_from_reserve_type(row.get("RESERVE_TYPE", "")),
                     concept_type=concept_type,
                     year_first_oil=_year(row.get("PRODUCTION_START")),
-                    data_source="SubseaIQ (og-website-db, ~2014)",
+                    data_source=(row.get("DATA_SOURCE") or "").strip()
+                    or default_source,
                 )
             )
     return out
@@ -277,10 +296,11 @@ def build_bsee_crosswalk(
             name = (row.get("FIELD_NAME") or "").strip()
             if not name:
                 continue
-            if gom_only and (row.get("US_GOM_FLAG") or "").strip() != "Y":
+            is_gulf = (row.get("US_GOM_FLAG") or "").strip() == "Y"
+            if gom_only and not is_gulf:
                 continue
             block = (row.get("BLOCK") or "").strip()
-            key = bsee_block_key(block)
+            key = bsee_block_key(block) if is_gulf else None
             if key is None:
                 rows.append(CrosswalkRow(name, block, None, False, "unparsed"))
                 continue
