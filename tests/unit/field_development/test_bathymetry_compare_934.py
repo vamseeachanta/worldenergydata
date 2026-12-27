@@ -169,3 +169,20 @@ def test_reference_coarser_than_candidate_refused() -> None:
             _candidate(np.ones((2, 2))),
             _reference(),
         )
+
+
+def test_paired_cells_mask_matches_the_comparison_counts() -> None:
+    """The mask is the comparison's own pairing: the upper-left block is excluded.
+
+    Rows of the mask follow the candidate latitude axis (0.25, 0.75), so the
+    incomplete upper-left block is row 1, column 0. Its count equals
+    ``paired_cells`` of ``compare_depth_grids`` for the same grids.
+    """
+    from worldenergydata.field_development.bathymetry_compare import paired_cells
+
+    candidate = _candidate(np.array([[101.0, 190.0], [330.0, 400.0]]))
+    mask = paired_cells(_reference(), candidate)
+    assert mask.tolist() == [[True, True], [False, True]]
+    assert (
+        int(mask.sum()) == compare_depth_grids(_reference(), candidate)["paired_cells"]
+    )

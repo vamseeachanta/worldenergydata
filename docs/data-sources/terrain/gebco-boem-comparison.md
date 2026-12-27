@@ -4,7 +4,9 @@ In three 0.25° boxes of the northern Gulf of Mexico deepwater, GEBCO 2024 is
 shallower than the BOEM 3D-seismic grid by a median of 5.0 m to 14.8 m. The
 RMS difference is 15.6 m to 33.8 m over median depths of 951 m to 2706 m.
 The 95th-percentile absolute difference is 1.5 % to 6.1 % of the BOEM depth.
-These figures describe agreement between two representations. No project
+Every paired GEBCO cell is coded Seismic in the GEBCO type-identifier grid,
+so these figures describe agreement between two representations of seismic
+data, not an independent check. No project
 accuracy criterion is applied, so suitability for engineering use is not
 established.
 
@@ -14,6 +16,7 @@ established.
 | --- | --- | --- |
 | Initial | 2026-12-26 | First comparison against a finer survey grid (#934). |
 | R1 | 2026-12-26 | GEBCO TID codes counted in the three boxes; independence bullet revised (#934). |
+| R2 | 2026-12-26 | GEBCO type-identifier (TID) grid read for the same cells: every paired cell is coded Seismic, so the comparison is not an independent cross-check (#934). |
 
 ## Inputs
 
@@ -53,6 +56,27 @@ counted, never filled. The median BOEM sub-cell standard deviation (5.7 m to
 8.8 m) is relief inside one GEBCO cell. It is the part of the spread that no
 15 arc-second grid can represent.
 
+## GEBCO type identifier in the same cells
+
+`scripts/field_development/summarise_gebco_tid_boxes.py` reads the GEBCO 2024
+TID grid (`GEBCO_2024_TID.nc`, SHA-256 as pinned in `bathymetry_manifest.json`,
+fetched 2026-12-26) for the three boxes with `read_tid_grid`. It selects cells
+by centre, as the depth reader does, and checks that the TID and depth axes are
+equal. It splits each box with `paired_cells`, the pairing rule of
+`compare_depth_grids`; the paired counts equal the table above. Results are in
+`gebco-tid-boxes-2026-12-26.json`.
+
+| Box | Paired cells: TID 12 Seismic / paired | Cells not paired, by TID code |
+| --- | --- | --- |
+| Lower slope | 3422 / 3422 | 178 Seismic |
+| Sigsbee plain | 2360 / 2360 | 1009 Multibeam, 210 Seismic, 16 satellite-gravity prediction (40), 5 bathymetric sounding (44) |
+| Western slope | 3540 / 3540 | 60 Seismic |
+
+The code names are those of the file's `comment` attribute. The `tid`
+variable's `flag_meanings` holds 18 names for its 19 `flag_values`
+(`iceberg_groundingpre-generated_grid`), so the reader takes no names from it.
+All Multibeam cells in the Sigsbee box are unpaired.
+
 ## Reader defect found and fixed
 
 The BOEM west GeoTIFF declares nodata 0.0, yet a raw read of the Sigsbee box
@@ -82,19 +106,21 @@ Table 2. GEBCO 2024 TID counts per box, run 2026-12-26. Full values are in
 `gebco-tid-boem-boxes-2026-12-26.json`.
 
 In the Sigsbee box, 1030 cells are not coded seismic, and 1062 cells were
-excluded from Table 1 as incomplete BOEM coverage. The two counts are close.
-Whether they are the same cells is not established, because the comparison
-JSON holds no per-cell mask. The file's `flag_meanings` attribute joins two
+excluded from Table 1 as incomplete BOEM coverage.
+The pairing mask shows that all 1030 non-seismic cells are unpaired. The
+mask combines incomplete coverage and the 178 edge exclusions, so it cannot
+by itself distinguish those two reasons for any one cell. The file's
+`flag_meanings` attribute joins two
 names without a separator (18 words for 19 codes), so the reader checks
 `flag_values` against the documented codes and does not parse the names.
 
 ## Not established
 
-- Independence. The GEBCO TID grid (next section) codes every GEBCO cell in
-  the lower-slope and western-slope boxes as seismic, the method of the BOEM
-  grid. TID codes the data type, not the contributing survey, so derivation
-  from BOEM specifically is not established. Independence is not shown, and
-  this comparison should not be read as an independent cross-check.
+- Source identity. Every paired GEBCO cell is coded TID 12, Seismic, and the BOEM grid is built from 3D seismic. A TID code names a data
+  type, not a survey, so that these GEBCO cells derive from the BOEM grid
+  itself is inferred, not established; the GEBCO contributor list for the
+  Gulf of Mexico was not read. The comparison is treated as a representation
+  check, not an independent cross-check.
 - Vertical datum. BOEM depths come from seismic travel time and the manifest
   records no vertical datum. The sea-level reference of the two grids is not
   reconciled here.

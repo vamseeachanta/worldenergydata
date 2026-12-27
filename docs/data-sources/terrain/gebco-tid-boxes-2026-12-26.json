@@ -1,0 +1,231 @@
+{
+  "issue": "worldenergydata#934",
+  "run_utc": "2026-12-26T07:02:34+00:00",
+  "source": {
+    "source_id": "gebco_type_identifier_grid",
+    "sha256": "2e8ffbb6bf4774149e4a973c4d92a094cf655838f371dd85a6eeb9a90257fcff"
+  },
+  "depth_sources": {
+    "candidate": {
+      "source_id": "gebco_global_bathymetry",
+      "sha256": "cc9db9155d5070839d3d2ba65e5b64a07a15689b3479085a3d83d15675d1d6a7"
+    },
+    "reference": {
+      "source_id": "boem_gom_bathymetry",
+      "sha256": "002b07455edc9b8da2a174310822a373dd6213a8f8c62c5d5a3ea54849f21581"
+    }
+  },
+  "method": "Every GEBCO 15 arc-second cell whose centre lies in the box, as in the depth comparison, counted per TID code; then split into the cells the depth comparison pairs with BOEM (paired_cells, full coverage) and the rest. A TID code is a data type, not a source survey.",
+  "boxes": [
+    {
+      "cells": 3600,
+      "codes": {
+        "12": {
+          "name": "Seismic",
+          "group": "direct",
+          "cells": 3600,
+          "fraction": 1.0
+        }
+      },
+      "groups": {
+        "land": 0,
+        "direct": 3600,
+        "indirect": 0,
+        "unknown": 0
+      },
+      "name": "lower_slope_93.50W_27.00N",
+      "bbox_wgs84": [
+        -93.5,
+        27.0,
+        -93.25,
+        27.25
+      ],
+      "paired_with_boem": {
+        "cells": 3422,
+        "codes": {
+          "12": {
+            "name": "Seismic",
+            "group": "direct",
+            "cells": 3422,
+            "fraction": 1.0
+          }
+        },
+        "groups": {
+          "land": 0,
+          "direct": 3422,
+          "indirect": 0,
+          "unknown": 0
+        }
+      },
+      "not_paired": {
+        "cells": 178,
+        "codes": {
+          "12": {
+            "name": "Seismic",
+            "group": "direct",
+            "cells": 178,
+            "fraction": 1.0
+          }
+        },
+        "groups": {
+          "land": 0,
+          "direct": 178,
+          "indirect": 0,
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "cells": 3600,
+      "codes": {
+        "11": {
+          "name": "Multibeam",
+          "group": "direct",
+          "cells": 1009,
+          "fraction": 0.2802777777777778
+        },
+        "12": {
+          "name": "Seismic",
+          "group": "direct",
+          "cells": 2570,
+          "fraction": 0.7138888888888889
+        },
+        "40": {
+          "name": "Predicted based on satellite-derived gravity data",
+          "group": "indirect",
+          "cells": 16,
+          "fraction": 0.0044444444444444444
+        },
+        "44": {
+          "name": "Bathymetric sounding",
+          "group": "indirect",
+          "cells": 5,
+          "fraction": 0.001388888888888889
+        }
+      },
+      "groups": {
+        "land": 0,
+        "direct": 3579,
+        "indirect": 21,
+        "unknown": 0
+      },
+      "name": "sigsbee_plain_92.25W_25.75N",
+      "bbox_wgs84": [
+        -92.25,
+        25.75,
+        -92.0,
+        26.0
+      ],
+      "paired_with_boem": {
+        "cells": 2360,
+        "codes": {
+          "12": {
+            "name": "Seismic",
+            "group": "direct",
+            "cells": 2360,
+            "fraction": 1.0
+          }
+        },
+        "groups": {
+          "land": 0,
+          "direct": 2360,
+          "indirect": 0,
+          "unknown": 0
+        }
+      },
+      "not_paired": {
+        "cells": 1240,
+        "codes": {
+          "11": {
+            "name": "Multibeam",
+            "group": "direct",
+            "cells": 1009,
+            "fraction": 0.8137096774193548
+          },
+          "12": {
+            "name": "Seismic",
+            "group": "direct",
+            "cells": 210,
+            "fraction": 0.1693548387096774
+          },
+          "40": {
+            "name": "Predicted based on satellite-derived gravity data",
+            "group": "indirect",
+            "cells": 16,
+            "fraction": 0.012903225806451613
+          },
+          "44": {
+            "name": "Bathymetric sounding",
+            "group": "indirect",
+            "cells": 5,
+            "fraction": 0.004032258064516129
+          }
+        },
+        "groups": {
+          "land": 0,
+          "direct": 1219,
+          "indirect": 21,
+          "unknown": 0
+        }
+      }
+    },
+    {
+      "cells": 3600,
+      "codes": {
+        "12": {
+          "name": "Seismic",
+          "group": "direct",
+          "cells": 3600,
+          "fraction": 1.0
+        }
+      },
+      "groups": {
+        "land": 0,
+        "direct": 3600,
+        "indirect": 0,
+        "unknown": 0
+      },
+      "name": "western_slope_94.75W_26.25N",
+      "bbox_wgs84": [
+        -94.75,
+        26.25,
+        -94.5,
+        26.5
+      ],
+      "paired_with_boem": {
+        "cells": 3540,
+        "codes": {
+          "12": {
+            "name": "Seismic",
+            "group": "direct",
+            "cells": 3540,
+            "fraction": 1.0
+          }
+        },
+        "groups": {
+          "land": 0,
+          "direct": 3540,
+          "indirect": 0,
+          "unknown": 0
+        }
+      },
+      "not_paired": {
+        "cells": 60,
+        "codes": {
+          "12": {
+            "name": "Seismic",
+            "group": "direct",
+            "cells": 60,
+            "fraction": 1.0
+          }
+        },
+        "groups": {
+          "land": 0,
+          "direct": 60,
+          "indirect": 0,
+          "unknown": 0
+        }
+      }
+    }
+  ]
+}
