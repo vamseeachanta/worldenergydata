@@ -5,10 +5,11 @@ Orchestrates all view components to render complete well detail pages
 with production charts, economic metrics, and verification status.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from io import BytesIO
 from typing import Any, Dict, Optional
 
+import numpy as np
 import pandas as pd
 
 from worldenergydata.common.result_display import (
@@ -16,7 +17,9 @@ from worldenergydata.common.result_display import (
     format_amount,
     format_irr,
     format_payback,
+    is_missing,
 )
+from worldenergydata.common.validation.validators import validate_date_format
 
 from .views_decline import DeclineCurveAnalyzer
 from .views_financial import (
@@ -30,6 +33,61 @@ from .views_financial import (
 from .views_production import ProductionChartBuilder
 from .views_utils import WellDetailConfig, logger
 from .views_verification import AuditTrailLink, VerificationStatusBadge
+
+_STATUS_RANK = {"failed": 0, "indeterminate": 1, "pending": 2, "verified": 3}
+
+
+def _verification_times(dates) -> pd.DatetimeIndex:
+    """Instants in UTC of verification dates; NaT where a date is missing.
+
+    Accepted: ``datetime``, ``date``, ``pd.Timestamp`` and ``np.datetime64``
+    values, and text that starts with a calendar date ``YYYY-MM-DD`` in ISO
+    8601 (optional time and offset). Naive values are read as UTC. Missing
+    entries (None, NaN, NaT) become NaT. Refused with ``ValueError``:
+    booleans, numbers, timedeltas, complex values, masked entries, times
+    without a date and other text.
+    """
+    if isinstance(dates, pd.DatetimeIndex) or pd.api.types.is_datetime64_any_dtype(
+        getattr(dates, "dtype", None)
+    ):
+        return pd.DatetimeIndex(pd.to_datetime(dates, utc=True))
+    times = []
+    for value in dates:
+        if is_missing(value):
+            times.append(pd.NaT)
+        elif isinstance(value, (datetime, date, np.datetime64)):
+            times.append(pd.Timestamp(value))
+        elif isinstance(value, str):
+            calendar_ok, _ = validate_date_format(value.strip()[:10], "%Y-%m-%d")
+            parsed = pd.to_datetime(
+                pd.Series([value.strip()]), format="ISO8601", errors="coerce", utc=True
+            ).iloc[0]
+            if not calendar_ok or is_missing(parsed):
+                raise ValueError(f"Verification date needs a calendar date: {value!r}")
+            times.append(parsed)
+        else:
+            raise ValueError(
+                f"Verification date must be a date or date text, got {value!r}"
+            )
+    return pd.DatetimeIndex(pd.to_datetime(pd.Series(times, dtype=object), utc=True))
+
+
+def _worst_record(latest: pd.DataFrame) -> tuple[str, Optional[float]]:
+    """Status and score of records sharing the latest instant, read conservatively.
+
+    The least favourable status wins (failed, indeterminate, pending, then
+    verified; an unknown status counts as pending) and the score is the
+    lowest recorded score of the records with that status.
+    """
+    statuses = latest.get("status", pd.Series("pending", index=latest.index))
+    statuses = statuses.where(statuses.isin(list(_STATUS_RANK)), "pending")
+    worst = min(statuses, key=_STATUS_RANK.__getitem__)
+    scores = latest.get("quality_score")
+    score = None
+    if scores is not None:
+        worst_scores = scores[(statuses == worst).to_numpy()].dropna()
+        score = worst_scores.min() if len(worst_scores) else None
+    return worst, score
 
 
 def _period_irr_text(irr: float, period: str = "month") -> str:
@@ -261,21 +319,21 @@ class WellDetailView:
         if verification_data.empty:
             return section
 
-        # Compare instants, including when dates are stored in the index.
         dates = verification_data.get("date")
         if dates is None and isinstance(verification_data.index, pd.DatetimeIndex):
             dates = verification_data.index
         status, quality_score, timestamp = "pending", None, None
         if dates is not None:
-            times = pd.DatetimeIndex(
-                pd.to_datetime(dates, format="mixed", errors="coerce", utc=True)
-            )
-            if times.notna().any():
-                position = times.argmax()
-                latest = verification_data.iloc[position]
-                status = latest.get("status", "pending")
-                quality_score = latest.get("quality_score")
-                timestamp = times[position]
+            times = _verification_times(dates)
+            if times.isna().all():
+                pass  # No dated record: nothing is established yet.
+            elif times.isna().any():
+                # An undated record may be the latest one: say so, never pass.
+                status = "indeterminate"
+            else:
+                latest = verification_data[np.asarray(times == times.max())]
+                status, quality_score = _worst_record(latest)
+                timestamp = times.max()
 
         section["current_status"] = self.status_badge.create(
             status, quality_score, timestamp

@@ -22,14 +22,36 @@ if PLOTLY_AVAILABLE:
     import plotly.graph_objects as go
 
 
-def _months(dates: np.ndarray) -> np.ndarray:
-    """Dated dashboard rows are monthly. Numeric inputs are elapsed months."""
-    dates = np.asarray(dates)
-    if pd.api.types.is_datetime64_any_dtype(dates) or (
-        len(dates) and isinstance(dates[0], datetime)
-    ):
-        return np.arange(len(dates))
-    return dates.astype(float)
+def _months(dates) -> np.ndarray:
+    """Elapsed months from the first row, from dates or numeric months.
+
+    Accepted: calendar dates (``datetime``, ``date``, ``pd.Timestamp``,
+    ``np.datetime64``, with or without time zone) at most one per calendar
+    month and in order, or finite real elapsed months (NumPy integer types
+    included). Dates count calendar months, so a missing month is a gap of
+    two: January to July 2025 is month 6, not row 5. Refused with
+    ``ValueError``: missing entries (None, NaN, NaT, masked), booleans,
+    timedeltas, complex numbers, times without a date, text, two rows in one
+    month and dates out of order.
+    """
+    if np.ma.isMaskedArray(dates) and np.ma.is_masked(dates):
+        raise ValueError("Decline dates have masked entries")
+    values = pd.Index(np.ma.getdata(dates) if np.ma.isMaskedArray(dates) else dates)
+    kind = values.inferred_type
+    if kind in ("datetime64", "datetime", "date"):
+        if values.hasnans:
+            raise ValueError("Decline dates have missing entries")
+        stamps = pd.DatetimeIndex(pd.to_datetime(values))
+        calendar = np.asarray(stamps.year * 12 + stamps.month)
+        if np.any(np.diff(calendar) <= 0):
+            raise ValueError("Decline dates need one row a month, in order")
+        return (calendar - calendar[:1]).astype(float)
+    if kind in ("integer", "floating", "mixed-integer-float") or len(values) == 0:
+        months = values.to_numpy(dtype=float)
+        if not np.all(np.isfinite(months)):
+            raise ValueError("Decline months must be finite")
+        return months
+    raise ValueError(f"Decline time must be dates or elapsed months, got {kind}")
 
 
 class DeclineCurveAnalyzer:
@@ -73,7 +95,9 @@ class DeclineCurveAnalyzer:
         mask = production > 0
         t, rates = time[mask], production[mask]
         if len(np.unique(t)) < 3 or np.ptp(rates) == 0:
-            raise ValueError("Hyperbolic fit needs varying rates at three distinct times")
+            raise ValueError(
+                "Hyperbolic fit needs varying rates at three distinct times"
+            )
 
         (qi, monthly_decline, b), _ = curve_fit(
             hyperbolic_rate,
@@ -138,7 +162,9 @@ class DeclineCurveAnalyzer:
         D = float(params["decline_rate"]) / 12  # per month
         q_lim = float(economic_limit)
         if not (D > 0) or q_lim < 0:
-            raise ValueError("decline_rate must be positive and economic_limit nonnegative")
+            raise ValueError(
+                "decline_rate must be positive and economic_limit nonnegative"
+            )
         if qi <= q_lim:
             return 0.0
         b = 0.0 if decline_type == "exponential" else float(params.get("b_factor", 0.5))
@@ -146,7 +172,9 @@ class DeclineCurveAnalyzer:
             return (qi - q_lim) / D
         if b == 1:
             if q_lim == 0:
-                raise ValueError("harmonic decline has no finite EUR without an economic limit")
+                raise ValueError(
+                    "harmonic decline has no finite EUR without an economic limit"
+                )
             return qi / D * np.log(qi / q_lim)
         if b > 1 and q_lim == 0:
             raise ValueError("b > 1 has no finite EUR without an economic limit")
@@ -161,7 +189,10 @@ class DeclineCurveAnalyzer:
 
         # Fit decline curve
         params = self.fit_exponential_decline(production, dates)
-        fitted_values = self.calculate_fitted_values(params, len(production))
+        # Fitted values sit at the elapsed months of the dated rows.
+        fitted_values = exponential_rate(
+            _months(dates), params["initial_production"], params["decline_rate"] / 12
+        )
         forecast = self.forecast_production(params, periods=12)
 
         fig = go.Figure()
