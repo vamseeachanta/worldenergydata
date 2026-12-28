@@ -171,8 +171,10 @@ in the repository.
 
 The [BSEE OGOR-A layout](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorA)
 defines monthly volumes per completion and `FIRST_PROD_DATE` per lease.
-The API well number lets the screen sum production by well. The lease date
-cannot establish a well's vintage. The Texas PDQ table reports production
+The screen requires the layout's 12-digit API well number on every row
+through the cutoff and on every supplied well date. It rejects shorter or
+longer identifiers so a completion cannot split a well's production history.
+The lease date cannot establish a well's vintage. The Texas PDQ table reports production
 by lease. `ogor_input.py` reads
 columns in the order of `OGOR_COLUMN_NAMES` from the existing loader
 `worldenergydata.bsee.data.sources.bin.ogor_production_loader`. A frame from
@@ -190,10 +192,16 @@ columns in the order of `OGOR_COLUMN_NAMES` from the existing loader
 | registry `well_count_total` | Number of product-selected wells in the extract before field and vintage exclusions. It is not the company's full portfolio. |
 
 Both commands read independent well dates from `data.well_first_production_dates`
-in the policy JSON and include that file in the input digest. Use API digit
-strings as keys and `YYYYMMDD` calendar dates as values. The converter also
-checks nonblank lease dates for calendar validity. The BSEE layout and field
-reference were checked on 2026-12-28.
+in the policy JSON and include that file in the input digest. Use 12-digit
+API strings as keys and `YYYYMMDD` calendar dates as values. The converter
+also checks nonblank lease dates for calendar validity. The BSEE layout and
+field reference were checked on 2026-12-28.
+
+When pandas infers numeric columns, the converter accepts integral
+`YYYYMMDD` dates and restores leading zeros on integral operator numbers
+from 1 through 99999 before comparing operators. Text must retain all
+eight date digits or five operator digits. Fractional values and decimal
+text such as `20210301.0` are invalid.
 
 The screen treats any positive oil or gas volume on a completion through the
 cutoff as evidence that its API had produced by that month. This check uses

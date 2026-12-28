@@ -99,6 +99,10 @@ def _month(value: object) -> str:
 
 
 def _first_production(value: object) -> date | None:
+    """Read YYYYMMDD text or an integral number. Blanks and nulls give None."""
+    # A blank lease date makes pandas infer floats for the whole column.
+    if is_float(value) and value.is_integer():
+        value = int(value)
     text = _clean(value)
     if not text:
         return None
@@ -124,17 +128,18 @@ def screen_data_from_ogor(
 
     * Supply an OGOR-A DataFrame, a YYYY-MM cutoff, a nonempty tuple of
       OGOR product codes and a nonblank printable source. Months (YYYYMM) and
-      dates (YYYYMMDD) may be digit strings or integers. Volumes are
-      nonnegative finite numbers or decimal text. Blanks and nulls are
-      missing observations, never evidence of production.
-    * ``well_key`` is the API well number; completions are summed per month.
+      dates (YYYYMMDD) accept digit strings and integers. Dates also accept
+      integral floats. Volumes are nonnegative finite numbers or decimal
+      text. Blank or null dates and volumes supply no production evidence.
+    * ``well_key`` is the 12-digit API well number (text or integer).
+      Completions are summed per month.
     * Wells are kept when any row at or before ``as_of`` carries a product code
       in ``products``; that well's other rows (e.g. shut-in zeros) are kept so
       idle months stay observable.
     * Operator of record is the single operator in the latest month through
-      ``as_of``. Registry counts are wells in the supplied extract, not a
-      company's full portfolio.
-    * Optional ``well_first_production_dates`` maps digit-only API strings
+      ``as_of``. Accept five-digit text or integral numbers from 1 to 99999.
+      Registry counts cover only the wells in the supplied extract.
+    * Optional ``well_first_production_dates`` maps 12-digit API strings
       to independent YYYYMMDD well dates. The extract alone cannot date a well.
       Missing dates and dates after the cutoff or the earliest positive
       oil or gas month for that API leave the well out of the peer pool.
@@ -171,7 +176,7 @@ def screen_data_from_ogor(
     for api, value in well_dates.items():
         if (
             not re.fullmatch(r"[0-9]+", _text(api, "API_WELL_NUMBER"))
-            or not validate_api_number(api)[0]
+            or not validate_api_number(api, required_length=12)[0]
         ):
             raise ValueError(f"invalid API_WELL_NUMBER in well dates: {api!r}")
         verified[api] = _first_production(value)
@@ -186,7 +191,10 @@ def screen_data_from_ogor(
         if month_index(month) > cutoff:
             continue
         api = _clean(record["API_WELL_NUMBER"])
-        if not re.fullmatch(r"[0-9]+", api) or not validate_api_number(api)[0]:
+        if (
+            not re.fullmatch(r"[0-9]+", api)
+            or not validate_api_number(api, required_length=12)[0]
+        ):
             raise ValueError(
                 f"OGOR production requires a valid API_WELL_NUMBER: {api!r}"
             )
@@ -202,7 +210,13 @@ def screen_data_from_ogor(
         volumes[api][month] = (
             None if oil is None or previous is None else previous + oil
         )
-        operator = _clean(record["OPERATOR_NUM"])
+        # The binary loader can lose leading zeros. Restore them only for
+        # numeric cells, before comparing operators across completions.
+        raw = record["OPERATOR_NUM"]
+        if is_integer(raw) or (is_float(raw) and raw.is_integer()):
+            operator = f"{int(raw):05d}"
+        else:
+            operator = _clean(raw)
         if api not in latest or month > latest[api][0]:
             latest[api] = (month, {})
         if month == latest[api][0]:

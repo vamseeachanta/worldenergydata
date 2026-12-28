@@ -38,6 +38,7 @@ from worldenergydata.analysis.small_operator_screen.ogor_input import (
 )
 from worldenergydata.analysis.small_operator_screen.report import top_rows_markdown
 from worldenergydata.analysis.small_operator_screen.screen import run_screen
+from worldenergydata.bsee.data.sources.bin.ogor_production_loader import load_ogor_bin
 
 FIXTURE = Path(__file__).parent / "fixtures" / "ogor_small_sample.csv"
 
@@ -320,6 +321,66 @@ def test_production_before_verified_vintage_cannot_create_a_validation_pass():
     assert result["validation"]["status"] == "NOT_EVALUATED"
 
 
+@pytest.mark.parametrize("api", ["6080000000", "60800000000100"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_mixed_api_lengths_cannot_split_production_history(api, reverse):
+    frame = read_ogor_csv(FIXTURE)
+    early = frame.iloc[[0]].assign(
+        PRODUCTION_DATE="201912", DAYS_ON_PROD="31", API_WELL_NUMBER=api
+    )
+    rows = pd.concat([frame, early], ignore_index=True)
+    with pytest.raises(ValueError, match="API_WELL_NUMBER"):
+        screen_data_from_ogor(
+            rows.iloc[::-1] if reverse else rows,
+            "2024-03",
+            well_first_production_dates=WELL_DATES,
+        )
+
+
+@pytest.mark.parametrize("api", ["6080000000", "60800000000100"])
+def test_well_dates_require_ogor_api_length(api):
+    with pytest.raises(ValueError, match="API_WELL_NUMBER"):
+        screen_data_from_ogor(
+            read_ogor_csv(FIXTURE),
+            "2024-03",
+            well_first_production_dates={**WELL_DATES, api: "20191201"},
+        )
+
+
+@pytest.mark.parametrize("count", [6, None])
+def test_binary_loader_matches_text_with_inferred_numeric_columns(tmp_path, count):
+    path = tmp_path / "ogor.bin"
+    pd.read_csv(FIXTURE, header=None, nrows=count).to_pickle(path)
+    rows = load_ogor_bin(path)
+    expected = read_ogor_csv(FIXTURE).iloc[:count]
+    assert screen_data_from_ogor(
+        rows, "2024-03", well_first_production_dates=WELL_DATES
+    ) == screen_data_from_ogor(
+        expected, "2024-03", well_first_production_dates=WELL_DATES
+    )
+
+
+def test_numeric_operator_and_date_require_integral_values():
+    frame = read_ogor_csv(FIXTURE)
+    frame["FIRST_PROD_DATE"] = np.nan
+    frame.at[4, "OPERATOR_NUM"] = np.int32(1)
+    frame.at[5, "OPERATOR_NUM"] = 1.0
+    dates = {"608000000001": np.float64(20210301)}
+    data = screen_data_from_ogor(frame, "2024-03", well_first_production_dates=dates)
+    assert data["wells"][0]["first_production_year"] == 2021
+    assert data["wells"][0]["operator_no"] == "00001"
+    frame["OPERATOR_NUM"] = 99999.0
+    assert (
+        screen_data_from_ogor(frame, "2024-03")["registry"][0]["operator_no"] == "99999"
+    )
+    for bad in (0, -1, 1.5, 100000, np.nan, np.inf, None, "1", "00001.0"):
+        with pytest.raises(ValueError, match="OPERATOR_NUM"):
+            screen_data_from_ogor(frame.assign(OPERATOR_NUM=bad), "2024-03")
+    for bad in (20210301.5, 20210229.0, np.inf, "20210301.0"):
+        with pytest.raises(ValueError, match="FIRST_PROD_DATE"):
+            screen_data_from_ogor(frame.assign(FIRST_PROD_DATE=bad), "2024-03")
+
+
 @pytest.mark.parametrize("column", ["MON_O_PROD_VOL", "MON_G_PROD_VOL"])
 def test_positive_completion_bounds_vintage_even_with_missing_monthly_total(column):
     frame = read_ogor_csv(FIXTURE)
@@ -384,10 +445,12 @@ def test_ogor_rejects_malformed_screen_inputs():
             "MON_O_PROD_VOL",
             "MON_G_PROD_VOL",
             "API_WELL_NUMBER",
+            "FIRST_PROD_DATE",
+            "OPERATOR_NUM",
             "PRODUCT_CODE",
         ):
             invalid = frame.copy()
-            invalid.at[0, column] = value
+            invalid.at[4, column] = value
             with pytest.raises(ValueError):
                 screen_data_from_ogor(invalid, "2024-03")
     for value in (*invalid_scalars, None, np.nan, " ", "bad\x00text"):

@@ -172,6 +172,7 @@ def _one_date(value: object) -> pd.Timestamp | None:
 def _one_stamp(value: object) -> pd.Timestamp | None:
     """Parse a date, datetime, NumPy timestamp or dated text from a nonmissing cell.
 
+    Text must contain calendar digits outside any clock, in either order.
     Return None for invalid input. _one_date checks timezone and range.
     """
     if isinstance(value, (bool, np.bool_)):
@@ -186,11 +187,10 @@ def _one_stamp(value: object) -> pd.Timestamp | None:
     if not isinstance(value, str):
         return None
     text = value.strip()
-    if not text.isprintable() or not any(c.isdigit() for c in text):
-        return None
-    # pandas supplies today's date for a bare clock. A suffix without digits
-    # (including "a. m." or "p. m.") cannot supply a calendar date.
-    if re.fullmatch(r"\d{1,2}:[\d:., ]*\d\D*", text):
+    # pandas supplies today's date for a bare clock. Ignore only the clock
+    # token when looking for date digits, so "12:34 20200229" keeps its date.
+    without_clock = re.sub(r"\d{1,2}:[\d:.,]+", "", text)
+    if not text.isprintable() or not any(c.isdigit() for c in without_clock):
         return None
     try:
         # pandas 2.x can drop an unknown timezone before the tzinfo check.
