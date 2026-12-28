@@ -28,11 +28,22 @@ def test_calculate_all_no_investment_payback_is_not_zero_years() -> None:
     assert "Not applicable (no negative cashflow)" in output
 
 
-def test_calculate_all_missing_payback_row_is_shown() -> None:
-    # Main omitted the payback row when the metric errored (non-finite input).
-    output = _calculate_all("[NaN,100,200]")
+def test_calculate_all_rejects_nonfinite_input() -> None:
+    result = runner.invoke(fdas_cli.app, ["calculate-all", "-c", "[NaN,100,200]"])
+    assert result.exit_code == 1
+    assert "finite JSON numbers" in result.output
+
+
+def test_calculate_all_missing_payback_row_is_shown(monkeypatch) -> None:
+    from worldenergydata.fdas.core import financial
+
+    def fail_payback(cashflows, period):
+        raise financial.FinancialCalculationError("payback failed")
+
+    monkeypatch.setattr(financial, "payback_analysis", fail_payback)
+    output = _calculate_all("[-100,100,200]")
     assert "Payback Period" in output
-    assert "Not established" in output
+    assert "Not established (payback failed)" in output
 
 
 def test_calculate_all_irr_without_sign_change_states_reason() -> None:
