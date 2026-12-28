@@ -169,11 +169,11 @@ in the repository.
 
 ## BSEE OGOR-A input
 
-The screen ranks wells and operators but needs well-attributed production.
-BSEE OGOR-A reports monthly volumes per completion with API well number,
-operator of record (`OPERATOR_NUM`, `SORT_NAME`) and BOEM field code. This
-allows production to be assigned by well. Vintage needs separate evidence.
-The Texas PDQ table does not, because it reports by lease. `ogor_input.py` reads
+The [BSEE OGOR-A layout](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorA)
+defines monthly volumes per completion and `FIRST_PROD_DATE` per lease.
+The API well number lets the screen sum production by well. The lease date
+cannot establish a well's vintage. The Texas PDQ table reports production
+by lease. `ogor_input.py` reads
 columns in the order of `OGOR_COLUMN_NAMES` from the existing loader
 `worldenergydata.bsee.data.sources.bin.ogor_production_loader`. A frame from
 `load_ogor_bin` and headerless `ogora*delimit` extracts both work.
@@ -182,22 +182,31 @@ columns in the order of `OGOR_COLUMN_NAMES` from the existing loader
 | --- | --- |
 | `well_key` | `API_WELL_NUMBER`; completions and producing intervals in a month are summed. An exact copy of a record is dropped and counted; the same record (lease, API, completion, month, producing interval, unit agreement and suffix, product code) with different values is rejected (PRO-140). |
 | `production[].oil_bbl` | `MON_O_PROD_VOL` (stock-tank barrels per month). A blank value means missing and an unreported month is absent. Rows after `as_of` are dropped. |
-| well selection | Any row at or before `as_of` with `PRODUCT_CODE` in `products` (default `O`). That well's other rows, such as shut-in zeros coded `U`, are kept so idle months stay visible. |
-| `operator_no`, `operator_name` | The latest month through `as_of` must have one [BSEE operator number](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorAFields) (00001–99999). |
+| well selection | A row through `as_of` must have a `PRODUCT_CODE` in `products` (default `O`). The screen keeps that well's other rows, including reported zeros. The [BSEE field reference](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorAFields) lists codes `G`, `O`, `S`, `T` and `U`. |
+| `operator_no`, `operator_name` | The latest month through `as_of` must have one `OPERATOR_NUM` (00001–99999). The name comes from `SORT_NAME`. |
 | `field_key` | `BSEE:` + `BOEM_FIELD`. A well reported under two field codes gets no field and is excluded. |
-| `first_production_year` | Use a verified first-production date for the API. Missing or post-cutoff dates give `missing_field_or_vintage`. |
+| `first_production_year` | A missing well date, a date after the cutoff month or a date contradicted by earlier production gives `missing_field_or_vintage`. The well still contributes to production totals. |
 | `depth_ft` | Absent; OGOR-A has no depth. Use `depth_band_ft: null` in both peer policies. |
 | registry `well_count_total` | Number of product-selected wells in the extract before field and vintage exclusions. It is not the company's full portfolio. |
 
-The [OGOR-A layout](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorA)
-alone cannot establish when a well first produced. The converter checks
-nonblank `FIRST_PROD_DATE` values as calendar dates but never assigns them
-to wells. Supply independently verified well dates in
-`data.well_first_production_dates` in the input JSON, keyed by API number
-with `YYYYMMDD` values. Both commands include this file in the input digest.
-For example, the synthetic well record `{"608000000001": "20210301"}`
-puts that well in five-year bucket 404. Without well dates, production
-totals remain available and the screen excludes the wells from scoring.
+Both commands read independent well dates from `data.well_first_production_dates`
+in the policy JSON and include that file in the input digest. Use API digit
+strings as keys and `YYYYMMDD` calendar dates as values. The converter also
+checks nonblank lease dates for calendar validity. The BSEE layout and field
+reference were checked on 2026-12-28.
+
+The screen treats any positive oil or gas volume on a completion through the
+cutoff as evidence that its API had produced by that month. This check uses
+all supplied history, even when another completion has a missing volume.
+A zero or missing volume supplies no evidence. Any day in the first observed
+producing month is consistent with monthly data. The extract may start late,
+so the screen never fills in a well date from that month.
+
+In the synthetic sample, `{"608000000001": "20210301"}` puts the well in
+five-year bucket `floor(2021 / 5) = 404`. Adding a 155 bbl completion in
+December 2019 contradicts that date and excludes the well from scoring.
+A verified December 2019 start puts it in bucket `floor(2019 / 5) = 403`
+with zero peers. In both cases the sample validation gate is `NOT_EVALUATED`.
 
 Artificial-lift candidacy is **not evaluated**. OGOR-A has a `WELL_STAT_CD`.
 However, the repository has no sourced decoding of its lift-type codes. Guessing
@@ -312,3 +321,8 @@ performance measurement before bulk deployment.
   lease-based production key and well-count metadata.
 - Issues #1127 (2026), #1126 (2026), #709 and #710: signal requirements,
   attribution boundary, pressure schema and validation-gate precedent.
+
+## Continual improvement
+
+Check coverage and validation against independently dated well histories and
+documented rework cases as those records become available.

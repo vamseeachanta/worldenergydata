@@ -21,12 +21,14 @@ Operator 00002 supplies wells ...002, ...003, ...004 with scores 0, 0, 1:
 mean 1/3; fields 2 and 1 give HHI (2/3)^2 + (1/3)^2 = 5/9; score 8/9.
 """
 
+import datetime as dt
 import json
 import math
 import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -283,16 +285,130 @@ def test_invalid_cutoff_cannot_admit_future_production(cutoff):
         screen_data_from_ogor(read_ogor_csv(FIXTURE), cutoff)
 
 
-@pytest.mark.parametrize(
-    "verified, expected", [("20210301", 2021), ("20240229", 2024), ("20241201", None)]
-)
-def test_well_vintage_uses_verified_date_through_cutoff(verified, expected):
+def test_production_before_verified_vintage_cannot_create_a_validation_pass():
+    api = "608000000001"
+    frame = read_ogor_csv(FIXTURE)
+    frame.loc[frame.API_WELL_NUMBER == api, "FIRST_PROD_DATE"] = "20190101"
+    early = frame.iloc[[0]].assign(PRODUCTION_DATE="201912", DAYS_ON_PROD="31")
+    frame = pd.concat([frame, early], ignore_index=True)
+    cases = [
+        {"well_key": api, "known_good": True, "source": "synthetic positive"},
+        {
+            "well_key": "608000000002",
+            "known_good": False,
+            "source": "synthetic control",
+        },
+    ]
+    data = screen_data_from_ogor(
+        frame, "2024-03", well_first_production_dates=WELL_DATES
+    )
+    result = run_screen({**data, "validation_cases": cases}, config())
+    assert result["validation"]["status"] == "NOT_EVALUATED"
+    assert api in result["validation"]["unevaluated_cases"]
+    assert {"well_key": api, "reason": "missing_field_or_vintage"} in result["excluded"]
+    assert data["wells"][0]["production"][0] == {"month": "2019-12", "oil_bbl": 155}
+
+    # 2019 // 5 = 403. The two possible peers are in 2020 // 5 = 404.
+    corrected = screen_data_from_ogor(
+        frame, "2024-03", well_first_production_dates={**WELL_DATES, api: "20191201"}
+    )
+    result = run_screen({**corrected, "validation_cases": cases}, config())
+    well = next(row for row in result["wells"] if row["well_key"] == api)
+    assert well["peer_group"][1] == 403
+    assert well["signals"]["underperformance"]["peer_count"] == 0
+    assert well["score"] == 0
+    assert result["validation"]["status"] == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("column", ["MON_O_PROD_VOL", "MON_G_PROD_VOL"])
+def test_positive_completion_bounds_vintage_even_with_missing_monthly_total(column):
+    frame = read_ogor_csv(FIXTURE)
+    frame["FIRST_PROD_DATE"] = np.nan
+    frame["MON_O_PROD_VOL"] = np.nan
+    frame[column] = frame[column].astype(object)
+    frame.at[0, column] = np.int32(155)
+    dates = {"608000000001": np.int32(20240201)}
+    for rows in (frame, frame.iloc[::-1]):
+        data = screen_data_from_ogor(rows, "2024-03", well_first_production_dates=dates)
+        assert data["wells"][0]["production"][0]["oil_bbl"] is None
+        assert data["wells"][0]["first_production_year"] is None
+
+
+def test_well_vintage_uses_verified_date_through_cutoff():
     frame = read_ogor_csv(FIXTURE)
     frame["FIRST_PROD_DATE"] = "19900101"
-    data = screen_data_from_ogor(
-        frame, "2024-03", well_first_production_dates={"608000000001": verified}
+    # A zero in January does not date the well. February's first positive
+    # volume permits any day that month, but rules out even March 1.
+    frame.loc[frame.PRODUCTION_DATE == "202401", "MON_O_PROD_VOL"] = "0"
+    for verified, expected in [
+        ("20210301", 2021),
+        ("20240229", 2024),
+        ("20240301", None),
+        ("20241201", None),
+        (None, None),
+        (np.nan, None),
+        ("", None),
+    ]:
+        data = screen_data_from_ogor(
+            frame, "2024-03", well_first_production_dates={"608000000001": verified}
+        )
+        assert data["wells"][0]["first_production_year"] == expected, verified
+
+    # Without observed production, the cutoff itself still limits the date.
+    frame["MON_O_PROD_VOL"] = np.nan
+    for verified, expected in [(np.int32(20240331), 2024), ("20240401", None)]:
+        data = screen_data_from_ogor(
+            frame, "2024-03", well_first_production_dates={"608000000001": verified}
+        )
+        assert data["wells"][0]["first_production_year"] == expected, verified
+
+
+def test_ogor_rejects_malformed_screen_inputs():
+    frame = read_ogor_csv(FIXTURE)
+    invalid_scalars = (
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.timedelta64(20210301, "D"),
+        dt.timedelta(days=1),
+        dt.datetime(2021, 3, 1),
+        np.datetime64("2021-03-01"),
+        1 + 0j,
     )
-    assert data["wells"][0]["first_production_year"] == expected
+    for value in (*invalid_scalars, '2021"0301'):
+        with pytest.raises(ValueError):
+            screen_data_from_ogor(
+                frame, "2024-03", well_first_production_dates={"608000000001": value}
+            )
+        for column in (
+            "MON_O_PROD_VOL",
+            "MON_G_PROD_VOL",
+            "API_WELL_NUMBER",
+            "PRODUCT_CODE",
+        ):
+            invalid = frame.copy()
+            invalid.at[0, column] = value
+            with pytest.raises(ValueError):
+                screen_data_from_ogor(invalid, "2024-03")
+    for value in (*invalid_scalars, None, np.nan, " ", "bad\x00text"):
+        with pytest.raises(ValueError):
+            screen_data_from_ogor(value, "2024-03")
+        with pytest.raises(ValueError):
+            screen_data_from_ogor(frame, value)
+        with pytest.raises(ValueError):
+            screen_data_from_ogor(frame, "2024-03", source=value)
+        with pytest.raises(ValueError):
+            screen_data_from_ogor(frame, "2024-03", products=(value,))
+        if value is not None:
+            with pytest.raises(ValueError):
+                screen_data_from_ogor(
+                    frame, "2024-03", well_first_production_dates=value
+                )
+        if value is not np.ma.masked:  # A masked constant cannot be a dict key.
+            with pytest.raises(ValueError):
+                screen_data_from_ogor(
+                    frame, "2024-03", well_first_production_dates={value: "20210301"}
+                )
 
 
 def test_earlier_operator_conflict_does_not_override_latest_month():
