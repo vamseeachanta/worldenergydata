@@ -1,5 +1,7 @@
 # Standard library imports
 import os
+import re
+from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
@@ -17,9 +19,6 @@ from worldenergydata.bsee.data.production_duplicates import (
     check_production_duplicates,
 )
 from worldenergydata.bsee.data.scrapers.bsee_web import BSEEWebScraper
-from worldenergydata.bsee.data.sources.bin.ogor_production_loader import (
-    _cross_file_duplicates,
-)
 from worldenergydata.bsee.data.utils.api_well_normalizer import (
     normalize_api_well_number,
     select_by_api,
@@ -132,8 +131,10 @@ class GetProdDataFromZip:
     def save_zip_data_to_binary(self, cfg):
         """Convert a batch of local OGOR-A ZIPs with no conflicting records.
 
-        cfg supplies parameters.filepath.production.zip and .bin as directory
-        paths. Validate all members and overlapping months before replacement.
+        cfg is a mapping with parameters.filepath.production.zip and .bin
+        directories (Path or nonblank path text). Read OGOR-A text members
+        and trusted local binaries with read_ogor_records. Annual archives
+        must contain only their named year. Rolling files may span years.
         """
         source = Path(self._resolve_path(cfg, "zip"))
         if not source.is_dir():
@@ -144,7 +145,8 @@ class GetProdDataFromZip:
         # Validate the entire batch before replacing any previous year's data.
         # Stage on the destination filesystem for atomic replacement per file.
         with TemporaryDirectory(dir=target) as staging:
-            staged = []
+            staged = {}
+            months_by_path = {}
             for archive in sorted(source.iterdir()):
                 if archive.suffix.lower() != ".zip":
                     continue
@@ -163,16 +165,42 @@ class GetProdDataFromZip:
                     OGOR_RECORD_KEY,
                     source=archive.name,
                 )
+                months = set(frame["PRODUCTION_DATE"].unique())
+                annual = re.fullmatch(r"ogora([0-9]{4})delimit", archive.stem.lower())
+                if annual and any(month // 100 != int(annual[1]) for month in months):
+                    raise ValueError(f"Wrong production year in {archive.name}")
                 path = Path(staging) / (archive.stem + ".bin")
                 frame.to_pickle(path)
-                months = set(frame["PRODUCTION_DATE"].unique().astype(str))
-                staged.append((path, frame.index, months))
+                staged[target / path.name] = path
+                months_by_path[path] = months
 
-            # Only overlapping months need a second read. The query loader
-            # already counts exact copies across files once.
-            _cross_file_duplicates(staged)
-            for path, _, _ in staged:
-                path.replace(target / path.name)
+            if not staged:
+                return
+
+            # Compare the files a query will see, excluding superseded versions.
+            # Keep only shared months in memory across files. The historical
+            # loader's positional reads do not normalize API and measure types.
+            for path in target.glob("*.bin"):
+                if path in staged or path.name.lower() == "mv_productiondata.bin":
+                    continue
+                frame = check_production_duplicates(
+                    read_ogor_records(path), source=f"OGOR-A cache {path.name}"
+                )
+                months_by_path[path] = set(frame["PRODUCTION_DATE"].unique())
+
+            counts = Counter(m for months in months_by_path.values() for m in months)
+            shared = {m for m, count in counts.items() if count > 1}
+            if shared:
+                overlap = []
+                for path, months in months_by_path.items():
+                    if months & shared:
+                        frame = read_ogor_records(path)
+                        overlap.append(frame.loc[frame["PRODUCTION_DATE"].isin(shared)])
+                check_production_duplicates(
+                    pd.concat(overlap, ignore_index=True), source="OGOR-A cache"
+                )
+            for destination, path in staged.items():
+                path.replace(destination)
 
     def get_production_data_by_wellapi12(self, cfg, api12):
         try:

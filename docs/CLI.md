@@ -137,11 +137,16 @@ A `well` or `production` refresh exits 1 if it writes no binary.
 Block and lease refreshes are unsupported and exit 2.
 
 For local production refresh, place ZIPs in `zip/production_raw` under the
-BSEE data directory. The command checks the entire batch before replacing
-files in the cache used for production queries. Conflicting records with the
-same production key in any member or archive fail the batch and leave the
-previous cache intact. Exact copies within an archive are stored once.
-Queries also count exact copies across archives once.
+BSEE data directory. Every record in an annual `ogoraYYYYdelimit.zip` must
+belong to the year in the filename. The rolling `ogoradelimit.zip` can span
+years.
+
+Before replacing any binary, the command checks the incoming archives and
+the well binaries that will remain in the query cache. It excludes the old
+versions being replaced and the lease table. A year mismatch or conflicting
+values for the same production key fail the batch and leave the previous
+cache intact. Exact copies within an archive are stored once. Queries count
+exact copies across files once.
 
 The [BSEE OGOR-A field definitions](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorA)
 list 19 fields, including a 12-position well API and six positions for the
@@ -158,10 +163,9 @@ The lower-tertiary timeline and economics scripts read both named binaries
 and older binaries whose column labels hold the first record. To rebuild
 older yearly binaries for production queries, run
 `worldenergydata bsee refresh --dir historical_production_yearly --force`
-from a repository checkout. Historical archives can fail this check.
-For example, the [BSEE 1996 delimited ZIP](https://www.data.bsee.gov/Production/Files/ogora1996delimit.zip)
-checked on 2026-12-28 contains blank days on production and injection volume.
-The reader rejects that archive and leaves the previous binary in place.
+from a repository checkout. If a historical archive has blank days on
+production or a blank injection volume, validation fails and the previous
+binary stays in place.
 
 ### `bsee stats`
 

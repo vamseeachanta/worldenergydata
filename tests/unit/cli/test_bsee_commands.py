@@ -466,29 +466,114 @@ def test_bad_production_month_is_refused(tmp_path, bad):
         read_ogor_records(path)
 
 
-def test_refresh_validates_batch_before_replacing_yearly_cache(module_dir):
+def test_refresh_validates_batch_before_replacing_yearly_cache(module_dir, monkeypatch):
+    from worldenergydata.lower_tertiary import ops_timeline
+
     source = module_dir / "zip/production_raw"
     source.mkdir(parents=True)
     target = module_dir / "bin/historical_production_yearly/ogora2020delimit.bin"
     target.parent.mkdir(parents=True)
-    _production([API]).to_pickle(target)
-    original = target.read_bytes()
+    next_year = target.with_name("ogora2021delimit.bin")
+    january = _production([API]).assign(MON_O_PROD_VOL=np.int32(3100))
+    january.to_pickle(target)
+    later = january.assign(PRODUCTION_DATE=np.int32(202101), MON_O_PROD_VOL=6200)
+    later.to_pickle(next_year)
+    original = target.read_bytes(), next_year.read_bytes()
     with ZipFile(source / "ogora2020delimit.zip", "w") as archive:
         archive.writestr("part1.csv", _production([API + 1]).to_csv(index=False))
         archive.writestr("part2.csv", _production([API + 2]).to_csv(index=False))
+    for invalid in [later.iloc[:0], january, pd.concat([later, january])]:
+        with ZipFile(source / "ogora2021delimit.zip", "w") as archive:
+            archive.writestr("part.csv", invalid.to_csv(index=False))
+        result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+        assert result.exit_code == 1, result.output
+        assert (target.read_bytes(), next_year.read_bytes()) == original
+
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: target.parent)
+    history = ops_timeline._load_ogor_from_bin_uncached(2020, 2021)
+    assert history["PRODUCTION_DATE"].tolist() == [202001, 202101]
+    assert history["MON_O_PROD_VOL"].sum() == 9300
     with ZipFile(source / "ogora2021delimit.zip", "w") as archive:
-        archive.writestr("empty.txt", ",".join(PRODUCTION_COLUMNS))
-    result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
-    assert result.exit_code == 1, result.output
-    assert target.read_bytes() == original
-    with ZipFile(source / "ogora2021delimit.zip", "w") as archive:
-        archive.writestr("part.csv", _production([API]).to_csv(index=False))
+        archive.writestr("part.csv", later.to_csv(index=False))
     result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
     assert result.exit_code == 0, result.output
     assert pd.read_pickle(target)["API_WELL_NUMBER"].tolist() == [
         str(API + 1),
         str(API + 2),
     ]
+
+
+@pytest.mark.parametrize("incoming", ["ogora1996delimit", "ogoradelimit"])
+def test_refresh_checks_retained_production_before_replacement(
+    module_dir, monkeypatch, tmp_path, incoming
+):
+    from worldenergydata.bsee.data.ogor import read_ogor_records
+
+    binary, table = _well_tables(module_dir, monkeypatch)
+    table("production_raw/mv_productiondata", LEASE_NUMBER=["G12345"])
+    folder = binary / "production_raw"
+    source = module_dir / "zip/production_raw"
+    source.mkdir(parents=True)
+    row = (
+        "G12345,A,199601,31,O,3100,0,0,608114001200,08,MC759,00001,ABC,MC759,0,S01,,,\n"
+    )
+    annual = folder / "ogora1996delimit.bin"
+    rolling = folder / "ogoradelimit.bin"
+    previous = read_ogor_records(row.encode())
+    previous.to_pickle(annual)
+    # Retained and incoming tables must compare as they do in a well query.
+    previous["API_WELL_NUMBER"] = np.int64(API)
+    previous["PRODUCTION_DATE"] = np.int32(199601)
+    previous["MON_O_PROD_VOL"] = "3100"
+    previous.to_pickle(rolling)
+    original = annual.read_bytes(), rolling.read_bytes()
+    corrected = row.replace("3100", "6200")
+    with ZipFile(source / f"{incoming}.zip", "w") as archive:
+        archive.writestr("part.csv", corrected)
+    result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+    assert result.exit_code == 1, result.output
+    assert "duplicate production key" in result.output
+    assert (annual.read_bytes(), rolling.read_bytes()) == original
+    output = tmp_path / "query.json"
+    query = runner.invoke(
+        bsee.app, ["data", "--api", str(API), "--type", "production", "-o", str(output)]
+    )
+    assert query.exit_code == 0, query.output
+    assert json.loads(output.read_text())["production_data_count"] == 1
+
+    # A coordinated correction supersedes both old versions. The rolling
+    # archive can also include a month from the next year.
+    with ZipFile(source / "ogora1996delimit.zip", "w") as archive:
+        archive.writestr("part.csv", corrected)
+    with ZipFile(source / "ogoradelimit.zip", "w") as archive:
+        archive.writestr("part.csv", corrected + row.replace("199601", "199701"))
+    result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+    assert result.exit_code == 0, result.output
+    assert pd.read_pickle(annual)["MON_O_PROD_VOL"].tolist() == [6200]
+    assert pd.read_pickle(rolling)["PRODUCTION_DATE"].tolist() == [199601, 199701]
+
+
+@pytest.mark.parametrize("bad", [*INVALID, "missing", "conflict"])
+def test_refresh_refuses_invalid_retained_binary(module_dir, bad):
+    source = module_dir / "zip/production_raw"
+    source.mkdir(parents=True)
+    folder = module_dir / "bin/production_raw"
+    folder.mkdir(parents=True)
+    frame = _production([API])
+    if str(bad) == "missing":
+        frame = frame.drop(columns="PRODUCTION_DATE")
+    elif str(bad) == "conflict":
+        frame = pd.concat([frame, frame.assign(MON_O_PROD_VOL=3100)])
+    else:
+        frame["PRODUCTION_DATE"] = pd.Series([bad], dtype=object)
+    frame.to_pickle(folder / "ogoradelimit.bin")
+    with ZipFile(source / "ogora2021delimit.zip", "w") as archive:
+        later = _production([API]).assign(PRODUCTION_DATE=np.int32(202101))
+        archive.writestr("part.csv", later.to_csv(index=False))
+    result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+    assert result.exit_code == 1, result.output
+    assert "OGOR-A" in result.output
+    assert not (folder / "ogora2021delimit.bin").exists()
 
 
 def test_mixed_api_duplicates_across_years(tmp_path):
