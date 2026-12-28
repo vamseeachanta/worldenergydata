@@ -266,7 +266,7 @@ The production package's `EiaUsAdapter` expands its own table into synthetic row
 ### Implementation-map inventory and counted-family audit
 
 The [local map](implementation-map.json) and [method review](method-overlap.md) at
-`3987ec8b413a0a0d102ccb16ccf22fe5e98e792e` supersede the historical empty
+`7bc414e460b47aeea3ff8249312635b8fdb89822` supersede the historical empty
 inventory for this package. The review records the source comparison for
 #1608 and the current behaviour of the section 3 methods. Earlier pack examples
 and failure sweeps retain their historical pins.
@@ -290,8 +290,9 @@ package paths. Its counted search remains inapplicable.
 The regional loaders share checks but own their layouts and volume arithmetic.
 DPR delegates loading and independently repeats the basin net-change addition.
 The production rate selector, FDAS and the dashboard delegate to shared rate
-functions. The EIA US equation and country fitters compute their own rates. The [method review](method-overlap.md) links the regeneration
-command, classification evidence and limits.
+functions. The EIA US equation and country fitters compute their own rates.
+The [method review](method-overlap.md) links the regeneration command,
+classification evidence and limits.
 
 ## 10. Coverage and open items
 
@@ -346,3 +347,8 @@ The maintainer coordinates the following open work; each item has an assigned is
 | Historical documentation / readiness | Reconcile the manifest's `stable` declaration with alpha packaging and source-evidence limits; older module paths and scheduler naming require current evidence, not copied readiness assertions. [module-manifest.yaml:L221-L237] [packages/worldenergydata-eia_us/pyproject.toml:L7-L19] [docs/reports/2026-04-26-worldenergydata-capability-readiness-matrix.yaml:L196-L219] | #349; historical #354 (closed); #462 |
 
 The calculation-citation contract was readable; no licensed standard was opened and no licensed clause text or tabulated standard value is reproduced. External fiscal verification, live data acquisition and wheel-content verification remain outside this offline record.
+
+### Continual improvement
+
+When the dashboard changes its time basis, compare the fitted rates and
+forecast dates on the same dated history before updating the overlap map.

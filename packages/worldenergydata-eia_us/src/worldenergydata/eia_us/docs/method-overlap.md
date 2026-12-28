@@ -2,7 +2,7 @@
 
 The [local implementation map](implementation-map.json) covers all **53**
 source-defined functions and methods in `eia_us` at
-`3987ec8b413a0a0d102ccb16ccf22fe5e98e792e` (28 December 2026).
+`7bc414e460b47aeea3ff8249312635b8fdb89822` (28 December 2026).
 The separate production adapter generates synthetic rows. Its success gives
 no evidence about the series client, loaders or live retrieval.
 
@@ -79,11 +79,14 @@ file digest. These bounded searches cannot establish algorithmic uniqueness.
   SciPy, raises `DeclineFitError` on optimizer failure and evaluates RMSE
   and R-squared before the forecast switch. The production rate selector,
   FDAS and the current dashboard call shared rates in `common.decline`.
-  Both dashboard imports use the reporting calendar for dated observations,
-  fitted curves and forecasts. The dashboard assumes upper bounds of 2 per
-  month for initial nominal decline and 3 for the exponent, as in the EIA
-  monthly fit. The UKCS, Brazil and SODIR
-  fitters retain their own expressions. Shared rates alone do not establish equivalent fits.
+  Both dashboard imports count elapsed local calendar months for dated
+  observations. A gap advances the fitted curve and forecast without adding
+  an observation. The first forecast is one month after the final observation.
+  The dashboard also accepts increasing nonnegative numeric months.
+  Its hyperbolic fit assumes upper bounds of 2 per month for initial nominal
+  decline and 3 for the exponent, as in the EIA monthly fit. The UKCS,
+  Brazil and SODIR fitters retain their own expressions. Shared rates alone
+  do not establish equivalent fits.
 - **Fiscal arithmetic.** Federal, Texas and North Dakota methods compute
   their own levies and net income. The Brazilian concession calculation
   uses different bands. Both lower-tertiary scripts only log a configured
@@ -100,7 +103,7 @@ outside classifications and search signals. Regenerate the derived evidence
 from a committed source tree with Python 3.12. Run from the repository root.
 
 ```bash
-python3.12 scripts/eia/generate_implementation_map.py --revision 3987ec8b413a0a0d102ccb16ccf22fe5e98e792e --write
+python3.12 scripts/eia/generate_implementation_map.py --revision 7bc414e460b47aeea3ff8249312635b8fdb89822 --write
 python3.12 scripts/eia/generate_implementation_map.py --check
 ```
 
@@ -163,3 +166,8 @@ pinned evidence, the counted search, independent addition and loader isolation.
 The [runnable production example](../../../../../worldenergydata-production/src/worldenergydata/production/docs/eia-us-synthetic-example.md)
 prints the routing key, row source and synthetic flag. Its smoke test blocks
 network access.
+
+## Continual improvement
+
+Keep the examples with missing reporting months when comparing future
+decline models. Check both forecast dates and rates across year boundaries.
