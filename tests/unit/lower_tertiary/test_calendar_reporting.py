@@ -5,8 +5,11 @@ import importlib.util
 import json
 import os
 import subprocess
+from dataclasses import replace
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -277,6 +280,98 @@ def test_benchmark_digest_survives_autocrlf_checkout(tmp_path):
     data = (tmp_path / source["path"]).read_bytes()
     assert b"\r\n" not in data
     assert hashlib.sha256(data).hexdigest() == source["sha256"]
+
+
+def test_drill_insight_matches_published_days_per_thousand_feet():
+    mod = _script("build_phase_norms")
+    cfg = mod.pn.load_config()
+    wells = REPO / "reports/lower_tertiary/data/all_fields_wells.json"
+    rows = [
+        {
+            "field_id": fid,
+            "drill_days": well["drilling_days"],
+            "drill_days_per_kft": well["drilling_days"] * 1000 / well["tvd_ft"],
+        }
+        for fid, field in json.loads(wells.read_text(encoding="utf-8")).items()
+        for well in field["wells"]
+        if 0 < well["drilling_days"] <= cfg["max_days"] and well["tvd_ft"] > 0
+    ]
+    entries = mod.pn.compute_norms(rows, [], cfg)
+    names = {"jack_st_malo": "Jack/St. Malo", "julia": "Julia"}
+    insight = mod.stage_insight("drill", entries, names)
+    assert (
+        "Jack/St. Malo runs 30.2% below the leave-one-out play median on "
+        "days/1000 ft, while Julia sits 92.5% above it (n=65 / n=9 wells)"
+    ) in insight
+    page = (mod.NORMS_DIR / "drill.html").read_text(encoding="utf-8")
+    assert f'<div class="card thesis">{insight}</div>' in page
+
+
+@pytest.fixture
+def drill_pair():
+    mod = _script("build_phase_norms")
+    cfg = dict(mod.pn.load_config(), field_ids=["a", "b"], min_n=3)
+    rows = [
+        {"field_id": fid, "drill_days": np.int32(days), "drill_days_per_kft": days / 10}
+        for fid, days in (("a", 10), ("b", 20))
+        for _ in range(3)
+    ]
+    a, b = [
+        e
+        for e in mod.pn.compute_norms(rows, [], cfg)
+        if e.metric_id == "drill_days_per_kft_median"
+    ]
+    return mod, a, b
+
+
+def test_drill_insight_requires_two_fields_on_the_same_metric(drill_pair):
+    mod, a, b = drill_pair
+    # Total days are populated, but the entire normalized column is absent.
+    cfg = dict(mod.pn.load_config(), field_ids=["a", "b"], min_n=3)
+    rows = [{"field_id": fid, "drill_days": d} for fid, d in (("a", 10), ("b", 20))] * 3
+    assert "Not enough" in mod.stage_insight(
+        "drill", mod.pn.compute_norms(rows, [], cfg), {}
+    )
+    assert "Not enough" in mod.stage_insight("drill", [a], {})
+    missing = replace(a, delta_play_pct=None)
+    assert "Not enough" in mod.stage_insight("drill", [missing, b], {})
+    a = replace(a, field=replace(a.field, n=np.int32(3)), delta_play_pct=np.int32(-50))
+    assert "50% below" in mod.stage_insight("drill", [b, a], {})
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        np.inf,
+        None,
+        timedelta(days=1),
+        np.timedelta64(1, "ns"),
+        datetime(2020, 1, 1),
+        np.datetime64("2020-01-01"),
+        1 + 2j,
+        "  ",
+    ],
+)
+def test_stage_insight_rejects_invalid_inputs(drill_pair, bad):
+    mod, a, b = drill_pair
+    for args in (
+        (bad, [], {}),
+        ("drill", bad, {}),
+        ("drill", [bad], {}),
+        ("drill", [], bad),
+        ("drill", [], {"a": bad}),
+        ("drill", [replace(a, field_id=bad), b], {}),
+        ("drill", [replace(a, field=replace(a.field, n=bad)), b], {}),
+    ):
+        with pytest.raises(ValueError):
+            mod.stage_insight(*args)
+    if bad is not None:  # None is the documented undefined delta.
+        with pytest.raises(ValueError):
+            mod.stage_insight("drill", [replace(a, delta_play_pct=bad), b], {})
 
 
 def test_workover_insight_identifies_mean():
