@@ -1,5 +1,6 @@
 # Standard library imports
 import sys
+from collections.abc import Mapping
 from contextlib import contextmanager
 from copy import deepcopy
 
@@ -138,7 +139,7 @@ def engine(
 
     if "basename" in cfg:
         basename = cfg["basename"]
-    elif "meta" in cfg:
+    elif isinstance(cfg.get("meta"), Mapping) and "basename" in cfg["meta"]:
         basename = cfg["meta"]["basename"]
     else:
         raise ValueError("basename not found in cfg")

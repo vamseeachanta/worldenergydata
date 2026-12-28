@@ -115,7 +115,16 @@ def test_dataset_category_mismatch_rejected(metadata, category, dataset):
         validate_inventory([metadata])
 
 
-@pytest.mark.parametrize("value", ["not-a-time", "2026-10-15", "2026-10-15T00:00:00"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "not-a-time",
+        "2026-10-15",
+        "2026-10-15T00:00:00",
+        "2026-10-15T12:00:00+05:60",
+        "2026-10-15T12:00:00-00:99",
+    ],
+)
 def test_verification_time_requires_timezone(metadata, value):
     metadata["verification_time"] = value
     with pytest.raises(ValueError, match="verification_time"):

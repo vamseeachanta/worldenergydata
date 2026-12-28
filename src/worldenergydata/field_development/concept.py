@@ -36,9 +36,10 @@ def build_concept(
     ``None``). Lead milestone prefers first oil (producers) and falls back to
     the sanction year (pre-production).
     """
+    first_oil = first_oil.strip() if isinstance(first_oil, str) else None
     if first_oil:
         milestone = {"label": "First oil", "value": first_oil}
-    elif fid_year is not None:
+    elif type(fid_year) is int and fid_year > 0:
         milestone = {"label": "Sanctioned", "value": str(fid_year)}
     else:
         milestone = None

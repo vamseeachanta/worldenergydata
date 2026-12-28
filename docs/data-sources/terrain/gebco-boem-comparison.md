@@ -23,8 +23,9 @@ established.
 - Candidate: GEBCO 2024 CF netCDF, ice-surface elevation variant, SHA-256 as
   pinned in `bathymetry_manifest.json`. GEBCO cells are 15 arc-second.
 - Reference: BOEM northern Gulf of Mexico deepwater bathymetry grid, west
-  half, metre GeoTIFF, published 2024-09-25, SHA-256 as pinned in the same
-  manifest. BOEM cells are 40 ft (about 12.2 m) in NAD27 Transverse Mercator.
+  half, metre GeoTIFF, SHA-256 as pinned in the same manifest. The ZIP
+  archive's Last-Modified date was 2024-09-25 ([source catalog](source-catalog.md)).
+  BOEM cells are 40 ft (about 12.2 m) in NAD27 Transverse Mercator.
 - Both files were fetched on 2026-12-26 with `fetch_bathymetry` and passed the
   pinned size and digest checks before any read.
 
@@ -35,8 +36,9 @@ established.
 boxes were fixed in the script before the first run.
 `compare_depth_grids` assigns each BOEM cell to the GEBCO cell that contains
 its centre and averages the finite depths. A GEBCO cell is paired only when all
-of its BOEM cells are finite (1225 per cell here). The difference is GEBCO
-minus the BOEM block mean, so a negative value means GEBCO is shallower.
+of its BOEM cells are finite. Each box has a median of 1,225 BOEM cells per
+interior GEBCO cell. The difference is GEBCO minus the BOEM block mean, so a
+negative value means GEBCO is shallower.
 
 ## Results
 
