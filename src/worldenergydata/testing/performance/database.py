@@ -532,24 +532,28 @@ class PerformanceDatabase:
         Get performance trends over time.
 
         Args:
-            days: Number of days to analyze
+            days: Positive Python integer or integral float.
 
         Returns:
-            DataFrame with daily performance metrics
+            Daily counts include skips. Durations measure non-skipped runs only.
         """
+        days = _integer(days, "days")
         with self._get_connection() as conn:
             query = """
                 SELECT
                     DATE(timestamp) as date,
                     COUNT(*) as total_tests,
-                    SUM(duration) as total_duration,
-                    AVG(duration) as avg_duration,
+                    SUM(elapsed) as total_duration,
+                    AVG(elapsed) as avg_duration,
                     SUM(CASE WHEN status = 'passed' THEN 1 ELSE 0 END) as passed_tests,
                     SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed_tests,
                     SUM(CASE WHEN status = 'skipped' THEN 1 ELSE 0 END) as skipped_tests,
-                    MAX(duration) as max_duration
-                FROM test_executions
-                WHERE timestamp > ?
+                    MAX(elapsed) as max_duration
+                FROM (
+                    SELECT timestamp, status,
+                           CASE WHEN status != 'skipped' THEN duration END AS elapsed
+                    FROM test_executions WHERE timestamp > ?
+                )
                 GROUP BY DATE(timestamp)
                 ORDER BY date DESC
             """

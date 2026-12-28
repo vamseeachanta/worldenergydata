@@ -1,5 +1,6 @@
 """Performance analysis through SQLite, Click and the dashboard."""
 
+import json
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -12,6 +13,7 @@ from worldenergydata.testing.performance import (
     PerformanceAnalyzer,
     PerformanceDashboard,
     PerformanceDatabase,
+    PerformanceReporter,
 )
 from worldenergydata.testing.performance import TestExecutionRecord as Execution
 from worldenergydata.testing.performance.cli import cli
@@ -45,6 +47,116 @@ def test_trends_weight_each_execution_in_both_windows(db):
     assert trends["historical_avg_duration"] == pytest.approx(1.8)
     assert trends["recent_avg_duration"] == pytest.approx(4)
     assert trends["avg_test_duration"] == pytest.approx(66 / 22)
+
+
+def test_skips_do_not_reverse_a_slowdown(db):
+    record(db, 8, 8)
+    for day in range(2, 8):
+        record(db, 12, day)
+    record(db, 2)
+    for _ in range(9):
+        record(db, 0.01, status="skipped")
+    analyzer = PerformanceAnalyzer(db)
+    trends = analyzer.analyze_trends()
+    assert trends["total_tests_run"] == 17
+    assert trends["recent_avg_duration"] == pytest.approx(74 / 7)
+    assert trends["recent_performance_change"] == pytest.approx(100 * 18 / 56)
+    assert trends["avg_test_duration"] == 82 / 8
+    record(db, 90, 8, status="skipped")
+    assert analyzer.analyze_trends()["historical_avg_duration"] == 8
+    daily = db.get_performance_trends()
+    assert daily.iloc[0].avg_duration == 2
+    assert daily.iloc[0].success_rate == 10
+    assert daily.iloc[-1].max_duration == 8
+
+
+def test_skip_only_windows_have_no_timing(db):
+    for day in range(1, 9):
+        record(db, 0.01, day, status="skipped")
+    analyzer = PerformanceAnalyzer(db)
+    assert analyzer.analyze_trends()["status"] == "no_data"
+    record(db, 8, 8)
+    trends = analyzer.analyze_trends()
+    assert trends["historical_avg_duration"] == 8
+    assert trends["recent_avg_duration"] is None
+    assert trends["recent_performance_change"] is None
+    record(db, 2, 1)
+    assert analyzer.analyze_trends()["duration_trend_rate"] == pytest.approx(-6 / 7)
+    assert analyzer.analyze_trends(7)["avg_test_duration"] == 2
+
+
+def test_skip_only_baseline_has_no_comparison(db):
+    record(db, 0.01, 8, status="skipped")
+    for day in range(1, 8):
+        record(db, 3, day)
+    report = PerformanceReporter(db)
+    trends = report.generate_json_report(10)["trends"]
+    assert trends["historical_avg_duration"] is None
+    assert trends["recent_performance_change"] is None
+    assert "Recent performance change: N/A" in report.generate_text_report(10)
+    assert ">N/A<" in report.generate_html_report(10)
+
+
+def test_trend_and_chart_input_domains(db):
+    analyzer = PerformanceAnalyzer(db)
+    reporter = PerformanceReporter(db)
+    dashboard = PerformanceDashboard(db)
+    for bad in (
+        True,
+        np.bool_(True),
+        np.int32(1),
+        np.ma.masked,
+        np.nan,
+        np.inf,
+        None,
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        datetime(2026, 1, 1),
+        timedelta(days=1),
+        1j,
+        " ",
+    ):
+        with pytest.raises(ValueError, match="test_name"):
+            dashboard.create_regression_chart(bad)
+        for method in (
+            analyzer.analyze_trends,
+            db.get_performance_trends,
+            reporter.generate_text_report,
+            reporter.generate_html_report,
+        ):
+            with pytest.raises((TypeError, ValueError), match="days"):
+                method(bad)
+    for bad in (0, -1, 1.5, "7"):
+        with pytest.raises((TypeError, ValueError), match="days"):
+            analyzer.analyze_trends(bad)
+    assert analyzer.analyze_trends(7.0)["status"] == "no_data"
+
+
+def test_constant_regression_baselines_in_all_reports(db):
+    with db.session():
+        for name, baseline in [("zero", 0), ("constant", 1), ("decimal", 0.1)]:
+            for _ in range(10):
+                record(db, baseline, 10, name)
+            for _ in range(50):
+                record(db, 4, 1, name)
+    runner = CliRunner()
+    result = runner.invoke(cli, ["report", "--format", "json"])
+    assert result.exit_code == 0
+    report = json.loads(result.output)
+    json.dumps(report, allow_nan=False)
+    alerts = report["regressions"]
+    assert [r["regression_factor"] for r in alerts] == [40, 4, None]
+    assert all(r["std_deviations"] is None for r in alerts)
+    assert all(r["historical_std"] == 0 for r in alerts)
+    for args, expected in [
+        (["regressions"], "4.00x slower (N/A std devs)"),
+        (["report"], "Regression: N/A"),
+        (["report", "--format", "html"], "<td>N/A</td>"),
+    ]:
+        result = runner.invoke(cli, args)
+        assert result.exit_code == 0
+        assert "zero" in result.output
+        assert expected in result.output
 
 
 def test_busy_test_keeps_its_regression_baseline(db):
@@ -87,6 +199,7 @@ def test_invalid_cleanup_preserves_history(db, days):
 @pytest.mark.parametrize(
     "option,value",
     [
+        ("--threshold", "-1"),
         ("--threshold", "nan"),
         ("--threshold", "inf"),
         ("--threshold", "-inf"),
@@ -131,6 +244,17 @@ def test_moving_average_uses_previous_runs(db):
     moving = chart.data[1]
     assert list(moving.x) == sorted(moving.x)
     assert list(moving.y[-2:]) == [4.5, 7]
+
+
+def test_moving_average_breaks_timestamp_ties_by_id(db):
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    for day, durations in enumerate([[1, 2, 3], [4, 5, 9]]):
+        stamp = start + timedelta(days=day)
+        for duration in durations:
+            db.record_execution(Execution("A", "m", duration, "passed", stamp))
+    chart = PerformanceDashboard(db).create_regression_chart("A")
+    assert list(chart.data[0].y) == [1, 2, 3, 4, 5, 9]
+    assert list(chart.data[1].y[-2:]) == [4.5, 7]
 
 
 def test_empty_chart_has_no_estimates(db):
@@ -222,3 +346,17 @@ def test_regression_sample_inputs(db):
         ):
             with pytest.raises((TypeError, ValueError), match=field):
                 db.get_regression_samples(**{**args, field: bad})
+
+
+def test_pytest_summary_shows_zero_baseline(db, monkeypatch, capsys):
+    from tests import conftest
+    from worldenergydata.testing.performance import TestPerformanceTracker
+
+    for _ in range(9):
+        record(db, 0, 10)
+    record(db, 4)
+    tracker = TestPerformanceTracker(db.db_path)
+    monkeypatch.setattr(conftest, "_performance_tracker", tracker)
+    monkeypatch.setattr(conftest, "_performance_db_path", db.db_path)
+    conftest.pytest_report_performance(None)
+    assert "A: N/A" in capsys.readouterr().out

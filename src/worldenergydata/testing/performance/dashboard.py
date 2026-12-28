@@ -8,6 +8,8 @@ from typing import Optional
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
+from worldenergydata.analysis.small_operator_screen.screen import _text
+
 from .analyzer import PerformanceAnalyzer
 from .database import PerformanceDatabase
 
@@ -231,11 +233,12 @@ class PerformanceDashboard:
         Create regression analysis chart for a specific test.
 
         Args:
-            test_name: Name of the test
+            test_name: Nonblank text identifying the test.
 
         Returns:
             Plotly figure object
         """
+        _text(test_name, "test_name")
         history = self.db.get_test_history(test_name, limit=100)
 
         if history.empty:
@@ -244,7 +247,9 @@ class PerformanceDashboard:
             )
 
         # Filter successful runs
-        history = history[history["status"] == "passed"].sort_values("timestamp")
+        history = history[history["status"] == "passed"].sort_values(
+            ["timestamp", "id"]
+        )
 
         if history.empty:
             return self._create_empty_figure(

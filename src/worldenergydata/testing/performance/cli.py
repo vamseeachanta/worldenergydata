@@ -2,10 +2,11 @@
 Command-line interface for test performance tracking.
 """
 
-import math
 from pathlib import Path
 
 import click
+
+from worldenergydata.analysis.small_operator_screen.screen import _integer, _number
 
 from .analyzer import PerformanceAnalyzer
 from .dashboard import PerformanceDashboard
@@ -75,9 +76,12 @@ def slowest(limit, days):
     "--days", type=click.IntRange(min=1), default=7, help="Lookback period in days"
 )
 def regressions(threshold, days):
-    """Detect performance regressions."""
-    if not math.isfinite(threshold):
-        raise click.BadParameter("must be finite", param_hint="--threshold")
+    """Detect regressions with a finite nonnegative threshold and positive whole days."""
+    try:
+        threshold = _number(threshold, "threshold")
+    except (TypeError, ValueError) as error:
+        raise click.BadParameter(str(error), param_hint="--threshold") from error
+    days = _integer(days, "days")
 
     db = PerformanceDatabase()
     analyzer = PerformanceAnalyzer(db)
@@ -98,9 +102,11 @@ def regressions(threshold, days):
         click.echo(
             f"   Recent: {reg['recent_avg']:.3f}s | Historical: {reg['historical_avg']:.3f}s"
         )
-        click.echo(
-            f"   Regression: {reg['regression_factor']:.2f}x slower ({reg['std_deviations']:.1f} std devs)"  # noqa: E501
-        )
+        factor = reg["regression_factor"]
+        deviations = reg["std_deviations"]
+        slowdown = f"{factor:.2f}x slower" if factor is not None else "N/A"
+        score = f"{deviations:.1f}" if deviations is not None else "N/A"
+        click.echo(f"   Regression: {slowdown} ({score} std devs)")
 
 
 @cli.command()
