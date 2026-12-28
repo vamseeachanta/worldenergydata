@@ -178,6 +178,46 @@ def test_analysis_does_not_reuse_previous_well(module_dir, monkeypatch, tmp_path
     assert output.stat().st_mode == mode
 
 
+def test_drilling_timeline_omits_unrequested_production(
+    module_dir, monkeypatch, tmp_path
+):
+    binary, _ = _well_tables(module_dir, monkeypatch)
+    for path in binary.rglob("*.bin"):
+        frame = pd.read_pickle(path)
+        if "API_WELL_NUMBER" in frame and API in frame["API_WELL_NUMBER"].values:
+            other = frame.loc[frame["API_WELL_NUMBER"] == API].replace(
+                {API: API + 100, "2020-01-01": "2020-06-01", "2020-01-03": "2020-06-03"}
+            )
+        elif "API Well Number" in frame:
+            other = frame.replace({API: API + 100})
+        else:
+            continue
+        pd.concat([frame, other], ignore_index=True).to_pickle(path)
+
+    folder = binary / "production_raw"
+    folder.mkdir()
+    _production([API] * 3).assign(
+        PRODUCTION_DATE=[202005, 202006, 202007],
+        DAYS_ON_PROD=[31, 30, 31],
+        MON_O_PROD_VOL=[3100, 3000, 3100],
+    ).to_pickle(folder / "ogora2020delimit.bin")
+    query = tmp_path / "block.json"
+    result = runner.invoke(
+        bsee.app, ["data", "--block", "759", "--type", "production", "-o", str(query)]
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(query.read_text())["production_data_count"] == 3
+    output = tmp_path / "analysis"
+    result = runner.invoke(bsee.app, ["analyze", "--block", "759", "-o", str(output)])
+    assert result.exit_code == 0, result.output
+    timeline = pd.read_csv(output / "well_timeline_bsee.csv")
+    assert {"2020-06-01", "2020-06-03"} <= set(timeline["date_time"])
+    chart = (output / "Plot/well_timeline_bsee.html").read_text()
+    assert "Wells Spudded" in chart
+    assert "PRODUCING_CURRENTLY_COUNT" not in timeline
+    assert "Currently Producing" not in chart
+
+
 @pytest.mark.parametrize("flag", [pd.NA, np.bool_(False), np.int32(1)])
 def test_analysis_requires_boolean_verbose(module_dir, monkeypatch, tmp_path, flag):
     _well_tables(module_dir, monkeypatch)
@@ -367,6 +407,30 @@ INVALID = [
 ]
 
 
+def test_producing_count_requires_dated_tables():
+    from worldenergydata.bsee.analysis.well_api12 import WellAPI12
+
+    count = WellAPI12().add_currently_producing_count
+    events = pd.DataFrame({"date_time": pd.to_datetime(["2020-06-01", "2020-06-03"])})
+    wells = pd.DataFrame(
+        {
+            "START_PRODUCTION_DATE": ["2020-05-31", ""],
+            "LAST_PRODUCTION_DATE": ["2020-07-31", ""],
+        }
+    )
+    assert count(events.copy(), wells)["PRODUCING_CURRENTLY_COUNT"].tolist() == [1, 1]
+    for bad in INVALID:
+        with pytest.raises(TypeError):
+            count(bad, wells)
+        with pytest.raises(TypeError):
+            count(events.copy(), bad)
+        for column in wells:
+            invalid = wells.copy()
+            invalid[column] = pd.Series([bad, bad], dtype=object)
+            with pytest.raises(ValueError, match=column):
+                count(events.copy(), invalid)
+
+
 def test_cached_int32_days_and_text_volume(tmp_path):
     from worldenergydata.bsee.data.ogor import read_ogor_records
 
@@ -549,6 +613,81 @@ def test_partial_refresh_of_legacy_production(module_dir, monkeypatch, tmp_path,
     )
     assert query.exit_code == 0, query.output
     assert json.loads(output.read_text())["production_data_count"] == 1
+
+
+@pytest.mark.parametrize("oil", [3100, 6200])
+@pytest.mark.parametrize("incoming", ["ogoradelimit", "ogora1996delimit"])
+def test_partial_refresh_refuses_lost_padding(module_dir, incoming, oil):
+    from worldenergydata.bsee.data.sources.zip.production_data import GetProdDataFromZip
+
+    source = module_dir / "zip/production_raw"
+    folder = module_dir / "bin/production_raw"
+    source.mkdir(parents=True)
+    folder.mkdir(parents=True)
+    stems = ["ogora1996delimit", "ogoradelimit"]
+    header = ",".join(PRODUCTION_COLUMNS) + "\n"
+    row = "G12345,004,199601,31,O,3100,0,0,608114001200,12,MC759,12345,ABC,MC759,0,S01,,,\n"
+    archive_path = source / f"{incoming}.zip"
+    with ZipFile(archive_path, "w") as archive:
+        archive.writestr("part.csv", header + row)
+
+    # Main's ZipFilestoDf conversion infers the completion as an integer.
+    loader = GetProdDataFromZip()
+    legacy = loader._load_dataframe_from_zip(archive_path, PRODUCTION_COLUMNS)
+    assert legacy.loc[0, "COMPLETION_NAME"] == 4
+    paths = [folder / f"{stem}.bin" for stem in stems]
+    for path in paths:
+        legacy.to_pickle(path)
+    original = [path.read_bytes() for path in paths]
+    cfg = {"parameters": {"filepath": {"production": {"bin": folder}}}}
+    assert loader.get_data_by_api12_array(cfg, [API])[API][
+        "MON_O_PROD_VOL"
+    ].tolist() == [3100]
+
+    updated = row.replace("3100", str(oil))
+    with ZipFile(archive_path, "w") as archive:
+        archive.writestr("part.csv", header + updated)
+    result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+    assert result.exit_code == 1, result.output
+    assert "rebuild" in result.output.lower()
+    assert [path.read_bytes() for path in paths] == original
+    assert loader.get_data_by_api12_array(cfg, [API])[API][
+        "MON_O_PROD_VOL"
+    ].tolist() == [3100]
+
+    # With both original spellings available, only exact copies collapse.
+    for stem in stems:
+        with ZipFile(source / f"{stem}.zip", "w") as archive:
+            archive.writestr("part.csv", header + updated + row.replace("004,", "4,"))
+    result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+    assert result.exit_code == 0, result.output
+    rows = loader.get_data_by_api12_array(cfg, [API])[API]
+    assert rows["COMPLETION_NAME"].tolist() == ["004", "4"]
+    assert rows["MON_O_PROD_VOL"].tolist() == [oil, 3100]
+
+
+@pytest.mark.parametrize(
+    "column",
+    [
+        "LEASE_NUMBER",
+        "COMPLETION_NAME",
+        "PROD_INTERVAL_CD",
+        "UNIT_AGT_NUMBER",
+        "UNIT_ALOC_SUFFIX",
+        "PRODUCT_CODE",
+    ],
+)
+def test_query_refuses_ambiguous_legacy_key(tmp_path, column):
+    from worldenergydata.bsee.data.sources.zip.production_data import GetProdDataFromZip
+
+    frame = _production([API])
+    frame[column] = np.int32(4)
+    frame.to_pickle(tmp_path / "annual.bin")
+    frame[column] = "004"
+    frame.to_pickle(tmp_path / "rolling.bin")
+    cfg = {"parameters": {"filepath": {"production": {"bin": tmp_path}}}}
+    with pytest.raises(ValueError, match="(?i)rebuild"):
+        GetProdDataFromZip().get_data_by_api12_array(cfg, [np.int64(API)])
 
 
 def test_legacy_codes_preserve_distinct_text():

@@ -13,7 +13,11 @@ from assetutilities.modules.zip_utilities.zip_files_to_dataframe import ZipFiles
 from loguru import logger
 
 from worldenergydata.bsee.analysis.annual_duration_summary import _label
-from worldenergydata.bsee.data.ogor import OGOR_COLUMN_NAMES, read_ogor_records
+from worldenergydata.bsee.data.ogor import (
+    OGOR_COLUMN_NAMES,
+    read_ogor_records,
+    read_ogor_table,
+)
 from worldenergydata.bsee.data.production_duplicates import (
     OGOR_RECORD_KEY,
     check_production_duplicates,
@@ -135,6 +139,8 @@ class GetProdDataFromZip:
         directories (Path or nonblank path text). Read OGOR-A text members
         and trusted local binaries with read_ogor_records. Annual archives
         must contain only their named year. Rolling files may span years.
+        Rebuild overlapping files together if a numeric legacy key could
+        represent a text identifier in another row.
         """
         source = Path(self._resolve_path(cfg, "zip"))
         if not source.is_dir():
@@ -194,10 +200,11 @@ class GetProdDataFromZip:
                 overlap = []
                 for path, months in months_by_path.items():
                     if months & shared:
-                        frame = read_ogor_records(path)
+                        frame = read_ogor_table(path)
                         overlap.append(frame.loc[frame["PRODUCTION_DATE"].isin(shared)])
                 check_production_duplicates(
-                    pd.concat(overlap, ignore_index=True), source="OGOR-A cache"
+                    read_ogor_records(pd.concat(overlap, ignore_index=True)),
+                    source="OGOR-A cache",
                 )
             for destination, path in staged.items():
                 path.replace(destination)
@@ -298,7 +305,12 @@ class GetProdDataFromZip:
         return df
 
     def get_data_by_api12_array(self, cfg, api12_array):
-        """Read configured well bins for a sequence of decimal API12 identifiers."""
+        """Read trusted well bins for a nonempty sequence of API12 identifiers.
+
+        cfg supplies parameters.filepath.production.bin as a Path or nonblank
+        path text. Accept 12-digit text or equivalent integral numbers.
+        Reject ambiguous legacy keys before returning any matching records.
+        """
         if not pd.api.types.is_list_like(api12_array):
             raise ValueError("Expected a sequence of production APIs")
         api12_array = list(api12_array)
@@ -316,7 +328,7 @@ class GetProdDataFromZip:
         for path in sorted(folder.glob("*.bin")):
             if path.name.lower() == "mv_productiondata.bin":
                 continue
-            df = read_ogor_records(path)
+            df = read_ogor_table(path)
             matches.append(df.loc[df["API_WELL_NUMBER"].isin(wanted)])
         if not matches:
             raise FileNotFoundError(f"No OGOR-A well production binaries in {folder}")
@@ -326,7 +338,9 @@ class GetProdDataFromZip:
         # twice; exact copies are dropped and counted, conflicts raise.
         if not df_api12_array.empty:
             df_api12_array = check_production_duplicates(
-                df_api12_array, OGOR_RECORD_KEY, source="OGOR-A bin rows"
+                read_ogor_records(df_api12_array),
+                OGOR_RECORD_KEY,
+                source="OGOR-A bin rows",
             )
 
         # Filter the DataFrame based on the API12 value

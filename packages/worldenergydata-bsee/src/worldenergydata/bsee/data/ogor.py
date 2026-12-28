@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from worldenergydata.bsee.analysis.annual_duration_summary import _not_number
+from worldenergydata.bsee.data.production_duplicates import OGOR_RECORD_KEY
 from worldenergydata.bsee.data.utils.api_well_normalizer import (
     normalize_api_well_number,
 )
@@ -65,14 +66,15 @@ def read_ogor_history(path: Path) -> pd.DataFrame:
     return read_ogor_records(frame)
 
 
-def read_ogor_records(source: bytes | Path | pd.DataFrame) -> pd.DataFrame:
+def read_ogor_table(source: bytes | Path | pd.DataFrame) -> pd.DataFrame:
     """Read member bytes, a trusted local pickle path or its loaded DataFrame.
 
     Require nonempty 19-field records with API12 and YYYYMM keys. Only an
     explicit schema row is a header. Days and volumes must be finite real
     numbers or numeric text. Other fields are text or integral legacy codes.
     Only the optional first-production date and unit fields accept legacy
-    NaN as a blank. Never infer numbers from identifier text.
+    NaN as a blank. Keep inferred codes as integers until all overlapping
+    rows are together so they remain distinguishable from original text.
     """
     if isinstance(source, bytes):
         # The Python reader distinguishes short records (None) from explicit
@@ -118,7 +120,6 @@ def read_ogor_records(source: bytes | Path | pd.DataFrame) -> pd.DataFrame:
         "MON_WTR_PROD_VOL",
         "INJECTION_VOLUME",
     )
-    # Compare the same record in the same representation across cache vintages.
     # The old ZIP reader inferred numbers and NaN even in identifier columns.
     if not isinstance(source, bytes):
         numeric = ("API_WELL_NUMBER", "PRODUCTION_DATE", *measures)
@@ -141,7 +142,8 @@ def read_ogor_records(source: bytes | Path | pd.DataFrame) -> pd.DataFrame:
                 elif column in optional and pd.isna(value):
                     codes.append("")
                 elif pd.notna(value) and np.isfinite(value) and value == int(value):
-                    codes.append(str(int(value)))
+                    code = int(value)
+                    codes.append(code if column in OGOR_RECORD_KEY else str(code))
                 else:
                     raise ValueError(f"Invalid OGOR-A {column}")
             frame[column] = codes
@@ -159,4 +161,44 @@ def read_ogor_records(source: bytes | Path | pd.DataFrame) -> pd.DataFrame:
         if values.isna().any() or not np.isfinite(values).all():
             raise ValueError(f"Invalid OGOR-A {column}")
         frame[column] = values
+    return frame
+
+
+def read_ogor_records(source: bytes | Path | pd.DataFrame) -> pd.DataFrame:
+    """Read OGOR-A bytes, a trusted pickle path or a table, returning text codes.
+
+    Use the same input domain as read_ogor_table. A legacy numeric key can
+    stand for several text spellings. Never choose one when records overlap.
+    """
+    frame = read_ogor_table(source)
+    if isinstance(source, bytes):
+        return frame  # The CSV reader preserves every identifier as text.
+
+    # A numeric completion 4 could have been "004". Compare possible keys
+    # only for repeated well-months, never stripping zeros in the output.
+    repeated = frame.duplicated(["API_WELL_NUMBER", "PRODUCTION_DATE"], keep=False)
+    keys = frame.loc[repeated, list(OGOR_RECORD_KEY)].copy()
+    text_masks = {}
+    for column in OGOR_RECORD_KEY:
+        if column in ("API_WELL_NUMBER", "PRODUCTION_DATE"):
+            continue
+        if pd.api.types.infer_dtype(frame[column], skipna=False) == "string":
+            continue
+        frame[column] = frame[column].astype(str)
+        if pd.api.types.infer_dtype(keys[column], skipna=False) == "mixed-integer":
+            text_masks[column] = keys[column].map(lambda value: isinstance(value, str))
+            keys[column] = (
+                keys[column]
+                .astype(str)
+                .str.strip()
+                .str.replace(r"^0+(?=[0-9]+$)", "", regex=True)
+            )
+    if text_masks:
+        groups = keys.groupby(list(OGOR_RECORD_KEY), sort=False, dropna=False).ngroup()
+        for column, is_text in text_masks.items():
+            if is_text.groupby(groups).nunique().gt(1).any():
+                raise ValueError(
+                    f"Ambiguous OGOR-A {column} in a legacy binary. "
+                    "Rebuild overlapping archives together from their ZIPs."
+                )
     return frame

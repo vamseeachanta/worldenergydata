@@ -58,6 +58,11 @@ worldenergydata bsee analyze --api 608114001200
 worldenergydata bsee analyze --field "Thunder Horse" --output ./analysis
 ```
 
+This command reports drilling events. It does not request production dates,
+so the timeline CSV and HTML chart omit the currently producing well count.
+Use `bsee data --type production` with a well, block or lease selector to
+count matching production records.
+
 Each analysis looks up the selected wells in a fresh working directory.
 A missing well CSV makes the command exit 1, even if the output directory
 has a copy from an earlier run. The command copies results to the output
@@ -111,8 +116,9 @@ that directory contains binaries. Otherwise it reads local OGOR-A binaries in
 `bin/production_raw`, excluding the lease table `mv_productiondata.bin`.
 The [BSEE production catalog](https://www.data.bsee.gov/Main/Production.aspx)
 distinguishes well and lease data. Matching treats text and numeric APIs alike.
-Exact duplicate records count once. Conflicting records or invalid well tables
-fail the query. Other query types omit production.
+Exact duplicate records count once. Conflicting records, ambiguous legacy
+identifiers or invalid well tables fail the query. Other query types omit
+production.
 
 Use decimal digits for `--block`. An integral block stored as `759.0` matches
 `759` even if another well has no block number.
@@ -148,11 +154,14 @@ values for the same production key fail the batch and leave the previous
 cache intact. Exact copies within an archive are stored once. Queries count
 exact copies across files once, including after a partial refresh.
 
-For both checks, the reader treats missing first-production dates, unit
-agreements and allocation suffixes stored as NaN in older binaries as empty
-fields. It compares integral numeric codes as decimal text. A numeric
-`7.0` matches `7`, while the text `07` stays distinct. If an older binary
-lost leading zeros, rebuild the affected archives together from their ZIPs.
+Older binaries can store blank first-production dates, unit agreements and
+allocation suffixes as NaN. The reader treats those as empty fields.
+It keeps text identifiers distinct, including completions `4` and `004`.
+An older converter could store either one as the integer `4`. If a numeric
+key and a text key could identify the same record, local refresh exits 1
+before replacing any file. Queries also reject an ambiguous overlap.
+Put all affected ZIPs in the local production archive directory and refresh
+them together to recover the original spellings.
 
 The [BSEE OGOR-A field definitions](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorA)
 list 19 fields, including a 12-position well API and six positions for the

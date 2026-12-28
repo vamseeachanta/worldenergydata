@@ -965,51 +965,40 @@ class WellAPI12:
             plt.close()
 
     def add_currently_producing_count(self, well_timeline_df, well_summary_df_groups):
-        """
-        Calculate the number of wells currently producing at each date in the timeline.
-        A well is considered producing if the current date is between START_PRODUCTION_DATE and LAST_PRODUCTION_DATE.  # noqa: E501
-        """
-        import pandas as pd
+        """Count wells within inclusive start and last production dates.
 
-        # If no dates in timeline, return as-is
+        Both inputs are DataFrames. Timeline events have a pandas datetime
+        column. The well summary supplies YYYY-MM-DD text or an empty string
+        for an unknown bound. Without a complete pair, omit the series.
+        """
+        from worldenergydata.common.validation import validate_date_format
+
+        if not isinstance(well_timeline_df, pd.DataFrame) or not isinstance(
+            well_summary_df_groups, pd.DataFrame
+        ):
+            raise TypeError("Expected timeline and well summary DataFrames")
         if well_timeline_df.empty:
             return well_timeline_df
+        events = well_timeline_df["date_time"]
+        if not pd.api.types.is_datetime64_any_dtype(events) or events.isna().any():
+            raise ValueError("Expected timeline dates in date_time")
 
-        # Get production data from wells
-        production_wells = well_summary_df_groups[
-            (well_summary_df_groups["START_PRODUCTION_DATE"].notna())
-            & (well_summary_df_groups["START_PRODUCTION_DATE"] != "")
-            & (well_summary_df_groups["LAST_PRODUCTION_DATE"].notna())
-            & (well_summary_df_groups["LAST_PRODUCTION_DATE"] != "")
-        ].copy()
-
-        if production_wells.empty:
-            well_timeline_df["PRODUCING_CURRENTLY_COUNT"] = 0
+        start, end = "START_PRODUCTION_DATE", "LAST_PRODUCTION_DATE"
+        bounds = well_summary_df_groups[[start, end]]
+        for column in bounds:
+            if any(
+                not isinstance(value, str)
+                or (value and not validate_date_format(value, "%Y-%m-%d")[0])
+                for value in bounds[column]
+            ):
+                raise ValueError(f"Invalid {column}")
+        complete = bounds.loc[(bounds != "").all(axis=1)]
+        if complete.empty:
             return well_timeline_df
 
-        # Convert date columns to datetime
-        production_wells["START_PRODUCTION_DATE"] = pd.to_datetime(
-            production_wells["START_PRODUCTION_DATE"], errors="coerce"
-        )
-        production_wells["LAST_PRODUCTION_DATE"] = pd.to_datetime(
-            production_wells["LAST_PRODUCTION_DATE"], errors="coerce"
-        )
-
-        # Calculate producing count for each date in timeline
-        producing_counts = []
-        for idx, row in well_timeline_df.iterrows():
-            current_date = pd.to_datetime(row["date_time"])
-
-            # Count wells that are producing at this date
-            producing_count = len(
-                production_wells[
-                    (production_wells["START_PRODUCTION_DATE"] <= current_date)
-                    & (production_wells["LAST_PRODUCTION_DATE"] >= current_date)
-                ]
-            )
-
-            producing_counts.append(producing_count)
-
-        well_timeline_df["PRODUCING_CURRENTLY_COUNT"] = producing_counts
-
+        starts = pd.to_datetime(complete[start], format="%Y-%m-%d")
+        ends = pd.to_datetime(complete[end], format="%Y-%m-%d")
+        well_timeline_df["PRODUCING_CURRENTLY_COUNT"] = [
+            ((starts <= date) & (date <= ends)).sum() for date in events
+        ]
         return well_timeline_df
