@@ -154,3 +154,55 @@ def test_classify_facility_detail_pressures_keeps_only_initial_test_candidates()
     assert mit["pressure_role"] == "excluded_integrity_pressure"
     assert mit["exclude_reason"] == "mechanical_integrity_pressure"
     assert gas_rate["pressure_role"] == "test_rate_or_property"
+
+
+def _two_wellbores():
+    html = FIXTURE.read_text(encoding="utf-8")
+    header, block = html.split('<div class="accordion">')
+    block = '<div class="accordion">' + block.split("</body>")[0]
+    first = block.replace("NBRR", "JSND").replace("NIOBRARA", "J SAND")
+    second = (
+        block.replace("#00", "#01")
+        .replace("14700", "")
+        .replace("NBRR", "NB-CD")
+        .replace("NIOBRARA", "NIOBRARA-CODELL")
+        .replace("1700", "125")
+    )
+    return parse_facility_detail_html(header + first + second + "</body></html>")
+
+
+def test_hyphenated_formation_owns_its_casing_pressure():
+    rows = _two_wellbores()
+    casing = rows.loc[rows.measure_value == 125].iloc[0]
+    assert casing.formation_code == "NB-CD"
+    assert casing.formation == "NIOBRARA-CODELL"
+
+
+def test_missing_interval_uses_own_wellbore_vertical_depth():
+    from worldenergydata.modules.state_regulators.colorado_ecmc.facility_detail_candidates import (
+        build_form5a_pressure_candidates,
+    )
+
+    rows = _two_wellbores()
+    assert rows.loc[rows.wellbore == "01", "interval_bottom_ft"].isna().all()
+    candidates, _ = build_form5a_pressure_candidates(
+        classify_facility_detail_pressures(rows), {}
+    )
+    assert candidates.groupby("wellbore").reference_depth_ft.first().to_dict() == {
+        "00": 14700,
+        "01": 7041,
+    }
+
+
+def test_complete_measure_tokens_preserve_qualified_pressure():
+    html = (
+        FIXTURE.read_text(encoding="utf-8")
+        .replace(">24<", ">.5<")
+        .replace(">1700<", ">1.7E3<")
+        .replace(">1300<", ">&lt;100<")
+    )
+    rows = parse_facility_detail_html(html).set_index("test_type")
+    assert rows.loc["CASING_PRESS", "measure_value"] == 1700
+    assert rows.loc["CASING_PRESS", "hours_tested"] == 0.5
+    assert rows.loc["TUBING_PRESS", "measure_raw"] == "<100"
+    assert pd.isna(rows.loc["TUBING_PRESS", "measure_value"])
