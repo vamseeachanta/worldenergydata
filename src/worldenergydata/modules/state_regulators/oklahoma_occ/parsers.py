@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
+from datetime import date as date_type
+from datetime import datetime, time, timedelta, timezone
+from numbers import Real
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from dateutil.parser import parse as parse_date
 from openpyxl import load_workbook
 from openpyxl.utils.datetime import WINDOWS_EPOCH
 
@@ -87,32 +90,100 @@ OUTPUT_COLUMNS = [
 
 
 def _measurement(value: object) -> object:
-    if isinstance(value, (bool, np.bool_)):
-        return np.nan
-    if isinstance(value, str) and re.fullmatch(
-        r"\s*[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?\s*", value
+    """Return one measurement for ``pd.to_numeric``; NaN when out of domain.
+
+    Accepted: a real number, Python or NumPy (integer or float), and text
+    holding a number, thousands grouped by commas (``"1,500"``) or not.
+    Refused (NaN, so the row counts as missing that measurement): booleans
+    (NumPy included), ``np.timedelta64`` (a NumPy integer), timedelta,
+    datetime, date, time and complex values, masked entries and any other
+    type. Text that is not a number (``"15,00"``, ``"1500+0j"``) is refused
+    by ``pd.to_numeric``; None, NaN, NA and infinity by ``_measurements``.
+    """
+    if isinstance(value, str):
+        if re.fullmatch(r"\s*[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?\s*", value):
+            return value.replace(",", "")
+        return value
+    if isinstance(value, Real) and not isinstance(
+        value, (bool, np.bool_, np.timedelta64)
     ):
-        return value.replace(",", "")
-    return value
+        return value
+    return np.nan
 
 
 def _measurements(values: pd.Series) -> pd.Series:
-    if not pd.api.types.is_numeric_dtype(values) or pd.api.types.is_bool_dtype(values):
-        values = values.map(_measurement)
+    """Return finite float measurements; see ``_measurement`` for the domain.
+
+    Only an integer or float column skips the element check; a boolean,
+    timedelta, datetime, complex or object column is checked element by
+    element, so a date or duration cell never becomes nanoseconds.
+    """
+    numeric = pd.api.types.is_integer_dtype(values) or pd.api.types.is_float_dtype(
+        values
+    )
+    if not numeric or pd.api.types.is_bool_dtype(values):
+        values = values.astype(object).map(_measurement)
     numbers = pd.to_numeric(values, errors="coerce").astype(float)
     return numbers.where(np.isfinite(numbers))
 
 
 def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series:
+    """Return naive test timestamps; a value outside the domain becomes NaT.
+
+    Accepted, element by element: a datetime, date, pandas or NumPy timestamp;
+    a finite real workbook serial day count from ``epoch`` (Python or NumPy
+    integer or float); and text stating a full calendar date, with or without
+    a time and an offset of less than a day. A stated offset is dropped and the reported wall-clock
+    date kept, so every value is compared on one naive scale.
+    Refused (NaT, so the row counts as missing its test date): None, NaN, NA,
+    NaT, masked entries, booleans (NumPy included), timedelta values
+    (``np.timedelta64`` included, although NumPy makes it an integer), time
+    values, complex numbers, infinite serials, time-only or partial-date text,
+    text with an offset of a day or more, and malformed text.
+    """
     if pd.api.types.is_datetime64_any_dtype(values):
-        return values
-    numeric = values.map(pd.api.types.is_number) & ~values.map(pd.api.types.is_bool)
-    dates = pd.to_datetime(values.mask(numeric), format="mixed", errors="coerce")
-    if numeric.any():
-        dates.loc[numeric] = pd.to_datetime(
-            values[numeric].astype(float), unit="D", origin=epoch, errors="coerce"
-        )
-    return dates
+        return values.dt.tz_localize(None) if values.dt.tz is not None else values
+    parsed_text: dict[str, pd.Timestamp] = {}
+    dates = []
+    for value in values:
+        date = pd.NaT
+        if isinstance(value, (bool, np.bool_, np.timedelta64, timedelta, time)):
+            pass
+        elif isinstance(value, str):
+            text = value.strip()
+            if text not in parsed_text:
+                # A component missing from the text is filled from ``default``:
+                # two different defaults disagree unless a full date is stated.
+                try:
+                    first, second = (
+                        parse_date(text, default=default)
+                        for default in (datetime(2000, 1, 1), datetime(2001, 2, 2))
+                    )
+                    # utcoffset() raises ValueError for an offset of a day or
+                    # more (``+99:00``), which Python's datetime cannot hold.
+                    first.utcoffset()
+                    parsed_text[text] = (
+                        pd.Timestamp(first.replace(tzinfo=None))
+                        if first.date() == second.date()
+                        else pd.NaT
+                    )
+                except (ValueError, OverflowError):
+                    parsed_text[text] = pd.NaT
+            date = parsed_text[text]
+        elif isinstance(value, (datetime, date_type, np.datetime64)):
+            try:
+                date = pd.Timestamp(value)
+            except (ValueError, OverflowError):
+                date = pd.NaT
+            if not pd.isna(date) and date.tzinfo is not None:
+                date = date.tz_localize(None)
+        elif isinstance(value, Real) and np.isfinite(float(value)):
+            try:
+                date = pd.Timestamp(epoch) + pd.to_timedelta(float(value), unit="D")
+            except (ValueError, OverflowError):
+                date = pd.NaT
+        dates.append(date)
+    return pd.Series(pd.DatetimeIndex(dates), index=values.index, name=values.name)
 
 
 def read_completion_workbook(path: str | Path) -> pd.DataFrame:
