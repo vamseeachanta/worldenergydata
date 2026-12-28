@@ -7,7 +7,9 @@ from datetime import datetime, timezone
 from email.message import Message
 from http.client import IncompleteRead
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 from typing import Any, Iterator, cast
+from urllib.response import addinfourl
 
 import pytest
 
@@ -417,3 +419,28 @@ def test_retry_after_asctime_is_utc():
     now = datetime(2026, 10, 11, tzinfo=timezone.utc)
     headers = {"Retry-After": "Sun Oct 11 00:01:00 2026"}
     assert header_delay(headers, 2, 60, now) == 60
+
+
+def test_conflicting_lengths_rejected_before_cache_publication(tmp_path, monkeypatch):
+    origin = "https://records.example"
+    headers = Message()
+    headers["Content-Length"] = "12"
+    headers["Content-Length"] = "8"
+    headers["Retry-After"] = "120"
+    body = b"a,b\n1,2\n"
+    responses = iter([headers, {"Content-Length": "8, 8"}])
+
+    def open_response(request, timeout):
+        return addinfourl(BytesIO(body), next(responses), request.full_url, 200)
+
+    clock = Clock()
+    fetcher = make_fetcher(tmp_path, origin, clock)
+    monkeypatch.setattr(fetcher.opener, "open", open_response)
+    url = origin + "/data.csv"
+    with pytest.raises(ValueError, match="Content-Length"):
+        fetcher.fetch(url)
+    assert fetcher.store.get(url) is None
+    assert not fetcher.store.state["completed"]
+    assert fetcher.fetch(url).path.read_bytes() == body
+    assert clock.waits == [120]
+    assert fetcher.fetch(url).cached

@@ -25,16 +25,21 @@ from .storage import CacheStore, FetchResult, atomic_json, validate_response
 
 
 def _response_headers(headers: Any) -> dict[str, str]:
-    """Preserve every advertised limit, including repeated HTTP fields."""
+    """Combine repeated limit and length fields from urllib text headers."""
     fields = {}
-    limits = []
+    combined = {
+        "ratelimit-limit": "RateLimit-Limit",
+        "content-length": "Content-Length",
+    }
+    repeated: dict[str, list[str]] = {}
     for name, value in headers.items():
-        if name.lower() == "ratelimit-limit":
-            limits.append(value)
+        key = combined.get(name.lower())
+        if key:
+            repeated.setdefault(key, []).append(value)
         else:
             fields[name] = value
-    if limits:
-        fields["RateLimit-Limit"] = ", ".join(limits)
+    for name, values in repeated.items():
+        fields[name] = ", ".join(values)
     return fields
 
 

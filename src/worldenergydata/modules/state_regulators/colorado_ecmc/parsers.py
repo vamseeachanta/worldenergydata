@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from math import isfinite
 from numbers import Real
 from pathlib import Path
 from zipfile import ZipFile
@@ -12,6 +11,9 @@ import numpy as np
 import pandas as pd
 import shapefile
 
+from worldenergydata.modules.state_regulators.colorado_ecmc.facility_detail_candidates import (
+    _positive_number,
+)
 from worldenergydata.modules.state_regulators.colorado_ecmc.normalization import (
     clean_api10,
     clean_api12,
@@ -35,12 +37,21 @@ from worldenergydata.modules.state_regulators.colorado_ecmc.schema import (
 
 
 def _finite_numeric(values: pd.Series) -> pd.Series:
-    # pandas accepts True as 1, including in mixed object columns.
-    if pd.api.types.is_bool_dtype(values) or pd.api.types.is_object_dtype(values):
-        values = values.mask(
-            values.map(lambda value: isinstance(value, (bool, np.bool_)))
+    """Accept finite real scalars and numeric text, treating other cells as missing."""
+    if not (
+        pd.api.types.is_integer_dtype(values) or pd.api.types.is_float_dtype(values)
+    ):
+        # Filter before conversion: pandas treats times as nanoseconds and
+        # even a year-resolution NumPy date can look numeric as text.
+        values = values.astype(object).map(
+            lambda value: (
+                value
+                if isinstance(value, (str, Real))
+                and not isinstance(value, (bool, np.bool_, np.timedelta64))
+                else np.nan
+            )
         )
-    numbers = pd.to_numeric(values, errors="coerce")
+    numbers = pd.to_numeric(values, errors="coerce").astype(float)
     return numbers.where(np.isfinite(numbers))
 
 
@@ -111,19 +122,33 @@ def read_wells_shapefile(path: str | Path) -> pd.DataFrame:
 def build_pressure_observations(
     production: pd.DataFrame, wells: pd.DataFrame, settings: dict
 ) -> pd.DataFrame:
-    """Build curated Colorado gas wellhead pressure observations."""
-    atmosphere = settings["atmospheric_psi"]
+    """Screen normalized Form 7 and well frames using positive atmospheric psi.
+
+    Require finite positive gas pressure and reference depth, and a calendar
+    date in the stated year and month. Accept native dates and timestamps or
+    YYYY-MM-DD text with an optional local ISO time. Never infer a date.
+    """
+    atmosphere = settings.get("atmospheric_psi")
     if (
-        isinstance(atmosphere, bool)
-        or not isinstance(atmosphere, Real)
-        or not isfinite(atmosphere)
-        or atmosphere <= 0
+        not isinstance(atmosphere, Real)
+        or isinstance(atmosphere, np.timedelta64)
+        or _positive_number(atmosphere) is None
     ):
         raise ValueError("atmospheric_psi must be a finite positive number")
     joined = _join_production_wells(production, wells)
-    valid_month = _finite_numeric(joined["report_month"]).isin(range(1, 13))
+    dates = joined["test_date"]
+    if pd.api.types.is_datetime64_any_dtype(dates):
+        dates = dates.dt.tz_localize(None)
+    else:
+        text = dates.astype("string").str.strip()
+        complete = text.str.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?)?"
+        )
+        dates = pd.to_datetime(text.where(complete), format="ISO8601", errors="coerce")
+    joined["test_date"] = dates
     joined = joined[
-        valid_month & pd.to_datetime(joined["test_date"], errors="coerce").notna()
+        dates.dt.year.eq(_finite_numeric(joined["report_year"]))
+        & dates.dt.month.eq(_finite_numeric(joined["report_month"]))
     ]
     candidates = []
     for source_column, (
@@ -273,20 +298,29 @@ def _zip_member(archive: ZipFile, suffix: str) -> str:
 def _join_production_wells(
     production: pd.DataFrame, wells: pd.DataFrame
 ) -> pd.DataFrame:
-    # A missing identity must not match another missing identity (pandas NA joins).
-    frame = (
-        production[production["api12"].notna()]
-        .copy()
-        .reset_index(names="source_row_index")
-    )
+    """Match normalized API12 and optional decimal facility IDs without null joins.
+
+    Accept digit strings and integral numbers on either side. A missing
+    facility can only use an unambiguous API match.
+    """
+    frame = production.copy()
+    wells = wells.copy()
+    for table in (frame, wells):
+        api = table["api12"].map(clean_identifier).astype("string")
+        table["api12"] = api.where(api.str.fullmatch(r"[0-9]{11,12}")).str.zfill(12)
+        if "facility_id" not in table:
+            table["facility_id"] = pd.NA
+        facility = table["facility_id"].map(clean_identifier).astype("string")
+        table["facility_id"] = facility.where(facility.str.fullmatch(r"[0-9]+"))
+    frame = frame.dropna(subset=["api12"]).reset_index(names="source_row_index")
     # Select one whole well row. Only unique, non-null keys can supply a match.
     wells = wells.drop_duplicates().reset_index(drop=True)
     lookup = wells[["api12", "facility_id"]].reset_index(names="well_row")
     match = pd.Series(pd.NA, index=frame.index, dtype="Int64")
     for keys in (["api12", "facility_id"], ["api12"], ["facility_id"]):
-        missing = match.isna()
+        missing = match.isna() & frame[keys].notna().all(axis=1)
         if not missing.any():
-            break
+            continue
         if len(keys) == 1:
             # A fallback is ambiguous if the other identifier also found a well.
             other = "facility_id" if keys == ["api12"] else "api12"
@@ -307,6 +341,7 @@ def _candidate_rows(
     priority: int,
     settings: dict,
 ) -> pd.DataFrame:
+    """Use dated, joined rows, aligned positive pressures and configured source metadata."""
     depth, depth_source = _select_reference_depth(rows)
     pressure_psia = pressure_psig + settings["atmospheric_psi"]
     return pd.DataFrame(
@@ -323,10 +358,8 @@ def _candidate_rows(
             "operator_number": _values(rows, "operator_number"),
             "field": rows["field"].to_numpy(),
             "formation_code": _values(rows, "formation_code"),
-            "test_date": pd.to_datetime(rows["test_date"], errors="coerce"),
-            "test_year": pd.to_numeric(rows["report_year"], errors="coerce").astype(
-                "Int64"
-            ),
+            "test_date": rows["test_date"],
+            "test_year": rows["test_date"].dt.year.astype("Int64"),
             "test_type": settings["test_type"],
             "pressure_psig_reported": pressure_psig.to_numpy(),
             "pressure_psia": pressure_psia.to_numpy(),
@@ -349,9 +382,14 @@ def _candidate_rows(
 
 
 def _select_reference_depth(frame: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
-    tvd = pd.to_numeric(frame["max_tvd_ft"], errors="coerce").astype(float)
-    md = pd.to_numeric(frame["max_md_ft"], errors="coerce").astype(float)
-    invalid = np.isinf(tvd) | np.isinf(md) | tvd.gt(md)
+    """Prefer positive TVD to MD in feet. Reject invalid or inconsistent depths."""
+    tvd = _finite_numeric(frame["max_tvd_ft"])
+    md = _finite_numeric(frame["max_md_ft"])
+    invalid = (
+        (frame["max_tvd_ft"].notna() & tvd.isna())
+        | (frame["max_md_ft"].notna() & md.isna())
+        | tvd.gt(md)
+    )
     depth = tvd.where(tvd.gt(0), md)
     depth = depth.where(depth.gt(0) & ~invalid)
     source = pd.Series(pd.NA, index=frame.index, dtype="object")

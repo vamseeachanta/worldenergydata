@@ -1,5 +1,6 @@
 """Tests for Colorado ECMC curated pressure observations (#745)."""
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -401,3 +402,94 @@ def test_nullable_missing_depth_keeps_the_available_depth(missing, expected):
     wells.loc[0, missing] = pd.NA
     rows = build_pressure_observations(production, wells, SETTINGS)
     assert rows["reference_depth_ft"].item() == expected
+
+
+def test_missing_facility_uses_only_a_unique_api():
+    production = _production_rows([{"gas_pressure_tubing_psig": 85}]).assign(
+        facility_id=np.nan
+    )
+    for frame in (production, production.drop(columns="facility_id")):
+        rows = build_pressure_observations(frame, _wells(), SETTINGS)
+        assert rows["reference_depth_ft"].item() == 7994
+        wells = pd.concat(
+            [_wells(), _wells().assign(facility_id=None, max_tvd_ft=4000)]
+        )
+        assert build_pressure_observations(frame, wells, SETTINGS).empty
+
+
+@pytest.mark.parametrize("facility", [420193, np.int32(420193), 420193.0])
+def test_numeric_facility_resolves_a_shared_api(facility):
+    production = _production_rows([{"gas_pressure_tubing_psig": np.int32(85)}]).assign(
+        facility_id=facility, report_month=np.int32(1), report_year=np.int32(2025)
+    )
+    wells = pd.concat(
+        [_wells(), _wells().assign(facility_id="420194", max_tvd_ft=4000)]
+    )
+    rows = build_pressure_observations(production, wells, SETTINGS)
+    assert rows["reference_depth_ft"].item() == 7994
+    assert rows["gradient_psi_ft"].item() == pytest.approx(99.7 / 7994)
+
+
+@pytest.mark.parametrize(
+    "value", ["12:34:56", 0, "2025-01", "2025-02-01", "2024-01-31", "2025-01-32"]
+)
+def test_only_complete_dates_in_the_report_period_are_ranked(value):
+    production = _production_rows(
+        [{"gas_pressure_tubing_psig": 85, "test_date": value}]
+    )
+    assert build_pressure_observations(production, _wells(), SETTINGS).empty
+
+
+def test_invalid_measurements_cannot_become_observations():
+    bad = [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "ns"),
+        np.datetime64("2025-01-01"),
+        np.datetime64("2025"),
+        1 + 2j,
+        "not a number",
+    ]
+    production = _production_rows([{"gas_pressure_tubing_psig": 85}] * len(bad))
+    for column in ("report_month", "report_year", "gas_pressure_tubing_psig"):
+        frame = production.assign(**{column: pd.Series(bad, dtype=object)})
+        assert build_pressure_observations(frame, _wells(), SETTINGS).empty
+    for value in bad:
+        with pytest.raises(ValueError, match="atmospheric_psi"):
+            build_pressure_observations(
+                production, _wells(), dict(SETTINGS, atmospheric_psi=value)
+            )
+
+
+def test_non_numeric_depths_are_not_used_as_feet():
+    production = _production_rows([{"gas_pressure_tubing_psig": 85}])
+    for value in (
+        True,
+        np.bool_(True),
+        np.timedelta64(1, "ns"),
+        np.datetime64("2025-01-01"),
+        np.datetime64("2025"),
+        np.ma.masked,
+        12 + 3j,
+        "bad",
+    ):
+        wells = _wells().assign(max_tvd_ft=value, max_md_ft=None)
+        assert build_pressure_observations(production, wells, SETTINGS).empty
+
+
+def test_mixed_calendar_dates_preserve_only_the_dated_rows():
+    production = _production_rows(
+        [
+            {"test_date": value, "gas_pressure_tubing_psig": 85}
+            for value in ("2025-01-02", "12:34:56", "2025-01-03T04:05:06")
+        ]
+    )
+    rows = build_pressure_observations(production, _wells(), SETTINGS)
+    assert rows["test_date"].tolist() == [
+        pd.Timestamp("2025-01-02"),
+        pd.Timestamp("2025-01-03 04:05:06"),
+    ]
+    assert rows["is_earliest_observation"].tolist() == [True, False]

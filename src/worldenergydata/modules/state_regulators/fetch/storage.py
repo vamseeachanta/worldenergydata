@@ -19,19 +19,29 @@ def validate_response(
 ) -> None:
     """Qualify reuse before writing, including old cache objects.
 
+    Accept a nonblank URL or file name, bytes and the integer status and
+    text headers checked by check_length.
     RFC 9110 (2022), sections 8.3 and 15.3.1 define media type and 200 OK.
     Issue #1301 requires nonempty bodies and rejects error representations.
     No source-specific minimum size is assumed.
     """
-    if status != 200:
-        raise ValueError("Cannot cache a non-200 response")
-    if not payload:
-        raise ValueError("Cannot cache an empty payload")
+    if not isinstance(url, str) or not url.strip() or not isinstance(payload, bytes):
+        raise ValueError("Expected a source name and response bytes")
+    check_length(len(payload), headers, status)
     fields = {k.lower(): v for k, v in headers.items()}
-    check_length(len(payload), fields.get("content-length"))
     media = fields.get("content-type", "")
     media = media.split(";", 1)[0].strip().lower()
     text = payload.lstrip().removeprefix(b"\xef\xbb\xbf").lstrip().lower()
+    # HTML permits whitespace and comments after the optional UTF-8 BOM.
+    start = 0
+    while text.startswith(b"<!--", start):
+        end = text.find(b"-->", start + 4)
+        if end < 0:
+            break
+        start = end + 3
+        while start < len(text) and text[start] in b" \t\n\r\f":
+            start += 1
+    text = text[start:]
     html = media in {"text/html", "application/xhtml+xml"} or text.startswith(
         (b"<!doctype html", b"<html", b"<head", b"<body", b"<title", b"<h1")
     )

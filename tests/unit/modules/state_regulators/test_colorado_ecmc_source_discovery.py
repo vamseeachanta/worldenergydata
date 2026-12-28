@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from email.message import Message
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -214,6 +215,7 @@ def test_incomplete_download_preserves_previous_file(
     destination = tmp_path / "raw"
     destination.write_bytes(b"complete")
     response = MagicMock(headers={"Content-Length": "100"})
+    response.getcode.return_value = 200
     response.__enter__.return_value = response
     response.read.side_effect = [b"part", end]
     monkeypatch.setattr(download.__module__ + ".urlopen", lambda *a, **kw: response)
@@ -230,3 +232,36 @@ def test_invalid_cap_refused_before_discovery(tmp_path, cap):
     path.write_text(yaml.safe_dump({"facility_detail": scout}))
     with pytest.raises(ValueError, match="max_requests"):
         load_source_discovery_config(path)
+
+
+@pytest.mark.parametrize("download", [download_source, fetch_facility_detail])
+@pytest.mark.parametrize(
+    "status,lengths,span,body",
+    [
+        (204, [], None, b""),
+        (200, ["0"], None, b""),
+        (206, ["4"], "bytes 0-3/100", b"part"),
+        (200, ["4"], "bytes 0-3/100", b"part"),
+        (200, ["4", "100"], None, b"part"),
+        (200, ["+4"], None, b"part"),
+    ],
+)
+def test_bad_representation_preserves_file(
+    tmp_path, monkeypatch, download, status, lengths, span, body
+):
+    destination = tmp_path / "raw"
+    destination.write_bytes(b"complete")
+    headers = Message()
+    for length in lengths:
+        headers["Content-Length"] = length
+    if span:
+        headers["Content-Range"] = span
+    response = MagicMock(headers=headers)
+    response.__enter__.return_value = response
+    response.getcode.return_value = status
+    response.read.side_effect = [body, b""]
+    monkeypatch.setattr(download.__module__ + ".urlopen", lambda *a, **kw: response)
+    with pytest.raises(ValueError):
+        download("https://records.example/data", destination)
+    assert destination.read_bytes() == b"complete"
+    assert list(tmp_path.iterdir()) == [destination]
