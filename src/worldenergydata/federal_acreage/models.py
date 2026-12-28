@@ -3,9 +3,19 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from decimal import Decimal
+from numbers import Real
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+import numpy as np
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 # BLM Manual of Surveying Instructions (2009), ch. III, para. 3-32, p. 47:
 # quarter-quarter sections are nominally 40 acres.
@@ -28,16 +38,17 @@ class SourceRef(Contract):
     dataset: str = Field(min_length=1)
     kind: Literal["fixture", "live"]
     url: str | None = None
-    retrieved_at: datetime
+    retrieved_at: AwareDatetime
     license_note: str = Field(min_length=1)
 
     @field_validator("retrieved_at", mode="before")
     @classmethod
-    def require_timezone(cls, value: object) -> datetime:
-        if isinstance(value, str):
-            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        if not isinstance(value, datetime) or value.utcoffset() is None:
-            raise ValueError("retrieved_at requires a timezone")
+    def require_timezone(cls, value: object) -> str:
+        """Require timestamp text with a clock and an explicit UTC offset."""
+        # Exclude epochs (including numeric strings) before AwareDatetime
+        # validates the original offset. fromisoformat normalizes +00:60.
+        if not isinstance(value, str) or ":" not in value:
+            raise ValueError("retrieved_at requires a timestamp with a timezone")
         return value
 
 
@@ -99,9 +110,13 @@ class RecordArea(Contract):
 
     @field_validator("value", mode="before")
     @classmethod
-    def reject_boolean(cls, value: object) -> object:
-        if isinstance(value, bool):
-            raise ValueError("Record area cannot be a boolean")
+    def require_measurement(cls, value: object) -> object:
+        """Accept finite, nonnegative real scalars, including NumPy numbers."""
+        # NumPy durations are registered as integers and can cast to floats.
+        if not isinstance(value, (Real, Decimal)) or isinstance(
+            value, (bool, np.timedelta64)
+        ):
+            raise ValueError("Record area requires a real number")
         return value
 
 

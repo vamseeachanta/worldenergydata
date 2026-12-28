@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="document-binding" content="b9deb993651e60ecfccdfe7e78db6ef76ef2a3132068dbe9e6d8578845fe9f03">
+<meta name="document-binding" content="cefe1eb27ba4a9b9f556e729b42575c1907b20982496899082016980f3ca71e3">
 <title>Federal acreage module analysis</title>
 <style>/* Existing module-report family stylesheet, reused without layout changes. */
 :root{color-scheme:light;--ink:#183449;--report-accent:#137e8a;--muted:#516573;--line:#d3dfe4}
@@ -104,7 +104,7 @@ figure{margin:26px 0}svg,img{display:block;max-width:100%;height:auto}figcaption
 <p>Inputs are validated before evaluation. Acreage values are returned together with their availability state and source reference, so an unknown quantity remains distinguishable from a true zero.</p>
 <h3>4.1 Input contract</h3>
 <p>The tract supplies its identifier, descriptive label, state, principal meridian, township, range, section, distinct quarter-quarter cells and gross area. Gross area equals the cell count multiplied by the fixed cell area. Each record supplies a distinct serial, record type and status, area and units, geometry or an explicit missing-geometry value, source identifier and optional effective and expiry dates.</p>
-<p>Every source supplies a unique identifier, dataset description, fixture-or-live classification, timezone-aware retrieval time and licence note. Duplicate serials, missing source references, unsupported aliquot labels, non-finite areas and reversed date intervals are rejected by the public contracts (<a href="#ref-models">models</a>; <a href="#ref-evidence">evaluation</a>).</p>
+<p>Every source supplies a unique identifier, dataset description, fixture-or-live classification, retrieval timestamp and licence note. The timestamp must be text with an explicit offset or a UTC suffix (<code>Z</code> or <code>z</code>). Invalid offsets and numeric epochs stop the workflow before screening. Record areas must be finite, nonnegative real numbers. The workflow also rejects duplicate serials, missing source references, unsupported aliquot labels and reversed date intervals (<a href="#ref-models">models</a> and <a href="#ref-evidence">evaluation</a>).</p>
 <h3>4.2 Output contract</h3>
 <p>The result contains gross area, record coverage, active-lease area, expired-or-nonleased area and derived no-record area, together with per-record converted and intersecting areas, exceptions, sources, an evidence disposition and a separate title-chain gap. The serializer writes a structured-data file and an escaped HTML report from that result (<a href="#ref-serializer">output writer</a>).</p>
 <p>Complete evidence means full supplied-record coverage without exceptions. Partial evidence means coverage exists but exceptions or uncovered area remain. Blocked evidence means no intersecting geometry is available; every rollup quantity, including gross area, is then unavailable in the returned rollup. None of these dispositions establishes title.</p>
@@ -260,7 +260,7 @@ print(result.acreage.model_dump())
 
 PYTHONPATH=src python scripts/reports/build_federal_acreage_report.py
 PYTHONPATH=src python -m pytest --noconftest -o addopts='' tests/unit/federal_acreage</pre>
-<p>The module is imported from the source tree with its declared validation dependency installed. The report browser checks require Playwright and a Chromium browser. The wider energy-data suite is outside this report's validation scope.</p>
+<p>The module loads from the source tree with NumPy and Pydantic installed. The report browser checks require Playwright and a Chromium browser. The wider energy-data suite is outside this report's validation scope.</p>
 </section>
 
 <section id="section-10"><h2>10. Appendices and comments</h2>
@@ -299,10 +299,12 @@ PYTHONPATH=src python -m pytest --noconftest -o addopts='' tests/unit/federal_ac
 <p id="comment-status" role="status">No comments have been saved from this page.</p>
 <ol id="comment-list"></ol>
 <noscript>Interactive chart details, the change panel and comments require JavaScript. All calculation results and source references remain readable without it.</noscript>
+<h3>Continual improvement</h3>
+<p>Before extending the pilot to live records, compare retrieval dates and lease histories against dated source snapshots and verify the geometry against filed surveys.</p>
 </section>
 </main></div>
 <script type="application/json" id="chart-data">{"areas": [320.0, 280.0, 200.0, 80.0, 40.0], "limit": 320.0}</script>
-<script type="application/json" id="calculation-digests">{"examples/workflows/federal-acreage-evidence/fixture_records.json": "edd87d49a3a78b3727a7cd3c17a465f80a56712f7f467c7cccdc17ed37802b24", "src/worldenergydata/federal_acreage/__init__.py": "bf07392e8cae21eb8bca33e9ee8b0c575d002f6766a7eff112ecd8647ac7af13", "src/worldenergydata/federal_acreage/evidence.py": "b0a29d30de0478a1084a8b81ab4c0722f1dad3aba53252b6e5099e90e0ae832f", "src/worldenergydata/federal_acreage/federal_acreage.py": "affb62e2be82cefb2f499e92cdd24fdce015afe290352d68017df3e0f21832f3", "src/worldenergydata/federal_acreage/models.py": "cd8afea86a70cdac509f3e72f030a9a8b4580e973381efe2393f2d0a90811328", "src/worldenergydata/federal_acreage/provider.py": "c4c94128979cd5684b44c7f1bd5c8b52b7852f81237b76c5c96060ea5b3b793c", "src/worldenergydata/federal_acreage/report.py": "7c485aa9a8d9bf3585678d9895b9b0bf0dc660ca92a06ea87426d024c3d6384c"}</script>
+<script type="application/json" id="calculation-digests">{"examples/workflows/federal-acreage-evidence/fixture_records.json": "edd87d49a3a78b3727a7cd3c17a465f80a56712f7f467c7cccdc17ed37802b24", "src/worldenergydata/federal_acreage/__init__.py": "bf07392e8cae21eb8bca33e9ee8b0c575d002f6766a7eff112ecd8647ac7af13", "src/worldenergydata/federal_acreage/evidence.py": "7dbb49a08f68f315b4e55f03876a5c6c72b07b5e5aa5d7f170bf5dd89599540e", "src/worldenergydata/federal_acreage/federal_acreage.py": "affb62e2be82cefb2f499e92cdd24fdce015afe290352d68017df3e0f21832f3", "src/worldenergydata/federal_acreage/models.py": "b639db89b8429f829ff427f09193d3771d640c8ad15c9562a5295e1bf26c29c9", "src/worldenergydata/federal_acreage/provider.py": "c4c94128979cd5684b44c7f1bd5c8b52b7852f81237b76c5c96060ea5b3b793c", "src/worldenergydata/federal_acreage/report.py": "7c485aa9a8d9bf3585678d9895b9b0bf0dc660ca92a06ea87426d024c3d6384c"}</script>
 <script type="application/json" id="change-data">{"changes": [{"change": "An intersecting parcel record or a lease without geometry makes the leased and expired-or-nonleased areas ambiguous; the located coverage is unchanged.", "section": "Basis and method"}, {"change": "Parcel records no longer enter the expired-or-nonleased category, because a parcel does not establish whether the acreage is leased.", "section": "Limits and recommendations"}, {"change": "The worked example keeps its acreage values; its one unlocated record is a parcel, not a lease.", "section": "Worked example and validation"}], "date": "2026-12-18", "document": "Federal acreage module analysis", "revision": "2", "status": "Draft for maintainer review"}</script>
 <script>
 'use strict';

@@ -46,9 +46,25 @@ def status_row(tmp_path, monkeypatch):
     return run
 
 
-@pytest.mark.parametrize("refresh", ["2026-12-27T12:00:00Z", 1798286400])
+@pytest.mark.parametrize(
+    "refresh",
+    [
+        "2026-12-27T12:00:00Z",
+        1798286400,
+        "1798286400",
+        "2026-01-01T00:00:00+00:60",
+        "2026-01-01T00:00:00",
+    ],
+)
 def test_invalid_refresh(status_row, refresh):
     assert status_row({"last_refresh": refresh})[:2] == ["invalid", "-"]
+
+
+def test_lowercase_utc_refresh(status_row):
+    assert status_row({"last_refresh": "2026-12-26T12:00:00z"})[:2] == [
+        "2026-12-26",
+        "0",
+    ]
 
 
 @pytest.mark.parametrize("power, unit", enumerate(["KiB", "MiB", "GiB", "TiB"], 1))

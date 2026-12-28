@@ -114,13 +114,17 @@ def status() -> None:
 
     Reads ``_metadata.json`` from each module under ``data/modules/`` and
     displays a colour-coded freshness table.  Green = refreshed within
-    30 days, yellow = 30-90 days, red = older than 90 days or never.
+    30 days, yellow = 31-90 days, red = older than 90 days or never.
+    Refresh times require timestamp text with a timezone. Counts and sizes
+    require nonnegative JSON integers.
 
     Run ``python3 scripts/generate_metadata.py`` to regenerate metadata.
     """
     import json
     from datetime import datetime, timezone
     from pathlib import Path
+
+    from pydantic import AwareDatetime, TypeAdapter, ValidationError
 
     from worldenergydata.common.data_resolver import DataNotFoundError, get_data_root
 
@@ -140,6 +144,7 @@ def status() -> None:
         return
 
     now = datetime.now(tz=timezone.utc)
+    timestamp = TypeAdapter(AwareDatetime)
 
     status_table = Table(
         title="Module Freshness",
@@ -197,12 +202,13 @@ def status() -> None:
 
         last_refresh = meta.get("last_refresh")
         age_days = None
-        if isinstance(last_refresh, str):
+        # Require a clock so numeric strings cannot become Unix timestamps.
+        if isinstance(last_refresh, str) and ":" in last_refresh:
             try:
-                lr_dt = datetime.fromisoformat(last_refresh.replace("Z", "+00:00"))
+                lr_dt = timestamp.validate_python(last_refresh)
                 if lr_dt <= now:
                     age_days = (now - lr_dt).days
-            except (ValueError, TypeError):
+            except ValidationError:
                 pass
 
         # Colour-code by freshness

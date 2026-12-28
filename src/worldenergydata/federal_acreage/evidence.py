@@ -161,7 +161,7 @@ def _provenance(
             source_id="tract-input",
             dataset="Tract input: " + tract.tract_id,
             kind=kind,
-            retrieved_at=as_of,
+            retrieved_at=as_of.isoformat(),
             license_note="Caller-supplied screening geometry.",
         )
     ]
@@ -173,7 +173,7 @@ def _provenance(
                 source_id=rollup_source,
                 dataset="Union of sources: " + ", ".join(s.source_id for s in sources),
                 kind=kind,
-                retrieved_at=as_of,
+                retrieved_at=as_of.isoformat(),
                 license_note="Derived from listed source references.",
             )
         )
@@ -284,7 +284,7 @@ def evaluate(
                 source_id="derived-no-record",
                 dataset="Derived from tract-input and " + rollup_source,
                 kind=refs[-1].kind,
-                retrieved_at=as_of,
+                retrieved_at=as_of.isoformat(),
                 license_note="Derived from listed source references.",
             )
         )

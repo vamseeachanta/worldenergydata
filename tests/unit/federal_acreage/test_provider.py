@@ -53,6 +53,25 @@ def test_router(tmp_path):
         FederalAcreage().router(cfg)
 
 
+def test_router_rejects_invalid_offset_before_screening(tmp_path):
+    """An invalid offset must never certify a single active 40-acre lease."""
+    data = json.loads(FIXTURE.read_text())
+    lease = data["records"][-1]
+    lease["effective_date"] = "2026-01-01"
+    data["records"] = [lease]
+    data["tract"].update(aliquots=lease["aliquots"], gross_area_acres=40)
+    data["sources"][0]["retrieved_at"] = "2026-01-01T00:00:00+00:60"
+    fixture = tmp_path / "fixture.json"
+    fixture.write_text(json.dumps(data))
+    cfg = dict(
+        data=dict(source="fixture", file=fixture.name),
+        Analysis=dict(analysis_root_folder=tmp_path, result_folder=tmp_path),
+    )
+    with pytest.raises(ValueError, match="retrieved_at"):
+        FederalAcreage().router(cfg)
+    assert list(tmp_path.iterdir()) == [fixture]
+
+
 def test_fixture_uses_repository_licence():
     provider = FixtureRecordProvider(FIXTURE)
     _, sources = provider.records_for_tract(provider.tract)

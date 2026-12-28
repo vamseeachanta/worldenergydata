@@ -86,7 +86,7 @@
 <p>Inputs are validated before evaluation. Acreage values are returned together with their availability state and source reference, so an unknown quantity remains distinguishable from a true zero.</p>
 <h3>4.1 Input contract</h3>
 <p>The tract supplies its identifier, descriptive label, state, principal meridian, township, range, section, distinct quarter-quarter cells and gross area. Gross area equals the cell count multiplied by the fixed cell area. Each record supplies a distinct serial, record type and status, area and units, geometry or an explicit missing-geometry value, source identifier and optional effective and expiry dates.</p>
-<p>Every source supplies a unique identifier, dataset description, fixture-or-live classification, timezone-aware retrieval time and licence note. Duplicate serials, missing source references, unsupported aliquot labels, non-finite areas and reversed date intervals are rejected by the public contracts (<a href="#ref-models">models</a>; <a href="#ref-evidence">evaluation</a>).</p>
+<p>Every source supplies a unique identifier, dataset description, fixture-or-live classification, retrieval timestamp and licence note. The timestamp must be text with an explicit offset or a UTC suffix (<code>Z</code> or <code>z</code>). Invalid offsets and numeric epochs stop the workflow before screening. Record areas must be finite, nonnegative real numbers. The workflow also rejects duplicate serials, missing source references, unsupported aliquot labels and reversed date intervals (<a href="#ref-models">models</a> and <a href="#ref-evidence">evaluation</a>).</p>
 <h3>4.2 Output contract</h3>
 <p>The result contains gross area, record coverage, active-lease area, expired-or-nonleased area and derived no-record area, together with per-record converted and intersecting areas, exceptions, sources, an evidence disposition and a separate title-chain gap. The serializer writes a structured-data file and an escaped HTML report from that result (<a href="#ref-serializer">output writer</a>).</p>
 <p>Complete evidence means full supplied-record coverage without exceptions. Partial evidence means coverage exists but exceptions or uncovered area remain. Blocked evidence means no intersecting geometry is available; every rollup quantity, including gross area, is then unavailable in the returned rollup. None of these dispositions establishes title.</p>
@@ -168,7 +168,7 @@ print(result.acreage.model_dump())
 
 PYTHONPATH=src python scripts/reports/build_federal_acreage_report.py
 PYTHONPATH=src python -m pytest --noconftest -o addopts='' tests/unit/federal_acreage</pre>
-<p>The module is imported from the source tree with its declared validation dependency installed. The report browser checks require Playwright and a Chromium browser. The wider energy-data suite is outside this report's validation scope.</p>
+<p>The module loads from the source tree with NumPy and Pydantic installed. The report browser checks require Playwright and a Chromium browser. The wider energy-data suite is outside this report's validation scope.</p>
 </section>
 
 <section id="section-10"><h2>10. Appendices and comments</h2>
@@ -202,6 +202,8 @@ PYTHONPATH=src python -m pytest --noconftest -o addopts='' tests/unit/federal_ac
 <p id="comment-status" role="status">No comments have been saved from this page.</p>
 <ol id="comment-list"></ol>
 <noscript>Interactive chart details, the change panel and comments require JavaScript. All calculation results and source references remain readable without it.</noscript>
+<h3>Continual improvement</h3>
+<p>Before extending the pilot to live records, compare retrieval dates and lease histories against dated source snapshots and verify the geometry against filed surveys.</p>
 </section>
 </main></div>
 <script type="application/json" id="chart-data">@@chart_data@@</script>
