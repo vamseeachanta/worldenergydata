@@ -126,7 +126,7 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "pytest-asyncio>=1.5.0",
-    "pytest-benchmark>=5.1.0",
+    "pytest-benchmark>=5.3.1",
     "faker>=40.69.0",
     "factory-boy>=3.3.3",
     "psutil>=7.2.2",
@@ -145,7 +145,7 @@ test = [
     # The F821 scan tests run the real tool; the NPV tests use the benchmark fixture.
     "flake8>=7.4.1",
     "pytest>=9.2.0",
-    "pytest-benchmark>=5.1.0",
+    "pytest-benchmark>=5.3.1",
     "pytest-cov>=7.1.0",
     "pytest-asyncio>=1.5.0",
     "pytest-mock>=3.17.0",
@@ -590,7 +590,7 @@ dev-install = "uv pip install -e .[dev]"
 
 [dependency-groups]
 benchmark = [
-    "pytest-benchmark>=5.1.0,<6.0.0",
+    "pytest-benchmark>=5.3.1,<6.0.0",
 ]
 docs = [
     "mkdocs>=1.6.1",
