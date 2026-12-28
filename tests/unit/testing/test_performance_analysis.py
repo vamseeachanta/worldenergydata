@@ -1,7 +1,10 @@
 """Performance analysis through SQLite, Click and the dashboard."""
 
-from datetime import datetime, timedelta
+import time
+from datetime import datetime, timedelta, timezone
 
+import numpy as np
+import pandas as pd
 import pytest
 from click.testing import CliRunner
 
@@ -160,3 +163,62 @@ def test_parallel_rejects_nonpositive_worker_count(db, workers):
     result = CliRunner().invoke(cli, ["parallel", "--workers", workers])
     assert result.exit_code == 2
     assert "--workers" in result.output
+
+
+@pytest.mark.skipif(
+    not hasattr(time, "tzset"), reason="requires POSIX timezone control"
+)
+def test_slowest_local_times_at_utc_cutoff(db, monkeypatch):
+    now = datetime.now(timezone.utc)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz) if tz else now.astimezone().replace(tzinfo=None)
+
+    try:
+        with monkeypatch.context() as patch:
+            patch.setenv("TZ", "UTC+6")
+            time.tzset()
+            patch.setattr(
+                "worldenergydata.testing.performance.database.datetime", Clock
+            )
+            for age, duration in [(1, 2), (21, 8), (24, 30)]:
+                stamp = (now - timedelta(hours=age)).astimezone().replace(tzinfo=None)
+                db.record_execution(Execution("A", "m", duration, "passed", stamp))
+            result = CliRunner().invoke(cli, ["slowest", "--days", "1"])
+            assert result.exit_code == 0
+            assert "Avg: 5.000s | Max: 8.000s | Runs: 2" in result.output
+    finally:
+        time.tzset()
+
+
+def test_regression_samples_split_by_module_and_utc_instant(db):
+    cutoff = datetime(2025, 1, 1, tzinfo=timezone(timedelta(hours=-6)))
+    for name, duration, offset in [("m", 1, 0), ("m", 4, 1), ("other", 99, 0)]:
+        stamp = cutoff.astimezone(timezone.utc) + timedelta(microseconds=offset)
+        db.record_execution(Execution("A", name, duration, "passed", stamp))
+    before, after = db.get_regression_samples("A", cutoff, module="m")
+    assert before.tolist() == [1]
+    assert after.tolist() == [4]
+
+
+def test_regression_sample_inputs(db):
+    args = dict(test_name="A", module="m", cutoff=datetime.now(), limit=50)
+    for field in args:
+        for bad in (
+            True,
+            np.bool_(True),
+            np.ma.masked,
+            np.int32(1),
+            np.timedelta64(1, "D"),
+            np.datetime64("2020-01-01"),
+            timedelta(1),
+            np.nan,
+            None,
+            1j,
+            " ",
+            pd.NaT,
+        ):
+            with pytest.raises((TypeError, ValueError), match=field):
+                db.get_regression_samples(**{**args, field: bad})

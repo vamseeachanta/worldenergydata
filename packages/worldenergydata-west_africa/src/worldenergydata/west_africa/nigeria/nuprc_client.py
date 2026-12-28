@@ -89,9 +89,10 @@ class NuprcClient:
     expected; NaN, text, bytes, complex, dates, timedeltas and masked values
     are refused.
 
-    With ``max_total_bytes`` set, each PDF may read only the bytes the earlier
-    replies left; once none are left no request starts, and an over-budget
-    reply raises :class:`NuprcDownloadBudgetExceeded` without being cached.
+    With ``max_total_bytes`` set, each PDF may read the remaining allowance
+    plus one probe byte to detect overflow. A spent budget starts no request.
+    An over-budget reply raises :class:`NuprcDownloadBudgetExceeded` without
+    being cached.
     Cache hits and the bodies of retried error replies cost nothing. A reply
     that breaks off partway is charged the bytes it took before the retry.
     """
@@ -132,6 +133,8 @@ class NuprcClient:
         """Return ``value`` as an ``int`` >= 0; refuse non-integers."""
         if _is_bool(value):
             raise TypeError(f"{name} must be an integer, got bool")
+        if np.ma.is_masked(value):
+            raise TypeError(f"{name} must be an integer, got a masked value")
         try:
             count = operator.index(value)
         except TypeError:
@@ -147,7 +150,11 @@ class NuprcClient:
         remaining = self.max_total_bytes - self.bytes_read
         payload = bytearray()
         try:
-            for chunk in resp.iter_content(chunk_size=min(65536, remaining + 1)):
+            while True:
+                size = min(65536, remaining - len(payload) + 1)
+                chunk = resp.raw.read(size, decode_content=True)
+                if not chunk:
+                    break
                 payload += chunk
                 self.bytes_read += len(chunk)
                 if len(payload) > remaining:

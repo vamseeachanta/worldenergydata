@@ -464,25 +464,24 @@ def run_portfolio_analytics(
 # ---------------------------------------------------------------------------
 
 
-def portfolio_analytics_to_csv(
-    run: PortfolioAnalyticsRun, output_dir: Path | str
-) -> Dict[str, Path]:
-    """Write each section as a separate CSV under `output_dir/`.
+ANALYTICS_CSV_NAMES = {
+    "technology": "technology_generation.csv",
+    "operator": "operator_concentration.csv",
+    "hse": "hse_per_field.csv",
+    "cost_benchmark": "cost_benchmark.csv",
+}
 
-    Returns a mapping `{section_name: path}`.
-    """
+
+def portfolio_analytics_to_csv(
+    run: PortfolioAnalyticsRun, output_dir: Path | str, *, section: str = "all"
+) -> Dict[str, Path]:
+    """Write the requested CSVs and return their paths by section."""
     out = Path(output_dir)
+    names = ANALYTICS_CSV_NAMES if section == "all" else [section]
+    paths = {name: out / ANALYTICS_CSV_NAMES[name] for name in names}
     out.mkdir(parents=True, exist_ok=True)
-    paths = {
-        "technology": out / "technology_generation.csv",
-        "operator": out / "operator_concentration.csv",
-        "hse": out / "hse_per_field.csv",
-        "cost_benchmark": out / "cost_benchmark.csv",
-    }
-    run.technology.to_csv(paths["technology"], index=False)
-    run.operator.to_csv(paths["operator"], index=False)
-    run.hse.to_csv(paths["hse"], index=False)
-    run.cost_benchmark.to_csv(paths["cost_benchmark"], index=False)
+    for name, path in paths.items():
+        run.section(name).to_csv(path, index=False)
     return paths
 
 
