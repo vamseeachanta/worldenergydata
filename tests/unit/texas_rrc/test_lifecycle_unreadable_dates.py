@@ -21,6 +21,7 @@ from worldenergydata.texas_rrc.field_development.metrics import (
 from worldenergydata.texas_rrc.field_development.sources import (
     FieldDevelopmentInputs,
 )
+from worldenergydata.texas_rrc.lifecycle.io import load_lifecycle_spine
 
 
 def _well(api, permit="2020-01-01", completion="2020-01-11"):
@@ -121,20 +122,34 @@ def test_readable_dates_are_counted(value):
     assert out.at[0, "median_permit_to_completion_days"] == 30.0
 
 
-@pytest.mark.parametrize("value", ["12:34 20200229", "12:34 29.02.2020"])
+@pytest.mark.parametrize(
+    "value",
+    ["12:34 20200229", "12:34 29.02.2020", "12:34,29.02.2020", "12:34,02.29.2020"],
+)
 @pytest.mark.parametrize("column", ["completion_date", "permit_issued_date"])
-def test_time_first_timestamp_preserves_calendar_date(column, value):
+def test_time_first_timestamp_preserves_calendar_date(tmp_path, column, value):
     frame = _three_wells(column, value)
     if column == "permit_issued_date":
         # Leap day at 12:34 to March 2 at midnight is one full day.
         frame.at[2, "completion_date"] = "2020-03-02"
-    out = _aggregate_lifecycle(frame)
+    path = tmp_path / "spine.csv"
+    frame.to_csv(path, index=False)
+    out = _aggregate_lifecycle(load_lifecycle_spine(path))
     assert out.at[0, "completion_count"] == 3
     if column == "completion_date":
         assert pd.Timestamp("2020-02-29 12:34") in out.at[0, "completion_dates"]
         assert out.at[0, "median_permit_to_completion_days"] == 30  # 10, 30, 59
     else:
         assert out.at[0, "median_permit_to_completion_days"] == 10  # 1, 10, 30
+
+
+@pytest.mark.parametrize("value", ["12:34 30s", "12:34 30 s", "12:34 2020"])
+@pytest.mark.parametrize("column", ["completion_date", "permit_issued_date"])
+def test_clock_requires_a_complete_calendar_date(tmp_path, column, value):
+    path = tmp_path / "spine.csv"
+    _three_wells(column, value).to_csv(path, index=False)
+    with pytest.raises(ValueError, match=rf"{column} has 1 unreadable"):
+        _aggregate_lifecycle(load_lifecycle_spine(path))
 
 
 def test_first_last_and_month_end_dates_read_exactly():

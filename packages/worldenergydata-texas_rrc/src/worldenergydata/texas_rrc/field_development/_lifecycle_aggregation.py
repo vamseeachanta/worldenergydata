@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
-import re
 import warnings
 from collections.abc import Sequence
 
 import numpy as np
 import pandas as pd
+from dateutil.parser import parse
 
 from worldenergydata.common.result_display import is_missing
 from worldenergydata.texas_rrc.field_development._metrics_helpers import ensure_columns
@@ -131,7 +131,7 @@ def _lifecycle_dates(values: pd.Series, column: str) -> pd.Series:
     does not decide the rest. ``None``, NaN, ``pd.NA``, ``NaT`` and blank
     text are missing (NaT). Anything else raises ``ValueError`` naming the
     column, the count and examples: impossible or malformed text (also text
-    with only a time, no digit or a control character),
+    with a clock but no complete date, no digit or a control character),
     booleans, numbers (an int is not a calendar date), timedelta, complex and
     masked entries, a time zone, and dates outside 1677-09-22 to 2262-04-11.
     Coercing them to NaT dropped the well from the completion dates and the
@@ -172,7 +172,7 @@ def _one_date(value: object) -> pd.Timestamp | None:
 def _one_stamp(value: object) -> pd.Timestamp | None:
     """Parse a date, datetime, NumPy timestamp or dated text from a nonmissing cell.
 
-    Text must contain calendar digits outside any clock, in either order.
+    A clock such as 12:34 needs a complete calendar date, in either order.
     Return None for invalid input. _one_date checks timezone and range.
     """
     if isinstance(value, (bool, np.bool_)):
@@ -187,16 +187,21 @@ def _one_stamp(value: object) -> pd.Timestamp | None:
     if not isinstance(value, str):
         return None
     text = value.strip()
-    # pandas supplies today's date for a bare clock. Ignore only the clock
-    # token when looking for date digits, so "12:34 20200229" keeps its date.
-    without_clock = re.sub(r"\d{1,2}:[\d:.,]+", "", text)
-    if not text.isprintable() or not any(c.isdigit() for c in without_clock):
+    if not text.isprintable() or not any(c.isdigit() for c in text):
         return None
     try:
         # pandas 2.x can drop an unknown timezone before the tzinfo check.
         with warnings.catch_warnings():
             warnings.filterwarnings("error", ".*un-recognized timezone", FutureWarning)
             stamp = pd.Timestamp(text)
+        # pandas fills missing calendar fields in clock text from today.
+        # Vary all three defaults to detect any missing year, month or day.
+        # Keep the original stamp for nanosecond precision and timezone checks.
+        if ":" in text:
+            early = parse(text, default=dt.datetime.min, ignoretz=True)
+            late = parse(text, default=dt.datetime.max, ignoretz=True)
+            if early.date() != late.date():
+                return None
     except (ValueError, OverflowError, FutureWarning):
         return None
     return None if pd.isna(stamp) else stamp
