@@ -8,6 +8,10 @@ import re
 import pandas as pd
 from bs4 import BeautifulSoup
 
+from worldenergydata.modules.state_regulators.colorado_ecmc.normalization import (
+    clean_identifier,
+)
+
 PRESSURE_KINDS = {
     ("initial_test_data", "CASING_PRESS"): "WHP_casing_initial_test",
     ("initial_test_data", "TUBING_PRESS"): "WHP_flowing_tubing_initial_test",
@@ -224,8 +228,27 @@ def _number(value):
     return int(number) if number.is_integer() else number
 
 
-def _date(value):
-    if pd.isna(value):
+def _date(value: object):
+    """Read a pandas Timestamp, M/D/YYYY, YYYY-MM-DD or integral YYYYMMDD.
+
+    Text may include a local clock time. Keep the reported wall time.
+    Incomplete or invalid dates stay NaT.
+    """
+    if isinstance(value, pd.Timestamp):
+        return value.tz_localize(None)
+    if pd.api.types.is_float(value) and value.is_integer():
+        value = int(value)
+    if pd.api.types.is_integer(value):
+        value = clean_identifier(value)
+    if not isinstance(value, str):
+        return pd.NaT
+    value = value.strip()
+    if not re.fullmatch(
+        r"(?:(?:0?[1-9]|1[0-2])/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2}|\d{8})"
+        r"(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?",
+        value,
+        re.ASCII,
+    ):
         return pd.NaT
     return pd.to_datetime(value, errors="coerce")
 

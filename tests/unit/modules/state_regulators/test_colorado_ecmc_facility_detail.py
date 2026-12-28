@@ -58,6 +58,23 @@ def test_parse_facility_detail_html_extracts_initial_test_rows():
     assert tubing["measure_value"] == 1300
 
 
+def test_time_only_test_stays_undated_through_candidate_selection():
+    from worldenergydata.modules.state_regulators.colorado_ecmc.facility_detail_candidates import (
+        build_form5a_pressure_candidates,
+    )
+
+    html = FIXTURE.read_text(encoding="utf-8").replace("5/19/2017", "12:30:00")
+    rows = parse_facility_detail_html(html)
+    assert rows.test_date.isna().all()
+    candidates, _ = build_form5a_pressure_candidates(
+        classify_facility_detail_pressures(rows), {}
+    )
+    assert set(candidates.test_type) == {"CASING_PRESS", "TUBING_PRESS"}
+    assert candidates.test_date.isna().all()
+    assert candidates.test_year.isna().all()
+    assert not candidates.is_earliest_observation.any()
+
+
 def test_parse_facility_detail_html_extracts_multiple_initial_test_blocks():
     html = """
     <html><body>
