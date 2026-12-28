@@ -3,8 +3,10 @@
 import json
 import re
 from dataclasses import replace
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from worldenergydata.bsee.borehole_status import (
@@ -215,3 +217,50 @@ def test_invalid_bsee_lease_totals_are_rejected(column, value):
     inputs[-1][0][column] = value
     with pytest.raises(ValueError, match="BSEE P50"):
         well_plugging_by_field(*inputs)
+
+
+@pytest.mark.parametrize("column", ["ESTIMATE_USD_MM", "ASSET_COUNT"])
+def test_lease_inputs_require_numbers_or_decimal_csv_text(column):
+    inputs = snapshot()
+    row = inputs[-1][0]
+    for invalid in (
+        np.bool_(True),
+        np.timedelta64(1, "ns"),
+        np.datetime64("2024-01-01"),
+        np.ma.masked,
+        float("nan"),
+        None,
+        timedelta(days=1),
+        datetime(2024, 1, 1),
+        1j,
+        np.complex128(1j),
+        "1_0",
+        "bad",
+    ):
+        row[column] = invalid
+        with pytest.raises((ValueError, TypeError)):
+            well_plugging_by_field(*inputs)
+    row[column] = np.int32(3)
+    badge = well_plugging_by_field(*inputs)["big_foot"]
+    assert badge["bsee_well_count"] == 3
+    assert badge["bsee_p50_musd"] == (3.0 if column == "ESTIMATE_USD_MM" else 21.5)
+    del row[column]
+    with pytest.raises(KeyError, match=column):
+        well_plugging_by_field(*inputs)
+
+
+def test_numpy_integer_depth_is_in_feet_but_numpy_time_is_invalid():
+    inputs = snapshot()
+    depths = inputs[3]
+    depths["G16942"] = np.int32(1000)
+    assert well_plugging_by_field(*inputs)["big_foot"]["cost_musd"] == 25.1
+    for invalid in (
+        np.bool_(True),
+        np.timedelta64(1000, "ns"),
+        np.ma.masked,
+        1j,
+        "1000",
+    ):
+        depths["G16942"] = invalid
+        with pytest.raises(ValueError, match="depth"):
+            well_plugging_by_field(*inputs)

@@ -3,11 +3,13 @@
 import hashlib
 import io
 import json
+from datetime import datetime, timedelta
 from email.message import Message
 from urllib.error import URLError
 from urllib.request import HTTPHandler, HTTPSHandler
 from urllib.response import addinfourl
 
+import numpy as np
 import pytest
 
 from worldenergydata.international_sources.client import SourceClient
@@ -430,3 +432,31 @@ def test_page_accepts_record_cap_and_rejects_excess_rows(row_count):
         page = client.colombia_page("oil", limit=1, offset=0)
         assert len(page.observations) == row_count
         assert page.complete is False
+
+
+def test_socket_and_byte_bounds_reject_non_numeric_scalars():
+    for invalid in (
+        np.bool_(True),
+        np.timedelta64(1, "ns"),
+        np.datetime64("2024-01-01"),
+        np.ma.masked,
+        float("nan"),
+        None,
+        timedelta(days=1),
+        datetime(2024, 1, 1),
+        1j,
+        np.complex128(1j),
+        "1_0",
+    ):
+        with pytest.raises((ValueError, TypeError)):
+            SourceClient(socket_timeout_seconds=invalid, max_bytes=1)
+        with pytest.raises((ValueError, TypeError)):
+            SourceClient(socket_timeout_seconds=1, max_bytes=invalid)
+
+
+def test_client_requires_a_callable_transport_and_uses_numeric_seconds():
+    with pytest.raises(TypeError, match="opener"):
+        SourceClient(socket_timeout_seconds=1, max_bytes=1, opener=True)
+    client = SourceClient(socket_timeout_seconds=np.int32(2), max_bytes=1)
+    assert type(client.socket_timeout_seconds) is float
+    assert client.socket_timeout_seconds == 2
