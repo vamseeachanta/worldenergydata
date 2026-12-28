@@ -28,11 +28,18 @@ API key; in real use it is constructed lazily (requires ``anthropic`` +
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from numbers import Integral
 from typing import Any, Optional
+
+import numpy as np
 
 from worldenergydata.field_development.enums import ConceptType
 from worldenergydata.field_development.models import FieldConcept
-from worldenergydata.field_development.sanity import SanityViolation, sanity_check
+from worldenergydata.field_development.sanity import (
+    HOST_DEPTH_ENVELOPES_M,
+    SanityViolation,
+    sanity_check,
+)
 
 DEFAULT_MODEL = "claude-opus-4-8"
 
@@ -50,9 +57,14 @@ _SYSTEM = (
     "Honour these engineering rules so the concept is internally consistent:\n"
     "- wet-tree (subsea) fields have one subsea tree per well (num_trees == num_wells);\n"
     "- a `subsea_tieback` requires a positive tieback_distance_km;\n"
-    "- water depth must suit the concept — fixed_jacket <~450 m; TLP ~300–1500 m; "
-    "spar ~600–2450 m; semisub_fps/fpso to ultra-deep; nui only very shallow;\n"
-    "- TLP = dry, subsea/FPSO = wet. A spar may use wet or dry trees.\n"
+    "- water depth must suit the concept. Screening bands in metres: "
+    + ", ".join(
+        f"{host.value} ~{lo:g}–{hi:g} m"
+        for host, (lo, hi) in HOST_DEPTH_ENVELOPES_M.items()
+    )
+    + ".\n"
+    "- TLPs and spars may use wet or dry trees. Subsea, FPSO and semisub_fps "
+    "concepts use wet trees.\n"
     "Gulf of Mexico fields are hurricane-prone (metocean_regime = hurricane_cyclone)."
 )
 
@@ -102,20 +114,36 @@ def complete_concept(
     """Complete a loose brief into a schema- and sanity-validated FieldConcept.
 
     Args:
-        brief: Natural-language description of the field.
-        client: An Anthropic client (or compatible). Constructed lazily if None.
-        model: Claude model id (default ``claude-opus-4-8``).
-        max_repairs: Max sanity-driven repair turns after the first attempt.
-        max_tokens: Output token cap.
+        brief: Nonblank natural-language description of the field.
+        client: Client with a callable messages.parse. Created lazily if None.
+        model: Nonblank model id.
+        max_repairs: Nonnegative integer repair budget after the first attempt.
+        max_tokens: Positive integer output token cap. Both limits accept
+            Python and NumPy integers, excluding booleans and durations.
 
     Returns:
         A :class:`CompletionResult`. ``result.ok`` is True when the final concept
         cleared the sanity gate. Missing parsed output ends completion with
         ``concept=None`` and a violation.
     """
-    if max_repairs < 0:
-        raise ValueError("max_repairs must be nonnegative")
-    client = client or _default_client()
+    for name, text in (("brief", brief), ("model", model)):
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError(f"{name} must be nonblank text")
+    for name, limit, minimum in (
+        ("max_repairs", max_repairs, 0),
+        ("max_tokens", max_tokens, 1),
+    ):
+        if (
+            not isinstance(limit, Integral)
+            or isinstance(limit, (bool, np.timedelta64))
+            or limit < minimum
+        ):
+            raise ValueError(f"{name} must be an integer >= {minimum}")
+    max_repairs, max_tokens = int(max_repairs), int(max_tokens)
+    if client is None:
+        client = _default_client()
+    if not callable(getattr(getattr(client, "messages", None), "parse", None)):
+        raise ValueError("client must provide messages.parse")
     messages: list[dict] = [{"role": "user", "content": brief}]
     concept: Optional[FieldConcept] = None
     violations: list[SanityViolation] = []

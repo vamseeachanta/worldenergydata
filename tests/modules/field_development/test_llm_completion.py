@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from worldenergydata.field_development import (
@@ -73,6 +74,60 @@ def test_wet_tree_spar_needs_no_repair():
     result = complete_concept("Wet-tree spar", client=client, max_repairs=0)
     assert result.ok and result.concept == concept
     assert "TLP/Spar = dry" not in client.messages.calls[0]["system"]
+
+
+def test_wet_tree_tlp_needs_no_repair():
+    # BSEE Hurricane Lili report, §4.1.1 and Fig. 23. 3,300 ft × 0.3048 m/ft.
+    concept = FieldConcept(
+        name="Allegheny", concept_type="tlp", tree_type="wet", water_depth_m=1005.84
+    )
+    client = _FakeClient([concept])
+    result = complete_concept(
+        "Wet-tree TLP", client=client, max_repairs=np.int32(0), max_tokens=np.int32(512)
+    )
+    assert result.ok and result.concept == concept and result.repairs_used == 0
+    request = client.messages.calls[0]
+    assert "TLPs and spars may use wet or dry trees" in request["system"]
+    assert "tlp ~300–1580 m" in request["system"]
+    assert type(request["max_tokens"]) is int
+
+
+@pytest.mark.parametrize("argument", ["max_repairs", "max_tokens"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "ns"),
+        np.datetime64("2025-01-01"),
+        1j,
+        "one",
+        1.5,
+    ],
+)
+def test_invalid_completion_limits_rejected_before_call(argument, value):
+    client = _FakeClient([_clean()])
+    with pytest.raises(ValueError, match=argument):
+        complete_concept("a tieback", client=client, **{argument: value})
+    assert not client.messages.calls
+
+
+@pytest.mark.parametrize(
+    "argument, value", [("brief", " "), ("model", ""), ("max_tokens", 0)]
+)
+def test_invalid_completion_request(argument, value):
+    client = _FakeClient([_clean()])
+    with pytest.raises(ValueError, match=argument):
+        complete_concept(client=client, **{"brief": "a tieback", argument: value})
+    assert not client.messages.calls
+
+
+def test_invalid_client_rejected():
+    with pytest.raises(ValueError, match="client"):
+        complete_concept("a tieback", client=np.bool_(True))
 
 
 def test_negative_budget_rejected_before_call():

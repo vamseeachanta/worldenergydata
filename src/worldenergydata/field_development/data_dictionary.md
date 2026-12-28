@@ -24,13 +24,13 @@ lower_snake_case string `value`s shown below.
 | `play_group` | str | — | Optional broad geological play grouping; nonblank when supplied. Not a formation-specific conclusion. |
 | `reservoir_depth_tvd_m` | float | m TVDSS | Supplied reservoir true vertical depth below mean sea level, positive downward, not water depth; finite and nonnegative. Omitted, unavailable or unknown-datum measurements are `None`. |
 | `reservoir_pressure_psi` | float | psi absolute (psia) | Supplied reservoir absolute pressure, not gauge pressure or a pressure gradient; finite and nonnegative. Omitted, unavailable or unknown-reference measurements are `None`. |
-| `reservoir_temperature_f` | float | °F | Supplied reservoir temperature; finite subzero values are allowed. Omitted or unavailable measurements are `None`. |
+| `reservoir_temperature_f` | float | °F | Finite reservoir temperature at or above −459.67 °F. Omitted or unavailable measurements are `None`. |
 | `recoverable_reserves_mmboe` | float | MMboe | Recoverable reserves. |
 | `fluid_type` | enum | — | `oil`, `gas`, `condensate`, `gas_condensate`. |
 | `api_gravity` | float | °API | 0–100. |
 | `gor_scf_stb` | float | scf/stb | Gas-oil ratio. |
 | `viscosity_cp` | float | cP | Live-oil viscosity. |
-| `wax_appearance_temp_c` | float | °C | WAT — flow-assurance driver. |
+| `wax_appearance_temp_c` | float | °C | Wax appearance temperature at or above −273.15 °C. |
 | `sour` | bool | — | H2S/CO2 present. |
 | `hpht` | bool | — | High pressure / high temperature. |
 | `reservoir_distribution` | enum | — | `compact_stacked`, `distributed` — drives dry-vs-wet tree. |
@@ -164,11 +164,14 @@ using known source references before supplying values; the model neither
 converts values nor verifies those references. Leave a measurement `None` when
 its required reference is unknown, and retain source details in `data_source`.
 
-Finite-only inputs prevent NaN and infinity from representing measurements.
+Quantities accept finite real numbers or numeric text. Counts and years must
+be integral. Use `None` for an unknown quantity. Booleans, masked entries,
+dates, durations and complex values cannot stand in for measurements.
 The nonnegative depth and absolute-pressure bounds constrain this proposed
 offshore input convention; zero is accepted as its boundary, not as a missing
-value or an engineering screening threshold. Subzero Fahrenheit temperatures
-remain valid because that scale's zero is not a physical lower bound.
+value or an engineering screening threshold. The lower temperature bound is
+[absolute zero](https://www.nist.gov/si-redefinition/kelvin-introduction)
+in each scale (−273.15 × 9/5 + 32 = −459.67 °F).
 These measurements are not inferred from `hpht` and do not set or change that
 flag. No pressure or temperature screening threshold is applied.
 
@@ -198,7 +201,7 @@ flag. No pressure or temperature screening threshold is applied.
 | Field | Type | Units | Notes |
 |---|---|---|---|
 | `concept_type` | enum | — | `fixed_jacket`, `compliant_tower`, `tlp`, `spar`, `semisub_fps`, `fpso`, `flng`, `subsea_tieback`, `subsea_to_shore`, `nui`. |
-| `tree_type` | enum | — | `dry` (surface) or `wet` (subsea). Spar hosts can use either. |
+| `tree_type` | enum | — | `dry` (surface) or `wet` (subsea). TLPs and spars can use either. |
 | `tieback_distance_km` | float | km | Required > 0 for `subsea_tieback`. |
 | `topology` | enum | — | `satellite`, `cluster`, `daisy_chain`, `pigging_loop`. |
 | `flowline_diameter_in` | float | in | Nominal flowline diameter. |
@@ -240,6 +243,11 @@ flag. No pressure or temperature screening threshold is applied.
    - `depth_outside_host_envelope` — `water_depth_m` outside the concept's band
      (`HOST_DEPTH_ENVELOPES_M`, briefing §A3).
    - `tree_type_concept_conflict` — `tree_type` disagrees with a concept that fixes it.
+
+   Wet-tree examples include the [Allegheny TLP, §4.1.1 and Figure 23](https://www.bsee.gov/sites/bsee.gov/files/reports/hurricanes/471aa.pdf#page=39)
+   and the [Perdido spar, p. 42](https://www.boem.gov/sites/default/files/boem-newsroom/Library/Publications/2009/2009-016.pdf#page=56).
+   The host depth bands are screening assumptions. A wet-tree concept still
+   requires one tree per well when both counts are supplied.
 
    Returning violations (not raising) lets the Phase-2 LLM concept-completion gate
    (#577) inspect and repair before re-checking.

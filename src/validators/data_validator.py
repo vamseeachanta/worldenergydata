@@ -11,6 +11,7 @@ Usage:
 """
 
 import logging
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -184,7 +185,12 @@ class DataValidator:
         return missing
 
     def _check_data_types(self, df: pd.DataFrame) -> tuple[List[str], bool]:
-        """Return type issues and whether any numeric column has no usable values."""
+        """Check named measurements in a DataFrame with unique column labels.
+
+        Count finite integers, floats, decimals and numeric text. Nulls only
+        affect missingness. A column with no usable values fails even if all
+        its cells are missing.
+        """
         issues = []
         unusable = False
 
@@ -195,11 +201,25 @@ class DataValidator:
         for field in numeric_fields:
             if field in df.columns:
                 supplied = df[field].dropna()
-                numbers = pd.to_numeric(supplied, errors="coerce")
-                booleans = supplied.map(pd.api.types.is_bool).astype(bool)
-                usable = np.isfinite(numbers) & ~booleans
-                non_numeric = len(supplied) - usable.sum()
-                if not usable.any():
+                # Keep real arrays sparse. Never convert temporal dtypes to
+                # their integer storage values or complex numbers to reals.
+                if supplied.dtype.kind in "iuf":
+                    usable = np.isfinite(supplied).sum()
+                elif supplied.dtype.kind in "OSU":
+                    candidates = [
+                        value
+                        for value in supplied
+                        if isinstance(value, (str, Decimal))
+                        or pd.api.types.is_integer(value)
+                        or pd.api.types.is_float(value)
+                    ]
+                    usable = np.isfinite(
+                        pd.to_numeric(candidates, errors="coerce")
+                    ).sum()
+                else:
+                    usable = 0
+                non_numeric = len(supplied) - usable
+                if not usable:
                     unusable = True
                 if non_numeric:
                     issues.append(f"{field}: {non_numeric} non-numeric values")

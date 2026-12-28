@@ -47,8 +47,6 @@ _WET_TREE_CONCEPTS = {
     ConceptType.SUBSEA_TIEBACK,
     ConceptType.SUBSEA_TO_SHORE,
 }
-# Concepts whose trees are necessarily dry (surface, on the host).
-_DRY_TREE_CONCEPTS = {ConceptType.TLP}
 
 
 @dataclass(frozen=True)
@@ -146,20 +144,12 @@ def _check_depth_envelope(c: FieldConcept) -> list[SanityViolation]:
 
 
 def _check_tree_type_consistency(c: FieldConcept) -> list[SanityViolation]:
-    """Check fixed tree types. Spar hosts can also serve wet trees."""
+    """Check a validated concept with optional host and tree types.
+
+    Both TLPs and spars can serve surface or subsea trees.
+    """
     if c.tree_type is None or c.concept_type is None:
         return []
-    if c.concept_type in _DRY_TREE_CONCEPTS and c.tree_type != TreeType.DRY:
-        return [
-            SanityViolation(
-                code="tree_type_concept_conflict",
-                field="tree_type",
-                message=(
-                    f"concept '{c.concept_type.value}' uses dry trees, "
-                    f"got tree_type='{c.tree_type.value}'"
-                ),
-            )
-        ]
     if c.concept_type in _WET_TREE_CONCEPTS and c.tree_type != TreeType.WET:
         return [
             SanityViolation(

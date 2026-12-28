@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 from pydantic import ValidationError
 
@@ -101,6 +102,10 @@ def test_negative_count_rejected():
         ("flowline_liquid_rate_bpd", True),
         ("num_wells", True),
         ("discount_rate", False),
+        ("num_wells", np.bool_(True)),
+        ("num_trees", np.timedelta64(2, "ns")),
+        ("water_depth_m", np.complex128(3 + 4j)),
+        ("tieback_distance_km", np.ma.masked),
     ],
 )
 def test_invalid_concept_numbers(field, value):
@@ -167,15 +172,35 @@ def test_depth_within_envelope_not_flagged():
     assert "depth_outside_host_envelope" not in codes
 
 
-def test_tree_type_conflict_flagged():
+@pytest.mark.parametrize("tree", [TreeType.WET, TreeType.DRY])
+def test_tlp_tree_type_preserves_other_checks(tree):
+    for depth in (300, 1580):
+        c = FieldConcept(
+            name="X", concept_type="tlp", tree_type=tree, water_depth_m=depth
+        )
+        assert sanity_check(c) == []
     c = FieldConcept(
         name="X",
-        concept_type=ConceptType.TLP,
-        tree_type=TreeType.WET,
-        water_depth_m=1000.0,
+        concept_type="tlp",
+        tree_type=tree,
+        water_depth_m=1581,
+        num_wells=2,
+        num_trees=1,
     )
-    codes = {v.code for v in sanity_check(c)}
-    assert "tree_type_concept_conflict" in codes
+    expected = {"depth_outside_host_envelope"}
+    if tree == TreeType.WET:
+        expected.add("wet_tree_well_tree_mismatch")
+    assert {v.code for v in sanity_check(c)} == expected
+
+
+def test_dry_tree_conflicts_with_subsea_tieback():
+    c = FieldConcept(
+        name="X",
+        concept_type=ConceptType.SUBSEA_TIEBACK,
+        tree_type=TreeType.DRY,
+        tieback_distance_km=18,
+    )
+    assert [v.code for v in sanity_check(c)] == ["tree_type_concept_conflict"]
 
 
 def test_sparse_concept_produces_no_spurious_violations():

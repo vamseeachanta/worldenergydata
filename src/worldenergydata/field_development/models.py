@@ -29,8 +29,11 @@ loader (issue #569) maps straight onto this model.
 
 from __future__ import annotations
 
+from decimal import Decimal
+from numbers import Real
 from typing import Optional
 
+import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from worldenergydata.field_development.enums import (
@@ -181,14 +184,24 @@ class FieldConcept(BaseModel):
     # ------------------------------------------------------------------ #
     @field_validator("*", mode="before")
     @classmethod
-    def reject_boolean_numbers(cls, value, info: ValidationInfo):
-        if isinstance(value, bool) and cls.model_fields[info.field_name].annotation in (
+    def validate_numeric_input(cls, value, info: ValidationInfo):
+        """Accept real scalars or numeric text, with None denoting an unknown.
+
+        Pydantic checks finiteness, integrality and field bounds after parsing.
+        Exclude durations before coercion because NumPy treats them as integers.
+        """
+        annotation = cls.model_fields[info.field_name].annotation
+        if value is None or annotation not in (
             float,
             int,
             Optional[float],
             Optional[int],
         ):
-            raise ValueError("a boolean is not a numeric value")
+            return value
+        if isinstance(value, (bool, np.timedelta64)) or not isinstance(
+            value, (Real, Decimal, str)
+        ):
+            raise ValueError("expected a real number or numeric text")
         return value
 
     @field_validator("name")

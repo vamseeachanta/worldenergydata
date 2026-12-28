@@ -4,9 +4,11 @@
 import os
 import sys
 import tempfile
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -123,12 +125,55 @@ class TestValidateDataframe:
             pd.Series(["offline", "offline"], dtype="category"),
             [True, False],
             [float("inf"), -float("inf")],
+            pd.to_datetime(["2025-01-01", "2025-01-02"]),
+            pd.to_datetime(["2025-01-01", "2025-01-02"], utc=True),
+            pd.to_timedelta(["10:00:00", "11:00:00"]),
+            [1 + 2j, 3 + 0j],
+            pd.Series([np.ma.masked, np.bool_(True)], dtype=object),
         ],
     )
     def test_no_usable_measurements(self, validator, values):
         result = validator.validate_dataframe(pd.DataFrame({"value": values}))
         assert result["valid"] is False
+        assert result["quality_score"] == 95
         assert result["type_issues"] == ["value: 2 non-numeric values"]
+
+    def test_zero_filled_sparse_measurements(self, validator):
+        values = pd.Series(
+            [0.0, 0.0, 25.0, 0.0, 0.0], dtype=pd.SparseDtype("float64", 0)
+        )
+        result = validator.validate_dataframe(pd.DataFrame({"value": values}))
+        assert result["valid"] is True
+        assert result["quality_score"] == 100
+        assert result["issues"] == []
+
+    def test_mixed_measurements_count_only_finite_reals(self, validator):
+        values = pd.Series(
+            [
+                np.int32(0),
+                "2.5",
+                True,
+                np.bool_(False),
+                np.ma.masked,
+                np.timedelta64(1, "ns"),
+                np.datetime64("2025-01-01"),
+                datetime(2025, 1, 1),
+                timedelta(hours=1),
+                np.complex128(2),
+                "bad",
+            ],
+            dtype=object,
+        )
+        result = validator.validate_dataframe(pd.DataFrame({"value": values}))
+        assert result["valid"] is True
+        assert result["type_issues"] == ["value: 9 non-numeric values"]
+
+    def test_fully_missing_measurements_only_penalize_missingness(self, validator):
+        df = pd.DataFrame({"value": [None, np.nan]})
+        result = validator.validate_dataframe(df)
+        assert result["valid"] is False
+        assert result["quality_score"] == 60
+        assert not result.get("type_issues")
 
     def test_missing_threshold_before_rounding(self, validator):
         df = pd.DataFrame({"a": [None] * 61 + [1] * 142})
