@@ -359,17 +359,13 @@ def test_annual_mirr_requires_consistent_cashflow_periods(report, tmp_path):
     rows = re.findall(r"<tr[^>]*>(.*?)</tr>", table, re.S)
     headers = re.findall(r"<th[^>]*>(.*?)</th>", rows[0], re.S)
     column = headers.index("mirr_annual_pct")
-    for row in rows[1:]:
+    for row, rate in zip(rows[1:], original, strict=True):
         cells = re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)
-        assert cells[column].strip() == "Not established"
+        assert cells[column].strip() == f"{rate * 100:.1f}"
     markdown = builder.render_markdown(report, tmp_path / "period-basis.md").read_text()
     for document in (page, markdown):
-        assert (
-            document.count("Annual MIRR: not established")
-            == len(report.economics_run.results) + 1
-        )
-        assert "monthly-period rate routine" in document
-        assert "annual cashflows" in document
+        assert "monthly-period rate routine" not in document
+        assert "MIRR uses annual cashflows" in document
     assert original.equals(report.economics_run.to_summary_frame()["mirr_annual"])
 
 

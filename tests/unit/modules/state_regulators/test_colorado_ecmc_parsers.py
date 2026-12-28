@@ -109,11 +109,12 @@ def test_read_production_csv_fails_closed_on_missing_required_columns(tmp_path):
         read_production_csv(path, {})
 
 
-def test_read_wells_shapefile_extracts_join_fields_depth_and_field(tmp_path):
+@pytest.mark.parametrize("api", ["051233249800", "12332498", "0512332498"])
+def test_read_wells_shapefile_extracts_join_fields_depth_and_field(tmp_path, api):
     zip_path = _write_wells_shapefile(
         tmp_path,
         {
-            "API": "051233249800",
+            "API": api,
             "API_County": "123",
             "API_Seq": "32498",
             "API_Label": "05-123-32498",
@@ -129,7 +130,10 @@ def test_read_wells_shapefile_extracts_join_fields_depth_and_field(tmp_path):
 
     frame = read_wells_shapefile(zip_path)
 
-    assert frame.loc[0, "api12"] == "051233249800"
+    if len(api) == 12:
+        assert frame.loc[0, "api12"] == "051233249800"
+    else:
+        assert pd.isna(frame.loc[0, "api12"])
     assert frame.loc[0, "api10"] == "0512332498"
     assert frame.loc[0, "facility_id"] == "420193"
     assert frame.loc[0, "field"] == "WATTENBERG"
@@ -184,3 +188,14 @@ def _write_wells_shapefile(tmp_path: Path, record: dict) -> Path:
             if candidate.exists():
                 archive.write(candidate, candidate.name)
     return zip_path
+
+
+@pytest.mark.parametrize("invalid", [-1, 2.5, 13])
+def test_invalid_month_does_not_change_leap_february(invalid):
+    from worldenergydata.modules.state_regulators.colorado_ecmc.normalization import (
+        month_end,
+    )
+
+    dates = month_end(pd.Series([2024, 2024]), pd.Series([invalid, 2]))
+    assert pd.isna(dates[0])
+    assert dates[1] == pd.Timestamp("2024-02-29")

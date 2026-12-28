@@ -1,6 +1,7 @@
 # ABOUTME: Concrete importer for BSEE safety statistics database CSV data
 # ABOUTME: Implements CSV parsing and field normalization for aggregated HSE statistics records
 
+import csv
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from numbers import Number
@@ -14,6 +15,29 @@ from worldenergydata.hse.database.models import SafetyStatistic
 from worldenergydata.hse.importers.base_importer import BaseImporter
 
 logger = get_logger(__name__)
+
+
+def read_statistics_csv(path: Path) -> List[Dict[str, Any]]:
+    """Check the original header before pandas can rename duplicate columns."""
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        header = next(
+            (
+                row
+                for row in csv.reader(stream)
+                if len(row) > 1 or (row and row[0].strip())
+            ),
+            [],
+        )
+        seen = set()
+        for column in header:
+            if column in seen:
+                raise ValueError(f"duplicate CSV header: {column}")
+            seen.add(column)
+        stream.seek(0)
+        frame = pd.read_csv(
+            stream, dtype=object, keep_default_na=False, na_values=["", "NA"]
+        )
+    return frame.to_dict("records")
 
 
 class BSEEStatisticsImporter(BaseImporter):
@@ -118,19 +142,7 @@ class BSEEStatisticsImporter(BaseImporter):
             raise FileNotFoundError(f"CSV file not found: {csv_path.as_posix()}")
 
         try:
-            df = pd.read_csv(
-                csv_path,
-                dtype=object,
-                keep_default_na=False,
-                na_values=["", "NA"],
-                encoding="utf-8",
-            )
-
-            # Convert DataFrame to list of dictionaries
-            records = df.to_dict("records")
-
-            return records
-
+            return read_statistics_csv(csv_path)
         except pd.errors.EmptyDataError:
             # Empty CSV file (only headers or completely empty)
             return []
@@ -194,6 +206,9 @@ class BSEEStatisticsImporter(BaseImporter):
 
             normalized["report_date"] = report_date
             normalized["incident_date"] = report_date
+
+        if "incident_type" in raw_data:
+            normalized["incident_type"] = raw_data["incident_type"]
 
         if "severity" in raw_data:
             normalized["severity"] = raw_data["severity"]

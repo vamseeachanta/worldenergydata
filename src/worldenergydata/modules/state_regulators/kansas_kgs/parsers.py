@@ -7,6 +7,7 @@ fragment (``RES","DIFFERENT","COEFF"``) on line 2 that must be skipped.
 
 from __future__ import annotations
 
+import csv
 import io
 import zipfile
 from pathlib import Path
@@ -71,8 +72,11 @@ def read_proration_pressures(path: str | Path) -> pd.DataFrame:
     parses the quoted data rows against the fixed 22-column schema.
     """
     path = Path(path)
-    with path.open("r", encoding="utf-8") as handle:
+    with path.open("r", encoding="utf-8-sig") as handle:
         lines = handle.readlines()
+    header = next(csv.reader(lines, skipinitialspace=True), [])
+    if [name.strip() for name in header] != PRORATION_COLUMNS:
+        raise ValueError("Unexpected Kansas proration header or column order")
     data_start = 1
     while data_start < len(lines) and _is_header_continuation(lines[data_start]):
         data_start += 1

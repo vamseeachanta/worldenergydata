@@ -9,17 +9,24 @@ from typing import Any, Dict, List
 import pandas as pd
 
 from worldenergydata.common.logging import get_logger
+from worldenergydata.hse.importers.bsee_statistics_importer import (
+    BSEEStatisticsImporter as AggregateImporter,
+)
+from worldenergydata.hse.importers.bsee_statistics_importer import read_statistics_csv
 from worldenergydata.modules.hse.importers.base_importer import BaseImporter
 
 logger = get_logger(__name__)
 
 
-def _parse_integer_count(value: str) -> int:
-    """Accept signed digits and zero-only fractions; reject exponent expansion."""
-    text = value.strip()
+def _parse_integer_count(value: object) -> int:
+    """Use the same nonnegative integer grammar for CSV and numeric inputs."""
+    text = str(value).strip()
     if re.fullmatch(r"[+-]?\d+(?:\.0+)?", text) is None:
         raise ValueError("Count must be digits with an optional zero-only fraction")
-    return int(text.partition(".")[0])
+    count = int(text.partition(".")[0])
+    if count < 0:
+        raise ValueError("Count must be nonnegative")
+    return count
 
 
 class BSEEStatisticsImporter(BaseImporter):
@@ -83,19 +90,7 @@ class BSEEStatisticsImporter(BaseImporter):
             raise FileNotFoundError(f"CSV file not found: {self.csv_file_path}")
 
         try:
-            # Issue #1308 defines NA and empty cells as missing. Keep other
-            # tokens literal and counts as text until integer normalization.
-            # pandas 2.3 read_csv: dtype, na_values and keep_default_na:
-            # https://pandas.pydata.org/pandas-docs/version/2.3/reference/api/pandas.read_csv.html
-            df = pd.read_csv(
-                csv_path, dtype=str, na_values=["NA", ""], keep_default_na=False
-            )
-
-            # Convert DataFrame to list of dictionaries
-            records = df.to_dict("records")
-
-            return records
-
+            return read_statistics_csv(csv_path)
         except pd.errors.EmptyDataError:
             # Empty CSV file (only headers or completely empty)
             return []
@@ -113,7 +108,7 @@ class BSEEStatisticsImporter(BaseImporter):
         - incident_id → bsee_incident_id
         - report_date (string) → incident_date (datetime)
         - operator_name → operator
-        - incident_type → automatically set to 'equipment_failure'
+        - incident_type → source classification if supplied
         - severity → severity (unchanged)
         - facility → facility_name
         - field → field_name
@@ -171,8 +166,7 @@ class BSEEStatisticsImporter(BaseImporter):
         if "operator_name" in raw_data:
             normalized["operator"] = raw_data["operator_name"]
 
-        # Required field: incident_type (automatically set to 'equipment_failure')
-        normalized["incident_type"] = "equipment_failure"
+        normalized["incident_type"] = raw_data.get("incident_type")
 
         # Required field: severity
         if "severity" in raw_data:
@@ -190,105 +184,23 @@ class BSEEStatisticsImporter(BaseImporter):
         else:
             normalized["field_name"] = None
 
-        # Optional field: operational_period (convert string to integer)
-        if (
-            "operational_period" in raw_data
-            and raw_data["operational_period"] is not None
-        ):
+        for field in AggregateImporter._COUNT_FIELDS:
+            value = raw_data.get(field)
             try:
-                if isinstance(raw_data["operational_period"], str):
-                    normalized["operational_period"] = _parse_integer_count(
-                        raw_data["operational_period"]
-                    )
-                else:
-                    normalized["operational_period"] = raw_data["operational_period"]
-            except (ValueError, TypeError):
-                normalized["operational_period"] = None
-        else:
-            normalized["operational_period"] = None
-
-        # Optional field: total_incidents (convert string to integer)
-        if "total_incidents" in raw_data and raw_data["total_incidents"] is not None:
-            try:
-                if isinstance(raw_data["total_incidents"], str):
-                    normalized["total_incidents"] = _parse_integer_count(
-                        raw_data["total_incidents"]
-                    )
-                else:
-                    normalized["total_incidents"] = raw_data["total_incidents"]
-            except (ValueError, TypeError):
-                normalized["total_incidents"] = None
-        else:
-            normalized["total_incidents"] = None
-
-        # Optional field: fatality_count (convert string to integer)
-        if "fatality_count" in raw_data and raw_data["fatality_count"] is not None:
-            try:
-                if isinstance(raw_data["fatality_count"], str):
-                    normalized["fatality_count"] = _parse_integer_count(
-                        raw_data["fatality_count"]
-                    )
-                else:
-                    normalized["fatality_count"] = raw_data["fatality_count"]
-            except (ValueError, TypeError):
-                normalized["fatality_count"] = None
-        else:
-            normalized["fatality_count"] = None
-
-        # Optional field: lost_time_count (convert string to integer)
-        if "lost_time_count" in raw_data and raw_data["lost_time_count"] is not None:
-            try:
-                if isinstance(raw_data["lost_time_count"], str):
-                    normalized["lost_time_count"] = _parse_integer_count(
-                        raw_data["lost_time_count"]
-                    )
-                else:
-                    normalized["lost_time_count"] = raw_data["lost_time_count"]
-            except (ValueError, TypeError):
-                normalized["lost_time_count"] = None
-        else:
-            normalized["lost_time_count"] = None
-
-        # Optional field: recordable_count (convert string to integer)
-        if "recordable_count" in raw_data and raw_data["recordable_count"] is not None:
-            try:
-                if isinstance(raw_data["recordable_count"], str):
-                    normalized["recordable_count"] = _parse_integer_count(
-                        raw_data["recordable_count"]
-                    )
-                else:
-                    normalized["recordable_count"] = raw_data["recordable_count"]
-            except (ValueError, TypeError):
-                normalized["recordable_count"] = None
-        else:
-            normalized["recordable_count"] = None
-
-        # Optional field: near_miss_count (convert string to integer)
-        if "near_miss_count" in raw_data and raw_data["near_miss_count"] is not None:
-            try:
-                if isinstance(raw_data["near_miss_count"], str):
-                    normalized["near_miss_count"] = _parse_integer_count(
-                        raw_data["near_miss_count"]
-                    )
-                else:
-                    normalized["near_miss_count"] = raw_data["near_miss_count"]
-            except (ValueError, TypeError):
-                normalized["near_miss_count"] = None
-        else:
-            normalized["near_miss_count"] = None
-
-        # Optional field: minor_count (convert string to integer)
-        if "minor_count" in raw_data and raw_data["minor_count"] is not None:
-            try:
-                if isinstance(raw_data["minor_count"], str):
-                    normalized["minor_count"] = _parse_integer_count(
-                        raw_data["minor_count"]
-                    )
-                else:
-                    normalized["minor_count"] = raw_data["minor_count"]
-            except (ValueError, TypeError):
-                normalized["minor_count"] = None
-        else:
-            normalized["minor_count"] = None
+                normalized[field] = (
+                    None if value is None else _parse_integer_count(value)
+                )
+            except ValueError:
+                # Preserve the legacy None result, but reject the record on import.
+                normalized[field] = None
+                normalized.setdefault("_invalid_counts", []).append(field)
 
         return normalized
+
+    def validate_data(self, normalized_data: Dict[str, Any]) -> bool:
+        valid = super().validate_data(normalized_data)
+        if isinstance(normalized_data, dict):
+            for field in normalized_data.get("_invalid_counts", ()):
+                self.validation_errors.append(f"{field} must be a nonnegative integer")
+                valid = False
+        return valid

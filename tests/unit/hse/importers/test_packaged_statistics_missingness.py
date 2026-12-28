@@ -307,3 +307,20 @@ def test_compatibility_import_has_same_missingness(importer):
     assert importer.validate_data(normalized) is False
     assert "Missing required field: operator" in importer.validation_errors
     assert_unchanged(record, original)
+
+
+def test_reject_conflicting_headers(importer, tmp_path):
+    path = tmp_path / "counts.csv"
+    path.write_text('\ufeff"fatality_count",fatality_count\n0,2\n', encoding="utf-8")
+    importer.csv_file_path = str(path)
+    with pytest.raises(ValueError, match="duplicate.*fatality_count"):
+        importer.fetch_data()
+
+
+def test_preserve_supplied_classification_only(importer):
+    raw = {"total_incidents": 2}
+    assert (
+        importer.normalize_data({**raw, "incident_type": "fire"})["incident_type"]
+        == "fire"
+    )
+    assert importer.normalize_data(raw).get("incident_type") is None
