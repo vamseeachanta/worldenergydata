@@ -67,21 +67,17 @@ def build_registry(dataset, observations):
     return sorted(entities, key=lambda row: row["entity_id"])
 
 
-def _parent_scope(row):
-    return row.get("parent_entity_id") or row.get("development") or row.get("project")
-
-
 def supplement_registry(dataset, evidence, entities):
     """Retain typed scopes; ambiguous names or parent scopes never merge silently."""
     parent_scopes = {}
     for row in evidence["field_observations"]:
         scope = TYPE_MAP.get(row["entity_type"], row["entity_type"])
         if scope in {"phase", "well"}:
-            parent_scopes[scope, row["name"]] = _parent_scope(row)
+            parent_scopes[scope, row["name"]] = input_contract.parent_scope(row)
     for scope, name, table, row in input_contract.scope_claims(evidence):
-        parent = _parent_scope(row)
-        key = scope, name
         if scope in {"well", "phase"}:
+            parent = input_contract.parent_scope(row)
+            key = scope, name
             if key in parent_scopes and parent_scopes[key] != parent:
                 raise ValueError("supplemental parent scope identity collision")
             parent_scopes[key] = parent
@@ -110,13 +106,13 @@ def supplement_registry(dataset, evidence, entities):
 
 
 def build_relationships(dataset, evidence, entities):
+    """Link validated field rows with an explicit development to registry entries."""
     output = []
     for row in evidence["field_observations"]:
-        if row.get("development") in {None, "", "Unassigned"}:
+        development = input_contract.parent_scope(row, ("development",))
+        if development is None:
             continue
-        target = input_contract.name_candidate(
-            entities, "development", row["development"]
-        )
+        target = input_contract.name_candidate(entities, "development", development)
         subject = f"{dataset}:{row['entity_id']}"
         if not target or subject == target["entity_id"]:
             continue

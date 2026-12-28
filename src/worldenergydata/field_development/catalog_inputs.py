@@ -148,8 +148,24 @@ def name_candidate(entities, scope, name):
     return matches[0] if matches else None
 
 
+def parent_scope(row, keys=("parent_entity_id", "development", "project")):
+    """Return the first assigned text value, preserving the original spelling."""
+    for key in keys:
+        value = row.get(key)
+        if value is None:
+            continue
+        require(isinstance(value, str), f"invalid parent {key}")
+        if value.strip() not in {"", "Unassigned"}:
+            return value
+    return None
+
+
 def cost_scope(row):
-    if row["scope_type"] == "project" and row["entity_or_scope"] == "Unassigned":
+    """Map a validated cost row to a registry type or an unresolved project."""
+    if (
+        row["scope_type"] == "project"
+        and parent_scope(row, ("entity_or_scope",)) is None
+    ):
         return None
     return {
         "project": "development",
@@ -159,9 +175,11 @@ def cost_scope(row):
 
 
 def scope_claims(evidence):
+    """Yield typed claims from validated field, cost and milestone tables."""
     for row in evidence["field_observations"]:
-        if row.get("development") not in {None, "", "Unassigned"}:
-            yield "development", row["development"], "field_observations", row
+        development = parent_scope(row, ("development",))
+        if development is not None:
+            yield "development", development, "field_observations", row
     for row in evidence["cost_observations"]:
         scope = cost_scope(row)
         if scope:

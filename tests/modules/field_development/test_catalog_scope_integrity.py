@@ -2,6 +2,7 @@
 
 import json
 
+import numpy as np
 import pytest
 
 from tests.modules.field_development import catalog_test_support as support
@@ -225,3 +226,97 @@ def test_null_parent_pin(api, inputs):
     support.write_json(path, dict(manifest, inherited_cost_input=None))
     with pytest.raises(ValueError, match="parent|inherited"):
         api.build_integration(*inputs)
+
+
+@pytest.mark.parametrize("scope", ["phase", "well"])
+@pytest.mark.parametrize("development", ["Unassigned", " Unassigned\t", "   "])
+def test_project_parent_conflict(api, inputs, scope, development):
+    rows = [
+        dict(
+            scope=scope,
+            subject="Phase 1" if scope == "phase" else "Well 1",
+            source_ref="s1",
+            precision="year",
+            event_date=year,
+            parent_entity_id=None,
+            development=development,
+            project=project,
+        )
+        for year, project in [("2020", "A"), ("2026", "B")]
+    ]
+    replace_table(inputs, "milestone_observations", rows)
+    with pytest.raises(ValueError, match="parent"):
+        api.build_integration(*inputs)
+
+
+def test_reject_redirected_field_depth(api, inputs, tmp_path):
+    fields = support.field_rows()
+    fields[0]["water_depth_scope"] = "field"
+    replace_table(inputs, "field_observations", fields)
+    bundle = read_public(api, inputs, tmp_path)
+    dataset = bundle["manifest"]["dataset_id"]
+    cameia = api.CatalogEvidence(bundle).entity(f"{dataset}:ao-cameia")
+    assert [record["observation"] for record in cameia["records"]] == [fields[0]]
+    link = next(
+        r
+        for r in bundle["links"]["records"]
+        if r["entity_id"] == f"{dataset}:ao-cameia"
+    )
+    link["entity_id"] = f"{dataset}:development:dalia"
+    reject_rewritten(api, bundle, tmp_path, "field evidence identity")
+
+
+@pytest.mark.parametrize("placeholder", ["Unassigned ", "\tUnassigned\n"])
+def test_padded_unassigned_has_no_scope(api, inputs, tmp_path, placeholder):
+    fields = support.field_rows()
+    for field in fields:
+        field["development"] = placeholder
+    replace_table(inputs, "field_observations", fields)
+    costs = support.evidence_tables([])["cost_observations"]
+    costs[0]["entity_or_scope"] = placeholder
+    replace_table(inputs, "cost_observations", costs)
+    bundle = read_public(api, inputs, tmp_path)
+    assert not bundle["relationships"]
+    assert not any(e["entity_type"] == "development" for e in bundle["entities"])
+    link = next(
+        r for r in bundle["links"]["records"] if r["table"] == "cost_observations"
+    )
+    assert link["subject"] == placeholder
+    assert link["link_status"] == "unresolved" and link["entity_id"] is None
+
+
+@pytest.mark.parametrize(
+    "bounds",
+    ["2020-12-31/2020-W01-1", "2020-W01-1/2021-12-31", "2019/２０２０"],
+)
+def test_range_requires_canonical_calendar_bounds(api, inputs, bounds):
+    row = support.evidence_tables([])["milestone_observations"][0]
+    row.update(precision="range", event_date=bounds)
+    replace_table(inputs, "milestone_observations", [row])
+    with pytest.raises(ValueError, match="date"):
+        api.build_integration(*inputs)
+
+
+@pytest.mark.parametrize("key", ["parent_entity_id", "development", "project"])
+def test_milestone_parent_requires_text(api, key):
+    tables = support.evidence_tables([])
+    well = tables["milestone_observations"][1]
+    for value in (
+        False,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        np.int32(1),
+        np.timedelta64(1, "D"),
+        np.datetime64("2020-01-01"),
+        1j,
+    ):
+        well[key] = value
+        with pytest.raises(ValueError, match="parent"):
+            api.validate_evidence(tables)
+
+
+def test_unknown_precision_requires_absent_date(api):
+    for value in (True, "2020-02-30", np.ma.masked, np.nan, np.int32(0)):
+        with pytest.raises(ValueError, match="date"):
+            api.validation.validate_date({"precision": "unknown", "event_date": value})

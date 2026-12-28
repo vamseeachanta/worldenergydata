@@ -27,9 +27,19 @@ unique = common.unique
 
 
 def validate_date(row):
+    """Require canonical calendar text or a missing date for unknown precision."""
+    require(isinstance(row, dict), "invalid date row")
     precision, value = row.get("precision"), row.get("event_date")
-    require(precision in PRECISIONS, "unsupported date precision")
-    require(value or precision == "unknown", "blank date requires unknown precision")
+    require(
+        common.nonblank(precision) and precision in PRECISIONS,
+        "unsupported date precision",
+    )
+    if precision == "unknown":
+        require(
+            value is None or (isinstance(value, str) and value == ""),
+            "invalid unknown date",
+        )
+        return
     if precision == "range":
         bounds = value.split("/") if isinstance(value, str) else []
         require(
@@ -40,11 +50,13 @@ def validate_date(row):
             validate_date({"precision": unit, "event_date": bound})
         require(bounds[0] <= bounds[1], "reversed date range")
     if precision in {"day", "upper_bound_day"}:
+        require(common.nonblank(value), "invalid day date")
         try:
-            require(isinstance(value, str) and len(value) == 10, "invalid day date")
-            datetime.date.fromisoformat(value)
-        except (TypeError, ValueError):
+            day = datetime.date.fromisoformat(value)
+        except ValueError:
             raise ValueError("invalid day date") from None
+        # ISO week dates can sort differently from their calendar equivalents.
+        require(day.isoformat() == value, "invalid day date")
     patterns = {
         "year": r"\d{4}",
         "month": r"\d{4}-(0[1-9]|1[0-2])",
@@ -53,13 +65,14 @@ def validate_date(row):
     if precision in patterns:
         require(
             isinstance(value, str)
-            and re.fullmatch(patterns[precision], value)
+            and re.fullmatch(patterns[precision], value, re.ASCII)
             and int(value[:4]) > 0,
             "date does not match precision",
         )
 
 
 def validate_evidence(tables):
+    """Validate JSON table lists before building or reading a catalog."""
     require(
         isinstance(tables, dict)
         and all(
@@ -71,6 +84,11 @@ def validate_evidence(tables):
     sources = unique(tables.get("sources", []), "source_ref")
     for row in tables.get("milestone_observations", []):
         validate_date(row)
+        for key in ("parent_entity_id", "development", "project"):
+            require(
+                row.get(key) is None or isinstance(row[key], str),
+                f"invalid parent {key}",
+            )
         require(common.nonblank(row.get("scope")), "invalid milestone scope")
         require(common.nonblank(row.get("subject")), "invalid milestone subject")
     for table in ("field_observations", "cost_observations", "milestone_observations"):

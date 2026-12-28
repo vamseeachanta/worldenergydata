@@ -49,6 +49,16 @@ An in-memory draft can also be queried locally after building it.
 - Same-name fields, phases and developments remain separate. Relationship
   evidence does not allocate costs, depths or milestones across scopes.
   Only accepted `same_entity` crosswalk groups contribute legacy attributes.
+- The builder checks a phase or well’s parent ID, then its development, then
+  its project. Conflicting parents for the same typed name stop the build.
+  Blank values and `Unassigned` with surrounding whitespace count as missing.
+  An unassigned development creates no membership. An unassigned project cost
+  keeps its original subject and remains unresolved.
+- The writer and reader check each field link against the original field ID.
+  A development can have field memberships without any direct observations.
+- A date range uses two ordered bounds of the same precision separated by
+  `/`. Use `YYYY`, `YYYY-MM` or `YYYY-MM-DD` with ASCII digits and calendar
+  dates. Equal bounds are valid. An unknown date is null or empty.
 
 The [atlas adapter](../../scripts/field_atlas/catalog_extension.py) adds optional
 `research_evidence` to extension field entries. Nonfield entries appear under
