@@ -40,7 +40,7 @@ worldenergydata bsee --help
 
 ### `bsee analyze`
 
-Analyze BSEE well and production data.
+Analyze BSEE wells and drilling timelines.
 
 ```bash
 # Options
@@ -57,6 +57,12 @@ worldenergydata bsee analyze --field "Jack" --verbose
 worldenergydata bsee analyze --api 608114001200
 worldenergydata bsee analyze --field "Thunder Horse" --output ./analysis
 ```
+
+Each analysis looks up the selected wells in a fresh working directory.
+A missing well CSV makes the command exit 1, even if the output directory
+has a copy from an earlier run. The command copies results to the output
+directory only after analysis succeeds. A failed lookup leaves earlier
+reports in place.
 
 ### `bsee report`
 
@@ -136,6 +142,11 @@ files in the same cache used for production queries. Both local and registry
 refreshes read comma-delimited [OGOR-A records](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorA)
 with 19 fields, a 12-digit well API and a YYYYMM production month. The first
 row is data unless it contains the ordered column names. A header alone fails.
+The reader preserves identifier text, including leading zeros. It requires
+finite numbers for days on production and the oil, gas, water and injection
+volumes. It also converts numeric text in existing well binaries when reading
+them. Blank or malformed measures fail validation.
+
 Rebuild older yearly binaries that lost their first record by running
 `worldenergydata bsee refresh --dir historical_production_yearly --force`
 from a repository checkout.

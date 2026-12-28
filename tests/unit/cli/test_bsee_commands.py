@@ -155,6 +155,44 @@ def test_query_selects_requested_well(
         assert json.loads(output.read_text())["well_data_count"] == 1
 
 
+def test_analysis_does_not_reuse_previous_well(module_dir, monkeypatch, tmp_path):
+    _, table = _well_tables(module_dir, monkeypatch)
+    output = tmp_path / "results"
+    output.mkdir()
+    mode = output.stat().st_mode
+    args = ["analyze", "--api", str(API), "-o", str(output)]
+    first = runner.invoke(bsee.app, args)
+    assert first.exit_code == 0, first.output
+    summary = output / "well_summ_bsee.csv"
+    assert pd.read_csv(summary)["Water Depth (feet)"].tolist() == [100]
+    previous = summary.read_bytes()
+
+    table(
+        "Well_APD_Default/wells",
+        **{"API Well Number": [API + 1], "Water Depth (feet)": [200]},
+    )
+    second = runner.invoke(bsee.app, args)
+    assert second.exit_code == 1, second.output
+    assert "completed successfully" not in second.output
+    assert summary.read_bytes() == previous
+    assert output.stat().st_mode == mode
+
+
+@pytest.mark.parametrize("flag", [pd.NA, np.bool_(False), np.int32(1)])
+def test_analysis_requires_boolean_verbose(module_dir, monkeypatch, tmp_path, flag):
+    _well_tables(module_dir, monkeypatch)
+    with pytest.raises(bsee.typer.Exit) as error:
+        bsee.analyze(
+            api=str(API),
+            block=None,
+            field=None,
+            lease=None,
+            output=tmp_path,
+            verbose=flag,
+        )
+    assert error.value.exit_code == 1
+
+
 PRODUCTION_COLUMNS = [
     "LEASE_NUMBER",
     "COMPLETION_NAME",
@@ -185,6 +223,57 @@ def _production(apis):
     return frame
 
 
+MEASURES = [
+    "DAYS_ON_PROD",
+    "MON_O_PROD_VOL",
+    "MON_G_PROD_VOL",
+    "MON_WTR_PROD_VOL",
+    "INJECTION_VOLUME",
+]
+
+
+@pytest.mark.parametrize("route", ["local", "registry"])
+def test_refreshed_production_rate(module_dir, tmp_path, route):
+    from scripts.refresh_bsee_all import BSEERefreshOrchestrator
+    from worldenergydata.bsee.analysis.production_api12 import ProductionAPI12Analysis
+    from worldenergydata.bsee.data.production.production_data_sources import (
+        ProductionDataFromSources,
+    )
+    from worldenergydata.bsee.data.refresh.url_registry import get_specs_for_dir
+
+    source = module_dir / "zip/production_raw"
+    source.mkdir(parents=True)
+    path = source / "ogora1996delimit.zip"
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "ogora1996delimit.txt",
+            "G12345,A,199601,31,O,3100,0,0,608114001200,08,MC759,00001,ABC,MC759,0,S01,,,\n",
+        )
+    if route == "local":
+        result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+        assert result.exit_code == 0, result.output
+    else:
+        spec = get_specs_for_dir("historical_production_yearly")[0]
+        refresh = BSEERefreshOrchestrator(tmp_path)
+        refresh.bin_root = module_dir / "bin"
+        status = refresh._process_zip_to_bins(path.read_bytes(), spec)
+        assert status.status == "success", status.error
+
+    cfg = bsee._query_config(
+        tmp_path, api=str(API), block=None, lease=None, production=True
+    )
+    cfg, groups = ProductionDataFromSources().get_data(cfg)
+    _, analysis = ProductionAPI12Analysis().analyze_data_for_api12(
+        cfg, API, groups[0][API]
+    )
+    assert analysis["api12_df"]["O_PROD_RATE_BOPD"].tolist() == [100]
+    stored = pd.read_pickle(next((module_dir / "bin").rglob("*.bin")))
+    assert all(pd.api.types.is_numeric_dtype(stored[col]) for col in MEASURES)
+    assert stored.loc[
+        0, ["API_WELL_NUMBER", "WELL_STAT_CD", "OPERATOR_NUM"]
+    ].tolist() == [str(API), "08", "00001"]
+
+
 def test_headerless_production_round_trip(module_dir, monkeypatch, tmp_path):
     binary, _ = _well_tables(module_dir, monkeypatch)
     source = module_dir / "zip/production_raw"
@@ -206,7 +295,9 @@ def test_headerless_production_round_trip(module_dir, monkeypatch, tmp_path):
     assert frame["PRODUCTION_DATE"].astype(int).tolist() == list(range(202001, 202013))
 
 
-@pytest.mark.parametrize("bad", ["header", "width", "month", "api", "truncated"])
+@pytest.mark.parametrize(
+    "bad", ["header", "width", "month", "api", "truncated", *MEASURES]
+)
 def test_invalid_archive_preserves_cache(module_dir, bad):
     source = module_dir / "zip/production_raw"
     source.mkdir(parents=True)
@@ -223,6 +314,8 @@ def test_invalid_archive_preserves_cache(module_dir, bad):
         frame.loc[1, "PRODUCTION_DATE"] = 202013
     if bad == "api":
         frame["API_WELL_NUMBER"] = None
+    if bad in MEASURES:
+        frame[bad] = "invalid"
     text = frame.to_csv(index=False)
     if bad == "truncated":
         text = text.rstrip().rsplit(",", 1)[0]
@@ -272,6 +365,31 @@ INVALID = [
     complex(API),
     "invalid",
 ]
+
+
+def test_cached_int32_days_and_text_volume(tmp_path):
+    from worldenergydata.bsee.data.ogor import read_ogor_records
+
+    path = tmp_path / "2020.bin"
+    frame = _production([API])
+    frame["DAYS_ON_PROD"] = np.int32(31)
+    frame["MON_O_PROD_VOL"] = "3100"
+    frame.to_pickle(path)
+    result = read_ogor_records(path)
+    assert result.loc[0, "DAYS_ON_PROD"] == 31
+    assert result.loc[0, "MON_O_PROD_VOL"] == 3100
+
+
+@pytest.mark.parametrize("bad", [*INVALID, np.inf, "", "1,200", np.datetime64("1996")])
+def test_invalid_production_measure_is_refused(tmp_path, bad):
+    from worldenergydata.bsee.data.ogor import read_ogor_records
+
+    path = tmp_path / "2020.bin"
+    frame = _production([API])
+    frame["MON_O_PROD_VOL"] = pd.Series([bad], dtype=object)
+    frame.to_pickle(path)
+    with pytest.raises(ValueError, match="MON_O_PROD_VOL"):
+        read_ogor_records(path)
 
 
 @pytest.mark.parametrize("bad", [*INVALID, "wrong-column", "empty"])

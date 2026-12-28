@@ -6,10 +6,13 @@ Keep imports limited to the standalone refresh script's dependencies.
 from __future__ import annotations
 
 import io
+from numbers import Real
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
+from worldenergydata.bsee.analysis.annual_duration_summary import _not_number
 from worldenergydata.bsee.data.utils.api_well_normalizer import (
     normalize_api_well_number,
 )
@@ -43,7 +46,8 @@ def read_ogor_records(source: bytes | Path) -> pd.DataFrame:
     """Read delimited member bytes or a trusted local OGOR-A pickle path.
 
     Require nonempty 19-field records with API12 and YYYYMM keys. Only an
-    explicit schema row is a header. Never guess lost rows from pickle labels.
+    explicit schema row is a header. Days and volumes must be finite real
+    numbers or numeric text. Identifiers in archive members stay as text.
     """
     if isinstance(source, bytes):
         # The Python reader distinguishes short records (None) from explicit
@@ -80,6 +84,24 @@ def read_ogor_records(source: bytes | Path) -> pd.DataFrame:
             "Unexpected OGOR-A columns. Rebuild the binary from the archive."
         )
 
+    measures = (
+        "DAYS_ON_PROD",
+        "MON_O_PROD_VOL",
+        "MON_G_PROD_VOL",
+        "MON_WTR_PROD_VOL",
+        "INJECTION_VOLUME",
+    )
+    # Unlike delimited text, a pickle can contain dates, durations or booleans
+    # that pandas would silently convert to numbers.
+    if isinstance(source, Path):
+        for column in ("API_WELL_NUMBER", "PRODUCTION_DATE", *measures):
+            raw = frame[column]
+            if raw.dtype.kind not in "iuf" and any(
+                _not_number(value) or not isinstance(value, (str, Real))
+                for value in raw
+            ):
+                raise ValueError(f"Invalid OGOR-A {column}")
+
     api = normalize_api_well_number(frame["API_WELL_NUMBER"])
     month = frame["PRODUCTION_DATE"].astype(str).str.strip().str.removesuffix(".0")
     if not api.str.fullmatch(r"[0-9]{12}", na=False).all():
@@ -88,4 +110,9 @@ def read_ogor_records(source: bytes | Path) -> pd.DataFrame:
         raise ValueError("Invalid OGOR-A PRODUCTION_DATE")
     frame["API_WELL_NUMBER"] = api
     frame["PRODUCTION_DATE"] = month.astype(int)
+    for column in measures:
+        values = pd.to_numeric(frame[column], errors="coerce")
+        if values.isna().any() or not np.isfinite(values).all():
+            raise ValueError(f"Invalid OGOR-A {column}")
+        frame[column] = values
     return frame

@@ -15,6 +15,7 @@ Examples:
 """
 
 import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime
@@ -280,7 +281,7 @@ def analyze(
     api: Optional[str] = typer.Option(  # noqa: B008
         None, "--api", "-a", help="API number to analyze (10 or 12 digit)"
     ),
-    output: Optional[Path] = typer.Option(  # noqa: B008
+    output: Path = typer.Option(  # noqa: B008
         Path("./reports"),  # noqa: B008
         "--output",
         "-o",
@@ -291,10 +292,10 @@ def analyze(
     ),
 ) -> None:
     """
-    Analyze BSEE well and production data.
+    Analyze BSEE wells and drilling timelines.
 
-    Performs comprehensive analysis on wells, production, and drilling data
-    for the specified block, field, lease, or API number.
+    Select wells by decimal block, field or lease text, or API10/API12 digits.
+    Omit unused selectors. Output is a directory path and verbose is a flag.
 
     Examples:
         worldenergydata bsee analyze --block 759
@@ -302,7 +303,8 @@ def analyze(
         worldenergydata bsee analyze --api 608114001200
     """
     try:
-        # Validate inputs
+        if not isinstance(output, Path) or type(verbose) is not bool:
+            raise TypeError("Expected an output directory and a verbose flag")
         if not any([block, field, lease, api]):
             console.print(
                 "[red]Error:[/red] At least one of --block, --field, --lease, or --api is required"
@@ -328,9 +330,6 @@ def analyze(
             Panel(params_table, title="Analysis Parameters", border_style="cyan")
         )
 
-        # Create output directory
-        output.mkdir(parents=True, exist_ok=True)
-
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
@@ -346,19 +345,27 @@ def analyze(
                     task, advance=20, description="[cyan]Loading BSEE module..."
                 )
 
-                cfg = _query_config(
-                    output, api=api, block=block, field=field, lease=lease
-                )
-                cfg["analysis"] = {"flag": True}
-                cfg["output"] = str(output)
-
-                progress.update(
-                    task, advance=30, description="[cyan]Running analysis..."
-                )
-
-                # Run the analysis through BSEE router
-                bsee_instance = BSEEModule()
-                result_cfg = bsee_instance.router(cfg)
+                # The loader writes Data/<API>.csv only for matches. Never
+                # let a previous run supply that file for a missing well.
+                with TemporaryDirectory() as working_dir:
+                    cfg = _query_config(
+                        Path(working_dir),
+                        api=api,
+                        block=block,
+                        field=field,
+                        lease=lease,
+                    )
+                    cfg["analysis"] = {"flag": True}
+                    progress.update(
+                        task, advance=30, description="[cyan]Running analysis..."
+                    )
+                    result_cfg = BSEEModule().router(cfg)
+                    # Copy files only, preserving existing directory permissions.
+                    for source in Path(working_dir).rglob("*"):
+                        if source.is_file():
+                            target = output / source.relative_to(working_dir)
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copyfile(source, target)
 
                 progress.update(
                     task, advance=50, description="[cyan]Completing analysis..."
@@ -382,7 +389,7 @@ def analyze(
         raise
     except Exception as e:
         console.print(f"[red]Error:[/red] {str(e)}")
-        if verbose:
+        if verbose is True:
             import traceback
 
             console.print(f"[dim]{traceback.format_exc()}[/dim]")
