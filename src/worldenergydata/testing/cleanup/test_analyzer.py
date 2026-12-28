@@ -35,7 +35,8 @@ class TestAnalyzer:
     def analyze(self, *, obsolete_tests: list[str] | tuple[str, ...] = ()) -> Dict:
         """Analyze the suite with an optional list or tuple of exact file::test IDs.
 
-        Only unambiguous top-level test functions in this suite can be archived.
+        Only unambiguous top-level tests can be archived. Symbolic links and
+        files with multiple hard links are excluded from selection.
         A test's name alone never indicates that it is obsolete.
         """
         if not isinstance(obsolete_tests, (list, tuple)):
@@ -65,7 +66,7 @@ class TestAnalyzer:
         return self._generate_report()
 
     def _analyze_file(self, file_path: Path) -> set[str]:
-        """Record all test methods in a source Path and return archivable IDs."""
+        """Read a test module Path and return IDs safe to edit in place."""
         if not isinstance(file_path, Path):
             raise TypeError("file_path must be a Path")
         try:
@@ -84,9 +85,12 @@ class TestAnalyzer:
 
             self.test_methods[str(file_path)] = test_methods
 
-            # The archive writer addresses module-level functions by name.
-            # Reject ambiguous names and paths its file::method split cannot represent.
-            if file_path.is_symlink() or "::" in str(file_path):
+            # An in-place edit would also change every other link to this file.
+            if (
+                file_path.is_symlink()
+                or file_path.stat().st_nlink != 1
+                or "::" in str(file_path)
+            ):
                 return set()
             counts = Counter(test_methods)
             return {

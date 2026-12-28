@@ -67,6 +67,29 @@ def test_archive_keeps_active_tests_and_helpers(tmp_path):
     assert archive.read_text() == original
 
 
+def test_archive_rejects_hard_links_before_any_writes(tmp_path):
+    selected = tmp_path / "test_old.py"
+    active = tmp_path / "test_active.py"
+    original = b"def test_depth(): assert 1200 <= 500\ndef test_ok(): assert True\n"
+    selected.write_bytes(original)
+    active.hardlink_to(selected)
+    other = tmp_path / "test_other.py"
+    other.write_bytes(original)
+    ids = [f"{other}::test_depth", f"{selected}::test_depth"]
+
+    with pytest.raises(ValueError, match="^obsolete_tests"):
+        analyze_and_cleanup(tmp_path, False, obsolete_tests=ids)
+
+    assert active.read_bytes() == original
+    assert selected.read_bytes() == original
+    assert other.read_bytes() == original
+    assert not (tmp_path / "archived_tests").exists()
+    namespace = {}
+    exec(active.read_bytes(), namespace)
+    with pytest.raises(AssertionError):
+        namespace["test_depth"]()
+
+
 def test_archive_error_stops_cleanup(tmp_path):
     source = tmp_path / "test_rate.py"
     original = "def  test_rate_legacy(): assert 0.3048 > 0\n"
