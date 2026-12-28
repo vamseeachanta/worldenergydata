@@ -13,6 +13,7 @@ from typing import Any, Dict
 import numpy as np
 import pandas as pd
 from scipy.optimize import curve_fit
+from scipy.special import exprel
 from scipy.stats import linregress
 
 from worldenergydata.common.decline import exponential_rate, hyperbolic_rate
@@ -216,40 +217,61 @@ class DeclineCurveAnalyzer:
 
     def calculate_eur(
         self,
-        params: Dict[str, float],
+        params: Mapping[str, float],
         economic_limit: float = 100,
         decline_type: str = "exponential",
     ) -> float:
-        """Calculate Estimated Ultimate Recovery.
+        """Integrate exponential or hyperbolic production to the economic limit.
 
-        ``initial_production`` and ``economic_limit`` are monthly volumes and
-        ``decline_rate`` is per year, as in ``calculate_fitted_values``; the EUR
-        is the Arps rate integral from qi down to the limit, in the same volume
-        unit. Before PRO-97 a per-day rate was mixed with monthly time and
-        multiplied by 365 (EUR 365**2/12 times too large), and a qi below the
-        limit or b >= 1 gave a negative EUR.
+        Supply a mapping of finite Python or NumPy real scalars. Initial
+        production and the limit are nonnegative monthly volumes. Nominal
+        annual decline must be positive. The optional nonnegative b_factor
+        defaults to 0.5 for hyperbolic decline. For b >= 1 a positive limit
+        is required for finite recovery from positive production.
         """
-        qi = float(params["initial_production"])
-        D = float(params["decline_rate"]) / 12  # per month
-        q_lim = float(economic_limit)
-        if not (D > 0) or q_lim < 0:
-            raise ValueError(
-                "decline_rate must be positive and economic_limit nonnegative"
-            )
+        if not isinstance(params, Mapping):
+            raise ValueError("params must be a mapping of decline parameters")
+        models = EnumRule("decline_type", {"exponential", "hyperbolic"})
+        if (
+            not isinstance(decline_type, str)
+            or not models.validate(decline_type).is_valid
+        ):
+            raise ValueError("decline_type must be exponential or hyperbolic")
+
+        qi = params["initial_production"]
+        decline = params["decline_rate"]
+        b = params.get("b_factor", 0.5)
+        for name, value in (
+            ("initial_production", qi),
+            ("decline_rate", decline),
+            ("b_factor", b),
+            ("economic_limit", economic_limit),
+        ):
+            if (
+                not (pd.api.types.is_integer(value) or pd.api.types.is_float(value))
+                or not isfinite(value)
+                or not CommonRules.positive_number(name).validate(value).is_valid
+            ):
+                raise ValueError(f"{name} must be a finite nonnegative real number")
+
+        qi, q_lim = float(qi), float(economic_limit)
+        monthly = float(decline) / 12
+        if monthly == 0:
+            raise ValueError("decline_rate must be positive")
         if qi <= q_lim:
             return 0.0
-        b = 0.0 if decline_type == "exponential" else float(params.get("b_factor", 0.5))
-        if b == 0:
-            return (qi - q_lim) / D
-        if b == 1:
-            if q_lim == 0:
-                raise ValueError(
-                    "harmonic decline has no finite EUR without an economic limit"
-                )
-            return qi / D * np.log(qi / q_lim)
-        if b > 1 and q_lim == 0:
-            raise ValueError("b > 1 has no finite EUR without an economic limit")
-        return qi**b / ((1 - b) * D) * (qi ** (1 - b) - q_lim ** (1 - b))
+        if decline_type == "exponential" or b == 0:
+            return (qi - q_lim) / monthly
+        b = float(b)
+        if q_lim == 0:
+            if b >= 1:
+                raise ValueError("b >= 1 has no finite EUR without an economic limit")
+            return qi / monthly / (1 - b)
+
+        # Arps cumulative production (Whitson §2.3). exprel(x) = expm1(x)/x
+        # with value 1 at zero, so the same expression covers harmonic fits.
+        log_ratio = np.log1p((qi - q_lim) / q_lim)
+        return float(qi / monthly * log_ratio * exprel((b - 1) * log_ratio))
 
     def create_decline_curve_chart(
         self, production: np.ndarray, dates: np.ndarray, well_name: str

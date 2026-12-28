@@ -516,3 +516,70 @@ def test_hyperbolic_forecast_counts_gaps_across_new_year():
     params = analyzer.fit_hyperbolic_decline(rates, dates)
     may = analyzer.forecast_production(params, 1, "hyperbolic")
     assert may == pytest.approx([1000 / (1 + 0.08 * 7) ** 1.25])
+
+
+def test_harmonic_recovery_from_observations(views):
+    analyzer = views.DeclineCurveAnalyzer()
+    months = np.arange(6)
+    fit = analyzer.fit_hyperbolic_decline(1000 / (1 + 0.2 * months), months)
+    assert fit["b_factor"] == pytest.approx(1)
+    assert fit["decline_rate"] == pytest.approx(2.4)
+    expected = 1000 / 0.2 * np.log(10)
+    assert analyzer.calculate_eur(fit, 100, "hyperbolic") == pytest.approx(
+        expected, rel=1e-12
+    )
+    # Optimizers can round to either side of the harmonic limit.
+    for b in (np.nextafter(1.0, 0.0), 1.0, np.nextafter(1.0, 2.0)):
+        params = {"initial_production": 1000, "decline_rate": 2.4, "b_factor": b}
+        assert analyzer.calculate_eur(params, 100, "hyperbolic") == pytest.approx(
+            expected, rel=1e-12
+        )
+
+
+def test_eur_limits_and_numpy_integers():
+    eur = dashboard.DeclineCurveAnalyzer().calculate_eur
+    params = {"initial_production": np.int32(1000), "decline_rate": np.int32(12)}
+    assert eur(params, np.int32(100)) == pytest.approx(900)
+    assert eur(params, 0, "hyperbolic") == pytest.approx(2000)
+    for b in (np.int32(1), np.int32(2)):
+        with pytest.raises(ValueError, match="no finite EUR"):
+            eur({**params, "b_factor": b}, 0, "hyperbolic")
+    for key in ("initial_production", "decline_rate", "b_factor"):
+        with pytest.raises(ValueError, match=key):
+            eur({**params, key: -1}, 100, "hyperbolic")
+    with pytest.raises(ValueError, match="decline_rate"):
+        eur({**params, "decline_rate": 0})
+    with pytest.raises(ValueError, match="economic_limit"):
+        eur(params, -1)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.inf,
+        np.timedelta64(1, "ns"),
+        pd.Timedelta(days=1),
+        np.datetime64("2025-01-01"),
+        pd.Timestamp("2025-01-01"),
+        1 + 2j,
+        "bad",
+    ],
+    ids=repr,
+)
+def test_eur_refuses_invalid_inputs_before_arithmetic(bad):
+    eur = dashboard.DeclineCurveAnalyzer().calculate_eur
+    params = {"initial_production": 1000, "decline_rate": 2.4}
+    for name in ("initial_production", "decline_rate", "b_factor"):
+        with pytest.raises(ValueError, match=name):
+            eur({**params, name: bad}, 100, "hyperbolic")
+    with pytest.raises(ValueError, match="economic_limit"):
+        eur(params, bad)
+    with pytest.raises(ValueError, match="decline_type"):
+        eur(params, 100, bad)
+    with pytest.raises(ValueError, match="params"):
+        eur(bad)
