@@ -288,6 +288,19 @@ def test_missing_volume_without_known_production_is_indeterminate(gas, water):
         P.compute_metrics(data, ["608124000100"])
 
 
+@pytest.mark.parametrize("gas,water", [(5, ""), ("NaN", 5)])
+def test_missing_volume_is_resolved_only_by_the_same_well(gas, water):
+    january = _snapshot(days=0, oil=0, gas="NaN").replace(b"202402", b"202401")
+    february = _snapshot(oil=0, gas=gas, water=water).removeprefix(_HEADER)
+    data = january + february
+    well = np.int64(608124000100)
+    assert P.compute_metrics(data, [well])["producing_well_count"] == 1
+
+    other = january.removeprefix(_HEADER).replace(b"608124000100", b"608124000200")
+    with pytest.raises(ValueError, match="indeterminate for 608124000200"):
+        P.compute_metrics(data + other, [well, "608124000200"])
+
+
 @pytest.mark.parametrize(
     "absent",
     [["GAS_PRODUCTION"], ["WATER_PRODUCTION"], ["GAS_PRODUCTION", "WATER_PRODUCTION"]],

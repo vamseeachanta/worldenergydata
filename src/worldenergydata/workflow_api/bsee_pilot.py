@@ -352,13 +352,15 @@ _VOLUME_COLUMNS = ("OIL_PRODUCTION", "GAS_PRODUCTION", "WATER_PRODUCTION")
 
 
 def compute_metrics(fixture_bytes: bytes, api12: list) -> dict:
-    """Compute metrics for a nonempty list of 12-digit text or integer API12s.
+    """Compute metrics for a nonempty list of 12-digit ASCII text or integer API12s.
 
-    Accept UTF-8 CSV bytes with unique headers, OGOR-A keys, oil and days.
+    Accept UTF-8 CSV bytes with unique headers, OGOR-A keys, oil, days and
+    at least one selected row. Integer IDs may be Python or NumPy integers.
     Selected volumes and days must be finite and nonnegative when present.
     Oil is required. Positive oil needs positive days within its YYYYMM month.
     Absent gas or water columns, blanks and NaN cells leave those volumes
-    unknown. Each such row needs another known positive volume.
+    unknown. A well with any unknown volume needs a known positive oil, gas
+    or water volume in at least one of its selected rows.
 
     PRO-140 drops exact copies and rejects conflicting records for one key.
     """
@@ -391,9 +393,7 @@ def compute_metrics(fixture_bytes: bytes, api12: list) -> dict:
     selected = [row for row in rows if row["API_WELL_NUMBER"] in sel]
     if not selected:
         raise ValueError("BSEE pilot snapshot has no selected production rows")
-    # Parse as the BSEE production loader does: blank and NaN cells are
-    # missing; other text must parse with pd.to_numeric to a finite,
-    # nonnegative value. Missing oil leaves the oil total unestablished.
+    # Only blanks and NaN denote missing cells in the pilot CSV.
     volumes = {}
     for column in _VOLUME_COLUMNS + ("DAYS_ON_PROD",):
         text = pd.Series(
@@ -409,19 +409,17 @@ def compute_metrics(fixture_bytes: bytes, api12: list) -> dict:
             raise ValueError("missing OIL_PRODUCTION: oil total not established")
         volumes[column] = values.astype(float).tolist()
     total_oil = 0.0
-    wells = set()
+    producers = set()
+    missing_volume = set()
     peak_rate = 0.0
     for i, row in enumerate(selected):
         oil = volumes["OIL_PRODUCTION"][i]
         total_oil += oil
-        known = [volumes[c][i] for c in _VOLUME_COLUMNS]
-        if any(v > 0 for v in known if not math.isnan(v)):
-            wells.add(row["API_WELL_NUMBER"])
-        elif any(math.isnan(v) for v in known):
-            raise ValueError(
-                f"producer status indeterminate for {row['API_WELL_NUMBER']} "
-                f"{row['PROD_DATE']}: missing volume and no known positive volume"
-            )
+        row_volumes = [volumes[c][i] for c in _VOLUME_COLUMNS]
+        if any(v > 0 for v in row_volumes):
+            producers.add(row["API_WELL_NUMBER"])
+        elif any(math.isnan(v) for v in row_volumes):
+            missing_volume.add(row["API_WELL_NUMBER"])
         if oil > 0:
             month = row["PROD_DATE"]
             if not re.fullmatch(r"[0-9]{6}", month):
@@ -431,9 +429,16 @@ def compute_metrics(fixture_bytes: bytes, api12: list) -> dict:
             if not 0 < days <= limit:
                 raise ValueError(f"Invalid DAYS_ON_PROD for {month}")
             peak_rate = max(peak_rate, oil / days)
+    # A shut-in month cannot rule out production in another month or interval.
+    indeterminate = missing_volume - producers
+    if indeterminate:
+        raise ValueError(
+            f"producer status indeterminate for {min(indeterminate)}: "
+            "missing volume and no known positive volume"
+        )
     return {
         "total_oil_bbl": total_oil,
-        "producing_well_count": len(wells),
+        "producing_well_count": len(producers),
         "cumulative_oil_mmbbl": total_oil / 1e6,
         "peak_oil_rate_bopd": peak_rate,
     }

@@ -15,6 +15,7 @@ import json
 import re
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from worldenergydata.workflow_api import bsee_pilot as P
@@ -122,6 +123,25 @@ def test_real_metrics_are_genuine_bsee_values(federal_summary):
     assert (
         m["V2"]["total_oil_bbl"] < m["V3"]["total_oil_bbl"] < m["V1"]["total_oil_bbl"]
     )
+
+
+@pytest.mark.parametrize("variant_id", ["V1", "V3"])
+@pytest.mark.parametrize(
+    "absent",
+    [["GAS_PRODUCTION"], ["WATER_PRODUCTION"], ["GAS_PRODUCTION", "WATER_PRODUCTION"]],
+)
+def test_gc478_shut_in_months_with_absent_volumes(federal_config, variant_id, absent):
+    variant = next(v for v in federal_config["variants"] if v["id"] == variant_id)
+    frame = pd.read_csv(REPO_ROOT / FEDERAL_SLICE, dtype=str, keep_default_na=False)
+    data = frame.drop(columns=absent).to_csv(index=False).encode()
+    # SS002 produced before its February shut-in. SS006 first produced in September.
+    oil, count = {"V1": (10_010_908, 3), "V3": (8_966_243, 2)}[variant_id]
+    assert P.compute_metrics(data, variant["api12"]) == {
+        "total_oil_bbl": oil,
+        "cumulative_oil_mmbbl": oil / 1_000_000,
+        "producing_well_count": count,
+        "peak_oil_rate_bopd": 245_903 / 14,
+    }
 
 
 # --- AC7: the federal report renders REAL snapshot provenance ---------------

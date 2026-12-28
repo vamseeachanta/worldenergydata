@@ -137,7 +137,8 @@ metrics:
     directionality: "none"
     quality_rule: >-
       Require unique CSV headers, selected rows and known oil. If gas or water
-      is absent, blank or NaN, the row must have a known positive volume.
+      is absent, blank or NaN, the same well must have a known positive oil,
+      gas or water volume in at least one selected row.
   - metric_id: "worldenergydata/bsee-production-summary/cumulative_oil_mmbbl"
     definition_version: "1.0.0"
     label: "Cumulative oil"
