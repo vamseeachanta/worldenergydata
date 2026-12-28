@@ -15,6 +15,8 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+from worldenergydata.analysis.small_operator_screen.screen import _integer, _text
+
 # Preserve the existing connection budget, also asserted by
 # tests/unit/ci/test_performance_tracker_concurrency.py::test_explicit_database_has_busy_timeout.
 _CONNECTION_TIMEOUT = 30.0
@@ -414,6 +416,36 @@ class PerformanceDatabase:
             if not df.empty:
                 df["timestamp"] = pd.to_datetime(df["timestamp"], format="ISO8601")
 
+            return df
+
+    def get_measured_history(
+        self, test_name: str, module: str, limit: int = 100
+    ) -> pd.DataFrame:
+        """Latest executions with a measured duration, newest first.
+
+        Skipped executions carry only setup time, so they are left out before
+        ``limit`` is applied. Accepted: ``test_name`` and ``module`` nonempty
+        text, ``limit`` a nonnegative Python ``int`` (or integral ``float``).
+        Refused: booleans (NumPy included), NumPy integers, ``np.timedelta64``,
+        NaN, infinity, None, masked, datetime, timedelta, complex and text
+        limits, and blank or non-text names.
+        """
+        _text(test_name, "test_name")
+        _text(module, "module")
+        limit = _integer(limit, "limit", 0)
+        with self._get_connection() as conn:
+            df = pd.read_sql_query(
+                """
+                SELECT * FROM test_executions
+                WHERE test_name = ? AND module = ? AND status != 'skipped'
+                ORDER BY timestamp DESC, id DESC
+                LIMIT ?
+                """,
+                conn,
+                params=(test_name, module, limit),
+            )
+            if not df.empty:
+                df["timestamp"] = pd.to_datetime(df["timestamp"], format="ISO8601")
             return df
 
     def get_slowest_tests(
