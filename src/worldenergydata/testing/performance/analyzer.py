@@ -2,11 +2,13 @@
 Performance analysis for test execution metrics.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
+
+from worldenergydata.analysis.small_operator_screen.screen import _integer, _number
 
 from .database import PerformanceDatabase
 
@@ -91,10 +93,21 @@ class PerformanceAnalyzer:
         Args:
             percentile: Percentile threshold for slow tests
 
+        Accepted: ``percentile`` a finite Python ``int`` or ``float`` from 0
+        to 100. Refused: booleans (NumPy included), NumPy integers,
+        ``np.timedelta64``, NaN, infinity, None, masked, datetime, timedelta,
+        complex and text. Tests with only skipped runs have no measured
+        duration and are left out.
+
         Returns:
             DataFrame with slow test details
         """
+        percentile = _number(percentile, "percentile")
+        if percentile > 100:
+            raise ValueError("percentile is outside its valid domain")
         stats = self.db.get_test_statistics()
+        if not stats.empty:
+            stats = stats[stats["avg_duration"].notna()].astype({"avg_duration": float})
 
         if stats.empty:
             return pd.DataFrame()
@@ -137,9 +150,18 @@ class PerformanceAnalyzer:
             threshold_std: Number of standard deviations for regression detection
             lookback_days: Days to look back for recent tests
 
+        Accepted: ``threshold_std`` a finite Python ``int`` or ``float`` >= 0;
+        ``lookback_days`` a Python ``int`` (or integral ``float``) >= 0.
+        Refused: booleans (NumPy included), NumPy integers, ``np.timedelta64``,
+        NaN, infinity, None, masked, datetime, timedelta, complex and text.
+        Skipped executions have no measured duration and are excluded before
+        the 50-run history limit and the 10-run minimum are applied.
+
         Returns:
             List of regression details
         """
+        threshold_std = _number(threshold_std, "threshold_std")
+        lookback_days = _integer(lookback_days, "lookback_days", 0)
         regressions = []
 
         # Get all test statistics
@@ -149,13 +171,17 @@ class PerformanceAnalyzer:
             test_name = test_stat["test_name"]
 
             # Get recent history
-            history = self.db.get_test_history(test_name, limit=50)
+            history = self.db.get_measured_history(
+                test_name, test_stat["module"], limit=50
+            )
 
             if len(history) < 10:  # Need enough data for statistics
                 continue
 
             # Filter to recent executions
-            cutoff_date = datetime.now() - timedelta(days=lookback_days)
+            cutoff_date = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(
+                days=lookback_days
+            )
             recent = history[history["timestamp"] > cutoff_date]
 
             if recent.empty:
@@ -173,6 +199,7 @@ class PerformanceAnalyzer:
                     regressions.append(
                         {
                             "test_name": test_name,
+                            "module": test_stat["module"],
                             "recent_avg": float(recent_mean),
                             "historical_avg": float(historical_mean),
                             "historical_std": float(historical_std),
@@ -358,10 +385,19 @@ class PerformanceAnalyzer:
         Args:
             num_workers: Number of parallel workers
 
+        Accepted: ``num_workers`` a Python ``int`` (or integral ``float``) >= 1.
+        Refused: booleans (NumPy included), NumPy integers, ``np.timedelta64``,
+        NaN, infinity, None, masked, datetime, timedelta, complex and text.
+        Tests with no measured duration (only skipped runs) are left out;
+        ``no_data`` is returned when no measured test remains.
+
         Returns:
             Dictionary with parallelization metrics
         """
+        num_workers = _integer(num_workers, "num_workers")
         stats = self.db.get_test_statistics()
+        if not stats.empty:
+            stats = stats[stats["avg_duration"].notna()].astype({"avg_duration": float})
 
         if stats.empty:
             return {"status": "no_data"}
