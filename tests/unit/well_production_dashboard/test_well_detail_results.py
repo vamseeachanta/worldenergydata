@@ -245,3 +245,182 @@ def test_decline_time_refuses_irregular_or_wrong_input(views, dates):
         views.DeclineCurveAnalyzer().fit_exponential_decline(
             np.array([1000.0, 900.0, 810.0]), dates
         )
+
+
+def test_type_curve_uses_observation_months(views):
+    dates = pd.to_datetime(["2025-01-31", "2025-03-31", "2025-05-31"])
+    chart = views.DeclineCurveAnalyzer().create_type_curve(
+        np.array([1000, 810, 656.1]), dates, "Well"
+    )
+    assert chart["data"]["fitted_curve"] == pytest.approx([1, 0.9**2, 0.9**4])
+    actual, fitted = chart["figure"].data
+    for trace in (actual, fitted):
+        assert list(trace.x) == [0, 2, 4]
+        assert list(trace.y) == pytest.approx([1, 0.81, 0.6561])
+
+
+@pytest.mark.parametrize("section", [False, True])
+def test_date_only_forecast_starts_after_july(views, section):
+    dates = pd.date_range("2025-01-31", periods=7, freq="ME").delete(5).date
+    oil = 1000 * 0.9 ** np.array([0, 1, 2, 3, 4, 6])
+    if section:
+        rows = pd.DataFrame({"date": dates, "oil": oil})
+        chart = views.WellDetailView().create_production_section(rows, pd.DataFrame())[
+            "decline_curve"
+        ]
+    else:
+        chart = views.DeclineCurveAnalyzer().create_decline_curve_chart(
+            oil, dates, "Well"
+        )
+    forecast = chart["figure"].data[-1]
+    assert pd.Timestamp(forecast.x[0]) == pd.Timestamp("2025-08-31")
+    assert forecast.y[0] == pytest.approx(478.2969)
+
+
+@pytest.mark.parametrize("indexed", [False, True])
+def test_decline_preserves_local_reporting_month(views, indexed):
+    dates = pd.DatetimeIndex(
+        ["2025-01-01", "2025-02-01", "2025-03-02"], tz="Asia/Kolkata"
+    )
+    rows = pd.DataFrame(
+        {"date": dates, "oil": np.array([1000, 900, 810], dtype=np.int32)}
+    )
+    if indexed:
+        rows = rows.set_index("date")
+    chart = views.WellDetailView().create_production_section(rows, pd.DataFrame())[
+        "decline_curve"
+    ]
+    assert chart["data"]["forecast"][0] == pytest.approx(729)
+    assert chart["parameters"]["last_month"] == 2
+    assert pd.Timestamp(chart["figure"].data[-1].x[0]) == pd.Timestamp(
+        "2025-04-30", tz=dates.tz
+    )
+
+
+def test_numeric_forecast_stays_in_elapsed_months(views):
+    chart = views.DeclineCurveAnalyzer().create_decline_curve_chart(
+        np.array([1000, 810, 656.1]), np.array([0, 2, 4], dtype=np.int32), "Well"
+    )
+    assert list(chart["figure"].data[-1].x) == list(range(5, 17))
+    assert chart["data"]["forecast"][0] == pytest.approx(1000 * 0.9**5)
+
+
+def test_hyperbolic_plateau_has_usable_recovery(views):
+    analyzer = views.DeclineCurveAnalyzer()
+    fit = analyzer.fit_hyperbolic_decline(
+        np.array([1000, 900, 900, 900], dtype=np.int32), np.arange(4)
+    )
+    recovery = analyzer.calculate_eur(fit, 100, "hyperbolic")
+    qi, decline, b = (
+        fit["initial_production"],
+        fit["decline_rate"] / 12,
+        fit["b_factor"],
+    )
+    assert 0 < decline <= 2 and 0 <= b <= 3
+    assert 0 < recovery < np.inf
+    expected = qi / decline * (1 - (100 / qi) ** (1 - b)) / (1 - b)
+    assert recovery == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    "statuses", [["verified", None], [None, None], ["verified", "unknown"]]
+)
+def test_categorical_status_defaults_to_pending(views, statuses):
+    rows = pd.DataFrame(
+        {"date": ["2025-01-31", "2025-02-28"], "status": pd.Categorical(statuses)}
+    )
+    current = views.WellDetailView().create_verification_section(rows)["current_status"]
+    assert current["status"] == "pending"
+    assert current["quality_score"] is None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.inf,
+        np.timedelta64(1, "ns"),
+        pd.Timedelta(days=1),
+        np.datetime64("2025-01-01"),
+        pd.Timestamp("2025-01-01"),
+        1 + 2j,
+        "bad",
+    ],
+    ids=repr,
+)
+def test_decline_refuses_invalid_measurements_and_labels(bad):
+    analyzer = dashboard.DeclineCurveAnalyzer()
+    dates = np.arange(4)
+    rates = np.array([1000, 900, bad, 729], dtype=object)
+    for fit in (analyzer.fit_exponential_decline, analyzer.fit_hyperbolic_decline):
+        with pytest.raises(ValueError, match="production"):
+            fit(rates, dates)
+    for chart in (analyzer.create_decline_curve_chart, analyzer.create_type_curve):
+        with pytest.raises(ValueError, match="production"):
+            chart(rates, dates, "Well")
+        with pytest.raises(ValueError, match="well_name"):
+            chart(
+                np.array([1000, 900, 810, 729]),
+                dates,
+                bad if not isinstance(bad, str) else " ",
+            )
+
+
+def test_decline_refuses_masked_or_missing_rates():
+    analyzer = dashboard.DeclineCurveAnalyzer()
+    rates = np.ma.array([1000, 900, 810, 729], mask=[0, 1, 0, 0])
+    for fit in (analyzer.fit_exponential_decline, analyzer.fit_hyperbolic_decline):
+        with pytest.raises(ValueError, match="production"):
+            fit(rates, np.arange(4))
+    rows = pd.DataFrame({"oil": pd.Series([pd.NA] * 4, dtype="Float64")})
+    with pytest.raises(ValueError, match="production"):
+        dashboard.WellDetailView().create_production_section(rows, pd.DataFrame())
+
+
+def test_decline_requires_paired_observations():
+    analyzer = dashboard.DeclineCurveAnalyzer()
+    for fit in (analyzer.fit_exponential_decline, analyzer.fit_hyperbolic_decline):
+        with pytest.raises(ValueError, match="production"):
+            fit(np.array([1000, 900, 810]), np.arange(4))
+    with pytest.raises(ValueError, match="positive"):
+        analyzer.create_type_curve(np.zeros(3), np.arange(3), "Well")
+
+
+def test_verification_rejects_non_numeric_quality():
+    for score in [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.timedelta64(1, "ns"),
+        pd.Timestamp("2025-01-01"),
+        1 + 2j,
+        np.inf,
+        "bad",
+    ]:
+        with pytest.raises(ValueError, match="quality_score"):
+            _status(dashboard, ["2025-01-31", "2025-02-28"], scores=[0.5, score])
+
+
+def test_missing_production_vector_is_not_zero_production():
+    analyzer = dashboard.DeclineCurveAnalyzer()
+    for fit in (analyzer.fit_exponential_decline, analyzer.fit_hyperbolic_decline):
+        with pytest.raises(ValueError, match="production"):
+            fit(None, np.arange(4))
+
+
+def test_categorical_pending_summary_agrees_with_badge():
+    rows = pd.DataFrame(
+        {
+            "date": ["2025-01-31", "2025-02-28", "2025-02-28"],
+            "status": pd.Categorical(["unrecognized", "verified", None]),
+            "quality_score": [0.4, 0.9, 0.3],
+        }
+    )
+    result = dashboard.WellDetailView().create_verification_section(rows)
+    assert result["current_status"]["quality_score"] == 0.3
+    assert result["summary"]["pending"] == 2
+    assert list(rows.status.cat.categories) == ["unrecognized", "verified"]

@@ -5,7 +5,7 @@ Contains decline curve fitting, forecasting, EUR calculation,
 and type curve visualization.
 """
 
-from datetime import datetime
+from datetime import date
 from typing import Any, Dict
 
 import numpy as np
@@ -14,6 +14,7 @@ from scipy.optimize import curve_fit
 from scipy.stats import linregress
 
 from worldenergydata.common.decline import exponential_rate, hyperbolic_rate
+from worldenergydata.common.validation import RequiredRule
 
 from .views_utils import PLOTLY_AVAILABLE
 
@@ -22,19 +23,32 @@ if PLOTLY_AVAILABLE:
     import plotly.graph_objects as go
 
 
-def _months(dates) -> np.ndarray:
-    """Elapsed months from the first row, from dates or numeric months.
+def _months(dates, production) -> np.ndarray:
+    """Elapsed months for dates or numeric months, paired with rates.
+
+    Production must supply one finite real rate per time.
+    Zero and negative observations occupy time but are omitted from fits.
 
     Accepted: calendar dates (``datetime``, ``date``, ``pd.Timestamp``,
     ``np.datetime64``, with or without time zone) at most one per calendar
-    month and in order, or finite real elapsed months (NumPy integer types
+    month and in order, or ordered nonnegative real elapsed months (NumPy integer types
     included). Dates count calendar months, so a missing month is a gap of
     two: January to July 2025 is month 6, not row 5. Refused with
     ``ValueError``: missing entries (None, NaN, NaT, masked), booleans,
     timedeltas, complex numbers, times without a date, text, two rows in one
     month and dates out of order.
     """
-    if np.ma.isMaskedArray(dates) and np.ma.is_masked(dates):
+    if not pd.api.types.is_list_like(dates) or np.ndim(dates) != 1:
+        raise ValueError("Decline dates must be a vector")
+    if (
+        np.shape(production) != (len(dates),)
+        or np.ma.is_masked(production)
+        or pd.api.types.infer_dtype(production, skipna=False)
+        not in ("integer", "floating", "mixed-integer-float")
+        or not np.isfinite(np.asarray(production, dtype=float)).all()
+    ):
+        raise ValueError("Expected one finite real production rate per time")
+    if np.ma.is_masked(dates):
         raise ValueError("Decline dates have masked entries")
     values = pd.Index(np.ma.getdata(dates) if np.ma.isMaskedArray(dates) else dates)
     kind = values.inferred_type
@@ -48,8 +62,14 @@ def _months(dates) -> np.ndarray:
         return (calendar - calendar[:1]).astype(float)
     if kind in ("integer", "floating", "mixed-integer-float") or len(values) == 0:
         months = values.to_numpy(dtype=float)
-        if not np.all(np.isfinite(months)):
-            raise ValueError("Decline months must be finite")
+        if (
+            not np.all(np.isfinite(months))
+            or np.any(months < 0)
+            or np.any(np.diff(months) <= 0)
+        ):
+            raise ValueError(
+                "Decline months must be finite, nonnegative and increasing"
+            )
         return months
     raise ValueError(f"Decline time must be dates or elapsed months, got {kind}")
 
@@ -60,8 +80,9 @@ class DeclineCurveAnalyzer:
     def fit_exponential_decline(
         self, production: np.ndarray, dates: np.ndarray
     ) -> Dict[str, float]:
-        """Fit exponential decline curve to production data."""
-        time = _months(dates)
+        """Fit paired finite rates and ordered calendar dates or elapsed months."""
+        time = _months(dates, production)
+        production = np.asarray(production, dtype=float)
 
         # Remove zeros and negative values
         mask = production > 0
@@ -90,11 +111,20 @@ class DeclineCurveAnalyzer:
     def fit_hyperbolic_decline(
         self, production: np.ndarray, dates: np.ndarray
     ) -> Dict[str, float]:
-        """Fit hyperbolic decline curve to production data."""
-        time = _months(dates)
+        """Fit varying positive rates at three or more distinct times.
+
+        Supply one finite real rate per ordered calendar date or elapsed
+        month. Nonpositive rows preserve time without contributing a residual.
+        The upper bounds follow the monthly ShaleDeclineAnalyzer fit in
+        eia_us (nominal decline 2/month, exponent 3). These are modeling
+        assumptions. A plateau can otherwise drive both parameters to
+        extremes that overflow the recovery integral.
+        """
+        time = _months(dates, production)
+        production = np.asarray(production, dtype=float)
         mask = production > 0
         t, rates = time[mask], production[mask]
-        if len(np.unique(t)) < 3 or np.ptp(rates) == 0:
+        if len(t) < 3 or np.ptp(rates) == 0:
             raise ValueError(
                 "Hyperbolic fit needs varying rates at three distinct times"
             )
@@ -104,7 +134,7 @@ class DeclineCurveAnalyzer:
             t,
             rates,
             p0=(rates.max(), 0.1, 0.5),
-            bounds=(0, np.inf),
+            bounds=(0, [np.inf, 2.0, 3.0]),
             x_scale="jac",
         )
         residuals = rates - hyperbolic_rate(t, qi, monthly_decline, b)
@@ -183,15 +213,25 @@ class DeclineCurveAnalyzer:
     def create_decline_curve_chart(
         self, production: np.ndarray, dates: np.ndarray, well_name: str
     ) -> Dict[str, Any]:
-        """Create decline curve analysis chart."""
+        """Plot paired finite rates and dates or elapsed months for a named well.
+
+        The nonblank well name labels the chart. Calendar forecasts start
+        at the next local month end. Numeric months stay on a numeric axis.
+        """
+        if (
+            not isinstance(well_name, str)
+            or not RequiredRule("well_name").validate(well_name).is_valid
+        ):
+            raise ValueError("well_name must be nonblank text")
         if not PLOTLY_AVAILABLE:
             return {"type": "decline_curve", "error": "Plotly not available"}
 
-        # Fit decline curve
-        params = self.fit_exponential_decline(production, dates)
-        # Fitted values sit at the elapsed months of the dated rows.
+        time = _months(dates, production)
+        if not len(time):
+            raise ValueError("A decline chart requires production observations")
+        params = self.fit_exponential_decline(production, time)
         fitted_values = exponential_rate(
-            _months(dates), params["initial_production"], params["decline_rate"] / 12
+            time, params["initial_production"], params["decline_rate"] / 12
         )
         forecast = self.forecast_production(params, periods=12)
 
@@ -221,23 +261,16 @@ class DeclineCurveAnalyzer:
             )
         )
 
-        # Add forecast
-        # Handle different date types properly
-        if isinstance(dates[0], (pd.Timestamp, datetime)):
-            last_date = dates[-1]
-        elif hasattr(dates, "dtype") and pd.api.types.is_datetime64_any_dtype(
-            dates.dtype
-        ):
-            last_date = pd.Timestamp(dates[-1])
+        last = pd.Index(dates)[-1]
+        calendar = isinstance(last, (date, np.datetime64))
+        if calendar:
+            forecast_dates = pd.date_range(
+                start=pd.Timestamp(last) + pd.DateOffset(months=1),
+                periods=len(forecast),
+                freq="ME",
+            )
         else:
-            # If dates are numeric, create synthetic forecast dates
-            last_date = pd.Timestamp("2023-01-01")
-
-        forecast_dates = pd.date_range(
-            start=last_date + pd.DateOffset(months=1),
-            periods=12,
-            freq="ME",  # Use 'ME' instead of deprecated 'M'
-        )
+            forecast_dates = time[-1] + np.arange(1, len(forecast) + 1)
         fig.add_trace(
             go.Scatter(
                 x=forecast_dates,
@@ -251,7 +284,7 @@ class DeclineCurveAnalyzer:
 
         fig.update_layout(
             title=f"{well_name} Decline Curve Analysis",
-            xaxis_title="Date",
+            xaxis_title="Date" if calendar else "Time (months)",
             yaxis_title="Production Rate (bbl/d)",
             hovermode="x unified",
             template="plotly_white",
@@ -275,7 +308,7 @@ class DeclineCurveAnalyzer:
         return {
             "type": "decline_curve",
             "data": {
-                "actual_production": production.tolist(),
+                "actual_production": np.asarray(production).tolist(),
                 "fitted_curve": fitted_values.tolist(),
                 "forecast": forecast.tolist(),
             },
@@ -286,26 +319,38 @@ class DeclineCurveAnalyzer:
     def create_type_curve(
         self, production: np.ndarray, dates: np.ndarray, well_name: str
     ) -> Dict[str, Any]:
-        """Create type curve visualization."""
+        """Plot finite rates with at least one positive observation.
+
+        Supply a nonblank well name and one ordered calendar date or
+        numeric elapsed month per observation, as for the decline chart.
+        """
+        if (
+            not isinstance(well_name, str)
+            or not RequiredRule("well_name").validate(well_name).is_valid
+        ):
+            raise ValueError("well_name must be nonblank text")
         if not PLOTLY_AVAILABLE:
             return {"type": "type_curve", "error": "Plotly not available"}
 
-        # Normalize production to initial rate
-        initial_rate = (
-            production[0] if production[0] > 0 else production[production > 0][0]
+        time = _months(dates, production)
+        params = self.fit_exponential_decline(production, time)
+        production = np.asarray(production, dtype=float)
+        positive = production[production > 0]
+        if not len(positive):
+            raise ValueError("A type curve needs positive production")
+        normalized_production = production / positive[0]
+        fitted_values = exponential_rate(
+            time,
+            params["initial_production"] / positive[0],
+            params["decline_rate"] / 12,
         )
-        normalized_production = production / initial_rate
-
-        # Fit decline curve to normalized data
-        params = self.fit_exponential_decline(normalized_production, dates)
-        fitted_values = self.calculate_fitted_values(params, len(production))
 
         fig = go.Figure()
 
         # Add normalized actual data
         fig.add_trace(
             go.Scatter(
-                x=np.arange(len(production)),
+                x=time,
                 y=normalized_production,
                 name="Actual (Normalized)",
                 mode="markers",
@@ -316,7 +361,7 @@ class DeclineCurveAnalyzer:
         # Add fitted type curve
         fig.add_trace(
             go.Scatter(
-                x=np.arange(len(fitted_values)),
+                x=time,
                 y=fitted_values,
                 name="Type Curve",
                 mode="lines",

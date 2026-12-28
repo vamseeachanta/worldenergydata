@@ -19,6 +19,7 @@ from worldenergydata.common.result_display import (
     format_payback,
     is_missing,
 )
+from worldenergydata.common.validation.rules import CommonRules
 from worldenergydata.common.validation.validators import validate_date_format
 
 from .views_decline import DeclineCurveAnalyzer
@@ -76,11 +77,10 @@ def _worst_record(latest: pd.DataFrame) -> tuple[str, Optional[float]]:
     """Status and score of records sharing the latest instant, read conservatively.
 
     The least favourable status wins (failed, indeterminate, pending, then
-    verified; an unknown status counts as pending) and the score is the
-    lowest recorded score of the records with that status.
+    verified) and the score is the lowest recorded score among records
+    with that status. The caller normalizes unknown statuses to pending.
     """
     statuses = latest.get("status", pd.Series("pending", index=latest.index))
-    statuses = statuses.where(statuses.isin(list(_STATUS_RANK)), "pending")
     worst = min(statuses, key=_STATUS_RANK.__getitem__)
     scores = latest.get("quality_score")
     score = None
@@ -158,7 +158,15 @@ class WellDetailView:
     def create_production_section(
         self, production_data: pd.DataFrame, verification_data: pd.DataFrame
     ) -> Dict[str, Any]:
-        """Create production charts section."""
+        """Build charts from production and optional verification DataFrames.
+
+        Decline uses one finite oil rate per ordered reporting date or
+        elapsed month, supplied in the date column or the frame index.
+        """
+        if not isinstance(production_data, pd.DataFrame) or not isinstance(
+            verification_data, pd.DataFrame
+        ):
+            raise ValueError("production_data and verification_data must be DataFrames")
         section = {}
         well_name = "Well"
 
@@ -189,7 +197,7 @@ class WellDetailView:
                     else production_data.index
                 )
                 chart = self.decline_analyzer.create_decline_curve_chart(
-                    production_data[oil_col].values, dates.values, well_name
+                    production_data[oil_col].to_numpy(), dates, well_name
                 )
                 section["decline_curve"] = chart
 
@@ -313,11 +321,36 @@ class WellDetailView:
     def create_verification_section(
         self, verification_data: pd.DataFrame
     ) -> Dict[str, Any]:
-        """Create verification status section."""
-        section = {}
+        """Summarize a verification DataFrame with optional dates and scores.
 
+        Dates follow _verification_times. Missing and unknown status labels
+        count as pending. Recorded quality scores must be real fractions.
+        """
+        if (
+            not isinstance(verification_data, pd.DataFrame)
+            or not verification_data.columns.is_unique
+        ):
+            raise ValueError("Expected verification_data with unique columns")
+        section = {}
         if verification_data.empty:
             return section
+
+        if "status" in verification_data:
+            # A categorical column may have no pending category. Normalize
+            # once for both the badge and the summary without changing it.
+            statuses = verification_data["status"].astype(object)
+            verification_data = verification_data.assign(
+                status=statuses.where(statuses.isin(_STATUS_RANK), "pending")
+            )
+        if "quality_score" in verification_data:
+            scores = verification_data["quality_score"].dropna()
+            fraction = CommonRules.percentage("quality_score")
+            if len(scores) and (
+                pd.api.types.infer_dtype(scores, skipna=False)
+                not in ("integer", "floating", "mixed-integer-float")
+                or not all(fraction.validate(value).is_valid for value in scores)
+            ):
+                raise ValueError("quality_score must be a real fraction from 0 to 1")
 
         dates = verification_data.get("date")
         if dates is None and isinstance(verification_data.index, pd.DatetimeIndex):

@@ -94,3 +94,77 @@ def test_blank_fleet_selectors(blank):
     assert chosen.index.tolist() == [0, 1]
     with pytest.raises(ValueError):
         fpso_fleet.select_units(fleet, selectors)
+
+
+def test_company_total_requires_scope_before_adding_rows():
+    rows = production.load_company_reported()
+    rows = rows[(rows["COMPANY"] == "CNOOC") & (rows["YEAR"] == 2025)]
+    whole = rows[rows["SCOPE"] == "total_company"]
+    assert production.total(whole, "TOTAL_KBOED")[0] == round(777.3 * 1000 / 365, 1)
+    projected = rows[["COMPANY", "YEAR", "BASIS", "TOTAL_KBOED"]]
+    with pytest.raises(ValueError, match="SCOPE"):
+        production.total(projected, "TOTAL_KBOED")
+
+
+@pytest.mark.parametrize("basis", ["company_share", "equity"])
+def test_company_basis_requires_complete_key(basis):
+    rows = pd.DataFrame(
+        {"BASIS": [basis], "YEAR": np.int32(2025), "TOTAL_KBOED": np.int32(10)}
+    )
+    with pytest.raises(ValueError, match="SCOPE"):
+        production.total(rows, "TOTAL_KBOED")
+    with pytest.raises(ValueError, match="COMPANY"):
+        production.total(rows.assign(SCOPE="total_company"), "TOTAL_KBOED")
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.inf,
+        np.timedelta64(1, "ns"),
+        pd.Timedelta(days=1),
+        np.datetime64("2025-01-01"),
+        pd.Timestamp("2025-01-01"),
+        1 + 2j,
+        " ",
+    ],
+    ids=repr,
+)
+def test_company_key_and_volume_types(bad):
+    rows = pd.DataFrame(
+        {
+            "COMPANY": ["A"],
+            "BASIS": "company_share",
+            "SCOPE": "total_company",
+            "YEAR": np.int32(2025),
+            "TOTAL_KBOED": np.int32(10),
+        }
+    )
+    assert production.total(rows, "TOTAL_KBOED")[0] == 10
+    for column in rows:
+        with pytest.raises(ValueError, match=column):
+            production.total(
+                rows.assign(**{column: pd.Series([bad], dtype=object)}), "TOTAL_KBOED"
+            )
+
+
+def test_volume_pairs_require_real_values_and_unit_names():
+    for bad in (
+        np.ma.masked,
+        None,
+        np.timedelta64(1, "ns"),
+        pd.Timestamp("2025-01-01"),
+        1 + 2j,
+        " ",
+    ):
+        with pytest.raises(ValueError):
+            production.add_volumes([(1, bad)])
+        with pytest.raises(ValueError):
+            production.add_volumes([(bad, "b/d")])
+    large = np.int32(2**30)
+    assert production.add_volumes([(large, "b/d")] * 2) == (2**31, "b/d")
