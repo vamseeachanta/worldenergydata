@@ -93,13 +93,17 @@ def ukcs_field_to_concept_with_metadata(
 ):
     """Build the UK ``FieldConcept`` with fields- and wells-theme metadata.
 
-    ``fields_metadata`` is the record returned by
-    :func:`worldenergydata.ukcs.field_metadata.read_fields_theme_metadata`;
-    its operator and field type inform the concept. ``wells_depth`` is the record from
-    :func:`worldenergydata.ukcs.field_metadata.read_wells_theme_water_depth`;
-    its median depth is used only when ``field_meta`` has no finite water depth.
-    Either may be ``None``; anything else that is not a ``dict`` raises
-    ``TypeError``. A record for another field (trimmed, case-folded) raises
+    ``field_meta`` must identify the production field with nonblank text in
+    ``field_name`` or ``field``. ``fields_metadata`` is the record returned by
+    :func:`worldenergydata.ukcs.field_metadata.read_fields_theme_metadata`.
+    Its operator and field type inform the concept. A non-null nested
+    ``fdp_consents`` must be a dict with its own nonblank text ``field_name``
+    matching the production field after trimming and case folding.
+    ``wells_depth`` is the record from
+    :func:`worldenergydata.ukcs.field_metadata.read_wells_theme_water_depth`.
+    Its median depth is used only when ``field_meta`` has no finite water depth.
+    Both ``fields_metadata`` and ``wells_depth`` must be dicts or ``None``. Other
+    types raise ``TypeError``. A record for another field raises
     ``ValueError``, as does a wells depth that is not ``None`` or a finite real
     number >= 0 in metres (bool, NumPy bool, NaN, text, complex, dates,
     ``datetime.timedelta``, ``np.timedelta64`` and masked values are refused;
@@ -117,6 +121,11 @@ def ukcs_field_to_concept_with_metadata(
         raise ValueError("field_meta needs a non-blank field name to link metadata")
     if fields_metadata is not None:
         _link(name, fields_metadata, "fields-theme metadata")
+        consents = fields_metadata.get("fdp_consents")
+        if consents is not None:
+            if not isinstance(consents, dict):
+                raise ValueError("FDP consent record must be a dict")
+            _link(name, consents, "FDP consent record")
         for key in ("operator", "field_type"):
             if fields_metadata.get(key) is not None:
                 meta[key] = fields_metadata[key]

@@ -429,6 +429,74 @@ def test_production_and_metadata_must_refer_to_the_same_field(chain_inputs):
         )
 
 
+def test_report_rejects_another_fields_consent(chain_inputs):
+    from io import BytesIO
+
+    from worldenergydata.ukcs.field_metadata import read_fdp_consents
+    from worldenergydata.ukcs.report import build_report_facts, render_report_html
+
+    book = BytesIO()
+    pd.DataFrame(
+        {"Field": ["Forties", "Brent"], "Consent": ["1999-04", "2001-01"]}
+    ).to_excel(book, sheet_name="FDP", index=False, engine="openpyxl")
+    args = dict(
+        source_url="https://example.invalid/fdp.xlsx",
+        retrieved_at="2026-12-25T00:00:00+00:00",
+        sheet="FDP",
+        field_column="Field",
+        date_column="Consent",
+    )
+    fields = _synthetic_fields_metadata()
+    forties = read_fdp_consents(book.getvalue(), "Forties", **args)
+    brent = read_fdp_consents(book.getvalue(), "Brent", **args)
+    assert brent["dates"] == ["2001-01"]
+
+    def report_for(consents):
+        result = run_ukcs_reference_chain(
+            **chain_inputs, fields_metadata={**fields, "fdp_consents": consents}
+        )
+        facts = build_report_facts(
+            result,
+            source_url="https://example.invalid/pprs",
+            licence="x",
+            input_echo={},
+        )
+        return render_report_html(facts)
+
+    html = report_for({**forties, "field_name": "  fOrTiEs  "})
+    assert "<td>fdp_consent</td><td>published</td>" in html
+    with pytest.raises(ValueError, match="FDP consent record.*Brent"):
+        report_for(brent)
+
+
+@pytest.mark.parametrize(
+    "identity",
+    [
+        {},
+        {"field_name": None},
+        {"field_name": "  "},
+        {"field_name": "Forties East"},
+        {"field_name": "For ties"},
+        {"field_name": True},
+        {"field_name": np.bool_(True)},
+        {"field_name": np.ma.masked},
+        {"field_name": float("nan")},
+        {"field_name": np.int32(1)},
+        {"field_name": timedelta(days=1)},
+        {"field_name": datetime(2001, 1, 1)},
+        {"field_name": np.timedelta64(1, "ns")},
+        {"field_name": np.datetime64("2001-01")},
+        {"field_name": 1 + 2j},
+        {"field_name": b"Forties"},
+    ],
+)
+def test_nested_consent_requires_matching_field_name(chain_inputs, identity):
+    fields = _synthetic_fields_metadata()
+    fields["fdp_consents"] = {**identity, "dates": ["2001-01"]}
+    with pytest.raises(ValueError, match="FDP consent record"):
+        run_ukcs_reference_chain(**chain_inputs, fields_metadata=fields)
+
+
 def test_nonfinite_sparse_depth_does_not_claim_coverage(chain_inputs):
     chain_inputs["field_meta"]["water_depth_m"] = float("nan")
     result = run_ukcs_reference_chain(**chain_inputs)

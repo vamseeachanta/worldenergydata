@@ -30,12 +30,18 @@ Source definitions checked on 25 December 2026
   For a local consent workbook, pass its bytes, URL, retrieval timestamp,
   sheet name, one-based header row and exact field and date headings to
   `field_metadata.read_fdp_consents`. Check these against the edition in hand.
-  Pass the result as `fdp_consents` to the fields reader. Without the workbook
-  consent stays unevaluated. Consent is reported as published only when a
-  matching row holds an Excel date cell or ISO `YYYY-MM-DD` or `YYYY-MM`
-  text. Other text such as `N/A`, `TBC` or `11:23` is kept in `raw_values`
-  and leaves consent unknown. Impossible ISO dates and numeric cells are
-  refused. No date establishes FID or first oil here.
+  Pass the result as `fdp_consents` to the fields reader. Both the reader and
+  the reference chain require the consent record's own `field_name` to match
+  the requested field after trimming and case folding. A missing, blank,
+  non-text or mismatched name raises `ValueError` before report generation.
+  Without a consent record the reader leaves consent unevaluated and the
+  report shows unknown. A matching row needs an Excel date cell or ISO
+  `YYYY-MM-DD` or `YYYY-MM` text. The report labels dated evidence as
+  published with a source URL, retrieval timestamp and SHA-256 digest, or
+  supplied without complete source details. Other text such as `N/A`, `TBC`
+  or `11:23` stays in `raw_values` and provides no date evidence. Native
+  time-only cells, impossible ISO dates and numeric cells are refused.
+  No date establishes FID or first oil here.
 
 Use `field_metadata.read_fields_theme_metadata` and
 `field_metadata.read_wells_theme_water_depth` with complete ArcGIS JSON bytes,
