@@ -120,6 +120,20 @@ def test_summary_counts_every_cell_by_code_and_group() -> None:
     assert summary["by_group"] == {"direct": 3, "indirect": 1}
 
 
+@pytest.mark.parametrize(
+    "values,mask",
+    [
+        ([[12, 11], [40, 12]], [[False, True], [False, True]]),
+        ([[12]], True),
+    ],
+)
+def test_summary_refuses_masked_cells(values, mask) -> None:
+    codes = np.ma.array(values, dtype=np.int8, mask=mask)
+    grid = TidGrid(np.arange(codes.shape[1]), np.arange(codes.shape[0]), codes)
+    with pytest.raises(TerrainFetchError, match="missing values"):
+        summarize_tid(grid)
+
+
 def test_box_list_matches_the_comparison_script() -> None:
     import importlib.util
 

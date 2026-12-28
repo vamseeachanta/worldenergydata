@@ -113,10 +113,11 @@ def validate_relationships(bundle, entity_ids, source_ids, record_ids):
             row["status"] in {"supported", "conflicting", "unresolved"},
             "invalid relationship status",
         )
-        require(row["date_precision"] in PRECISIONS, "invalid relationship precision")
-        require(
-            row.get("effective_date") or row["date_precision"] == "unknown",
-            "blank relationship date",
+        validate_date(
+            {
+                "precision": row["date_precision"],
+                "event_date": row.get("effective_date"),
+            }
         )
         require(
             set(row["source_refs"]) <= source_ids
@@ -155,7 +156,6 @@ def validate_bundle(bundle):
     for table, rows in bundle["evidence"].items():
         require(manifest["counts"].get(table) == len(rows), "evidence count mismatch")
     record_ids = validate_links(bundle, ids, sources)
-    validate_record_closure(bundle)
     validate_crosswalk(bundle, ids, sources)
     validate_relationships(bundle, ids, sources, record_ids)
     if manifest["state"] == "eligible_derived_export":

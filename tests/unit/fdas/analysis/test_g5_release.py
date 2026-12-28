@@ -101,6 +101,38 @@ def test_refuses_a_page_without_the_footnote():
         read_g5_usd_per_aud(page(footnote="Rates are indicative."))
 
 
+@pytest.mark.parametrize(
+    "decoy",
+    [
+        f"<!--{FOOTNOTE}-->",
+        f"<script>{FOOTNOTE}</script>",
+        f"<span hidden>{FOOTNOTE}</span>",
+        f'<span style="display: none">{FOOTNOTE}</span>',
+    ],
+)
+def test_hidden_quote_cannot_override_the_displayed_footnote(decoy):
+    html = page(c3="1.6000", footnote=f"{decoy} * Currency units per U.S. dollar.")
+    with pytest.raises(ValueError, match="footnote"):
+        read_g5_usd_per_aud(html)
+
+
+def test_refuses_a_footnote_belonging_to_another_table():
+    html = page(footnote=f"</p><table></table><p>{FOOTNOTE}")
+    with pytest.raises(ValueError, match="footnote"):
+        read_g5_usd_per_aud(html)
+
+
+def test_reads_displayed_footnote_across_inline_markup():
+    note = "<sup>*</sup>&nbsp;U.S. <em>dollars</em> per currency unit."
+    assert read_g5_usd_per_aud(page(footnote=note)).rates["2026-11"] == 0.6
+
+
+@pytest.mark.parametrize("label", ["", "YEN"])
+def test_refuses_a_missing_or_contradictory_currency(label):
+    with pytest.raises(ValueError, match="DOLLAR"):
+        read_g5_usd_per_aud(page().replace("DOLLAR", label))
+
+
 def test_refuses_a_page_without_the_aud_row():
     with pytest.raises(ValueError, match="AUSTRALIA"):
         read_g5_usd_per_aud(page(rows=ROW_BRL))

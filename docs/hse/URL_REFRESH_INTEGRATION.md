@@ -40,8 +40,13 @@ BaseImporter (abstract)
 | Data Type | URL | Update Frequency | Size | Importer Class |
 |-----------|-----|------------------|------|----------------|
 | **APD (Well Data)** | https://www.data.bsee.gov/Well/Files/APDRawData.zip | Daily | 10-20 MB | BSEEIncidentsImporterURL |
-| **Production Statistics** | https://www.data.bsee.gov/Production/Files/ProductionRawData.zip | Bi-monthly | 50-80 MB | BSEEStatisticsImporterURL |
+| **Offshore incident totals** | https://www.bsee.gov/stats-facts/offshore-incident-statistics | Annual periods | HTML | [Incident statistics refresh](incident-statistics.md) |
 | **WAR (Well Activity)** | https://www.data.bsee.gov/Well/Files/eWellWARRawData.zip | Daily | 120+ MB | BSEEPenaltiesImporterURL |
+
+The public statistics page provides totals across operators. Categories can overlap.
+Use `BSEEStatisticsImporterURL.fetch_public_totals()` or the recorded
+[annual counts](incident-statistics.md). The operator-level ZIP importer has
+no verified live feed.
 
 **Portal**: https://www.data.bsee.gov/Main/RawData.aspx
 
@@ -297,7 +302,6 @@ if not has_memory:
 | Importer | Download | Processing | Total | Notes |
 |----------|----------|------------|-------|-------|
 | BSEEIncidentsImporterURL | 30-60s | 20-30s | ~1-1.5 min | Well data, optimized=True |
-| BSEEStatisticsImporterURL | 2-3 min | 1-2 min | ~3-5 min | Production data, optimized=True |
 | BSEEPenaltiesImporterURL | 5-8 min | 3-5 min | ~8-13 min | WAR data (120+ MB), **REQUIRES optimized=True** |
 
 **Optimization Impact**:

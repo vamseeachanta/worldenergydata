@@ -174,7 +174,8 @@ def apply_hulls(fleet: pd.DataFrame, curated: Path = CURATED) -> pd.DataFrame:
         if hull:
             hull_of[rig_key(name)] = hull
     result = fleet.copy()
-    keys = result[columns[0]].map(rig_key)
+    # A fallback vessel key need not be in the rig column's categories.
+    keys = result[columns[0]].map(rig_key).astype(object)
     if len(columns) == 2:
         keys = keys.where(keys != "", result["VESSEL_NAME"].map(rig_key))
     matched = keys.map(lambda key: hull_of.get(key) if key else None)

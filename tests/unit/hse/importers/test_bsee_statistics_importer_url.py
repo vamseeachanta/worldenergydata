@@ -365,3 +365,16 @@ class TestBSEEStatisticsImporterURLPerformance:
             assert len(result) == 1000
             assert result[0]["incident_id"] == "STAT-00000"
             assert result[999]["incident_id"] == "STAT-00999"
+
+
+def test_reject_production_schema(monkeypatch):
+    importer = BSEEStatisticsImporterURL(MagicMock())
+    monkeypatch.setattr(
+        importer.scraper, "download_zip_to_memory", lambda *a, **k: b"zip"
+    )
+    frame = pd.DataFrame([{"lease": "G12345", "month": 202501, "oil": 100}])
+    monkeypatch.setattr(
+        importer.processor, "process_zip_in_memory", lambda data: {"data.csv": frame}
+    )
+    with pytest.raises(ValueError, match="incident statistics"):
+        importer.fetch_data()
