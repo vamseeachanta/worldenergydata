@@ -1,5 +1,8 @@
 """Exercise cleanup only on disposable test modules."""
 
+from datetime import datetime, timedelta
+
+import numpy as np
 import pytest
 
 from worldenergydata.testing.cleanup.consolidate_tests import (
@@ -8,10 +11,41 @@ from worldenergydata.testing.cleanup.consolidate_tests import (
 from worldenergydata.testing.cleanup.test_analyzer import analyze_and_cleanup
 
 
+def test_cleanup_keeps_active_tests_regardless_of_name(tmp_path):
+    source = tmp_path / "test_extra.py"
+    original = (
+        "def test_water_temperature(): assert False\n"
+        "def test_seabed_temperature_floors_in_deep_water(): pass\n"
+        "def test_seabed_temperature_warmer_in_shallow_water(): pass\n"
+        "def test_sea_surface_temp(): pass\n"
+        "def test_render_template(): pass\n"
+        "def test_routes_legacy(): pass\n"
+        "def test_parameter_is_deprecated(): pass\n"
+        "def test_year_too_old(): pass\n"
+        "def test_api_v1(): pass\n"
+        "def test_parse_todo(): pass\n"
+        "def test_parse_fixme(): pass\n"
+        "def test_depth(): assert True\n"
+    )
+    source.write_text(original)
+    result = analyze_and_cleanup(tmp_path, False)
+    assert source.read_text() == original
+    assert result["analysis"]["details"]["obsolete"] == []
+    assert not (tmp_path / "archived_tests").exists()
+    namespace = {}
+    exec(source.read_text(), namespace)
+    with pytest.raises(AssertionError):
+        namespace["test_water_temperature"]()
+
+
 def test_archive_is_recoverable(tmp_path):
     source = tmp_path / "test_rate.py"
     source.write_text("def  test_rate_legacy(): assert 0.3048 > 0\n")
-    analyze_and_cleanup(tmp_path, False)
+    selected = [f"{source}::test_rate_legacy"]
+    preview = analyze_and_cleanup(tmp_path, obsolete_tests=selected)
+    assert preview["analysis"]["details"]["obsolete"] == selected
+    assert source.exists() and not (tmp_path / "archived_tests").exists()
+    analyze_and_cleanup(tmp_path, False, obsolete_tests=selected)
     archive = tmp_path / "archived_tests" / "archived_test_rate.py"
     namespace = {}
     exec(archive.read_text(), namespace)
@@ -22,10 +56,10 @@ def test_archive_is_recoverable(tmp_path):
 def test_archive_keeps_active_tests_and_helpers(tmp_path):
     source = tmp_path / "test_rate.py"
     helper = "def rate(): return 42\n"
-    active = "def test_current(): assert rate() == 42\n"
-    original = helper + "def test_rate_legacy(): assert rate() > 0\n" + active
+    active = "def test_rate_legacy(): assert rate() == 42\n"
+    original = helper + "def test_retired(): assert rate() > 0\n" + active
     source.write_text(original)
-    analyze_and_cleanup(tmp_path, False)
+    analyze_and_cleanup(tmp_path, False, obsolete_tests=[f"{source}::test_retired"])
     assert source.read_text() == helper + active
     archive = tmp_path / "archived_tests" / "archived_test_rate.py"
     assert archive.read_text() == original
@@ -39,9 +73,62 @@ def test_archive_error_stops_cleanup(tmp_path):
     empty = tmp_path / "test_empty.py"
     empty.touch()
     with pytest.raises(OSError):
-        analyze_and_cleanup(tmp_path, False)
+        analyze_and_cleanup(
+            tmp_path, False, obsolete_tests=[f"{source}::test_rate_legacy"]
+        )
     assert source.read_text() == original
     assert empty.exists()
+
+
+def test_cleanup_rejects_ambiguous_or_unknown_selections_before_writing(tmp_path):
+    source = tmp_path / "test_rate.py"
+    original = (
+        "def test_selected(): pass\n"
+        "def test_duplicate(): pass\n"
+        "def test_duplicate(): assert False\n"
+        "def helper(): pass\n"
+        "class TestRate:\n"
+        "    def test_method(self): pass\n"
+    )
+    source.write_text(original)
+    for name in ("test_missing", "test_duplicate", "test_*", "helper", "test_method"):
+        with pytest.raises(ValueError, match="^obsolete_tests"):
+            analyze_and_cleanup(
+                tmp_path,
+                False,
+                obsolete_tests=[f"{source}::test_selected", f"{source}::{name}"],
+            )
+    assert source.read_text() == original
+    assert not (tmp_path / "archived_tests").exists()
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        False,
+        np.bool_(True),
+        np.int32(1),
+        np.ma.masked,
+        float("nan"),
+        None,
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2026, 1, 1),
+        np.datetime64("2026-01-01"),
+        1j,
+        "  ",
+        "bad\x00text",
+    ],
+)
+def test_cleanup_refuses_invalid_inputs(tmp_path, invalid):
+    with pytest.raises((TypeError, ValueError), match="test_dir"):
+        analyze_and_cleanup(invalid, False)
+    if not isinstance(invalid, bool):
+        with pytest.raises(TypeError, match="dry_run"):
+            analyze_and_cleanup(tmp_path, invalid)
+    for selection in (invalid, [invalid]):
+        with pytest.raises((TypeError, ValueError), match="^obsolete_tests"):
+            analyze_and_cleanup(tmp_path, False, obsolete_tests=selection)
 
 
 def test_preserve_helper_and_remove_empty_file(tmp_path):

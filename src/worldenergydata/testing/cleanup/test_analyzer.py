@@ -5,11 +5,12 @@ Test suite analyzer for identifying cleanup opportunities.
 import ast
 import hashlib
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, List, Tuple
 
 from worldenergydata.common.logging import get_logger
+from worldenergydata.common.validation import EnumRule, RequiredRule
 
 logger = get_logger(__name__)
 
@@ -31,33 +32,42 @@ class TestAnalyzer:
         self.obsolete_tests: List[str] = []
         self.redundant_tests: List[str] = []
 
-    def analyze(self) -> Dict:
-        """
-        Perform comprehensive test analysis.
+    def analyze(self, *, obsolete_tests: list[str] | tuple[str, ...] = ()) -> Dict:
+        """Analyze the suite with an optional list or tuple of exact file::test IDs.
 
-        Returns:
-            Dictionary with analysis results
+        Only unambiguous top-level test functions in this suite can be archived.
+        A test's name alone never indicates that it is obsolete.
         """
+        if not isinstance(obsolete_tests, (list, tuple)):
+            raise TypeError("obsolete_tests must be a list or tuple of test IDs")
+
         # Find all test files
         self.test_files = list(self.test_dir.rglob("test_*.py"))
 
-        # Analyze each file
+        eligible = set()
         for test_file in self.test_files:
-            self._analyze_file(test_file)
+            eligible.update(self._analyze_file(test_file))
+
+        selection = EnumRule("obsolete_tests", eligible)
+        for test_id in obsolete_tests:
+            if not isinstance(test_id, str) or not selection.validate(test_id).is_valid:
+                raise ValueError(
+                    f"obsolete_tests requires an exact, unique file::test_name, got {test_id!r}"
+                )
+        self.obsolete_tests = list(dict.fromkeys(obsolete_tests))
 
         # Find duplicates
         self._find_duplicate_tests()
-
-        # Find obsolete tests
-        self._find_obsolete_tests()
 
         # Find redundant tests
         self._find_redundant_tests()
 
         return self._generate_report()
 
-    def _analyze_file(self, file_path: Path):
-        """Analyze a single test file."""
+    def _analyze_file(self, file_path: Path) -> set[str]:
+        """Record all test methods in a source Path and return archivable IDs."""
+        if not isinstance(file_path, Path):
+            raise TypeError("file_path must be a Path")
         try:
             with open(file_path, "r", encoding="utf-8") as f:
                 content = f.read()
@@ -74,8 +84,19 @@ class TestAnalyzer:
 
             self.test_methods[str(file_path)] = test_methods
 
+            # The archive writer addresses module-level functions by name.
+            # Reject ambiguous names and paths its file::method split cannot represent.
+            if file_path.is_symlink() or "::" in str(file_path):
+                return set()
+            counts = Counter(test_methods)
+            return {
+                f"{file_path}::{node.name}"
+                for node in tree.body
+                if isinstance(node, ast.FunctionDef) and counts[node.name] == 1
+            }
         except Exception as e:
             logger.error(f"Error analyzing {file_path}: {e}")
+            return set()
 
     def _find_duplicate_tests(self):
         """Find duplicate test implementations."""
@@ -113,25 +134,6 @@ class TestAnalyzer:
 
             except Exception as e:
                 logger.error(f"Error finding duplicates in {file_path}: {e}")
-
-    def _find_obsolete_tests(self):
-        """Find tests for deprecated or removed features."""
-        obsolete_patterns = [
-            r"test_.*_deprecated",
-            r"test_.*_legacy",
-            r"test_.*_old",
-            r"test_.*_v1",  # Old version tests
-            r"test_.*_temp",
-            r"test_.*_todo",
-            r"test_.*_fixme",
-        ]
-
-        for file_path, methods in self.test_methods.items():
-            for method in methods:
-                for pattern in obsolete_patterns:
-                    if re.match(pattern, method, re.IGNORECASE):
-                        self.obsolete_tests.append(f"{file_path}::{method}")
-                        break
 
     def _find_redundant_tests(self):
         """Find tests that test the same functionality."""
@@ -346,26 +348,37 @@ class TestCleaner:
         return "\n".join(report)
 
 
-def analyze_and_cleanup(test_dir: str, dry_run: bool = True) -> Dict:
+def analyze_and_cleanup(
+    test_dir: str | Path,
+    dry_run: bool = True,
+    *,
+    obsolete_tests: list[str] | tuple[str, ...] = (),
+) -> Dict:
     """
     Analyze and optionally clean up test suite.
 
     Args:
-        test_dir: Path to test directory
-        dry_run: If True, only analyze without making changes
+        test_dir: Nonblank string or Path naming an existing test directory.
+        dry_run: Python bool. Only False applies the cleanup.
+        obsolete_tests: List or tuple of exact IDs, e.g. ["tests/test_a.py::test_old"]
+            for test_dir="tests". By default no functions are archived.
 
     Returns:
         Analysis results and cleanup report
     """
-    if not str(test_dir).strip():
+    if not isinstance(test_dir, (str, Path)):
+        raise TypeError("test_dir must be a string or Path")
+    if not RequiredRule("test_dir").validate(str(test_dir)).is_valid:
         raise ValueError("test_dir must not be blank")
     if not isinstance(dry_run, bool):
         raise TypeError("dry_run must be a boolean")
     test_path = Path(test_dir)
+    if not test_path.is_dir():
+        raise ValueError("test_dir must name an existing directory")
 
     # Analyze
     analyzer = TestAnalyzer(test_path)
-    analysis = analyzer.analyze()
+    analysis = analyzer.analyze(obsolete_tests=obsolete_tests)
 
     # Clean up if not dry run
     cleanup_report = None
