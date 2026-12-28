@@ -37,6 +37,7 @@ class ContractorConfig:
     field_mapping: dict[str, str] = field(default_factory=dict)
     vessel_links_selector: Optional[str] = None
     rate_limit: float = 1.0
+    excluded_table_types: tuple[str, ...] = ()
 
 
 def _parse_year_built(value: str) -> Optional[int]:
@@ -95,6 +96,8 @@ class FleetPageCollector(BaseCollector):
 
     def _map_table_row(self, row: dict[str, str]) -> Optional[dict[str, Any]]:
         """Map an HTML table row to a vessel record using field mapping."""
+        if row.get("Type") in self.config.excluded_table_types:
+            return None
         record: dict[str, Any] = {
             "VESSEL_CATEGORY": self.config.vessel_category,
             "VESSEL_TYPE": self.config.vessel_type,

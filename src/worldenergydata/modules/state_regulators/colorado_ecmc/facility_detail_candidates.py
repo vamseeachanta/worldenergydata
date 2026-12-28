@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
+import math
+import re
+
 import pandas as pd
+
+from worldenergydata.modules.state_regulators.colorado_ecmc.normalization import (
+    clean_identifier,
+)
 
 CANDIDATE_PRESSURE_KINDS = {
     "CASING_PRESS": "initial_test_casing_pressure_unverified",
@@ -50,9 +57,11 @@ def build_form5a_pressure_candidates(
     classified: pd.DataFrame, config: dict
 ) -> tuple[pd.DataFrame, dict]:
     """Convert parsed Form 5A Initial Test Data rows into candidate observations."""
-    atmospheric_psi = float(
+    atmospheric_psi = _positive_number(
         config.get("pressure_observations", {}).get("atmospheric_psi", 14.7)
     )
+    if atmospheric_psi is None:
+        raise ValueError("atmospheric_psi must be finite and positive")
     candidates = classified[_candidate_pressure_mask(classified)].copy()
     rows, quality = [], _candidate_quality_template(candidates)
     for _, row in candidates.iterrows():
@@ -128,16 +137,29 @@ def _candidate_record(
     pressure_psig: float,
     atmospheric_psi: float,
 ) -> dict:
-    test_date = pd.to_datetime(row.get("test_date"), errors="coerce")
+    date = row.get("test_date")
+    if pd.api.types.is_number(date):
+        digits = clean_identifier(date) or ""
+        test_date = (
+            pd.to_datetime(digits, format="%Y%m%d", errors="coerce")
+            if re.fullmatch(r"[0-9]{8}", digits)
+            else pd.NaT
+        )
+    else:
+        test_date = pd.to_datetime(date, errors="coerce")
     facility_id = _text(row.get("facility_id"))
     api10 = _text(row.get("api10"))
+    status = _text(row.get("identity_status")) or "identity_unverified"
+    fragment = _text(row.get("requested_api_fragment"))
+    if not api10 and status == "matched" and re.fullmatch(r"[0-9]{8}", fragment):
+        api10 = "05" + fragment
     test_type = _text(row.get("test_type"))
     return {
         "well_key": _candidate_well_key(facility_id, api10),
         "state": "CO",
         "api10": api10,
-        "identity_status": _text(row.get("identity_status")) or "identity_unverified",
-        "requested_api_fragment": _text(row.get("requested_api_fragment")),
+        "identity_status": status,
+        "requested_api_fragment": fragment,
         "requested_facility_id": _text(row.get("requested_facility_id")),
         "wellbore": _text(row.get("wellbore")),
         "api12_status": _text(row.get("api12_status")) or "NOT_EVALUATED",
@@ -176,10 +198,13 @@ def _select_reference_depth(row: pd.Series) -> tuple[float | None, str]:
 
 
 def _positive_number(value: object) -> float | None:
-    number = pd.to_numeric(value, errors="coerce")
-    if pd.isna(number) or float(number) <= 0:
+    if pd.api.types.is_bool(value):
         return None
-    return float(number)
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) and number > 0 else None
 
 
 def _add_candidate_priority(candidates: pd.DataFrame) -> pd.DataFrame:
