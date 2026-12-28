@@ -29,6 +29,9 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from numbers import Integral, Real
+
+from worldenergydata.field_development.site_environment import _finite_number, _has_text
 
 
 @dataclass(frozen=True)
@@ -61,11 +64,29 @@ def _centroid(points: list[tuple[float, float]]) -> tuple[float, float]:
 
 
 def _geometric_median(points: list[tuple[float, float]]) -> tuple[float, float]:
-    """Minimize summed distances by modified Weiszfeld iteration."""
+    """Minimize summed distances for a nonempty list of finite Python (x, y) pairs.
+
+    Coordinates are normalized to Python numbers by the layout caller. Repeated
+    points represent separate connections and each contributes one unit of weight.
+    """
+    if not isinstance(points, list) or not points:
+        raise ValueError("expected a nonempty list of points")
+    for point in points:
+        if (
+            not isinstance(point, tuple)
+            or len(point) != 2
+            or not all(_finite_number(v) for v in point)
+        ):
+            raise ValueError("each point must have two finite coordinates")
     x, y = _centroid(points)
     if len(points) <= 2:
         return x, y
+    radius = max(_dist(p, (x, y)) for p in points)
+    proximity = max(math.ulp(x), math.ulp(y), 1e-10 * radius)
+    last_checked = None
     for _ in range(256):
+        nearest = None
+        closest = proximity
         dx = dy = weight = 0.0
         coincident = 0
         for px, py in points:
@@ -73,19 +94,27 @@ def _geometric_median(points: list[tuple[float, float]]) -> tuple[float, float]:
             if distance == 0:
                 coincident += 1
                 continue
+            if distance <= closest:
+                nearest = (px, py)
+                closest = distance
             dx += (px - x) / distance
             dy += (py - y) / distance
             weight += 1 / distance
+        # A large inverse distance can make a nonzero residual look like a
+        # tiny step. Check the observation itself, then let the iterate leave
+        # it even if the next step remains within the proximity tolerance.
+        if not coincident and nearest is not None and nearest != last_checked:
+            x, y = nearest
+            last_checked = nearest
+            continue
         # At a sample point each coincident observation can cancel one
         # unit of the remaining gradient. Only move by the excess.
         norm = math.hypot(dx, dy)
-        if norm <= coincident:
+        if norm <= coincident + 1e-12:
             break
         step = (1 - coincident / norm) / weight
         x += step * dx
         y += step * dy
-        if step * norm < 1e-10:
-            break
     return x, y
 
 
@@ -116,32 +145,59 @@ def optimize_layout(
     """Place ``n_manifolds`` manifolds (+ host) to minimize total flowline length.
 
     Args:
-        wells: Wells with seabed coordinates.
-        n_manifolds: Number of manifolds / drill centers to place.
-        host: Fixed host position (e.g. an existing tieback host). If None, a
-            standalone host is placed at the manifolds' geometric median.
-        max_iterations: Assignment and placement iteration cap.
+        wells: List or tuple of wells with unique nonblank string IDs. Well
+            and host coordinates are finite Python or NumPy integer or floating
+            scalars in km. Booleans, masked values, times and text are invalid.
+        n_manifolds: Positive Python or NumPy integer, capped at the well count.
+        host: Fixed (x, y) pair or None for a free host at the manifolds' median.
+        max_iterations: Positive Python or NumPy integer assignment iteration cap.
 
     Returns:
         A :class:`LayoutSolution`.
     """
-    # A NaN or negative count was clamped to one manifold or no iterations.
     for name, value in (
         ("n_manifolds", n_manifolds),
         ("max_iterations", max_iterations),
     ):
-        if not (value == value and value >= 1):
-            raise ValueError(f"{name} must be at least 1, got {value}")
+        # NumPy timedelta64 is Integral but has dtype kind 'm'.
+        if (
+            isinstance(value, Integral)
+            and hasattr(value, "dtype")
+            and value.dtype.kind in "iu"
+        ):
+            value = int(value)
+        if not isinstance(value, int) or not _finite_number(value) or value < 1:
+            raise ValueError(f"{name} must be a positive integer")
+    if not isinstance(wells, (list, tuple)) or not all(
+        isinstance(w, Well) and _has_text(w.id) for w in wells
+    ):
+        raise ValueError("expected wells with nonblank string IDs")
+    if host is not None and (not isinstance(host, (tuple, list)) or len(host) != 2):
+        raise ValueError("host must have two coordinates")
+
+    # Convert before summing or subtracting to avoid fixed-width integer overflow.
+    positions = [("well", (w.x, w.y)) for w in wells]
+    if host is not None:
+        positions.append(("host", host))
+    for label, point in positions:
+        for v in point:
+            if isinstance(v, Real) and hasattr(v, "dtype") and v.dtype.kind in "iuf":
+                v = float(v)
+            if not _finite_number(v):
+                raise ValueError(f"{label} coordinates must be finite numbers")
+    wells = [Well(w.id, float(w.x), float(w.y)) for w in wells]
+    if host is not None:
+        host = (float(host[0]), float(host[1]))
     if not wells:
         return LayoutSolution(host=host or (0.0, 0.0), n_manifolds=0)
     if len({w.id for w in wells}) != len(wells):
         raise ValueError("duplicate well id")
-    k = max(1, min(n_manifolds, len(wells)))
+    k = min(int(n_manifolds), len(wells))
     mids = [f"mf-{i + 1}" for i in range(k)]
     centers = _seed_centroids(wells, k)
     host_pos = host
     assignment: dict[str, int] = {}
-    for _ in range(max_iterations):
+    for _ in range(int(max_iterations)):
         new_assign = {
             w.id: min(range(k), key=lambda c: _dist((w.x, w.y), centers[c]))
             for w in wells
