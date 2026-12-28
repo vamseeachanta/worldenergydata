@@ -10,6 +10,8 @@ from enum import Enum
 from numbers import Real
 from typing import Any, Dict, List, Optional, Union
 
+import numpy as np
+
 
 class DataType(Enum):
     """Supported data types for validation."""
@@ -58,7 +60,11 @@ class FieldSchema:
     unit: Optional[str] = None
 
     def __post_init__(self):
-        """Validate field schema configuration."""
+        """Check patterns and ordered bounds. None leaves a bound unset.
+
+        Numeric bounds accept finite real scalars, including NumPy integers
+        and floats. Booleans and durations are not numeric limits.
+        """
         if self.pattern:
             try:
                 re.compile(self.pattern)
@@ -67,7 +73,7 @@ class FieldSchema:
 
         for bound in (self.min_value, self.max_value):
             if bound is not None and (
-                isinstance(bound, bool)
+                isinstance(bound, (bool, np.bool_, np.timedelta64))
                 or not isinstance(bound, Real)
                 or not math.isfinite(bound)
             ):
@@ -387,7 +393,7 @@ class BSEESchemas:
 
     @staticmethod
     def lease_schema() -> ValidationSchema:
-        """Schema for BSEE lease data."""
+        """Build a lease schema requiring an exact published Gulf area code."""
         schema = ValidationSchema(
             name="BSEE_Lease",
             version="1.0.0",
@@ -412,11 +418,10 @@ class BSEESchemas:
                 name="AREA_CODE",
                 data_type=DataType.STRING,
                 required=True,
-                # Gulf of America area codes published by BSEE: the 68-code
-                # Area_Code enumeration of the Lease List
-                # (data.bsee.gov/Main/HtmlPage.aspx?page=leaseListFields) united
-                # with the 69-code AREA_CODE domain of the protraction layer
-                # (data.bsee.gov/Mapping/Files/protclip_meta.html): 75 codes.
+                # BSEE Gulf codes checked 2026-12-28. The Lease List (68) and
+                # protraction metadata (69) share 62 codes, giving 75 in all.
+                # https://www.data.bsee.gov/Main/HtmlPage.aspx?page=leaseListFields
+                # https://www.data.bsee.gov/Mapping/Files/protclip_meta.html
                 # Other OCS regions are not listed: no official enumeration has
                 # been verified for them.
                 allowed_values=(
@@ -425,7 +430,7 @@ class BSEESchemas:
                     "MI MO MP MQ MU PA PB PE PI PL PN PR PS RK SA SE SM SP SS ST SX TP "
                     "TS TV VK VN VR WC WD WP WR"
                 ).split(),
-                description="Lease area code",
+                description="Exact uppercase two-letter BSEE Gulf area code",
             )
         )
 

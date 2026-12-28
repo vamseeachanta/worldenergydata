@@ -115,6 +115,28 @@ def test_unpublished_or_malformed_area_codes_fail(code):
     assert not valid and [e.field for e in errors] == ["AREA_CODE"]
 
 
+def test_missing_and_masked_area_codes_report_field_errors():
+    validator = DataValidator(BSEESchemas.lease_schema(), strict=False)
+    lease = dict(LEASE_NUMBER="G35967", BLOCK_NUMBER="388", LEASE_EFF_DATE="2017-07-01")
+    for code in (
+        pd.NA,
+        np.ma.masked,
+        np.ma.array("MC", mask=True),
+        np.datetime64("NaT"),
+    ):
+        valid, errors = validator.validate(dict(lease, AREA_CODE=code))
+        assert not valid and [e.field for e in errors] == ["AREA_CODE"]
+
+    frame = pd.DataFrame([lease, lease])
+    frame["AREA_CODE"] = pd.Series([pd.NA, pd.NA], dtype="string")
+    valid, errors = validator.validate(frame)
+    assert not valid
+    assert [(e.field, e.row_index) for e in errors] == [
+        ("AREA_CODE", 0),
+        ("AREA_CODE", 1),
+    ]
+
+
 def test_lease_expiration_must_be_later():
     schema = BSEESchemas.lease_schema()
     lease = dict(
@@ -174,6 +196,27 @@ def test_published_water_at_zero_days(production):
 def test_invalid_bounds_rejected(bounds):
     with pytest.raises(ValueError, match="LAT"):
         FieldSchema("LAT", DataType.FLOAT, **bounds)
+
+
+@pytest.mark.parametrize("side", ["min_value", "max_value"])
+def test_numeric_bounds_distinguish_integers_from_durations(side):
+    FieldSchema("LAT", DataType.FLOAT, **{side: np.int32(0)})
+    for value in (
+        np.timedelta64(1, "ns"),
+        np.timedelta64(1, "D"),
+        timedelta(days=1),
+        np.datetime64("2017-07-01"),
+        datetime(2017, 7, 1),
+        np.ma.masked,
+        pd.NA,
+        np.bool_(False),
+        True,
+        np.nan,
+        1j,
+        "bad",
+    ):
+        with pytest.raises(ValueError, match="LAT"):
+            FieldSchema("LAT", DataType.FLOAT, **{side: value})
 
 
 def test_export_cannot_disable_production_rule(production):

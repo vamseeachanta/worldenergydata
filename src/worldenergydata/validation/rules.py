@@ -26,8 +26,15 @@ class ValidationRules:
 
     @staticmethod
     def validate_required(value: Any, field_name: str, required: bool) -> bool:
-        """Validate required field."""
-        if required and (value is None or value == ""):
+        """Reject missing scalars and empty strings for required fields.
+
+        Field names identify errors. Optional values and containers pass this
+        presence check and are subject to their own type and constraint rules.
+        """
+        if required and (
+            (pd.api.types.is_scalar(value) and pd.isna(value))
+            or (isinstance(value, str) and value == "")
+        ):
             raise RequiredFieldError("Required field is missing", field=field_name)
         return True
 
