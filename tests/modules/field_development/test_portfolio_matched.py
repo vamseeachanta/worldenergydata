@@ -300,3 +300,19 @@ def test_catalog_without_block_column_is_not_scored(tmp_path, monkeypatch):
     [row] = build_portfolio()
     assert row.actual == ConceptType.TLP and row.recommended is None
     assert summarize([row])["n_scored"] == 0
+
+
+@pytest.mark.parametrize("actual", ["fixed_jacket", ""])
+def test_failed_join_page_omits_shortlist(catalog, tmp_path, monkeypatch, actual):
+    from scripts.field_development import build_fdp_portfolio_matched as report
+
+    catalog(
+        "Alpha,US,MC124,1000\nBeta,US,GC200,100\n",
+        f"Alpha,MC123,{actual},1\nBeta,GC200,fixed_jacket,1\n",
+    )
+    monkeypatch.setattr(report, "OUT_DIR", tmp_path)
+    report.main()
+    page = (tmp_path / "alpha.html").read_text()
+    assert "Recommended concept shortlist" not in page
+    assert "No recommendation" in page and "no catalog record" in page
+    assert "Recommended concept shortlist" in (tmp_path / "beta.html").read_text()

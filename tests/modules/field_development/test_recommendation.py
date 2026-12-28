@@ -318,3 +318,15 @@ def test_confirmed_capacity_keeps_the_capacity_rationale():
     )[0]
     assert "host within 60 km with spare capacity" in top.rationale
     assert not any("host offset not given" in w for w in top.warnings)
+
+    route_only = recommend(
+        FieldConcept(
+            name="X",
+            water_depth_m=1000,
+            tieback_distance_km=np.int32(20),
+            host_spare_capacity=True,
+        )
+    )[0]
+    assert route_only.rationale == top.rationale
+    assert any("host offset not given" in w for w in route_only.warnings)
+    assert not any("spare capacity not verified" in w for w in route_only.warnings)

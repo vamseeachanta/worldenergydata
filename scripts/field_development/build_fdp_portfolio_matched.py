@@ -82,6 +82,12 @@ def _actuals(row: PortfolioRow) -> dict:
 
 
 def _narrative(row: PortfolioRow) -> str:
+    """Describe a portfolio row, including failed joins with unknown actuals."""
+    if row.missing:
+        return (
+            f"This field is not scored because the catalog inputs could not be joined "
+            f"({'; '.join(row.missing)}). No recommendation is made without them."
+        )
     rec = _pretty(row.recommended.value if row.recommended else None)
     if row.actual is None:
         return (
@@ -90,12 +96,6 @@ def _narrative(row: PortfolioRow) -> str:
             f"fidelity)."
         )
     actual = _pretty(row.actual.value)
-    if row.missing:
-        return (
-            f"This field is not scored: the as-built concept is {actual}, but "
-            f"the catalog inputs could not be joined (missing: "
-            f"{'; '.join(row.missing)}). No recommendation is made without them."
-        )
     if row.is_match:
         return (
             f"The engine's top recommendation ({rec}) matches the concept actually "
@@ -171,7 +171,7 @@ def build_index(rows: list[PortfolioRow], summary: dict) -> str:
 <style>{_INDEX_CSS}</style></head><body><div class="wrap">
 <h1>Field Development Plan Portfolio — BSEE-matched Gulf of Mexico</h1>
 <p class="sub">{summary['n_total']} SubseaIQ fields that crosswalk to a real BSEE
-block. For each, the worldenergydata field-development engine (epic #567) recommends a concept from the independent
+block. For joined rows, the worldenergydata field-development engine (epic #567) recommends a concept from the independent
 field inputs on a <b>blind probe</b> — the as-built concept is stripped before
 scoring — and we compare its top pick to what was actually built.</p>
 <div class="cards">
@@ -203,12 +203,25 @@ def main() -> None:
     summary = summarize(rows)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     for row, filename in zip(rows, _page_names(rows)):
-        page = build_fdp_html(
-            row.concept,
-            actuals=_actuals(row),
-            narrative=_narrative(row),
-            title=f"Field Development Plan — {row.match.og_field_name}",
-        )
+        title = f"Field Development Plan — {row.match.og_field_name}"
+        narrative = _narrative(row)
+        actuals = _actuals(row)
+        if row.missing:
+            # No inputs for ranking, cost estimates or a schematic.
+            facts = "".join(
+                f"<dt>{html.escape(key)}</dt><dd>{html.escape(value)}</dd>"
+                for key, value in actuals.items()
+            )
+            page = (
+                '<!doctype html><html><head><meta charset="utf-8">'
+                f"<title>{html.escape(title)}</title><style>{_INDEX_CSS}</style>"
+                f'</head><body><div class="wrap"><h1>{html.escape(title)}</h1>'
+                f"<p>{html.escape(narrative)}</p><dl>{facts}</dl></div></body></html>"
+            )
+        else:
+            page = build_fdp_html(
+                row.concept, actuals=actuals, narrative=narrative, title=title
+            )
         (OUT_DIR / filename).write_text(page, encoding="utf-8")
     (OUT_DIR / "index.html").write_text(build_index(rows, summary), encoding="utf-8")
     (OUT_DIR / "_summary.json").write_text(

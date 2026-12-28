@@ -354,9 +354,12 @@ def _score_concept(
                 "likely required"
             )
         if c.distance_to_host_km is None and c.tieback_distance_km is not None:
+            unverified = (
+                "host" if c.host_spare_capacity is True else "host and spare capacity"
+            )
             warnings.append(
                 f"host offset not given — tieback route {distance:g} km used; "
-                "host and spare capacity not verified"
+                f"{unverified} not verified"
             )
 
     # --- NUI / minimal facility is for marginal, low-well-count fields; ---
