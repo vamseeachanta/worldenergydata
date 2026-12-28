@@ -467,11 +467,12 @@ def _candidate_inputs(root, crosswalk):
 
 @contextmanager
 def _frozen_root(root, crosswalk=None):
-    """Yield a private copy of the frozen inputs; rehash the live files on exit.
+    """Yield a private copy of the frozen inputs for parsing and digests.
 
-    Parsing and digests both read the copy, so a manifest attests exactly the
-    bytes that were validated. A live input changed before exit raises
-    InputIntegrityError (a ValueError). Absent files stay absent in the copy.
+    On normal exit each file is rehashed separately. A digest mismatch or
+    failed read raises InputIntegrityError. Changes undone before a file's
+    closing read or made after its closing read can go undetected.
+    Absent files stay absent in the copy.
     """
     root = Path(root)
     with (

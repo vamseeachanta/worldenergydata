@@ -91,10 +91,10 @@ def parse_water_depth_string(value: Optional[str]) -> Optional[float]:
         return None
     # Strip unit suffixes
     s = re.sub(r"\s*(ft\.?|feet)\s*$", "", s, flags=re.IGNORECASE).strip()
-    # Remove commas
-    s = s.replace(",", "")
-    if not s:
-        return None
+    if "," in s:
+        if not re.fullmatch(r"[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]+)?", s):
+            return None
+        s = s.replace(",", "")
     try:
         depth = float(s)
     except ValueError:

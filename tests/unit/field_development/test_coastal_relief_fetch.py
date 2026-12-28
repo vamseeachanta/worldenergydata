@@ -26,7 +26,23 @@ from worldenergydata.field_development.coastal_relief import (
 )
 from worldenergydata.field_development.terrain import TerrainFetchError
 
-SYNTHETIC_BODY = b"Dataset {\n    Float32 z[y = 1][x = 1];\n} crm_vol3.nc;\n---\n0.0\n"
+SYNTHETIC_BODY = b"""Dataset {
+    Grid {
+     ARRAY:
+        Float32 z[y = 1][x = 1];
+     MAPS:
+        Float64 y[y = 1];
+        Float64 x[x = 1];
+    } z;
+} crm_vol3.nc;
+---------------------------------------------
+z.z[1][1]
+[0], 0.0
+z.y[1]
+0.0
+z.x[1]
+0.0
+"""
 FIXED_NOW = datetime(2026, 12, 24, 22, 0, 0, tzinfo=timezone.utc)
 
 VOLUME = CrmVolume(
@@ -269,3 +285,30 @@ def test_header_check_cites_the_thredds_reply_not_the_guide():
     source = Path(coastal_relief.__file__).read_text(encoding="utf-8")
     assert "A DAP2 ASCII response opens with the request's DDS" not in source
     assert volume3_planned_url() in coastal_relief.__doc__
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        lambda b: b[:157],
+        lambda b: b.replace(b"-" * 45, b""),
+        lambda b: b.replace(b"[x = 2]", b"[x = 1]"),
+        lambda b: b.replace(b"z.z[2][2]", b"z.z[1][2]"),
+        lambda b: b.replace(b"[1], -989.6, -993.4", b""),
+        lambda b: b.replace(b", -993.4", b""),
+        lambda b: b.replace(b"-993.4", b"error"),
+        lambda b: b.split(b"z.x[2]")[0],
+    ],
+)
+def test_incomplete_crm_reply_leaves_no_file(tmp_path, damage):
+    with pytest.raises(TerrainFetchError):
+        fetch(
+            tmp_path, body=damage(RECORDED_BODY.read_bytes()), url=volume3_planned_url()
+        )
+    assert not (tmp_path / "subset.ascii").exists()
+
+
+def test_crm_reply_must_match_requested_shape(tmp_path):
+    with pytest.raises(TerrainFetchError):
+        fetch(tmp_path, body=RECORDED_BODY.read_bytes(), url=planned_url())
+    assert not (tmp_path / "subset.ascii").exists()
