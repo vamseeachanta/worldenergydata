@@ -457,3 +457,87 @@ def test_distinct_registered_ids_do_not_need_name_resolution(
     for row in rows:
         view = reader.entity(bundle["manifest"]["dataset_id"] + ":" + row["entity_id"])
         assert [record["observation"] for record in view["records"]] == [row]
+
+
+@pytest.mark.parametrize(
+    "scope,subject,target",
+    [
+        ("well", "Landana North #1", "development:dalia"),
+        ("well", "Landana North #1", None),
+        ("phase", "Phase 1", "ao-phase"),
+        ("phase", "Phase 1", None),
+        ("phase", "Mafumeira Sul", "ao-cameia"),
+        ("field", "Dalia", "development:dalia"),
+        ("development", "Dalia", "ao-dalia"),
+        ("wellhead", "Dalia", "ao-dalia"),
+    ],
+)
+def test_milestone_target_at_public_gates(
+    api, inputs, tmp_path, scope, subject, target
+):
+    if scope != "well":
+        row = support.evidence_tables([])["milestone_observations"][1]
+        replace_table(
+            inputs, "milestone_observations", [dict(row, scope=scope, subject=subject)]
+        )
+    bundle = read_public(api, inputs, tmp_path)
+    link = next(
+        r
+        for r in bundle["links"]["records"]
+        if r["table"] == "milestone_observations" and r["subject"] == subject
+    )
+    if scope == "wellhead":
+        assert link["entity_id"] is None
+        link["link_status"] = "candidate"
+    else:
+        view = api.CatalogEvidence(bundle).entity(link["entity_id"])
+        assert view["entity"]["entity_type"] == scope
+        assert view["entity"]["primary_name"] == subject
+        assert [
+            r["observation"]["event_date"]
+            for r in view["records"]
+            if r["table"] == "milestone_observations"
+        ] == ["2029-H1"]
+    link["entity_id"] = (
+        bundle["manifest"]["dataset_id"] + ":" + target if target else None
+    )
+    reject_rewritten(api, bundle, tmp_path, "milestone")
+
+
+@pytest.mark.parametrize("key", ["subject", "entity_id", "link_status"])
+def test_milestone_link_requires_text_columns(api, inputs, tmp_path, key):
+    bundle = read_public(api, inputs, tmp_path)
+    links = [
+        r for r in bundle["links"]["records"] if r["table"] == "milestone_observations"
+    ]
+    for link in links:
+        del link[key]
+    reject_rewritten(api, bundle, tmp_path, "milestone")
+    for value in (*NON_TEXT, None, " ", "wrong"):
+        for link in links:
+            link[key] = value
+        with pytest.raises(ValueError, match="milestone"):
+            api.storage._validate_scope_bindings(bundle)
+
+
+@pytest.mark.parametrize("scope", ["well", "phase"])
+@pytest.mark.parametrize("change", ["detach", "redirect"])
+def test_supplemental_milestone_identity(api, inputs, tmp_path, scope, change):
+    row = support.evidence_tables([])["milestone_observations"][1]
+    replace_table(inputs, "milestone_observations", [dict(row, scope=scope)])
+    bundle = read_public(api, inputs, tmp_path)
+    link = next(r for r in bundle["links"]["records"] if r["subject"] == row["subject"])
+    entity = next(e for e in bundle["entities"] if e["entity_id"] == link["entity_id"])
+    if change == "detach":
+        entity["primary_name"] = "Other"
+        link.update(entity_id=None, link_status="unresolved")
+    else:
+        dataset = bundle["manifest"]["dataset_id"]
+        link["entity_id"] = entity["entity_id"] = f"{dataset}:{scope}:other"
+    reject_rewritten(api, bundle, tmp_path, "milestone")
+
+
+def test_scope_bindings_require_a_bundle(api):
+    for value in (*NON_TEXT, None, "malformed"):
+        with pytest.raises(ValueError, match="bundle"):
+            api.storage._validate_scope_bindings(value)

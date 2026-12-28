@@ -49,11 +49,16 @@ An in-memory draft can also be queried locally after building it.
 - Same-name fields, phases and developments remain separate. Relationship
   evidence does not allocate costs, depths or milestones across scopes.
   Only accepted `same_entity` crosswalk groups contribute legacy attributes.
+- The writer and reader rebuild the registry from the exported observations.
+  Each milestone link must retain its subject and match the unique field,
+  development, phase or well of that type and name. A match requires the
+  exact entity ID and `candidate` status. Wells and phases without an original
+  match receive supplemental IDs. Unmatched fields and developments and other
+  scopes such as `wellhead` require a null ID and `unresolved` status.
 - Phase and well milestones use the parent ID first, then the development,
-  then the project. The builder, writer and reader reject conflicting
-  parents for the same milestone scope and name, including conflicts with
-  a registered phase or well. Distinct original IDs remain separate when
-  no milestone needs a name match.
+  then the project. When a milestone needs a name match, the builder, writer
+  and reader reject conflicting parents for that type and name. Without a
+  milestone, distinct original IDs can retain different parents.
 - Parent values must be text or null. Missing keys, nulls, blank values and
   `Unassigned` with surrounding whitespace count as missing. An unassigned
   development creates no membership. An unassigned project cost keeps its

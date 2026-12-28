@@ -25,7 +25,8 @@ validation = common.validation
 canonical = common.canonical
 digest_bytes = common.digest_bytes
 validate_evidence = common.validate_evidence
-build_relationships = common.load_peer("catalog_build_registry").build_relationships
+registry = common.load_peer("catalog_build_registry")
+link_builder = common.load_peer("catalog_build_links")
 
 
 def csv_bytes(rows):
@@ -215,27 +216,49 @@ def read_bundle(out_dir, public_only=False):
 
 
 def _validate_scope_bindings(bundle):
+    """Check a decoded catalog bundle after evidence and foreign-key validation."""
+    validation.require(isinstance(bundle, dict), "invalid catalog bundle")
     dataset = bundle["manifest"]["dataset_id"]
     entities, evidence = bundle["entities"], bundle["evidence"]
     links = {r["record_id"]: r for r in bundle["links"]["records"]}
-    for row in evidence["cost_observations"]:
-        link = links[common.record_id(dataset, "cost_observations", row)]
-        name = row["entity_or_scope"]
-        scope = input_contract.cost_scope(row)
-        target = input_contract.name_candidate(entities, scope, name)
-        if (
-            (scope is not None and target is None)
-            or link["table"] != "cost_observations"
-            or link["subject"] != name
-            or link["entity_id"] != (target["entity_id"] if target else None)
-            or link["link_status"] != ("candidate" if target else "unresolved")
-        ):
-            raise ValueError("cost link does not match observation scope")
+    # Recreate supplemental IDs from evidence. A rewritten registry must not
+    # make a redirected link look like the original typed subject.
+    originals = registry.build_registry(dataset, evidence["field_observations"])
+    expected = registry.supplement_registry(dataset, evidence, originals)
+    by_id = {e["entity_id"]: e for e in expected}
+    for table in ("cost_observations", "milestone_observations"):
+        for row in evidence[table]:
+            link = links[common.record_id(dataset, table, row)]
+            name, target = link_builder._linked_entity(
+                dataset, table, row, expected, by_id
+            )
+            entity_id = link.get("entity_id")
+            validation.require(
+                link.get("table") == table
+                and validation.nonblank(link.get("subject"))
+                and link["subject"] == name
+                and validation.nonblank(link.get("link_status"))
+                and link["link_status"] == ("candidate" if target else "unresolved")
+                and "entity_id" in link,
+                f"{table} link does not match observation scope",
+            )
+            if target:
+                registered = input_contract.name_candidate(
+                    entities, target["entity_type"], name
+                )
+                validation.require(
+                    registered is not None
+                    and validation.nonblank(entity_id)
+                    and entity_id == registered["entity_id"] == target["entity_id"],
+                    f"{table} link does not match typed subject",
+                )
+            else:
+                validation.require(entity_id is None, f"unexpected {table} target")
 
     # Rebuild native IDs before CSV turns null dates and vintages into empty cells.
-    expected = build_relationships(dataset, evidence, entities)
+    relationships = registry.build_relationships(dataset, evidence, entities)
     supported = {
-        r["relationship_id"]: r for r in validation.parsed_csv(csv_bytes(expected))
+        r["relationship_id"]: r for r in validation.parsed_csv(csv_bytes(relationships))
     }
     for row in bundle["relationships"]:
         if row["status"] == "supported" and row["predicate"] in {"part_of", "phase_of"}:
