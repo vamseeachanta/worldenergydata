@@ -5,7 +5,9 @@ Contains decline curve fitting, forecasting, EUR calculation,
 and type curve visualization.
 """
 
+from collections.abc import Mapping
 from datetime import date
+from math import isfinite
 from typing import Any, Dict
 
 import numpy as np
@@ -14,7 +16,7 @@ from scipy.optimize import curve_fit
 from scipy.stats import linregress
 
 from worldenergydata.common.decline import exponential_rate, hyperbolic_rate
-from worldenergydata.common.validation import RequiredRule
+from worldenergydata.common.validation.rules import CommonRules, EnumRule, RequiredRule
 
 from .views_utils import PLOTLY_AVAILABLE
 
@@ -160,18 +162,57 @@ class DeclineCurveAnalyzer:
 
     def forecast_production(
         self,
-        params: Dict[str, float],
+        params: Mapping[str, float],
         periods: int = 12,
         decline_type: str = "exponential",
     ) -> np.ndarray:
-        """Forecast future production."""
-        qi = params["initial_production"]
-        D = params["decline_rate"] / 12  # Convert to monthly
+        """Forecast monthly rates after the last elapsed month.
 
-        future_time = params.get("last_month", 0) + np.arange(1, periods + 1)
+        Supply a nonnegative integer horizon and finite real parameters.
+        Initial production, last_month (default zero) and b_factor
+        (default 0.5) must be nonnegative. Annual decline may be signed
+        for exponential fits and must be nonnegative for hyperbolic fits.
+        Accept Python and NumPy numeric scalars except booleans and durations.
+        """
+        if not isinstance(params, Mapping):
+            raise ValueError("params must be a mapping of decline parameters")
+        models = EnumRule("decline_type", {"exponential", "hyperbolic"})
+        if (
+            not isinstance(decline_type, str)
+            or not models.validate(decline_type).is_valid
+        ):
+            raise ValueError("decline_type must be exponential or hyperbolic")
+        horizon = CommonRules.positive_number("periods")
+        if (
+            not pd.api.types.is_integer(periods)
+            or not horizon.validate(periods).is_valid
+        ):
+            raise ValueError("periods must be a nonnegative integer")
+
+        qi = params["initial_production"]
+        decline = params["decline_rate"]
+        last = params.get("last_month", 0)
+        b = params.get("b_factor", 0.5)
+        for name, value in (
+            ("initial_production", qi),
+            ("decline_rate", decline),
+            ("last_month", last),
+            ("b_factor", b),
+        ):
+            if not (
+                pd.api.types.is_integer(value) or pd.api.types.is_float(value)
+            ) or not isfinite(value):
+                raise ValueError(f"{name} must be a finite real number")
+            if name == "decline_rate" and decline_type == "exponential":
+                continue
+            if not CommonRules.positive_number(name).validate(value).is_valid:
+                raise ValueError(f"{name} must be nonnegative")
+
+        future_time = float(last) + np.arange(1, int(periods) + 1)
+        monthly = float(decline) / 12
         if decline_type == "exponential":
-            return exponential_rate(future_time, qi, D)
-        return hyperbolic_rate(future_time, qi, D, params.get("b_factor", 0.5))
+            return exponential_rate(future_time, float(qi), monthly)
+        return hyperbolic_rate(future_time, float(qi), monthly, float(b))
 
     def calculate_eur(
         self,

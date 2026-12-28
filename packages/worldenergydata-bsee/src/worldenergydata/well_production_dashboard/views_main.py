@@ -19,7 +19,7 @@ from worldenergydata.common.result_display import (
     format_payback,
     is_missing,
 )
-from worldenergydata.common.validation.rules import CommonRules
+from worldenergydata.common.validation.rules import CommonRules, PatternRule
 from worldenergydata.common.validation.validators import validate_date_format
 
 from .views_decline import DeclineCurveAnalyzer
@@ -35,37 +35,46 @@ from .views_production import ProductionChartBuilder
 from .views_utils import WellDetailConfig, logger
 from .views_verification import AuditTrailLink, VerificationStatusBadge
 
+_VERIFICATION_DATE = PatternRule(
+    "date",
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}"
+    r"(?:[T ]\d{2}(?::?\d{2}(?::?\d{2}(?:[.,]\d{1,9})?)?)?"
+    r"(?:Z|[+-]\d{2}(?::?\d{2})?)?)?$",
+)
 _STATUS_RANK = {"failed": 0, "indeterminate": 1, "pending": 2, "verified": 3}
 
 
-def _verification_times(dates) -> pd.DatetimeIndex:
+def _verification_times(dates: pd.Series | pd.DatetimeIndex) -> pd.DatetimeIndex:
     """Instants in UTC of verification dates; NaT where a date is missing.
 
-    Accepted: ``datetime``, ``date``, ``pd.Timestamp`` and ``np.datetime64``
-    values, and text that starts with a calendar date ``YYYY-MM-DD`` in ISO
-    8601 (optional time and offset). Naive values are read as UTC. Missing
-    entries (None, NaN, NaT) become NaT. Refused with ``ValueError``:
-    booleans, numbers, timedeltas, complex values, masked entries, times
-    without a date and other text.
+    Supply a date column or DatetimeIndex. Accept date and datetime
+    objects with day or finer precision and YYYY-MM-DD text (1900–2100)
+    with optional ISO time and offset. Naive dates use UTC. None, NaN,
+    NA and NaT denote unknown dates and never establish a latest record.
+    Reject partial dates, durations, other numbers and malformed text.
     """
-    if isinstance(dates, pd.DatetimeIndex) or pd.api.types.is_datetime64_any_dtype(
-        getattr(dates, "dtype", None)
-    ):
+    if not isinstance(dates, (pd.Series, pd.DatetimeIndex)):
+        raise ValueError("Expected a verification date column or datetime index")
+    if pd.api.types.is_datetime64_any_dtype(dates.dtype):
         return pd.DatetimeIndex(pd.to_datetime(dates, utc=True))
     times = []
     for value in dates:
+        if isinstance(value, (np.timedelta64, complex, np.complexfloating)):
+            raise ValueError(f"Invalid verification date: {value!r}")
         if is_missing(value):
             times.append(pd.NaT)
-        elif isinstance(value, (datetime, date, np.datetime64)):
+        elif isinstance(value, (date, np.datetime64)):
+            if isinstance(value, np.datetime64):
+                unit, _ = np.datetime_data(value.dtype)
+                if unit in ("Y", "M", "W"):
+                    raise ValueError(f"Verification date needs a day: {value!r}")
             times.append(pd.Timestamp(value))
         elif isinstance(value, str):
-            calendar_ok, _ = validate_date_format(value.strip()[:10], "%Y-%m-%d")
-            parsed = pd.to_datetime(
-                pd.Series([value.strip()]), format="ISO8601", errors="coerce", utc=True
-            ).iloc[0]
-            if not calendar_ok or is_missing(parsed):
-                raise ValueError(f"Verification date needs a calendar date: {value!r}")
-            times.append(parsed)
+            text = value.strip()
+            calendar_ok, _ = validate_date_format(text[:10], "%Y-%m-%d")
+            if not calendar_ok or not _VERIFICATION_DATE.validate(text).is_valid:
+                raise ValueError(f"Invalid verification date: {value!r}")
+            times.append(pd.to_datetime(text, format="ISO8601", utc=True))
         else:
             raise ValueError(
                 f"Verification date must be a date or date text, got {value!r}"

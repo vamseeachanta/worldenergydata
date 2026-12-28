@@ -424,3 +424,95 @@ def test_categorical_pending_summary_agrees_with_badge():
     assert result["current_status"]["quality_score"] == 0.3
     assert result["summary"]["pending"] == 2
     assert list(rows.status.cat.categories) == ["unrecognized", "verified"]
+
+
+def test_partial_date_column_prevents_pass_even_with_dated_index():
+    rows = pd.DataFrame(
+        {"date": ["2025-01-31", None], "status": ["verified", "failed"]},
+        index=pd.DatetimeIndex(["2025-01-31", "2025-02-28"]),
+    )
+    badge = dashboard.WellDetailView().create_verification_section(rows)[
+        "current_status"
+    ]
+    assert badge["status"] == "indeterminate"
+    assert badge["quality_score"] is None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "2025-3-1",
+        "2025-03-01T1:2:3",
+        np.datetime64("2025-03"),
+        np.datetime64("2026"),
+        np.timedelta64("NaT"),
+        complex(np.nan, 0),
+    ],
+    ids=repr,
+)
+def test_verification_refuses_ambiguous_or_malformed_instants(bad):
+    rows = pd.DataFrame(
+        {
+            "date": pd.Series([bad, "2025-02-28"], dtype=object),
+            "status": ["verified", "failed"],
+        }
+    )
+    with pytest.raises(ValueError, match="date"):
+        dashboard.WellDetailView().create_verification_section(rows)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.inf,
+        np.timedelta64(1, "D"),
+        pd.Timedelta(days=1),
+        np.datetime64("2025-01-01"),
+        pd.Timestamp("2025-01-01"),
+        1 + 2j,
+        "bad",
+    ],
+    ids=repr,
+)
+def test_forecast_rejects_invalid_inputs_before_arithmetic(bad):
+    forecast = dashboard.DeclineCurveAnalyzer().forecast_production
+    params = {"initial_production": 1000, "decline_rate": 1.2}
+    for name in ("last_month", "initial_production", "decline_rate", "b_factor"):
+        with pytest.raises(ValueError, match=name):
+            forecast({**params, name: bad}, 1, "hyperbolic")
+    with pytest.raises(ValueError, match="periods"):
+        forecast(params, bad)
+    with pytest.raises(ValueError, match="decline_type"):
+        forecast(params, 1, bad)
+    with pytest.raises(ValueError, match="params"):
+        forecast(bad, 1)
+
+
+def test_forecast_horizon_and_origin_must_be_nonnegative():
+    forecast = dashboard.DeclineCurveAnalyzer().forecast_production
+    params = {
+        "initial_production": np.int32(1000),
+        "decline_rate": -12 * np.log(0.9),
+        "last_month": np.int32(6),
+    }
+    assert forecast(params, np.int32(0)).size == 0
+    assert forecast(params, np.int32(1)) == pytest.approx([1000 * 0.9**7])
+    for periods in (-1, 1.5):
+        with pytest.raises(ValueError, match="periods"):
+            forecast(params, periods)
+    with pytest.raises(ValueError, match="last_month"):
+        forecast({**params, "last_month": -1}, 1)
+
+
+def test_hyperbolic_forecast_counts_gaps_across_new_year():
+    analyzer = dashboard.DeclineCurveAnalyzer()
+    dates = pd.to_datetime(["2024-10-31", "2024-11-30", "2025-01-31", "2025-04-30"])
+    rates = 1000 / (1 + 0.08 * np.array([0, 1, 3, 6])) ** 1.25
+    params = analyzer.fit_hyperbolic_decline(rates, dates)
+    may = analyzer.forecast_production(params, 1, "hyperbolic")
+    assert may == pytest.approx([1000 / (1 + 0.08 * 7) ** 1.25])
