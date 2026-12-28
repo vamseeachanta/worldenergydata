@@ -149,6 +149,8 @@ def test_gc478_shut_in_months_with_absent_volumes(federal_config, variant_id, ab
 
 def test_federal_report_renders_real_provenance_and_attribution(federal_summary):
     html = federal_summary["report_html"]
+    assert "<title>Offline simulation" in html
+    assert html == Path(federal_summary["report_path"]).read_text(encoding="utf-8")
     assert "PUBLIC / cc-by-4.0 / source_authority:BSEE" in html
     # CC-BY attribution to the BSEE data center
     assert "BSEE Data Center, OGOR-A, data.bsee.gov" in html

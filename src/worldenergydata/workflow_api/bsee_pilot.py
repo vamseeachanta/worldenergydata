@@ -692,10 +692,9 @@ def _run_view(entry, revision, simulated=False):
 
 _SIMULATED_REVISION_LABEL = "Simulated revision (in-memory port, not retrievable)"
 _SIMULATION_NOTICE = (
-    "<p class='offline-simulation'><strong>OFFLINE SIMULATION:</strong> "
-    "no dataset was published. The run ledger was produced with an in-memory "
-    "port; its revision identifiers are simulated, cannot be retrieved from "
-    "Hugging Face and are not publication evidence.</p>"
+    "<p class='offline-simulation'><strong>OFFLINE SIMULATION</strong> &mdash; "
+    "no dataset was published. The in-memory port created the simulated revision "
+    "IDs locally. They cannot be retrieved from Hugging Face.</p>"
 )
 
 
@@ -704,22 +703,37 @@ def render_rolling_report(
 ) -> str:
     """Render the ONE rolling HTML report across all accepted variant runs.
 
-    ``simulated`` (a ``bool``) marks revisions created by ``InMemoryHfPort``:
+    Pass a pilot config dict, a list of (projection entry, exact 40-hex
+    revision) pairs and a ledger exposing records(). The Python boolean
+    ``simulated`` marks revisions created by ``InMemoryHfPort``:
     the report is then a DRAFT with an offline-simulation notice, and each
     revision is shown as unlinked text. Only a real port's revisions are
     linked and pinned.
     """
     if not isinstance(simulated, bool):
         raise PilotError("simulated must be a boolean")
-    algorithm_id = config["algorithm"]["algorithm_id"]
+    if not isinstance(config, dict):
+        raise PilotError("config must be a pilot configuration dictionary")
+    if not isinstance(accepted, list):
+        raise PilotError("accepted must be a list of entry and revision pairs")
+    if not callable(getattr(ledger, "records", None)):
+        raise PilotError("ledger must provide records()")
     visibility = resolve_visibility(config)
-    run_views = [_run_view(e, rev, simulated) for e, rev in accepted]
+    algorithm_id = config["algorithm"]["algorithm_id"]
+    title = "BSEE production-summary run ledger"
+    if simulated:
+        title = f"Offline simulation of the {title}"
+    run_views = []
+    for entry, revision in accepted:
+        if not report_mod.is_exact_revision(revision):
+            raise PilotError("expected an exact revision ID")
+        run_views.append(_run_view(entry, revision, simulated))
     fragment = report_mod.render_report(
         algorithm=algorithm_id,
         runs=run_views,
         ledger=ledger.records(),
         pinned=not simulated,
-        title=f"BSEE production-summary run ledger ({algorithm_id})",
+        title=f"{title} ({algorithm_id})",
     )
     provenance_rows = "".join(
         f"<tr><td>{e['variant']['id']}</td><td>{e['descriptor']['source_authority']}</td>"
@@ -743,9 +757,10 @@ def render_rolling_report(
         attribution_html = (
             "<p><strong>Attribution (CC-BY-4.0):</strong> "
             f"&ldquo;{attribution}&rdquo;. Public-domain U.S. federal data "
-            "redistributed under CC-BY-4.0 with attribution."
+            "with attribution under CC-BY-4.0."
             + (
-                f" <strong>Parent file sha256:</strong> <code>{parent_zip}</code>."
+                " <strong>Recorded parent SHA-256 (unconfirmed)</strong> "
+                f"<code>{parent_zip}</code>."
                 if parent_zip
                 else ""
             )
@@ -759,18 +774,20 @@ def render_rolling_report(
         attribution_html = ""
     return (
         "<!doctype html><html><head><meta charset='utf-8'>"
-        f"<title>BSEE production-summary run ledger</title></head><body>"
-        f"<h1>BSEE production-summary run ledger</h1>"
-        f"<p><strong>HF dataset:</strong> {config['publication']['hf_repo']} "
-        f"&mdash; <strong>visibility:</strong> {banner}</p>"
-        f"{attribution_html}"
+        f"<title>{title}</title></head><body><h1>{title}</h1>"
         f"{_SIMULATION_NOTICE if simulated else ''}"
+        f"<p><strong>HF dataset target</strong> {pub['hf_repo']} "
+        f"&mdash; <strong>configured visibility</strong> {banner}</p>"
+        f"{attribution_html}"
         "<h2>Source snapshot provenance</h2>"
         "<table border='1'><thead><tr><th>variant</th><th>source_authority</th>"
         "<th>public_locator</th><th>vintage</th><th>retrieved_at</th>"
         "<th>snapshot_identity</th><th>license</th><th>extract</th></tr></thead>"
         f"<tbody>{provenance_rows}</tbody></table>"
         f"{fragment}"
+        "<h2>Continual improvement</h2>"
+        "<p>Verify each published revision by retrieving its files from Hugging Face "
+        "and comparing their digests with the run ledger.</p>"
         "</body></html>"
     )
 

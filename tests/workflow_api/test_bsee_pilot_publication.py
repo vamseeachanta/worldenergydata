@@ -7,6 +7,7 @@ from __future__ import annotations
 import copy
 import os
 import re
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -138,6 +139,8 @@ def test_published_dataset_public_cc_by_4_0_under_real_extract(pilot_config):
 
 def test_rolling_report_has_inputs_outputs_and_revision_links(pilot_summary):
     html = pilot_summary["report_html"]
+    assert "<title>Offline simulation" in html
+    assert html == Path(pilot_summary["report_path"]).read_text(encoding="utf-8")
     assert "Inputs" in html and "Outputs" in html
     assert "Source snapshot provenance" in html  # provenance section
     assert "snapshot_identity" in html
@@ -150,12 +153,57 @@ def test_rolling_report_has_inputs_outputs_and_revision_links(pilot_summary):
         assert rev in html
 
 
+@pytest.mark.parametrize("suffix", ["", "-federal"])
+def test_committed_reports_lead_with_offline_status(suffix):
+    config = P.load_config(f"config/publication/bsee-production-summary{suffix}.yml")
+    html = (REPO_ROOT / config["report_path"]).read_text(encoding="utf-8")
+    assert "<title>Offline simulation" in html
+    assert html.index("no dataset was published") < html.index("HF dataset")
+    assert "DRAFT (unpinned)" in html and "FINAL (pinned)" not in html
+    assert "hf://revision/" not in html
+    assert html.count("<h4>Simulated revision") == len(config["variants"])
+
+
 class _Records:
     def __init__(self, rows):
         self.rows = rows
 
     def records(self):
         return self.rows
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2024, 2, 1),
+        np.datetime64("2024-02-01"),
+        1 + 0j,
+        np.int32(1),
+        "invalid",
+        "",
+    ],
+)
+def test_report_rejects_invalid_inputs(pilot_config, pilot_summary, invalid):
+    ledger = _Records([])
+    with pytest.raises(P.PilotError, match="config"):
+        P.render_rolling_report(invalid, [], ledger)
+    with pytest.raises(P.PilotError, match="accepted"):
+        P.render_rolling_report(pilot_config, invalid, ledger)
+    with pytest.raises(P.PilotError, match="ledger"):
+        P.render_rolling_report(pilot_config, [], invalid)
+    entry = pilot_summary["entries"][0]
+    with pytest.raises(P.PilotError, match="revision"):
+        P.render_rolling_report(pilot_config, [(entry, invalid)], ledger)
+    if not isinstance(invalid, bool):
+        with pytest.raises(P.PilotError, match="simulated"):
+            P.render_rolling_report(pilot_config, [], ledger, simulated=invalid)
 
 
 def test_real_port_revisions_are_pinned_links(pilot_config, pilot_summary):
