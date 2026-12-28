@@ -11,7 +11,7 @@ from worldenergydata.hse.importers.bsee_incinv_importer import (
 
 
 class BSEEIncidentsImporterURL(BSEEIncidentsImporter):
-    """Use the same incident IDs and inferred classifications as the file importer."""
+    """Reuse the file classifications with order-independent investigation IDs."""
 
     BSEE_INCIDENT_DATA_URL = BSEE_DATASETS["incident_investigations"]
 
@@ -21,8 +21,9 @@ class BSEEIncidentsImporterURL(BSEEIncidentsImporter):
         self.scraper = BSEEWebScraper()
         mapper = BSEEIncInvImporter(".")
 
-        def investigations(row, index):
-            record = mapper._normalize_row(row, index)
+        def investigations(row, suffix):
+            """Map a stripped investigation row and stable numeric suffix."""
+            record = mapper._normalize_row(row, suffix)
             if record is None:
                 raise ValueError(f"Invalid DATE_OCCURRED in {INCINV_FILENAME}")
             return [record]
@@ -32,6 +33,14 @@ class BSEEIncidentsImporterURL(BSEEIncidentsImporter):
             {"DATE_OCCURRED", "ACCIDENT_TYPE", "AREA_BLOCK", "LEASE_NUMBER"},
             investigations,
             use_optimized,
+            identity_fields=(
+                "DATE_OCCURRED",
+                "MILITARY_TIME",
+                "LEASE_NUMBER",
+                "AREA_BLOCK",
+                "ACCIDENT_TYPE",
+                "PANEL_DISTRICT",
+            ),
         )
 
     def normalize_data(self, raw_data):

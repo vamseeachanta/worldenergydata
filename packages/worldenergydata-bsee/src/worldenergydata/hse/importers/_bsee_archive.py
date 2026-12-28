@@ -1,5 +1,7 @@
 """Read only the primary BSEE table, preserving identifier text and row order."""
 
+import hashlib
+import json
 from csv import DictReader
 from io import BytesIO, TextIOWrapper
 from pathlib import PurePosixPath
@@ -11,13 +13,23 @@ import pandas as pd
 class ArchiveProcessor:
     """Adapt a raw BSEE table mapper to the URL importers' in-memory interface."""
 
-    def __init__(self, member, required, map_row, use_optimized):
+    def __init__(self, member, required, map_row, use_optimized, *, identity_fields):
+        """Bind a primary member, required headers, row mapper and ordered key columns."""
+        self.identity_fields = identity_fields
         self.member = member
         self.required = required
         self.map_row = map_row
         self.use_optimized = use_optimized
 
-    def process_zip_in_memory(self, zip_data):
+    def process_zip_in_memory(self, zip_data: bytes):
+        """Read ZIP bytes containing one Latin-1 CSV with the configured headers.
+
+        Keep source order for callers. Only identity columns, in declared order,
+        contribute to the mapper's numeric suffix. The date, lease or operator
+        code and INC category remain visible in the composite ID.
+        """
+        if not isinstance(zip_data, bytes):
+            raise TypeError("Expected BSEE ZIP bytes")
         with ZipFile(BytesIO(zip_data)) as archive:
             matches = [
                 name
@@ -37,12 +49,16 @@ class ArchiveProcessor:
                     raise ValueError(f"Invalid columns in {self.member}")
                 reader.fieldnames = fields
                 records = []
-                for index, row in enumerate(reader):
+                for row in reader:
                     if None in row or None in row.values():
                         raise ValueError(f"Invalid row width in {self.member}")
-                    records.extend(
-                        self.map_row({k: v.strip() for k, v in row.items()}, index)
-                    )
+                    row = {k: v.strip() for k, v in row.items()}
+                    key = [row.get(field, "") for field in self.identity_fields]
+                    # Seven bytes need at most 17 decimal digits, keeping even
+                    # COMP_SHUTIN IDs within the 50-character database column.
+                    digest = hashlib.sha256(json.dumps(key).encode()).digest()
+                    suffix = int.from_bytes(digest[:7], "big")
+                    records.extend(self.map_row(row, suffix))
 
         # The parent CSV importers expect these names before normalization.
         frame = pd.DataFrame.from_records(records).rename(

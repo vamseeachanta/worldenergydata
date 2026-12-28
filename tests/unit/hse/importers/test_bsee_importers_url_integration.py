@@ -78,7 +78,7 @@ class TestBSEEIncidentsImporterURLIntegration:
         assert len(result) == 2
         first, second = map(importer.normalize_data, result)
         assert importer.validate_data(first)
-        assert first["bsee_incident_id"] == "INCINV-20240115-00001-0"
+        assert first["bsee_incident_id"] == "INCINV-20240115-00001-46601207569870583"
         assert first["incident_date"] == datetime(2024, 1, 15, 7, 30)
         assert first["lease_number"] == "00001"
         assert first["investigation_status"] == "Closed"
@@ -274,7 +274,9 @@ class TestBSEEPenaltiesImporterURLIntegration:
         assert len(result) == 2
         warning, shutin = map(importer.normalize_data, result)
         assert importer.validate_data(warning)
-        assert warning["bsee_incident_id"] == "INC-20240115-00012-WARNING-0"
+        assert (
+            warning["bsee_incident_id"] == "INC-20240115-00012-WARNING-5638892348653183"
+        )
         assert warning["inc_count"] == 3
         assert shutin["violation_type"] == "fac_shutin"
         assert shutin["inc_count"] == 1
