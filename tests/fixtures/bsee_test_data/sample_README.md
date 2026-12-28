@@ -5,25 +5,25 @@ This directory contains BSEE-formatted test data for WorldEnergyData testing.
 
 ## File Descriptions
 
-### Production Data (test_production.csv)
+### Production Data (sample_production.csv)
 - Monthly production volumes for oil, gas, and water
 - Production dates in YYYYMM format
 - API well numbers (12-digit format)
 - Days on production and average rates
 
-### Well Data (test_wells.csv)
+### Well Data (sample_wells.csv)
 - Well identification and location information
 - Spud and completion dates in YYYYMMDD format
 - Depth measurements (MD, TVD)
 - Surface coordinates
 
-### Lease Data (test_leases.csv)
+### Lease Data (sample_leases.csv)
 - OCS lease numbers and block information
 - Lease effective and expiration dates
 - Water depth ranges
 - Lease holder information
 
-### Completion Data (test_completions.csv)
+### Completion Data (sample_completions.csv)
 - Completion information linked to wells
 - Perforation depths (MD and TVD)
 - Completion types and sand control methods
@@ -31,9 +31,9 @@ This directory contains BSEE-formatted test data for WorldEnergyData testing.
 
 ## Column Specifications
 
-All files follow official BSEE data formats:
+These synthetic records use the following conventions:
 - Dates: YYYYMM (monthly) or YYYYMMDD (daily)
-- API Numbers: 12-digit format (state + county + well + sidetrack)
+- API Numbers: 12 digits (state + area + sequence + wellbore)
 - Volumes: Integer values in BBL (oil/water) or MCF (gas)
 - Depths: Integer values in feet
 
@@ -43,7 +43,7 @@ All files follow official BSEE data formats:
 import pandas as pd
 
 # Load production data
-production = pd.read_csv('test_production.csv')
+production = pd.read_csv('sample_production.csv')
 
 # Convert date column to datetime
 production['PRODUCTION_DATE'] = pd.to_datetime(
@@ -56,5 +56,15 @@ production['PRODUCTION_DATE'] = pd.to_datetime(
 
 - All data is synthetic and for testing purposes only
 - Production profiles follow realistic decline curves
-- Well locations are within Gulf of Mexico OCS blocks
-- Dates are internally consistent (spud < completion)
+- Wells use the lease area, block and water depth range. Spud and well
+  completion dates fall within the lease term.
+- Coordinates, production months and separate completion records are
+  synthetic samples, with no geographic or chronological guarantees.
+- [BOEM area codes](https://www.data.boem.gov/Main/HtmlPage.aspx?page=boreholeFields)
+  give GC 60811, MC 60817, WR 60812 and AT 60818.
+- [BSEE well numbering](https://www.bsee.gov/sites/bsee.gov/files/notices-to-lessees-ntl/notices-to-lessees/09-g33.pdf#page=5)
+  specifies field widths of 2, 3, 5 and 2 digits and sequences 1 through 60,000.
+
+## Continual improvement
+
+Check the area mapping against BOEM when adding new lease areas.
