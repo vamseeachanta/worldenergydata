@@ -160,15 +160,17 @@ def test_constant_regression_baselines_in_all_reports(db):
 
 
 def test_busy_test_keeps_its_regression_baseline(db):
-    for duration in [0.9, 1.1] * 5:
-        record(db, duration, 10)
-    for _ in range(50):
-        record(db, 4)
+    with db.session():
+        for duration in [0.9, 1.1] * 5:
+            record(db, duration, 10)
+        for _ in range(50):
+            record(db, 4)
     (regression,) = PerformanceAnalyzer(db).detect_regressions()
     assert regression["historical_runs"] == 10
     assert regression["recent_runs"] == 50
     assert regression["historical_std"] == pytest.approx((0.1 / 9) ** 0.5)
     assert regression["regression_factor"] == pytest.approx(4)
+    assert regression["std_deviations"] == pytest.approx(3 / (0.1 / 9) ** 0.5)
 
 
 def test_parallel_loads_exclude_tests_without_timings(db):
