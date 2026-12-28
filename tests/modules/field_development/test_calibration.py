@@ -1,5 +1,8 @@
 """Calibration mechanics use synthetic inputs; the private benchmark is unavailable."""
 
+from dataclasses import replace
+
+import numpy as np
 import pytest
 
 from worldenergydata.field_development import (
@@ -68,10 +71,15 @@ def test_comparison_holds_truth_fixed_without_satellite_features(monkeypatch):
     from worldenergydata.field_development import calibration, host_enrichment
 
     satellite = FieldConcept(
-        name="Synthetic Satellite", water_depth_m=1000, concept_type=ConceptType.SPAR
+        name="Synthetic Satellite",
+        region="Gulf of Mexico",
+        water_depth_m=1000,
+        concept_type=ConceptType.SPAR,
     )
     monkeypatch.setattr(calibration, "load_subseaiq_fields", lambda **kw: [satellite])
     monkeypatch.setattr(host_enrichment, "load_host_registry", _registry)
+    unlocated = satellite.model_copy(update={"region": None})
+    assert host_enrichment.correct_satellite_labels([unlocated]) == [unlocated]
     reports = compare_enrichment()
     for report in [*reports.values(), backtest_fields([satellite], enrich=True)]:
         assert concept_recall(report) == {"subsea_tieback": (0, 1)}
@@ -82,6 +90,63 @@ def test_comparison_holds_truth_fixed_without_satellite_features(monkeypatch):
     comparison = compare_enrichment(fields=[measured])
     assert comparison["baseline"].topk == 0
     assert comparison["enriched"].top1 == 1
+
+
+@pytest.mark.parametrize("entry", ["compare", "default", "explicit"])
+def test_same_name_in_another_basin_preserves_fpso(monkeypatch, entry):
+    from tests.modules.field_development.test_host_enrichment import _registry
+    from worldenergydata.field_development import calibration, host_enrichment
+    from worldenergydata.field_development.enums import FluidType
+
+    field = FieldConcept(
+        name="Synthetic Satellite",
+        region="Angola",
+        fluid_type=FluidType.OIL,
+        water_depth_m=np.int32(1000),
+        concept_type=ConceptType.FPSO,
+        distance_to_host_km=np.int32(20),
+        host_spare_capacity=True,
+    )
+    monkeypatch.setattr(host_enrichment, "load_host_registry", _registry)
+    if entry == "compare":
+        reports = compare_enrichment(fields=[field])
+        assert reports["baseline"].confusion == {("fpso", "fpso"): 1}
+        assert reports["baseline"].top1_acc == 1
+        measured = reports["enriched"]
+    elif entry == "default":
+        monkeypatch.setattr(calibration, "load_subseaiq_fields", lambda **kw: [field])
+        measured = backtest_fields()
+    else:
+        measured = backtest_fields([field], enrich=True)
+    assert measured.confusion == {("fpso", "subsea_tieback"): 1}
+    assert measured.top1_acc == 0
+
+
+@pytest.mark.parametrize("location", ["Nigeria", " ", None, np.nan, np.ma.masked])
+def test_registry_needs_compatible_location(location):
+    from tests.modules.field_development.test_host_enrichment import _registry
+    from worldenergydata.field_development import correct_satellite_labels
+
+    field = FieldConcept(
+        name="Synthetic Satellite", region="Angola", concept_type=ConceptType.FPSO
+    )
+    other = replace(_registry()[1], general_location=location)
+    assert correct_satellite_labels([field], [other]) == [field]
+    local = replace(other, general_location=" ANGOLA ")
+    corrected = correct_satellite_labels([field], [other, local])
+    assert corrected[0].concept_type == ConceptType.SUBSEA_TIEBACK
+
+
+@pytest.mark.parametrize("missing", ["unknown", "NaN", "N/A", "???"])
+def test_matching_placeholders_are_not_geographic_evidence(missing):
+    from tests.modules.field_development.test_host_enrichment import _registry
+    from worldenergydata.field_development import correct_satellite_labels
+
+    field = FieldConcept(
+        name="Synthetic Satellite", region=missing, concept_type=ConceptType.FPSO
+    )
+    host = replace(_registry()[1], general_location=missing)
+    assert correct_satellite_labels([field], [host]) == [field]
 
 
 @pytest.mark.parametrize("unknown", [float("nan"), float("inf")])

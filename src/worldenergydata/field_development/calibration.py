@@ -17,7 +17,8 @@ Mechanics are tested with synthetic inputs; historical accuracy is not
 established by those tests.
 
 The default catalog supplies water depth, fluid and region. Regional affinity
-can change the ranking. The host registry corrects satellite labels only.
+can change the ranking. Satellite label correction requires a matching name
+and explicit location. A shared regional scoring preference is insufficient.
 Without an independently established host distance, a tieback is infeasible.
 """
 
@@ -66,7 +67,7 @@ def backtest_fields(
             are skipped.
         k: Positive integer cutoff for the secondary accuracy metric.
         enrich: Correct satellite labels for caller-supplied fields using the
-            registry. The default catalog always receives this correction.
+            registry. The default catalog always checks for a geographic match.
             Supply only measurements available before concept selection.
 
     Returns:
@@ -125,6 +126,7 @@ def compare_enrichment(
 ) -> dict[str, CalibrationReport]:
     """Compare the same corrected targets with and without supplied host inputs.
 
+    Both runs retain the supplied label unless satellite name and location match.
     Pass fields with independently known pre-decision host distance and capacity.
     The default catalog lacks these measurements, so both runs score alike.
     """

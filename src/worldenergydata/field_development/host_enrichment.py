@@ -41,9 +41,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from worldenergydata.field_development.catalog_validation_common import require
 from worldenergydata.field_development.data_availability import require_available_source
 from worldenergydata.field_development.enums import ConceptType
 from worldenergydata.field_development.models import FieldConcept
+from worldenergydata.field_development.site_environment import _has_text
 from worldenergydata.private_data import offshore_assets_dir
 
 # GoM subsea tiebacks typically sit within a few tens of km of their host; the
@@ -56,6 +58,9 @@ GOM_TYPICAL_TIEBACK_KM = 25.0
 # A field name must be at least this many normalized chars to prefix-match a host
 # vessel name — guards against a 2-letter area code spuriously matching.
 _MIN_HOST_MATCH_LEN = 4
+
+# Only explicit aliases qualify. Scoring priors group distinct countries.
+_LOCATION_ALIASES = {"gulf of mexico": "gom", "us gulf of mexico": "gom"}
 
 
 @dataclass(frozen=True)
@@ -234,26 +239,44 @@ def enrich_concepts(
 def correct_satellite_labels(
     fields: list[FieldConcept], registry: Optional[list[HostRecord]] = None
 ) -> list[FieldConcept]:
-    """Relabel known tieback satellites to ``subsea_tieback`` (ground-truth fix).
+    """Correct host-derived labels only for geographically matched satellites.
 
-    The SubseaIQ facility-join stamps a satellite field with its *host's* concept
-    (so *Great White*, a subsea tieback to the *Perdido* spar, is mislabeled
-    ``spar``). og_host is the authoritative source of the host→satellite
-    relationship, so a field it lists as a tieback satellite *is* a
-    ``subsea_tieback``. Only fields carrying a non-tieback concept are changed.
+    Accept a list of FieldConcept records and a list of HostRecord records
+    (None loads the registry). A normalized satellite name must match within
+    the same explicit region, ignoring case and surrounding whitespace and
+    accepting Gulf of Mexico aliases. Missing or conflicting location evidence
+    leaves the supplied label intact. Never supply a missing label or features.
     """
+    require(
+        isinstance(fields, list) and all(isinstance(f, FieldConcept) for f in fields),
+        "expected a list of field concepts",
+    )
     reg = registry if registry is not None else load_host_registry()
+    require(
+        isinstance(reg, list) and all(isinstance(h, HostRecord) for h in reg),
+        "expected a list of host records",
+    )
+    by_location: dict[str, list[HostRecord]] = {}
+    for host in reg:
+        if not _has_text(host.general_location):
+            continue
+        location = host.general_location.strip().casefold()
+        if _norm(location) in {"", "na", "nan", "none", "null", "unknown"}:
+            continue
+        key = _LOCATION_ALIASES.get(location, location)
+        by_location.setdefault(key, []).append(host)
+
     out: list[FieldConcept] = []
     for f in fields:
-        link = match_tieback(f.name, reg)
         if (
-            link is not None
-            and f.concept_type is not None
+            isinstance(f.concept_type, ConceptType)
             and f.concept_type != ConceptType.SUBSEA_TIEBACK
+            and _has_text(f.name)
+            and _has_text(f.region)
         ):
-            out.append(
-                f.model_copy(update={"concept_type": ConceptType.SUBSEA_TIEBACK})
-            )
-        else:
-            out.append(f)
+            region = f.region.strip().casefold()
+            hosts = by_location.get(_LOCATION_ALIASES.get(region, region), [])
+            if match_tieback(f.name, hosts) is not None:
+                f = f.model_copy(update={"concept_type": ConceptType.SUBSEA_TIEBACK})
+        out.append(f)
     return out
