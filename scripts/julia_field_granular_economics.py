@@ -11,6 +11,8 @@ import math
 from pathlib import Path
 import numpy as np
 import pandas as pd
+from worldenergydata.bsee.analysis.annual_duration_summary import _integer
+from worldenergydata.bsee.data.ogor import read_ogor_history
 from worldenergydata.private_data import fdas_v30_dir
 
 REPO = Path(__file__).resolve().parents[1]
@@ -30,27 +32,13 @@ WI_FAC_MM = 100.0
 MODU_RATE_MM = 0.8
 WTI_FALLBACK = 60.0
 
-COLS = [
-    "LEASE_NUMBER", "COMPLETION_NAME", "PRODUCTION_DATE", "DAYS_ON_PROD",
-    "PRODUCT_CODE", "MON_O_PROD_VOL", "MON_G_PROD_VOL", "MON_WTR_PROD_VOL",
-    "API_WELL_NUMBER", "WELL_STAT_CD", "AREA_CODE_BLOCK_NUM", "OPERATOR_NUM",
-    "SORT_NAME", "BOEM_FIELD", "INJECTION_VOLUME", "PROD_INTERVAL_CD",
-    "FIRST_PROD_DATE", "UNIT_AGT_NUMBER", "UNIT_ALOC_SUFFIX",
-]
 
-
-def _read_bin_year(year):
+def _read_bin_year(year: int) -> pd.DataFrame | None:
+    """Read a Python or NumPy integer year from the local V30 cache."""
+    year = _integer(year, "year")
     fn = "ogoradelimit.bin" if year == 2025 else f"ogora{year}delimit.bin"
-    p = BIN_DIR / fn
-    if not p.exists():
-        return None
-    raw = pd.read_pickle(p)
-    lost = list(raw.columns)
-    body = raw.copy(); body.columns = range(body.shape[1])
-    head = pd.DataFrame([lost], columns=range(body.shape[1]))
-    df = pd.concat([head, body], ignore_index=True)
-    df.columns = COLS[: df.shape[1]]
-    return df
+    path = BIN_DIR / fn
+    return read_ogor_history(path) if path.exists() else None
 
 
 def load_julia():

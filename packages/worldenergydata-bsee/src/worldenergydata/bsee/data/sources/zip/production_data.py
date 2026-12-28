@@ -10,12 +10,16 @@ from assetutilities.common.yml_utilities import WorkingWithYAML  # noqa
 from assetutilities.modules.zip_utilities.zip_files_to_dataframe import ZipFilestoDf
 from loguru import logger
 
+from worldenergydata.bsee.analysis.annual_duration_summary import _label
 from worldenergydata.bsee.data.ogor import OGOR_COLUMN_NAMES, read_ogor_records
 from worldenergydata.bsee.data.production_duplicates import (
     OGOR_RECORD_KEY,
     check_production_duplicates,
 )
 from worldenergydata.bsee.data.scrapers.bsee_web import BSEEWebScraper
+from worldenergydata.bsee.data.sources.bin.ogor_production_loader import (
+    _cross_file_duplicates,
+)
 from worldenergydata.bsee.data.utils.api_well_normalizer import (
     normalize_api_well_number,
     select_by_api,
@@ -105,8 +109,10 @@ class GetProdDataFromZip:
         return zip_bytes
 
     def _resolve_path(self, cfg, key):
-        """Resolve a production filepath from cfg, using WorkingWithYAML if needed."""
+        """Resolve a production zip or bin directory (Path or nonblank text)."""
         raw_path = cfg["parameters"]["filepath"]["production"][key]
+        if not isinstance(raw_path, Path):
+            _label(raw_path, key)
         # If path already exists as-is (direct path), use it
         if os.path.exists(raw_path):
             return raw_path
@@ -124,7 +130,11 @@ class GetProdDataFromZip:
             return raw_path
 
     def save_zip_data_to_binary(self, cfg):
-        """Convert local OGOR-A ZIPs using the configured production zip/bin paths."""
+        """Convert a batch of local OGOR-A ZIPs with no conflicting records.
+
+        cfg supplies parameters.filepath.production.zip and .bin as directory
+        paths. Validate all members and overlapping months before replacement.
+        """
         source = Path(self._resolve_path(cfg, "zip"))
         if not source.is_dir():
             raise FileNotFoundError(f"The folder '{source}' does not exist.")
@@ -134,6 +144,7 @@ class GetProdDataFromZip:
         # Validate the entire batch before replacing any previous year's data.
         # Stage on the destination filesystem for atomic replacement per file.
         with TemporaryDirectory(dir=target) as staging:
+            staged = []
             for archive in sorted(source.iterdir()):
                 if archive.suffix.lower() != ".zip":
                     continue
@@ -147,9 +158,20 @@ class GetProdDataFromZip:
                     ]
                 if not parts:
                     raise ValueError(f"No OGOR-A text members in {archive.name}")
-                frame = pd.concat(parts, ignore_index=True)
-                frame.to_pickle(Path(staging) / (archive.stem + ".bin"))
-            for path in sorted(Path(staging).iterdir()):
+                frame = check_production_duplicates(
+                    pd.concat(parts, ignore_index=True),
+                    OGOR_RECORD_KEY,
+                    source=archive.name,
+                )
+                path = Path(staging) / (archive.stem + ".bin")
+                frame.to_pickle(path)
+                months = set(frame["PRODUCTION_DATE"].unique().astype(str))
+                staged.append((path, frame.index, months))
+
+            # Only overlapping months need a second read. The query loader
+            # already counts exact copies across files once.
+            _cross_file_duplicates(staged)
+            for path, _, _ in staged:
                 path.replace(target / path.name)
 
     def get_production_data_by_wellapi12(self, cfg, api12):

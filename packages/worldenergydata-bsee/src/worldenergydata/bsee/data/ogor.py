@@ -42,8 +42,31 @@ OGOR_COLUMN_NAMES = [
 ]
 
 
-def read_ogor_records(source: bytes | Path) -> pd.DataFrame:
-    """Read delimited member bytes or a trusted local OGOR-A pickle path.
+def read_ogor_history(path: Path) -> pd.DataFrame:
+    """Read a trusted local OGOR-A pickle for historical analyses.
+
+    Rebuilt files carry the schema or positional labels. Only legacy files
+    saved with header inference need their first record restored. Leave the
+    original quoted and blank fields to the historical parsers.
+    """
+    if not isinstance(path, Path):
+        raise TypeError("Expected a local OGOR-A binary path")
+    frame = pd.read_pickle(path)
+    if not isinstance(frame, pd.DataFrame):
+        raise ValueError("Expected an OGOR-A DataFrame")
+    if (
+        len(frame.columns) == len(OGOR_COLUMN_NAMES)
+        and not frame.columns.equals(pd.RangeIndex(len(OGOR_COLUMN_NAMES)))
+        and not frame.columns.isin(OGOR_COLUMN_NAMES).any()
+    ):
+        first = pd.DataFrame([list(frame.columns)], columns=OGOR_COLUMN_NAMES)
+        frame.columns = OGOR_COLUMN_NAMES
+        return pd.concat([first, frame], ignore_index=True)
+    return read_ogor_records(frame)
+
+
+def read_ogor_records(source: bytes | Path | pd.DataFrame) -> pd.DataFrame:
+    """Read member bytes, a trusted local pickle path or its loaded DataFrame.
 
     Require nonempty 19-field records with API12 and YYYYMM keys. Only an
     explicit schema row is a header. Days and volumes must be finite real
@@ -70,13 +93,15 @@ def read_ogor_records(source: bytes | Path) -> pd.DataFrame:
             frame = frame.iloc[1:].reset_index(drop=True)
     elif isinstance(source, Path):
         frame = pd.read_pickle(source)
+    elif isinstance(source, pd.DataFrame):
+        frame = source
     else:
-        raise TypeError("Expected OGOR-A member bytes or a binary path")
+        raise TypeError("Expected OGOR-A member bytes, a binary path or a table")
 
     if not isinstance(frame, pd.DataFrame) or frame.empty:
         raise ValueError("No readable OGOR-A records")
     if frame.columns.equals(pd.RangeIndex(len(OGOR_COLUMN_NAMES))):
-        frame.columns = OGOR_COLUMN_NAMES
+        frame = frame.set_axis(OGOR_COLUMN_NAMES, axis=1)
     elif frame.columns.is_unique and set(frame.columns) == set(OGOR_COLUMN_NAMES):
         frame = frame.reindex(columns=OGOR_COLUMN_NAMES)
     else:
@@ -93,7 +118,7 @@ def read_ogor_records(source: bytes | Path) -> pd.DataFrame:
     )
     # Unlike delimited text, a pickle can contain dates, durations or booleans
     # that pandas would silently convert to numbers.
-    if isinstance(source, Path):
+    if not isinstance(source, bytes):
         for column in ("API_WELL_NUMBER", "PRODUCTION_DATE", *measures):
             raw = frame[column]
             if raw.dtype.kind not in "iuf" and any(

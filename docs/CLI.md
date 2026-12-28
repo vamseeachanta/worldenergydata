@@ -138,18 +138,30 @@ Block and lease refreshes are unsupported and exit 2.
 
 For local production refresh, place ZIPs in `zip/production_raw` under the
 BSEE data directory. The command checks the entire batch before replacing
-files in the same cache used for production queries. Both local and registry
-refreshes read comma-delimited [OGOR-A records](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorA)
-with 19 fields, a 12-digit well API and a YYYYMM production month. The first
-row is data unless it contains the ordered column names. A header alone fails.
+files in the cache used for production queries. Conflicting records with the
+same production key in any member or archive fail the batch and leave the
+previous cache intact. Exact copies within an archive are stored once.
+Queries also count exact copies across archives once.
+
+The [BSEE OGOR-A field definitions](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorA)
+list 19 fields, including a 12-position well API and six positions for the
+production year and month. For delimited files, the local and registry readers
+assume comma separation and `YYYYMM` month encoding. They require a 12-digit
+API. The first row is data unless it contains the ordered column names.
+A header alone fails.
 The reader preserves identifier text, including leading zeros. It requires
 finite numbers for days on production and the oil, gas, water and injection
 volumes. It also converts numeric text in existing well binaries when reading
 them. Blank or malformed measures fail validation.
 
-Rebuild older yearly binaries that lost their first record by running
+The lower-tertiary timeline and economics scripts read both named binaries
+and older binaries whose column labels hold the first record. To rebuild
+older yearly binaries for production queries, run
 `worldenergydata bsee refresh --dir historical_production_yearly --force`
-from a repository checkout.
+from a repository checkout. Historical archives can fail this check.
+For example, the [BSEE 1996 delimited ZIP](https://www.data.bsee.gov/Production/Files/ogora1996delimit.zip)
+checked on 2026-12-28 contains blank days on production and injection volume.
+The reader rejects that archive and leaves the previous binary in place.
 
 ### `bsee stats`
 

@@ -604,3 +604,148 @@ def test_stats_without_any_data_directory(tmp_path, monkeypatch):
         data_resolver.get_data_root.cache_clear()
     assert result.exit_code == 0, result.output
     assert "No data files found" in result.output
+
+
+@pytest.mark.parametrize("route", ["local", "registry"])
+@pytest.mark.parametrize("reader", ["timeline", "latest"])
+def test_refreshed_year_reaches_lower_tertiary(
+    module_dir, monkeypatch, tmp_path, route, reader
+):
+    """Six pairs (101 + 112 through 106 + 107) give 6 × 213 = 1,278."""
+    from scripts.refresh_bsee_all import BSEERefreshOrchestrator
+    from worldenergydata.bsee.data.refresh.url_registry import get_specs_for_dir
+    from worldenergydata.lower_tertiary import ops_timeline
+
+    source = module_dir / "zip/production_raw"
+    source.mkdir(parents=True)
+    path = source / "ogora1996delimit.zip"
+    frame = _production([API] * 12)
+    frame["PRODUCTION_DATE"] = np.arange(199601, 199613, dtype=np.int32)
+    frame["MON_O_PROD_VOL"] = np.arange(101, 113, dtype=np.int32)
+    with ZipFile(path, "w") as archive:
+        archive.writestr(
+            "ogora1996delimit.txt", frame.to_csv(index=False, header=False)
+        )
+    if route == "local":
+        result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+        assert result.exit_code == 0, result.output
+        folder = module_dir / "bin/production_raw"
+    else:
+        spec = get_specs_for_dir("historical_production_yearly")[0]
+        refresh = BSEERefreshOrchestrator(tmp_path)
+        refresh.bin_root = module_dir / "bin"
+        status = refresh._process_zip_to_bins(path.read_bytes(), spec)
+        assert status.status == "success", status.error
+        folder = module_dir / "bin/historical_production_yearly"
+
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: folder)
+    if reader == "latest":
+        assert ops_timeline.detect_latest_ogor_month() == pd.Timestamp("1996-12-01")
+    else:
+        cached = ops_timeline._load_ogor_from_bin_cached
+        cached.cache_clear()
+        try:
+            result = ops_timeline.load_ogor_from_bin(np.int32(1996), np.int32(1996))
+            assert result.MON_O_PROD_VOL.tolist() == list(range(101, 113))
+            assert result.MON_O_PROD_VOL.sum() == 1278
+        finally:
+            cached.cache_clear()
+
+
+@pytest.mark.parametrize("split", ["same-member", "members", "archives"])
+def test_conflicting_production_refresh_preserves_cache(
+    module_dir, monkeypatch, tmp_path, split
+):
+    binary, _ = _well_tables(module_dir, monkeypatch)
+    source = module_dir / "zip/production_raw"
+    source.mkdir(parents=True)
+    target = binary / "production_raw/ogora1996delimit.bin"
+    target.parent.mkdir()
+    previous = _production([API])
+    previous["PRODUCTION_DATE"] = np.int32(199601)
+    previous.to_pickle(target)
+    original = target.read_bytes()
+    first = (
+        "G12345,A,199601,31,O,3100,0,0,608114001200,08,MC759,00001,ABC,MC759,0,S01,,,\n"
+    )
+    second = first.replace("3100", "6200")
+    with ZipFile(source / "ogora1996delimit.zip", "w") as archive:
+        archive.writestr("a.txt", first + second if split == "same-member" else first)
+        if split == "members":
+            archive.writestr("b.txt", second)
+    if split == "archives":
+        with ZipFile(source / "ogoradelimit.zip", "w") as archive:
+            archive.writestr("more.txt", second)
+
+    result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+    assert result.exit_code == 1, result.output
+    assert "duplicate production key" in result.output
+    assert target.read_bytes() == original
+    assert list(target.parent.glob("*.bin")) == [target]
+    output = tmp_path / "query.json"
+    query = runner.invoke(
+        bsee.app, ["data", "--api", str(API), "--type", "production", "-o", str(output)]
+    )
+    assert query.exit_code == 0, query.output
+    assert json.loads(output.read_text())["production_data_count"] == 1
+
+
+def test_refresh_stores_exact_copies_once(module_dir):
+    source = module_dir / "zip/production_raw"
+    source.mkdir(parents=True)
+    row = _production([API]).to_csv(index=False, header=False)
+    with ZipFile(source / "ogora2020delimit.zip", "w") as archive:
+        archive.writestr("rows.txt", row + row)
+    result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+    assert result.exit_code == 0, result.output
+    stored = pd.read_pickle(module_dir / "bin/production_raw/ogora2020delimit.bin")
+    assert len(stored) == 1
+
+
+@pytest.mark.parametrize("bound", ["start_year", "end_year"])
+def test_history_year_must_be_an_integer(module_dir, monkeypatch, bound):
+    from worldenergydata.lower_tertiary import ops_timeline
+
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: module_dir)
+    for value in [*INVALID, np.timedelta64(1996, "Y"), 1996.0]:
+        with pytest.raises(ValueError, match=bound):
+            ops_timeline.load_ogor_from_bin(**{bound: value})
+
+
+@pytest.mark.parametrize("column", ["PRODUCTION_DATE", "MON_O_PROD_VOL"])
+def test_history_refuses_missing_named_column(tmp_path, monkeypatch, column):
+    from worldenergydata.lower_tertiary import ops_timeline
+
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    frame = _production([API])
+    path = tmp_path / "ogora2020delimit.bin"
+    for value in INVALID:
+        frame[column] = pd.Series([value], dtype=object)
+        frame.to_pickle(path)
+        with pytest.raises(ValueError, match=column):
+            ops_timeline._load_ogor_from_bin_uncached(2020, 2020)
+    frame.drop(columns=column).to_pickle(path)
+    with pytest.raises(ValueError, match="columns"):
+        ops_timeline._load_ogor_from_bin_uncached(2020, 2020)
+
+
+@pytest.mark.parametrize("key", ["zip", "bin"])
+def test_refresh_refuses_invalid_directory_before_conversion(tmp_path, key):
+    from worldenergydata.bsee.data.sources.zip.production_data import GetProdDataFromZip
+
+    loader = GetProdDataFromZip()
+    paths = {"zip": tmp_path, "bin": tmp_path}
+    cfg = {"parameters": {"filepath": {"production": paths}}}
+    for value in ["", "   ", *INVALID[:-1]]:
+        paths[key] = value
+        with pytest.raises(ValueError, match=key):
+            loader.save_zip_data_to_binary(cfg)
+
+
+def test_history_pickle_must_contain_a_table(tmp_path):
+    from worldenergydata.bsee.data.ogor import read_ogor_history
+
+    path = tmp_path / "history.bin"
+    pd.to_pickle(_production([API]).to_csv(index=False).encode(), path)
+    with pytest.raises(ValueError, match="DataFrame"):
+        read_ogor_history(path)
