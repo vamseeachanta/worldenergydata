@@ -25,12 +25,15 @@ import shutil
 import subprocess
 import tempfile
 from contextlib import ExitStack
+from datetime import date
 from html import escape
 from pathlib import Path
 from statistics import median
 
+from pandas.api.types import is_integer
+
 from .ogor_input import OGOR_SOURCE, read_ogor_csv, screen_data_from_ogor
-from .screen import _number, run_screen
+from .screen import _integer, _number, _text, run_screen
 
 GAP = "not captured"
 OGOR_URL = "https://www.data.bsee.gov/Main/OGOR-A.aspx"
@@ -206,10 +209,29 @@ def build_page(
     """Collect every figure for one operator's page from screen inputs and output.
 
     ``data`` is the screen input (``registry`` and ``wells``) and ``result`` the
-    :func:`run_screen` output for the same data. Any operator in the registry
-    gets a page; one outside the screen's size band is shown as not ranked.
+    :func:`run_screen` output for the same data. Supply a nonblank registry
+    operator number, a list of :func:`file_source` records, an integer top
+    count from 1 to 5 and an optional YYYY-MM-DD retrieval date. Each field
+    key is nonblank text or missing. Missing keys share the gap label.
     """
-    if not 1 <= top <= MAX_TOP:
+    if not isinstance(data, dict) or not isinstance(result, dict):
+        raise TypeError("data and result must be screen dictionaries")
+    _text(operator_no, "operator_no")
+    if not isinstance(sources, list) or not all(isinstance(s, dict) for s in sources):
+        raise TypeError("sources must be a list of file source records")
+    if retrieved is not None:
+        try:
+            if (
+                date.fromisoformat(_text(retrieved, "retrieved")).isoformat()
+                != retrieved
+            ):
+                raise ValueError
+        except ValueError as exc:
+            raise ValueError("retrieved must use YYYY-MM-DD") from exc
+    if not is_integer(top):
+        raise TypeError("top must be an integer")
+    top = _integer(int(top), "top")
+    if top > MAX_TOP:
         raise ValueError(f"top must be 1 to {MAX_TOP} wells to fit one page")
     registry = {row["operator_no"]: row for row in data["registry"]}
     if operator_no not in registry:
@@ -246,8 +268,9 @@ def build_page(
         if row["month"] in months and row["oil_bbl"] is not None
     ]
     fields: dict[str, int] = {}
-    for well in wells:
-        field = well.get("field_key") or GAP
+    for well in inventory:
+        key = well.get("field_key")
+        field = GAP if key is None else _text(key, "field_key")
         fields[field] = fields.get(field, 0) + 1
     return {
         "operator_no": operator_no,

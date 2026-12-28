@@ -22,8 +22,10 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -87,7 +89,16 @@ def test_only_well_production_enters_totals_and_trends():
     assert all(row["operator_bopd"] == 10 for row in page["trend"]["rows"])
 
 
-def test_lease_basis_well_stays_in_inventory_but_not_in_totals():
+@pytest.mark.parametrize(
+    "lease_field,fields,display",
+    [
+        ("f-a", [("f-a", 2)], "f-a (2 wells)"),
+        ("f-b", [("f-a", 1), ("f-b", 1)], "f-a (1 well), f-b (1 well)"),
+    ],
+)
+def test_lease_basis_well_stays_in_inventory_but_not_in_totals(
+    lease_field, fields, display
+):
     """Two operator wells: one well-basis at 10 bopd, one lease-basis at 100.
 
     Both count in the inventory; only the well-basis one feeds the totals:
@@ -96,13 +107,79 @@ def test_lease_basis_well_stays_in_inventory_but_not_in_totals():
     data = inputs()
     data["registry"][0]["well_count_total"] = 2
     data["wells"][0] = well("a", [10] * 3)
-    data["wells"].append({**well("lease", [100] * 3), "production_basis": "lease"})
-    summary = _page("op-a", data, sources=[])["summary"]
+    lease = well("lease", [100] * 3, field=lease_field)
+    data["wells"].append({**lease, "production_basis": "lease"})
+    page = _page("op-a", data, sources=[])
+    summary = page["summary"]
     assert summary["wells_in_extract"] == 2
+    assert summary["fields"] == fields
+    assert display in onepager.render_markdown(page)
+    assert display in onepager.render_html(page)
+    assert page["trend"]["fields"] == ["f-a"]
     assert summary["wells_screened"] == 1
     assert summary["wells_excluded"] == 1
     assert summary["oil_bopd_at_cutoff"] == 10
     assert summary["oil_bbl_window"] == 910
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        float("nan"),
+        float("inf"),
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2024, 1, 1),
+        np.datetime64("2024-01-01"),
+        1 + 0j,
+        " ",
+    ],
+)
+def test_invalid_page_inputs_are_rejected(value):
+    data = inputs()
+    result = run_screen(data, config())
+    args = dict(data=data, result=result, operator_no="op-a", sources=[])
+    for name in ("top", "retrieved", *args):
+        with pytest.raises((TypeError, ValueError), match=name):
+            onepager.build_page(**{**args, name: value})
+
+    data["wells"][0].update(production_basis="lease", field_key=value)
+    with pytest.raises(ValueError, match="field_key"):
+        _page("op-a", data, sources=[])
+
+
+def test_page_limits_and_missing_fields():
+    data = inputs()
+    for record in data["wells"]:
+        record["field_key"] = None
+    result = run_screen(data, config())
+    for top in (np.int32(1), np.int32(5)):
+        page = onepager.build_page(data, result, "op-b", [], top=top)
+        assert page["summary"]["fields"] == [(onepager.GAP, 2)]
+        assert page["trend"]["fields"] == []
+    for top in (True, None, 0, 6, 1.5, "1"):
+        with pytest.raises((TypeError, ValueError), match="top"):
+            onepager.build_page(data, result, "op-b", [], top=top)
+
+
+def test_page_requires_screen_inputs_and_valid_source_metadata():
+    data = inputs()
+    args = dict(
+        data=data, result=run_screen(data, config()), operator_no="op-a", sources=[]
+    )
+    for name in args:
+        with pytest.raises((TypeError, ValueError), match=name):
+            onepager.build_page(**{**args, name: None})
+    with pytest.raises(TypeError, match="sources"):
+        onepager.build_page(**{**args, "sources": ["file"]})
+    with pytest.raises(ValueError, match="retrieved"):
+        onepager.build_page(**args, retrieved="2024-02-30")
+    assert (
+        onepager.build_page(**args, retrieved="2024-02-29")["retrieved"] == "2024-02-29"
+    )
 
 
 @pytest.mark.parametrize("volume", [-310, float("nan"), float("inf"), True, "310"])
