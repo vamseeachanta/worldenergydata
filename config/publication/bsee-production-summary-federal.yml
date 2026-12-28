@@ -135,7 +135,9 @@ metrics:
     derivation: "count distinct selected API12 wells with a known positive oil, gas or water volume"
     applicability: "BSEE OGOR-A monthly per-well production"
     directionality: "none"
-    quality_rule: "valid when selected rows exist and no row with a blank or NaN volume lacks a known positive volume"
+    quality_rule: >-
+      Require unique CSV headers, selected rows and known oil. If gas or water
+      is absent, blank or NaN, the row must have a known positive volume.
   - metric_id: "worldenergydata/bsee-production-summary/cumulative_oil_mmbbl"
     definition_version: "1.0.0"
     label: "Cumulative oil"

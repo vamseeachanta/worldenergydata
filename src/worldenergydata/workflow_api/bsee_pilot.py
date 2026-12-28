@@ -115,8 +115,14 @@ def _is_real_extract(record: dict) -> bool:
 
 
 def _normalize_api12(api12: list) -> list[str]:
+    """Accept a nonempty list of 12 ASCII digits per ID, as text or integers."""
+    if not isinstance(api12, list) or not api12:
+        raise ValueError("API12 selection requires a nonempty list")
+    # Check types before conversion. A NumPy date can look like a 12-digit ID.
+    if any(not (isinstance(v, str) or pd.api.types.is_integer(v)) for v in api12):
+        raise ValueError("API12 identifiers must be text or integers")
     wells = [str(value) for value in api12]
-    if not wells or any(not re.fullmatch(r"[0-9]{12}", well) for well in wells):
+    if any(not re.fullmatch(r"[0-9]{12}", well) for well in wells):
         raise ValueError("API12 selection requires 12-digit well identifiers")
     return wells
 
@@ -346,22 +352,42 @@ _VOLUME_COLUMNS = ("OIL_PRODUCTION", "GAS_PRODUCTION", "WATER_PRODUCTION")
 
 
 def compute_metrics(fixture_bytes: bytes, api12: list) -> dict:
-    """Algorithm-scoped metric VALUES over the selected wells (from snapshot bytes).
+    """Compute metrics for a nonempty list of 12-digit text or integer API12s.
 
-    PRO-140: an exact copy of a snapshot row is dropped (logged) before the
-    sums; the same OGOR-A record key with different values raises.
+    Accept UTF-8 CSV bytes with unique headers, OGOR-A keys, oil and days.
+    Selected volumes and days must be finite and nonnegative when present.
+    Oil is required. Positive oil needs positive days within its YYYYMM month.
+    Absent gas or water columns, blanks and NaN cells leave those volumes
+    unknown. Each such row needs another known positive volume.
+
+    PRO-140 drops exact copies and rejects conflicting records for one key.
     """
-    reader = csv.DictReader(io.StringIO(fixture_bytes.decode("utf-8")))
-    rows = list(reader)
+    if not isinstance(fixture_bytes, bytes):
+        raise ValueError("BSEE pilot snapshot requires UTF-8 CSV bytes")
+    sel = set(_normalize_api12(api12))
+    reader = csv.DictReader(io.StringIO(fixture_bytes.decode("utf-8")), strict=True)
+    try:
+        # DictReader keeps only the last value for a repeated column.
+        fields = pd.Index(reader.fieldnames or [])
+        duplicates = fields[fields.duplicated()]
+        if len(duplicates):
+            raise ValueError(f"duplicate CSV header: {duplicates[0]}")
+        rows = list(reader)
+    except csv.Error as exc:
+        raise ValueError(f"invalid BSEE pilot CSV: {exc}") from exc
     if rows:
+        if any(None in row or None in row.values() for row in rows):
+            raise ValueError("BSEE pilot CSV row width differs from header")
+        for column in ("OIL_PRODUCTION", "DAYS_ON_PROD"):
+            if column not in fields:
+                raise ValueError(f"missing {column} column")
         key = ["PROD_DATE" if c == "PRODUCTION_DATE" else c for c in OGOR_RECORD_KEY]
         checked = check_production_duplicates(
-            pd.DataFrame(rows, columns=reader.fieldnames),
+            pd.DataFrame(rows, columns=fields),
             key,
             source="BSEE pilot snapshot",
         )
         rows = [rows[i] for i in checked.index]
-    sel = set(_normalize_api12(api12))
     selected = [row for row in rows if row["API_WELL_NUMBER"] in sel]
     if not selected:
         raise ValueError("BSEE pilot snapshot has no selected production rows")
@@ -370,7 +396,9 @@ def compute_metrics(fixture_bytes: bytes, api12: list) -> dict:
     # nonnegative value. Missing oil leaves the oil total unestablished.
     volumes = {}
     for column in _VOLUME_COLUMNS + ("DAYS_ON_PROD",):
-        text = pd.Series([row[column] for row in selected], dtype=object).str.strip()
+        text = pd.Series(
+            [row.get(column, "") for row in selected], dtype=object
+        ).str.strip()
         missing = text.eq("") | text.str.lower().eq("nan")
         values = pd.to_numeric(text.mask(missing), errors="coerce")
         bad = (values.isna() & ~missing) | values.isin([math.inf, -math.inf])
