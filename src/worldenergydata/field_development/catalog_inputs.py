@@ -8,6 +8,7 @@ import math
 import re
 from pathlib import Path
 
+DATASET_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 TABLES = (
     "sources",
     "field_observations",
@@ -65,10 +66,11 @@ def csv_input(raw):
 
 
 def snapshot_pins(manifest):
+    """Index a manifest dictionary with a dataset slug and unique file pins."""
     require(isinstance(manifest, dict), "invalid snapshot manifest type")
     require(
         isinstance(manifest.get("dataset_id"), str)
-        and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", manifest["dataset_id"]),
+        and DATASET_ID.fullmatch(manifest["dataset_id"]),
         "invalid dataset identity",
     )
     entries = manifest.get("files")
@@ -149,15 +151,27 @@ def name_candidate(entities, scope, name):
 
 
 def parent_scope(row, keys=("parent_entity_id", "development", "project")):
-    """Return the first assigned text value, preserving the original spelling."""
+    """Use a tuple of nonblank keys to find the first assigned text in a row dict.
+
+    Nulls, blanks and padded Unassigned values are optional. Validate even the
+    lower-priority values so an explicit parent cannot hide a malformed project.
+    """
+    require(isinstance(row, dict), "invalid parent row")
+    require(
+        isinstance(keys, tuple)
+        and keys
+        and all(isinstance(key, str) and key.strip() for key in keys),
+        "invalid parent keys",
+    )
+    parent = None
     for key in keys:
         value = row.get(key)
         if value is None:
             continue
         require(isinstance(value, str), f"invalid parent {key}")
-        if value.strip() not in {"", "Unassigned"}:
-            return value
-    return None
+        if parent is None and value.strip() not in {"", "Unassigned"}:
+            parent = value
+    return parent
 
 
 def cost_scope(row):

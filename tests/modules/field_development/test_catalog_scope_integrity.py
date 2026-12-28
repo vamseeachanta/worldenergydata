@@ -1,5 +1,6 @@
 """Publication and readback regressions for source-scoped catalog evidence."""
 
+import datetime
 import json
 
 import numpy as np
@@ -10,6 +11,20 @@ from tests.modules.field_development.test_catalog_input_contract import replace_
 
 api = support.api
 inputs = support.inputs
+
+NON_TEXT = (
+    False,
+    np.bool_(True),
+    np.ma.masked,
+    np.nan,
+    np.int32(1),
+    np.timedelta64(1, "D"),
+    np.datetime64("2020-01-01"),
+    datetime.timedelta(days=1),
+    datetime.datetime(2020, 1, 1),
+    1j,
+    [],
+)
 
 
 def public_bundle(api, inputs):
@@ -301,16 +316,7 @@ def test_range_requires_canonical_calendar_bounds(api, inputs, bounds):
 def test_milestone_parent_requires_text(api, key):
     tables = support.evidence_tables([])
     well = tables["milestone_observations"][1]
-    for value in (
-        False,
-        np.bool_(True),
-        np.ma.masked,
-        np.nan,
-        np.int32(1),
-        np.timedelta64(1, "D"),
-        np.datetime64("2020-01-01"),
-        1j,
-    ):
+    for value in NON_TEXT:
         well[key] = value
         with pytest.raises(ValueError, match="parent"):
             api.validate_evidence(tables)
@@ -320,3 +326,134 @@ def test_unknown_precision_requires_absent_date(api):
     for value in (True, "2020-02-30", np.ma.masked, np.nan, np.int32(0)):
         with pytest.raises(ValueError, match="date"):
             api.validation.validate_date({"precision": "unknown", "event_date": value})
+
+
+@pytest.mark.parametrize("scope", ["phase", "well"])
+@pytest.mark.parametrize(
+    "changes,reason",
+    [
+        ({"project": "B"}, "parent"),
+        ({"precision": "range", "event_date": "2020-12-31/2020-W01-1"}, "date"),
+    ],
+)
+def test_rewritten_milestone_at_public_gates(
+    api, inputs, tmp_path, scope, changes, reason
+):
+    rows = [
+        dict(
+            scope=scope,
+            subject="Phase 1" if scope == "phase" else "Well 1",
+            source_ref="s1",
+            precision="year",
+            event_date=year,
+            parent_entity_id=None,
+            development=" Unassigned ",
+            project="A",
+        )
+        for year in ("2020", "2026")
+    ]
+    replace_table(inputs, "milestone_observations", rows)
+    bundle = read_public(api, inputs, tmp_path)
+    evidence = bundle["evidence"]
+    assert evidence["milestone_observations"] == rows
+    evidence["milestone_observations"][1].update(changes)
+
+    # Give the rewritten observation consistent links and synthetic approvals.
+    manifest = bundle["manifest"]
+    bundle["links"] = api.build_links(
+        manifest["dataset_id"], evidence, bundle["entities"], inputs[2]
+    )
+    bundle["eligibility"] = api.eligibility_matrix(bundle["links"], [])
+    bundle["eligibility"] = support.reviewed_matrix(bundle)
+    manifest["eligibility_sha256"] = api.row_fingerprint(bundle["eligibility"])
+    reject_rewritten(api, bundle, tmp_path, reason)
+
+
+@pytest.mark.parametrize("key", ["parent_entity_id", "project"])
+def test_registered_parent_must_be_text_even_with_a_development(api, key):
+    fields = support.field_rows()
+    phase = fields[-1]
+    phase["development"] = "Alpha"
+    tables = support.evidence_tables(fields)
+    for value in NON_TEXT:
+        phase[key] = value
+        with pytest.raises(ValueError, match="parent"):
+            api.validate_evidence(tables)
+
+
+@pytest.mark.parametrize("scope", ["phase", "well"])
+def test_direct_registry_rejects_conflicting_projects(api, scope):
+    tables = support.evidence_tables([])
+    tables["milestone_observations"] = [
+        dict(
+            tables["milestone_observations"][1],
+            scope=scope,
+            development="Unassigned ",
+            project=project,
+            event_date=year,
+            precision="year",
+        )
+        for year, project in [("2020", "A"), ("2026", "B")]
+    ]
+    with pytest.raises(ValueError, match="parent"):
+        api.supplement_registry("synthetic", tables, [])
+
+
+def test_parent_scope_rejects_malformed_inputs(api):
+    parent_scope = api.input_contract.parent_scope
+    for invalid in (*NON_TEXT, None, "  "):
+        with pytest.raises(ValueError, match="parent"):
+            parent_scope(invalid)
+        with pytest.raises(ValueError, match="parent"):
+            parent_scope({}, invalid)
+        with pytest.raises(ValueError, match="parent"):
+            parent_scope({}, (invalid,))
+
+
+def test_registry_requires_dataset_tables_and_entities(api):
+    tables = support.evidence_tables([])
+    for value in (*NON_TEXT, None, "  "):
+        with pytest.raises(ValueError, match="dataset"):
+            api.supplement_registry(value, tables, [])
+        with pytest.raises(ValueError, match="evidence"):
+            api.supplement_registry("synthetic", value, [])
+        with pytest.raises(ValueError, match="registry"):
+            api.supplement_registry("synthetic", tables, [value])
+
+
+@pytest.mark.parametrize(
+    "table,key",
+    [
+        ("sources", "source_ref"),
+        ("field_observations", "entity_type"),
+        ("cost_observations", "scope_type"),
+    ],
+)
+def test_missing_or_nontext_scope_columns(api, table, key):
+    tables = support.evidence_tables(support.field_rows())
+    for row in tables[table]:
+        del row[key]
+    with pytest.raises(ValueError, match="source|scope"):
+        api.validate_evidence(tables)
+    for value in (*NON_TEXT, None, "  "):
+        for row in tables[table]:
+            row[key] = value
+        with pytest.raises(ValueError, match="source|scope"):
+            api.validate_evidence(tables)
+
+
+@pytest.mark.parametrize("scope", ["development_phase", "well"])
+def test_distinct_registered_ids_do_not_need_name_resolution(
+    api, inputs, tmp_path, scope
+):
+    template = support.field_rows()[-1]
+    rows = [
+        dict(template, entity_id=identifier, entity_type=scope, project=project)
+        for identifier, project in [("ao-first", "A"), ("ao-second", "B")]
+    ]
+    replace_table(inputs, "field_observations", rows)
+    bundle = read_public(api, inputs, tmp_path)
+    reader = api.CatalogEvidence(bundle)
+    for row in rows:
+        view = reader.entity(bundle["manifest"]["dataset_id"] + ":" + row["entity_id"])
+        assert [record["observation"] for record in view["records"]] == [row]

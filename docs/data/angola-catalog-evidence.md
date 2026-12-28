@@ -49,11 +49,15 @@ An in-memory draft can also be queried locally after building it.
 - Same-name fields, phases and developments remain separate. Relationship
   evidence does not allocate costs, depths or milestones across scopes.
   Only accepted `same_entity` crosswalk groups contribute legacy attributes.
-- The builder checks a phase or well’s parent ID, then its development, then
-  its project. Conflicting parents for the same typed name stop the build.
-  Blank values and `Unassigned` with surrounding whitespace count as missing.
-  An unassigned development creates no membership. An unassigned project cost
-  keeps its original subject and remains unresolved.
+- Phase and well milestones use the parent ID first, then the development,
+  then the project. The builder, writer and reader reject conflicting
+  parents for the same milestone scope and name, including conflicts with
+  a registered phase or well. Distinct original IDs remain separate when
+  no milestone needs a name match.
+- Parent values must be text or null. Missing keys, nulls, blank values and
+  `Unassigned` with surrounding whitespace count as missing. An unassigned
+  development creates no membership. An unassigned project cost keeps its
+  original subject and remains unresolved.
 - The writer and reader check each field link against the original field ID.
   A development can have field memberships without any direct observations.
 - A date range uses two ordered bounds of the same precision separated by

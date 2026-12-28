@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 if __package__:
+    from . import catalog_inputs as input_contract
     from . import catalog_validation_common as common
 else:
     _spec = importlib.util.spec_from_file_location(
@@ -18,6 +19,7 @@ else:
     )
     common = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(common)
+    input_contract = common.load_sibling("catalog_inputs")
 
 PRECISIONS = common.PRECISIONS
 TYPE_MAP = common.TYPE_MAP
@@ -72,7 +74,7 @@ def validate_date(row):
 
 
 def validate_evidence(tables):
-    """Validate JSON table lists before building or reading a catalog."""
+    """Check JSON table lists of row dictionaries at import, write and readback."""
     require(
         isinstance(tables, dict)
         and all(
@@ -81,26 +83,39 @@ def validate_evidence(tables):
         ),
         "invalid evidence table type",
     )
-    sources = unique(tables.get("sources", []), "source_ref")
+    source_rows = tables.get("sources", [])
+    require(
+        all(common.nonblank(row.get("source_ref")) for row in source_rows),
+        "invalid source reference",
+    )
+    sources = unique(source_rows, "source_ref")
+    # Only milestones need name resolution. Distinct original IDs stay distinct.
+    parents = {}
     for row in tables.get("milestone_observations", []):
         validate_date(row)
-        for key in ("parent_entity_id", "development", "project"):
+        scope, name = row.get("scope"), row.get("subject")
+        require(common.nonblank(scope), "invalid milestone scope")
+        require(common.nonblank(name), "invalid milestone subject")
+        parent = input_contract.parent_scope(row)
+        if scope in {"phase", "well"}:
             require(
-                row.get(key) is None or isinstance(row[key], str),
-                f"invalid parent {key}",
-            )
-        require(common.nonblank(row.get("scope")), "invalid milestone scope")
-        require(common.nonblank(row.get("subject")), "invalid milestone subject")
-    for table in ("field_observations", "cost_observations", "milestone_observations"):
-        for row in tables.get(table, []):
-            require(
-                isinstance(row.get("source_ref"), str)
-                and row["source_ref"].strip()
-                and row["source_ref"] in sources,
-                "missing source reference",
+                parents.setdefault((scope, name), parent) == parent,
+                "conflicting milestone parents",
             )
     for row in tables.get("field_observations", []):
         validate_field(row)
+        parent = input_contract.parent_scope(row)
+        scope = TYPE_MAP.get(row["entity_type"], row["entity_type"])
+        require(
+            parents.get((scope, row["name"]), parent) == parent,
+            "milestone conflicts with registered parent",
+        )
+    for table in ("field_observations", "cost_observations", "milestone_observations"):
+        for row in tables.get(table, []):
+            require(
+                common.nonblank(row.get("source_ref")) and row["source_ref"] in sources,
+                "missing source reference",
+            )
     for row in tables.get("cost_observations", []):
         validate_cost(row)
     for row in tables.get("inherited_cost_records", []):
@@ -120,6 +135,8 @@ def validate_depth(depth):
 
 
 def validate_field(row):
+    """Accept an identified, unverified field row with optional depth and development."""
+    require(isinstance(row, dict), "invalid field row")
     require(
         row.get("development") is None or isinstance(row["development"], str),
         "invalid field development",
@@ -127,14 +144,12 @@ def validate_field(row):
     if row.get("water_depth_m") is not None:
         validate_depth(row["water_depth_m"])
     require(
-        all(
-            isinstance(row.get(k), str) and row[k].strip()
-            for k in ("entity_id", "name", "country")
-        ),
+        all(common.nonblank(row.get(k)) for k in ("entity_id", "name", "country")),
         "invalid field identity/name/country",
     )
     require(
-        TYPE_MAP.get(row.get("entity_type"), row.get("entity_type")) in TYPES,
+        common.nonblank(row.get("entity_type"))
+        and TYPE_MAP.get(row["entity_type"], row["entity_type"]) in TYPES,
         "unsupported entity scope",
     )
     require(
@@ -144,14 +159,16 @@ def validate_field(row):
 
 
 def validate_cost(row):
+    """Accept a scoped cost dictionary with text identity, unit and nonnegative value."""
+    require(isinstance(row, dict), "invalid cost row")
     require(
-        row.get("scope_type") in {"project", "block", "contract_bundle"},
+        common.nonblank(row.get("scope_type"))
+        and row["scope_type"] in {"project", "block", "contract_bundle"},
         "unsupported cost scope",
     )
     require(
         all(
-            isinstance(row.get(k), str) and row[k].strip()
-            for k in ("cost_id", "entity_or_scope", "unit")
+            common.nonblank(row.get(k)) for k in ("cost_id", "entity_or_scope", "unit")
         ),
         "invalid cost identity/unit",
     )

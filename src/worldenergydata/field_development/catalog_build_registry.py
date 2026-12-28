@@ -20,6 +20,8 @@ TYPE_MAP = common.TYPE_MAP
 record_id = common.record_id
 row_fingerprint = common.row_fingerprint
 read_csv = common.read_csv
+require = common.validation.require
+nonblank = common.validation.nonblank
 
 
 def legacy_groups(legacy_csv):
@@ -68,19 +70,27 @@ def build_registry(dataset, observations):
 
 
 def supplement_registry(dataset, evidence, entities):
-    """Retain typed scopes; ambiguous names or parent scopes never merge silently."""
-    parent_scopes = {}
-    for row in evidence["field_observations"]:
-        scope = TYPE_MAP.get(row["entity_type"], row["entity_type"])
-        if scope in {"phase", "well"}:
-            parent_scopes[scope, row["name"]] = input_contract.parent_scope(row)
+    """Extend a list of typed registry rows from a dataset slug and evidence tables."""
+    require(
+        nonblank(dataset) and input_contract.DATASET_ID.fullmatch(dataset),
+        "invalid dataset identity",
+    )
+    require(
+        isinstance(entities, list)
+        and all(
+            isinstance(e, dict)
+            and nonblank(e.get("entity_id"))
+            and nonblank(e.get("primary_name"))
+            and nonblank(e.get("entity_type"))
+            and e["entity_type"] in common.TYPES
+            for e in entities
+        ),
+        "invalid registry",
+    )
+    common.validate_evidence(evidence)
+    for table in ("field_observations", "cost_observations", "milestone_observations"):
+        require(table in evidence, f"missing evidence table {table}")
     for scope, name, table, row in input_contract.scope_claims(evidence):
-        if scope in {"well", "phase"}:
-            parent = input_contract.parent_scope(row)
-            key = scope, name
-            if key in parent_scopes and parent_scopes[key] != parent:
-                raise ValueError("supplemental parent scope identity collision")
-            parent_scopes[key] = parent
         existing = input_contract.name_candidate(entities, scope, name)
         if existing:
             continue
