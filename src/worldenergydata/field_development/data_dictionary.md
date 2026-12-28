@@ -201,7 +201,7 @@ flag. No pressure or temperature screening threshold is applied.
 | Field | Type | Units | Notes |
 |---|---|---|---|
 | `concept_type` | enum | — | `fixed_jacket`, `compliant_tower`, `tlp`, `spar`, `semisub_fps`, `fpso`, `flng`, `subsea_tieback`, `subsea_to_shore`, `nui`. |
-| `tree_type` | enum | — | `dry` (surface) or `wet` (subsea). TLPs and spars can use either. |
+| `tree_type` | enum | — | `dry` (surface) or `wet` (subsea). TLPs, spars and semisubmersibles (`semisub_fps`) can use either. |
 | `tieback_distance_km` | float | km | Required > 0 for `subsea_tieback`. |
 | `topology` | enum | — | `satellite`, `cluster`, `daisy_chain`, `pigging_loop`. |
 | `flowline_diameter_in` | float | in | Nominal flowline diameter. |
@@ -246,8 +246,11 @@ flag. No pressure or temperature screening threshold is applied.
 
    Wet-tree examples include the [Allegheny TLP, §4.1.1 and Figure 23](https://www.bsee.gov/sites/bsee.gov/files/reports/hurricanes/471aa.pdf#page=39)
    and the [Perdido spar, p. 42](https://www.boem.gov/sites/default/files/boem-newsroom/Library/Publications/2009/2009-016.pdf#page=56).
-   The host depth bands are screening assumptions. A wet-tree concept still
-   requires one tree per well when both counts are supplied.
+   The [DNV GL feasibility study in Offshore](https://www.offshore-mag.com/field-development/article/16758443/feasibility-study-assesses-two-dry-tree-options-for-the-gulf-of-mexico)
+   evaluated two dry-tree semisubmersible designs at 8,000 ft (8,000 × 0.3048 = 2,438.4 m).
+   The host depth bands and the wet-tree requirement for `fpso`, `subsea_tieback`
+   and `subsea_to_shore` are screening assumptions. A wet-tree concept requires
+   one tree per well when both counts are supplied.
 
    Returning violations (not raising) lets the Phase-2 LLM concept-completion gate
    (#577) inspect and repair before re-checking.

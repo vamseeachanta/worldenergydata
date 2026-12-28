@@ -87,9 +87,29 @@ def test_wet_tree_tlp_needs_no_repair():
     )
     assert result.ok and result.concept == concept and result.repairs_used == 0
     request = client.messages.calls[0]
-    assert "TLPs and spars may use wet or dry trees" in request["system"]
+    assert (
+        "TLPs, spars and semisub_fps concepts may use wet or dry trees"
+        in request["system"]
+    )
     assert "tlp ~300–1580 m" in request["system"]
     assert type(request["max_tokens"]) is int
+
+
+def test_dry_tree_semisub_needs_no_repair():
+    # DNV GL feasibility study in Offshore, 8,000 ft × 0.3048 m/ft.
+    concept = FieldConcept(
+        name="DTS",
+        concept_type="semisub_fps",
+        tree_type="dry",
+        water_depth_m=2438.4,
+        num_wells=np.int32(2),
+        num_trees=np.int32(2),
+    )
+    client = _FakeClient([concept, concept])
+    result = complete_concept("Dry-tree semisubmersible", client=client, max_repairs=1)
+    assert result.ok and result.concept == concept
+    assert result.repairs_used == 0
+    assert len(client.messages.calls) == 1
 
 
 @pytest.mark.parametrize("argument", ["max_repairs", "max_tokens"])

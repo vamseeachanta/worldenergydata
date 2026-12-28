@@ -37,6 +37,7 @@ from worldenergydata.field_development.enums import ConceptType
 from worldenergydata.field_development.models import FieldConcept
 from worldenergydata.field_development.sanity import (
     HOST_DEPTH_ENVELOPES_M,
+    WET_TREE_ONLY_CONCEPTS,
     SanityViolation,
     sanity_check,
 )
@@ -63,8 +64,10 @@ _SYSTEM = (
         for host, (lo, hi) in HOST_DEPTH_ENVELOPES_M.items()
     )
     + ".\n"
-    "- TLPs and spars may use wet or dry trees. Subsea, FPSO and semisub_fps "
-    "concepts use wet trees.\n"
+    "- TLPs, spars and semisub_fps concepts may use wet or dry trees.\n"
+    "- This model requires wet trees for "
+    + ", ".join(c.value for c in WET_TREE_ONLY_CONCEPTS)
+    + ".\n"
     "Gulf of Mexico fields are hurricane-prone (metocean_regime = hurricane_cyclone)."
 )
 

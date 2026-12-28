@@ -173,24 +173,29 @@ def test_depth_within_envelope_not_flagged():
 
 
 @pytest.mark.parametrize("tree", [TreeType.WET, TreeType.DRY])
-def test_tlp_tree_type_preserves_other_checks(tree):
-    for depth in (300, 1580):
+@pytest.mark.parametrize(
+    "host, low, high",
+    [("tlp", 300, 1580), ("spar", 600, 2450), ("semisub_fps", 600, 2600)],
+)
+def test_tree_choice_preserves_depth_and_wet_tree_counts(host, low, high, tree):
+    for depth in (low, high):
         c = FieldConcept(
-            name="X", concept_type="tlp", tree_type=tree, water_depth_m=depth
+            name="X", concept_type=host, tree_type=tree, water_depth_m=depth
         )
         assert sanity_check(c) == []
-    c = FieldConcept(
-        name="X",
-        concept_type="tlp",
-        tree_type=tree,
-        water_depth_m=1581,
-        num_wells=2,
-        num_trees=1,
-    )
     expected = {"depth_outside_host_envelope"}
     if tree == TreeType.WET:
         expected.add("wet_tree_well_tree_mismatch")
-    assert {v.code for v in sanity_check(c)} == expected
+    for depth in (low - 1, high + 1):
+        c = FieldConcept(
+            name="X",
+            concept_type=host,
+            tree_type=tree,
+            water_depth_m=depth,
+            num_wells=2,
+            num_trees=1,
+        )
+        assert {v.code for v in sanity_check(c)} == expected
 
 
 def test_dry_tree_conflicts_with_subsea_tieback():
