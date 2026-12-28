@@ -70,7 +70,9 @@ def read_ogor_records(source: bytes | Path | pd.DataFrame) -> pd.DataFrame:
 
     Require nonempty 19-field records with API12 and YYYYMM keys. Only an
     explicit schema row is a header. Days and volumes must be finite real
-    numbers or numeric text. Identifiers in archive members stay as text.
+    numbers or numeric text. Other fields are text or integral legacy codes.
+    Only the optional first-production date and unit fields accept legacy
+    NaN as a blank. Never infer numbers from identifier text.
     """
     if isinstance(source, bytes):
         # The Python reader distinguishes short records (None) from explicit
@@ -116,16 +118,33 @@ def read_ogor_records(source: bytes | Path | pd.DataFrame) -> pd.DataFrame:
         "MON_WTR_PROD_VOL",
         "INJECTION_VOLUME",
     )
-    # Unlike delimited text, a pickle can contain dates, durations or booleans
-    # that pandas would silently convert to numbers.
+    # Compare the same record in the same representation across cache vintages.
+    # The old ZIP reader inferred numbers and NaN even in identifier columns.
     if not isinstance(source, bytes):
-        for column in ("API_WELL_NUMBER", "PRODUCTION_DATE", *measures):
+        numeric = ("API_WELL_NUMBER", "PRODUCTION_DATE", *measures)
+        optional = ("FIRST_PROD_DATE", "UNIT_AGT_NUMBER", "UNIT_ALOC_SUFFIX")
+        for column in OGOR_COLUMN_NAMES:
             raw = frame[column]
+            if pd.api.types.infer_dtype(raw.to_numpy(), skipna=False) == "string":
+                continue
             if raw.dtype.kind not in "iuf" and any(
                 _not_number(value) or not isinstance(value, (str, Real))
                 for value in raw
             ):
                 raise ValueError(f"Invalid OGOR-A {column}")
+            if column in numeric:
+                continue
+            codes = []
+            for value in raw:
+                if isinstance(value, str):
+                    codes.append(value)
+                elif column in optional and pd.isna(value):
+                    codes.append("")
+                elif pd.notna(value) and np.isfinite(value) and value == int(value):
+                    codes.append(str(int(value)))
+                else:
+                    raise ValueError(f"Invalid OGOR-A {column}")
+            frame[column] = codes
 
     api = normalize_api_well_number(frame["API_WELL_NUMBER"])
     month = frame["PRODUCTION_DATE"].astype(str).str.strip().str.removesuffix(".0")

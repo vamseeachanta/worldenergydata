@@ -503,6 +503,77 @@ def test_refresh_validates_batch_before_replacing_yearly_cache(module_dir, monke
     ]
 
 
+@pytest.mark.parametrize("oil", [3100, 6200])
+def test_partial_refresh_of_legacy_production(module_dir, monkeypatch, tmp_path, oil):
+    from worldenergydata.bsee.data.sources.zip.production_data import GetProdDataFromZip
+
+    binary, _ = _well_tables(module_dir, monkeypatch)
+    folder = binary / "production_raw"
+    folder.mkdir()
+    source = module_dir / "zip/production_raw"
+    source.mkdir(parents=True)
+    rolling = source / "ogoradelimit.zip"
+    row = (
+        "G12345,A,199601,31,O,3100,0,0,608114001200,12,MC759,12345,ABC,MC759,0,S01,,,\n"
+    )
+    csv = ",".join(PRODUCTION_COLUMNS) + "\n" + row
+    with ZipFile(rolling, "w") as archive:
+        archive.writestr("part.csv", csv)
+
+    # Use the same ZipFilestoDf conversion and pickle layout as the old writer.
+    loader = GetProdDataFromZip()
+    legacy = loader._load_dataframe_from_zip(rolling, PRODUCTION_COLUMNS)
+    assert legacy.iloc[0, -3:].isna().all()
+    annual_bin = folder / "ogora1996delimit.bin"
+    rolling_bin = folder / "ogoradelimit.bin"
+    legacy.to_pickle(annual_bin)
+    legacy.to_pickle(rolling_bin)
+    original = annual_bin.read_bytes(), rolling_bin.read_bytes()
+    with ZipFile(rolling, "w") as archive:
+        archive.writestr("part.csv", csv.replace("3100", str(oil)))
+
+    result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+    if oil == 6200:
+        assert result.exit_code == 1, result.output
+        assert "MON_O_PROD_VOL" in result.output
+        assert (annual_bin.read_bytes(), rolling_bin.read_bytes()) == original
+    else:
+        assert result.exit_code == 0, result.output
+        assert pd.read_pickle(rolling_bin).loc[0, "UNIT_AGT_NUMBER"] == ""
+    cfg = {"parameters": {"filepath": {"production": {"bin": folder}}}}
+    rows = loader.get_data_by_api12_array(cfg, [API])[API]
+    assert rows["MON_O_PROD_VOL"].tolist() == [3100]
+    output = tmp_path / "query.json"
+    query = runner.invoke(
+        bsee.app, ["data", "--api", str(API), "--type", "production", "-o", str(output)]
+    )
+    assert query.exit_code == 0, query.output
+    assert json.loads(output.read_text())["production_data_count"] == 1
+
+
+def test_legacy_codes_preserve_distinct_text():
+    from worldenergydata.bsee.data.ogor import read_ogor_records
+
+    frame = _production([API] * 4)
+    frame["UNIT_ALOC_SUFFIX"] = [np.int32(7), 7.0, "07", "A.0"]
+    frame["FIRST_PROD_DATE"] = [19960101.0, np.nan, np.nan, np.nan]
+    frame["UNIT_AGT_NUMBER"] = np.nan
+    result = read_ogor_records(frame)
+    assert result["UNIT_ALOC_SUFFIX"].tolist() == ["7", "7", "07", "A.0"]
+    assert result["FIRST_PROD_DATE"].tolist() == ["19960101", "", "", ""]
+    assert result["UNIT_AGT_NUMBER"].tolist() == [""] * 4
+
+
+@pytest.mark.parametrize("bad", [*INVALID[:-1], np.inf, 1.5])
+def test_invalid_cached_identifier(bad):
+    from worldenergydata.bsee.data.ogor import read_ogor_records
+
+    frame = _production([API])
+    frame["LEASE_NUMBER"] = pd.Series([bad], dtype=object)
+    with pytest.raises(ValueError, match="LEASE_NUMBER"):
+        read_ogor_records(frame)
+
+
 @pytest.mark.parametrize("incoming", ["ogora1996delimit", "ogoradelimit"])
 def test_refresh_checks_retained_production_before_replacement(
     module_dir, monkeypatch, tmp_path, incoming

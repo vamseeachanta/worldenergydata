@@ -146,7 +146,13 @@ the well binaries that will remain in the query cache. It excludes the old
 versions being replaced and the lease table. A year mismatch or conflicting
 values for the same production key fail the batch and leave the previous
 cache intact. Exact copies within an archive are stored once. Queries count
-exact copies across files once.
+exact copies across files once, including after a partial refresh.
+
+For both checks, the reader treats missing first-production dates, unit
+agreements and allocation suffixes stored as NaN in older binaries as empty
+fields. It compares integral numeric codes as decimal text. A numeric
+`7.0` matches `7`, while the text `07` stays distinct. If an older binary
+lost leading zeros, rebuild the affected archives together from their ZIPs.
 
 The [BSEE OGOR-A field definitions](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorA)
 list 19 fields, including a 12-position well API and six positions for the
