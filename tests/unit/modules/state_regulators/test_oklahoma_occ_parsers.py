@@ -1,5 +1,8 @@
 """Tests for Oklahoma OCC completion-pressure parsing (#740)."""
 
+from datetime import date, datetime, time, timedelta
+
+import numpy as np
 import pandas as pd
 import pytest
 from openpyxl import Workbook
@@ -332,3 +335,194 @@ def test_nullable_shut_in_uses_flowing_pressure(completion, dtype):
     completion["Shut_In_Pressure"] = pd.Series([pd.NA], dtype=dtype)
     obs = build_pressure_observations(completion, SETTINGS)
     assert obs.loc[0, "gradient_psi_ft"] == pytest.approx(0.20294)
+
+
+def _two_tests(completion, dates):
+    """Rows at 1500 and 2800 psig over 5000 ft TVD.
+
+    Hand calculation, 14.7 psi atmospheric: (1500 + 14.7) / 5000 = 0.30294 and
+    (2800 + 14.7) / 5000 = 0.56294 psi/ft.
+    """
+    rows = pd.concat([completion, completion], ignore_index=True)
+    return rows.assign(Test_Date=dates, Shut_In_Pressure=[1500, 2800])
+
+
+def test_time_only_test_date_is_refused(completion, tmp_path):
+    rows = _two_tests(completion, ["2020-01-01", "12:34"])
+    path = tmp_path / "time_only.xlsx"
+    rows.to_excel(path, index=False)
+    for frame in (rows, read_completion_workbook(path)):
+        obs = build_pressure_observations(frame, SETTINGS)
+        assert obs["gradient_psi_ft"].tolist() == [pytest.approx(0.30294)]
+        quality = build_quality_stats(frame, obs, SETTINGS)
+        assert quality["filtered_missing_test_date_count"] == 1
+
+
+def test_mixed_offsets_keep_reported_dates(completion, tmp_path):
+    rows = _two_tests(completion, ["2020-01-01", "2019-12-31T12:00:00Z"])
+    path = tmp_path / "mixed_offsets.xlsx"
+    rows.to_excel(path, index=False)
+    for frame in (rows, read_completion_workbook(path)):
+        obs = build_pressure_observations(frame, SETTINGS)
+        assert len(obs) == 2
+        first = obs[obs["is_earliest_observation"].astype(bool)]
+        assert first["test_date"].item() == pd.Timestamp("2019-12-31 12:00")
+        assert first["gradient_psi_ft"].item() == pytest.approx(0.56294)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.bool_(True),
+        None,
+        np.nan,
+        pd.NA,
+        pd.NaT,
+        np.ma.masked,
+        np.timedelta64(43831, "D"),
+        timedelta(days=43831),
+        pd.Timedelta(days=43831),
+        time(12, 34),
+        complex(43831, 0),
+        np.inf,
+        "",
+        "12:34",
+        "2020",
+        "Jan 2020",
+        "15,00",
+        "not a date",
+        "2020-01-01T12:00:00+99:00",
+    ],
+    ids=repr,
+)
+def test_test_date_outside_domain_is_missing(completion, value):
+    frame = completion.assign(Test_Date=pd.Series([value], dtype=object))
+    obs = build_pressure_observations(frame, SETTINGS)
+    assert obs.empty
+    quality = build_quality_stats(frame, obs, SETTINGS)
+    assert quality["filtered_missing_test_date_count"] == 1
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        (np.int64(43831), "2020-01-01"),
+        (np.float64(43831.5), "2020-01-01 12:00"),
+        (datetime(2020, 1, 1, 8), "2020-01-01 08:00"),
+        (date(2020, 1, 1), "2020-01-01"),
+        (np.datetime64("2020-01-01"), "2020-01-01"),
+        (pd.Timestamp("2020-01-01 23:00", tz="America/Chicago"), "2020-01-01 23:00"),
+        ("2020-01-01T23:00:00-06:00", "2020-01-01 23:00"),
+        ("1/2/2020", "2020-01-02"),
+    ],
+    ids=repr,
+)
+def test_test_date_domain_accepted(completion, value, expected):
+    frame = completion.assign(Test_Date=pd.Series([value], dtype=object))
+    obs = build_pressure_observations(frame, SETTINGS)
+    assert obs.loc[0, "test_date"] == pd.Timestamp(expected)
+
+
+def test_timezone_aware_test_date_column_keeps_wall_clock(completion):
+    dates = pd.to_datetime(["2020-01-01 23:00"]).tz_localize("America/Chicago")
+    obs = build_pressure_observations(completion.assign(Test_Date=dates), SETTINGS)
+    assert obs.loc[0, "test_date"] == pd.Timestamp("2020-01-01 23:00")
+    assert obs.loc[0, "test_year"] == 2020
+
+
+def test_missing_test_date_column_rejected(completion):
+    with pytest.raises(ValueError, match="Test_Date"):
+        build_pressure_observations(completion.drop(columns="Test_Date"), SETTINGS)
+
+
+# Values outside the measurement domain; they must count as missing, not as
+# numbers. A date or duration cell (openpyxl returns datetime and timedelta)
+# previously became nanoseconds: timedelta(seconds=1500) read as 1.5e12 psi.
+NOT_MEASUREMENTS = [
+    timedelta(seconds=1500),
+    pd.Timedelta(seconds=1500),
+    np.timedelta64(1500, "ns"),
+    datetime(2020, 1, 1),
+    date(2020, 1, 1),
+    pd.Timestamp("2020-01-01"),
+    np.datetime64("2020-01-01"),
+    time(12, 0),
+    complex(1500, 0),
+    np.complex128(1500),
+    np.ma.masked,
+    "1500+0j",
+    "15,00",
+]
+
+# Completion fixture: shut-in 1500, flowing 1000, TVD 5000, formation 4500,
+# atmosphere 14.7 psi. An invalid TVD falls back to (1500 + 14.7) / 4500 =
+# 0.336600; an invalid shut-in falls back to (1000 + 14.7) / 5000 = 0.20294.
+FALLBACK = [("True_Vertical_Depth", 0.33660), ("Shut_In_Pressure", 0.20294)]
+
+
+@pytest.mark.parametrize("invalid", NOT_MEASUREMENTS, ids=repr)
+@pytest.mark.parametrize("column,gradient", FALLBACK)
+def test_measurement_outside_domain_uses_fallback(
+    completion, column, invalid, gradient
+):
+    frame = completion.assign(**{column: pd.Series([invalid], dtype=object)})
+    obs = build_pressure_observations(frame, SETTINGS)
+    assert obs.loc[0, "gradient_psi_ft"] == pytest.approx(gradient)
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        pd.to_timedelta([1500], unit="s"),
+        pd.to_datetime(["2020-01-01"]),
+        np.array([1500 + 0j]),
+    ],
+    ids=["timedelta64", "datetime64", "complex128"],
+)
+@pytest.mark.parametrize("column,gradient", FALLBACK)
+def test_typed_non_measurement_column_uses_fallback(
+    completion, column, typed, gradient
+):
+    obs = build_pressure_observations(completion.assign(**{column: typed}), SETTINGS)
+    assert obs.loc[0, "gradient_psi_ft"] == pytest.approx(gradient)
+
+
+@pytest.mark.parametrize(
+    "invalid", [datetime(2020, 1, 1), timedelta(seconds=1500)], ids=repr
+)
+@pytest.mark.parametrize("column,gradient", FALLBACK)
+def test_workbook_date_or_duration_cell_uses_fallback(
+    completion, column, invalid, gradient, tmp_path
+):
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(list(completion.columns))
+    row = completion.iloc[0].tolist()
+    row[list(completion.columns).index(column)] = invalid
+    sheet.append(row)
+    path = tmp_path / "typed_cells.xlsx"
+    workbook.save(path)
+    obs = build_pressure_observations(read_completion_workbook(path), SETTINGS)
+    assert obs.loc[0, "gradient_psi_ft"] == pytest.approx(gradient)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [np.int64(5000), np.uint16(5000), np.float32(5000), 5000.0, "5,000", " 5000 "],
+    ids=repr,
+)
+def test_measurement_domain_accepted(completion, value):
+    frame = completion.assign(True_Vertical_Depth=pd.Series([value], dtype=object))
+    obs = build_pressure_observations(frame, SETTINGS)
+    # (1500 + 14.7) / 5000 = 0.30294
+    assert obs.loc[0, "gradient_psi_ft"] == pytest.approx(0.30294)
+    assert obs.loc[0, "reference_depth_source"] == "True_Vertical_Depth"
+
+
+def test_flowing_pressure_outside_domain_is_missing(completion):
+    frame = completion.assign(
+        Flow_Tubing_Pressure=pd.Series([timedelta(seconds=1000)], dtype=object)
+    )
+    obs = build_pressure_observations(frame, SETTINGS)
+    assert pd.isna(obs.loc[0, "flow_tubing_pressure_psig"])
