@@ -95,6 +95,10 @@ def _legacy_config() -> dict:
         return value
 
     cfg["parameters"]["filepath"] = resolve(cfg["parameters"]["filepath"])
+    paths = cfg["parameters"]["filepath"]
+    yearly = Path(paths["bin_dir"]) / "historical_production_yearly"
+    if any(yearly.glob("*.bin")):
+        paths["production"]["bin"] = str(yearly)
     cfg["meta"] = {"mode": "legacy"}
     return cfg
 
@@ -102,14 +106,39 @@ def _legacy_config() -> dict:
 def _query_config(
     output: Path, *, api, block, lease, field=None, production=False
 ) -> dict:
-    """The legacy routers consume API groups and write intermediate CSVs.
+    """Build one group in a working directory from optional CLI selectors.
+
+    Selectors are API10/API12 digits, decimal block, lease or field text.
+    None omits a selector. The internal production switch is boolean.
 
     ``production`` sets the ``production_data`` flag; ProductionRouter skips
     the production loader without it.
     """
+    from worldenergydata.common.validation.rules import CommonRules
+
+    if not isinstance(output, Path) or type(production) is not bool:
+        raise TypeError("Expected a working directory and a production flag")
+    for selector in (lease, field):
+        if selector is not None and (
+            not isinstance(selector, str) or not selector.strip()
+        ):
+            raise ValueError("Expected a nonempty lease or field")
+    if api is not None and not (
+        isinstance(api, str)
+        and api.isascii()
+        and (
+            CommonRules.api_number_10().pattern.fullmatch(api)
+            or CommonRules.api_number_12().pattern.fullmatch(api)
+        )
+    ):
+        raise ValueError("No matching BSEE wells: expected a 10- or 12-digit API")
+    if block is not None and not (
+        isinstance(block, str) and block.isascii() and block.isdecimal()
+    ):
+        raise ValueError("No matching BSEE wells: expected a decimal block number")
     cfg = _legacy_config()
-    if api and len(api) == 12 and api.isdecimal() and not (block or lease or field):
-        numbers = [int(api)]
+    if api and len(api) == 12 and not (block or lease or field):
+        numbers = [api if api.startswith("0") else int(api)]
     else:
         import pandas as pd
 
@@ -121,12 +150,15 @@ def _query_config(
         binary = Path(cfg["parameters"]["filepath"]["bin_dir"])
         wells = pd.read_pickle(binary / "borehole/mv_boreholes_all.bin")
         if block:
-            wells = wells[wells["BOTM_BLOCK_NUMBER"].astype(str).str.strip() == block]
+            # Missing neighbors promote integral block numbers to floats.
+            blocks = normalize_api_well_number(wells["BOTM_BLOCK_NUMBER"])
+            wells = wells[blocks == block]
         if lease:
             wells = wells[
                 wells["BOTM_LEASE_NUMBER"].str.strip() == lease.replace("OCS-G-", "G")
             ]
-        ids = normalize_api_well_number(wells["API_WELL_NUMBER"]).dropna()
+        ids = normalize_api_well_number(wells["API_WELL_NUMBER"])
+        ids = ids[ids.str.fullmatch(CommonRules.api_number_12().pattern, na=False)]
         if field:
             names = FieldNameResolver(binary).get_all_field_names()
             codes = [
@@ -143,7 +175,9 @@ def _query_config(
             ]
         if api:
             ids = ids[ids.str.startswith(api) if len(api) == 10 else ids == api]
-        numbers = [int(number) for number in ids.unique()]
+        numbers = [
+            number if number.startswith("0") else int(number) for number in ids.unique()
+        ]
         if not numbers:
             raise ValueError("No matching BSEE wells")
 

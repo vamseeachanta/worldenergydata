@@ -1,0 +1,91 @@
+"""OGOR-A well records shared by the standalone refresh and CLI.
+
+Keep imports limited to the standalone refresh script's dependencies.
+"""
+
+from __future__ import annotations
+
+import io
+from pathlib import Path
+
+import pandas as pd
+
+from worldenergydata.bsee.data.utils.api_well_normalizer import (
+    normalize_api_well_number,
+)
+
+# Positional OGOR-A column schema (19 columns), matching
+# ``lower_tertiary.v30_reproducer.load_ogor_production``.
+OGOR_COLUMN_NAMES = [
+    "LEASE_NUMBER",
+    "COMPLETION_NAME",
+    "PRODUCTION_DATE",  # YYYYMM integer
+    "DAYS_ON_PROD",
+    "PRODUCT_CODE",
+    "MON_O_PROD_VOL",
+    "MON_G_PROD_VOL",
+    "MON_WTR_PROD_VOL",
+    "API_WELL_NUMBER",
+    "WELL_STAT_CD",
+    "AREA_CODE_BLOCK_NUM",
+    "OPERATOR_NUM",
+    "SORT_NAME",
+    "BOEM_FIELD",  # field code used for all-fields grouping
+    "INJECTION_VOLUME",
+    "PROD_INTERVAL_CD",
+    "FIRST_PROD_DATE",
+    "UNIT_AGT_NUMBER",
+    "UNIT_ALOC_SUFFIX",
+]
+
+
+def read_ogor_records(source: bytes | Path) -> pd.DataFrame:
+    """Read delimited member bytes or a trusted local OGOR-A pickle path.
+
+    Require nonempty 19-field records with API12 and YYYYMM keys. Only an
+    explicit schema row is a header. Never guess lost rows from pickle labels.
+    """
+    if isinstance(source, bytes):
+        # The Python reader distinguishes short records (None) from explicit
+        # empty trailing fields, which are common for unit allocations.
+        try:
+            text = source.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = source.decode("latin-1")
+        frame = pd.read_csv(
+            io.StringIO(text),
+            header=None,
+            dtype=str,
+            engine="python",
+            keep_default_na=False,
+            skipinitialspace=True,
+        )
+        if frame.shape[1] != len(OGOR_COLUMN_NAMES) or frame.iloc[:, -1].isna().any():
+            raise ValueError("Expected 19 fields in each OGOR-A record")
+        if frame.iloc[0].str.strip().tolist() == OGOR_COLUMN_NAMES:
+            frame = frame.iloc[1:].reset_index(drop=True)
+    elif isinstance(source, Path):
+        frame = pd.read_pickle(source)
+    else:
+        raise TypeError("Expected OGOR-A member bytes or a binary path")
+
+    if not isinstance(frame, pd.DataFrame) or frame.empty:
+        raise ValueError("No readable OGOR-A records")
+    if frame.columns.equals(pd.RangeIndex(len(OGOR_COLUMN_NAMES))):
+        frame.columns = OGOR_COLUMN_NAMES
+    elif frame.columns.is_unique and set(frame.columns) == set(OGOR_COLUMN_NAMES):
+        frame = frame.reindex(columns=OGOR_COLUMN_NAMES)
+    else:
+        raise ValueError(
+            "Unexpected OGOR-A columns. Rebuild the binary from the archive."
+        )
+
+    api = normalize_api_well_number(frame["API_WELL_NUMBER"])
+    month = frame["PRODUCTION_DATE"].astype(str).str.strip().str.removesuffix(".0")
+    if not api.str.fullmatch(r"[0-9]{12}", na=False).all():
+        raise ValueError("Invalid OGOR-A API_WELL_NUMBER")
+    if not month.str.fullmatch(r"[0-9]{4}(0[1-9]|1[0-2])", na=False).all():
+        raise ValueError("Invalid OGOR-A PRODUCTION_DATE")
+    frame["API_WELL_NUMBER"] = api
+    frame["PRODUCTION_DATE"] = month.astype(int)
+    return frame

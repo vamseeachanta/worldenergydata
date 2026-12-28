@@ -99,8 +99,17 @@ worldenergydata bsee data --block 759 --type production
 worldenergydata bsee data --lease OCS-G-12345 --output data.json
 ```
 
-`--type production` loads production records and reports `production_data_count`,
-the rows summed over every selected well. Other types leave production out.
+`--type production` reports `production_data_count` across the selected wells.
+It uses `bin/historical_production_yearly` under the BSEE data directory when
+that directory contains binaries. Otherwise it reads local OGOR-A binaries in
+`bin/production_raw`, excluding the lease table `mv_productiondata.bin`.
+The [BSEE production catalog](https://www.data.bsee.gov/Main/Production.aspx)
+distinguishes well and lease data. Matching treats text and numeric APIs alike.
+Exact duplicate records count once. Conflicting records or invalid well tables
+fail the query. Other query types omit production.
+
+Use decimal digits for `--block`. An integral block stored as `759.0` matches
+`759` even if another well has no block number.
 
 ### `bsee refresh`
 
@@ -108,7 +117,7 @@ Refresh BSEE data from source.
 
 ```bash
 # Options
---type, -t [well|production|block|lease|all]  Data type [default: all]
+--type, -t [well|production|all]  Common refresh types [default: all]
 --force, -f           Force refresh even if data is current
 --verbose, -v         Enable verbose output
 
@@ -118,8 +127,18 @@ worldenergydata bsee refresh --type production --force
 worldenergydata bsee refresh --type all --verbose
 ```
 
-A `well` or `production` refresh exits 1 when it writes no binary file, for
-example when the archive directory is empty.
+A `well` or `production` refresh exits 1 if it writes no binary.
+Block and lease refreshes are unsupported and exit 2.
+
+For local production refresh, place ZIPs in `zip/production_raw` under the
+BSEE data directory. The command checks the entire batch before replacing
+files in the same cache used for production queries. Both local and registry
+refreshes read comma-delimited [OGOR-A records](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorA)
+with 19 fields, a 12-digit well API and a YYYYMM production month. The first
+row is data unless it contains the ordered column names. A header alone fails.
+Rebuild older yearly binaries that lost their first record by running
+`worldenergydata bsee refresh --dir historical_production_yearly --force`
+from a repository checkout.
 
 ### `bsee stats`
 

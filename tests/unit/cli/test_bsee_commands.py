@@ -3,8 +3,10 @@
 import json
 import re
 import sys
+from datetime import datetime, timedelta
 from zipfile import ZipFile
 
+import numpy as np
 import pandas as pd
 import pytest
 from typer.testing import CliRunner
@@ -34,12 +36,17 @@ def test_refresh_converts_local_archive(module_dir, kind, folder, columns):
     source = module_dir / "zip" / folder
     source.mkdir(parents=True)
     row = ",".join(map(str, range(columns)))
+    text = f"{row}\n{row}\n"
+    if kind == "production":
+        text = _production([API]).to_csv(index=False)
     with ZipFile(source / "sample.zip", "w") as archive:
-        archive.writestr("sample.txt", f"{row}\n{row}\n")
+        archive.writestr("sample.txt", text)
     result = runner.invoke(bsee.app, ["refresh", "--type", kind])
     assert result.exit_code == 0, result.output
     frame = pd.read_pickle(module_dir / "bin" / folder / "sample.bin")
     assert frame.shape == (1, columns)
+    if kind == "production":
+        assert str(frame.iloc[0]["API_WELL_NUMBER"]) == str(API)
 
 
 @pytest.mark.parametrize(
@@ -169,6 +176,211 @@ PRODUCTION_COLUMNS = [
     "UNIT_AGT_NUMBER",
     "UNIT_ALOC_SUFFIX",
 ]
+
+
+def _production(apis):
+    frame = pd.DataFrame(0, index=range(len(apis)), columns=PRODUCTION_COLUMNS)
+    frame["PRODUCTION_DATE"] = np.arange(202001, 202001 + len(apis), dtype=np.int32)
+    frame["API_WELL_NUMBER"] = apis
+    return frame
+
+
+def test_headerless_production_round_trip(module_dir, monkeypatch, tmp_path):
+    binary, _ = _well_tables(module_dir, monkeypatch)
+    source = module_dir / "zip/production_raw"
+    source.mkdir(parents=True)
+    with ZipFile(source / "ogora2020delimit.zip", "w") as archive:
+        archive.writestr(
+            "ogora2020delimit.txt",
+            _production([API] * 12).to_csv(index=False, header=False),
+        )
+    refresh = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+    assert refresh.exit_code == 0, refresh.output
+    frame = pd.read_pickle(binary / "production_raw/ogora2020delimit.bin")
+    output = tmp_path / "q.json"
+    result = runner.invoke(
+        bsee.app, ["data", "--api", str(API), "--type", "production", "-o", str(output)]
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(output.read_text())["production_data_count"] == 12
+    assert frame["PRODUCTION_DATE"].astype(int).tolist() == list(range(202001, 202013))
+
+
+@pytest.mark.parametrize("bad", ["header", "width", "month", "api", "truncated"])
+def test_invalid_archive_preserves_cache(module_dir, bad):
+    source = module_dir / "zip/production_raw"
+    source.mkdir(parents=True)
+    target = module_dir / "bin/production_raw/2020.bin"
+    target.parent.mkdir(parents=True)
+    _production([API]).to_pickle(target)
+    original = target.read_bytes()
+    frame = _production([API, API])
+    if bad == "header":
+        frame = frame.iloc[:0]
+    if bad == "width":
+        frame = frame.iloc[:, :-1]
+    if bad == "month":
+        frame.loc[1, "PRODUCTION_DATE"] = 202013
+    if bad == "api":
+        frame["API_WELL_NUMBER"] = None
+    text = frame.to_csv(index=False)
+    if bad == "truncated":
+        text = text.rstrip().rsplit(",", 1)[0]
+    with ZipFile(source / "2020.zip", "w") as archive:
+        archive.writestr("2020.txt", text)
+    result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+    assert result.exit_code == 1, result.output
+    assert target.read_bytes() == original
+
+
+@pytest.mark.parametrize("layout", ["yearly", "positional", "strings", "mixed"])
+def test_production_well_cache(module_dir, monkeypatch, tmp_path, layout):
+    binary, table = _well_tables(module_dir, monkeypatch)
+    frame = _production([API, API, API + 1])
+    folder = binary / "production_raw"
+    if layout in ("yearly", "positional"):
+        table("production_raw/mv_productiondata", LEASE_NUMBER=["G12345"])
+        folder = binary / "historical_production_yearly"
+        if layout == "positional":
+            frame.columns = range(len(PRODUCTION_COLUMNS))
+    else:
+        frame["API_WELL_NUMBER"] = [
+            np.int64(API) if layout == "mixed" else str(API),
+            str(API),
+            str(API + 1),
+        ]
+    folder.mkdir()
+    frame.to_pickle(folder / "ogora2020delimit.bin")
+    output = tmp_path / "q.json"
+    result = runner.invoke(
+        bsee.app, ["data", "--api", str(API), "--type", "production", "-o", str(output)]
+    )
+    assert result.exit_code == 0, result.output
+    assert json.loads(output.read_text())["production_data_count"] == 2
+
+
+INVALID = [
+    True,
+    np.bool_(True),
+    np.ma.masked,
+    np.nan,
+    None,
+    np.timedelta64(759, "D"),
+    np.datetime64("2020-01-01"),
+    datetime(2020, 1, 1),
+    timedelta(days=759),
+    complex(API),
+    "invalid",
+]
+
+
+@pytest.mark.parametrize("bad", [*INVALID, "wrong-column", "empty"])
+def test_invalid_production_binary_is_not_zero(module_dir, monkeypatch, bad):
+    binary, _ = _well_tables(module_dir, monkeypatch)
+    frame = _production(pd.Series([bad], dtype=object))
+    if str(bad) == "wrong-column":
+        frame = _production([API]).rename(columns={"API_WELL_NUMBER": "OTHER"})
+    if str(bad) == "empty":
+        frame = frame.iloc[:0]
+    (binary / "production_raw").mkdir()
+    frame.to_pickle(binary / "production_raw/2020.bin")
+    result = runner.invoke(
+        bsee.app, ["data", "--api", str(API), "--type", "production"]
+    )
+    assert result.exit_code == 1, result.output
+    assert "OGOR-A" in result.output
+
+
+def test_missing_neighbor_does_not_hide_integral_block(
+    module_dir, monkeypatch, tmp_path
+):
+    binary, _ = _well_tables(module_dir, monkeypatch)
+    path = binary / "borehole/mv_boreholes_all.bin"
+    wells = pd.read_pickle(path)
+    wells.loc[1, "API_WELL_NUMBER"] = API + 1
+    wells.to_pickle(path)
+    output = tmp_path / "q.json"
+    result = runner.invoke(bsee.app, ["data", "--block", "759", "-o", str(output)])
+    assert result.exit_code == 0, result.output
+    assert json.loads(output.read_text())["well_data_count"] == 1
+
+
+@pytest.mark.parametrize("bad", INVALID)
+def test_invalid_requested_production_api(tmp_path, bad):
+    from worldenergydata.bsee.data.sources.zip.production_data import GetProdDataFromZip
+
+    _production([API]).to_pickle(tmp_path / "2020.bin")
+    cfg = {"parameters": {"filepath": {"production": {"bin": str(tmp_path)}}}}
+    with pytest.raises(ValueError, match="API"):
+        GetProdDataFromZip().get_data_by_api12_array(cfg, [bad])
+
+
+@pytest.mark.parametrize("value", [*INVALID, "759.1"])
+def test_block_ignores_invalid_values(module_dir, monkeypatch, tmp_path, value):
+    _, table = _well_tables(module_dir, monkeypatch)
+    table(
+        "borehole/mv_boreholes_all",
+        BOTM_BLOCK_NUMBER=pd.Series([np.int32(759), value], dtype=object),
+        API_WELL_NUMBER=[API, API + 1],
+    )
+    cfg = bsee._query_config(tmp_path, block="759", api=None, lease=None)
+    assert cfg["data"]["groups"][0]["api12"] == [API]
+    table("borehole/mv_boreholes_all", BOTM_BLOCK_NUMBER=[value], API_WELL_NUMBER=[API])
+    with pytest.raises(ValueError, match="No matching"):
+        bsee._query_config(tmp_path, block="759", api=None, lease=None)
+
+
+def test_production_query_preserves_leading_zero(module_dir, tmp_path):
+    api = "012345678901"
+    cfg = bsee._query_config(tmp_path, api=api, block=None, lease=None, production=True)
+    assert cfg["data"]["groups"][0]["api12"] == [api]
+
+
+@pytest.mark.parametrize("bad", INVALID)
+def test_bad_production_month_is_refused(tmp_path, bad):
+    from worldenergydata.bsee.data.ogor import read_ogor_records
+
+    frame = _production([API])
+    frame["PRODUCTION_DATE"] = pd.Series([bad], dtype=object)
+    path = tmp_path / "invalid.bin"
+    frame.to_pickle(path)
+    with pytest.raises(ValueError, match="PRODUCTION_DATE"):
+        read_ogor_records(path)
+
+
+def test_refresh_validates_batch_before_replacing_yearly_cache(module_dir):
+    source = module_dir / "zip/production_raw"
+    source.mkdir(parents=True)
+    target = module_dir / "bin/historical_production_yearly/ogora2020delimit.bin"
+    target.parent.mkdir(parents=True)
+    _production([API]).to_pickle(target)
+    original = target.read_bytes()
+    with ZipFile(source / "ogora2020delimit.zip", "w") as archive:
+        archive.writestr("part1.csv", _production([API + 1]).to_csv(index=False))
+        archive.writestr("part2.csv", _production([API + 2]).to_csv(index=False))
+    with ZipFile(source / "ogora2021delimit.zip", "w") as archive:
+        archive.writestr("empty.txt", ",".join(PRODUCTION_COLUMNS))
+    result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+    assert result.exit_code == 1, result.output
+    assert target.read_bytes() == original
+    with ZipFile(source / "ogora2021delimit.zip", "w") as archive:
+        archive.writestr("part.csv", _production([API]).to_csv(index=False))
+    result = runner.invoke(bsee.app, ["refresh", "--type", "production"])
+    assert result.exit_code == 0, result.output
+    assert pd.read_pickle(target)["API_WELL_NUMBER"].tolist() == [
+        str(API + 1),
+        str(API + 2),
+    ]
+
+
+def test_mixed_api_duplicates_across_years(tmp_path):
+    from worldenergydata.bsee.data.sources.zip.production_data import GetProdDataFromZip
+
+    _production([API]).to_pickle(tmp_path / "a.bin")
+    _production([str(API)]).to_pickle(tmp_path / "b.bin")
+    cfg = {"parameters": {"filepath": {"production": {"bin": str(tmp_path)}}}}
+    result = GetProdDataFromZip().get_data_by_api12_array(cfg, [np.int64(API)])
+    assert len(result[API]) == 1
 
 
 @pytest.mark.parametrize("kind,expected", [("production", 2), ("well", None)])

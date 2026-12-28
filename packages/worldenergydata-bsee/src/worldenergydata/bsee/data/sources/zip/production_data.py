@@ -1,6 +1,8 @@
 # Standard library imports
 import os
-import pickle
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 # Third party imports
 import pandas as pd
@@ -8,12 +10,17 @@ from assetutilities.common.yml_utilities import WorkingWithYAML  # noqa
 from assetutilities.modules.zip_utilities.zip_files_to_dataframe import ZipFilestoDf
 from loguru import logger
 
+from worldenergydata.bsee.data.ogor import OGOR_COLUMN_NAMES, read_ogor_records
 from worldenergydata.bsee.data.production_duplicates import (
     OGOR_RECORD_KEY,
     check_production_duplicates,
 )
 from worldenergydata.bsee.data.scrapers.bsee_web import BSEEWebScraper
-from worldenergydata.bsee.data.utils.api_well_normalizer import select_by_api
+from worldenergydata.bsee.data.utils.api_well_normalizer import (
+    normalize_api_well_number,
+    select_by_api,
+)
+from worldenergydata.common.validation.rules import CommonRules
 
 
 class GetProdDataFromZip:
@@ -117,56 +124,33 @@ class GetProdDataFromZip:
             return raw_path
 
     def save_zip_data_to_binary(self, cfg):
-        folder_path_zip = self._resolve_path(cfg, "zip")
-        if not os.path.exists(folder_path_zip):
-            raise FileNotFoundError(f"The folder '{folder_path_zip}' does not exist.")
+        """Convert local OGOR-A ZIPs using the configured production zip/bin paths."""
+        source = Path(self._resolve_path(cfg, "zip"))
+        if not source.is_dir():
+            raise FileNotFoundError(f"The folder '{source}' does not exist.")
+        target = Path(self._resolve_path(cfg, "bin"))
+        target.mkdir(parents=True, exist_ok=True)
 
-        folder_path_bin = self._resolve_path(cfg, "bin")
-        os.makedirs(folder_path_bin, exist_ok=True)
-
-        column_names = [
-            "LEASE_NUMBER",
-            "COMPLETION_NAME",
-            "PRODUCTION_DATE",
-            "DAYS_ON_PROD",
-            "PRODUCT_CODE",
-            "MON_O_PROD_VOL",
-            "MON_G_PROD_VOL",
-            "MON_WTR_PROD_VOL",
-            "API_WELL_NUMBER",
-            "WELL_STAT_CD",
-            "AREA_CODE_BLOCK_NUM",
-            "OPERATOR_NUM",
-            "SORT_NAME",
-            "BOEM_FIELD",
-            "INJECTION_VOLUME",
-            "PROD_INTERVAL_CD",
-            "FIRST_PROD_DATE",
-            "UNIT_AGT_NUMBER",
-            "UNIT_ALOC_SUFFIX",
-        ]
-
-        for file_name in os.listdir(folder_path_zip):
-            file_name_with_path = os.path.join(folder_path_zip, file_name)
-            cfg_zip_utilities = {
-                "zip_utilities": {
-                    "technique": "zip_files_to_df",
-                    "input_directory": folder_path_zip,
-                    "column_names": column_names,
-                    "file_name": file_name_with_path,
-                    "nrows": None,
-                }
-            }
-
-            df_dict = self._zip_files_to_df.zip_file_to_dataframe(cfg_zip_utilities)
-            _, df = list(df_dict.items())[0]
-
-            file_label = file_name.split(".")[0]
-            bin_name = file_label + ".bin"
-            bin_path = os.path.join(folder_path_bin, bin_name)
-            with open(bin_path, "wb") as f:
-                pickle.dump(df, f)
-            logger.info("Saved %s (%d rows)", bin_name, len(df))
+        # Validate the entire batch before replacing any previous year's data.
+        # Stage on the destination filesystem for atomic replacement per file.
+        with TemporaryDirectory(dir=target) as staging:
+            for archive in sorted(source.iterdir()):
+                if archive.suffix.lower() != ".zip":
+                    continue
+                if archive.stem.lower() == "mv_productiondata":
+                    raise ValueError("Lease production is not OGOR-A well production")
+                with ZipFile(archive) as zf:
+                    parts = [
+                        read_ogor_records(zf.read(member))
+                        for member in zf.infolist()
+                        if member.filename.lower().endswith((".txt", ".csv"))
+                    ]
+                if not parts:
+                    raise ValueError(f"No OGOR-A text members in {archive.name}")
+                frame = pd.concat(parts, ignore_index=True)
+                frame.to_pickle(Path(staging) / (archive.stem + ".bin"))
+            for path in sorted(Path(staging).iterdir()):
+                path.replace(target / path.name)
 
     def get_production_data_by_wellapi12(self, cfg, api12):
         try:
@@ -208,31 +192,9 @@ class GetProdDataFromZip:
 
     def _process_zip_files(self, folder_path, api12):
         api12_dataframes = {}
-        column_names = [
-            "LEASE_NUMBER",
-            "COMPLETION_NAME",
-            "PRODUCTION_DATE",
-            "DAYS_ON_PROD",
-            "PRODUCT_CODE",
-            "MON_O_PROD_VOL",
-            "MON_G_PROD_VOL",
-            "MON_WTR_PROD_VOL",
-            "API_WELL_NUMBER",
-            "WELL_STAT_CD",
-            "AREA_CODE_BLOCK_NUM",
-            "OPERATOR_NUM",
-            "SORT_NAME",
-            "BOEM_FIELD",
-            "INJECTION_VOLUME",
-            "PROD_INTERVAL_CD",
-            "FIRST_PROD_DATE",
-            "UNIT_AGT_NUMBER",
-            "UNIT_ALOC_SUFFIX",
-        ]
-
         for file_name in os.listdir(folder_path):
             file_path = os.path.join(folder_path, file_name)
-            df = self._load_dataframe_from_zip(file_path, column_names)
+            df = self._load_dataframe_from_zip(file_path, OGOR_COLUMN_NAMES)
 
             if "API_WELL_NUMBER" not in df.columns:
                 logger.warning(
@@ -286,47 +248,29 @@ class GetProdDataFromZip:
         return df
 
     def get_data_by_api12_array(self, cfg, api12_array):
+        """Read configured well bins for a sequence of decimal API12 identifiers."""
+        if not pd.api.types.is_list_like(api12_array):
+            raise ValueError("Expected a sequence of production APIs")
+        api12_array = list(api12_array)
+        wanted = normalize_api_well_number(pd.Series(api12_array, dtype=object))
+        if (
+            wanted.empty
+            or not wanted.str.fullmatch(
+                CommonRules.api_number_12().pattern, na=False
+            ).all()
+        ):
+            raise ValueError("Expected 12-digit production APIs")
 
-        folder_path_bin = cfg["parameters"]["filepath"]["production"]["bin"]
-        column_names = [
-            "LEASE_NUMBER",
-            "COMPLETION_NAME",
-            "PRODUCTION_DATE",
-            "DAYS_ON_PROD",
-            "PRODUCT_CODE",
-            "MON_O_PROD_VOL",
-            "MON_G_PROD_VOL",
-            "MON_WTR_PROD_VOL",
-            "API_WELL_NUMBER",
-            "WELL_STAT_CD",
-            "AREA_CODE_BLOCK_NUM",
-            "OPERATOR_NUM",
-            "SORT_NAME",
-            "BOEM_FIELD",
-            "INJECTION_VOLUME",
-            "PROD_INTERVAL_CD",
-            "FIRST_PROD_DATE",
-            "UNIT_AGT_NUMBER",
-            "UNIT_ALOC_SUFFIX",
-        ]
-        library_name = "worldenergydata"
-        library_file_cfg = {"filepath": folder_path_bin, "library_name": library_name}
-        folder_path_bin = self._wwy.get_library_filepath(
-            library_file_cfg, src_relative_location_flag=False
-        )
-
-        df_api12_array = pd.DataFrame()
-        for file_name in os.listdir(folder_path_bin):
-            file_name_with_path = os.path.join(folder_path_bin, file_name)
-            with open(file_name_with_path, "rb") as file:
-                df = pickle.load(file)
-
-                # if column_names and not all(col.replace(' ', '').isalpha() for col in df.columns):
-                if column_names:
-                    df.columns = column_names
-
-            df_filtered = df[df["API_WELL_NUMBER"].isin(api12_array)]
-            df_api12_array = pd.concat([df_api12_array, df_filtered], ignore_index=True)
+        folder = Path(self._resolve_path(cfg, "bin"))
+        matches = []
+        for path in sorted(folder.glob("*.bin")):
+            if path.name.lower() == "mv_productiondata.bin":
+                continue
+            df = read_ogor_records(path)
+            matches.append(df.loc[df["API_WELL_NUMBER"].isin(wanted)])
+        if not matches:
+            raise FileNotFoundError(f"No OGOR-A well production binaries in {folder}")
+        df_api12_array = pd.concat(matches, ignore_index=True)
 
         # PRO-140: a record repeated across the yearly bins would be summed
         # twice; exact copies are dropped and counted, conflicts raise.
