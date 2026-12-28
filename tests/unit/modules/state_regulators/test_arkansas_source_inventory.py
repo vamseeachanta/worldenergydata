@@ -132,6 +132,19 @@ def test_verification_time_requires_timezone(metadata, value):
 
 
 @pytest.mark.parametrize(
+    "offset", ["+05:60.000", "-05:60,5", "+05:00:60", "-00:00:60.5", "+05:00:01"]
+)
+def test_verification_offset_must_be_whole_hours_and_minutes(metadata, offset):
+    for valid in ("Z", "+05:59", "-23:59", "+23:59"):
+        metadata["verification_time"] = "2026-10-15T12:00:00.125" + valid
+        assert validate_inventory([metadata]) == [metadata]
+
+    metadata["verification_time"] = "2026-10-15T12:00:00" + offset
+    with pytest.raises(ValueError, match="verification_time"):
+        summarize_inventory([metadata])
+
+
+@pytest.mark.parametrize(
     "url",
     ["relative/page", "file:///example", "https://", "https://example.invalid:bad"],
 )

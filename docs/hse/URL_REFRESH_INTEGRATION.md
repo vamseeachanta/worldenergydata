@@ -48,6 +48,11 @@ Use `BSEEStatisticsImporterURL.fetch_public_totals()` or the recorded
 [annual counts](incident-statistics.md). The operator-level ZIP importer has
 no verified live feed.
 
+The legacy CSV importer checks every normalized count, including records saved
+before conversion errors were tracked. Each optional count can be absent,
+`None`, or a nonnegative Python or NumPy integer. A conversion error recorded
+in `_invalid_counts` still rejects the row when the count itself is missing.
+
 **Portal**: https://www.data.bsee.gov/Main/RawData.aspx
 
 ## Implementation Details
