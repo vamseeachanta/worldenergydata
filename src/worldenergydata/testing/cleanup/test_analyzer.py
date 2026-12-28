@@ -294,42 +294,8 @@ class TestCleaner:
             except Exception as e:
                 logger.error(f"Error checking {test_file}: {e}")
 
-    def consolidate_imports(self):
-        """Consolidate and organize imports in test files."""
-        for test_file in self.test_dir.rglob("test_*.py"):
-            try:
-                with open(test_file, "r", encoding="utf-8") as f:
-                    content = f.read()
-
-                tree = ast.parse(content)
-                start = 1 if ast.get_docstring(tree) is not None else 0
-                # Only sort consecutive single-line imports after the prologue.
-                lines = content.split("\n")
-                imports = []
-                for node in tree.body[start:]:
-                    if isinstance(node, ast.ImportFrom) and node.module == "__future__":
-                        continue
-                    if not isinstance(node, (ast.Import, ast.ImportFrom)):
-                        break
-                    if node.lineno != node.end_lineno or ";" in lines[node.lineno - 1]:
-                        break
-                    if imports and node.lineno != imports[-1].lineno + 1:
-                        break
-                    imports.append(node)
-
-                if len(imports) < 2:
-                    continue
-                first, last = imports[0].lineno - 1, imports[-1].lineno
-                lines[first:last] = sorted(lines[first:last])
-                proposed = "\n".join(lines)
-                if proposed == content:
-                    continue
-                compile(proposed, str(test_file), "exec")
-                test_file.write_text(proposed, encoding="utf-8")
-                self.cleanup_log.append(f"Organized imports in: {test_file}")
-
-            except Exception as e:
-                logger.error(f"Error organizing imports in {test_file}: {e}")
+    def consolidate_imports(self) -> None:
+        """Leave imports untouched for compatibility. Their order can affect tests."""
 
     def generate_cleanup_report(self) -> str:
         """Generate cleanup report."""
@@ -355,7 +321,7 @@ def analyze_and_cleanup(
     obsolete_tests: list[str] | tuple[str, ...] = (),
 ) -> Dict:
     """
-    Analyze and optionally clean up test suite.
+    Analyze and optionally clean up the test suite without reordering imports.
 
     Args:
         test_dir: Nonblank string or Path naming an existing test directory.
@@ -391,9 +357,6 @@ def analyze_and_cleanup(
 
         # Remove empty files
         cleaner.remove_empty_files()
-
-        # Organize imports
-        cleaner.consolidate_imports()
 
         cleanup_report = cleaner.generate_cleanup_report()
 

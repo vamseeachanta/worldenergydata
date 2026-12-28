@@ -1,5 +1,7 @@
 """Exercise cleanup only on disposable test modules."""
 
+import subprocess
+import sys
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -165,16 +167,54 @@ def test_refuse_to_discard_assertions(tmp_path):
 
 def test_import_cleanup_preserves_module_prologue(tmp_path):
     source = tmp_path / "test_rate.py"
-    source.write_text(
+    original = (
         '"""Rate checks."""\nfrom __future__ import annotations\n'
         "import sys\nimport math\ndef test_rate(): assert math.isfinite(42)\n"
     )
+    source.write_text(original)
     analyze_and_cleanup(tmp_path, False)
     namespace = {}
     exec(source.read_text(), namespace)
-    assert "import math\nimport sys" in source.read_text()
+    assert source.read_text() == original
     assert namespace["__doc__"] == "Rate checks."
     namespace["test_rate"]()
+
+
+def test_cleanup_preserves_depth_configuration_import_order(tmp_path, monkeypatch):
+    monkeypatch.delenv("WATER_DEPTH_M", raising=False)
+    (tmp_path / "deep_case.py").write_text(
+        'import os\nos.environ["WATER_DEPTH_M"] = "1200"\n'
+    )
+    (tmp_path / "model.py").write_text(
+        'import os\nDEPTH_M = int(os.getenv("WATER_DEPTH_M", "120"))\n'
+    )
+    source = tmp_path / "test_depth.py"
+    original = (
+        "import deep_case  # noqa: F401\n"
+        "from model import DEPTH_M\n\n"
+        "def test_depth():\n    assert DEPTH_M <= 500\n"
+    )
+    source.write_text(original)
+    analyze_and_cleanup(tmp_path, False)
+
+    # Import in a clean process so neither module nor its environment leaks.
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-E",
+            "-B",
+            "-S",
+            "-c",
+            "import test_depth; print(test_depth.DEPTH_M); test_depth.test_depth()",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert result.stdout.strip() == "1200"
+    assert result.returncode == 1
+    assert "AssertionError" in result.stderr
+    assert source.read_text() == original
 
 
 @pytest.mark.parametrize("directory", ["", "   "])
