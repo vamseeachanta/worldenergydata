@@ -47,17 +47,26 @@ def clean_text(value: object) -> str | None:
     return text[:-2] if text.endswith(".0") else text
 
 
+def _api_digits(value: object) -> str:
+    text = clean_identifier(value) or ""
+    return "".join(char for char in text if char.isdigit())
+
+
 def clean_api12(value: object) -> str | None:
-    text = clean_identifier(value)
-    if not text:
+    digits = _api_digits(value)
+    # Neither the county/sequence fragment nor API10 identifies a sidetrack.
+    if len(digits) in (8, 9, 10):
         return None
-    digits = "".join(char for char in text if char.isdigit())
     return digits.zfill(12) if digits else None
 
 
 def clean_api10(value: object) -> str | None:
-    api12 = clean_api12(value)
-    return api12[:10] if api12 else None
+    digits = _api_digits(value)
+    if len(digits) == 8:
+        return "05" + digits
+    if len(digits) in (9, 10):
+        return digits.zfill(10)
+    return digits.zfill(12)[:10] if digits else None
 
 
 def validate_columns(

@@ -1,9 +1,15 @@
 """Tests for Oklahoma OCC source manifesting (#740)."""
 
 import hashlib
+import io
 import json
+from datetime import timedelta
+from unittest.mock import MagicMock
 
+import numpy as np
+import pytest
 import yaml
+from openpyxl import Workbook
 
 from worldenergydata.modules.state_regulators.oklahoma_occ.pipeline import (
     download_source,
@@ -39,10 +45,19 @@ def test_load_config_reads_yaml(tmp_path):
     assert config["sources"]["completion_dictionary"]["raw_path"] == "dictionary.xlsx"
 
 
+def _workbook_bytes(title="dictionary"):
+    book = Workbook()
+    book.active.title = title
+    buffer = io.BytesIO()
+    book.save(buffer)
+    return buffer.getvalue()
+
+
 def test_download_source_writes_bytes_and_response_metadata(tmp_path, monkeypatch):
-    payload = b"oklahoma completion dictionary"
+    payload = _workbook_bytes()
 
     class FakeResponse:
+        status = 200
         headers = {"Last-Modified": "Tue, 26 Aug 2025 15:33:40 GMT", "ETag": "abc"}
 
         def __enter__(self):
@@ -121,3 +136,145 @@ def test_write_manifest_records_source_hashes_and_refresh(tmp_path):
     assert "manifest_written_at" in manifest["completion_workbook"]
     written = json.loads((raw_dir / "manifest.json").read_text(encoding="utf-8"))
     assert written == manifest
+
+
+@pytest.mark.parametrize("end", [TimeoutError(), b""])
+def test_incomplete_download_preserves_workbook(tmp_path, monkeypatch, end):
+    destination = tmp_path / "existing.xlsx"
+    Workbook().save(destination)
+    original = destination.read_bytes()
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.headers = {"Content-Length": "1000"}
+    response.read.side_effect = [b"part", end]
+    monkeypatch.setattr(
+        "worldenergydata.modules.state_regulators.oklahoma_occ.pipeline.urlopen",
+        lambda url, timeout: response,
+    )
+    with pytest.raises(OSError):
+        download_source("https://example.test/completions.xlsx", destination)
+    assert destination.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [destination]
+
+
+URLOPEN = "worldenergydata.modules.state_regulators.oklahoma_occ.pipeline.urlopen"
+
+
+def _serve(monkeypatch, body, status=200, headers=None):
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.status = status
+    response.headers = headers or {}
+    response.read.side_effect = [body, b""]
+    calls = []
+    monkeypatch.setattr(URLOPEN, lambda url, timeout: calls.append(url) or response)
+    return calls
+
+
+@pytest.fixture
+def existing(tmp_path):
+    destination = tmp_path / "existing.xlsx"
+    destination.write_bytes(_workbook_bytes("previous"))
+    return destination
+
+
+def _corrupt_member(workbook):
+    """Same length, one byte changed inside the first member's data."""
+    data = bytearray(workbook)
+    data[60] ^= 0xFF
+    return bytes(data)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "partial_206",
+        "short_200_no_length",
+        "corrupt_member",
+        "html_error",
+        "bad_length",
+    ],
+)
+def test_unusable_download_preserves_workbook(existing, monkeypatch, case):
+    original = existing.read_bytes()
+    total = len(original)
+    responses = {
+        # Review case: first four bytes of the workbook, HTTP 206, length 4.
+        "partial_206": (
+            original[:4],
+            206,
+            {"Content-Length": "4", "Content-Range": f"bytes 0-3/{total}"},
+        ),
+        "short_200_no_length": (original[:4], 200, {}),
+        "corrupt_member": (_corrupt_member(original), 200, {}),
+        "html_error": (
+            b"<html><title>Service unavailable</title></html>",
+            200,
+            {"Content-Type": "text/html"},
+        ),
+        "bad_length": (original, 200, {"Content-Length": "abc"}),
+    }
+    _serve(monkeypatch, *responses[case])
+    with pytest.raises(OSError):
+        download_source("https://example.test/completions.xlsx", existing)
+    assert existing.read_bytes() == original
+    assert list(existing.parent.iterdir()) == [existing]
+
+
+def test_complete_workbook_without_length_replaces(existing, monkeypatch):
+    payload = _workbook_bytes("new")
+    _serve(monkeypatch, payload)
+    metadata = download_source("https://example.test/completions.xlsx", existing)
+    assert existing.read_bytes() == payload
+    assert metadata["size_bytes"] == len(payload)
+
+
+@pytest.mark.parametrize(
+    "argument,value",
+    [
+        ("url", None),
+        ("url", True),
+        ("url", b"https://example.test/completions.xlsx"),
+        ("url", "ftp://example.test/completions.xlsx"),
+        ("url", "https://user:secret@example.test/completions.xlsx"),
+        ("destination", True),
+        ("destination", 5),
+        ("destination", "completions.csv"),
+        ("timeout", True),
+        ("timeout", np.bool_(True)),
+        ("timeout", 0),
+        ("timeout", -1),
+        ("timeout", float("nan")),
+        ("timeout", float("inf")),
+        ("timeout", np.int64(120)),
+        ("timeout", np.timedelta64(120, "s")),
+        ("timeout", timedelta(seconds=120)),
+        ("timeout", complex(120, 0)),
+        ("timeout", "120"),
+        ("timeout", None),
+    ],
+    ids=repr,
+)
+def test_download_input_domain_refused(existing, monkeypatch, argument, value):
+    original = existing.read_bytes()
+    calls = _serve(monkeypatch, _workbook_bytes("new"))
+    arguments = {
+        "url": "https://example.test/completions.xlsx",
+        "destination": existing,
+        "timeout": 120,
+    }
+    if argument == "destination" and isinstance(value, str):
+        value = existing.parent / value  # never write outside tmp_path
+    arguments[argument] = value
+    with pytest.raises((TypeError, ValueError)):
+        download_source(**arguments)
+    assert calls == []
+    assert existing.read_bytes() == original
+
+
+@pytest.mark.parametrize("timeout", [30, 30.5, np.float64(30.0)], ids=repr)
+def test_download_timeout_domain_accepted(existing, monkeypatch, timeout):
+    payload = _workbook_bytes("new")
+    _serve(monkeypatch, payload)
+    download_source("https://example.test/completions.xlsx", str(existing), timeout)
+    assert existing.read_bytes() == payload
