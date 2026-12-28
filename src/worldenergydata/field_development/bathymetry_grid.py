@@ -197,7 +197,7 @@ def _read_tiff(
                 raise TerrainFetchError("clip exceeds max_cells")
             values = raster.read(1, window=window, masked=True)
             if source.dtypes[0] == "float32":
-                # BOEM west GeoTIFF (published 2024-09-25) declares nodata 0.0
+                # BOEM west GeoTIFF declares nodata 0.0
                 # yet holds the float32 lowest value outside the survey; its
                 # band statistics (aux.xml STATISTICS_MINIMUM -3224.479 m)
                 # exclude those cells. They are missing, never a depth (#934).

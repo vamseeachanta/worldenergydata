@@ -8,8 +8,12 @@ committed JSON and small synthetic files; the 488 MB tile is not in git.
 
 from __future__ import annotations
 
+import shutil
+import subprocess
+import sys
 from copy import deepcopy
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 import yaml
@@ -36,6 +40,27 @@ def _probe_row() -> dict:
 def test_manifest_is_bundled_beside_the_module():
     assert DEM_TILE_MANIFEST_PATH.name == "dem_tile_manifest.json"
     assert DEM_TILE_MANIFEST_PATH.is_file()
+
+
+def test_wheel_ships_dem_tile_manifest(tmp_path: Path):
+    root = Path(__file__).resolve().parents[3]
+    package = Path("worldenergydata/field_development")
+    for name in ("pyproject.toml", "MANIFEST.in", "README.md"):
+        shutil.copy(root / name, tmp_path)
+    shutil.copytree(root / "src" / package, tmp_path / "src" / package)
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from setuptools.build_meta import build_wheel; build_wheel('dist')",
+        ],
+        cwd=tmp_path,
+        check=True,
+    )
+    (wheel,) = (tmp_path / "dist").glob("*.whl")
+    with ZipFile(wheel) as archive:
+        member = (package / DEM_TILE_MANIFEST_PATH.name).as_posix()
+        assert archive.read(member) == DEM_TILE_MANIFEST_PATH.read_bytes()
 
 
 def test_probe_row_matches_the_catalog_entry():
@@ -71,9 +96,15 @@ def test_engineering_suitability_stays_not_evaluated():
     [
         (("convention_evidence", "status"), "not_inspected"),
         (("convention_evidence", "vertical", "altdatum"), None),
+        (("convention_evidence", "vertical", "altdatum"), "unknown"),
+        (("convention_evidence", "vertical", "basis"), None),
+        (("convention_evidence", "vertical", "basis"), "assumed"),
         (("convention_evidence", "vertical", "altunits"), "feet"),
         (("convention_evidence", "geotiff", "nodata"), None),
         (("convention_evidence", "geotiff", "crs_authority"), None),
+        (("convention_evidence", "geotiff", "crs_authority"), "EPSG:"),
+        (("convention_evidence", "geotiff", "crs_authority"), "EPSG:None"),
+        (("convention_evidence", "geotiff", "crs_authority"), "EPSG:5703"),
     ],
 )
 def test_conventions_refuse_missing_or_unit_doubt(path, value):

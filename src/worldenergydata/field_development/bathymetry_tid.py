@@ -151,6 +151,8 @@ def read_tid_grid(
 
 def summarize_tid(grid: TidGrid) -> dict[str, Any]:
     """Count every cell by TID code and by group; nothing is excluded."""
+    if np.ma.is_masked(grid.tid):
+        raise TerrainFetchError("tid clip contains missing values")
     codes, counts = np.unique(np.asarray(grid.tid), return_counts=True)
     total = int(counts.sum())
     by_code: dict[str, dict[str, Any]] = {}

@@ -40,6 +40,21 @@ class BasisError(ValueError):
     """The inputs cannot be put on the target basis without guessing."""
 
 
+def _number(raw, label: str, *, allow_zero: bool = False) -> float:
+    try:
+        value = float(raw)
+    except (TypeError, ValueError) as exc:
+        raise BasisError(f"invalid {label}") from exc
+    if (
+        isinstance(raw, bool)
+        or not isfinite(value)
+        or value < 0
+        or (not allow_zero and value == 0)
+    ):
+        raise BasisError(f"invalid {label}")
+    return value
+
+
 def _row(fig, step, kind, item, input_value, factor, value, unit, source, note):
     if not source or not source.strip():
         raise BasisError(f"missing source for {item} in {fig['id']}")
@@ -61,7 +76,7 @@ def _row(fig, step, kind, item, input_value, factor, value, unit, source, note):
 def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dict]:
     """Return the rows (one per step) that carry one figure to the target basis."""
     rows = []
-    value = float(fig["value"])
+    value = _number(fig["value"], "cost")
     unit = fig["unit"]
     currency = fig["currency"]
     if target["currency"] != "USD" or unit not in (f"{currency}/kW", f"{currency}/MW"):
@@ -86,9 +101,9 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
         action = item["action"]
         if action in ("remove", "add"):
             before = value
-            amount = float(item["value"])
+            amount = _number(item["value"], "scope amount", allow_zero=True)
             value += amount if action == "add" else -amount
-            if not (isfinite(value) and 0 <= amount and before > 0 and value > 0):
+            if not isfinite(value) or value <= 0:
                 raise BasisError(f"invalid scope amount for {fig['id']}")
             # The deduction is additive. Show its equivalent multiplier on
             # the immediately preceding subtotal, never on the original total.
@@ -143,9 +158,7 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
             b = index["values"][str(target["price_year"])]
         except KeyError as exc:
             raise BasisError(f"missing {currency} index for {exc}") from exc
-        if not all(isfinite(n) and n > 0 for n in (a, b)):
-            raise BasisError(f"invalid price index for {currency}")
-        factor = b / a
+        factor = _number(b, "price index") / _number(a, "price index")
         value = value * factor
         rows.append(
             _row(
@@ -181,10 +194,9 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
         rate = fx.get(currency)
         if not rate or rate["year"] != target["price_year"]:
             raise BasisError(f"no {target['price_year']} exchange rate for {currency}")
-        if not isfinite(rate["units_per_usd"]) or rate["units_per_usd"] <= 0:
-            raise BasisError(f"invalid exchange rate for {currency}")
+        units_per_usd = _number(rate["units_per_usd"], "exchange rate")
         step += 1
-        value = value / rate["units_per_usd"]
+        value = value / units_per_usd
         unit = unit.replace(currency, target["currency"])
         rows.append(
             _row(
@@ -193,7 +205,7 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
                 "exchange_rate",
                 f"{currency} per USD, {rate['year']} average",
                 rate["units_per_usd"],
-                1.0 / rate["units_per_usd"],
+                1.0 / units_per_usd,
                 value,
                 unit,
                 rate["source"],
@@ -240,6 +252,8 @@ def write_csv(rows: list[dict], path: Path) -> None:
 def main(argv: list[str]) -> int:
     data = Path(argv[1])
     inputs = json.loads((data / INPUTS_FILE).read_text(encoding="utf-8"))
+    if inputs["target"]["price_year"] != 2024:
+        raise BasisError(f"{OUTPUT_FILE} requires a 2024 target price year")
     rows = build_cost_basis(inputs)
     write_csv(rows, data / OUTPUT_FILE)
     return 0

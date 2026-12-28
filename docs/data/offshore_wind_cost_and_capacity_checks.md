@@ -121,10 +121,10 @@ was erected. A project finished in December can therefore be a year or more late
 | 2000 | 98.4 | 0 | 0.0 | 98.4 | 3.93 | not established |
 | 2001 | 274.7 | 3 | 215.0 | 59.7 | 1.42 | partly explained |
 | 2005 | 289.9 | 3 | 192.6 | 97.3 | 1.08 | partly explained |
-| 2020 | 3,247.9 | 13 | 3,064.2 | 183.7 | 0.15 | explained to within 1 % |
+| 2020 | 3,247.9 | 13 | 3,064.1 | 183.8 | 0.15 | explained to within 1 % |
 | 2021 | 3,124.8 | 8 | 2,384.4 | 740.4 | 0.54 | explained to within 1 % |
 | 2022 | 2,240.9 | 5 | 1,454.2 | 786.7 | 0.55 | explained to within 1 % |
-| 2023 | 2,084.1 | 8 | 1,526.3 | 557.8 | 0.37 | explained to within 1 % |
+| 2023 | 2,084.1 | 8 | 1,526.2 | 557.9 | 0.37 | explained to within 1 % |
 
 - **EIA's own files show it.** All 13 projects of 2020 were on the Planned tab of EIA's December 2020
   file, three of them as "construction complete, but not yet in commercial operation". Of the 21
