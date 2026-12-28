@@ -430,6 +430,39 @@ def test_numeric_facility_resolves_a_shared_api(facility):
     assert rows["gradient_psi_ft"].item() == pytest.approx(99.7 / 7994)
 
 
+@pytest.mark.parametrize("side", ["production", "wells"])
+def test_invalid_facility_cannot_select_a_well_or_trigger_fallback(side):
+    invalid = [
+        np.datetime64("2025"),
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.timedelta64(2025, "ns"),
+        2025 + 0j,
+        "2025x",
+        ".0",
+        2025.5,
+    ]
+    # A year-resolution datetime looks exactly like the other side's facility
+    # when converted to text. Give each pair a unique API to exercise fallback.
+    production = _production_rows(
+        [
+            {
+                "api12": f"0512332498{i:02}",
+                "facility_id": str(2025 + i),
+                "gas_pressure_tubing_psig": 85,
+            }
+            for i in range(len(invalid))
+        ]
+    )
+    wells = pd.DataFrame(
+        [_well(row.api12, row.facility_id) for row in production.itertuples()]
+    )
+    target = production if side == "production" else wells
+    target["facility_id"] = pd.Series(invalid, dtype=object)
+    assert build_pressure_observations(production, wells, SETTINGS).empty
+
+
 @pytest.mark.parametrize(
     "value", ["12:34:56", 0, "2025-01", "2025-02-01", "2024-01-31", "2025-01-32"]
 )

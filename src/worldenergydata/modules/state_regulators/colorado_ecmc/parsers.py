@@ -300,18 +300,28 @@ def _join_production_wells(
 ) -> pd.DataFrame:
     """Match normalized API12 and optional decimal facility IDs without null joins.
 
-    Accept digit strings and integral numbers on either side. A missing
-    facility can only use an unambiguous API match.
+    Both frames accept digit strings and integral numbers (11 or 12 API
+    digits). Production requires an API. A blank, null or absent facility
+    can use a unique API, but a malformed identifier disqualifies the row.
     """
     frame = production.copy()
     wells = wells.copy()
     for table in (frame, wells):
-        api = table["api12"].map(clean_identifier).astype("string")
-        table["api12"] = api.where(api.str.fullmatch(r"[0-9]{11,12}")).str.zfill(12)
         if "facility_id" not in table:
             table["facility_id"] = pd.NA
-        facility = table["facility_id"].map(clean_identifier).astype("string")
-        table["facility_id"] = facility.where(facility.str.fullmatch(r"[0-9]+"))
+        invalid = pd.Series(False, index=table.index)
+        for key, pattern in (("api12", r"[0-9]{11,12}"), ("facility_id", r"[0-9]+")):
+            raw = table[key]
+            identifier = raw.map(clean_identifier).astype("string")
+            present = raw.notna() & raw.astype("string").str.strip().ne("")
+            # Check the original type too. A NumPy year can stringify as digits.
+            valid = identifier.str.fullmatch(pattern, na=False)
+            if not isinstance(raw.dtype, pd.StringDtype):
+                valid &= _finite_numeric(raw).notna()
+            invalid |= present & ~valid
+            table[key] = identifier
+        table.loc[invalid, ["api12", "facility_id"]] = pd.NA
+        table["api12"] = table["api12"].str.zfill(12)
     frame = frame.dropna(subset=["api12"]).reset_index(names="source_row_index")
     # Select one whole well row. Only unique, non-null keys can supply a match.
     wells = wells.drop_duplicates().reset_index(drop=True)

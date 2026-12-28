@@ -30,8 +30,9 @@ def urlopen(url: str, timeout: int = 120):
 def check_length(size: int, headers: Mapping[str, str] | Message, status: int) -> None:
     """Require HTTP 200, positive byte count and complete, unambiguous framing.
 
-    Accept integer status and size from urllib and text header fields. Each
-    repeated or comma-separated decimal length must equal the bytes read.
+    Accept a Python integer status and byte count from urllib and text fields
+    in a mapping or Message. Each decimal length must equal the bytes read.
+    A transfer-coded response must omit Content-Length.
     """
     if not isinstance(status, int) or status != 200:
         raise ValueError("Cannot use a non-200 response")
@@ -39,12 +40,15 @@ def check_length(size: int, headers: Mapping[str, str] | Message, status: int) -
         raise ValueError("Cannot use an empty payload")
     if not isinstance(headers, (Mapping, Message)):
         raise ValueError("Expected HTTP headers")
+    names = set()
     for name, value in headers.items():
         if not isinstance(name, str) or not isinstance(value, str):
             raise ValueError("Expected text HTTP headers")
-        if name.lower() == "content-range":
+        name = name.lower()
+        names.add(name)
+        if name == "content-range":
             raise ValueError("Cannot use a ranged response")
-        if name.lower() == "content-length":
+        if name == "content-length":
             for item in value.split(","):
                 length = item.strip(" \t")
                 if (
@@ -53,6 +57,8 @@ def check_length(size: int, headers: Mapping[str, str] | Message, status: int) -
                     or int(length) != size
                 ):
                     raise ValueError("Response size does not match Content-Length")
+    if {"transfer-encoding", "content-length"} <= names:
+        raise ValueError("Conflicting Transfer-Encoding and Content-Length")
 
 
 def save_download(response, path: Path) -> tuple[int, str]:

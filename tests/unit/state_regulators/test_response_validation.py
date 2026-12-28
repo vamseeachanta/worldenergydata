@@ -17,6 +17,18 @@ from worldenergydata.modules.state_regulators.fetch.storage import CacheStore
     "url,payload,headers,status",
     [
         ("data.csv", b"", {}, 200),
+        (
+            "data.csv",
+            b"a,b\n",
+            {"transfer-encoding": "chunked", "Content-Length": "4"},
+            200,
+        ),
+        (
+            "data.csv",
+            b"\xef\xbb\xbf<!-- error -->\n<!DoCtYpE\tHTML><html><title>Error</title></html>",
+            {"Content-Type": "text/csv"},
+            200,
+        ),
         ("data.csv", b"a,b\n", {"Content-Length": "12", "content-length": "4"}, 200),
         (
             "data.csv",
@@ -82,6 +94,12 @@ def test_invalid_response_never_mutates_cache(tmp_path, url, payload, headers, s
     "suffix,payload,headers",
     [
         (".csv", b"", {}),
+        (".csv", b"a,b\n", {"transfer-encoding": "chunked", "Content-Length": "4"}),
+        (
+            ".csv",
+            b"\xef\xbb\xbf<!-- error -->\n<!DoCtYpE\tHTML><html><title>Error</title></html>",
+            {"Content-Type": "text/csv"},
+        ),
         (".csv", b"a,b\n", {"Content-Length": "12", "content-length": "4"}),
         (
             ".csv",

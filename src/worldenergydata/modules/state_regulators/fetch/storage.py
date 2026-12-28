@@ -19,8 +19,8 @@ def validate_response(
 ) -> None:
     """Qualify reuse before writing, including old cache objects.
 
-    Accept a nonblank URL or file name, bytes and the integer status and
-    text headers checked by check_length.
+    Accept a nonblank URL or file name, nonempty bytes, HTTP 200 and text
+    headers checked by check_length. Data files must not contain HTML.
     RFC 9110 (2022), sections 8.3 and 15.3.1 define media type and 200 OK.
     Issue #1301 requires nonempty bodies and rejects error representations.
     No source-specific minimum size is assumed.
@@ -42,8 +42,10 @@ def validate_response(
         while start < len(text) and text[start] in b" \t\n\r\f":
             start += 1
     text = text[start:]
-    html = media in {"text/html", "application/xhtml+xml"} or text.startswith(
-        (b"<!doctype html", b"<html", b"<head", b"<body", b"<title", b"<h1")
+    html = (
+        media in {"text/html", "application/xhtml+xml"}
+        or text.startswith((b"<html", b"<head", b"<body", b"<title", b"<h1"))
+        or re.match(rb"<!doctype[ \t\n\r\f]+html\b", text) is not None
     )
     suffix = Path(urlsplit(url).path).suffix.lower()
     if suffix in {".csv", ".zip", ".txt", ".xls", ".xlsx"} and html:

@@ -236,26 +236,27 @@ def test_invalid_cap_refused_before_discovery(tmp_path, cap):
 
 @pytest.mark.parametrize("download", [download_source, fetch_facility_detail])
 @pytest.mark.parametrize(
-    "status,lengths,span,body",
+    "status,lengths,extra_headers,body",
     [
-        (204, [], None, b""),
-        (200, ["0"], None, b""),
-        (206, ["4"], "bytes 0-3/100", b"part"),
-        (200, ["4"], "bytes 0-3/100", b"part"),
-        (200, ["4", "100"], None, b"part"),
-        (200, ["+4"], None, b"part"),
+        (204, [], {}, b""),
+        (200, ["0"], {}, b""),
+        (206, ["4"], {"Content-Range": "bytes 0-3/100"}, b"part"),
+        (200, ["4"], {"Content-Range": "bytes 0-3/100"}, b"part"),
+        (200, ["4", "100"], {}, b"part"),
+        (200, ["+4"], {}, b"part"),
+        (200, ["4"], {"Transfer-Encoding": "chunked"}, b"part"),
     ],
 )
 def test_bad_representation_preserves_file(
-    tmp_path, monkeypatch, download, status, lengths, span, body
+    tmp_path, monkeypatch, download, status, lengths, extra_headers, body
 ):
     destination = tmp_path / "raw"
     destination.write_bytes(b"complete")
     headers = Message()
     for length in lengths:
         headers["Content-Length"] = length
-    if span:
-        headers["Content-Range"] = span
+    for name, value in extra_headers.items():
+        headers[name] = value
     response = MagicMock(headers=headers)
     response.__enter__.return_value = response
     response.getcode.return_value = status
