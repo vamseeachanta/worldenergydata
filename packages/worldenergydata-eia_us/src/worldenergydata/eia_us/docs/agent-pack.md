@@ -266,7 +266,7 @@ The production package's `EiaUsAdapter` expands its own table into synthetic row
 ### Implementation-map inventory and counted-family audit
 
 The [local map](implementation-map.json) and [method review](method-overlap.md) at
-`6bedb64ce8b4235865200e4cb441e718301378a8` supersede the historical empty
+`3987ec8b413a0a0d102ccb16ccf22fe5e98e792e` supersede the historical empty
 inventory for this package. The review records the source comparison for
 #1608 and the current behaviour of the section 3 methods. Earlier pack examples
 and failure sweeps retain their historical pins.

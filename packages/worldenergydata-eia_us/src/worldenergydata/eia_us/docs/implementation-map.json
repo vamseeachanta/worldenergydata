@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository": "worldenergydata",
-  "revision": "6bedb64ce8b4235865200e4cb441e718301378a8",
+  "revision": "3987ec8b413a0a0d102ccb16ccf22fe5e98e792e",
   "status": "reviewed",
   "scope": "Package-local registry for EIA US. Counted families follow the section 9 ranking. External acceptance is not established.",
   "external_map": {
@@ -2184,9 +2184,9 @@
         "curve_fit",
         "hyperbolic_rate"
       ],
-      "line": 68,
-      "end_line": 93,
-      "file_sha256": "3834d5a58ba0f4e7583906780cade9a36fc01570c9502b7e08182373a4af04a1"
+      "line": 111,
+      "end_line": 147,
+      "file_sha256": "52cd222974ac880c63998f05c89dcbe9766f9a89f536c0e6e856740e04430dfa"
     },
     {
       "family": "decline",
@@ -2198,9 +2198,9 @@
         "exponential_rate",
         "hyperbolic_rate"
       ],
-      "line": 107,
-      "end_line": 120,
-      "file_sha256": "3834d5a58ba0f4e7583906780cade9a36fc01570c9502b7e08182373a4af04a1"
+      "line": 161,
+      "end_line": 174,
+      "file_sha256": "52cd222974ac880c63998f05c89dcbe9766f9a89f536c0e6e856740e04430dfa"
     },
     {
       "family": "decline",
