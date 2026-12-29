@@ -22,7 +22,7 @@ class ArchiveProcessor:
         self.use_optimized = use_optimized
 
     def process_zip_in_memory(self, zip_data: bytes):
-        """Read ZIP bytes containing one Latin-1 CSV with the configured headers.
+        """Read ZIP bytes containing one Windows-1252 CSV with the configured headers.
 
         Keep source order for callers. Only identity columns, in declared order,
         contribute to the mapper's numeric suffix. The date, lease or operator
@@ -40,7 +40,7 @@ class ArchiveProcessor:
                 raise ValueError(f"Expected exactly one {self.member}")
             with archive.open(matches[0]) as stream:
                 reader = DictReader(
-                    TextIOWrapper(stream, encoding="latin-1"), strict=True
+                    TextIOWrapper(stream, encoding="cp1252"), strict=True
                 )
                 fields = [key.strip() for key in reader.fieldnames or []]
                 if len(fields) != len(set(fields)) or not self.required.issubset(
@@ -53,7 +53,12 @@ class ArchiveProcessor:
                     if None in row or None in row.values():
                         raise ValueError(f"Invalid row width in {self.member}")
                     row = {k: v.strip() for k, v in row.items()}
-                    key = [row.get(field, "") for field in self.identity_fields]
+                    # Preserve the original byte-for-byte Latin-1 identity even
+                    # when a Windows punctuation byte now renders as an en dash.
+                    key = [
+                        row.get(field, "").encode("cp1252").decode("latin-1")
+                        for field in self.identity_fields
+                    ]
                     # Seven bytes need at most 17 decimal digits, keeping even
                     # COMP_SHUTIN IDs within the 50-character database column.
                     digest = hashlib.sha256(json.dumps(key).encode()).digest()

@@ -6,8 +6,7 @@ The importers never infer a payment from the number of violations.
 
 ## Public data sources
 
-The publisher pages were checked on 2026-12-29. The ZIP layouts below are
-assumed from the fixtures. The live archives could not be rechecked.
+The publisher pages and both ZIP members below were checked on 2026-12-29.
 
 | Source | Importer | Input |
 |---|---|---|
@@ -31,10 +30,16 @@ in `_invalid_counts` still rejects the row when the count itself is missing.
 ## Repeat imports
 
 The URL importers use `BSEEWebScraper` and `ArchiveProcessor` to read a single
-Latin-1, comma-separated table in memory. They check headers and row widths,
+Windows-1252, comma-separated table in memory. They check headers and row widths,
 strip surrounding whitespace and preserve leading zeros and source order.
 The `use_optimized` flag is retained for compatibility. Both settings use the
 same reader for these archives.
+
+The investigation file reader uses the same encoding. The MC 300 label
+contains byte `0x96`, which Windows-1252 reads as an en dash. The URL importer
+keeps the earlier Latin-1 representation of the source bytes for ID generation
+so that fixing the punctuation leaves existing IDs intact. The extracted-file
+reader still uses row indexes for IDs.
 
 The tables have no permanent row identifier. The URL importers derive an ID
 from the following fields. Inserting a row, reordering the file or changing
@@ -56,11 +61,17 @@ classifications already stored under the same ID.
 
 ## Investigation classifications
 
-Both file and URL imports use the same rules. Each mapper accepts one line
-of accident text with at least two consecutive letters. Control characters,
-missing-value markers, flags and non-text values are invalid. The mapper
-reads dash-separated categories case-insensitively and ignores parenthesized
-day ranges when matching a category.
+Both readers require the `ACCIDENT_TYPE` column. Each mapper accepts a single
+line of text with a word or code beginning with two letters that may have
+digits between them. Control characters, missing-value markers, flags and
+non-text values are invalid. The [MP 299 report](https://www.bsee.gov/sites/bsee.gov/files/incident-summaries/forms/060214-pdf.pdf)
+uses `H2S`. That label alone leaves both fields unknown.
+
+Categories are case-insensitive. Hyphens and en dashes can separate them
+with or without spaces, as in `FATALITY-USCG jurisdiction`. The mapper
+recognizes parenthesized day ranges and compact forms such as `LTA>3days`.
+The [SM 106 report](https://www.bsee.gov/sites/bsee.gov/files/reports/safety/sm-106-apache-22-aug-2012.pdf)
+lists RW/JT and adds the lost-time description. Lost time takes precedence.
 
 The first matching row wins, regardless of the order of the source categories.
 These are inferred classifications. `unknown` means the label does not establish
@@ -71,10 +82,15 @@ that field. It does not rule out an injury.
 | Fatality | injury | fatality |
 | LTA | injury | lost_time |
 | RW/JT | injury | recordable |
-| Injury or Other Injury | injury | unknown |
+| Injury, Other Injury or Required Evacuation | injury | unknown |
 | Spill, Pollution, H2S Release or Gas Release | spill | unknown |
 | Equipment Failure | equipment_failure | unknown |
 | Other events, including Fire or Crane alone | unknown | unknown |
+
+The [GC 859 report](https://www.bsee.gov/sites/bsee.gov/files/gc-859-anadarko-10-feb-2017.pdf)
+records the evacuation of an injured worker. [30 CFR 250.188(a)(2)](https://www.govinfo.gov/content/pkg/CFR-2024-title30-vol2/xml/CFR-2024-title30-vol2-sec250-188.xml)
+covers evacuation of injured personnel. `Required Evacuation` alone leaves
+severity unknown. `Platform Evacuation` alone leaves both fields unknown.
 
 The [KC 291 report](https://www.bsee.gov/sites/bsee.gov/files/2026-11/KC%20291%20BP%20Exploration%20%26%20Production%2003-AUG-2026.pdf)
 documents lost time. The [WC 498 report](https://www.bsee.gov/sites/bsee.gov/files/2026-07/WC%20498%20B%20White%20Fleet%2002-May-2026_0.pdf)

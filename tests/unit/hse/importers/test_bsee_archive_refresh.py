@@ -13,6 +13,7 @@ from worldenergydata.hse.database.models import Base, HSEIncident, ViolationInci
 from worldenergydata.hse.importers.bsee_incidents_importer_url import (
     BSEEIncidentsImporterURL,
 )
+from worldenergydata.hse.importers.bsee_incinv_importer import BSEEIncInvImporter
 from worldenergydata.hse.importers.bsee_penalties_importer_url import (
     BSEEPenaltiesImporterURL,
 )
@@ -110,6 +111,66 @@ def test_archive_requires_zip_bytes(session):
     ):
         with pytest.raises(TypeError, match="bytes"):
             processor.process_zip_in_memory(bad)
+
+
+@pytest.mark.parametrize("route", ["file", "url"])
+@pytest.mark.parametrize(
+    "row,description,incident_type,suffix",
+    [
+        (
+            b"3/28/2025,16:43,G22868,MC 300,- Pollution - Incident >$25K"
+            b" - BLACK OUT\x96 DRIFT OFF- EDS,DISTRICT,Complete",
+            "black out– drift off- eds",
+            "spill",
+            "40785469958013085",
+        ),
+        (
+            b"2/14/2006,18:00,G12362,MP 299,- H2S,DISTRICT,Complete",
+            "h2s",
+            "unknown",
+            "51707369353217674",
+        ),
+    ],
+)
+def test_publisher_labels_survive_both_readers(
+    tmp_path, session, monkeypatch, route, row, description, incident_type, suffix
+):
+    table = INVESTIGATIONS.encode() + b"\n" + row + b"\n"
+    if route == "file":
+        local = BSEEIncInvImporter(tmp_path)
+        local.file_path.parent.mkdir()
+        local.file_path.write_bytes(table)
+        (record,) = local.load()
+    else:
+        importer = BSEEIncidentsImporterURL(session)
+        data = BytesIO()
+        with ZipFile(data, "w") as archive:
+            archive.writestr(importer.processor.member, table)
+        monkeypatch.setattr(
+            importer.scraper, "download_zip_to_memory", lambda *a, **kw: data.getvalue()
+        )
+        (record,) = importer.fetch_data()
+        assert record["incident_id"].endswith("-" + suffix)
+    assert description in record["description"]
+    assert (record["incident_type"], record["severity"]) == (incident_type, "unknown")
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        "DATE_OCCURRED\n",
+        "DATE_OCCURRED,ACCIDENT_TYPE\n3/28/2025\n",
+        "DATE_OCCURRED,ACCIDENT_TYPE\n3/28/2025,\n",
+        "DATE_OCCURRED,ACCIDENT_TYPE\n3/28/2025,NaN\n",
+        "DATE_OCCURRED,ACCIDENT_TYPE\n3/28/2025,LTA\x00bad\n",
+    ],
+)
+def test_file_refuses_invalid_accident_type(tmp_path, table):
+    importer = BSEEIncInvImporter(tmp_path)
+    importer.file_path.parent.mkdir()
+    importer.file_path.write_text(table)
+    with pytest.raises(ValueError, match="ACCIDENT_TYPE"):
+        importer.load()
 
 
 @pytest.mark.parametrize(
@@ -230,6 +291,11 @@ def test_investigation_classification_in_sqlite(session, monkeypatch):
         "1/2/2024,7:00,00001,AA 1,- LTA - Lifting Device,DISTRICT,Complete",
         "1/3/2024,7:00,00001,AA 1,- Crane - Voltage,DISTRICT,Complete",
         "1/4/2024,7:00,00001,AA 1,- LTA - Fatality,DISTRICT,Complete",
+        "3/9/2001,23:30,G05863,MC 687,- FATALITY-USCG jurisdiction,DISTRICT,Complete",
+        "8/22/2012,8:30,G02279,SM 106,- RW/JT (1-3 days) - Required Evacuation"
+        " - Required evacuation-LTA>3days,DISTRICT,Complete",
+        "2/10/2017,2:23,G24194,GC 859,- Required Evacuation,DISTRICT,Complete",
+        "10/23/2008,17:30,G02280,SM 130,- Required Evacuation - Injury to person,DISTRICT,Complete",
     ]
     with ZipFile(data, "w") as archive:
         archive.writestr(importer.processor.member, "\n".join([INVESTIGATIONS, *rows]))
@@ -247,4 +313,8 @@ def test_investigation_classification_in_sqlite(session, monkeypatch):
         ("injury", "lost_time"),
         ("unknown", "unknown"),
         ("injury", "fatality"),
+        ("injury", "fatality"),
+        ("injury", "lost_time"),
+        ("injury", "unknown"),
+        ("injury", "unknown"),
     ]

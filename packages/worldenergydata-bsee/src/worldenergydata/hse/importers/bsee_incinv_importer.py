@@ -1,11 +1,11 @@
-# ABOUTME: Importer for BSEE incident investigation raw data (tab-delimited txt)
+# ABOUTME: Importer for BSEE incident investigation raw data (comma-separated txt)
 # ABOUTME: Reads mv_acc_investigations.txt and maps to HSEIncident model
 
 """
 BSEE Incident Investigation Importer
 
 Reads the BSEE incident investigation raw data file (mv_acc_investigations.txt),
-a tab-delimited text file with columns:
+a comma-separated text file with columns:
     DATE_OCCURRED, MILITARY_TIME, LEASE_NUMBER, AREA_BLOCK,
     ACCIDENT_TYPE, PANEL_DISTRICT, STATUS
 
@@ -43,16 +43,12 @@ logger = get_logger(__name__)
 INCINV_SUBDIR = "IncInvRawData"
 INCINV_FILENAME = "mv_acc_investigations.txt"
 
-# Reject missing-value markers and require a word, even for unclassified labels.
+# A label needs a word or code such as H2S. Reject missing-value markers.
 _ACCIDENT_LABEL = PatternRule(
     "ACCIDENT_TYPE",
-    r"(?i)(?![- ]*(?:n/?a|nat|nan|none|null|true|false|inf|infinity)[- ]*\Z)"
-    r"(?=.*[a-z]{2})[^\x00-\x1f\x7f-\x9f\u2028\u2029]+\Z",
+    r"(?i)(?![-– ]*(?:n/?a|nat|nan|none|null|true|false|inf|infinity)[-– ]*\Z)"
+    r"(?=.*\b[a-z][0-9]*[a-z])[^\x00-\x1f\x7f-\x9f\u2028\u2029]+\Z",
 )
-
-# BSEE lists categories separated by dashes. Match the category name before
-# any parenthesized days, so 'Voltage' and 'No injury' cannot imply an injury.
-_CATEGORY = re.compile(r"(?:^|\s+-\s+)([^()]+?)(?=\s+\(|\s+-\s+|$)")
 
 # Only these injury codes establish severity, in descending priority.
 ACCIDENT_SEVERITY_MAP: Dict[str, str] = {
@@ -64,6 +60,7 @@ ACCIDENT_TYPE_MAP: Dict[str, str] = {
     **dict.fromkeys(ACCIDENT_SEVERITY_MAP, "injury"),
     "injury": "injury",
     "other injury": "injury",
+    "required evacuation": "injury",
     "spill": "spill",
     "pollution": "spill",
     "h2s release": "spill",
@@ -71,12 +68,20 @@ ACCIDENT_TYPE_MAP: Dict[str, str] = {
     "equipment failure": "equipment_failure",
 }
 
+# Look only for listed categories. A dash can be unspaced (FATALITY-USCG)
+# but must not split a negation. Day qualifiers include both (1-3) and >3days.
+_CATEGORY = re.compile(
+    r"(?:^|(?<!\bno)(?<!\bnon)[-–]) *("
+    + "|".join(map(re.escape, ACCIDENT_TYPE_MAP))
+    + r") *(?=[-–(]|> *\d+ *days?\b|$)"
+)
+
 
 class BSEEIncInvImporter:
     """
     Importer for BSEE incident investigation raw data.
 
-    Reads the tab-delimited mv_acc_investigations.txt file and produces
+    Reads the comma-separated mv_acc_investigations.txt file and produces
     normalized records compatible with the HSEIncident model.
 
     Attributes:
@@ -97,8 +102,8 @@ class BSEEIncInvImporter:
         """
         Load and normalize incident investigation records.
 
-        Reads the tab-delimited file, parses dates, maps accident types
-        to HSEIncident fields, and generates composite IDs.
+        Read a Windows-1252 CSV with text fields, preserving blank cells
+        for validation. Accident labels must satisfy both category mappers.
 
         Returns:
             List of normalized record dictionaries.
@@ -113,16 +118,19 @@ class BSEEIncInvImporter:
 
         logger.info("Reading incident investigations from %s", self.file_path)
 
+        # The C parser truncates text at a NUL before PatternRule can reject it.
         df = pd.read_csv(
             self.file_path,
-            sep=",",
+            engine="python",
             dtype=str,
-            encoding="latin-1",
-            quotechar='"',
+            encoding="cp1252",
+            keep_default_na=False,
         )
 
         # Strip whitespace from column names and values
         df.columns = df.columns.str.strip()
+        if "ACCIDENT_TYPE" not in df or df["ACCIDENT_TYPE"].isna().any():
+            raise ValueError("Missing ACCIDENT_TYPE")
         for col in df.columns:
             df[col] = df[col].str.strip()
 
@@ -240,15 +248,15 @@ class BSEEIncInvImporter:
     def _map_accident_type(self, raw_type: str) -> str:
         """Infer incident type from single-line BSEE category text, else unknown.
 
-        Require a string with a word of at least two letters and no control
-        characters. Missing-value markers and non-text scalars are invalid.
+        Require a word or code with two letters, optionally separated by
+        digits. Reject controls, missing-value markers and non-text scalars.
         """
         if (
             not isinstance(raw_type, str)
             or not _ACCIDENT_LABEL.validate(raw_type).is_valid
         ):
             raise ValueError("Invalid ACCIDENT_TYPE")
-        categories = _CATEGORY.findall(raw_type.lower().strip(" -"))
+        categories = _CATEGORY.findall(raw_type.lower())
         for label, value in ACCIDENT_TYPE_MAP.items():
             if label in categories:
                 return value
@@ -257,15 +265,15 @@ class BSEEIncInvImporter:
     def _map_severity(self, raw_type: str) -> str:
         """Infer injury severity from single-line BSEE category text, else unknown.
 
-        Require a string with a word of at least two letters and no control
-        characters. Missing-value markers and non-text scalars are invalid.
+        Require a word or code with two letters, optionally separated by
+        digits. Reject controls, missing-value markers and non-text scalars.
         """
         if (
             not isinstance(raw_type, str)
             or not _ACCIDENT_LABEL.validate(raw_type).is_valid
         ):
             raise ValueError("Invalid ACCIDENT_TYPE")
-        categories = _CATEGORY.findall(raw_type.lower().strip(" -"))
+        categories = _CATEGORY.findall(raw_type.lower())
         for label, value in ACCIDENT_SEVERITY_MAP.items():
             if label in categories:
                 return value

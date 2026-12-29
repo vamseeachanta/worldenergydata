@@ -169,6 +169,35 @@ class TestMapSeverity:
         assert importer._map_accident_type(label) == "injury"
         assert importer._map_severity(label) == expected
 
+    @pytest.mark.parametrize(
+        "label,expected",
+        [
+            ("- FATALITY-USCG jurisdiction", "fatality"),
+            (
+                "- RW/JT (1-3 days) - Required Evacuation - Required evacuation-LTA>3days",
+                "lost_time",
+            ),
+            ("- LTA (1-3) days-Fatality", "fatality"),
+            ("- RW/JT–LTA (>3 days)", "lost_time"),
+            ("- Required Evacuation", "unknown"),
+            ("- Required Evacuation - Injury to person", "unknown"),
+            ("- Required Evacuation - Crane", "unknown"),
+        ],
+    )
+    def test_reported_injury_categories(self, importer, label, expected):
+        assert importer._map_accident_type(label) == "injury"
+        assert importer._map_severity(label) == expected
+
+    def test_only_personnel_evacuation_implies_injury(self, importer):
+        assert importer._map_accident_type("- Platform Evacuation") == "unknown"
+        assert importer._map_accident_type("- Required Evacuation") == "injury"
+        assert importer._map_severity("- Required Evacuation") == "unknown"
+
+    @pytest.mark.parametrize("label", ["- Non-fatality", "No-injury"])
+    def test_negated_hyphenated_word_is_not_a_category(self, importer, label):
+        assert importer._map_accident_type(label) == "unknown"
+        assert importer._map_severity(label) == "unknown"
+
     def test_all_mapped_severities_are_valid(self, importer):
         """All mapped severity values should be valid enum values."""
         valid = {"fatality", "lost_time", "recordable", "near_miss", "minor"}
@@ -292,6 +321,8 @@ def test_accident_mappers_reject_invalid_labels(importer):
             "",
             " - ",
             "NaN",
+            "– NaN",
+            "– False",
             "NaT",
             "N/A",
             "2024-01-15T12:00:00Z",
