@@ -102,6 +102,33 @@ def test_recommendation_is_blind_to_the_actual_concept():
     )
 
 
+def test_satellite_label_does_not_supply_portfolio_inputs(tmp_path, monkeypatch):
+    from tests.modules.field_development.test_host_enrichment import _registry
+    from worldenergydata.field_development import host_enrichment
+    from worldenergydata.field_development.calibration import backtest_fields
+
+    monkeypatch.setattr(host_enrichment, "load_host_registry", _registry)
+    crosswalk = tmp_path / "crosswalk.csv"
+    crosswalk.write_text(
+        "og_field_name,matched,host_concept\nSynthetic Satellite,1,spar\n"
+    )
+    fields = tmp_path / "fields.csv"
+    fields.write_text(
+        "FIELD_NAME,COUNTRY,WATER_DEPTH_M\nSynthetic Satellite,Gulf of Mexico,1000\n"
+    )
+
+    rows = build_portfolio(crosswalk, fields)
+    (row,) = rows
+    assert row.actual == ConceptType.SUBSEA_TIEBACK
+    baseline = to_concept_from_crosswalk(row.match, base=row.concept)
+    report = backtest_fields([baseline], enrich=True)
+    assert report.n == 1
+    assert summarize(rows)["top1_match_rate"] == report.top1_acc == 0.0
+    assert row.concept.distance_to_host_km is None
+    assert row.concept.host_spare_capacity is None
+    assert row.concept.num_wells is None
+
+
 # --------------------------------------------------------------------------- #
 # Aggregation
 # --------------------------------------------------------------------------- #

@@ -3,9 +3,8 @@
 """
 Build an FDP portfolio for the BSEE-matched Gulf-of-Mexico fields.
 
-Reads the matched SubseaIQ→BSEE block crosswalk, builds a host-enriched
-:class:`FieldConcept` per field (``concept_type`` = the as-built host concept),
-runs the recommendation engine on a *blind probe* (answer stripped), and renders:
+Reads the matched SubseaIQ→BSEE block crosswalk, corrects satellite labels,
+runs the recommendation engine without as-built labels or host data, and renders:
 
 * one self-contained FDP HTML per field (``<slug>.html``),
 * an ``index.html`` with a sortable comparison table, and
@@ -70,20 +69,11 @@ def _narrative(row: PortfolioRow) -> str:
             f"fidelity)."
         )
     actual = _pretty(row.actual.value)
-    if row.is_match:
-        return (
-            f"The engine's top recommendation ({rec}) matches the concept actually "
-            f"built ({actual}). The recommendation is produced on a blind probe — "
-            f"the as-built concept is stripped before scoring — so the agreement "
-            f"reflects the depth, basin and host-proximity signal, not the answer."
-        )
+    comparison = "matches" if row.is_match else "differs from"
     return (
-        f"The engine's top recommendation ({rec}) differs from the concept actually "
-        f"built ({actual}). The recommendation is produced on a blind probe (the "
-        f"as-built concept stripped before scoring); the shortlist below shows where "
-        f"the built concept ranks. Divergence is expected where the real choice "
-        f"turned on data outside the engine's inputs (reserves, schedule, "
-        f"operator preference)."
+        f"The engine's top recommendation ({rec}) {comparison} the as-built "
+        f"concept ({actual}). The engine uses available water depth, fluid and "
+        "region. Without an independent host distance, it excludes tiebacks."
     )
 
 
@@ -145,10 +135,9 @@ def build_index(rows: list[PortfolioRow], summary: dict) -> str:
 <style>{_INDEX_CSS}</style></head><body><div class="wrap">
 <h1>Field Development Plan Portfolio — BSEE-matched Gulf of Mexico</h1>
 <p class="sub">{summary['n_total']} SubseaIQ fields that crosswalk to a real BSEE
-block. For each, the worldenergydata field-development engine (epic #567,
-calibration v2: basin prior + host enrichment) recommends a concept from the
-field inputs on a <b>blind probe</b> — the as-built concept is stripped before
-scoring — and we compare its top pick to what was actually built.</p>
+block. The engine ranks concepts using available water depth, fluid and region.
+We use the host registry only to correct as-built satellite labels before
+comparing them with the engine’s top picks.</p>
 <div class="cards">
 <div class="card"><div class="k">Matched fields</div>
 <div class="v">{summary['n_total']}</div></div>

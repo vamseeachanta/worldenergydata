@@ -1,23 +1,19 @@
 # ABOUTME: Build the BSEE-matched FDP portfolio — engine recommendation vs as-built.
-# ABOUTME: Issue #567 — crosswalk→FieldConcept, host-enriched, probe-blind recommend.
+# ABOUTME: Issue #567 — correct satellite labels and score blind recommendations.
 """
 worldenergydata.field_development.portfolio_matched
 ===================================================
 
 Assembles the **BSEE-matched** field portfolio: the SubseaIQ fields that
 crosswalk to a real BSEE block (``subseaiq_bsee_block_crosswalk.csv``, the rows
-flagged ``matched``). For each field it builds a :class:`FieldConcept` whose
-``concept_type`` is the **as-built** host concept (the ★ ground truth), applies
-the calibration-v2 host layer to the *inputs*
-(:func:`correct_satellite_labels` then :func:`enrich_concepts`), and runs the
-recommendation engine on a **probe** copy with the answer stripped — mirroring
-:func:`worldenergydata.field_development.calibration.backtest_fields` so the
-engine can never see the concept it is being scored against.
+flagged ``matched``). As in calibration, the host registry only corrects the
+as-built label for geographically matched satellites. The engine ranks concepts
+using available water depth, fluid and region. Observed host relationships
+would reveal the outcome if used to infer distance or spare capacity.
 
-This is the data layer behind ``scripts/field_development/build_fdp_portfolio_matched.py``;
-it is HTML-free and unit-tested. The summary it emits (per-field actual vs
-recommended + an aggregate top-1 match rate) is the same metric calibration pins,
-restricted to the matched-field universe.
+The top-1 match rate reported by ``scripts/field_development/build_fdp_portfolio_matched.py``
+includes every matched field with a known as-built concept.
+Calibration additionally requires finite water depth.
 """
 
 from __future__ import annotations
@@ -29,10 +25,7 @@ from typing import Optional
 
 from worldenergydata.field_development.data_availability import require_available_source
 from worldenergydata.field_development.enums import ConceptType
-from worldenergydata.field_development.host_enrichment import (
-    correct_satellite_labels,
-    enrich_concepts,
-)
+from worldenergydata.field_development.host_enrichment import correct_satellite_labels
 from worldenergydata.field_development.models import FieldConcept
 from worldenergydata.field_development.recommendation import recommend
 from worldenergydata.field_development.subseaiq import load_subseaiq_fields
@@ -52,9 +45,9 @@ class CrosswalkMatch:
 
 @dataclass
 class PortfolioRow:
-    """A matched field: its enriched concept, source row, and engine pick."""
+    """A matched field with its corrected label, source row and engine pick."""
 
-    concept: FieldConcept  # host-enriched; ``concept_type`` is the as-built actual
+    concept: FieldConcept  # ``concept_type`` is the as-built actual
     match: CrosswalkMatch
     recommended: Optional[ConceptType]
 
@@ -150,20 +143,18 @@ def build_portfolio(
 ) -> list[PortfolioRow]:
     """Build the matched-field portfolio rows from the curated data.
 
-    Pipeline (mirrors calibration v2): load matched crosswalk → join fields.csv
-    inputs → set as-built ``concept_type`` → :func:`correct_satellite_labels`
-    (fix the ground truth for known tieback satellites) → :func:`enrich_concepts`
-    (fill host-proximity inputs) → recommend on the blind probe.
+    Join fields.csv inputs to crosswalk labels, correct satellite labels, then
+    recommend on a copy stripped of the as-built concept and operator.
     """
     matches = load_matched_crosswalk(crosswalk_path)
     catalog = {f.name: f for f in load_subseaiq_fields(csv_path=fields_path)}
     concepts = [
         to_concept_from_crosswalk(m, base=catalog.get(m.og_field_name)) for m in matches
     ]
-    enriched = enrich_concepts(correct_satellite_labels(concepts))
+    corrected = correct_satellite_labels(concepts)
     return [
         PortfolioRow(concept=c, match=m, recommended=top_recommendation(c))
-        for m, c in zip(matches, enriched)
+        for m, c in zip(matches, corrected)
     ]
 
 
