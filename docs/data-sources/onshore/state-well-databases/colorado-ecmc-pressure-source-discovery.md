@@ -134,6 +134,15 @@ Refresh cadence:
 
 The curated Form 5A table preserves reported psig and converted psia, selected
 reference depth, raw HTML lineage, and `era=completion_initial_test`.
+The HTML parser and candidate builder require a complete test date. They
+accept M/D/YYYY, YYYY-MM-DD, or YYYYMMDD, including an integral YYYYMMDD
+value or a parsed pandas timestamp. A clock time alone leaves the date and
+year missing. Undated pressures remain candidates and cannot rank as earliest.
+Pressure, reference depth and atmospheric pressure must be finite positive
+numbers or numeric text. An invalid depth falls back to the next available
+depth, an invalid pressure excludes the reading, and an invalid atmospheric
+pressure stops the conversion.
+
 `TUBING_PRESS` is tagged `flowing_tubing_initial_test`; `CASING_PRESS` is
 tagged `initial_test_casing_pressure_unverified`. Both are candidate-only and
 not screen-promotable in [#751](https://github.com/vamseeachanta/worldenergydata/issues/751).
