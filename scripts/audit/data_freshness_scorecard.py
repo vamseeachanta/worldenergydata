@@ -17,6 +17,10 @@ import yaml
 # satisfy the reader's input contract, including when it is falsey.
 _DEFAULT: Any = object()
 
+# These scheduler jobs replace the same files, even on short or empty runs.
+# Only a verified table inventory establishes coverage and its check date.
+INVENTORY_REQUIRED = frozenset({"metocean", "ukcs"})
+
 
 def _load_yaml(path: Path) -> dict[str, Any]:
     if not path.exists():
@@ -163,8 +167,8 @@ def _refresh_record(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Read one run given two root Paths, a module ID and a relative output path.
 
-    Prefer the external manifest. A partial scheduler run cannot replace the
-    saved count, timestamps or headers, even when its status says success.
+    For forecasts and UKCS use the independently published inventory. Older
+    command manifests also contain tables. Scheduler write counts do not.
     """
     from worldenergydata.scheduler.output import validate_output_dir
 
@@ -178,11 +182,17 @@ def _refresh_record(
         raise ValueError("expected a relative module output path")
 
     folder = data_root / relative
+    if module_id in INVENTORY_REQUIRED:
+        accepted = _load_json(folder / "_accepted.json")
+        if accepted:
+            return {}, accepted
     manifest = _load_json(folder / "manifest.json")
     if not manifest:
         folder = project_root / "data" / "modules" / module_id
         manifest = _load_json(folder / "manifest.json")
-    # Metocean reports "Partial ...", BSEE prefixes "[partial:deterministic]".
+    if module_id in INVENTORY_REQUIRED and not manifest.get("tables"):
+        return {}, {}
+    # Other scheduler jobs can explicitly flag partial results.
     warning = manifest.get("error_msg") or ""
     if warning.lstrip().lower().startswith(("partial ", "[partial:")):
         return {}, {}

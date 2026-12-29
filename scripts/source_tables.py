@@ -77,18 +77,31 @@ def sodir(stage, fetch):
 
 
 def metocean(stage, fetch):
-    """Stage hourly JSON from a byte transport, allowing gaps within a location."""
+    """Stage forecasts in a directory Path using a callable byte transport.
+
+    Each location needs unique UTC hours and at least one finite measurement.
+    Individual variables can be entirely null.
+    """
     import pandas as pd
 
+    from worldenergydata.bsee.analysis.annual_duration_summary import _label
     from worldenergydata.metocean.clients.metocean_api_adapter import _real
     from worldenergydata.metocean.clients.open_meteo_client import OpenMeteoClient
     from worldenergydata.scheduler.jobs.metocean_refresh import (
         MetoceanRefreshJob,
         _safe_slug,
     )
+    from worldenergydata.scheduler.output import validate_output_dir
+
+    validate_output_dir(stage)
+    if not isinstance(stage, Path) or not callable(fetch):
+        raise TypeError("expected a staging Path and a callable transport")
 
     class Client(OpenMeteoClient):
         def _get_json(self, url, params):
+            """Read the marine endpoint with the client's query dictionary."""
+            if _label(url, "url") != "/v1/marine" or not isinstance(params, dict):
+                raise ValueError("invalid forecast request")
             payload = json.loads(fetch(self.base_url + url, params))
             hourly = payload["hourly"]
             if set(hourly) != {"time", *self.ALL_HOURLY_VARS} or any(
@@ -97,7 +110,9 @@ def metocean(stage, fetch):
             ):
                 raise ValueError("forecast columns changed or incomplete")
             for stamp in hourly["time"]:
-                datetime.strptime(stamp, "%Y-%m-%dT%H:%M")
+                hour = datetime.strptime(stamp, "%Y-%m-%dT%H:00")
+                if hour.isoformat(timespec="minutes") != stamp:
+                    raise ValueError("invalid forecast hour")
             measured = False
             for name in self.ALL_HOURLY_VARS:
                 for value in hourly[name]:
@@ -122,6 +137,8 @@ def metocean(stage, fetch):
                 raise ValueError(
                     f'check forecast columns or response for {location["name"]}'
                 )
+            if len({row["forecast_time"] for row in rows}) != len(rows):
+                raise ValueError(f'duplicate forecast hour for {location["name"]}')
             filename = f'open_meteo_{_safe_slug(location["name"])}.parquet'
             pd.DataFrame(rows).to_parquet(stage / filename, index=False)
             tables.append(filename)
@@ -197,6 +214,7 @@ def ukcs(stage, fetch, *, year=_CURRENT_YEAR):
 
     Omit year for the UTC year or pass a positive Python or NumPy integer.
     PPRS periods are integers or decimal strings. Null measurements are gaps.
+    Each normalized field, year and month must identify a single record.
     """
     import numpy as np
 
@@ -257,7 +275,11 @@ def ukcs(stage, fetch, *, year=_CURRENT_YEAR):
     }
     if legacy.intersection(raw.columns):
         raise ValueError("conflicting UKCS production schemas")
-    normalized = production.UKCSFieldProductionLoader().load(raw)
+    loader = production.UKCSFieldProductionLoader()
+    normalized = loader.load(raw)
+    # Use the consumer's key check across all pages after case, whitespace
+    # and numeric period normalization.
+    loader.annual_aggregate(normalized)
     produced = [
         "oil_bbl",
         "water_bbl",

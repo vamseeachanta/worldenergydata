@@ -22,14 +22,14 @@ def table(count=100, columns="a,b", value=1):
     return (columns + "\n" + f"{value},2\n" * count).encode()
 
 
-def project(root, names=("alpha",)):
+def project(root, names=("alpha",), *, count=100, interval=7):
     (root / "data").mkdir()
     rows = {
         name: dict(
-            record_count=100,
+            record_count=count,
             last_refresh="2026-12-18",
             freshness_status="fresh",
-            refresh_interval_days=7,
+            refresh_interval_days=interval,
         )
         for name in names
     }
@@ -682,3 +682,270 @@ def test_invalid_timestamp_cannot_supply_only_measurement(command, tmp_path):
     reply = json.dumps({"hourly": hourly}).encode()
     with pytest.raises(ValueError, match="forecast"):
         command.ADAPTERS["metocean"](tmp_path, lambda *args: reply)
+
+
+def forecast_payload(hours):
+    from worldenergydata.metocean.clients.open_meteo_client import OpenMeteoClient
+
+    hourly = {name: [0] * len(hours) for name in OpenMeteoClient.ALL_HOURLY_VARS}
+    hourly["time"] = [f"2026-12-29T{i:02}:00" for i in hours]
+    return {"hourly": hourly}
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("accepted", [False, True])
+def test_short_scheduler_forecast_without_warning_keeps_coverage(
+    command, tmp_path, monkeypatch, accepted
+):
+    from scripts.audit.data_freshness_scorecard import build_scorecard
+    from worldenergydata.metocean.clients.open_meteo_client import OpenMeteoClient
+    from worldenergydata.scheduler.jobs.base import write_success_manifest
+    from worldenergydata.scheduler.jobs.metocean_refresh import MetoceanRefreshJob
+
+    project(tmp_path, ("metocean",), count=48, interval=1)
+    root = tmp_path / "store"
+    live = root / "modules/metocean"
+    if accepted:
+        full = (200, json.dumps(forecast_payload(range(24))).encode(), {})
+        replies(monkeypatch, full, full)
+        assert command.run(tmp_path, root, now=NOW) == 0
+    scheduled = NOW + timedelta(days=2)
+    saved = command.read_scorecard(tmp_path, root, scheduled)
+    responses = iter(forecast_payload(range(n)) for n in (24, 1))
+    monkeypatch.setattr(OpenMeteoClient, "_get_json", lambda *a, **kw: next(responses))
+    result = MetoceanRefreshJob().run(
+        dict(
+            output_dir=live,
+            locations=[
+                dict(name="GOM", lat=28.5, lon=-88.5),
+                dict(name="NCS", lat=60, lon=2),
+            ],
+        )
+    )
+    assert (result.status, result.records_updated, result.error_msg) == (
+        "success",
+        25,
+        None,
+    )
+    result.start_time = result.end_time = scheduled
+    write_success_manifest(result.job_name, live, result, "daily")
+    for card in (
+        command.read_scorecard(tmp_path, root, scheduled),
+        build_scorecard(tmp_path, scheduled.date().isoformat(), root),
+    ):
+        row = card["modules"]["metocean"]
+        assert (row["record_count"], row["freshness_status"]) == (48, "stale")
+        assert row["last_refresh"] == saved["modules"]["metocean"]["last_refresh"]
+        assert card.get("column_signatures") == saved.get("column_signatures")
+
+    later = scheduled + timedelta(days=2)
+    replies(
+        monkeypatch,
+        *(
+            (200, json.dumps(forecast_payload(range(n))).encode(), {})
+            for n in (23, 1, 24, 22, 23, 23)
+        ),
+    )
+    assert command.run(tmp_path, root, now=later) == 1
+    failed = log(root)[-1]
+    assert (failed["before"], failed["after"]) == (48, 48)
+    if accepted:
+        # A previously verified location needs 23 of its 24 hours even if
+        # the scheduler has overwritten its live table with just one hour.
+        assert command.run(tmp_path, root, now=later) == 1
+        assert "24 -> 22" in log(root)[-1]["error"]
+    assert command.run(tmp_path, root, now=later) == 0
+    assert log(root)[-1]["after"] == 46
+
+
+def production_page(ids, more=False):
+    features = [
+        dict(
+            attributes=dict(
+                OBJECTID=i,
+                FIELDNAME=f"F{i}",
+                PERIODYR=2027,
+                PERIODMNTH=1,
+                OILPRODMAS=10,
+            )
+        )
+        for i in ids
+    ]
+    body = json.dumps(dict(features=features, exceededTransferLimit=more)).encode()
+    return 200, body, {}
+
+
+def empty_ukcs_scheduler(monkeypatch, live):
+    from worldenergydata.scheduler.jobs.ukcs_refresh import UkcsRefreshJob
+
+    empty = requests.Response()
+    empty.status_code = 200
+    empty._content = b'{"features":[]}'
+    monkeypatch.setattr(requests, "get", lambda *a, **kw: empty)
+    return UkcsRefreshJob().run(dict(output_dir=live, year=2027, force_refresh=True))
+
+
+@pytest.mark.slow
+def test_empty_scheduler_cannot_erase_accepted_ukcs_year(
+    command, tmp_path, monkeypatch
+):
+    from scripts.audit.data_freshness_scorecard import build_scorecard
+    from worldenergydata.scheduler.jobs.base import write_success_manifest
+
+    project(tmp_path, ("ukcs",), interval=30)
+    root = tmp_path / "store"
+    live = root / "modules/ukcs"
+    jan = datetime(2027, 1, 18, tzinfo=timezone.utc)
+    feb = jan + timedelta(days=31)
+    replies(monkeypatch, production_page(range(250)))
+    assert command.run(tmp_path, root, now=jan) == 0
+    saved = command.read_scorecard(tmp_path, root, jan)
+    result = empty_ukcs_scheduler(monkeypatch, live)
+    assert (result.status, result.records_updated) == ("success", 0)
+    result.start_time = result.end_time = feb
+    write_success_manifest(result.job_name, live, result, "monthly")
+    for card in (
+        command.read_scorecard(tmp_path, root, feb),
+        build_scorecard(tmp_path, feb.date().isoformat(), root),
+    ):
+        row = card["modules"]["ukcs"]
+        assert (row["record_count"], row["freshness_status"]) == (250, "stale")
+        assert (
+            row["last_refresh"] == row["scheduler_last_success_ts"] == jan.isoformat()
+        )
+        assert card["column_signatures"] == saved["column_signatures"]
+
+    replies(monkeypatch, *(production_page(range(n)) for n in (1, 237, 238)))
+    assert command.run(tmp_path, root, now=feb) == 1
+    assert "250 -> 1" in log(root)[-1]["error"]
+    later = feb + timedelta(days=31)
+    assert command.run(tmp_path, root, now=later) == 1
+    assert "250 -> 237" in log(root)[-1]["error"]
+    assert command.run(tmp_path, root, now=later) == 0
+    assert log(root)[-1]["after"] == 238
+
+
+def published_files(root):
+    return {
+        p: p.read_bytes()
+        for p in root.rglob("*")
+        if p.is_file() and p.name != "refresh.jsonl"
+    }
+
+
+def test_overlapping_ukcs_pages_cannot_replace_production(
+    command, tmp_path, monkeypatch
+):
+    project(tmp_path, ("ukcs",))
+    root = tmp_path / "store"
+    jan = datetime(2027, 1, 18, tzinfo=timezone.utc)
+    replies(
+        monkeypatch,
+        production_page(range(1, 251)),
+        production_page(range(1, 201), more=True),
+        production_page(range(181, 231)),
+    )
+    assert command.run(tmp_path, root, now=jan) == 0
+    held = published_files(root)
+    assert command.run(tmp_path, root, now=jan + timedelta(days=8)) == 1
+    assert "20 duplicate UKCS" in log(root)[-1]["error"]
+    assert published_files(root) == held
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("both", [True, False])
+def test_repeated_forecast_hour_cannot_replace_distinct_hours(
+    command, tmp_path, monkeypatch, both
+):
+    project(tmp_path, ("metocean",), count=48, interval=1)
+    root = tmp_path / "store"
+    full = (200, json.dumps(forecast_payload(range(24))).encode(), {})
+    repeated = (200, json.dumps(forecast_payload(list(range(12)) * 2)).encode(), {})
+    replies(monkeypatch, full, full, repeated if both else full, repeated)
+    assert command.run(tmp_path, root, now=NOW) == 0
+    held = published_files(root)
+    later = NOW + timedelta(days=8)
+    assert command.run(tmp_path, root, now=later) == 1
+    assert "duplicate forecast hour" in log(root)[-1]["error"]
+    assert published_files(root) == held
+    row = command.read_scorecard(tmp_path, root, later)["modules"]["metocean"]
+    assert (row["record_count"], row["freshness_status"]) == (48, "stale")
+
+
+def test_adapter_and_refresh_refuse_bad_arguments_before_fetch(
+    command, tmp_path, monkeypatch
+):
+    import numpy as np
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("invalid inputs reached the transport")
+
+    monkeypatch.setattr(requests, "get", unexpected)
+    monkeypatch.setitem(command.ADAPTERS, "alpha", unexpected)
+    row = dict(record_count=np.int32(10), refresh_interval_days=np.int32(1))
+    for bad in (
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.ma.array(1, mask=True),
+        float("nan"),
+        None,
+        timedelta(days=1),
+        np.timedelta64(1),
+        datetime(2027, 1, 1),
+        np.datetime64("2027"),
+        1j,
+        "../bad",
+    ):
+        with pytest.raises((TypeError, ValueError)):
+            command.ADAPTERS["metocean"](bad, unexpected)
+        with pytest.raises((TypeError, ValueError)):
+            command.ADAPTERS["metocean"](tmp_path, bad)
+        for index in range(6):
+            args = ["alpha", row, tmp_path, "modules/alpha", NOW, {}]
+            args[index] = bad
+            with pytest.raises((TypeError, ValueError)):
+                command.refresh(*args)
+        for field in row:
+            with pytest.raises((TypeError, ValueError)):
+                command.refresh(
+                    "alpha", {**row, field: bad}, tmp_path, "modules/alpha", NOW, {}
+                )
+
+
+def test_refresh_accepts_int32_counts_and_interval(command, tmp_path, monkeypatch):
+    import numpy as np
+
+    monkeypatch.setitem(command.ADAPTERS, "alpha", adapter)
+    replies(monkeypatch, (200, table(95), {}))
+    row = dict(record_count=np.int32(100), refresh_interval_days=np.int32(1))
+    result = command.refresh("alpha", row, tmp_path, "modules/alpha", NOW, {})
+    assert result["after"] == 95
+    manifest = json.loads((tmp_path / "modules/alpha/manifest.json").read_text())
+    assert manifest["refresh_interval_days"] == 1
+
+
+def test_empty_scheduler_file_does_not_start_a_ukcs_year(
+    command, tmp_path, monkeypatch
+):
+
+    project(tmp_path, ("ukcs",))
+    root = tmp_path / "store"
+    live = root / "modules/ukcs"
+    result = empty_ukcs_scheduler(monkeypatch, live)
+    assert result.status == "success"
+    jan = datetime(2027, 1, 18, tzinfo=timezone.utc)
+    replies(monkeypatch, production_page([]), production_page([1]))
+    assert command.run(tmp_path, root, now=jan) == 0
+    assert log(root)[-1]["status"] == "waiting"
+    assert command.run(tmp_path, root, now=jan) == 0
+    assert log(root)[-1]["after"] == 1
+
+
+def test_forecast_rejects_subhourly_padding(command, tmp_path):
+    payload = forecast_payload([0, 1])
+    payload["hourly"]["time"][1] = "2026-12-29T00:30"
+    with pytest.raises(ValueError, match="forecast"):
+        command.ADAPTERS["metocean"](
+            tmp_path, lambda *args: json.dumps(payload).encode()
+        )

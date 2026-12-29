@@ -25,6 +25,8 @@ if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(ROOT))
 
 from scripts.audit.data_freshness_scorecard import (
+    INVENTORY_REQUIRED,
+    _load_json,
     _output_directories,
     _parse_datetime,
     column_signature,
@@ -254,11 +256,39 @@ def publish(files, work):
 
 
 def refresh(name, row, root, output, now, known):
-    """Refresh one scheduled module from its scorecard row and ordered signatures.
+    """Refresh a registered source at an aware instant under a data root Path.
 
-    Paths are a data root and a relative output. The check time is UTC.
+    Supply a relative output path, a dictionary of table names to signatures,
+    and a scorecard dictionary with a nonnegative count and positive interval
+    in days (Python or NumPy integers). UKCS uses the UTC production year.
     """
-    live = root / output
+    from worldenergydata.bsee.analysis.annual_duration_summary import _integer, _label
+    from worldenergydata.scheduler.output import validate_output_dir
+
+    if _label(name, "source") not in ADAPTERS:
+        raise ValueError("unknown refresh source")
+    if not isinstance(row, dict) or not isinstance(known, dict):
+        raise TypeError("expected a scorecard row and table signatures")
+    for filename, signature in known.items():
+        _label(filename, "table")
+        _label(signature, "signature")
+    before = _integer(row.get("record_count"), "record_count")
+    interval = _integer(row.get("refresh_interval_days"), "refresh_interval_days")
+    if before < 0 or interval <= 0:
+        raise ValueError("invalid source count or interval")
+    if not isinstance(now, datetime) or now.utcoffset() is None:
+        raise ValueError("expected a timezone-aware check time")
+    now = now.astimezone(timezone.utc)
+    validate_output_dir(output)
+    relative = Path(output)
+    if (
+        not isinstance(root, Path)
+        or relative.anchor
+        or not relative.parts
+        or ".." in relative.parts
+    ):
+        raise ValueError("expected a root Path and relative output path")
+    live = root / relative
     if not live.resolve().is_relative_to(root.resolve()):
         raise ValueError("source folder outside data root")
     with TemporaryDirectory(prefix="public-refresh-") as temp:
@@ -266,7 +296,6 @@ def refresh(name, row, root, output, now, known):
         stage = work / "data"
         stage.mkdir()
         fetch = Downloads(root, work)
-        before = row["record_count"]
         if name == "wind":
             tables = ADAPTERS[name](stage, fetch, live=live)
         elif name == "ukcs":
@@ -284,8 +313,9 @@ def refresh(name, row, root, output, now, known):
             ]
             last = _parse_datetime(row.get("last_refresh"))
             previous_year = max(years, default=last.year if last else now.year)
-            current = live / f"ukcs_production_{now.year}_monthly.parquet"
-            if previous_year < now.year and not current.exists():
+            # An empty scheduler run can create a current-year file before
+            # the first release. validate() still checks any held table.
+            if previous_year < now.year:
                 if not tables:
                     return dict(
                         status="waiting",
@@ -305,6 +335,15 @@ def refresh(name, row, root, output, now, known):
         ):
             baseline = ROOT / "data/modules" / name
         total, inventory, first = validate(stage, baseline, tables, before, known)
+        accepted = live / "_accepted.json" if name in INVENTORY_REQUIRED else None
+        if accepted is not None:
+            # The scheduler can overwrite individual live tables as well as
+            # manifest.json. Keep the last verified per-table minimum too.
+            previous = _load_json(accepted).get("tables", {})
+            for filename in inventory.keys() & previous.keys():
+                check_count(
+                    filename, previous[filename]["rows"], inventory[filename]["rows"]
+                )
         changed = []
         files = []
         for path in sorted(stage.rglob("*")):
@@ -339,11 +378,14 @@ def refresh(name, row, root, output, now, known):
                 status="success",
                 last_success_ts=stamp,
                 records_updated=total,
-                refresh_interval_days=row["refresh_interval_days"],
+                refresh_interval_days=interval,
                 tables=inventory,
                 requests=fetch.receipts,
             ),
         )
+        if accepted is not None:
+            shutil.copyfile(work / "manifest", work / "accepted")
+            files.append((work / "accepted", accepted))
         files.extend(
             [
                 (work / "metadata", live / "_metadata.json"),
