@@ -39,6 +39,17 @@ These synthetic records use the following conventions:
 
 ## Usage
 
+A standalone call defaults to Green Canyon. The saved wells have different
+identifiers because `save_test_data` generates leases first and uses each
+lease's area.
+
+```pycon
+>>> from worldenergydata.testing.data.bsee_data_converter import BSEEDataConverter
+>>> BSEEDataConverter(seed=42).generate_api_number()
+'608114190601'
+
+```
+
 ```python
 import pandas as pd
 
@@ -62,8 +73,9 @@ production['PRODUCTION_DATE'] = pd.to_datetime(
   synthetic samples, with no geographic or chronological guarantees.
 - [BOEM area codes](https://www.data.boem.gov/Main/HtmlPage.aspx?page=boreholeFields)
   give GC 60811, MC 60817, WR 60812 and AT 60818.
-- [BSEE well numbering](https://www.bsee.gov/sites/bsee.gov/files/notices-to-lessees-ntl/notices-to-lessees/09-g33.pdf#page=5)
-  specifies field widths of 2, 3, 5 and 2 digits and sequences 1 through 60,000.
+- [NTL 2009-G33, page 5](https://www.bsee.gov/sites/bsee.gov/files/notices-to-lessees-ntl/notices-to-lessees/09-g33.pdf#page=5)
+  describes the field widths of 2, 3, 5 and 2 digits and sequences 1 through
+  60,000 used in these samples. The notice expired on November 3, 2014.
 
 ## Continual improvement
 
