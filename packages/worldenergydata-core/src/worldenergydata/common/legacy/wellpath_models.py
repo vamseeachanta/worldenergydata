@@ -12,12 +12,12 @@ from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
+from worldenergydata.common.legacy.wellpath_database import BASE_EXT, WELL_NAME
+from worldenergydata.common.legacy.wellpath_trajectory import _finite
 from worldenergydata.common.logging import get_logger
+from worldenergydata.common.validation import validate_coordinates
 
 logger = get_logger(__name__)
-
-# Database file extension
-BASE_EXT: str = ".db"
 
 
 @dataclass
@@ -83,31 +83,53 @@ class NewWell:
         self.altitude: float = alt
 
     def create(self, wellnames_given: list[str] | None = None) -> None:
-        """Create the well databases and tables.
+        """Register an exact nonblank well filename stem and its surface.
 
-        Args:
-            wellnames_given: Optional list of existing well names to check for duplicates.
+        Latitude (−90 to 90 degrees), longitude (−180 to 180 degrees) and
+        altitude (metres) must be finite Python or NumPy integer or float
+        scalars. The optional name cache is a list of valid well names.
+        A duplicate name or an existing file raises FileExistsError.
         """
-        if wellnames_given and (
-            self.newname in wellnames_given
-            or self.newname.replace("'", "") in wellnames_given
+        if wellnames_given is None:
+            wellnames_given = []
+        if not isinstance(wellnames_given, list) or any(
+            not isinstance(name, str) or not WELL_NAME.validate(name).is_valid
+            for name in (self.newname, *wellnames_given)
         ):
-            self.newname += "2"
-            return
+            raise ValueError("Expected valid well names")
+        _finite(
+            latitude=self.latitude, longitude=self.longitude, altitude=self.altitude
+        )
+        # SQLite binds some NumPy scalars as blobs. Convert only after validation.
+        lat, lon, alt = (
+            float(self.latitude),
+            float(self.longitude),
+            float(self.altitude),
+        )
+        valid, message = validate_coordinates(lat, lon)
+        if not valid:
+            raise ValueError(message)
 
-        # Readers and deletion use the literal name. Keep it a single filename.
-        if not self.newname or any(c in self.newname for c in "/\\:"):
-            raise ValueError("Expected a well name without path separators")
+        if self.newname in wellnames_given:
+            raise FileExistsError(f"Well {self.newname} already exists")
         path = Path(self.newname + BASE_EXT)
-        path.touch(exist_ok=False)
+        created = False
         try:
-            # One transaction covers the registry and all three well tables.
             with closing(sqlite3.connect("wellnames.db")) as con, con:
+                con.execute("BEGIN IMMEDIATE")
+                if con.execute(
+                    "SELECT 1 FROM wells WHERE name = ?", (self.newname,)
+                ).fetchone():
+                    raise FileExistsError(f"Well {self.newname} already exists")
+                path.touch(exist_ok=False)
+                created = True
                 con.execute("ATTACH DATABASE ? AS well", (str(path),))
                 con.execute(
                     "INSERT INTO wells VALUES (?, ?, ?, ?)",
-                    (self.newname, self.latitude, self.longitude, self.altitude),
+                    (self.newname, lat, lon, alt),
                 )
+                con.execute("CREATE TABLE well.well_owner(name TEXT PRIMARY KEY)")
+                con.execute("INSERT INTO well.well_owner VALUES (?)", (self.newname,))
                 con.execute(
                     "CREATE TABLE well.geosurvey("
                     "Depth REAL PRIMARY KEY, Inc REAL, Azi REAL, TVD REAL, "
@@ -120,7 +142,7 @@ class NewWell:
                     "Fm_TVD REAL, Fm_Inc REAL, Fm_Azi REAL, Fm_North REAL, "
                     "Fm_East REAL, Fm_alt REAL, Fm_lat REAL, Fm_lon REAL)"
                 )
-                surface = (self.altitude, self.latitude, self.longitude)
+                surface = (alt, lat, lon)
                 con.execute(
                     "INSERT INTO well.stratigraphy VALUES "
                     "(0,'Holocene','#fef2e0',0,0,0,0,0,?,?,?)",
@@ -131,7 +153,8 @@ class NewWell:
                 )
                 con.execute("INSERT INTO well.wellmap VALUES (?,?,?)", surface)
         except Exception:
-            path.unlink(missing_ok=True)
+            if created:
+                path.unlink(missing_ok=True)
             raise
 
 

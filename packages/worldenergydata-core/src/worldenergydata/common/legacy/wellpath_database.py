@@ -15,11 +15,20 @@ from typing import Any
 import pandas as pd
 
 from worldenergydata.common.logging import get_logger
+from worldenergydata.common.validation import PatternRule
 
 logger = get_logger(__name__)
 
 # Database file extension
 BASE_EXT: str = ".db"
+
+# Names are literal filename stems. Reserve the application's shared databases.
+WELL_NAME = PatternRule(
+    "well name",
+    r'(?i)^(?!(?:wellnames|geocolors)\Z)(?=.*\S)[^/\\:*?"<>|\x00-\x1f\x7f]+\Z',
+    description="a nonblank well name without control characters or path separators",
+)
+_LEGACY_STEM = str.maketrans({".": "_", "'": None})
 
 
 def first_start(wellnames_given: list[str] | None = None) -> list[str]:
@@ -29,13 +38,18 @@ def first_start(wellnames_given: list[str] | None = None) -> list[str]:
     existing well names from the database.
 
     Args:
-        wellnames_given: Optional list to populate with existing well names.
+        wellnames_given: Optional list of nonblank well filename stems to extend.
 
     Returns:
         List of existing well names from the database.
     """
     if wellnames_given is None:
         wellnames_given = []
+    elif not isinstance(wellnames_given, list) or any(
+        not isinstance(name, str) or not WELL_NAME.validate(name).is_valid
+        for name in wellnames_given
+    ):
+        raise ValueError("Expected a list of well names")
 
     logger.info("first start")
     if not os.path.exists("wellnames.db"):
@@ -51,7 +65,7 @@ def first_start(wellnames_given: list[str] | None = None) -> list[str]:
         cursor.execute(sql)
         con.close()
     else:
-        logger.info("file wellnames.db already exists", " load wells from database...")
+        logger.info("Loading wells from wellnames.db")
         con = sqlite3.connect("wellnames.db")
         cursor = con.cursor()
         sql = "SELECT * FROM wells"
@@ -96,38 +110,58 @@ def load_well_names() -> list[tuple[str, ...]]:
 
 
 def delete_well(well_name: str) -> None:
-    """Delete a well from the database.
+    """Delete an exact nonblank string identifier that is a well filename stem.
 
-    Args:
-        well_name: Name of the well to delete.
+    When names could refer to the same legacy file, require a separate survey
+    with matching ownership for each. Leave ambiguous files for manual recovery.
     """
+    if not isinstance(well_name, str) or not WELL_NAME.validate(well_name).is_valid:
+        raise ValueError("Expected a valid well name")
+    path = Path(well_name + BASE_EXT)
     with closing(sqlite3.connect("wellnames.db")) as con, con:
-        deleted = con.execute("DELETE FROM wells WHERE Name = ?", (well_name,))
-        if not deleted.rowcount:
+        con.execute("BEGIN IMMEDIATE")
+        # Legacy creation stripped apostrophes and replaced periods. Compare
+        # case-insensitively even when inspecting a registry moved from Windows.
+        key = well_name.translate(_LEGACY_STEM).casefold()
+        aliases = [
+            name
+            for (name,) in con.execute("SELECT name FROM wells")
+            if isinstance(name, str) and name.translate(_LEGACY_STEM).casefold() == key
+        ]
+        if well_name not in aliases:
             return
-        # A failed legacy creation could leave two names for one file. A
-        # read of the dotted name may also have created an empty SQLite file.
-        aliases = con.execute(
-            "SELECT name FROM wells WHERE replace(name, '.', '_') = ?", (well_name,)
-        )
-        for (name,) in aliases:
-            other = Path(name + BASE_EXT)
-            if not other.is_file() or not other.stat().st_size:
-                raise ValueError(
-                    f"Cannot delete ambiguous well database for {well_name}"
-                )
-    Path(well_name + BASE_EXT).unlink(missing_ok=True)
+        if len(aliases) > 1:
+            error = f"Cannot delete ambiguous well database for {well_name}"
+            if len(set(aliases)) != len(aliases):
+                raise ValueError(error)
+            for name in aliases:
+                # Read-only mode also prevents probing a missing file from
+                # creating an empty database next to the only survey.
+                uri = Path(name + BASE_EXT).absolute().as_uri() + "?mode=ro"
+                try:
+                    with closing(sqlite3.connect(uri, uri=True)) as well:
+                        owners = well.execute(
+                            "SELECT name FROM well_owner WHERE EXISTS (SELECT 1 FROM geosurvey)"
+                        ).fetchall()
+                except sqlite3.DatabaseError as exc:
+                    raise ValueError(error) from exc
+                if owners != [(name,)]:
+                    raise ValueError(error)
+        con.execute("DELETE FROM wells WHERE name = ?", (well_name,))
+        path.unlink(missing_ok=True)
 
 
 def get_well_surface_data(well_name: str) -> tuple[float, float, float]:
     """Get surface location data for a well.
 
     Args:
-        well_name: Name of the well.
+        well_name: Exact, nonblank string identifier usable as a well filename stem.
 
     Returns:
         Tuple of (altitude, latitude, longitude).
     """
+    if not isinstance(well_name, str) or not WELL_NAME.validate(well_name).is_valid:
+        raise ValueError("Expected a valid well name")
     gcon: sqlite3.Connection = sqlite3.connect("wellnames.db")
     cursor: sqlite3.Cursor = gcon.cursor()
     cursor.execute(

@@ -2,7 +2,11 @@
 
 import os
 import sqlite3
+from datetime import datetime, timedelta
+from pathlib import Path
+from unittest.mock import Mock
 
+import numpy as np
 import pytest
 
 from worldenergydata.common.legacy.wellpath_database import (
@@ -10,6 +14,7 @@ from worldenergydata.common.legacy.wellpath_database import (
     first_start,
     get_well_surface_data,
     load_all_wells,
+    load_survey_data,
 )
 from worldenergydata.common.legacy.wellpath_models import (
     BASE_EXT,
@@ -19,6 +24,21 @@ from worldenergydata.common.legacy.wellpath_models import (
     Well,
     WellMap,
     WellSurface,
+)
+
+INVALID_SCALARS = (
+    np.nan,
+    None,
+    True,
+    np.bool_(False),
+    np.ma.masked,
+    np.ma.array(1, mask=True),
+    timedelta(days=1),
+    datetime(2020, 1, 1),
+    np.timedelta64(1, "ns"),
+    np.datetime64("2020-01-01"),
+    1 + 0j,
+    np.complex128(1),
 )
 
 
@@ -178,16 +198,151 @@ class TestNewWellCreate:
         finally:
             os.chdir(original_dir)
 
-    def test_create_duplicate_name_adds_suffix(self, tmp_path):
-        """Test that duplicate names get a '2' suffix."""
-        original_dir = os.getcwd()
-        os.chdir(tmp_path)
-        try:
-            nw = NewWell("Existing", 0, 0, 0)
-            nw.create(wellnames_given=["Existing"])
-            assert nw.newname == "Existing2"
-        finally:
-            os.chdir(original_dir)
+    def test_duplicate_from_reloaded_registry_fails_explicitly(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.chdir(tmp_path)
+        NewWell("A", 29, -93, 10).create(first_start())
+        duplicate = NewWell("A", 30, -93, 11)
+        with pytest.raises(FileExistsError, match="A"):
+            duplicate.create(first_start())
+        assert duplicate.newname == "A"
+        assert load_all_wells() == [("A", 29, -93, 10)]
+        assert not (tmp_path / "A2.db").exists()
+
+    def test_cached_duplicate_never_opens_a_database(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        with pytest.raises(FileExistsError, match="Existing"):
+            NewWell("Existing", 0, 0, 0).create(["Existing"])
+        assert not list(tmp_path.glob("*.db"))
+
+    def test_registered_name_without_literal_file_is_taken(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        names = first_start()
+        with sqlite3.connect("wellnames.db") as con:
+            con.execute("INSERT INTO wells VALUES ('Well.1', 29, -93, 10)")
+        with pytest.raises(FileExistsError):
+            NewWell("Well.1", 30, -93, 11).create(names)
+        assert load_all_wells() == [("Well.1", 29, -93, 10)]
+        assert not (tmp_path / "Well.1.db").exists()
+
+    @pytest.mark.parametrize(
+        "alias,partial", [("Well_1", "map"), ("well_1", None), ("Well_1", "other")]
+    )
+    def test_only_legacy_survey_survives(self, tmp_path, monkeypatch, alias, partial):
+        monkeypatch.chdir(tmp_path)
+        first_start()
+        with sqlite3.connect("wellnames.db") as con:
+            con.executemany(
+                "INSERT INTO wells VALUES (?, ?, -93, 10)",
+                [("Well.1", 29), (alias, 30)],
+            )
+        # The dotted well's survey predates literal filenames. On a case-sensitive
+        # test filesystem use the same spelling as the requested deletion.
+        with sqlite3.connect(alias + ".db") as con:
+            con.execute("CREATE TABLE geosurvey(Depth REAL PRIMARY KEY)")
+            con.execute("INSERT INTO geosurvey VALUES (100)")
+        if partial == "map":
+            WellMap("Well.1", 0, 0, 0).writedata(0, 29, -93)
+        elif partial == "other":
+            NewWell("Other", 29, -93, 10).create()
+            (tmp_path / "Well.1.db").write_bytes((tmp_path / "Other.db").read_bytes())
+        before = load_all_wells()
+        with pytest.raises(ValueError, match="ambiguous"):
+            delete_well(alias)
+        assert load_all_wells() == before
+        assert load_survey_data(alias) == [(100,)]
+        assert (tmp_path / "Well.1.db").exists() == bool(partial)
+
+    def test_two_registrations_cannot_share_one_owner(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        NewWell("A", 29, -93, 10).create(first_start())
+        with sqlite3.connect("wellnames.db") as con:
+            con.execute("INSERT INTO wells VALUES ('A', 30, -93, 11)")
+        with pytest.raises(ValueError, match="ambiguous"):
+            delete_well("A")
+        assert first_start() == ["A", "A"]
+        assert (tmp_path / "A.db").exists()
+
+    @pytest.mark.parametrize("position", range(3))
+    def test_invalid_surface_never_creates_a_file(
+        self, tmp_path, monkeypatch, position
+    ):
+        monkeypatch.chdir(tmp_path)
+        names = first_start()
+        for value in (*INVALID_SCALARS, "29", "bad", np.inf, -np.inf):
+            surface = [29, -93, 10]
+            surface[position] = value
+            with pytest.raises(ValueError):
+                NewWell("A", *surface).create(names)
+            assert load_all_wells() == []
+            assert not (tmp_path / "A.db").exists()
+
+    def test_numpy_surface_and_coordinate_limits(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        names = first_start()
+        for lat, lon in [(91, 0), (-91, 0), (0, 181), (0, -181)]:
+            with pytest.raises(ValueError):
+                NewWell("A", lat, lon, 0).create(names)
+        NewWell("A", np.int32(90), np.int64(-180), np.float32(-5)).create(names)
+        assert get_well_surface_data("A") == (-5, 90, -180)
+        with sqlite3.connect("A.db") as con:
+            assert con.execute("SELECT * FROM wellmap").fetchone() == (-5, 90, -180)
+            assert con.execute(
+                "SELECT Fm_alt, Fm_lat, Fm_lon FROM stratigraphy"
+            ).fetchone() == (-5, 90, -180)
+
+    @pytest.mark.parametrize("operation", ["create", "read", "delete", "names"])
+    def test_invalid_identifiers(self, tmp_path, monkeypatch, operation):
+        monkeypatch.chdir(tmp_path)
+        names = first_start()
+        for value in (
+            *INVALID_SCALARS,
+            123,
+            np.int32(123),
+            "",
+            " ",
+            "../a",
+            "a\\b",
+            "a:b",
+            "a\0b",
+            "a\nb",
+            "wellnames",
+        ):
+            with pytest.raises(ValueError):
+                if operation == "create":
+                    NewWell(value, 29, -93, 10).create(names)
+                elif operation == "read":
+                    get_well_surface_data(value)
+                elif operation == "names":
+                    NewWell("A", 29, -93, 10).create([value])
+                else:
+                    delete_well(value)
+        assert load_all_wells() == []
+        assert list(tmp_path.glob("*.db")) == [tmp_path / "wellnames.db"]
+
+    @pytest.mark.parametrize("operation", ["start", "create"])
+    def test_name_cache_must_be_a_list_of_names(self, tmp_path, monkeypatch, operation):
+        monkeypatch.chdir(tmp_path)
+        first_start()
+        for invalid in ("A", False, np.nan, np.ma.masked, [None], [np.timedelta64(1)]):
+            with pytest.raises(ValueError):
+                if operation == "start":
+                    first_start(invalid)
+                else:
+                    NewWell("A", 29, -93, 10).create(invalid)
+        assert load_all_wells() == []
+
+    def test_numeric_delete_cannot_choose_either_text_name(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        names = first_start()
+        NewWell("00123", 29, -93, 10).create(names)
+        NewWell("123", 30, -93, 11).create(names)
+        with pytest.raises((TypeError, ValueError)):
+            delete_well(123)
+        assert first_start() == ["00123", "123"]
+        assert (tmp_path / "00123.db").exists()
+        assert (tmp_path / "123.db").exists()
 
     @pytest.mark.parametrize(
         "first,second", [("Well.1", "Well_1"), ("Well_1", "Well.1")]
@@ -273,17 +428,72 @@ class TestNewWellCreate:
         assert not (tmp_path / "A'1.db").exists()
         assert load_all_wells() == []
 
-    def test_create_apostrophe_stripped(self, tmp_path):
-        """Test that apostrophes are stripped for name comparison."""
-        original_dir = os.getcwd()
-        os.chdir(tmp_path)
-        try:
-            nw = NewWell("O'Brien", 0, 0, 0)
-            nw.create(wellnames_given=["OBrien"])
-            # tryname = "OBrien" which is in wellnames_given, so name gets "2" suffix
-            assert nw.newname == "O'Brien2"
-        finally:
-            os.chdir(original_dir)
+    def test_quoted_name_is_distinct_from_unquoted(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        NewWell("OBrien", 29, -93, 10).create(first_start())
+        NewWell("O'Brien", 30, -93, 11).create(first_start())
+        assert first_start() == ["OBrien", "O'Brien"]
+        assert get_well_surface_data("O'Brien") == (11, 30, -93)
+
+
+class TestWellGui:
+    @pytest.fixture
+    def gui(self, monkeypatch, tmp_path):
+        from worldenergydata.common.legacy import wellpath3D
+
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(wellpath3D, "tk", Mock())
+        monkeypatch.setattr(wellpath3D, "ttk", Mock())
+        monkeypatch.setattr(wellpath3D, "wellactual", [])
+        monkeypatch.setattr(wellpath3D, "wellnames_given", [])
+        app = object.__new__(wellpath3D.myApplication)
+        app.tab0 = app.tab1 = Mock()
+        app.infoLabel = {}
+        app.statusActive = {}
+        return wellpath3D, app
+
+    def test_numeric_selection_keeps_leading_zeros(self, gui):
+        module, app = gui
+        NewWell("00123", 29, -93, 10).create(first_start())
+        NewWell("123", 30, -93, 11).create(first_start())
+        tree = module.ttk.Treeview.return_value
+        tree.insert.side_effect = ["I001", "I002", "I003"]
+        tree.focus.return_value = "I001"
+        tree.get_children.return_value = ()
+        tree.item.return_value = {"values": [123, 29, -93, 10]}
+        app.wellsWin()
+        buttons = {
+            call.kwargs["text"]: call.kwargs["command"]
+            for call in module.tk.Button.call_args_list
+        }
+        tree.bind.call_args.args[1](None)
+        assert app.infoLabel["text"] == "00123"
+        buttons["Load Well"]()
+        assert module.wellactual == ["00123"]
+        buttons["Delete Well"]()
+        assert first_start() == ["123"]
+        assert get_well_surface_data("123") == (11, 30, -93)
+        assert not Path("00123.db").exists()
+        assert Path("123.db").exists()
+
+    def test_submit_reports_invalid_coordinates_and_duplicates(self, gui):
+        module, app = gui
+        module.wellnames_given = first_start()
+        entries = [Mock() for _ in range(4)]
+        module.tk.Entry.side_effect = entries
+        app.createWin()
+        submit = module.tk.Button.call_args.kwargs["command"]
+        for entry, text in zip(entries, ["A", "nan", "-93", "10"]):
+            entry.get.return_value = text
+        submit()
+        assert "finite" in app.infoLabel["text"]
+        assert first_start() == []
+        entries[1].get.return_value = "29"
+        submit()
+        assert app.infoLabel["text"] == "New borehole created"
+        submit()
+        assert "already exists" in app.infoLabel["text"]
+        assert first_start() == ["A"]
 
 
 class TestWellDbMethods:
