@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from contextlib import closing
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -99,19 +101,22 @@ def delete_well(well_name: str) -> None:
     Args:
         well_name: Name of the well to delete.
     """
-    z: str = "'"
-    abc: str = z + well_name + z
-
-    delcon: sqlite3.Connection = sqlite3.connect("wellnames.db")
-    cursor: sqlite3.Cursor = delcon.cursor()
-    sqldel: str = "DELETE FROM wells WHERE Name = " + abc + ""
-    cursor.execute(sqldel)
-    delcon.commit()
-    delcon.close()
-
-    # Remove the well database file
-    if os.path.exists(well_name + BASE_EXT):
-        os.remove(well_name + BASE_EXT)
+    with closing(sqlite3.connect("wellnames.db")) as con, con:
+        deleted = con.execute("DELETE FROM wells WHERE Name = ?", (well_name,))
+        if not deleted.rowcount:
+            return
+        # A failed legacy creation could leave two names for one file. A
+        # read of the dotted name may also have created an empty SQLite file.
+        aliases = con.execute(
+            "SELECT name FROM wells WHERE replace(name, '.', '_') = ?", (well_name,)
+        )
+        for (name,) in aliases:
+            other = Path(name + BASE_EXT)
+            if not other.is_file() or not other.stat().st_size:
+                raise ValueError(
+                    f"Cannot delete ambiguous well database for {well_name}"
+                )
+    Path(well_name + BASE_EXT).unlink(missing_ok=True)
 
 
 def get_well_surface_data(well_name: str) -> tuple[float, float, float]:
@@ -123,32 +128,14 @@ def get_well_surface_data(well_name: str) -> tuple[float, float, float]:
     Returns:
         Tuple of (altitude, latitude, longitude).
     """
-    z: str = "'"
-    cwell: str = z + str(well_name) + z
-
     gcon: sqlite3.Connection = sqlite3.connect("wellnames.db")
     cursor: sqlite3.Cursor = gcon.cursor()
-
-    sqla: str = "SELECT altitude FROM wells WHERE name = " + cwell + ""
-    cursor.execute(sqla)
-    z_surface: float = 0.0
-    for c in cursor:
-        z_surface = c[0]
-
-    sqllat: str = "SELECT latitude FROM wells WHERE name = " + cwell + ""
-    cursor.execute(sqllat)
-    lat_surface: float = 0.0
-    for lat in cursor:
-        lat_surface = lat[0]
-
-    sqllon: str = "SELECT longitude FROM wells WHERE name = " + cwell + ""
-    cursor.execute(sqllon)
-    lon_surface: float = 0.0
-    for lon in cursor:
-        lon_surface = lon[0]
-
+    cursor.execute(
+        "SELECT altitude, latitude, longitude FROM wells WHERE name = ?", (well_name,)
+    )
+    surface = cursor.fetchone()
     gcon.close()
-    return z_surface, lat_surface, lon_surface
+    return surface or (0.0, 0.0, 0.0)
 
 
 def load_survey_data(well_name: str) -> list[tuple[Any, ...]]:

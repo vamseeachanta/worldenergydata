@@ -1,8 +1,16 @@
-"""Tests for wellpath data models (dataclasses and non-DB methods)."""
+"""Tests for wellpath data models and their SQLite databases."""
 
 import os
 import sqlite3
 
+import pytest
+
+from worldenergydata.common.legacy.wellpath_database import (
+    delete_well,
+    first_start,
+    get_well_surface_data,
+    load_all_wells,
+)
 from worldenergydata.common.legacy.wellpath_models import (
     BASE_EXT,
     NewWell,
@@ -181,19 +189,89 @@ class TestNewWellCreate:
         finally:
             os.chdir(original_dir)
 
-    def test_create_dot_in_name_replaced(self, tmp_path):
-        """Test that dots in well names are replaced with a portable underscore."""
-        original_dir = os.getcwd()
-        os.chdir(tmp_path)
-        try:
-            self._setup_wellnames_db(tmp_path)
-            nw = NewWell("Well.1", 0, 0, 0)
-            nw.create()
-            # The DB filename must be valid on both Windows and POSIX.
-            db_path = tmp_path / "Well_1.db"
-            assert db_path.exists()
-        finally:
-            os.chdir(original_dir)
+    @pytest.mark.parametrize(
+        "first,second", [("Well.1", "Well_1"), ("Well_1", "Well.1")]
+    )
+    def test_distinct_well_databases(self, tmp_path, monkeypatch, first, second):
+        monkeypatch.chdir(tmp_path)
+        names = first_start()
+        NewWell(first, 29, -93, 10).create(names)
+        NewWell(second, 30, -93, 11).create(names)
+        assert len(load_all_wells()) == 2
+        for name, latitude in [(first, 29), (second, 30)]:
+            assert (tmp_path / f"{name}.db").is_file()
+            well = WellMap(name, 0, 0, 0)
+            well.lattolist()
+            assert well.latlist == [latitude]
+
+        delete_well(second)
+        assert not (tmp_path / f"{second}.db").exists()
+        assert load_all_wells() == [(first, 29, -93, 10)]
+        survivor = WellMap(first, 0, 0, 0)
+        survivor.lattolist()
+        assert survivor.latlist == [29]
+
+    def test_failed_creation_leaves_registry_unchanged(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        names = first_start()
+        NewWell("Existing", 29, -93, 10).create(names)
+        with pytest.raises(FileExistsError):
+            NewWell("Existing", 30, -93, 11).create(names)
+        assert load_all_wells() == [("Existing", 29, -93, 10)]
+
+    def test_table_failure_rolls_back_registration(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        names = first_start()
+        connect = sqlite3.connect
+
+        def fail_on_wellmap(*args, **kwargs):
+            con = connect(*args, **kwargs)
+            con.set_authorizer(
+                lambda action, table, *_: (
+                    sqlite3.SQLITE_DENY
+                    if action == sqlite3.SQLITE_CREATE_TABLE and table == "wellmap"
+                    else sqlite3.SQLITE_OK
+                )
+            )
+            return con
+
+        monkeypatch.setattr(sqlite3, "connect", fail_on_wellmap)
+        with pytest.raises(sqlite3.DatabaseError, match="not authorized"):
+            NewWell("Partial", 29, -93, 10).create(names)
+        assert load_all_wells() == []
+        assert not (tmp_path / "Partial.db").exists()
+
+    def test_delete_refuses_ambiguous_legacy_database(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        NewWell("Well_1", 29, -93, 10).create(first_start())
+        # Older versions could register both names against the one file.
+        with sqlite3.connect("wellnames.db") as con:
+            con.execute("INSERT INTO wells VALUES ('Well.1', 29, -93, 10)")
+        with pytest.raises(ValueError, match="ambiguous"):
+            delete_well("Well_1")
+        assert (tmp_path / "Well_1.db").is_file()
+        assert len(load_all_wells()) == 2
+
+    def test_unregistered_file_survives_failed_create_and_delete(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.chdir(tmp_path)
+        names = first_start()
+        existing = tmp_path / "Well_1.db"
+        existing.write_bytes(b"existing data")
+        with pytest.raises(FileExistsError):
+            NewWell("Well_1", 30, -93, 11).create(names)
+        delete_well("Well_1")
+        assert existing.read_bytes() == b"existing data"
+        assert load_all_wells() == []
+
+    def test_quoted_name_round_trip(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        NewWell("A'1", 29, -93, 10).create(first_start())
+        assert get_well_surface_data("A'1") == (10, 29, -93)
+        delete_well("A'1")
+        assert not (tmp_path / "A'1.db").exists()
+        assert load_all_wells() == []
 
     def test_create_apostrophe_stripped(self, tmp_path):
         """Test that apostrophes are stripped for name comparison."""

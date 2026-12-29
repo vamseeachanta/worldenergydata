@@ -275,6 +275,9 @@ class ShaleDeclineAnalyzer:
                     [0.0, 1e-6, b_min],
                     [qi_max, 2.0, b_max],
                 ),
+                # Basin rates can dwarf both decline parameters, especially
+                # when leading gaps leave the initial rate unbounded.
+                x_scale="jac",
                 maxfev=5000,
             )
             qi_fit, di_fit, b_fit = popt

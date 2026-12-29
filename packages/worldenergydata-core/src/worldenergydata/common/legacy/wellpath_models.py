@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from contextlib import closing
 from dataclasses import dataclass
+from pathlib import Path
 
 from worldenergydata.common.logging import get_logger
 
@@ -86,110 +88,51 @@ class NewWell:
         Args:
             wellnames_given: Optional list of existing well names to check for duplicates.
         """
-        if wellnames_given is None:
-            wellnames_given = []
+        if wellnames_given and (
+            self.newname in wellnames_given
+            or self.newname.replace("'", "") in wellnames_given
+        ):
+            self.newname += "2"
+            return
 
-        tryname: str = self.newname.replace("'", "")
-
-        if "." in tryname:
-            tryname = tryname.replace(".", "_")
-
-        if tryname in wellnames_given:
-            self.newname = self.newname + "2"
-        else:
-            z: str = "'"
-            write_name: str = z + self.newname + z
-            con: sqlite3.Connection = sqlite3.connect("wellnames.db")
-            cursor: sqlite3.Cursor = con.cursor()
-            sql: str = (
-                "INSERT INTO wells VALUES("
-                + write_name
-                + ","
-                + str(self.latitude)
-                + ","
-                + str(self.longitude)
-                + ","
-                + str(self.altitude)
-                + ")"
-            )
-            cursor.execute(sql)
-            con.commit()
-            con.close()
-
-        # Create well database
-        connex: sqlite3.Connection = sqlite3.connect(tryname + BASE_EXT)
-        cursor = connex.cursor()
-        sql_0: str = (
-            "CREATE TABLE geosurvey("
-            "Depth REAL PRIMARY KEY, "
-            "Inc REAL, "
-            "Azi REAL,"
-            "TVD REAL,"
-            "North REAL,"
-            "East REAL,"
-            "Closure,"
-            "DLS)"
-        )
-        cursor.execute(sql_0)
-        sql_1: str = "INSERT INTO geosurvey VALUES(0,0,0,0,0,0,0,0)"
-        cursor.execute(sql_1)
-        connex.commit()
-        connex.close()
-
-        # Create Table stratigraphy
-        stratcon: sqlite3.Connection = sqlite3.connect(tryname + BASE_EXT)
-        cursor = stratcon.cursor()
-        sql_2: str = (
-            "CREATE TABLE stratigraphy("
-            "Depth REAL PRIMARY KEY, "
-            "Fm_Name TEXT, "
-            "Fm_Color TEXT,"
-            "Fm_TVD REAL,"
-            "Fm_Inc REAL,"
-            "Fm_Azi REAL,"
-            "Fm_North REAL,"
-            "Fm_East  REAL,"
-            "Fm_alt REAL,"
-            "Fm_lat REAL,"
-            "Fm_lon REAL)"
-        )
-        cursor.execute(sql_2)
-
-        sql_3: str = (
-            "INSERT INTO stratigraphy VALUES(0,'Holocene','#fef2e0',0,0,0,0,0,0,0,0)"
-        )
-        cursor.execute(sql_3)
-        stratcon.commit()
-
-        sql_4: str = "UPDATE stratigraphy SET Fm_alt = " + str(self.altitude) + ""
-        sql_5: str = "UPDATE stratigraphy SET Fm_lat = " + str(self.latitude) + ""
-        sql_6: str = "UPDATE stratigraphy SET Fm_lon = " + str(self.longitude) + ""
-        cursor.execute(sql_4)
-        cursor.execute(sql_5)
-        cursor.execute(sql_6)
-        stratcon.commit()
-        stratcon.close()
-
-        # Create Table wellmap
-        mapcon: sqlite3.Connection = sqlite3.connect(tryname + BASE_EXT)
-        cursor = mapcon.cursor()
-        msql: str = (
-            "CREATE TABLE wellmap(" "geotvd REAL," "latitude REAL," "longitude REAL)"
-        )
-        cursor.execute(msql)
-        mapcon.commit()
-        xsql: str = (
-            "INSERT INTO wellmap VALUES("
-            + str(self.altitude)
-            + ","
-            + str(self.latitude)
-            + ","
-            + str(self.longitude)
-            + ")"
-        )
-        cursor.execute(xsql)
-        mapcon.commit()
-        mapcon.close()
+        # Readers and deletion use the literal name. Keep it a single filename.
+        if not self.newname or any(c in self.newname for c in "/\\:"):
+            raise ValueError("Expected a well name without path separators")
+        path = Path(self.newname + BASE_EXT)
+        path.touch(exist_ok=False)
+        try:
+            # One transaction covers the registry and all three well tables.
+            with closing(sqlite3.connect("wellnames.db")) as con, con:
+                con.execute("ATTACH DATABASE ? AS well", (str(path),))
+                con.execute(
+                    "INSERT INTO wells VALUES (?, ?, ?, ?)",
+                    (self.newname, self.latitude, self.longitude, self.altitude),
+                )
+                con.execute(
+                    "CREATE TABLE well.geosurvey("
+                    "Depth REAL PRIMARY KEY, Inc REAL, Azi REAL, TVD REAL, "
+                    "North REAL, East REAL, Closure, DLS)"
+                )
+                con.execute("INSERT INTO well.geosurvey VALUES(0,0,0,0,0,0,0,0)")
+                con.execute(
+                    "CREATE TABLE well.stratigraphy("
+                    "Depth REAL PRIMARY KEY, Fm_Name TEXT, Fm_Color TEXT, "
+                    "Fm_TVD REAL, Fm_Inc REAL, Fm_Azi REAL, Fm_North REAL, "
+                    "Fm_East REAL, Fm_alt REAL, Fm_lat REAL, Fm_lon REAL)"
+                )
+                surface = (self.altitude, self.latitude, self.longitude)
+                con.execute(
+                    "INSERT INTO well.stratigraphy VALUES "
+                    "(0,'Holocene','#fef2e0',0,0,0,0,0,?,?,?)",
+                    surface,
+                )
+                con.execute(
+                    "CREATE TABLE well.wellmap(geotvd REAL, latitude REAL, longitude REAL)"
+                )
+                con.execute("INSERT INTO well.wellmap VALUES (?,?,?)", surface)
+        except Exception:
+            path.unlink(missing_ok=True)
+            raise
 
 
 class Well:

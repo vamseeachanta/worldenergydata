@@ -1,11 +1,13 @@
 """Independent synthetic well checks for #1604. See eia_us/docs/decline-review.md."""
 
 from math import exp, fsum, log, sqrt
+from pathlib import Path
 
 import numpy as np
 import pytest
 from scipy.optimize import minimize
 
+from worldenergydata.eia_us.analysis import basin_decline
 from worldenergydata.eia_us.analysis.basin_decline import (
     HyperbolicDeclineModel,
     ShaleDeclineAnalyzer,
@@ -119,6 +121,37 @@ def test_late_first_observation_does_not_cap_initial_rate():
     _report("late start", result, (1200, 1, 1), volume, expected)
     np.testing.assert_allclose([model.qi, model.di, model.b], [1200, 1, 1], rtol=1e-7)
     assert volume == pytest.approx(expected, rel=1e-7)
+
+
+def test_late_basin_observations_recover_ten_year_volume():
+    history = 500_000 / (1 + 0.0075 * np.arange(24)) ** 2
+    history[:12] = np.nan
+    result = ShaleDeclineAnalyzer().fit(history)
+
+    # D(t) = 0.015 / (1 + 0.0075 t). Continue at constant nominal decline.
+    switch = (0.015 / LIMIT - 1) / 0.0075
+    expected = DAYS * fsum(
+        500_000 / (1 + 0.0075 * min(t, switch)) ** 2 * RETENTION ** max(0, t - switch)
+        for t in range(24, 144)
+    )
+    assert DAYS * fsum(result.predict(144)[24:]) == pytest.approx(expected, rel=1e-6)
+    model = result.model
+    np.testing.assert_allclose(
+        [model.qi, model.di, model.b], [500_000, 0.015, 0.5], rtol=1e-5
+    )
+
+
+def test_review_scores_historical_fit_on_both_month_sets():
+    review = Path(basin_decline.__file__).parents[1] / "docs" / "decline-review.md"
+    text = " ".join(review.read_text(encoding="utf-8").split())
+    history = 14400 / (12 + MONTHS)
+    history[[5, 8, 9, 20]] = 0
+    # Parameters from the all-month fit at fcf774de, before excluding shut-ins.
+    qi, di, b = 1271.75577193, 0.305279234216, 2.311080392094
+    residual = history - qi / (1 + b * di * MONTHS) ** (1 / b)
+    for mask, label in [(history >= 0, "calendar"), (history > 0, "producing")]:
+        rmse = sqrt(np.mean(residual[mask] ** 2))
+        assert f"{rmse:.3f} bbl/day over {mask.sum()} {label} months" in text
 
 
 @pytest.mark.parametrize("invalid", [-1, np.inf, -np.inf])

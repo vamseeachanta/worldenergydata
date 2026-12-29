@@ -113,8 +113,10 @@ about uncertainty in measured data.
 
 - Four shut-ins previously raised qi by 71.756 bbl/day, Di by 0.221946/month
   and b by 1.31108. Removing their residuals reduced the forecast from
-  708,222.61 to 549,655.39 bbl (−158,567.22). R² rose from 0.511954 to 1
-  and RMSE fell from 202.547 to zero bbl/day on the retained months.
+  708,222.61 to 549,655.39 bbl (−158,567.22). The old fit had an RMSE of
+  202.547 bbl/day over 36 calendar months (R² = 0.511954). Scoring that same
+  fit only on flowing observations gives 94.035 bbl/day over 32 producing months
+  (R² = 0.853854). Refitting on those 32 months gives zero RMSE and R² = 1.
   NaN gaps previously stopped fitting. Both now preserve original positions.
   Supply one slot per month and at least six positive rates. Negative and
   infinite values raise an input error. The tenfold initial-rate cap applies

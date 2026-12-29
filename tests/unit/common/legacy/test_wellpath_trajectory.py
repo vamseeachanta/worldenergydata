@@ -137,6 +137,11 @@ class TestCalculateMinimumCurvature:
                 azi2=0,
             )
 
+    def test_straight_metre_has_no_dogleg(self):
+        result = calculate_minimum_curvature(0, 0, 0, 0, 0, 0, 1, 0, 0)
+        assert result.tvd == 1
+        assert result.dogleg == result.dls == 0
+
     def test_vertical_well(self):
         result = calculate_minimum_curvature(
             depth1=0,

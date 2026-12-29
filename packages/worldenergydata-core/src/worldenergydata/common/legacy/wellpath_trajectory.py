@@ -173,10 +173,6 @@ def calculate_minimum_curvature(
     # Calculate dogleg
     dogleg = calculate_dogleg(inc1, azi1, inc2, azi2)
 
-    # Avoid division by zero
-    if dogleg == 0:
-        dogleg = 1
-
     # Calculate dogleg severity (per 30m)
     dls = calculate_dogleg_severity(dogleg, course_length)
 
