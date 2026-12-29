@@ -9,8 +9,8 @@ from worldenergydata.cost.timeseries.dataset import (
     read_timeseries_csv,
     write_timeseries_csv,
 )
-from worldenergydata.cost.timeseries.schema import CostComponent
-from worldenergydata.cost.timeseries.series import annual_means
+from worldenergydata.cost.timeseries.schema import CostComponent, Provenance
+from worldenergydata.cost.timeseries.series import FIXTURE_LENS, annual_means
 
 
 @pytest.fixture
@@ -76,3 +76,67 @@ def test_reseed_restores_distinct_observation_from_same_source(offline_seed, mis
     write_timeseries_csv(rows, path)
     assert seed.main() == 0
     assert read_timeseries_csv(path).count(row) == 1
+
+
+def test_distinct_fixture_does_not_replace_missing_seed(offline_seed):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    component = CostComponent.RIG_DAY_RATE_SEMI
+    enabler = next(r for r in rows if r.component == component and r.value == 455000)
+    rows.remove(enabler)
+    spitsbergen = enabler.model_copy(
+        update={"value": 396000, "quoted_text": "396,000", "notes": "Spitsbergen"}
+    )
+    write_timeseries_csv([*rows, spitsbergen], path)
+
+    assert seed.main() == 0
+    result = read_timeseries_csv(path)
+    means = annual_means(
+        result, component, figure_types=FIXTURE_LENS, region="North Sea"
+    )
+    assert means[2026] == pytest.approx((455000 + 416000 + 396000) / 3)
+    assert result.count(enabler) == result.count(spitsbergen) == 1
+    assert seed.main() == 0
+    assert read_timeseries_csv(path) == result
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        {
+            "provenance": Provenance.TODO,
+            "value": None,
+            "quoted_text": None,
+            "page_reference": None,
+        },
+        {"provenance": Provenance.ASSUMED, "notes": "Assumed rate for testing"},
+    ],
+)
+def test_unsourced_row_does_not_replace_sourced_seed(offline_seed, edit):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    component = CostComponent.RIG_DAY_RATE_JACKUP
+    standard = next(r for r in rows if r.component == component and r.value == 44511)
+    held = standard.model_copy(update=edit)
+    rows[rows.index(standard)] = held
+    write_timeseries_csv(rows, path)
+
+    assert seed.main() == 0
+    result = read_timeseries_csv(path)
+    assert annual_means(result, component)[2004] == (44511 + 73775) / 2
+    assert result.count(held) == result.count(standard) == 1
+    assert seed.main() == 0
+    assert read_timeseries_csv(path) == result
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf")])
+def test_nonfinite_rate_is_refused_before_writing(offline_seed, value):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    index = next(i for i, row in enumerate(rows) if row.value == 44511)
+    rows[index] = rows[index].model_copy(update={"value": value})
+    write_timeseries_csv(rows, path)
+    original = path.read_bytes()
+    with pytest.raises(ValueError, match="finite"):
+        seed.main()
+    assert path.read_bytes() == original

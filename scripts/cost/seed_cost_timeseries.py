@@ -8,6 +8,8 @@ Writes ``data/modules/cost/curated/cost_component_timeseries.csv`` and
 ``sanctioned_projects.csv`` from the research records below, then appends the
 FRED reference series (CPI / PPI / Brent / WTI) pulled live.
 On reruns, keep hand-curated records and add only missing seed entries.
+Within a series and source, a sourced observation represents one seed when
+its quote or value matches. Keep unsourced rows without counting them as seeds.
 Only fetched FRED series-years replace existing observations.
 
 WHY THE RECORDS LIVE IN CODE
@@ -50,6 +52,7 @@ DELIBERATELY EXCLUDED
 
 from __future__ import annotations
 
+import math
 import sys
 from collections import defaultdict
 from datetime import date
@@ -83,6 +86,7 @@ from worldenergydata.cost.timeseries.records import (  # noqa: E402
 from worldenergydata.cost.timeseries.reference_series import (  # noqa: E402
     build_reference_observations,
 )
+from worldenergydata.cost.timeseries.schema import Provenance  # noqa: E402
 
 ACCESSED = date(2026, 7, 14)
 
@@ -105,6 +109,7 @@ def _observation_key(row):
 
 
 def main() -> int:
+    """Reseed from validated cost records. Only TODO rows may lack a finite value."""
     curated = curated_dir(PROJECT_ROOT)
 
     research_rows = (
@@ -134,10 +139,12 @@ def main() -> int:
         for row in research_rows:
             missing[_observation_key(row)].append(row)
         for row in held:
+            if row.provenance is not Provenance.SOURCED:
+                continue
             candidates = missing.get(_observation_key(row))
             if candidates:
-                # A report can list several fixtures in one segment. Match one
-                # seed per held row, using quote and rate only to break ties.
+                # Prefer the original quote when a rate was corrected. A
+                # citation edit can still match by value within this series.
                 match = max(
                     candidates,
                     key=lambda r: (
@@ -145,7 +152,8 @@ def main() -> int:
                         r.value == row.value,
                     ),
                 )
-                candidates.remove(match)
+                if match.quoted_text == row.quoted_text or match.value == row.value:
+                    candidates.remove(match)
         research_rows = held + [r for group in missing.values() for r in group]
 
     project_path = curated / SANCTIONED_CSV
@@ -153,7 +161,11 @@ def main() -> int:
     names = {p.project for p in projects}
     additions = [p for p in SANCTIONED_PROJECTS if p.project not in names]
 
-    n = write_timeseries_csv(research_rows + reference_rows, series_path)
+    observations = research_rows + reference_rows
+    for row in observations:
+        if row.value is not None and not math.isfinite(row.value):
+            raise ValueError(f"{row.component} value for {row.year} is not finite")
+    n = write_timeseries_csv(observations, series_path)
     print(f"wrote {n:,} rows -> {curated / TIMESERIES_CSV}")
 
     if additions:
