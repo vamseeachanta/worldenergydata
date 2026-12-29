@@ -56,9 +56,9 @@ DEFAULT_DB_PATH = "data/modules/hse/hse_incidents.db"
 # Batch size for periodic commits
 BATCH_SIZE = 1000
 
-# Valid enum values (must match BaseImporter and models.py)
-VALID_INCIDENT_TYPES = {"injury", "spill", "equipment_failure", "violation"}
-VALID_SEVERITY_LEVELS = {"fatality", "lost_time", "recordable", "near_miss", "minor"}
+# The file mapper can leave either investigation field unclassified.
+VALID_INCIDENT_TYPES = frozenset(HSEIncident.incident_type.type.enums)
+VALID_SEVERITY_LEVELS = frozenset(HSEIncident.severity.type.enums)
 
 
 def create_db_session(db_path: str) -> Session:

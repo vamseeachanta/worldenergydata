@@ -43,52 +43,32 @@ logger = get_logger(__name__)
 INCINV_SUBDIR = "IncInvRawData"
 INCINV_FILENAME = "mv_acc_investigations.txt"
 
-# Require a single line of descriptive text, including for unknown labels.
+# Reject missing-value markers and require a word, even for unclassified labels.
 _ACCIDENT_LABEL = PatternRule(
     "ACCIDENT_TYPE",
-    r"(?i)(?!\s*(?:na|nan|none|null|true|false)\s*$)(?=.*[a-z])[^\x00-\x1f]+\Z",
+    r"(?i)(?![- ]*(?:n/?a|nat|nan|none|null|true|false|inf|infinity)[- ]*\Z)"
+    r"(?=.*[a-z]{2})[^\x00-\x1f\x7f-\x9f\u2028\u2029]+\Z",
 )
-# Match the LTA code as a word so "voltage" cannot imply lost time.
-_LTA = re.compile(r"\blta\b")
 
-# Accident type mapping from BSEE codes to HSEIncident incident_type values
-ACCIDENT_TYPE_MAP: Dict[str, str] = {
-    "pollution": "spill",
-    "fire": "equipment_failure",
-    "explosion": "equipment_failure",
-    "blowout": "equipment_failure",
-    "fatality": "injury",
-    "injury": "injury",
-    "collision": "equipment_failure",
-    "loss of well control": "equipment_failure",
-    "crane": "equipment_failure",
-    "falling object": "injury",
-    "h2s release": "spill",
-    "gas release": "spill",
-    "structural damage": "equipment_failure",
-    "capsize": "equipment_failure",
-    "helicopter": "equipment_failure",
-    "other": "equipment_failure",
-}
+# BSEE lists categories separated by dashes. Match the category name before
+# any parenthesized days, so 'Voltage' and 'No injury' cannot imply an injury.
+_CATEGORY = re.compile(r"(?:^|\s+-\s+)([^()]+?)(?=\s+\(|\s+-\s+|$)")
 
-# Severity mapping: derive from accident type when explicit severity is absent
+# Only these injury codes establish severity, in descending priority.
 ACCIDENT_SEVERITY_MAP: Dict[str, str] = {
     "fatality": "fatality",
-    "injury": "recordable",
-    "pollution": "minor",
-    "fire": "recordable",
-    "explosion": "recordable",
-    "blowout": "lost_time",
-    "collision": "recordable",
-    "loss of well control": "lost_time",
-    "crane": "recordable",
-    "falling object": "recordable",
-    "h2s release": "recordable",
-    "gas release": "near_miss",
-    "structural damage": "recordable",
-    "capsize": "lost_time",
-    "helicopter": "recordable",
-    "other": "minor",
+    "lta": "lost_time",
+    "rw/jt": "recordable",
+}
+ACCIDENT_TYPE_MAP: Dict[str, str] = {
+    **dict.fromkeys(ACCIDENT_SEVERITY_MAP, "injury"),
+    "injury": "injury",
+    "other injury": "injury",
+    "spill": "spill",
+    "pollution": "spill",
+    "h2s release": "spill",
+    "gas release": "spill",
+    "equipment failure": "equipment_failure",
 }
 
 
@@ -258,50 +238,38 @@ class BSEEIncInvImporter:
         return dt
 
     def _map_accident_type(self, raw_type: str) -> str:
-        """
-        Map raw BSEE accident type to HSEIncident incident_type enum.
+        """Infer incident type from single-line BSEE category text, else unknown.
 
-        Args:
-            raw_type: Single-line BSEE accident label containing letters.
-
-        Returns:
-            One of: injury, spill, equipment_failure, violation.
+        Require a string with a word of at least two letters and no control
+        characters. Missing-value markers and non-text scalars are invalid.
         """
         if (
             not isinstance(raw_type, str)
             or not _ACCIDENT_LABEL.validate(raw_type).is_valid
         ):
             raise ValueError("Invalid ACCIDENT_TYPE")
-        raw_type = raw_type.lower()
-        if _LTA.search(raw_type):
-            return "injury"
-        for keyword, mapped_type in ACCIDENT_TYPE_MAP.items():
-            if keyword in raw_type:
-                return mapped_type
-        return "equipment_failure"  # Default for unknown types
+        categories = _CATEGORY.findall(raw_type.lower().strip(" -"))
+        for label, value in ACCIDENT_TYPE_MAP.items():
+            if label in categories:
+                return value
+        return "unknown"
 
     def _map_severity(self, raw_type: str) -> str:
-        """
-        Derive severity from accident type.
+        """Infer injury severity from single-line BSEE category text, else unknown.
 
-        Args:
-            raw_type: Single-line BSEE accident label containing letters.
-
-        Returns:
-            One of: fatality, lost_time, recordable, near_miss, minor.
+        Require a string with a word of at least two letters and no control
+        characters. Missing-value markers and non-text scalars are invalid.
         """
         if (
             not isinstance(raw_type, str)
             or not _ACCIDENT_LABEL.validate(raw_type).is_valid
         ):
             raise ValueError("Invalid ACCIDENT_TYPE")
-        raw_type = raw_type.lower()
-        if _LTA.search(raw_type) and "fatality" not in raw_type:
-            return "lost_time"
-        for keyword, severity in ACCIDENT_SEVERITY_MAP.items():
-            if keyword in raw_type:
-                return severity
-        return "minor"  # Default for unknown types
+        categories = _CATEGORY.findall(raw_type.lower().strip(" -"))
+        for label, value in ACCIDENT_SEVERITY_MAP.items():
+            if label in categories:
+                return value
+        return "unknown"
 
     def summary(self) -> Dict[str, Any]:
         """

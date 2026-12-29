@@ -218,10 +218,13 @@ def test_paid_summary_requires_unambiguous_columns(session, tmp_path):
         assert session.query(HSEIncident).count() == 0
 
 
-def test_investigation_lta_classification_in_sqlite(session, monkeypatch):
+def test_investigation_classification_in_sqlite(session, monkeypatch):
     importer = BSEEIncidentsImporterURL(session)
     data = BytesIO()
     rows = [
+        "5/2/2026,2:15,G03520,WC 498,- RW/JT (1-3 days) - Required Evacuation,DISTRICT,Complete",
+        "5/24/2026,11:38,G01315,MP 298,- Fire,DISTRICT,Complete",
+        "1/17/2013,18:05,G26519,HI A119,- Spill,DISTRICT,Complete",
         "8/3/2026,1:16,G19545,KC 291,- LTA (>3 days) - Required Evacuation,DISTRICT,Complete",
         "1/1/2024,7:00,00001,AA 1,- Crane - LTA (1-3 days),DISTRICT,Complete",
         "1/2/2024,7:00,00001,AA 1,- LTA - Lifting Device,DISTRICT,Complete",
@@ -236,9 +239,12 @@ def test_investigation_lta_classification_in_sqlite(session, monkeypatch):
     assert importer.import_data()["error_count"] == 0
     incidents = session.query(HSEIncident).order_by(HSEIncident.id)
     assert [(row.incident_type, row.severity) for row in incidents] == [
+        ("injury", "recordable"),
+        ("unknown", "unknown"),
+        ("spill", "unknown"),
         ("injury", "lost_time"),
         ("injury", "lost_time"),
         ("injury", "lost_time"),
-        ("equipment_failure", "recordable"),
+        ("unknown", "unknown"),
         ("injury", "fatality"),
     ]

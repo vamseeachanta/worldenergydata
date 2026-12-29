@@ -13,6 +13,10 @@ from worldenergydata.hse.importers.bsee_incinv_importer import (
 class BSEEIncidentsImporterURL(BSEEIncidentsImporter):
     """Reuse the file classifications with order-independent investigation IDs."""
 
+    # Only investigations can lack classification evidence in this feed.
+    VALID_INCIDENT_TYPES = BSEEIncidentsImporter.VALID_INCIDENT_TYPES | {"unknown"}
+    VALID_SEVERITY_LEVELS = BSEEIncidentsImporter.VALID_SEVERITY_LEVELS | {"unknown"}
+
     BSEE_INCIDENT_DATA_URL = BSEE_DATASETS["incident_investigations"]
 
     def __init__(self, db_session, use_optimized: bool = True):

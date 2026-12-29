@@ -41,14 +41,8 @@ from the following fields. Inserting a row, reordering the file or changing
 an investigation's status leaves the other IDs unchanged.
 
 - Investigations use date, military time, lease, area/block, accident type and
-  panel/district. A lease can be blank. The file mapper infers incident type
-  and severity from a single line of accident text containing letters. A
-  standalone `LTA` means `injury` with `lost_time` severity, including when
-  crane or lifting-device labels appear alongside it. An explicit fatality
-  takes precedence over lost time. The [KC 291 report](https://www.bsee.gov/sites/bsee.gov/files/2026-11/KC%20291%20BP%20Exploration%20%26%20Production%2003-AUG-2026.pdf)
-  records both evacuation and more than three days of lost time. An
-  unparseable time defaults to midnight. The original time text still
-  contributes to the ID.
+  panel/district. A lease can be blank. An unparseable time defaults to
+  midnight. The original time text still contributes to the ID.
 - INCs use the full date and time as supplied, region, operator code and
   category. Each positive count produces a warning, component shut-in or
   facility shut-in record. The count appears in the description. Regional
@@ -59,6 +53,39 @@ or status. An edit to an identifying field can produce a new ID. Reconcile
 earlier row-number IDs before using these importers with a database populated
 by an earlier version. The import does not migrate old IDs or correct
 classifications already stored under the same ID.
+
+## Investigation classifications
+
+Both file and URL imports use the same rules. Each mapper accepts one line
+of accident text with at least two consecutive letters. Control characters,
+missing-value markers, flags and non-text values are invalid. The mapper
+reads dash-separated categories case-insensitively and ignores parenthesized
+day ranges when matching a category.
+
+The first matching row wins, regardless of the order of the source categories.
+These are inferred classifications. `unknown` means the label does not establish
+that field. It does not rule out an injury.
+
+| BSEE category | Incident type | Severity |
+|---|---|---|
+| Fatality | injury | fatality |
+| LTA | injury | lost_time |
+| RW/JT | injury | recordable |
+| Injury or Other Injury | injury | unknown |
+| Spill, Pollution, H2S Release or Gas Release | spill | unknown |
+| Equipment Failure | equipment_failure | unknown |
+| Other events, including Fire or Crane alone | unknown | unknown |
+
+The [KC 291 report](https://www.bsee.gov/sites/bsee.gov/files/2026-11/KC%20291%20BP%20Exploration%20%26%20Production%2003-AUG-2026.pdf)
+documents lost time. The [WC 498 report](https://www.bsee.gov/sites/bsee.gov/files/2026-07/WC%20498%20B%20White%20Fleet%2002-May-2026_0.pdf)
+marks RW/JT after a hand injury. Restricted work or job transfer meets
+[OSHA's recording criteria](https://www.osha.gov/laws-regs/regulations/standardnumber/1904/1904.7).
+The [MP 298 report](https://www.bsee.gov/sites/bsee.gov/files/2026-07/MP%20298%20Cantium%2024-May-26.pdf)
+describes a fire without personnel injuries. The [HI A119 report](https://www.bsee.gov/sites/bsee.gov/files/reports/safety/hi-a-119-bp-17-jan-2013.pdf)
+identifies a spill.
+
+Existing databases that enforce native enums must allow `unknown` in both
+`incident_type_enum` and `severity_enum` before refreshing investigations.
 
 ## Paid summaries
 

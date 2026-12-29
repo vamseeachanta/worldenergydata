@@ -81,9 +81,27 @@ class TestMapAccidentType:
         """Pollution should map to 'spill'."""
         assert importer._map_accident_type("pollution") == "spill"
 
-    def test_fire_maps_to_equipment_failure(self, importer):
-        """Fire should map to 'equipment_failure'."""
-        assert importer._map_accident_type("fire") == "equipment_failure"
+    @pytest.mark.parametrize(
+        "label",
+        [
+            "fire",
+            "blowout",
+            "major fire and explosion",
+            "falling object",
+            "unlisted",
+            "No injury",
+            "RW/JTX",
+        ],
+    )
+    def test_event_alone_does_not_establish_type(self, importer, label):
+        assert importer._map_accident_type(label) == "unknown"
+
+    def test_equipment_failure_requires_explicit_evidence(self, importer):
+        assert importer._map_accident_type("- Equipment Failure") == "equipment_failure"
+        assert importer._map_accident_type("- Crane") == "unknown"
+
+    def test_spill_among_other_events(self, importer):
+        assert importer._map_accident_type("- Fire - Spill") == "spill"
 
     def test_fatality_maps_to_injury(self, importer):
         """Fatality should map to 'injury'."""
@@ -93,24 +111,9 @@ class TestMapAccidentType:
         """Injury should map to 'injury'."""
         assert importer._map_accident_type("injury") == "injury"
 
-    def test_blowout_maps_to_equipment_failure(self, importer):
-        """Blowout should map to 'equipment_failure'."""
-        assert importer._map_accident_type("blowout") == "equipment_failure"
-
     def test_h2s_release_maps_to_spill(self, importer):
         """H2S release should map to 'spill'."""
         assert importer._map_accident_type("h2s release") == "spill"
-
-    def test_unknown_type_defaults_to_equipment_failure(self, importer):
-        """Unknown accident types should default to 'equipment_failure'."""
-        assert importer._map_accident_type("completely_unknown") == "equipment_failure"
-
-    def test_partial_match_works(self, importer):
-        """Keyword matching should work for substrings."""
-        assert (
-            importer._map_accident_type("major fire and explosion")
-            == "equipment_failure"
-        )
 
     def test_all_mapped_types_are_valid(self, importer):
         """All mapped values should be valid HSEIncident incident_type enums."""
@@ -126,17 +129,45 @@ class TestMapSeverity:
         """Fatality should map to 'fatality' severity."""
         assert importer._map_severity("fatality") == "fatality"
 
-    def test_blowout_severity(self, importer):
-        """Blowout should map to 'lost_time' severity."""
-        assert importer._map_severity("blowout") == "lost_time"
+    @pytest.mark.parametrize(
+        "label",
+        [
+            "blowout",
+            "gas release",
+            "completely_unknown",
+            "fire",
+            "explosion",
+            "collision",
+            "loss of well control",
+            "crane",
+            "falling object",
+            "h2s release",
+            "structural damage",
+            "capsize",
+            "helicopter",
+            "injury",
+            "No injury",
+            "Other Injury",
+            "RW/JTX",
+            "Spill",
+        ],
+    )
+    def test_no_reported_severity(self, importer, label):
+        assert importer._map_severity(label) == "unknown"
 
-    def test_gas_release_severity(self, importer):
-        """Gas release should map to 'near_miss' severity."""
-        assert importer._map_severity("gas release") == "near_miss"
-
-    def test_unknown_defaults_to_minor(self, importer):
-        """Unknown types should default to 'minor' severity."""
-        assert importer._map_severity("completely_unknown") == "minor"
+    @pytest.mark.parametrize(
+        "label,expected",
+        [
+            ("- Crane - RW/JT (1-3 days)", "recordable"),
+            ("- rw/jt (>3 days) - Other Lifting Device", "recordable"),
+            ("- Pollution - RW/JT", "recordable"),
+            ("- RW/JT - LTA - Crane", "lost_time"),
+            ("- Spill - RW/JT - LTA - Fatality", "fatality"),
+        ],
+    )
+    def test_restricted_work_precedence(self, importer, label, expected):
+        assert importer._map_accident_type(label) == "injury"
+        assert importer._map_severity(label) == expected
 
     def test_all_mapped_severities_are_valid(self, importer):
         """All mapped severity values should be valid enum values."""
@@ -165,7 +196,7 @@ class TestNormalizeRow:
         assert result is not None
         assert result["bsee_incident_id"] == "INCINV-20091219-G15610-0"
         assert result["incident_type"] == "spill"
-        assert result["severity"] == "minor"
+        assert result["severity"] == "unknown"
         assert result["investigation_status"] == "Complete"
 
     def test_normalize_fatality_row(self, importer):
@@ -246,7 +277,7 @@ class TestLoadFromFile:
         assert records[0]["incident_type"] == "spill"
         assert records[1]["incident_type"] == "injury"
         assert records[1]["severity"] == "fatality"
-        assert records[2]["incident_type"] == "equipment_failure"
+        assert records[2]["incident_type"] == "unknown"
 
     def test_load_file_not_found_raises(self, tmp_path):
         """Should raise FileNotFoundError for missing data file."""
@@ -261,6 +292,11 @@ def test_accident_mappers_reject_invalid_labels(importer):
             "",
             " - ",
             "NaN",
+            "NaT",
+            "N/A",
+            "2024-01-15T12:00:00Z",
+            "- None",
+            "Fire\nRW/JT",
             "123",
             "LTA\x00",
             None,
