@@ -214,10 +214,13 @@ class DataValidator:
     def _validate_numeric_range(
         self, value: Any, field_name: str, field_schema: FieldSchema
     ) -> None:
-        """Validate numeric field range constraints."""
-        ValidationRules.validate_range(
-            value, field_name, field_schema.min_value, field_schema.max_value
-        )
+        """Check a named numeric field, omitting limits unset in the schema."""
+        bounds = {}
+        if field_schema.min_value is not None:
+            bounds["min_value"] = field_schema.min_value
+        if field_schema.max_value is not None:
+            bounds["max_value"] = field_schema.max_value
+        ValidationRules.validate_range(value, field_name, **bounds)
 
     def _validate_string_length(
         self, value: Any, field_name: str, field_schema: FieldSchema

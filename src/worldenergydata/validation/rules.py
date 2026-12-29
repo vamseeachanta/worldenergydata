@@ -6,6 +6,8 @@ import calendar
 import math
 import re
 from datetime import date, datetime
+from decimal import Decimal
+from types import EllipsisType
 from typing import Any, Callable, Dict, List, Optional, Union
 
 import pandas as pd
@@ -59,8 +61,15 @@ def _calendar_dates(value: str, fmt: Optional[DateFormat] = None) -> set[datetim
 
 
 def _timestamp(value: str) -> datetime:
-    if not re.match(r"^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}", value):
-        raise ValueError("Expected a date and time with seconds")
+    """Parse YYYY-MM-DD and HH:MM:SS text with optional fraction and Z or ±HH:MM."""
+    # fromisoformat normalizes invalid offsets such as +00:60 to +01:00.
+    if not isinstance(value, str) or not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?"
+        r"(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?",
+        value,
+        re.ASCII,
+    ):
+        raise ValueError("Expected a timestamp with seconds and a valid UTC offset")
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
@@ -83,34 +92,40 @@ class ValidationRules:
 
     @staticmethod
     def validate_data_type(value: Any, field_name: str, data_type: DataType) -> bool:
-        """Validate data type."""
-        if value is None:
-            return True  # Null handling is done separately
+        """Check a non-null value against either schema's type for a named field.
+
+        Integers include NumPy integers and decimal digit strings. Floating and
+        decimal fields accept finite numbers or numeric text. Dates and timestamps
+        require text. DataValidator handles nullable fields before this check.
+        """
+        if not isinstance(field_name, str) or not field_name.strip():
+            raise DataTypeError("Expected a nonempty field name")
 
         type_validators = {
             DataType.STRING.value: lambda v: isinstance(v, str),
-            DataType.INTEGER.value: lambda v: (
-                isinstance(v, int) and not isinstance(v, bool)
-            )
-            or (isinstance(v, str) and v.isdigit()),
+            DataType.INTEGER.value: lambda v: pd.api.types.is_integer(v)
+            or (isinstance(v, str) and v.isdecimal()),
             DataType.FLOAT.value: ValidationRules._is_numeric_string,
             DataType.DECIMAL.value: ValidationRules._is_numeric_string,
             DataType.BOOLEAN.value: lambda v: isinstance(v, bool)
-            or v in ["true", "false", "True", "False", "0", "1"],
+            or (
+                isinstance(v, str) and v in ["true", "false", "True", "False", "0", "1"]
+            ),
             DataType.DATE.value: lambda v: ValidationRules._is_date_string(v),
             DataType.DATETIME.value: lambda v: ValidationRules._is_datetime_string(v),
             DataType.ARRAY.value: lambda v: isinstance(v, (list, tuple)),
             DataType.OBJECT.value: lambda v: isinstance(v, dict),
         }
 
-        validator = type_validators.get(data_type.value)
-
-        if validator and not validator(value):
+        kind = getattr(data_type, "value", None)
+        if not isinstance(kind, str) or kind not in type_validators:
+            raise DataTypeError("Unknown data type", field=field_name)
+        if not type_validators[kind](value):
             raise DataTypeError(
                 "Invalid data type",
                 field=field_name,
                 value=value,
-                rule=f"Expected {data_type.value}",
+                rule=f"Expected {kind}",
             )
 
         return True
@@ -119,23 +134,32 @@ class ValidationRules:
     def validate_range(
         value: Any,
         field_name: str,
-        min_value: Optional[float] = None,
-        max_value: Optional[float] = None,
+        min_value: float | EllipsisType = ...,
+        max_value: float | EllipsisType = ...,
     ) -> bool:
-        """Validate numeric range."""
-        if value is None:
-            return True
+        """Check a finite number or numeric text for a nonblank field name.
+
+        Omit unused limits. Each supplied limit must be a finite numeric scalar.
+        Both endpoints are inclusive.
+        """
+        if not isinstance(field_name, str) or not field_name.strip():
+            raise RangeValidationError("Expected a nonempty field name")
 
         numeric_value = ValidationRules._to_numeric(value)
         if numeric_value is None:
-            return True
-
-        if not math.isfinite(numeric_value):
             raise RangeValidationError(
-                "Value must be finite", field=field_name, value=value
+                "Value must be a finite number", field=field_name, value=value
             )
 
-        if min_value is not None and numeric_value < min_value:
+        for name, limit in (("Minimum", min_value), ("Maximum", max_value)):
+            if limit is not ... and (
+                isinstance(limit, str) or not ValidationRules._is_numeric_string(limit)
+            ):
+                raise RangeValidationError(
+                    f"{name} must be a finite number", field=field_name, value=limit
+                )
+
+        if min_value is not ... and numeric_value < min_value:
             raise RangeValidationError(
                 "Value below minimum",
                 field=field_name,
@@ -143,7 +167,7 @@ class ValidationRules:
                 rule=f"Minimum: {min_value}",
             )
 
-        if max_value is not None and numeric_value > max_value:
+        if max_value is not ... and numeric_value > max_value:
             raise RangeValidationError(
                 "Value above maximum",
                 field=field_name,
@@ -255,18 +279,26 @@ class ValidationRules:
     @staticmethod
     def _is_numeric_string(value: Any) -> bool:
         """Accept finite numbers and numeric strings, excluding booleans."""
-        number = ValidationRules._to_numeric(value)
-        return number is not None and math.isfinite(number)
+        return ValidationRules._to_numeric(value) is not None
 
     @staticmethod
     def _to_numeric(value: Any) -> Optional[float]:
-        """Convert value to numeric."""
-        if pd.api.types.is_bool(value):
+        """Convert integer, float, Decimal or decimal text to a finite float."""
+        # pandas excludes booleans and timedelta64 from its integer predicate.
+        if isinstance(value, str):
+            if "_" in value:
+                return None
+        elif not (
+            pd.api.types.is_integer(value)
+            or pd.api.types.is_float(value)
+            or isinstance(value, Decimal)
+        ):
             return None
         try:
-            return float(value)
+            number = float(value)
         except (ValueError, TypeError, OverflowError):
             return None
+        return number if math.isfinite(number) else None
 
     @staticmethod
     def _is_date_string(value: Any) -> bool:
@@ -367,8 +399,9 @@ class CrossFieldRules:
 
     @staticmethod
     def _measurement(data: Dict[str, Any], field: str) -> float:
+        """Read a named finite number or numeric text from a record."""
         value = ValidationRules._to_numeric(data.get(field))
-        if value is None or not math.isfinite(value):
+        if value is None:
             raise ConsistencyError("Expected a finite number", field=field)
         return value
 

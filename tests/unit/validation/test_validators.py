@@ -16,6 +16,7 @@ from worldenergydata.validation import schema
 from worldenergydata.validation.base import BaseValidator, ValidationResult
 from worldenergydata.validation.exceptions import (
     ConsistencyError,
+    DataTypeError,
     DateFormatError,
     RangeValidationError,
     ValidationError,
@@ -444,6 +445,19 @@ class TestValidateWithPatternMatching:
 
 class TestValidateWithDateFields:
     """Test date field validation."""
+
+    def test_invalid_offset_is_a_field_error_before_date_order(self):
+        dates = ValidationSchema("Dates")
+        for name in ("start", "end"):
+            dates.add_field(FieldSchema(name, DataType.DATETIME))
+        dates.add_cross_field_rule(
+            {"type": "date_consistency", "fields": ["start", "end"]}
+        )
+        record = {"start": "2024-02-29 00:00:00+00:60", "end": "2024-02-28T23:30:00Z"}
+        valid, errors = DataValidator(dates, strict=False).validate(record)
+        assert not valid
+        assert len(errors) == 1 and isinstance(errors[0], DataTypeError)
+        assert errors[0].field == "start"
 
     def test_validate_valid_date_format_passes(
         self, production_schema, valid_dict_data_production

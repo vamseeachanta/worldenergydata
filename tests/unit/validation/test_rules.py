@@ -1,7 +1,9 @@
 """Tests for validation rules engine."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
+from decimal import Decimal
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -29,6 +31,23 @@ from worldenergydata.validation.rules import (
 )
 from worldenergydata.validation.schema import BSEESchemas, DataType, DateFormat
 from worldenergydata.validation.validators import DataValidator
+
+INVALID_SCALARS = (
+    None,
+    True,
+    np.bool_(False),
+    np.ma.masked,
+    np.ma.array(5, mask=True),
+    np.nan,
+    np.inf,
+    pd.NA,
+    timedelta(days=1),
+    np.timedelta64(5, "ns"),
+    datetime(2024, 2, 29),
+    np.datetime64(5, "ns"),
+    5j,
+    np.complex64(5),
+)
 
 
 @pytest.fixture
@@ -79,6 +98,20 @@ def test_invalid_production_measurement(production, field, value, error):
     assert errors[0].field == field
 
 
+def test_production_integer_and_missing_column(production):
+    validator = DataValidator(BSEESchemas.production_schema(), strict=False)
+    production["DAYS_ON_PROD"] = np.int32(28)
+    assert validator.validate(production) == (True, [])
+    rows = pd.DataFrame([production, production])
+    rows["MON_O_PROD_VOL"] = np.nan
+    valid, errors = validator.validate(rows)
+    assert not valid
+    assert [(e.field, e.row_index) for e in errors] == [
+        ("MON_O_PROD_VOL", 0),
+        ("MON_O_PROD_VOL", 1),
+    ]
+
+
 class TestValidationRulesRequired:
     def test_required_present(self):
         assert ValidationRules.validate_required("value", "field", True) is True
@@ -99,6 +132,15 @@ class TestValidationRulesRequired:
 
 
 class TestValidationRulesDataType:
+    @pytest.mark.parametrize(
+        "kind", [DataType.INTEGER, DataType.FLOAT, DataType.DECIMAL]
+    )
+    def test_numeric_scalar_types(self, kind):
+        assert ValidationRules.validate_data_type(np.int32(3), "days", kind)
+        for bad in INVALID_SCALARS:
+            with pytest.raises(DataTypeError):
+                ValidationRules.validate_data_type(bad, "days", kind)
+
     def test_string_valid(self):
         assert ValidationRules.validate_data_type("hello", "f", DataType.STRING) is True
 
@@ -162,6 +204,23 @@ class TestValidationRulesDataType:
         with pytest.raises(DataTypeError):
             ValidationRules.validate_data_type("not-datetime", "f", DataType.DATETIME)
 
+    @pytest.mark.parametrize(
+        "offset", ["+00:60", "-01:60", "+0060", "+00:01:60", "+24:00"]
+    )
+    def test_invalid_utc_offset(self, offset):
+        value = "2024-02-29 00:00:00" + offset
+        with pytest.raises(DataTypeError):
+            ValidationRules.validate_data_type(value, "start", DataType.DATETIME)
+        with pytest.raises(DateFormatError):
+            ValidationRules.validate_date_format(
+                value.replace(" ", "T"), "start", DateFormat.ISO8601
+            )
+
+    def test_timestamp_requires_text(self):
+        for bad in INVALID_SCALARS:
+            with pytest.raises(DataTypeError):
+                ValidationRules.validate_data_type(bad, "start", DataType.DATETIME)
+
     def test_array_valid(self):
         assert ValidationRules.validate_data_type([1, 2], "f", DataType.ARRAY) is True
 
@@ -178,8 +237,14 @@ class TestValidationRulesDataType:
         with pytest.raises(DataTypeError):
             ValidationRules.validate_data_type("not obj", "f", DataType.OBJECT)
 
-    def test_none_skipped(self):
-        assert ValidationRules.validate_data_type(None, "f", DataType.STRING) is True
+    def test_invalid_type_arguments(self):
+        with pytest.raises(DataTypeError):
+            ValidationRules.validate_data_type(None, "f", DataType.STRING)
+        for bad in (*INVALID_SCALARS, " "):
+            with pytest.raises(DataTypeError):
+                ValidationRules.validate_data_type(1, bad, DataType.INTEGER)
+            with pytest.raises(DataTypeError):
+                ValidationRules.validate_data_type(1, "days", bad)
 
 
 class TestValidationRulesRange:
@@ -198,11 +263,29 @@ class TestValidationRulesRange:
         with pytest.raises(RangeValidationError):
             ValidationRules.validate_range(101, "f", max_value=100)
 
-    def test_none_skipped(self):
-        assert ValidationRules.validate_range(None, "f", 0, 100) is True
+    @pytest.mark.parametrize("value", [True, False, np.bool_(True), np.bool_(False)])
+    def test_boolean_outside_range(self, value):
+        with pytest.raises(RangeValidationError):
+            ValidationRules.validate_range(value, "days", 2, 10)
+        with pytest.raises(RangeValidationError):
+            ValidationRules.validate_range(value, "days", 0, 1)
 
-    def test_non_numeric_skipped(self):
-        assert ValidationRules.validate_range("abc", "f", 0, 100) is True
+    @pytest.mark.parametrize("argument", ["value", "min_value", "max_value"])
+    def test_invalid_range_argument(self, argument):
+        for bad in (*INVALID_SCALARS, "abc", "NaN", "1_0"):
+            args = dict(value=5, min_value=0, max_value=10)
+            args[argument] = bad
+            with pytest.raises(RangeValidationError, match="finite"):
+                ValidationRules.validate_range(field_name="days", **args)
+
+    def test_range_field_name(self):
+        for name in (*INVALID_SCALARS, "  "):
+            with pytest.raises(RangeValidationError):
+                ValidationRules.validate_range(5, name, 0, 10)
+
+    def test_numeric_range_endpoints(self):
+        for value in (np.int32(2), np.float32(10), Decimal("2"), "1e1"):
+            assert ValidationRules.validate_range(value, "days", np.int32(2), 10)
 
     def test_string_numeric(self):
         with pytest.raises(RangeValidationError):
@@ -398,6 +481,28 @@ class TestValidationRulesHelpers:
 
 
 class TestCrossFieldRulesDateConsistency:
+    @pytest.mark.parametrize(
+        "start, end",
+        [
+            ("2024-02-29 00:00:00+00:60", "2024-02-28T23:30:00Z"),
+            ("2024-02-29T00:00:00Z", "2024-02-29T00:00:00.1-00:60"),
+        ],
+    )
+    def test_date_order_rejects_invalid_offset(self, start, end):
+        with pytest.raises(CrossFieldValidationError):
+            CrossFieldRules.validate_date_consistency(
+                {"start": start, "end": end}, "start", "end"
+            )
+
+    def test_offset_minute_boundary(self):
+        # Both instants are midnight UTC on leap day.
+        data = {
+            "start": "2024-02-29T23:59:00+23:59",
+            "end": "2024-02-28T00:01:00-23:59",
+        }
+        assert CrossFieldRules.validate_date_consistency(data, "start", "end")
+        assert CrossFieldRules.validate_date_consistency(data, "end", "start")
+
     @pytest.mark.parametrize(
         "start, end",
         [
