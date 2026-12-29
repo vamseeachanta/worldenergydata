@@ -17,6 +17,8 @@ Examples:
     worldenergydata texas-rrc validate-api 42-123-12345
 """
 
+import csv
+import re
 from datetime import date, datetime
 from enum import Enum
 from pathlib import Path
@@ -237,6 +239,13 @@ def collect(
                 console.print(
                     completion_line("Data collection", types_to_collect, collected)
                 )
+                errors = (
+                    result_cfg.get("texas_rrc", {}).get("data", {}).get("errors", {})
+                )
+                for kind, error in errors.items():
+                    console.print(f"[red]{kind}: {error}[/red]")
+                if errors or set(types_to_collect) - set(collected):
+                    raise typer.Exit(1)
                 console.print(f"[dim]Data saved to: {output}[/dim]")
 
             except ImportError as e:
@@ -1111,8 +1120,8 @@ def build_infrastructure_access_metrics_command(
     nearby_radius_miles: float = typer.Option(
         25.0,
         "--nearby-radius-miles",
-        min=1.0,
-        help="Maximum distance used for nearby pipeline screening",
+        min=25.0,
+        help="Pipeline search radius in miles (at least 25 for fixed-distance metrics)",
     ),
     allow_non_ace_output: bool = typer.Option(
         False,
@@ -1570,7 +1579,7 @@ def analyze(
     data_path: Path = typer.Option(
         Path("./data/texas_rrc"),
         "--data-path",
-        help="Input directory containing Texas RRC data",
+        help="Input directory containing one *production*.csv file",
     ),
     verbose: bool = typer.Option(
         False, "--verbose", "-v", help="Enable verbose output"
@@ -1579,14 +1588,14 @@ def analyze(
     """
     Run Texas RRC analysis.
 
-    Performs analysis on Texas oil and gas data including production
-    statistics, well counts, and optionally economic metrics.
+    Aggregate a local production CSV by district.
 
     Examples:
         worldenergydata texas-rrc analyze
         worldenergydata texas-rrc analyze --district 08
-        worldenergydata texas-rrc analyze --county "MIDLAND" --include-economics
     """
+    if county is not None or operator is not None or include_economics:
+        raise typer.BadParameter("Only district filtering of production is supported")
     try:
         # Validate district if provided
         if district and district.upper() not in [x.upper() for x in VALID_DISTRICTS]:
@@ -1601,11 +1610,6 @@ def analyze(
 
         if district:
             params_table.add_row("District", district)
-        if county:
-            params_table.add_row("County", county)
-        if operator:
-            params_table.add_row("Operator", operator)
-        params_table.add_row("Include Economics", "Yes" if include_economics else "No")
         params_table.add_row("Data Path", str(data_path))
         params_table.add_row("Output", str(output))
 
@@ -1630,20 +1634,52 @@ def analyze(
                     task, advance=20, description="[cyan]Loading analysis module..."
                 )
 
-                # Build analysis configuration
-                config = {
-                    "input_path": str(data_path),
-                    "output_path": str(output),
-                    "district": district,
-                    "county": county,
-                    "operator": operator,
-                    "include_economics": include_economics,
-                }
-
                 progress.update(task, advance=20, description="[cyan]Loading data...")
-
-                analysis = TexasRRCAnalysis(config)
-                results = analysis.run()
+                files = list(data_path.glob("*production*.csv"))
+                if not files:
+                    raise FileNotFoundError
+                if len(files) != 1:
+                    raise ValueError("Expected one production CSV in --data-path")
+                with files[0].open(encoding="utf-8-sig", newline="") as stream:
+                    reader = csv.DictReader(stream)
+                    reader.fieldnames = [
+                        name.strip().lower() for name in reader.fieldnames or []
+                    ]
+                    records = list(reader)
+                if district:
+                    validator = TexasDataValidator()
+                    records = [
+                        row
+                        for row in records
+                        if validator.normalize_district(
+                            row.get("district") or row.get("district_name")
+                        )
+                        == district.upper()
+                    ]
+                config = {
+                    "basename": "texas_rrc",
+                    "texas_rrc": {},
+                    "analysis": {"types": ["production"], "aggregation": "district"},
+                }
+                data = {"production": {"records": records}}
+                analysis = TexasRRCAnalysis()
+                result_cfg = analysis.router(config, data)
+                results = result_cfg["texas_rrc"]["analysis"]["results"]
+                production = results["production"]
+                if "error" in production:
+                    raise ValueError(production["error"])
+                if production["processor_stats"]["records_invalid"]:
+                    raise ValueError("Invalid production records would be excluded")
+                totals = production["aggregated_data"]
+                if "district" not in totals:
+                    raise ValueError("Production CSV requires district names")
+                if not set(analysis.production_processor.VOLUME_COLUMNS).intersection(
+                    totals
+                ):
+                    raise ValueError(
+                        "Production CSV requires a recognized volume column"
+                    )
+                production["aggregated_data"] = totals.to_dict(orient="records")
 
                 progress.update(
                     task, advance=40, description="[cyan]Generating report..."
@@ -1765,13 +1801,14 @@ def status(
                                 )
                                 break
 
-                        # Check for district in filename
-                        for dist in VALID_DISTRICTS:
-                            if (
-                                dist.lower() in stem
-                                or f"district_{dist.lower()}" in stem
-                            ):
-                                districts_found.add(dist)
+                        # RRC well downloads use d8, local extracts use district_08.
+                        for code in re.findall(
+                            r"(?:^|[_-])(?:district[_-]?|d)([0-9][0-9a-z]?)(?=[_-]|$)",
+                            stem,
+                        ):
+                            district = TexasDataValidator().normalize_district(code)
+                            if district:
+                                districts_found.add(district)
 
                         mtime = datetime.fromtimestamp(f.stat().st_mtime)
                         if status_data["last_updated"] == "Unknown":
@@ -1784,7 +1821,7 @@ def status(
                                 status_data["last_updated"] = mtime.isoformat()
 
                 status_data["data_files"] = total_files
-                status_data["data_size_mb"] = total_size / (1024 * 1024)
+                status_data["data_size_mb"] = total_size / 1_000_000
                 status_data["data_types"] = data_types_found
                 status_data["districts_covered"] = sorted(list(districts_found))
 
@@ -1936,37 +1973,30 @@ def validate_api(
             "errors": [],
         }
 
-        if len(cleaned) < 10:
+        if len(cleaned) not in (10, 12, 14):
+            validation_result["errors"].append("Expected 10, 12 or 14 digits")
+        elif not cleaned.isascii() or not cleaned.isdigit():
             validation_result["errors"].append(
-                f"API number too short: {len(cleaned)} digits (minimum 10)"
-            )
-        elif len(cleaned) > 14:
-            validation_result["errors"].append(
-                f"API number too long: {len(cleaned)} digits (maximum 14)"
+                "API number must contain only ASCII digits"
             )
         else:
-            # Check if all digits
-            if not cleaned.isdigit():
+            if int(cleaned[2:5]) not in TexasDataValidator.VALID_COUNTY_CODES:
                 validation_result["errors"].append(
-                    "API number must contain only digits"
+                    f"Invalid county code: {cleaned[2:5]}"
                 )
-            else:
-                validation_result["state_code"] = cleaned[:2]
-                validation_result["county_code"] = cleaned[2:5]
-                validation_result["well_number"] = cleaned[5:10]
-
-                if validation_result["state_code"] != "42":
-                    validation_result["errors"].append(
-                        f"Invalid state code: {validation_result['state_code']} (Texas = 42)"
-                    )
-
-                if len(cleaned) >= 12:
-                    validation_result["sidetrack"] = cleaned[10:12]
-                if len(cleaned) >= 14:
-                    validation_result["completion"] = cleaned[12:14]
-
-                if not validation_result["errors"]:
-                    validation_result["valid"] = True
+            validation_result["state_code"] = cleaned[:2]
+            validation_result["county_code"] = cleaned[2:5]
+            validation_result["well_number"] = cleaned[5:10]
+            if validation_result["state_code"] != "42":
+                validation_result["errors"].append(
+                    f"Invalid state code: {validation_result['state_code']} (Texas = 42)"
+                )
+            if len(cleaned) >= 12:
+                validation_result["sidetrack"] = cleaned[10:12]
+            if len(cleaned) >= 14:
+                validation_result["completion"] = cleaned[12:14]
+            if not validation_result["errors"]:
+                validation_result["valid"] = True
 
         # Display results
         if validation_result["valid"]:

@@ -1,0 +1,159 @@
+"""Texas RRC CLI regressions with local data and simulated downloads."""
+
+import json
+from unittest.mock import Mock
+
+import pytest
+from typer.testing import CliRunner
+
+from worldenergydata.cli.commands.texas_rrc import app
+from worldenergydata.texas_rrc.data.texas_rrc_data import TexasRRCData
+
+
+def invoke(*args):
+    return CliRunner().invoke(app, list(args))
+
+
+def test_radius_cannot_hide_pipelines(tmp_path):
+    result = invoke(
+        "build-infrastructure-access-metrics",
+        "--nearby-radius-miles",
+        "1",
+        "--dry-run",
+        "--root",
+        str(tmp_path),
+    )
+    assert result.exit_code == 2
+    assert "25" in result.output
+
+
+@pytest.fixture
+def client(monkeypatch):
+    client = Mock()
+    monkeypatch.setattr(TexasRRCData, "client", property(lambda self: client))
+    return client
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [
+        ["--districts", "08"],
+        ["--start-date", "2025-01-01"],
+        ["--end-date", "2025-02-01"],
+    ],
+)
+def test_bulk_production_rejects_filters(tmp_path, client, filters):
+    result = invoke("collect", "--types", "production", "-o", str(tmp_path), *filters)
+    assert result.exit_code != 0
+    assert "filter" in result.output.lower()
+    client.download_pdq_dump.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--types", "wells", "--districts", "08"],
+        ["--types", "production"],
+    ],
+)
+def test_download_timeout_fails(tmp_path, client, args):
+    client.download_wellbore_data.side_effect = TimeoutError("timeout")
+    client.download_pdq_dump.side_effect = TimeoutError("timeout")
+    result = invoke("collect", "-o", str(tmp_path), *args)
+    assert result.exit_code == 1
+    assert "1 of 1 not completed" in result.output
+    assert "Collected" not in result.output
+
+
+def test_analyze_only_selected_district(tmp_path):
+    (tmp_path / "production.csv").write_text(
+        "district,production_date,oil_production,gas_production\n08,2025-01,100,12\n01,2024-01,200,6\n"
+    )
+    result = invoke(
+        "analyze", "--district", "08", "--data-path", str(tmp_path), "-o", str(tmp_path)
+    )
+    assert result.exit_code == 0, result.output
+    report = json.loads(next(tmp_path.glob("texas_rrc_analysis_*.json")).read_text())[
+        "production"
+    ]
+    assert report["total_records"] == 1
+    (row,) = report["aggregated_data"]
+    assert row["district"] == "08"
+    assert row["oil_production"] == 100
+
+
+def test_status_ignores_dates(tmp_path):
+    (tmp_path / "production_district_08_2025-01-03.csv").touch()
+    result = invoke("status", "-d", str(tmp_path))
+    assert result.exit_code == 0
+    line = next(
+        line for line in result.output.splitlines() if "Districts Covered" in line
+    )
+    assert "08" in line and "," not in line
+
+
+def test_status_decimal_megabytes(tmp_path):
+    with (tmp_path / "production.csv").open("wb") as stream:
+        stream.truncate(1048576)
+    assert "1.05 MB" in invoke("status", "-d", str(tmp_path)).output
+
+
+@pytest.mark.parametrize(
+    "api",
+    [
+        "42-123-12345-6",
+        "42-123-12345-67-8",
+        "42-123-1234５",
+        "42-999-45678",
+        "42-000-00000",
+        "42-002-12345",
+        "42-607-12345",
+        "42-716-12345",
+    ],
+)
+def test_invalid_api(api):
+    result = invoke("validate-api", api)
+    assert result.exit_code == 1
+    assert "Invalid API Number" in result.output
+
+
+@pytest.mark.parametrize("api", ["42-123-12345", "426001234567", "42-715-12345-67-89"])
+def test_valid_api(api):
+    assert invoke("validate-api", api).exit_code == 0
+
+
+def test_status_recognizes_downloaded_well_district(tmp_path):
+    (tmp_path / "texas_rrc_wellbore_d8_20250103.csv").touch()
+    result = invoke("status", "-d", str(tmp_path))
+    line = next(
+        line for line in result.output.splitlines() if "Districts Covered" in line
+    )
+    assert "08" in line and "," not in line
+
+
+def test_incomplete_district_set_fails(tmp_path, client):
+    client.download_wellbore_data.side_effect = [
+        tmp_path / "one.csv",
+        TimeoutError("timeout"),
+    ]
+    result = invoke(
+        "collect",
+        "-o",
+        str(tmp_path),
+        "--types",
+        "wells",
+        "--districts",
+        "01",
+        "--districts",
+        "08",
+    )
+    assert result.exit_code == 1
+    assert "1 of 1 not completed" in result.output
+
+
+@pytest.mark.parametrize("volume", ["oil_production\n08,invalid", "unknown\n08,100"])
+def test_analyze_refuses_invalid_production(tmp_path, volume):
+    (tmp_path / "production.csv").write_text(f"district,{volume}\n")
+    result = invoke("analyze", "--data-path", str(tmp_path), "-o", str(tmp_path))
+    assert result.exit_code == 1
+    assert not list(tmp_path.glob("*.json"))

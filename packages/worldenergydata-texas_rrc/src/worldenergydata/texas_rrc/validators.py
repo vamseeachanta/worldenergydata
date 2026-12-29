@@ -54,9 +54,13 @@ class TexasDataValidator:
     # Texas state FIPS code
     TEXAS_STATE_FIPS = "42"
 
-    # Valid county FIPS codes (3-digit, 001-507 range for Texas)
+    # RRC county and offshore identifiers, GSA020 Appendix A (checked 2026-12-29).
+    # https://www.rrc.texas.gov/media/2thhjna1/gis-new-viewer-tool-county-code-list-handout-1.pdf
     COUNTY_CODE_MIN = 1
     COUNTY_CODE_MAX = 507
+    VALID_COUNTY_CODES = frozenset(
+        range(COUNTY_CODE_MIN, COUNTY_CODE_MAX + 1, 2)
+    ).union(range(600, 607), range(700, 716))
 
     def __init__(self):
         """Initialize the TexasDataValidator."""
@@ -69,7 +73,7 @@ class TexasDataValidator:
 
         Texas API numbers follow the format: 42-XXX-XXXXX
         - 42: Texas state FIPS code
-        - XXX: 3-digit county code (001-507)
+        - XXX: 3-digit county or offshore code
         - XXXXX: 5-digit unique well identifier
 
         Args:
@@ -97,11 +101,8 @@ class TexasDataValidator:
             return False, f"Invalid format. Expected 42-XXX-XXXXX, got '{api_number}'"
 
         county_code = int(match.group(1))
-        if county_code < self.COUNTY_CODE_MIN or county_code > self.COUNTY_CODE_MAX:
-            return (
-                False,
-                f"Invalid county code: {county_code}. Must be between {self.COUNTY_CODE_MIN} and {self.COUNTY_CODE_MAX}",  # noqa: E501
-            )
+        if county_code not in self.VALID_COUNTY_CODES:
+            return False, f"Invalid county code: {county_code:03d}"
 
         return True, None
 
