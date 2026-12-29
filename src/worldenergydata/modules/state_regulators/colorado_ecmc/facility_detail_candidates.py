@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import math
 import re
 
 import pandas as pd
 
-from worldenergydata.modules.state_regulators.colorado_ecmc.normalization import (
-    clean_identifier,
+from worldenergydata.modules.state_regulators.colorado_ecmc.facility_detail import (
+    _date,
+    _number,
 )
 
 CANDIDATE_PRESSURE_KINDS = {
@@ -137,16 +137,8 @@ def _candidate_record(
     pressure_psig: float,
     atmospheric_psi: float,
 ) -> dict:
-    date = row.get("test_date")
-    if pd.api.types.is_number(date):
-        digits = clean_identifier(date) or ""
-        test_date = (
-            pd.to_datetime(digits, format="%Y%m%d", errors="coerce")
-            if re.fullmatch(r"[0-9]{8}", digits)
-            else pd.NaT
-        )
-    else:
-        test_date = pd.to_datetime(date, errors="coerce")
+    """Build a classified row with validated field, depth source and positive readings."""
+    test_date = _date(row.get("test_date"))
     facility_id = _text(row.get("facility_id"))
     api10 = _text(row.get("api10"))
     status = _text(row.get("identity_status")) or "identity_unverified"
@@ -198,21 +190,26 @@ def _select_reference_depth(row: pd.Series) -> tuple[float | None, str]:
 
 
 def _positive_number(value: object) -> float | None:
-    if pd.api.types.is_bool(value):
+    """Accept positive finite integer or float scalars and Form 5A numeric text."""
+    if not (
+        isinstance(value, str)
+        or pd.api.types.is_integer(value)
+        or pd.api.types.is_float(value)
+    ):
         return None
-    try:
-        number = float(value)
-    except (TypeError, ValueError, OverflowError):
-        return None
-    return number if math.isfinite(number) and number > 0 else None
+    number = _number(value)
+    return float(number) if pd.notna(number) and number > 0 else None
 
 
 def _add_candidate_priority(candidates: pd.DataFrame) -> pd.DataFrame:
+    """Rank candidate rows per well, allowing only dated rows to be earliest."""
     result = candidates.copy()
     result["_pressure_priority"] = result["test_type"].map(PRESSURE_PRIORITY).fillna(99)
     result = result.sort_values(["well_key", "test_date", "_pressure_priority"])
     result["screen_observation_priority"] = result.groupby("well_key").cumcount()
-    result["is_earliest_observation"] = result["screen_observation_priority"].eq(0)
+    result["is_earliest_observation"] = result["test_date"].notna() & result[
+        "screen_observation_priority"
+    ].eq(0)
     result = result.drop(columns=["_pressure_priority"]).reset_index(drop=True)
     for column in ["screen_promotable", "underpressured_screen_eligible"]:
         result[column] = result[column].astype(object)
