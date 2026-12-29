@@ -57,19 +57,10 @@ def _value(x: Any) -> float | None:
     return None if x is None else float(x)
 
 
-def compare_depth_grids(
-    reference: DepthGrid,
-    candidate: DepthGrid,
-    *,
-    min_valid_fraction: float = 1.0,
+def _pair(
+    reference: DepthGrid, candidate: DepthGrid, min_valid_fraction: float
 ) -> dict[str, Any]:
-    """Return candidate-minus-reference depth statistics in metres.
-
-    Positive differences mean the candidate is deeper. Relative differences
-    divide the absolute difference by the reference block-mean depth.
-    ``min_valid_fraction`` is a caller-chosen coverage rule in (0, 1], not a
-    source accuracy criterion.
-    """
+    """Block means and the pairing masks, flattened in candidate row order."""
     if (
         isinstance(min_valid_fraction, bool)
         or not isinstance(min_valid_fraction, (int, float))
@@ -114,7 +105,53 @@ def compare_depth_grids(
         covered = np.where(total > 0, count / total, 0.0) >= min_valid_fraction
         mean = sums / count
         std = np.sqrt(np.maximum(squares / count - mean**2, 0.0))
-    paired = inside & present & covered
+    return {
+        "shape": (ny, nx),
+        "total": total,
+        "inside": inside,
+        "present": present,
+        "covered": covered,
+        "paired": inside & present & covered,
+        "cand": cand,
+        "mean": mean,
+        "std": std,
+    }
+
+
+def paired_cells(
+    reference: DepthGrid,
+    candidate: DepthGrid,
+    *,
+    min_valid_fraction: float = 1.0,
+) -> np.ndarray:
+    """Boolean mask[latitude, longitude] of the candidate cells that
+    ``compare_depth_grids`` pairs for the same grids and coverage rule."""
+    pair = _pair(reference, candidate, min_valid_fraction)
+    return pair["paired"].reshape(pair["shape"])
+
+
+def compare_depth_grids(
+    reference: DepthGrid,
+    candidate: DepthGrid,
+    *,
+    min_valid_fraction: float = 1.0,
+) -> dict[str, Any]:
+    """Return candidate-minus-reference depth statistics in metres.
+
+    Positive differences mean the candidate is deeper. Relative differences
+    divide the absolute difference by the reference block-mean depth.
+    ``min_valid_fraction`` is a caller-chosen coverage rule in (0, 1], not a
+    source accuracy criterion.
+    """
+    pair = _pair(reference, candidate, min_valid_fraction)
+    ny, nx = pair["shape"]
+    total, inside, present, covered = (
+        pair["total"],
+        pair["inside"],
+        pair["present"],
+        pair["covered"],
+    )
+    paired, cand, mean, std = pair["paired"], pair["cand"], pair["mean"], pair["std"]
     excluded = {
         "outside_reference_extent": int(np.sum(~inside)),
         "candidate_missing": int(np.sum(inside & ~present)),

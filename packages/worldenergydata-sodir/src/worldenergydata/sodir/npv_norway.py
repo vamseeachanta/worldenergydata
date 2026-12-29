@@ -278,13 +278,16 @@ class NorwayNPVCalculator:
                 :meth:`_production_volumes` for the accepted domain.
 
         Returns:
-            DataFrame with revenue calculations
+            DataFrame with revenue calculations, on the profile's index. A
+            missing oil or gas column gives 0 revenue for that stream.
 
         Raises:
             ValueError: for a value outside the accepted domain (#2860).
         """
         volumes = self._production_volumes(production_profile)
-        revenue = pd.DataFrame()
+        # Start on the profile's index so a scalar 0 for a missing stream
+        # fills every row instead of becoming NaN (#2859).
+        revenue = pd.DataFrame(index=production_profile.index)
 
         # Oil revenue
         if "oil_production_mmbbl" in volumes:

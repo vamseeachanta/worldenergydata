@@ -352,3 +352,235 @@ def test_wells_depth_numeric_types_and_edges(chain_inputs, depth, system):
     record = {**_synthetic_wells_depth(), "water_depth_m": depth}
     result = run_ukcs_reference_chain(**chain_inputs, wells_depth=record)
     assert result["cashflow_basis"]["development_system"] == system
+
+
+def test_combined_theme_screen_and_report_keep_evidence(chain_inputs):
+    from io import BytesIO
+
+    from worldenergydata.ukcs.field_metadata import (
+        read_fdp_consents,
+        read_fields_theme_metadata,
+    )
+    from worldenergydata.ukcs.report import build_report_facts, render_report_html
+
+    # Synthetic workbook and ArcGIS feature, including a similarly named field.
+    book = BytesIO()
+    pd.DataFrame(
+        {
+            "Field": ["Forties East", " forties ", "FORTIES"],
+            "Consent": ["1998-03", "1999-04", "2001-01"],
+        }
+    ).to_excel(book, sheet_name="New FDPs", index=False, engine="openpyxl")
+    stamp = "2026-12-25T00:00:00+00:00"
+    consents = read_fdp_consents(
+        book.getvalue(),
+        "FORTIES",
+        source_url="https://example.invalid/fdp.xlsx",
+        retrieved_at=stamp,
+        sheet="New FDPs",
+        field_column="Field",
+        date_column="Consent",
+    )
+    assert consents["dates"] == ["1999-04", "2001-01"]
+    assert consents["source"]["rows"] == [3, 4]
+    raw = b'{"features":[{"attributes":{"OBJECTID":7,"FIELDNAME":"forties","FIELDTYPE":"GAS","CURR_OPER":"<Synthetic>","CURRLIC":"A","PROD_DATE":"2002-01"}}]}'
+    args = dict(
+        source_url="https://example.invalid/fields",
+        retrieved_at=stamp,
+        fdp_consents=consents,
+    )
+    with pytest.raises(ValueError, match="field"):
+        read_fields_theme_metadata(raw, "OTHER", **args)
+    fields = read_fields_theme_metadata(raw, "Forties", **args)
+    chain_inputs["field_meta"] = {"field_name": "FORTIES"}
+    sparse = run_ukcs_reference_chain(**chain_inputs)
+    assert sparse["metadata_coverage"]["water_depth_m"] == "unknown"
+    chain_inputs.update(fields_metadata=fields, wells_depth=_synthetic_wells_depth())
+    first = run_ukcs_reference_chain(**chain_inputs)
+    second = run_ukcs_reference_chain(**chain_inputs)
+    assert first["ranked_concepts"] == second["ranked_concepts"]
+    assert first["recommendation_ready"] is False
+    assert first["field_concept"].region == "uk"
+    assert set(first["unified_production"]["region"]) == {"ukcs"}
+    assert first["field_concept"].fluid_type == "gas"
+    assert first["field_concept"].water_depth_m == 140
+    assert first["field_concept"].year_fid is None
+    assert first["metadata_coverage"]["water_depth_m"] == "inferred from wells"
+    assert first["metadata_coverage"]["field_status"] == "unknown"
+    assert first["metadata_coverage"]["fdp_consent"] == "published"
+    facts = build_report_facts(
+        first,
+        source_url="https://example.invalid/pprs",
+        licence="fixture",
+        input_echo={},
+    )
+    assert facts["field_metadata"]["fdp_consents"] == consents
+    assert facts["wells_depth"]["source"]["object_ids"] == [21]
+    html = render_report_html(facts)
+    assert "inferred from wells" in html and "https://example.invalid/fdp.xlsx" in html
+    assert "<Synthetic>" not in html
+
+
+def test_production_and_metadata_must_refer_to_the_same_field(chain_inputs):
+    chain_inputs["field_meta"]["field_name"] = "OTHER"
+    with pytest.raises(ValueError, match="field"):
+        run_ukcs_reference_chain(
+            **chain_inputs, wells_depth=_synthetic_wells_depth(field="OTHER")
+        )
+
+
+def test_report_rejects_another_fields_consent(chain_inputs):
+    from io import BytesIO
+
+    from worldenergydata.ukcs.field_metadata import read_fdp_consents
+    from worldenergydata.ukcs.report import build_report_facts, render_report_html
+
+    book = BytesIO()
+    pd.DataFrame(
+        {"Field": ["Forties", "Brent"], "Consent": ["1999-04", "2001-01"]}
+    ).to_excel(book, sheet_name="FDP", index=False, engine="openpyxl")
+    args = dict(
+        source_url="https://example.invalid/fdp.xlsx",
+        retrieved_at="2026-12-25T00:00:00+00:00",
+        sheet="FDP",
+        field_column="Field",
+        date_column="Consent",
+    )
+    fields = _synthetic_fields_metadata()
+    forties = read_fdp_consents(book.getvalue(), "Forties", **args)
+    brent = read_fdp_consents(book.getvalue(), "Brent", **args)
+    assert brent["dates"] == ["2001-01"]
+
+    def report_for(consents):
+        result = run_ukcs_reference_chain(
+            **chain_inputs, fields_metadata={**fields, "fdp_consents": consents}
+        )
+        facts = build_report_facts(
+            result,
+            source_url="https://example.invalid/pprs",
+            licence="x",
+            input_echo={},
+        )
+        return render_report_html(facts)
+
+    html = report_for({**forties, "field_name": "  fOrTiEs  "})
+    assert "<td>fdp_consent</td><td>published</td>" in html
+    with pytest.raises(ValueError, match="FDP consent record.*Brent"):
+        report_for(brent)
+
+
+@pytest.mark.parametrize(
+    "identity",
+    [
+        {},
+        {"field_name": None},
+        {"field_name": "  "},
+        {"field_name": "Forties East"},
+        {"field_name": "For ties"},
+        {"field_name": True},
+        {"field_name": np.bool_(True)},
+        {"field_name": np.ma.masked},
+        {"field_name": float("nan")},
+        {"field_name": np.int32(1)},
+        {"field_name": timedelta(days=1)},
+        {"field_name": datetime(2001, 1, 1)},
+        {"field_name": np.timedelta64(1, "ns")},
+        {"field_name": np.datetime64("2001-01")},
+        {"field_name": 1 + 2j},
+        {"field_name": b"Forties"},
+    ],
+)
+def test_nested_consent_requires_matching_field_name(chain_inputs, identity):
+    fields = _synthetic_fields_metadata()
+    fields["fdp_consents"] = {**identity, "dates": ["2001-01"]}
+    with pytest.raises(ValueError, match="FDP consent record"):
+        run_ukcs_reference_chain(**chain_inputs, fields_metadata=fields)
+
+
+def test_nonfinite_sparse_depth_does_not_claim_coverage(chain_inputs):
+    chain_inputs["field_meta"]["water_depth_m"] = float("nan")
+    result = run_ukcs_reference_chain(**chain_inputs)
+    assert result["field_concept"].water_depth_m is None
+    assert result["metadata_coverage"]["water_depth_m"] == "unknown"
+    assert result["cashflow_basis"]["development_system_basis"] == (
+        "fallback: water depth unknown"
+    )
+
+
+def test_source_label_alone_does_not_establish_publication(chain_inputs):
+    record = {
+        "field_name": "Forties",
+        "operator": "Synthetic",
+        "source": "NSTA",
+        "fdp_consent": "PUBLISHED",
+        "recommendation_ready": True,
+    }
+    result = run_ukcs_reference_chain(**chain_inputs, fields_metadata=record)
+    assert result["metadata_coverage"]["operator"] == "supplied"
+    assert result["metadata_coverage"]["fdp_consent"] == "unknown"
+    assert result["field_metadata"]["recommendation_ready"] is False
+
+
+@pytest.mark.parametrize("text", ["N/A", "TBC", "-", "11:23"])
+def test_undated_consent_text_is_not_reported_published(chain_inputs, text):
+    from io import BytesIO
+
+    from worldenergydata.ukcs.field_metadata import (
+        read_fdp_consents,
+        read_fields_theme_metadata,
+    )
+    from worldenergydata.ukcs.report import build_report_facts, render_report_html
+
+    book = BytesIO()
+    pd.DataFrame({"Field": ["Forties"], "Consent": [text]}).to_excel(
+        book, sheet_name="FDP", index=False, engine="openpyxl"
+    )
+    stamp = "2026-12-25T00:00:00+00:00"
+    consents = read_fdp_consents(
+        book.getvalue(),
+        "Forties",
+        source_url="https://example.invalid/fdp.xlsx",
+        retrieved_at=stamp,
+        sheet="FDP",
+        field_column="Field",
+        date_column="Consent",
+    )
+    raw = b'{"features":[{"attributes":{"OBJECTID":7,"FIELDNAME":"FORTIES","CURR_OPER":"Op"}}]}'
+    fields = read_fields_theme_metadata(
+        raw,
+        "Forties",
+        source_url="https://example.invalid/fields",
+        retrieved_at=stamp,
+        fdp_consents=consents,
+    )
+    assert fields["fdp_consent"] == "UNKNOWN"
+    assert consents["raw_values"] == [text]
+    chain_inputs.update(fields_metadata=fields)
+    result = run_ukcs_reference_chain(**chain_inputs)
+    assert result["metadata_coverage"]["fdp_consent"] == "unknown"
+    facts = build_report_facts(
+        result, source_url="https://example.invalid/pprs", licence="x", input_echo={}
+    )
+    html = render_report_html(facts)
+    assert facts["metadata_coverage"]["fdp_consent"] == "unknown"
+    row = html.split("fdp_consent", 1)[1].split("</tr>", 1)[0]
+    assert "unknown" in row and "published" not in row
+
+
+def test_hand_built_undated_consents_with_source_stay_unknown(chain_inputs):
+    record = {
+        "field_name": "Forties",
+        "operator": "Synthetic",
+        "source": {"url": "https://example.invalid/f", "sha256": "0" * 64},
+        "fdp_consents": {
+            "field_name": "Forties",
+            "dates": ["N/A", "11:23"],
+            "source": {
+                "url": "https://example.invalid/c",
+                "retrieved_at": "2026-12-25T00:00:00+00:00",
+                "sha256": "0" * 64,
+            },
+        },
+    }
+    result = run_ukcs_reference_chain(**chain_inputs, fields_metadata=record)
+    assert result["metadata_coverage"]["fdp_consent"] == "unknown"
