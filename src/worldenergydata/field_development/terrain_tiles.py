@@ -60,7 +60,17 @@ _SOURCE_ID = "usgs_3dep_staged_tiles"
 # https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html
 _S3_ETAG = re.compile(r"[0-9a-f]{32}(?:-([1-9][0-9]{0,4}))?", re.ASCII)
 _S3_MIN_PART_BYTES = 5 * 1024**2
+_S3_MAX_PART_BYTES = 5 * 1024**3
 _S3_MAX_PARTS = 10_000
+# https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2.2
+# urlsplit checks bracketed addresses and parsed.port checks the range.
+# Match the raw authority to exclude user information and malformed escapes.
+_METADATA_AUTHORITY = re.compile(
+    r"(?:"
+    r"(?:[A-Za-z0-9._~!$&'()*+,;=-]|%[0-9A-Fa-f]{2})+"  # reg-name or IPv4
+    r"|\[[A-Za-z0-9._~!$&'()*+,;=:-]+\]"  # IPv6 or IPvFuture
+    r")(?::[0-9]+)?"
+)
 
 
 @dataclass(frozen=True)
@@ -305,15 +315,18 @@ def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
     - ``source_id`` is ``str`` with no whitespace, as nonblank as
       :func:`_validate_product` requires of ``sourceId``.
     - ``server.etag`` is an S3 ETag as listed, unquoted: 32 lowercase hex
-      digits and an optional ``-<part count>`` consistent with S3 limits
-      and the recorded size.
+      digits and an optional positive ASCII part count after a dash.
+      An absent count means one part. The maximum is 10,000 parts,
+      each up to 5 GiB. All but the last require at least 5 MiB each.
       Each HEAD ETag must equal it inside one pair of HTTP quotes (RFC 9110
-      section 8.8.3 ``entity-tag``); weak (``W/``) validators are refused.
+      section 8.8.3 ``entity-tag``). Weak (``W/``) validators are refused.
     - ``title``, ``publication_date``, ``download_url`` and ``meta_url`` may
-      be absent (returned as None). If present each is nonblank ``str``;
-      ``publication_date`` is a calendar ``YYYY-MM-DD`` date; ``download_url``
+      be absent (returned as None). If present each is nonblank ``str``.
+      ``publication_date`` is a calendar ``YYYY-MM-DD`` date. ``download_url``
       passes :func:`_validate_product` for the staged catalog root and
-      ``meta_url`` is an ``https`` URL with a host and no whitespace.
+      ``meta_url`` is an HTTPS URL without whitespace or user information.
+      Its host must be a nonempty RFC 3986 registered name, IPv4 address
+      or bracketed IP literal. An explicit port must be decimal (0–65535).
     """
     if not isinstance(row, dict):
         raise TerrainFetchError("manifest row is not a mapping")
@@ -349,7 +362,11 @@ def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
     if tag is None:
         raise TerrainFetchError("pinned server ETag is not established")
     parts = int(tag.group(1) or 1)
-    if parts > _S3_MAX_PARTS or (parts - 1) * _S3_MIN_PART_BYTES > size:
+    if (
+        parts > _S3_MAX_PARTS
+        or size < (parts - 1) * _S3_MIN_PART_BYTES
+        or size > parts * _S3_MAX_PART_BYTES
+    ):
         raise TerrainFetchError("impossible multipart count for the pinned tile")
     for side in ("current", "historical"):
         head = match.get(f"{side}_etag")
@@ -393,7 +410,7 @@ def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
             _ = parsed.port  # urlsplit validates the port only on access.
             if (
                 parsed.scheme != "https"
-                or not parsed.hostname
+                or not _METADATA_AUTHORITY.fullmatch(parsed.netloc)
                 or any(char.isspace() or ord(char) < ord(" ") for char in meta_url)
             ):
                 raise ValueError
