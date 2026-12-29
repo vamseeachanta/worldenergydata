@@ -33,14 +33,19 @@ does not stop at the first one.
 
 ## The rules
 
-1. **Blank means not public.** An empty cell, or the text `not public`, reads as
-   `None`. Nothing in these files is estimated, converted, grossed up from an
-   equity share or derived from another quantity.
-2. **A figure needs a source.** A row with CAPEX must have `SOURCE_URL`
-   (http/https), `QUOTED_TEXT`, `CAPEX_STATEMENT_YEAR`, `CAPEX_SCOPE` and
-   `CAPEX_BASIS`. `CAPEX_LOCAL` needs `CURRENCY`.
-3. Every row has `SOURCE_URL` and `PAGE_REFERENCE`. `PAGE_REFERENCE` is a
-   printed page, a section, or `see quoted_text` when the quote finds the place.
+1. **Blank means not public.** For CAPEX, years and quantities, an empty cell
+   or the text `not public` reads as `None`. The loader requires finite numbers
+   for these fields. Zero CAPEX and zero quantities stay zero. Nothing in these
+   files is estimated, converted, grossed up from an equity share or derived
+   from another quantity.
+2. **A figure needs a source.** A row with CAPEX must have `QUOTED_TEXT`,
+   `CAPEX_STATEMENT_YEAR`, `CAPEX_SCOPE` and `CAPEX_BASIS`. `CAPEX_LOCAL` needs
+   `CURRENCY`.
+3. Every row needs a `SOURCE_URL` starting with `http://` or `https://` and
+   containing a hostname. The URL must have no whitespace or credentials.
+   `ACCESSED_DATE` must be a real calendar date in `YYYY-MM-DD` form.
+   `PAGE_REFERENCE` is required and gives a printed page, a section, or
+   `see quoted_text` when the quote finds the place.
 4. `FID_YEAR` is in 2016-2026 or blank. A contract-award year or a
    development-licence year is not an FID year. Those dates go in `NOTES`.
 5. `CONFIDENCE` is `high`, `medium` or `low`.
