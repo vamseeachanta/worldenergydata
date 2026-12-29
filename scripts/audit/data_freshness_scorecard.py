@@ -170,22 +170,46 @@ def _refresh_record(
     return _load_json(local / "_metadata.json"), _load_json(local / "manifest.json")
 
 
-def _apply_run(row: dict, metadata: dict, manifest: dict, now: datetime) -> None:
-    """Use one run for both count and time. Never trust a stored age label."""
+def _apply_run(
+    name: str, row: dict, metadata: dict, manifest: dict, now: datetime
+) -> None:
+    """Age one module's JSON records at an aware instant using only table totals."""
+    refreshed = metadata.get("last_refresh")
+    checked = _parse_datetime(refreshed)
+    saved = _parse_datetime(
+        row.get("scheduler_last_success_ts") or row.get("last_refresh")
+    )
+    total = None
     if manifest:
         success = manifest.get("last_success_ts")
         row.update(
-            last_refresh=metadata.get("last_refresh") or success,
+            last_refresh=success if manifest.get("tables") else refreshed or success,
             scheduler_last_success_ts=success,
-            record_count=manifest.get(
-                "records_updated", metadata.get("record_count", row.get("record_count"))
-            ),
             refresh_interval_days=row.get("refresh_interval_days")
             or manifest.get("refresh_interval_days"),
         )
         if manifest.get("status", "success") != "success":
             row["freshness_status"] = "stale"
             return
+        # The scheduler counts writes. EIA also copies that delta into
+        # _metadata.json. The refresh command inventories complete tables.
+        if manifest.get("tables"):
+            counts = [table["rows"] for table in manifest["tables"].values()]
+            if any(type(count) is not int or count <= 0 for count in counts):
+                raise ValueError(f"{name} invalid table count")
+            total = sum(counts)
+        elif name not in {"cost", "eia_us"}:
+            total = metadata.get("record_count")
+    elif checked and (saved is None or checked >= saved):
+        total = metadata.get("record_count")
+        if total is not None:
+            row["last_refresh"] = refreshed
+            if checked != saved:
+                row["scheduler_last_success_ts"] = None
+    if total is not None:
+        if type(total) is not int or total < 0:
+            raise ValueError(f"{name} invalid record count")
+        row["record_count"] = total
     days = row.get("refresh_interval_days")
     if days is not None or manifest:
         stamp = row.get("scheduler_last_success_ts")
@@ -231,7 +255,7 @@ def read_scorecard(
         metadata, manifest = _refresh_record(
             project_root, name, data_root, outputs.get(name)
         )
-        _apply_run(row, metadata, manifest, now)
+        _apply_run(name, row, metadata, manifest, now)
         _remember_columns(card, name, manifest)
     card["generated_at"] = now.isoformat()
     card["report_date"] = now.date().isoformat()
@@ -299,10 +323,10 @@ def build_scorecard(
             "refresh_interval_days": previous.get("refresh_interval_days"),
         }
         row = modules[module_id]
-        if previous and not scheduler_manifest:
+        if previous:
             for key in ("last_refresh", "scheduler_last_success_ts", "record_count"):
                 row[key] = previous.get(key)
-        _apply_run(row, metadata, scheduler_manifest, now)
+        _apply_run(module_id, row, metadata, scheduler_manifest, now)
         _remember_columns(saved, module_id, scheduler_manifest)
 
     return {

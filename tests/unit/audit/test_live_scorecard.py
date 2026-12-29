@@ -8,7 +8,7 @@ import pytest
 from scripts.audit import data_freshness_scorecard as scorecard
 
 
-def save(root, **fields):
+def save(root, name="bsee", **fields):
     (root / "data").mkdir()
     row = dict(
         freshness_status="fresh",
@@ -18,9 +18,9 @@ def save(root, **fields):
     )
     row.update(fields)
     (root / "data/freshness-scorecard.json").write_text(
-        json.dumps({"modules": {"bsee": row}})
+        json.dumps({"modules": {name: row}})
     )
-    (root / "module-manifest.yaml").write_text("modules:\n- id: bsee\n")
+    (root / "module-manifest.yaml").write_text(f"modules:\n- id: {name}\n")
 
 
 def test_rebuild_keeps_external_evidence_and_recomputes_age(tmp_path):
@@ -64,7 +64,8 @@ def test_read_uses_external_run_and_its_count(tmp_path):
             dict(
                 status="success",
                 last_success_ts="2026-12-29",
-                records_updated=126,
+                records_updated=1,
+                tables={"a.csv": dict(rows=126, columns=["a"])},
                 refresh_interval_days=7,
             )
         )
@@ -83,7 +84,8 @@ def test_read_uses_current_interval_after_policy_change(tmp_path):
             dict(
                 last_success_ts="2026-12-27",
                 refresh_interval_days=7,
-                records_updated=120,
+                records_updated=1,
+                tables={"a.csv": dict(rows=120, columns=["a"])},
             )
         )
     )
@@ -92,3 +94,91 @@ def test_read_uses_current_interval_after_policy_change(tmp_path):
     assert (row["freshness_status"], row["record_count"]) == ("stale", 120)
     rebuilt = scorecard.build_scorecard(tmp_path, "2026-12-29")["modules"]["bsee"]
     assert (rebuilt["freshness_status"], rebuilt["record_count"]) == ("stale", 120)
+
+
+@pytest.mark.parametrize(
+    "name,total,written", [("cost", 678, 232), ("eia_us", 789493, 0)]
+)
+def test_incremental_manifest_preserves_published_total(tmp_path, name, total, written):
+    save(tmp_path, name, record_count=total)
+    folder = tmp_path / ".cache/public-sources/modules" / name
+    folder.mkdir(parents=True)
+    (folder / "manifest.json").write_text(
+        json.dumps(
+            dict(
+                status="success",
+                last_success_ts="2026-12-29",
+                records_updated=written,
+            )
+        )
+    )
+    (folder / "_metadata.json").write_text(
+        json.dumps(
+            dict(
+                last_refresh="2026-12-29",
+                record_count=written,
+            )
+        )
+    )
+    now = datetime(2026, 12, 30, tzinfo=timezone.utc)
+    for card in (
+        scorecard.read_scorecard(tmp_path, now=now),
+        scorecard.build_scorecard(tmp_path, "2026-12-30"),
+    ):
+        row = card["modules"][name]
+        assert (row["record_count"], row["freshness_status"]) == (total, "fresh")
+
+
+def test_newer_checkout_metadata_replaces_saved_run_for_both_readers(tmp_path):
+    save(
+        tmp_path,
+        "oil_price",
+        scheduler_last_success_ts="2026-12-18T20:00:00Z",
+        record_count=800,
+    )
+    folder = tmp_path / "data/modules/oil_price"
+    folder.mkdir(parents=True)
+    for stamp, total, expected in [("2026-11-01", 700, 800), ("2027-03-01", 806, 806)]:
+        (folder / "_metadata.json").write_text(
+            json.dumps(dict(last_refresh=stamp, record_count=total))
+        )
+        now = datetime(2027, 3, 2, tzinfo=timezone.utc)
+        for card in (
+            scorecard.build_scorecard(tmp_path, "2027-03-02"),
+            scorecard.read_scorecard(tmp_path, now=now),
+        ):
+            row = card["modules"]["oil_price"]
+            assert row["record_count"] == expected
+            if expected == 806:
+                assert row["last_refresh"] == stamp
+                assert row["scheduler_last_success_ts"] is None
+                assert row["freshness_status"] == "fresh"
+
+
+def test_manifest_inventory_owns_date_if_metadata_rollback_failed(tmp_path):
+    save(tmp_path)
+    folder = tmp_path / ".cache/public-sources/modules/bsee"
+    folder.mkdir(parents=True)
+    (folder / "manifest.json").write_text(
+        json.dumps(
+            dict(
+                status="success",
+                last_success_ts="2026-12-19",
+                tables={
+                    "a": dict(rows=101, columns=["x"]),
+                    "b": dict(rows=25, columns=["x"]),
+                },
+            )
+        )
+    )
+    (folder / "_metadata.json").write_text(
+        json.dumps(dict(last_refresh="2026-12-29", record_count=200))
+    )
+    row = scorecard.read_scorecard(
+        tmp_path, now=datetime(2026, 12, 30, tzinfo=timezone.utc)
+    )["modules"]["bsee"]
+    assert (row["last_refresh"], row["record_count"], row["freshness_status"]) == (
+        "2026-12-19",
+        126,
+        "stale",
+    )

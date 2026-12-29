@@ -331,3 +331,218 @@ def test_public_price_adapter_reads_both_frequencies(command, tmp_path):
         "annual,2025,55.50",
         "monthly,2026-04,55.50",
     ]
+
+
+@pytest.mark.parametrize("blocked_restore", [False, True])
+def test_locked_manifest_restores_other_files(
+    command, tmp_path, monkeypatch, blocked_restore
+):
+    project(tmp_path)
+    root = tmp_path / "store"
+    monkeypatch.setitem(command.ADAPTERS, "alpha", adapter)
+    replies(monkeypatch, (200, table(), {}), (200, table(110), {}))
+    assert command.run(tmp_path, root, now=NOW) == 0
+    live = root / "modules/alpha"
+    originals = {
+        p: p.read_bytes()
+        for p in root.rglob("*")
+        if p.is_file() and p.name != "refresh.jsonl"
+    }
+    install = command.install
+
+    def locked(source, dest):
+        if dest.name == "manifest.json" or (
+            blocked_restore
+            and dest.name == "_metadata.json"
+            and source.read_bytes() == originals[dest]
+        ):
+            raise PermissionError("locked")
+        install(source, dest)
+
+    monkeypatch.setattr(command, "install", locked)
+    assert command.run(tmp_path, root, now=NOW + timedelta(days=8)) == 1
+    for path, data in originals.items():
+        if blocked_restore and path.name == "_metadata.json":
+            (backup,) = live.glob("_metadata.json.*.recovery")
+            assert backup.read_bytes() == data
+            assert backup.name in log(root)[-1]["error"]
+        else:
+            assert path.read_bytes() == data
+    assert "locked" in log(root)[-1]["error"]
+
+
+def test_wind_refuses_rollback_after_an_upgrade(command, tmp_path, monkeypatch):
+    import io
+    import zipfile
+
+    from scripts.wind import refresh_uswtdb
+
+    project(tmp_path, ("wind",))
+    root = tmp_path / "store"
+    checkout = tmp_path / "data/modules/wind"
+    checkout.mkdir(parents=True)
+    monkeypatch.setattr(refresh_uswtdb, "WIND", checkout)
+    monkeypatch.setattr(command, "ROOT", tmp_path)
+    archives = []
+    for release in ("9_1_20260928", "10_0_20270101"):
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w") as archive:
+            archive.writestr(
+                f"uswtdb_v{release}.csv",
+                "case_id,faa_ors,faa_asn,usgs_pr_id,eia_id,t_cap,t_hh,t_rd,t_rsa,t_ttlh,xlong,ylat\n"
+                + "".join(
+                    f"{i},,,,,2000,80,90,6361.73,125,-100.25,40.5\n"
+                    for i in range(1, 101)
+                ),
+            )
+        archives.append(stream.getvalue())
+    old, new = archives
+    (checkout / refresh_uswtdb.ARCHIVE).write_bytes(old)
+    replies(monkeypatch, (200, new, {}), (200, old, {}))
+    assert command.run(tmp_path, root, now=NOW) == 0
+    assert command.run(tmp_path, root, now=NOW + timedelta(days=8)) == 1
+    assert "older" in log(root)[-1]["error"]
+    assert (root / "modules/wind" / refresh_uswtdb.ARCHIVE).read_bytes() == new
+
+
+@pytest.mark.slow
+def test_forecast_requires_a_real_measurement_at_each_location(command, tmp_path):
+    from worldenergydata.metocean.clients.open_meteo_client import OpenMeteoClient
+
+    hourly = {name: [None] * 24 for name in OpenMeteoClient.ALL_HOURLY_VARS}
+    hourly["time"] = [f"2026-12-29T{i:02}:00" for i in range(24)]
+    hourly["wave_height"][0] = 0
+    good = json.dumps({"hourly": hourly}).encode()
+    tables = command.ADAPTERS["metocean"](tmp_path, lambda *args: good)
+    assert sum(command.shape(tmp_path / t)[0] for t in tables) == 48
+    for bad in (None, True, float("nan"), float("inf"), "bad", "1.5"):
+        hourly["wave_height"][0] = bad
+        bodies = iter((good, json.dumps({"hourly": hourly}).encode()))
+        with pytest.raises(ValueError, match="forecast"):
+            command.ADAPTERS["metocean"](tmp_path, lambda *args: next(bodies))
+
+
+def test_ukcs_waits_for_new_year_then_guards_like_years(command, tmp_path, monkeypatch):
+    project(tmp_path, ("ukcs",))
+    root = tmp_path / "store"
+    live = root / "modules/ukcs"
+    years = []
+
+    def page(url, *, headers, timeout):
+        from urllib.parse import parse_qs, urlsplit
+
+        year = int(parse_qs(urlsplit(url).query)["where"][0].split("'")[1])
+        years.append(year)
+        count = next(counts)
+        features = [
+            dict(
+                attributes=dict(
+                    FIELDNAME=f"F{i}", PERIODYR=year, PERIODMNTH=1, OILPRODMAS=1
+                )
+            )
+            for i in range(count)
+        ]
+        response = requests.Response()
+        response.status_code = 200
+        response._content = json.dumps(dict(features=features)).encode()
+        return response
+
+    counts = iter([100, 0, 20, 18, 0, 19])
+    monkeypatch.setattr(requests, "get", page)
+    jan = datetime(2027, 1, 18, tzinfo=timezone.utc)
+    assert command.run(tmp_path, root, now=NOW) == 0
+    held = {p: p.read_bytes() for p in live.rglob("*") if p.is_file()}
+    assert command.run(tmp_path, root, now=jan) == 0
+    assert log(root)[-1]["status"] == "waiting"
+    assert held == {p: p.read_bytes() for p in live.rglob("*") if p.is_file()}
+    assert command.run(tmp_path, root, now=jan) == 0
+    assert log(root)[-1]["after"] == 20
+    assert (live / "ukcs_production_2026_monthly.parquet").read_bytes() == held[
+        live / "ukcs_production_2026_monthly.parquet"
+    ]
+    for expected in (1, 1, 0):
+        assert command.run(tmp_path, root, now=jan + timedelta(days=8)) == expected
+    assert years == [2026] + [2027] * 5
+    assert log(root)[-1]["after"] == 19
+
+
+def test_digest_without_file_digest(command, tmp_path, monkeypatch):
+    import hashlib
+
+    monkeypatch.delattr(hashlib, "file_digest", raising=False)
+    data = b"ab" * 1_000_001
+    path = tmp_path / "table"
+    path.write_bytes(data)
+    assert command.digest(path) == hashlib.sha256(data).hexdigest()
+
+
+def test_count_guard_accepts_numpy_integers_but_rejects_invalid_inputs(command):
+    import numpy as np
+
+    command.check_count("table", np.int32(2782), np.int32(2643))
+    with pytest.raises(ValueError):
+        command.check_count("table", np.int32(2782), np.int32(2642))
+    for bad in (
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.ma.array(1, mask=True),
+        float("nan"),
+        None,
+        timedelta(days=1),
+        np.timedelta64(1),
+        NOW,
+        np.datetime64("2026"),
+        1j,
+        "bad",
+        -1,
+    ):
+        for args in ((bad, 1), (1, bad)):
+            with pytest.raises((TypeError, ValueError)):
+                command.check_count("table", *args)
+
+
+def test_timeout_log_includes_message(command, tmp_path, monkeypatch):
+    project(tmp_path)
+    root = tmp_path / "store"
+
+    def timeout(stage, fetch):
+        raise requests.ConnectTimeout("connection timed out")
+
+    monkeypatch.setitem(command.ADAPTERS, "alpha", timeout)
+    assert command.run(tmp_path, root, now=NOW) == 1
+    assert "connection timed out" in log(root)[0]["error"]
+
+
+def test_ukcs_rejects_masked_year_before_request(command, tmp_path):
+    import numpy as np
+
+    def unexpected(*args):
+        pytest.fail("requested a masked year")
+
+    with pytest.raises((TypeError, ValueError)):
+        command.ADAPTERS["ukcs"](
+            tmp_path, unexpected, year=np.ma.array(2027, mask=True)
+        )
+
+
+def test_ukcs_empty_new_year_in_a_clean_store(command, tmp_path, monkeypatch):
+    project(tmp_path, ("ukcs",))
+    root = tmp_path / "store"
+    replies(monkeypatch, (200, b'{"features":[]}', {}), (200, b'{"features":[{}]}', {}))
+    jan = datetime(2027, 1, 18, tzinfo=timezone.utc)
+    assert command.run(tmp_path, root, now=jan) == 0
+    assert log(root)[-1]["status"] == "waiting"
+    assert command.run(tmp_path, root, now=jan) == 1
+    assert not (root / "modules/ukcs").exists()
+
+
+def test_invalid_timestamp_cannot_supply_only_measurement(command, tmp_path):
+    from worldenergydata.metocean.clients.open_meteo_client import OpenMeteoClient
+
+    hourly = {name: [None, None] for name in OpenMeteoClient.ALL_HOURLY_VARS}
+    hourly["time"] = ["bad", "2026-12-29T01:00"]
+    hourly["wave_height"][0] = 1
+    reply = json.dumps({"hourly": hourly}).encode()
+    with pytest.raises(ValueError, match="forecast"):
+        command.ADAPTERS["metocean"](tmp_path, lambda *args: reply)

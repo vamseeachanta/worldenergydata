@@ -15,12 +15,17 @@ HTTP cache and `refresh.jsonl`. Use a single writer.
 Run `python scripts/audit/data_freshness_scorecard.py --read` to get live JSON.
 It accepts the same data folder options. The [saved scorecard](../../data/freshness-scorecard.json)
 is a dated snapshot. Its per-source intervals, reasons and fixed references
-define the scope. The reader takes counts and dates from the local run when
-present. Otherwise it uses the published evidence. A source is due once the
+define the scope. Both readers sum the rows in a successful table inventory.
+Scheduler `records_updated` counts writes. For cost and EIA, a scheduler run
+without a table inventory advances the check date and keeps the published
+total. Without a manifest, checkout metadata with a count and an equal or
+newer date takes precedence over the saved evidence.
+
+A source is due once the
 elapsed time since its last successful check exceeds its interval in UTC.
 Date-only records start at midnight UTC. A missing date stays missing and
-a future or invalid date is unknown. Brazil needs a successful first acquisition
-before age can be measured.
+a future or invalid date is unknown. This command attempts only stale sources.
+Brazil needs a separate first acquisition before it can become due.
 
 The command counts Python files in `src`, `packages` and `scripts` that
 import each domain from outside it. It checks the most widely imported
@@ -31,8 +36,10 @@ It does not measure live queries.
 
 Each attempted source prints one JSON line and appends the same line to the log.
 Check `before`, `after`, `changed`, `downloaded_bytes` and `status`.
-A failed source keeps its last successful date and count. Other sources
-continue. Exit status 1 means at least one attempt failed.
+A failed publication attempts to restore every file, including the previous
+date and count. If restoration is blocked, the error lists recovery paths.
+Restore those originals before retrying. Other sources continue. Exit status 1
+means at least one attempt failed.
 
 Conditional GETs use ETag or Last-Modified when the cached bytes match
 their SHA-256 digest. A server without validators requires a body download
@@ -48,6 +55,14 @@ The manifest retains the full headers and counts. Staging and rollback copies
 use the system temporary directory selected by `TMPDIR`. Same-volume installs
 use rename. Across volumes the command copies and verifies the bytes, so
 readers should wait for the completed log entry.
+
+UKCS counts the latest accepted production year. The first nonempty release
+of a new year starts its own count, keeps earlier files and still checks
+the columns. An empty response before that release logs `waiting` and
+leaves the last check unchanged for retry. Empty same-year data fails.
+Wind checks the release against the retained archive, falling back to the
+checkout archive on first use. Each forecast location needs at least one
+finite measurement. Individual variables may be entirely null.
 
 The refresh covers the scorecard tables. For example, HSE counts the two
 BSEE archives, wind counts the turbine release, oil price counts the first

@@ -76,8 +76,10 @@ def sodir(stage, fetch):
 
 
 def metocean(stage, fetch):
+    """Stage hourly JSON from a byte transport, allowing gaps within a location."""
     import pandas as pd
 
+    from worldenergydata.metocean.clients.metocean_api_adapter import _real
     from worldenergydata.metocean.clients.open_meteo_client import OpenMeteoClient
     from worldenergydata.scheduler.jobs.metocean_refresh import (
         MetoceanRefreshJob,
@@ -89,9 +91,20 @@ def metocean(stage, fetch):
             payload = json.loads(fetch(self.base_url + url, params))
             hourly = payload["hourly"]
             if set(hourly) != {"time", *self.ALL_HOURLY_VARS} or any(
-                len(data) != len(hourly["time"]) for data in hourly.values()
+                not isinstance(data, list) or len(data) != len(hourly["time"])
+                for data in hourly.values()
             ):
                 raise ValueError("forecast columns changed or incomplete")
+            for stamp in hourly["time"]:
+                datetime.strptime(stamp, "%Y-%m-%dT%H:%M")
+            measured = False
+            for name in self.ALL_HOURLY_VARS:
+                for value in hourly[name]:
+                    if value is not None:
+                        _real(value, name)
+                        measured = True
+            if not measured:
+                raise ValueError("forecast has no measurements")
             return payload
 
     jobs = yaml.safe_load((ROOT / "config/scheduler/scheduler_config.yml").read_text())[
@@ -114,10 +127,12 @@ def metocean(stage, fetch):
     return tables
 
 
-def wind(stage, fetch):
+def wind(stage, fetch, *, live=None):
+    """Stage a ZIP from a byte transport, preferring the live directory's release."""
     from scripts.wind.refresh_uswtdb import ARCHIVE, URL, WIND, refresh
 
-    shutil.copyfile(WIND / ARCHIVE, stage / ARCHIVE)
+    retained = live / ARCHIVE if live is not None else WIND / ARCHIVE
+    shutil.copyfile(retained if retained.is_file() else WIND / ARCHIVE, stage / ARCHIVE)
     refresh(fetch(URL), stage, datetime.now(timezone.utc).isoformat())
     return [ARCHIVE]
 
@@ -176,17 +191,32 @@ def cost(stage, fetch):
     return [f"curated/{monthly_refresh.INDEX.name}"]
 
 
-def ukcs(stage, fetch):
+def ukcs(stage, fetch, *, year=None):
+    """Stage paged JSON for a positive integer year (default current UTC year)."""
+    from worldenergydata.bsee.analysis.annual_duration_summary import _integer
     from worldenergydata.ukcs.production.field_production import (
         UKCSFieldProductionLoader,
     )
     from worldenergydata.ukcs.production.nsta_client import NSTAClient
 
-    year = datetime.now(timezone.utc).year
+    if year is None:
+        year = datetime.now(timezone.utc).year
+    year = _integer(year, "year")
+
+    def page(url, params):
+        payload = json.loads(fetch(url, params))
+        for feature in payload.get("features", []):
+            if (
+                not isinstance(feature.get("attributes"), dict)
+                or not feature["attributes"]
+            ):
+                raise ValueError("missing UKCS production attributes")
+        return payload
+
     client = NSTAClient(cache_dir=str(stage / "raw"))
-    raw = client.download(
-        year, get_json=lambda url, params: json.loads(fetch(url, params))
-    )
+    raw = client.download(year, get_json=page)
+    if raw.empty:
+        return []
     raw.to_parquet(stage / f"raw/nsta_production_{year}_monthly.parquet", index=False)
     name = f"ukcs_production_{year}_monthly.parquet"
     UKCSFieldProductionLoader().load(raw).to_parquet(stage / name, index=False)

@@ -16,6 +16,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 import requests
 
@@ -25,6 +26,7 @@ if __name__ == "__main__" and not __package__:
 
 from scripts.audit.data_freshness_scorecard import (
     _output_directories,
+    _parse_datetime,
     column_signature,
     default_data_root,
     read_scorecard,
@@ -53,9 +55,13 @@ def usage(project: Path) -> Counter:
     return counts
 
 
-def digest(path):
+def digest(path: Path) -> str:
+    """Hash a readable file Path, including files larger than memory."""
+    checksum = hashlib.sha256()
     with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            checksum.update(block)
+    return checksum.hexdigest()
 
 
 def write_json(path, data):
@@ -142,7 +148,13 @@ def shape(path):
 
 
 def check_count(name, old, new):
-    if new <= 0 or new * 100 < old * 95:
+    """Check a nonblank table name and two nonnegative integer scalars."""
+    from worldenergydata.bsee.analysis.annual_duration_summary import _integer, _label
+
+    _label(name, "table")
+    old = _integer(old, "old")
+    new = _integer(new, "new")
+    if old < 0 or new <= 0 or new * 100 < old * 95:
         raise ValueError(f"{name} rejected {old} -> {new} rows")
 
 
@@ -194,7 +206,11 @@ def install(source, dest):
 
 
 def publish(files, work):
-    """Keep rollback copies in the caller's temporary folder through publication."""
+    """Install staged (source, destination) Path pairs using a scratch directory.
+
+    Include the current file in rollback since a cross-volume copy can fail
+    after truncation. Keep unrecoverable originals outside the scratch tree.
+    """
     replaced = []
     try:
         for source, dest in files:
@@ -207,16 +223,41 @@ def publish(files, work):
                 shutil.copy2(dest, backup)
             replaced.append((dest, backup))
             install(source, dest)
-    except (OSError, ValueError):
+    except (OSError, ValueError) as error:
+        failed = []
         for dest, backup in reversed(replaced):
+            try:
+                if backup is None:
+                    dest.unlink(missing_ok=True)
+                elif not dest.is_file() or digest(dest) != digest(backup):
+                    install(backup, dest)
+            except OSError as rollback_error:
+                failed.append((dest, backup, rollback_error))
+        pending = []
+        for dest, backup, rollback_error in failed:
             if backup is None:
-                dest.unlink(missing_ok=True)
-            else:
-                install(backup, dest)
+                pending.append(f"remove {dest.name} ({rollback_error})")
+                continue
+            recovery = dest.with_name(f"{dest.name}.{uuid4().hex}.recovery")
+            try:
+                shutil.copy2(backup, recovery)
+            except OSError:
+                # A read-only destination may also refuse a recovery file.
+                recovery = work.parent / recovery.name
+                backup.rename(recovery)
+            pending.append(f"restore {dest.name} from {recovery}")
+        if pending:
+            raise OSError(
+                f"{error}. Rollback incomplete. " + ", ".join(pending)
+            ) from error
         raise
 
 
 def refresh(name, row, root, output, now, known):
+    """Refresh one scheduled module from its scorecard row and ordered signatures.
+
+    Paths are a data root and a relative output. The check time is UTC.
+    """
     live = root / output
     if not live.resolve().is_relative_to(root.resolve()):
         raise ValueError("source folder outside data root")
@@ -225,8 +266,36 @@ def refresh(name, row, root, output, now, known):
         stage = work / "data"
         stage.mkdir()
         fetch = Downloads(root, work)
-        tables = ADAPTERS[name](stage, fetch)
         before = row["record_count"]
+        if name == "wind":
+            tables = ADAPTERS[name](stage, fetch, live=live)
+        elif name == "ukcs":
+            tables = ADAPTERS[name](stage, fetch, year=now.year)
+            # The first published card has no dated UKCS header. Subsequent
+            # cards and local runs identify the production year by filename.
+            years = [
+                int(match[1])
+                for key in known
+                if (
+                    match := re.fullmatch(
+                        r"ukcs_production_(\d{4})_monthly[.]parquet", key
+                    )
+                )
+            ]
+            last = _parse_datetime(row.get("last_refresh"))
+            previous_year = max(years, default=last.year if last else now.year)
+            current = live / f"ukcs_production_{now.year}_monthly.parquet"
+            if previous_year < now.year and not current.exists():
+                if not tables:
+                    return dict(
+                        status="waiting",
+                        after=before,
+                        changed=[],
+                        downloaded_bytes=fetch.transferred,
+                    )
+                before = 0
+        else:
+            tables = ADAPTERS[name](stage, fetch)
         manifest = live / "manifest.json"
         baseline = live
         if (
@@ -292,7 +361,12 @@ def refresh(name, row, root, output, now, known):
 
 
 def run(project, root, *, dry=False, now=None):
-    now = now or datetime.now(timezone.utc)
+    """Check stale rows for project and data Paths at an optional aware instant."""
+    if now is None:
+        now = datetime.now(timezone.utc)
+    if not isinstance(now, datetime) or now.utcoffset() is None:
+        raise ValueError("expected a timezone-aware check time")
+    now = now.astimezone(timezone.utc)
     card = read_scorecard(project, data_root=root, now=now)
     outputs = _output_directories(project)
     due = [
@@ -331,7 +405,7 @@ def run(project, root, *, dry=False, now=None):
                 )
             except Exception as exc:
                 failed = True
-                detail = exc.strerror if isinstance(exc, OSError) else str(exc)
+                detail = getattr(exc, "strerror", None) or str(exc)
                 result.update(
                     status="failed",
                     after=row["record_count"],
