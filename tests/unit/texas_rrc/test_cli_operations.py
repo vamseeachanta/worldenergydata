@@ -1,6 +1,7 @@
 """Texas RRC CLI regressions with local data and simulated downloads."""
 
 import json
+from datetime import datetime
 from unittest.mock import Mock
 
 import pytest
@@ -157,3 +158,128 @@ def test_analyze_refuses_invalid_production(tmp_path, volume):
     result = invoke("analyze", "--data-path", str(tmp_path), "-o", str(tmp_path))
     assert result.exit_code == 1
     assert not list(tmp_path.glob("*.json"))
+
+
+@pytest.mark.parametrize("options", [[], ["--district", "08"]])
+def test_conflicting_district_aliases_fail_before_filtering(tmp_path, options):
+    (tmp_path / "production.csv").write_text(
+        "district,district_name,oil_production\n08,01,100\n"
+    )
+    result = invoke(
+        "analyze", "--data-path", str(tmp_path), "-o", str(tmp_path), *options
+    )
+    assert result.exit_code == 1
+    assert "conflicting district" in result.output.lower()
+    assert not list(tmp_path.glob("*.json"))
+
+
+def test_district_aliases_keep_one_value_per_record(tmp_path):
+    (tmp_path / "production.csv").write_text(
+        "district,District Name,oil_production\n08,,100\n,08,200\n8,08,50\n"
+    )
+    result = invoke(
+        "analyze", "--district", "08", "--data-path", str(tmp_path), "-o", str(tmp_path)
+    )
+    assert result.exit_code == 0, result.output
+    report = json.loads(next(tmp_path.glob("*.json")).read_text())
+    (row,) = report["production"]["aggregated_data"]
+    assert row["district"] == "08"
+    assert row["oil_production"] == 350
+
+
+@pytest.mark.parametrize(
+    "duplicate", ["oil_production", " OIL_PRODUCTION ", "Oil-Production"]
+)
+def test_duplicate_production_headers_fail(tmp_path, duplicate):
+    (tmp_path / "production.csv").write_text(
+        f"district,oil_production,{duplicate}\n08,100,\n"
+    )
+    result = invoke("analyze", "--data-path", str(tmp_path), "-o", str(tmp_path))
+    assert result.exit_code == 1
+    assert "duplicate" in result.output.lower()
+    assert not list(tmp_path.glob("*.json"))
+
+
+@pytest.mark.parametrize("district", ["", "99"])
+def test_unclassified_production_is_json_null(tmp_path, district):
+    (tmp_path / "production.csv").write_text(
+        f"district,oil_production\n{district},100\n"
+    )
+    result = invoke("analyze", "--data-path", str(tmp_path), "-o", str(tmp_path))
+    assert result.exit_code == 0, result.output
+    report = json.loads(
+        next(tmp_path.glob("*.json")).read_text(), parse_constant=pytest.fail
+    )
+    (row,) = report["production"]["aggregated_data"]
+    assert row["district"] is None
+    assert row["oil_production"] == 100
+
+
+def test_nonfinite_total_leaves_no_report(tmp_path):
+    (tmp_path / "production.csv").write_text(
+        "district,gas_production\n08,1e308\n08,1e308\n"
+    )
+    result = invoke("analyze", "--data-path", str(tmp_path), "-o", str(tmp_path))
+    assert result.exit_code == 1
+    assert not list(tmp_path.glob("*.json"))
+
+
+def test_empty_district_cannot_select_all(tmp_path):
+    (tmp_path / "production.csv").write_text(
+        "district,oil_production\n08,100\n01,200\n"
+    )
+    result = invoke(
+        "analyze", "--district", "", "--data-path", str(tmp_path), "-o", str(tmp_path)
+    )
+    assert result.exit_code == 1
+    assert "Invalid district" in result.output
+    assert not list(tmp_path.glob("*.json"))
+
+
+def test_same_second_reports_survive(tmp_path, monkeypatch):
+    clock = Mock()
+    clock.now.return_value = datetime(2025, 1, 1)
+    monkeypatch.setattr("worldenergydata.cli.commands.texas_rrc.datetime", clock)
+    (tmp_path / "production.csv").write_text(
+        "district,oil_production\n08,100\n01,200\n"
+    )
+    for district in ("08", "01"):
+        result = invoke(
+            "analyze",
+            "--district",
+            district,
+            "--data-path",
+            str(tmp_path),
+            "-o",
+            str(tmp_path),
+        )
+        assert result.exit_code == 0, result.output
+
+    reports = list(tmp_path.glob("texas_rrc_analysis_*.json"))
+    assert len(reports) == 2
+    rows = [
+        json.loads(path.read_text())["production"]["aggregated_data"][0]
+        for path in reports
+    ]
+    assert {row["district"]: row["oil_production"] for row in rows} == {
+        "08": 100,
+        "01": 200,
+    }
+
+
+def test_report_name_collision_preserves_existing_file(tmp_path, monkeypatch):
+    clock = Mock()
+    clock.now.return_value = datetime(2025, 1, 1)
+    monkeypatch.setattr("worldenergydata.cli.commands.texas_rrc.datetime", clock)
+    monkeypatch.setattr(
+        "worldenergydata.cli.commands.texas_rrc.uuid4",
+        Mock(return_value=Mock(hex="abc")),
+    )
+    (tmp_path / "production.csv").write_text("district,oil_production\n08,100\n")
+    args = ("analyze", "--data-path", str(tmp_path), "-o", str(tmp_path))
+    assert invoke(*args).exit_code == 0
+    (report,) = tmp_path.glob("*.json")
+    before = report.read_bytes()
+    (tmp_path / "production.csv").write_text("district,oil_production\n01,200\n")
+    assert invoke(*args).exit_code == 1
+    assert report.read_bytes() == before

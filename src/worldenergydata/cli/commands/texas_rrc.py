@@ -23,6 +23,7 @@ from datetime import date, datetime
 from enum import Enum
 from pathlib import Path
 from typing import List, Optional
+from uuid import uuid4
 
 import typer
 from rich.console import Console
@@ -1588,7 +1589,12 @@ def analyze(
     """
     Run Texas RRC analysis.
 
-    Aggregate a local production CSV by district.
+    Aggregate one local production CSV by district into a new JSON report.
+
+    Supply input and output directories and optionally a valid RRC district
+    name. Omit the filter to include unclassified production under JSON null.
+    The CSV needs unique normalized headers, district or district_name, and
+    a recognized volume column. Populated district aliases must agree.
 
     Examples:
         worldenergydata texas-rrc analyze
@@ -1597,11 +1603,16 @@ def analyze(
     if county is not None or operator is not None or include_economics:
         raise typer.BadParameter("Only district filtering of production is supported")
     try:
-        # Validate district if provided
-        if district and district.upper() not in [x.upper() for x in VALID_DISTRICTS]:
-            console.print(f"[red]Error:[/red] Invalid district '{district}'")
-            console.print(f"[dim]Valid districts: {', '.join(VALID_DISTRICTS)}[/dim]")
-            raise typer.Exit(1)
+        validator = TexasDataValidator()
+        if district is not None:
+            selected = validator.normalize_district(district)
+            if selected is None:
+                console.print(f"[red]Error:[/red] Invalid district '{district}'")
+                console.print(
+                    f"[dim]Valid districts: {', '.join(VALID_DISTRICTS)}[/dim]"
+                )
+                raise typer.Exit(1)
+            district = selected
 
         # Display analysis parameters
         params_table = Table(show_header=False)
@@ -1641,21 +1652,39 @@ def analyze(
                 if len(files) != 1:
                     raise ValueError("Expected one production CSV in --data-path")
                 with files[0].open(encoding="utf-8-sig", newline="") as stream:
-                    reader = csv.DictReader(stream)
-                    reader.fieldnames = [
-                        name.strip().lower() for name in reader.fieldnames or []
+                    reader = csv.DictReader(stream, strict=True)
+                    # Match the processor's spelling rules before DictReader
+                    # can overwrite a value with a duplicate key.
+                    headers = [
+                        name.strip().lower().replace(" ", "_").replace("-", "_")
+                        for name in reader.fieldnames or []
                     ]
-                    records = list(reader)
-                if district:
-                    validator = TexasDataValidator()
-                    records = [
-                        row
-                        for row in records
-                        if validator.normalize_district(
-                            row.get("district") or row.get("district_name")
-                        )
-                        == district.upper()
-                    ]
+                    if len(headers) != len(set(headers)):
+                        raise ValueError("Duplicate normalized production CSV headers")
+                    reader.fieldnames = headers
+                    district_columns = {"district", "district_name"}.intersection(
+                        headers
+                    )
+                    if not district_columns:
+                        raise ValueError("Production CSV requires district names")
+
+                    records = []
+                    for row in reader:
+                        # Keep unknown codes distinct until conflicts are checked.
+                        codes = set()
+                        for column in district_columns:
+                            value = (row.pop(column) or "").strip()
+                            if value:
+                                codes.add(
+                                    validator.normalize_district(value) or value.upper()
+                                )
+                        if len(codes) > 1:
+                            raise ValueError(
+                                f"Conflicting district names on line {reader.line_num}"
+                            )
+                        row["district"] = next(iter(codes), "")
+                        if district is None or row["district"] == district:
+                            records.append(row)
                 config = {
                     "basename": "texas_rrc",
                     "texas_rrc": {},
@@ -1671,14 +1700,16 @@ def analyze(
                 if production["processor_stats"]["records_invalid"]:
                     raise ValueError("Invalid production records would be excluded")
                 totals = production["aggregated_data"]
-                if "district" not in totals:
-                    raise ValueError("Production CSV requires district names")
                 if not set(analysis.production_processor.VOLUME_COLUMNS).intersection(
                     totals
                 ):
                     raise ValueError(
                         "Production CSV requires a recognized volume column"
                     )
+                # Pandas uses NaN for the unclassified group, even when
+                # every district is missing and the column is numeric.
+                names = totals["district"]
+                totals["district"] = names.astype(object).where(names.notna(), None)
                 production["aggregated_data"] = totals.to_dict(orient="records")
 
                 progress.update(
@@ -1688,11 +1719,13 @@ def analyze(
                 # Save results
                 import json
 
+                report = json.dumps(results, indent=2, allow_nan=False)
                 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-                results_file = output / f"texas_rrc_analysis_{timestamp}.json"
-
-                with open(results_file, "w") as f:
-                    json.dump(results, f, indent=2, default=str)
+                results_file = (
+                    output / f"texas_rrc_analysis_{timestamp}_{uuid4().hex}.json"
+                )
+                with results_file.open("x", encoding="utf-8") as stream:
+                    stream.write(report)
 
                 progress.update(
                     task, advance=20, description="[cyan]Completing analysis..."

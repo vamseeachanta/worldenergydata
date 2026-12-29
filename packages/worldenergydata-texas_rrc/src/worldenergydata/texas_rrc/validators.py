@@ -71,8 +71,8 @@ class TexasDataValidator:
         """
         Validate Texas API number format.
 
-        Texas API numbers follow the format: 42-XXX-XXXXX
-        - 42: Texas state FIPS code
+        Accept ASCII text 42-XXX-XXXXX or 42XXXXXXXX with outer whitespace.
+        - 42: Texas API state code
         - XXX: 3-digit county or offshore code
         - XXXXX: 5-digit unique well identifier
 
@@ -82,21 +82,17 @@ class TexasDataValidator:
         Returns:
             Tuple of (is_valid, error_message or None)
         """
-        if not api_number:
+        if not isinstance(api_number, str):
+            return False, "API number must be text"
+        normalized = api_number.strip()
+        if not normalized:
             return False, "API number is empty"
 
-        # Normalize by removing spaces and converting to uppercase
-        normalized = api_number.strip().upper()
-
-        # Pattern for Texas API number: 42-XXX-XXXXX or 42XXXXXXXXX
-        # With or without dashes
-        pattern_with_dashes = r"^42-(\d{3})-(\d{5})$"
-        pattern_without_dashes = r"^42(\d{3})(\d{5})$"
-
-        match = re.match(pattern_with_dashes, normalized)
-        if not match:
-            match = re.match(pattern_without_dashes, normalized)
-
+        pattern_with_dashes = r"42-([0-9]{3})-[0-9]{5}"
+        pattern_without_dashes = r"42([0-9]{3})[0-9]{5}"
+        match = re.fullmatch(pattern_with_dashes, normalized) or re.fullmatch(
+            pattern_without_dashes, normalized
+        )
         if not match:
             return False, f"Invalid format. Expected 42-XXX-XXXXX, got '{api_number}'"
 
