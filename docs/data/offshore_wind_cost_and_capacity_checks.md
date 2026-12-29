@@ -41,6 +41,14 @@ An unknown deduction keeps the previous subtotal in `value_after` and leaves
 `strict_scope_usd_per_kw` as `not established` on the final row. Only the
 final row reports the strict result. Round after all calculations.
 
+The strict result requires a named step for lease price, construction financing
+and decommissioning. IRENA also requires transmission evidence. Omitting a step
+leaves the strict result unresolved. An unsourced step with a missing, null,
+NaN or blank label appears as `not established` and keeps the subtotal.
+Every other step needs a nonblank name. The converter rejects duplicate names
+after ignoring case and differences in whitespace, and stops before writing
+the CSV if an adjustment has no usable name.
+
 ## 2. IRENA yearly series: `irena_offshore_installed_cost_2010_2025_usd2025.csv`
 
 IRENA published *Renewable power generation costs in 2025* in July 2026. Offshore
@@ -158,3 +166,8 @@ The same rule leaves less than 1 % in every year from 2014 to 2025.
 Rebuild `us_wind_capacity_gap_by_year.csv` and `us_wind_capacity_gap_projects.csv`
 with `python -m worldenergydata.wind.capacity_gap EIA_DIR data/modules/wind`, where `EIA_DIR`
 holds the EIA files named in the JSON record.
+
+## Continual improvement
+
+Revisit the unresolved costs when BVG publishes a lease breakdown or IRENA
+publishes separate scope amounts for the same group of projects.

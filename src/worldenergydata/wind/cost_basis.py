@@ -15,8 +15,12 @@ standard library is used, and nothing is fetched.
 import csv
 import json
 import sys
-from math import isfinite
+from decimal import Decimal
+from math import isfinite, isnan
+from numbers import Integral, Real
 from pathlib import Path
+
+from worldenergydata.wiki_publication import _text as _valid_text
 
 INPUTS_FILE = "offshore_wind_cost_basis_inputs.json"
 OUTPUT_FILE = "offshore_wind_cost_basis_2024usd.csv"
@@ -41,16 +45,25 @@ class BasisError(ValueError):
 
 
 def _number(raw, label: str, *, allow_zero: bool = False) -> float:
-    try:
-        value = float(raw)
-    except (TypeError, ValueError) as exc:
-        raise BasisError(f"invalid {label}") from exc
+    """Accept finite positive reals, decimals or numeric text, plus zero if requested.
+
+    The label must be nonblank text and allow_zero a Python bool. NumPy integer
+    and float scalars are valid. Check the dtype before conversion because a
+    NumPy duration can also be an integer.
+    """
+    if not _valid_text(label) or not isinstance(allow_zero, bool):
+        raise BasisError("invalid number options")
     if (
         isinstance(raw, bool)
-        or not isfinite(value)
-        or value < 0
-        or (not allow_zero and value == 0)
+        or not isinstance(raw, (Real, Decimal, str))
+        or getattr(getattr(raw, "dtype", None), "kind", "f") not in "iuf"
     ):
+        raise BasisError(f"invalid {label}")
+    try:
+        value = float(raw)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise BasisError(f"invalid {label}") from exc
+    if not isfinite(value) or value < 0 or (not allow_zero and value == 0):
         raise BasisError(f"invalid {label}")
     return value
 
@@ -74,13 +87,42 @@ def _row(fig, step, kind, item, input_value, factor, value, unit, source, note):
 
 
 def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dict]:
-    """Return the rows (one per step) that carry one figure to the target basis."""
+    """Convert a per-kW or per-MW figure to USD/kW using the four input dictionaries.
+
+    Years are positive integers. Costs, indices and rates must be positive,
+    adjustments nonnegative (see ``_number``). Identifiers, labels and sources
+    are nonblank UTF-8 text. Each scope step needs a distinct name unless
+    it reports missing evidence. Unidentified unsourced steps retain the
+    subtotal and never establish a strict cost.
+    """
+    if not all(isinstance(arg, dict) for arg in (fig, target, indices, fx)):
+        raise BasisError("expected figure, target, price indices and exchange rates")
+    if not all(
+        _valid_text(fig.get(key)) for key in ("id", "label", "currency", "unit")
+    ):
+        raise BasisError("invalid figure identity or units")
+    if not isinstance(fig.get("scope_steps"), (list, tuple)):
+        raise BasisError("expected a list of scope steps")
+    for record in (fig, *fig["scope_steps"]):
+        if not isinstance(record, dict) or not _valid_text(record.get("source")):
+            raise BasisError(f"missing source in {fig['id']}")
+        note = record.get("note", "")
+        if not isinstance(note, str) or (note and not _valid_text(note)):
+            raise BasisError(f"invalid note in {fig['id']}")
     rows = []
     value = _number(fig["value"], "cost")
     unit = fig["unit"]
     currency = fig["currency"]
-    if target["currency"] != "USD" or unit not in (f"{currency}/kW", f"{currency}/MW"):
+    if (
+        not _valid_text(target.get("currency"))
+        or target["currency"] != "USD"
+        or unit not in (f"{currency}/kW", f"{currency}/MW")
+    ):
         raise BasisError(f"unsupported basis for {fig['id']}")
+    for year in (fig["price_year"], target["price_year"]):
+        if not isinstance(year, Integral):
+            raise BasisError("invalid price year")
+        _number(year, "price year")
     step = 0
     rows.append(
         _row(
@@ -101,12 +143,30 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
         required.add("transmission assets")
     seen = set()
     for item in fig["scope_steps"]:
-        name = " ".join(item["item"].split()).casefold()
-        if name in seen:
-            raise BasisError(f"duplicate scope item {name!r} in {fig['id']}")
-        seen.add(name)
+        action = item.get("action")
+        if not _valid_text(action):
+            raise BasisError(f"invalid scope action in {fig['id']}")
+        label = item.get("item")
+        if _valid_text(label):
+            name = " ".join(label.split()).casefold()
+            if not name.isprintable() or name == UNKNOWN:
+                raise BasisError(f"invalid scope item in {fig['id']}")
+            if name in seen:
+                raise BasisError(f"duplicate scope item {name!r} in {fig['id']}")
+            seen.add(name)
+        elif action == "unsourced" and (
+            label is None
+            or (isinstance(label, str) and not label.strip())
+            or (
+                isinstance(label, Real)
+                and not isinstance(label, Integral)
+                and isnan(label)
+            )
+        ):
+            label = UNKNOWN
+        else:
+            raise BasisError(f"missing or invalid scope item in {fig['id']}")
         step += 1
-        action = item["action"]
         if action in ("remove", "add"):
             before = value
             amount = _number(item["value"], "scope amount", allow_zero=True)
@@ -127,7 +187,7 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
                 fig,
                 step,
                 f"scope_{action}",
-                item["item"],
+                label,
                 amount,
                 factor,
                 value,
@@ -156,7 +216,12 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
         )
     if fig["price_year"] != target["price_year"]:
         index = indices.get(currency)
-        if not index:
+        if (
+            not isinstance(index, dict)
+            or not isinstance(index.get("values"), dict)
+            or not _valid_text(index.get("name"))
+            or not _valid_text(index.get("source"))
+        ):
             raise BasisError(
                 f"no price index for {currency}; {fig['id']} stays unconverted"
             )
@@ -200,7 +265,12 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
         )
     if currency != target["currency"]:
         rate = fx.get(currency)
-        if not rate or rate["year"] != target["price_year"]:
+        if (
+            not isinstance(rate, dict)
+            or not _valid_text(rate.get("source"))
+            or not isinstance(rate.get("year"), Integral)
+            or _number(rate["year"], "exchange rate year") != target["price_year"]
+        ):
             raise BasisError(f"no {target['price_year']} exchange rate for {currency}")
         units_per_usd = _number(rate["units_per_usd"], "exchange rate")
         step += 1

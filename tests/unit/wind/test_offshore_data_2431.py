@@ -6,8 +6,11 @@ Each shape test fails if a stored table changes columns, row count or year range
 
 import csv
 import json
+from copy import deepcopy
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from worldenergydata.wind import cost_basis as cb
@@ -37,7 +40,7 @@ def test_nrel_steps_by_hand(basis):
     rows = [r for r in basis if r["figure_id"] == "NREL_fixed_bottom"]
     # 5411 - 167 (lease) = 5244; - 240 (financing) = 5004; - 145 (decommissioning) = 4859
     assert [r["value_after"] for r in rows[:4]] == [5411, 5244, 5004, 4859]
-    # 4859 x 313.689 / 304.702 = 5002.28 (CPI-U 2023 to 2024)
+    # 4859 x 313.689 / 304.702 = 5002.313247... (CPI-U 2023 to 2024)
     assert rows[4]["value_after"] == pytest.approx(4859 * 313.689 / 304.702)
     assert rows[4]["value_after"] == pytest.approx(5002.3, abs=0.05)
 
@@ -114,6 +117,112 @@ def test_duplicate_scope_deduction_is_refused(inputs, name):
     duplicate = dict(fig, scope_steps=[*steps, dict(steps[1], item=name)])
     with pytest.raises(cb.BasisError, match="duplicate"):
         cb.build_cost_basis(dict(inputs, figures=[duplicate]))
+
+
+@pytest.mark.parametrize("label", [None, "", " \t ", float("nan")])
+def test_unidentified_unsourced_lease_keeps_reported_cost(inputs, label):
+    bvg = deepcopy(inputs["figures"][1])
+    bvg["scope_steps"][0]["item"] = label
+    rows = cb.build_cost_basis(dict(inputs, figures=[bvg]))
+    assert rows[1]["kind"] == "scope_unsourced"
+    assert rows[1]["item"] == cb.UNKNOWN
+    assert rows[-1]["value_after"] == pytest.approx(3470 / 0.783)
+    assert rows[-1]["strict_scope_usd_per_kw"] == cb.UNKNOWN
+
+
+def test_all_unsourced_labels_missing_do_not_count_as_duplicates(inputs):
+    irena = deepcopy(inputs["figures"][2])
+    for step in irena["scope_steps"]:
+        del step["item"]
+    rows = cb.build_cost_basis(dict(inputs, figures=[irena]))
+    assert [row["item"] for row in rows[1:-1]] == [cb.UNKNOWN] * 4
+    assert rows[-1]["value_after"] == 2852
+    assert rows[-1]["strict_scope_usd_per_kw"] == cb.UNKNOWN
+
+
+@pytest.mark.parametrize("action", ["remove", "add"])
+@pytest.mark.parametrize(
+    "label", ["", " \t ", None, float("nan"), np.int32(240), cb.UNKNOWN, "\u200b"]
+)
+def test_unidentified_adjustment_is_refused(inputs, action, label):
+    nrel = deepcopy(inputs["figures"][0])
+    steps = nrel["scope_steps"]
+    steps.append(dict(steps[1], action=action, item=label))
+    with pytest.raises(cb.BasisError, match="scope item"):
+        cb.build_cost_basis(dict(inputs, figures=[nrel]))
+
+
+def test_missing_adjustment_label_preserves_existing_csv(inputs, tmp_path):
+    bad = deepcopy(inputs)
+    del bad["figures"][0]["scope_steps"][1]["item"]
+    (tmp_path / cb.INPUTS_FILE).write_text(json.dumps(bad))
+    output = tmp_path / cb.OUTPUT_FILE
+    output.write_text("previous output")
+    with pytest.raises(cb.BasisError, match="scope item"):
+        cb.main(["cost_basis", str(tmp_path)])
+    assert output.read_text() == "previous output"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ("figures", 0, "scope_steps", 1, "item"),
+        ("figures", 0, "value"),
+        ("figures", 0, "scope_steps", 1, "value"),
+        ("price_indices", "USD", "values", "2023"),
+        ("exchange_rates", "GBP", "units_per_usd"),
+        ("figures", 1, "price_year"),
+        ("target", "price_year"),
+        ("exchange_rates", "GBP", "year"),
+        ("figures", 0, "id"),
+        ("figures", 0, "label"),
+        ("figures", 0, "note"),
+        ("figures", 0, "scope_steps"),
+        ("figures", 0, "scope_steps", 1),
+        ("figures", 0, "scope_steps", 1, "source"),
+        ("price_indices", "USD"),
+        ("price_indices", "USD", "values"),
+        ("price_indices", "USD", "name"),
+        ("exchange_rates", "GBP"),
+        ("exchange_rates", "GBP", "source"),
+        ("figures", 0),
+        ("target",),
+        ("price_indices",),
+        ("exchange_rates",),
+    ],
+)
+def test_invalid_cost_basis_inputs_are_refused(inputs, path):
+    bad = deepcopy(inputs)
+    row = bad
+    for key in path[:-1]:
+        row = row[key]
+    for invalid in (
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        float("nan"),
+        None,
+        timedelta(days=1),
+        np.timedelta64(2024, "ns"),
+        datetime(2024, 1, 1),
+        np.datetime64("2024-01-01"),
+        1 + 2j,
+        np.complex128(1 + 2j),
+        "\ud800",
+    ):
+        row[path[-1]] = invalid
+        with pytest.raises(cb.BasisError):
+            cb.build_cost_basis(bad)
+
+
+def test_integer_scalars_keep_the_complete_scope_cost(inputs, basis):
+    data = deepcopy(inputs)
+    nrel = data["figures"][0]
+    nrel["value"] = np.int32(nrel["value"])
+    nrel["price_year"] = np.int32(nrel["price_year"])
+    for step in nrel["scope_steps"]:
+        step["value"] = np.int32(step["value"])
+    assert cb.build_cost_basis(data) == basis
 
 
 @pytest.mark.parametrize("error", ["wrong year", "no source", "missing index year"])
