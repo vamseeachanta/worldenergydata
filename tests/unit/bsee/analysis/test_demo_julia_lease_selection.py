@@ -124,7 +124,10 @@ def test_julia_reports_distinguish_lease_inventory_from_stackup(demo):
     producers = set(re.findall(r"^\| \d+ \| (\d{12}) \|", field, re.MULTILINE))
     assert len(producers) == 4 and producers < inventory
     portfolio = (reports / "portfolio_economics.html").read_text(encoding="utf-8")
-    status = "nine boreholes match the G20351 lease inventory and include all four"
+    status = (
+        "nine boreholes match the G20351 lease inventory. "
+        "The NPV stackup above includes 4 of them"
+    )
     assert status in field
     assert portfolio.count(status) == 2
     assert "same set as the stackup" not in field + portfolio

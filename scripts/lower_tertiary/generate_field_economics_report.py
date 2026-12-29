@@ -123,11 +123,51 @@ def build_report(
     first_oil_overrides: dict[str, str] | None = None,
     input_set: str = "v30",
 ) -> str:
+    """Report a development in v30 or v50_kc for the selected production window.
+
+    Use development display names, G-prefixed five-digit surface leases and
+    YYYY-MM-DD dates. First-oil overrides map display names to dates. None
+    selects the model defaults for lease, end date and overrides.
+    """
+    from worldenergydata.common.validation.validators import validate_date_format
     from worldenergydata.lower_tertiary.v30_financial_reproducer import (
+        INPUT_SET_V30,
+        INPUT_SET_V50_KC,
         build_field_npv_timeline,
         build_well_npv_stackup,
         reproduce_v30_financials,
     )
+    from worldenergydata.validation import ValidationError, ValidationRules
+    from worldenergydata.validation.schema import DataType, DateFormat
+
+    ValidationRules.validate_data_type(input_set, "input_set", DataType.STRING)
+    ValidationRules.validate_required(input_set, "input_set", True)
+    ValidationRules.validate_allowed_values(
+        input_set, "input_set", [INPUT_SET_V30, INPUT_SET_V50_KC]
+    )
+    if lease_num is not None:
+        ValidationRules.validate_data_type(lease_num, "lease_num", DataType.STRING)
+        ValidationRules.validate_pattern(lease_num, "lease_num", r"[Gg][0-9]{5}\Z")
+    ValidationRules.validate_data_type(
+        first_oil_overrides, "first_oil_overrides", DataType.OBJECT
+    )
+    overrides = first_oil_overrides or {}
+    for name in (dev_name, *overrides):
+        ValidationRules.validate_data_type(name, "development", DataType.STRING)
+        ValidationRules.validate_required(name, "development", True)
+        ValidationRules.validate_pattern(
+            name, "development", r"[A-Za-z]+(?:[ /-][A-Za-z]+)*\Z"
+        )
+    dates = [("first_oil_overrides", date) for date in overrides.values()]
+    if end_date is not None:
+        dates.append(("end_date", end_date))
+    for field, date in dates:
+        ValidationRules.validate_data_type(date, field, DataType.STRING)
+        ValidationRules.validate_required(date, field, True)
+        ValidationRules.validate_date_format(date, field, DateFormat.YYYY_MM_DD)
+        valid, error = validate_date_format(date, "%Y-%m-%d")
+        if not valid:
+            raise ValidationError(error, field=field)
 
     source_desc = _ensure_ogor_loader()
 
@@ -546,8 +586,9 @@ def build_report(
         lines.append(
             "_Julia status — The demo selects boreholes by surface lease "
             "(`scripts/bsee/demo_well_path_julia.py`). The nine boreholes match "
-            "the G20351 lease inventory and include all four producing wells "
-            "in the NPV stackup above (worldenergydata#493). "
+            "the G20351 lease inventory. The NPV stackup above includes "
+            f"{len(stk['wells'])} of them as producers for this reporting "
+            "window (worldenergydata#493). "
             "API `608124009400` is DC101 in both sources since the well catalog "
             "was rebuilt from BSEE's borehole file. The paths are not rendered "
             "yet: that needs the BSEE survey archive and a reviewed SHA-256 pin._"
