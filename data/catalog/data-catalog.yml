@@ -3,7 +3,7 @@ version: 1.1.0
 generated_at: '2026-02-13T20:03:48.574643+00:00'
 total_modules: 12
 total_datasets: 236
-total_size_bytes: 8547871470
+total_size_bytes: 8547871723
 modules:
   bsee:
     name: bsee
@@ -4929,7 +4929,7 @@ modules:
       path: data/modules/offshore_assets/curated/support_fleet.csv
       format: csv
       domain: general
-      size_bytes: 5326
+      size_bytes: 5579
       row_count: 30
       columns:
       - TYPE
@@ -4945,7 +4945,7 @@ modules:
       - NOTES
       update_frequency: quarterly
       source_url: null
-      last_modified: '2026-12-16'
+      last_modified: '2026-12-29'
       description: Selected support and installation vessels and offshore helicopter
         models. See SOURCE_URL and ACCESS_DATE per row.
       last_refreshed: '2026-12-16'

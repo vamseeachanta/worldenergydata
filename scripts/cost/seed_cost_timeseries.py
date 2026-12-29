@@ -51,6 +51,7 @@ DELIBERATELY EXCLUDED
 from __future__ import annotations
 
 import sys
+from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
@@ -86,7 +87,7 @@ from worldenergydata.cost.timeseries.reference_series import (  # noqa: E402
 ACCESSED = date(2026, 7, 14)
 
 
-def _citation_key(row):
+def _observation_key(row):
     # One citation can cover multiple regions, bands or price series.
     return (
         row.component,
@@ -94,10 +95,12 @@ def _citation_key(row):
         row.region,
         row.band,
         row.unit,
+        row.currency,
         row.price_basis,
+        row.basis_year,
+        row.figure_type,
+        row.segment,
         row.source_url,
-        row.page_reference,
-        row.quoted_text,
     )
 
 
@@ -127,10 +130,23 @@ def main() -> int:
         held = [
             r for r in existing if (r.component, r.source_url, r.year) not in replaced
         ]
-        cited = {_citation_key(r) for r in held}
-        research_rows = held + [
-            r for r in research_rows if _citation_key(r) not in cited
-        ]
+        missing = defaultdict(list)
+        for row in research_rows:
+            missing[_observation_key(row)].append(row)
+        for row in held:
+            candidates = missing.get(_observation_key(row))
+            if candidates:
+                # A report can list several fixtures in one segment. Match one
+                # seed per held row, using quote and rate only to break ties.
+                match = max(
+                    candidates,
+                    key=lambda r: (
+                        r.quoted_text == row.quoted_text,
+                        r.value == row.value,
+                    ),
+                )
+                candidates.remove(match)
+        research_rows = held + [r for group in missing.values() for r in group]
 
     project_path = curated / SANCTIONED_CSV
     projects = read_sanctioned_csv(project_path) if project_path.exists() else []

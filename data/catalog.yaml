@@ -4,7 +4,7 @@ generated_at: '2026-11-14T04:45:13.034870+00:00'
 total_modules: 13
 total_datasets: 55
 total_binary_stores: 35
-total_size_bytes: 2836469841
+total_size_bytes: 2836470094
 modules:
   bsee:
     module: bsee
@@ -2037,8 +2037,8 @@ modules:
         description: Basis, vintage or calculation
         unit: ''
       row_count: 30
-      size_bytes: 5326
-      last_modified: '2026-12-16T15:56:39.964225+00:00'
+      size_bytes: 5579
+      last_modified: '2026-12-29T17:13:27.236974+00:00'
     binary_stores: []
   oil_price:
     module: oil_price

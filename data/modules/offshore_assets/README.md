@@ -83,3 +83,16 @@ included.
 
 Run `PYTHONPATH=src python -c 'from worldenergydata.offshore_assets import fleet_counts; print(fleet_counts())'`
 from the repository root. The loader takes an optional CSV path.
+
+### Fleet corrections on 29 December 2026
+
+The fleet page access dates remain 16 December 2026. The following corrections
+use the cited documents as reported in the source review. They affect
+`load_support_fleet()` records and leave role counts unchanged.
+
+- Rem Trader deck area changed from 1,062 to 1,000 m² following the
+  [vessel specification, page 2](https://remoffshore.no/2024/wp-content/uploads/2025/09/Rem-Trader_Rem_Vessel-spec_-template_120925.pdf#page=2).
+- Rem Mira build year changed from 2013 to 2012 following the
+  [fleet inventory, page 7](https://remoffshore.no/2024/wp-content/uploads/2025/08/ESG-Report.pdf#page=7).
+  The [delivery record for IMO 9653989](https://www.remmanagement.bg/pics/fleet/PSV_fleet/Rem_Mira/ship-particulars.pdf#page=1)
+  corroborates the year.

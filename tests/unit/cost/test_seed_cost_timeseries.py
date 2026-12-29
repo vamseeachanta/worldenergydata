@@ -2,11 +2,19 @@
 
 from shutil import copyfile
 
+import pytest
+
 from scripts.cost import seed_cost_timeseries as seed
-from worldenergydata.cost.timeseries.dataset import read_timeseries_csv
+from worldenergydata.cost.timeseries.dataset import (
+    read_timeseries_csv,
+    write_timeseries_csv,
+)
+from worldenergydata.cost.timeseries.schema import CostComponent
+from worldenergydata.cost.timeseries.series import annual_means
 
 
-def test_seed_preserves_curated_files(tmp_path, monkeypatch):
+@pytest.fixture
+def offline_seed(tmp_path, monkeypatch):
     curated = seed.curated_dir(seed.PROJECT_ROOT)
     for name in (seed.TIMESERIES_CSV, seed.SANCTIONED_CSV):
         copyfile(curated / name, tmp_path / name)
@@ -19,6 +27,52 @@ def test_seed_preserves_curated_files(tmp_path, monkeypatch):
     assert held
     monkeypatch.setattr(seed, "curated_dir", lambda root: tmp_path)
     monkeypatch.setattr(seed, "build_reference_observations", lambda **kwargs: held)
+    return curated, tmp_path, rows
+
+
+def test_seed_preserves_curated_files(offline_seed):
+    curated, tmp_path, _ = offline_seed
     assert seed.main() == 0
     for name in (seed.TIMESERIES_CSV, seed.SANCTIONED_CSV):
         assert (tmp_path / name).read_bytes() == (curated / name).read_bytes()
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        {"page_reference": "2004, jackups below 300 ft"},
+        {"quoted_text": "$44,511"},
+    ],
+)
+def test_reseed_preserves_corrected_citation(offline_seed, edit):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    component = CostComponent.RIG_DAY_RATE_JACKUP
+    index = next(
+        i
+        for i, row in enumerate(rows)
+        if row.component == component and row.year == 2004 and row.segment == "standard"
+    )
+    rows[index] = rows[index].model_copy(update=edit)
+    write_timeseries_csv(rows, path)
+    assert seed.main() == 0
+    result = read_timeseries_csv(path)
+    assert annual_means(result, component)[2004] == 59143
+    assert result == rows
+
+
+@pytest.mark.parametrize("missing", [44511, 73775, 455000, 416000])
+def test_reseed_restores_distinct_observation_from_same_source(offline_seed, missing):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    row = next(
+        r
+        for r in rows
+        if r.component
+        in (CostComponent.RIG_DAY_RATE_JACKUP, CostComponent.RIG_DAY_RATE_SEMI)
+        and r.value == missing
+    )
+    rows.remove(row)
+    write_timeseries_csv(rows, path)
+    assert seed.main() == 0
+    assert read_timeseries_csv(path).count(row) == 1

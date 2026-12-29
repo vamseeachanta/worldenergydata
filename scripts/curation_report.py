@@ -70,6 +70,8 @@ def records(as_of):
                     known_gaps=f"Only in data/{catalog}. Recheck rights and counts.",
                 )
     for row in sorted(entries.values(), key=lambda r: r["path"]):
+        if isinstance(row["last_refreshed"], date):
+            row["last_refreshed"] = row["last_refreshed"].isoformat()
         yield row | {"freshness_status": freshness(row, as_of)}
 
 
@@ -83,6 +85,7 @@ def table(rows, as_of):
     yield "Draft entries still need review, even in curated directories."
     yield "Historical counts come from earlier inventories."
     yield ""
+    rows = list(rows)
     for historical in (False, True):
         if historical:
             yield "<details><summary>Historical inventories only</summary>"
@@ -114,8 +117,8 @@ if __name__ == "__main__":
     parser.add_argument("--as-of", type=date.fromisoformat, default=date.today())
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
-    rows = list(records(args.as_of))
+    rows = records(args.as_of)
     if args.json:
-        print(json.dumps(rows, indent=2))
+        print(json.dumps(list(rows), indent=2))
     else:
         print("\n".join(table(rows, args.as_of)))
