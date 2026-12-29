@@ -1,5 +1,7 @@
 """Regression cases for declared field and cross-field constraints."""
 
+from io import StringIO
+
 import pandas as pd
 import pytest
 
@@ -51,6 +53,36 @@ def test_monthly_oil_volume(production):
     for barrels, valid in [(300000, True), (300030, False)]:
         production["OIL_VOLUME"] = barrels
         assert schema.validate(pd.DataFrame([production])).is_valid is valid
+
+
+@pytest.mark.parametrize("month,limit", [("2024-06-01", 300000), ("202407", 310000)])
+def test_missing_days_rate_limit(production, month, limit):
+    schema = BSEEProductionSchema()
+    production.update(PRODUCTION_DATE=month, DAYS_ON_PRODUCTION=None, OIL_VOLUME=limit)
+    assert schema.validate(pd.DataFrame([production])).is_valid
+    production["OIL_VOLUME"] = limit + 1
+    result = schema.validate(pd.DataFrame([production]))
+    assert any("10,000 bbl/day" in error.message for error in result.errors)
+
+
+@pytest.mark.parametrize("days", [{}, {"DAYS_ON_PRODUCTION": float("nan")}])
+def test_high_oil_with_blank_or_omitted_days(production, days):
+    del production["DAYS_ON_PRODUCTION"]
+    production.update(days, OIL_VOLUME=5_000_000)
+    result = BSEEProductionSchema().validate(pd.DataFrame([production]))
+    assert result.get_errors_by_field("cross_field")
+
+
+def test_csv_integer_well_number(production):
+    csv = pd.DataFrame([production]).to_csv(index=False)
+    frame = pd.read_csv(StringIO(csv))
+    assert pd.api.types.is_integer_dtype(frame["API_WELL_NUMBER"])
+    assert BSEEProductionSchema().validate(frame).is_valid
+
+
+def test_integer_production_month(production):
+    production["PRODUCTION_DATE"] = 202406
+    assert BSEEProductionSchema().validate(pd.DataFrame([production])).is_valid
 
 
 @pytest.mark.parametrize("volume", ["OIL_VOLUME", "GAS_VOLUME", "WATER_VOLUME"])

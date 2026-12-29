@@ -357,13 +357,24 @@ class BSEEProductionSchema(ValidationSchema):
                     f"Found {zero_count} records with zero production in all categories"
                 )
 
-            if "DAYS_ON_PRODUCTION" not in df:
-                return errors
-            days = pd.to_numeric(df["DAYS_ON_PRODUCTION"], errors="coerce")
+            days = pd.to_numeric(
+                df.get("DAYS_ON_PRODUCTION", pd.Series(index=df.index, dtype=float)),
+                errors="coerce",
+            )
             if (days.eq(0) & volumes.gt(0).any(axis=1)).any():
                 errors.append("Positive production with zero days on production")
             if "OIL_VOLUME" in volumes:
-                high_oil_rate = volumes["OIL_VOLUME"] / days.where(days > 0) > 10000
+                # Missing days give a lower bound on the rate over the full month.
+                if days.isna().any() and "PRODUCTION_DATE" in df:
+                    month = (
+                        df["PRODUCTION_DATE"].astype(str).str.replace("-", "").str[:6]
+                    )
+                    dates = pd.to_datetime(month, format="%Y%m", errors="coerce")
+                    days = days.fillna(dates.dt.days_in_month)
+                rate_days = days.fillna(31)
+                high_oil_rate = (
+                    volumes["OIL_VOLUME"] / rate_days.where(rate_days > 0) > 10000
+                )
                 if high_oil_rate.any():
                     high_count = high_oil_rate.sum()
                     errors.append(
@@ -402,6 +413,10 @@ class BSEEProductionSchema(ValidationSchema):
             return result
         records = fields.to_dict("records")
         for record in records:
+            # CSV readers infer digit-only identifiers and YYYYMM as integers.
+            for field in ("api_well_number", "production_date"):
+                if pd.api.types.is_integer(record.get(field)):
+                    record[field] = str(record[field])
             produced = record.get("production_date")
             if isinstance(produced, date) and pd.notna(produced):
                 record["production_date"] = produced.strftime("%Y-%m-%d")
