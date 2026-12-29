@@ -145,6 +145,28 @@ def test_workbook_recount_skips_notes_blanks_and_the_totals_row():
     assert stats.count_workbook(_workbook(rows), YEAR) == EXPECTED
 
 
+def test_distinct_negative_event_keys_allow_workbook_recount():
+    rows = [[-25897, *ROWS[0]], [-25878, *ROWS[1]]]
+    review = stats.inspect_workbook(_workbook(rows, ["SN_EV_MASTERS", *HEADER]), YEAR)
+    assert review.counts == EXPECTED
+    assert review.defects == []
+
+
+def test_opposite_event_key_signs_are_distinct():
+    rows = [["SN_EV_MASTERS", *HEADER], [np.int32(-85), *ROWS[0]], [85, *ROWS[1]]]
+    assert stats._count_rows(rows, YEAR).counts == EXPECTED
+
+
+@pytest.mark.parametrize(
+    "key,alias", [(-85, "-85.0"), (-85.0, " -0085.00 "), (0, "-000.0")]
+)
+def test_signed_event_key_aliases_block_recount(key, alias):
+    rows = [["SN_EV_MASTERS", *HEADER], [key, *ROWS[0]], [alias, *ROWS[1]]]
+    review = stats._count_rows(rows, YEAR)
+    assert review.counts is None
+    assert [(d["defect"], d["count"]) for d in review.defects] == [("duplicate_key", 2)]
+
+
 @pytest.mark.parametrize("other", [85, "85.0", " 0085.00 "])
 def test_equivalent_numeric_event_keys_block_recount(other):
     rows = [[85, *ROWS[0]], [other, *(ROWS[1] if other == 85 else ROWS[0])]]

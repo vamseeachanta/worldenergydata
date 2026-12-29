@@ -296,11 +296,12 @@ def inspect_workbook(content: bytes, period: Period) -> WorkbookReview:
 
 
 def _count_rows(rows: Any, period: Period) -> WorkbookReview:
-    """Review worksheet rows for a Period with inclusive calendar bounds.
+    """Review an iterable of list or tuple rows for an inclusive reporting Period.
 
-    SN_EV_MASTERS accepts unsigned decimal integers as numbers or text,
-    including leading zeros and zero-only fractions. An unusable identifier
-    is a missing key. Sheets without this column retain exact-row checks.
+    SN_EV_MASTERS accepts integer and integral float cells or decimal text
+    with an optional minus sign, leading zeros and a zero-only fraction.
+    Negative zero equals zero. Unusable identifiers are missing keys.
+    Sheets without this column retain exact-row checks.
     """
     if not isinstance(period, Period):
         raise ValueError("Expected a reporting period")
@@ -346,8 +347,11 @@ def _count_rows(rows: Any, period: Period) -> WorkbookReview:
                 value = str(int(value))
             # Never round decimal text through float.
             text = _clean(value) if isinstance(value, str) else ""
-            match = re.fullmatch(r"([0-9]+)(?:\.0+)?", text)
-            key = (match[1].lstrip("0") or "0") if match else ""
+            match = re.fullmatch(r"(-?)([0-9]+)(?:\.0+)?", text)
+            key = ""
+            if match:
+                digits = match[2].lstrip("0")
+                key = match[1] + digits if digits else "0"
         else:
             # Compare complete rows in memory only. Never export identities or text.
             key = json.dumps(cells, default=str)

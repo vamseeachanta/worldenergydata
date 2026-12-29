@@ -56,11 +56,13 @@ These rules implement local checks on the headers and values of the
 [BSEE workbooks](https://www.bsee.gov/stats-facts/offshore-incident-statistics)
 recorded on 18 December 2026.
 
-- When the sheet provides `SN_EV_MASTERS`, treat an unsigned whole number in a
-  numeric cell and its decimal text equivalent as the same key. Ignore surrounding
-  whitespace, leading zeros and zero-only fractions. Flag unusable keys as missing
-  and flag every row sharing a key. Older sheets without the column keep exact
-  row repeats because the rows alone cannot establish event identity.
+- When the sheet provides `SN_EV_MASTERS`, treat an integer in a numeric cell
+  and its decimal text equivalent as the same key. Text may start with a minus
+  sign. Ignore surrounding whitespace, leading zeros and zero-only fractions.
+  For example, `-85` and `" -0085.00 "` share a key distinct from `85`, while
+  `-0` and `0` share a key. Flag unusable keys as missing and flag every row
+  sharing a key. Older sheets without the column keep exact row repeats because
+  the rows alone cannot establish event identity.
 - Flag an unreadable `Date` or a date outside the reporting period. The sheets
   supply a single occurrence date, so there is no interval to reverse.
 - Flag a mark other than Y, N or blank in the incident columns, an invalid
