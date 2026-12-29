@@ -8,10 +8,11 @@ import importlib.util
 import io
 import json
 import zipfile
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import httpx
+import numpy as np
 import openpyxl
 import pytest
 
@@ -144,8 +145,9 @@ def test_workbook_recount_skips_notes_blanks_and_the_totals_row():
     assert stats.count_workbook(_workbook(rows), YEAR) == EXPECTED
 
 
-def test_equivalent_numeric_event_keys_block_recount():
-    rows = [[85, *row] for row in ROWS]
+@pytest.mark.parametrize("other", [85, "85.0", " 0085.00 "])
+def test_equivalent_numeric_event_keys_block_recount(other):
+    rows = [[85, *ROWS[0]], [other, *(ROWS[1] if other == 85 else ROWS[0])]]
     original = _workbook(rows, ["SN_EV_MASTERS", *HEADER])
     # openpyxl writes integral floats as integers. Preserve both spellings.
     output = io.BytesIO()
@@ -156,13 +158,38 @@ def test_equivalent_numeric_event_keys_block_recount():
         for name in src.namelist():
             data = src.read(name)
             if name == "xl/worksheets/sheet1.xml":
-                assert data.count(b"<v>85</v>") == 2
+                assert data.count(b"<v>85</v>") == (2 if other == 85 else 1)
                 data = data.replace(b"<v>85</v>", b"<v>85.0</v>", 1)
             dst.writestr(name, data)
 
     review = stats.inspect_workbook(output.getvalue(), YEAR)
     assert review.counts is None
     assert [(d["defect"], d["count"]) for d in review.defects] == [("duplicate_key", 2)]
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        timedelta(days=1),
+        np.timedelta64(85, "D"),
+        datetime(2024, 1, 1),
+        np.datetime64("2024"),
+        85 + 0j,
+        "85.1",
+        "85..0",
+        "NaN",
+    ],
+)
+def test_unusable_event_key_withholds_recount(key):
+    rows = [["SN_EV_MASTERS", *HEADER], [key, *ROWS[0]], [np.int32(86), *ROWS[1]]]
+    review = stats._count_rows(rows, YEAR)
+    assert review.counts is None
+    assert [(d["defect"], d["count"]) for d in review.defects] == [("missing_key", 1)]
 
 
 def test_stale_totals_block_recount():

@@ -21,6 +21,7 @@ from typing import Any
 from urllib.parse import urljoin
 
 import openpyxl
+from pandas.api.types import is_float, is_integer
 
 from worldenergydata.hse.importers.input_quality import (
     QualityRow,
@@ -295,6 +296,14 @@ def inspect_workbook(content: bytes, period: Period) -> WorkbookReview:
 
 
 def _count_rows(rows: Any, period: Period) -> WorkbookReview:
+    """Review worksheet rows for a Period with inclusive calendar bounds.
+
+    SN_EV_MASTERS accepts unsigned decimal integers as numbers or text,
+    including leading zeros and zero-only fractions. An unusable identifier
+    is a missing key. Sheets without this column retain exact-row checks.
+    """
+    if not isinstance(period, Period):
+        raise ValueError("Expected a reporting period")
     header: list[str] = []
     columns: dict[str, list[int]] = {}
     by_column: dict[int, int] = {}
@@ -303,6 +312,8 @@ def _count_rows(rows: Any, period: Period) -> WorkbookReview:
     workbook_faults = {"invalid_count": [], "totals_mismatch": []}
     blank = 0
     for number, row in enumerate(rows, start=1):
+        if not isinstance(row, (tuple, list)):
+            raise ValueError("Expected a worksheet row")
         filled = [value for value in row if _clean(value)]
         if not filled:
             blank += 1
@@ -330,9 +341,13 @@ def _count_rows(rows: Any, period: Period) -> WorkbookReview:
             continue
         if "SN_EV_MASTERS" in header:
             value = cells[header.index("SN_EV_MASTERS")]
-            if isinstance(value, float) and value.is_integer():
-                value = int(value)
-            key = _clean(value)
+            # Check the scalar before stringifying it. Even a date can look numeric.
+            if is_integer(value) or (is_float(value) and value.is_integer()):
+                value = str(int(value))
+            # Never round decimal text through float.
+            text = _clean(value) if isinstance(value, str) else ""
+            match = re.fullmatch(r"([0-9]+)(?:\.0+)?", text)
+            key = (match[1].lstrip("0") or "0") if match else ""
         else:
             # Compare complete rows in memory only. Never export identities or text.
             key = json.dumps(cells, default=str)

@@ -151,6 +151,36 @@ def test_stones_rejects_conflicting_inventory(
     assert not (builder.PUBLIC / "lifecycle/assets/stones_register.html").exists()
 
 
+@pytest.mark.parametrize("alias", ["123.0", "00123"])
+def test_stones_segment_alias_is_one_group(lifecycle_builder, stones_bundle, alias):
+    builder, _ = lifecycle_builder
+    bundle, _, _, _ = stones_bundle
+    (bundle / "pipeline_segments.csv").write_text(f"segment_number\n123\n{alias}\n")
+    path = bundle / "engineering_summary.json"
+    summary = json.loads(path.read_text())
+    path.write_text(json.dumps(dict(summary, pipeline_segment_count=2)))
+    with pytest.raises(ValueError, match="pipeline_segment_count"):
+        builder.build_lower_tertiary({})
+    register = builder.PUBLIC / "lifecycle/assets/stones_register.html"
+    assert not register.exists()
+
+    path.write_text(json.dumps(summary))
+    builder.build_lower_tertiary({})
+    html = register.read_text()
+    assert html.count('<details class="segment"') == 1
+    assert html.count('<div class="segment-record">') == 2
+
+
+@pytest.mark.parametrize("cell", ["NaN", "True", "123..0", "123.5", "   ", None])
+def test_stones_rejects_unusable_segment(lifecycle_builder, stones_bundle, cell):
+    builder, _ = lifecycle_builder
+    bundle, _, _, _ = stones_bundle
+    inventory = "other\n123\n" if cell is None else f'segment_number\n"{cell}"\n'
+    (bundle / "pipeline_segments.csv").write_text(inventory)
+    with pytest.raises(ValueError, match="segment_number"):
+        builder.build_lower_tertiary({})
+
+
 def test_stones_overview_links_to_verified_component_inventory(
     lifecycle_builder, stones_bundle
 ):

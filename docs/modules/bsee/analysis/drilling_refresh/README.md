@@ -241,7 +241,9 @@ reporting threshold. The WAR export alone cannot identify completion events.
 New refreshes record SHA-256 digests for `calendar.csv` and `rig_day_basis.csv`
 in `qa.json` under `product_sha256`. Rerun the refresh before building charts
 from older products, including those from the retained December 2026 run.
-Each event must fall on or before its source's UTC retrieval date.
+Completion events must fall on or before the completion table's UTC retrieval
+date. Evaluated calendar milestones must fall on or before the archive retrieval
+date. WAR intervals use the configured date bounds independently of retrieval.
 
 Use the [normalized manifest convention](../../../../hse/public-refresh.md#annual-enforcement-charts)
 in `extra` for these two CSVs, restricted to the same selected API12 population.

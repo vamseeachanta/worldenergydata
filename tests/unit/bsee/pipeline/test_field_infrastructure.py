@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+import pytest
 
 
 def _write_pickle(root: Path, rel: str, df: pd.DataFrame) -> None:
@@ -340,3 +342,47 @@ def test_build_bundle_exports_product_ready_field_infrastructure(tmp_path: Path)
         "PIPELINE SLED",
         "SUBSEA MANIFOLD",
     ]
+
+
+def test_bundle_summary_counts_segment_aliases_once(tmp_path: Path):
+    from worldenergydata.bsee.pipeline.field_infrastructure import (
+        build_field_infrastructure_bundle,
+    )
+
+    root = _fixture_data_root(tmp_path)
+    path = root / "decomcost/mv_decom_cost_inst_pipe.bin"
+    pipe = pd.read_pickle(path)
+    pipe["SEGMENT_NUM"] = ["007001.00", "9999"]
+    pipe.to_pickle(path)
+
+    bundle = build_field_infrastructure_bundle("Test Field", data_root=root)
+    assert bundle.pipeline_segments["segment_number"].tolist() == ["7001", "007001.00"]
+    assert bundle.engineering_summary["pipeline_segment_count"] == 1
+
+
+def test_summary_rejects_unusable_segment_and_preserves_distinct_keys():
+    from worldenergydata.bsee.pipeline.field_infrastructure import _engineering_summary
+
+    context = {"field_name": "Test Field", "field_code": "TF001", "leases": []}
+    locations = pd.DataFrame(columns=["latitude", "longitude"])
+    empty = pd.DataFrame()
+    keys = [np.int32(123), "00123.00", "ABC-7", "9007199254740992", "9007199254740993"]
+    segments = pd.DataFrame({"segment_number": keys}, dtype=object)
+    summary = _engineering_summary(context, empty, segments, locations, empty, empty)
+    assert summary["pipeline_segment_count"] == 4
+    for invalid in (
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "D"),
+        np.datetime64("2024"),
+        123 + 0j,
+        "123.4",
+    ):
+        segments.at[0, "segment_number"] = invalid
+        with pytest.raises(ValueError, match="segment_number"):
+            _engineering_summary(context, empty, segments, locations, empty, empty)
+    with pytest.raises(ValueError, match="DataFrame"):
+        _engineering_summary(context, empty, segments.iloc[1:], locations, empty, "bad")
