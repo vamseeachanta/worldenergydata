@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 from typing import Any, Optional
 
 from worldenergydata.vessel_fleet.dedup.normalizer import normalize_vessel_name
@@ -51,8 +52,8 @@ def deduplicate_fleet(
 ) -> list[dict[str, Any]]:
     """Deduplicate vessel records using IMO + normalized name.
 
-    Merge strategy: Most-populated record wins per field, with source
-    priority used as tiebreaker.
+    Higher source priority wins per populated field. Missing numeric
+    values in sparse PDF tables leave the fleet-page value intact.
 
     A normalized-name fallback also reconciles records that describe the same
     vessel under *conflicting* IMO numbers (e.g. a stale brochure IMO vs. the
@@ -218,11 +219,16 @@ def _highest_priority_imo(records: list[dict[str, Any]]) -> Optional[str]:
     return best_imo
 
 
+def _present(value: Any) -> bool:
+    """Parquet float columns represent missing fields as NaN."""
+    return value is not None and not (isinstance(value, float) and math.isnan(value))
+
+
 def _merge_records(records: list[dict[str, Any]]) -> dict[str, Any]:
     """Merge multiple records for the same vessel.
 
     For each field, prefer the value from the highest-priority source.
-    If priorities are equal, the last non-None value wins. The load-line
+    If priorities are equal, the last populated value wins. The load-line
     condition always comes from the record supplying the winning draft,
     including a missing or explicitly None condition.
     """
@@ -241,12 +247,12 @@ def _merge_records(records: list[dict[str, Any]]) -> dict[str, Any]:
     merged: dict[str, Any] = {}
     for record in sorted_records:
         for key, value in record.items():
-            if value is not None:
+            if _present(value):
                 merged[key] = value
 
     if any("RAW_DRAFT_LOAD_LINE_FT" in record for record in records):
         for record in reversed(sorted_records):
-            if record.get("DRAFT_M") is not None:
+            if _present(record.get("DRAFT_M")):
                 merged["RAW_DRAFT_LOAD_LINE_FT"] = record.get("RAW_DRAFT_LOAD_LINE_FT")
                 break
 

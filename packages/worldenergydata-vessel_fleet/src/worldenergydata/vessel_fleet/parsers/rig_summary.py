@@ -23,7 +23,9 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
+from worldenergydata.vessel_fleet.parsers.rig_details import parse_rig_details
 from worldenergydata.vessel_fleet.parsers.spec_dp import parse_spec_dp
+from worldenergydata.vessel_fleet.quality.dimensions import MAX_LOA_M
 
 FT_TO_M = 0.3048
 KIPS_PER_SHORT_TON = 2.0  # 1 short ton = 2,000 lb; 1 kip = 1,000 lb
@@ -208,6 +210,14 @@ def parse_rig_summary_text(text: str) -> dict[str, Any]:
     # Cross-layout equipment capabilities (#1006) — same fill-the-gaps merge.
     for field, value in _parse_equipment(text).items():
         out.setdefault(field, value)
+
+    for field, value in parse_rig_details(text, FT_TO_M).items():
+        out.setdefault(field, value)
+
+    # A shifted Ratings & Dimensions table can put drilling depth under
+    # Length and shift each following label. Do not reconstruct the row.
+    if out.get("LOA_M", 0) > MAX_LOA_M:
+        return {}
 
     for field, value in dp_specs.items():
         out.setdefault(field, value)
@@ -484,8 +494,9 @@ def _parse_borr_layout(text: str) -> dict[str, Any]:
         out["YEAR_BUILT"] = int(delivery.group(1))
 
     dims = re.search(
-        rf"Overall\s+Dimensions\s{{2,}}({_NUM_TIGHT})\s*ft\.?\s*long\s*x\s*"
-        rf"({_NUM_TIGHT})\s*ft\.?\s*wide\s*x\s*({_NUM_TIGHT})\s*ft\.?\s*deep",
+        rf"Overall\s+Dimensions\s{{2,}}({_NUM_TIGHT})\s*ft\.?\s*(?:long|\(L\))\s*x\s*"
+        rf"({_NUM_TIGHT})\s*ft\.?\s*(?:wide|\(W\))\s*x\s*"
+        rf"({_NUM_TIGHT})\s*ft\.?\s*(?:deep|\(D\))",
         text,
         re.IGNORECASE,
     )
@@ -557,7 +568,7 @@ def _parse_borr_layout(text: str) -> dict[str, Any]:
         out["CANTILEVER_REACH_FT"] = _clean_number(cantilever.group(1))
 
     hook = re.search(
-        rf"^\s*Hookload\s+Capacity\s{{2,}}({_NUM_TIGHT})\s*lbs",
+        rf"^\s*Hookload\s*Capacity\s+({_NUM_TIGHT})\s*lbs",
         text,
         re.IGNORECASE | re.MULTILINE,
     )
@@ -893,7 +904,7 @@ def _parse_transocean_layout(text: str) -> dict[str, Any]:
         )
 
     hook = re.search(
-        rf"(?:Gross\s+Hook\s+Loads?|Hookload\s+Capacity)\s*\(Main\)\s*({_NUM})\s*st",
+        rf"(?:Gross\s*Hook\s*Loads?|Hookload\s*Capacity)\s*(?:\(Main(?:\s*&\s*Aux)?\)\s*)?({_NUM_TIGHT})\s*st\b",
         text,
         re.IGNORECASE,
     )

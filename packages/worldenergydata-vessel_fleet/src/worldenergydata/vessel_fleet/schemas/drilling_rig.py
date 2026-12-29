@@ -55,6 +55,10 @@ class DrillingRigSchema(BaseVesselSchema):
     # Riser
     RISER_SIZE_IN: Optional[float] = None
     RISER_LENGTH_FT: Optional[float] = None
+    RISER_CAPACITY_ST: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    # Joint inventory is distinct from total deployable riser length.
+    RISER_JOINT_COUNT: int | None = Field(default=None, gt=0)
+    RISER_JOINT_LENGTH_FT: float | None = Field(default=None, gt=0, allow_inf_nan=False)
 
     # Issue #742 (2026): public-spec rated magnitudes, not operating limits.
     # No default capacity is established. Zero is not a usable rated magnitude;

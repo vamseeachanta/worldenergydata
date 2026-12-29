@@ -82,18 +82,27 @@ class SpecPdfCollector(BaseCollector):
             age_s = time.time() - path.stat().st_mtime
             if age_s <= self.cache_ttl_days * 86400:
                 cached = path.read_bytes()
-                if cached:
+                if b"%PDF" in cached[:1024]:
                     logger.info("Using cached spec PDF %s", path.name)
                     return cached
         pdf_bytes = self.get_bytes(url)
         if not pdf_bytes:
             raise ValueError("empty PDF download")
         if path is not None:
+            if b"%PDF" not in pdf_bytes[:1024]:
+                raise ValueError("download has no PDF header")
             path.parent.mkdir(parents=True, exist_ok=True)
             partial = path.with_suffix(f".{os.getpid()}.part")
             partial.write_bytes(pdf_bytes)
             partial.replace(path)
         return pdf_bytes
+
+    def cached_pdf(self, url: str) -> Path:
+        """Fetch a PDF and expose the cached original for provenance checks."""
+        if self.cache_dir is None:
+            raise ValueError("cached_pdf requires a cache directory")
+        self._fetch_pdf(url)
+        return self._cache_path(url)
 
     def collect(self) -> list[dict[str, Any]]:
         """Override in subclass or call collect_from_urls."""
@@ -138,12 +147,17 @@ class SpecPdfCollector(BaseCollector):
             tmp_path = tmp.name
 
         try:
-            text = extract_text_from_pdf(
-                tmp_path, layout=self.vessel_category == "drilling_rig"
-            )
+            return self.parse_pdf_file(vessel_name, url, Path(tmp_path))
         finally:
             Path(tmp_path).unlink(missing_ok=True)
 
+    def parse_pdf_file(
+        self, vessel_name: str, url: str, path: Path
+    ) -> Optional[dict[str, Any]]:
+        """Parse a cached or archived original using the same extraction path."""
+        text = extract_text_from_pdf(
+            str(path), layout=self.vessel_category == "drilling_rig"
+        )
         if not text.strip():
             logger.warning("Empty PDF text for %s", vessel_name)
             return None

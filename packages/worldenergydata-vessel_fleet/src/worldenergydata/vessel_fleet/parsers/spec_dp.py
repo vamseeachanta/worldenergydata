@@ -7,8 +7,10 @@ import re
 
 logger = logging.getLogger(__name__)
 
-_LABEL = re.compile(r"^[ \t]*DP[ \t]+System(?:[ \t]*:[ \t]*|[ \t]+|$)(.*)$", re.I)
-_TOKEN = re.compile(r"(?<![\w-])DP[ \t]*-?[ \t]*(\d+(?:[.,]\d+)?)(?!\w|[.,]\d)", re.I)
+_LABEL = re.compile(r"^[ \t]*DP[ \t]*System(?:[ \t]*:[ \t]*|[ \t]+|$)(.*)$", re.I)
+_TOKEN = re.compile(
+    r"(?<![\w-])DP(?:[ \t]*Class)?[ \t]*-?[ \t]*(\d+(?:[.,]\d+)?)(?!\w|[.,]\d)", re.I
+)
 _SUPPORTED = {"1", "2", "3"}
 
 
