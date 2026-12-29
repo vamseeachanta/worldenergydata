@@ -113,6 +113,8 @@ def test_numpy_integer_rates_are_accepted():
         dt.datetime(2020, 1, 1),
         dt.timedelta(days=1),
         pd.Timedelta(days=1),
+        np.timedelta64(5, "ns"),
+        np.timedelta64(5),
         np.timedelta64(1, "D"),
         np.timedelta64(5, "s"),
         np.datetime64("2020-01-01"),

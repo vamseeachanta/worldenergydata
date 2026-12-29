@@ -25,6 +25,7 @@ are empty.
 | 1 | 2026-11-16 | Define the configured-gate summary verdict to distinguish screening from engineering qualification. |
 | 2 | 2026-12-24 | Record the multi-state expansion decision for each surveyed state. |
 | 3 | 2026-12-24 | Add the gas-well / oil-well class and the field gas-well share to give the ranking its gas character. |
+| 4 | 2026-12-24 | Re-run the screen on the unchanged curated inputs with the code of that day, publish gas-well counts per field and correct the Greenwood share of hydrostatic. |
 
 Table 1. Changes to the report definition.
 
@@ -80,8 +81,8 @@ PYTHONPATH=src:packages/worldenergydata-core/src python3.12 \
    phase in the reservoir (condensate), but this screen cannot tell the two
    apart: it counts the total reported liquid rate, so a gas-condensate
    well at or below 100,000 scf/bbl counts as `oil_well`, and `gas_well`
-   is the conservative reading of gas character. These columns are defined
-   here; the run of 2026-07-03 below predates them and has no values yet.
+   is the conservative reading of gas character. The field table below
+   shows them as gas wells over evaluated wells.
 7. **Participation gate**: Texas and Oklahoma must be loaded and screened.
    Colorado is loaded and warning-tracked, but is not gate-required until a
    real pressure-bearing source is available.
@@ -108,8 +109,7 @@ passes the existing validation gate. Thus even an empty screen can pass if
 neither gate requires evidence. Interpret the verdict alongside `era_note`,
 `source_warnings`, state/source counts and input/loaded row counts.
 
-These fields do not change the calculations, thresholds or historical results
-below. Synthetic verdict tests establish gate behavior, not real analog recovery.
+These fields do not change the calculations, thresholds or results below. Synthetic verdict tests establish gate behavior, not real analog recovery.
 
 ### Non-finite pressure or depth
 
@@ -127,7 +127,7 @@ negative infinity or NaN gives `NOT_EVALUATED`; an infinite depth does not
 represent a measured zero pressure gradient. This input check does not validate
 the configured tier limits or gas-column approximation.
 
-## Results (run 2026-07-03)
+## Results (run 2026-12-24)
 
 30,100 wells screened: **10,103 Kansas**, **25 Texas**, and **19,972
 Oklahoma** wells after earliest-observation selection. The screen loaded
@@ -136,17 +136,38 @@ observations, and 108,518 Oklahoma pressure rows from the OCC completion
 extract. Colorado [#745](https://github.com/vamseeachanta/worldenergydata/issues/745)
 normalized 1,060,209 ECMC production rows and 124,332 wells, but loaded **0**
 curated pressure rows because the configured bulk pressure columns contain no
-positive values. Median estimated-BHP gradient is **0.0411 psi/ft**, with
+positive values. Median estimated-BHP gradient is **0.0394 psi/ft**, with
 **697 near-vacuum** shut-in wellhead-pressure wells. Validation gate:
 **PASSED**. Texas and Oklahoma participation gates: **PASSED**.
+
+The curated input files are those of 2026-07-03; this run applied the
+code of 2026-12-24 to them. The 2026-07-03 report figures for Oklahoma fields and
+the tier counts differ from this run; the cause was not traced (Kansas
+figures are unchanged).
+
+Fluid class of the screened wells: **13,314 gas wells** (all 10,103 Kansas
+wells by the config tag, 3,211 Oklahoma), **16,358 oil wells** (all
+Oklahoma) and **428 NOT_EVALUATED** (403 Oklahoma, all 25 Texas, which carry
+no test rates).
+
+These fluid-class figures, and the gas-well column of Table 2, were computed
+before [#2780](https://github.com/vamseeachanta/worldenergydata/pull/2780),
+which compares gas against the limit exactly in decimal instead of in
+floating point. The change can move only a test that lies exactly on
+100,000 scf/bbl (gas Mcf equal to 100 times oil barrels), and it moves it
+from gas well to oil well. On rates with two decimal places it moved 5,090
+of 99,999 exact ties from gas to oil, none from oil to gas, and none of
+200,000 pairs off the limit. The gas-well counts above are therefore an
+upper bound until the screen is re-run; the tier and gradient figures do
+not depend on the fluid class.
 
 Tier counts:
 
 | Tier | Wells |
 | --- | ---: |
-| Severely under-pressured | 28,248 |
-| Mildly under-pressured | 855 |
-| Normal | 997 |
+| Severely under-pressured | 28,316 |
+| Mildly under-pressured | 814 |
+| Normal | 970 |
 
 Source counts after earliest-observation selection:
 
@@ -157,30 +178,40 @@ Source counts after earliest-observation selection:
 | `oklahoma_occ_completions` | OK | 19,972 | completion_test_2010_present |
 | `colorado_ecmc_production` | CO | 0 | production_report_late_life |
 
-| Field | Wells | Median gradient (psi/ft) | P10–P90 | Near-vacuum wells |
-| --- | --- | --- | --- | --- |
-| HUGOTON GAS AREA | 7,146 | 0.0316 | 0.022–0.056 | 159 |
-| MISSISSIPPIAN | 3,920 | 0.0667 | 0.015–0.332 | 24 |
-| WOODFORD | 3,705 | 0.1366 | 0.027–0.373 | 5 |
-| PANOMA GAS AREA | 2,342 | 0.0289 | 0.021–0.039 | 20 |
-| (unmatched) | 1,306 | 0.0204 | 0.013–0.111 | 15 |
-| MISSISSIPPI LIME | 924 | 0.0279 | 0.013–0.244 | 7 |
-| CLEVELAND | 745 | 0.0990 | 0.018–0.302 | 7 |
-| HUNTON | 647 | 0.0736 | 0.009–0.250 | 25 |
-| TONKAWA | 466 | 0.0980 | 0.016–0.223 | 2 |
-| OSWEGO | 431 | 0.0416 | 0.013–0.163 | 4 |
+| Field | Wells | Median gradient (psi/ft) | P10–P90 | Near-vacuum wells | Gas wells / evaluated |
+| --- | ---: | ---: | --- | ---: | ---: |
+| HUGOTON GAS AREA | 7,146 | 0.0316 | 0.022–0.056 | 159 | 7,146 / 7,146 |
+| MISSISSIPPIAN | 3,920 | 0.0609 | 0.012–0.329 | 24 | 330 / 3,913 |
+| WOODFORD | 3,705 | 0.1312 | 0.022–0.370 | 5 | 1,173 / 3,700 |
+| PANOMA GAS AREA | 2,342 | 0.0289 | 0.021–0.039 | 20 | 2,342 / 2,342 |
+| (unmatched) | 1,306 | 0.0157 | 0.010–0.107 | 15 | 55 / 1,302 |
+| MISSISSIPPI LIME | 924 | 0.0234 | 0.011–0.244 | 7 | 48 / 920 |
+| CLEVELAND | 745 | 0.0944 | 0.014–0.301 | 7 | 30 / 735 |
+| HUNTON | 647 | 0.0731 | 0.008–0.248 | 25 | 145 / 585 |
+| TONKAWA | 466 | 0.0980 | 0.012–0.221 | 2 | 17 / 463 |
+| OSWEGO | 431 | 0.0348 | 0.010–0.162 | 4 | 22 / 424 |
+
+Table 2. Top ten fields by well count, rendered by
+`ranking_table_markdown(ranking.head(10))`. Kansas gas-well counts come from
+the config tag (inference), not from test rates. Most Oklahoma completion
+wells test at or below 100,000 scf/bbl, so they are oil wells on the Texas
+§3.79 line (step 6); Oklahoma's own well definitions were not checked, and
+the split does not exclude gas-condensate character.
 
 Notable beyond the analogs:
 
-- **Greenwood Gas Area** (Morton County, KS) remains the most extreme entry:
-  median gradient under 2% of hydrostatic with 22% of tested wells at
-  near-vacuum.
+- **Greenwood Gas Area** (Morton County, KS): 233 wells, median gradient
+  0.0181 psi/ft (about 4% of the 0.433 psi/ft hydrostatic limit), with 51
+  wells (22%) at near-vacuum. Of the named fields among the 40 largest of the
+  178 ranked, it has the lowest median and the highest near-vacuum share; the
+  other 138 fields were not checked. The `(unmatched)` row (wells with no
+  field match) has a lower median, 0.0157 psi/ft.
 - **Mississippian** and **Woodford** are the largest Oklahoma completion-test
   entries. They are screening-only formation-name buckets, not yet a
   field-development architecture model.
 - **Briscoe Ranch (Eagleford)** enters as the first Texas ranked field: 16
   earliest wells, all screening-only WHP-derived observations, median estimated
-  gradient 0.1361 psi/ft.
+  gradient 0.1361 psi/ft; its gas-well class is n/a (no test rates).
 - Two Texas wells classify normal after the gas-column correction:
   `CARTHAGE (HAYNESVILLE SHALE)` and `HAWKVILLE (AUSTIN CHALK)`.
 
@@ -209,7 +240,7 @@ config.
 | MT | BOGC | no | none | No-go now: completion export fields unverified, likely imaged | Verify the export fields |
 | PA | DEP | no | none | No-go now: no bulk pressure path | None |
 
-Table 2. Multi-state expansion decision.
+Table 3. Multi-state expansion decision.
 
 Thus three states are screened (KS, TX and OK), Colorado is loaded but adds no
 wells, and the other seven need form or PDF parsing, a paid extract or a
