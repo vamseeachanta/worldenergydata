@@ -56,6 +56,15 @@ class TestAnalyzeField:
         assert anchor_result.npv_mm_usd == anchor_result.npv_mm_usd  # not NaN
         assert anchor_result.mirr_annual == anchor_result.mirr_annual
 
+    def test_anchor_mirr_compounds_annual_receipts(self, anchor_result):
+        terminal = sum(
+            1266.09375 * 0.92 ** max(0, year - 3) * 1.06 ** (20 - year)
+            for year in range(1, 21)
+        )
+        assert anchor_result.mirr_annual == pytest.approx(
+            (terminal / 5600) ** (1 / 20) - 1
+        )
+
     def test_anchor_sensitivity_has_default_prices(self, anchor_result):
         prices = sorted(anchor_result.sensitivity["oil_price_usd_per_bbl"].tolist())
         assert prices == sorted(DEFAULT_OIL_PRICE_SENSITIVITY)
@@ -139,5 +148,12 @@ class TestRendering:
         for fid in LT_FIELDS_2026:
             # Each field id should appear at least once (in its section header).
             assert fid in contents, f"HTML missing field id: {fid}"
-        # And the citations panel should mention the BSEE royalty.
-        assert "30 CFR" in contents
+        assert "Royalty 12.5% (model assumption)" in contents
+        assert "30 CFR" not in contents
+
+    @pytest.mark.parametrize("price", [70, 95])
+    def test_oil_price_is_a_scenario_assumption(self, tmp_path, price):
+        run = run_portfolio(["anchor"], oil_price_usd_per_bbl=price)
+        contents = portfolio_to_html(run, tmp_path / "out.html").read_text()
+        assert f"Oil price ${price}/bbl (scenario assumption)" in contents
+        assert "STEO" not in contents

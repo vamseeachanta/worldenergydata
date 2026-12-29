@@ -73,6 +73,49 @@ def test_administered_period_fields_are_kept_not_dropped():
     assert record.schedule_price == Decimal("5.0000")
 
 
+def test_only_administered_rows_may_lack_a_schedule():
+    row = ROW_C.replace("102,3.0000,Y,Y,4.0000,5.0000", ",3.0000,Y,N,,")
+    report = _inspect(_raw(row))
+    assert report.records[0].schedule_identifier is None
+    assert hub_series(report, "BBB") == ((date(2026, 1, 2), Decimal("3.0000")),)
+    with pytest.raises(ValueError):
+        _inspect(_raw(ROW_A.replace(",101,", ",,")))
+
+
+@pytest.mark.parametrize("price", ["1_2345", "12.54401", "1e4", "123456789012"])
+def test_invalid_source_price_is_refused(price):
+    with pytest.raises(ValueError, match="invalid ex_ante_market_price"):
+        _inspect(_raw(ROW_A.replace("1.2345", price)))
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        "Y,X,,",
+        "Y,,,",
+        "Y,Y,,",
+        "Y,Y,4.0000,",
+        "Y,Y,,5.0000",
+        "Y,N,4.0000,5.0000",
+        "N,Y,4.0000,5.0000",
+    ],
+)
+def test_invalid_cap_fields_are_refused(fields):
+    with pytest.raises(ValueError, match="cap"):
+        _inspect(_raw(ROW_C.replace("Y,Y,4.0000,5.0000", fields)))
+
+
+def test_single_quoted_hub_shares_series_and_duplicate_key():
+    quoted = ROW_B.replace("AAA", "'AAA'")
+    report = _inspect(_raw(ROW_A, quoted))
+    assert hub_series(report, "AAA") == (
+        (date(2026, 1, 1), Decimal("2.5000")),
+        (date(2026, 1, 2), Decimal("1.2345")),
+    )
+    with pytest.raises(ValueError, match="duplicate gas date/hub key"):
+        _inspect(_raw(ROW_B, quoted))
+
+
 def test_digest_covers_exact_source_bytes_and_readiness_is_explicit():
     raw = _raw(ROW_A, ROW_B)
     report = _inspect(raw)

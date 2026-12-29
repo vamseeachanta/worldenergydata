@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
+import re
+
 import pandas as pd
+
+from worldenergydata.modules.state_regulators.colorado_ecmc.facility_detail import (
+    _date,
+    _number,
+)
 
 CANDIDATE_PRESSURE_KINDS = {
     "CASING_PRESS": "initial_test_casing_pressure_unverified",
@@ -50,9 +57,11 @@ def build_form5a_pressure_candidates(
     classified: pd.DataFrame, config: dict
 ) -> tuple[pd.DataFrame, dict]:
     """Convert parsed Form 5A Initial Test Data rows into candidate observations."""
-    atmospheric_psi = float(
+    atmospheric_psi = _positive_number(
         config.get("pressure_observations", {}).get("atmospheric_psi", 14.7)
     )
+    if atmospheric_psi is None:
+        raise ValueError("atmospheric_psi must be finite and positive")
     candidates = classified[_candidate_pressure_mask(classified)].copy()
     rows, quality = [], _candidate_quality_template(candidates)
     for _, row in candidates.iterrows():
@@ -128,16 +137,21 @@ def _candidate_record(
     pressure_psig: float,
     atmospheric_psi: float,
 ) -> dict:
-    test_date = pd.to_datetime(row.get("test_date"), errors="coerce")
+    """Build a classified row with validated field, depth source and positive readings."""
+    test_date = _date(row.get("test_date"))
     facility_id = _text(row.get("facility_id"))
     api10 = _text(row.get("api10"))
+    status = _text(row.get("identity_status")) or "identity_unverified"
+    fragment = _text(row.get("requested_api_fragment"))
+    if not api10 and status == "matched" and re.fullmatch(r"[0-9]{8}", fragment):
+        api10 = "05" + fragment
     test_type = _text(row.get("test_type"))
     return {
         "well_key": _candidate_well_key(facility_id, api10),
         "state": "CO",
         "api10": api10,
-        "identity_status": _text(row.get("identity_status")) or "identity_unverified",
-        "requested_api_fragment": _text(row.get("requested_api_fragment")),
+        "identity_status": status,
+        "requested_api_fragment": fragment,
         "requested_facility_id": _text(row.get("requested_facility_id")),
         "wellbore": _text(row.get("wellbore")),
         "api12_status": _text(row.get("api12_status")) or "NOT_EVALUATED",
@@ -176,18 +190,26 @@ def _select_reference_depth(row: pd.Series) -> tuple[float | None, str]:
 
 
 def _positive_number(value: object) -> float | None:
-    number = pd.to_numeric(value, errors="coerce")
-    if pd.isna(number) or float(number) <= 0:
+    """Accept positive finite integer or float scalars and Form 5A numeric text."""
+    if not (
+        isinstance(value, str)
+        or pd.api.types.is_integer(value)
+        or pd.api.types.is_float(value)
+    ):
         return None
-    return float(number)
+    number = _number(value)
+    return float(number) if pd.notna(number) and number > 0 else None
 
 
 def _add_candidate_priority(candidates: pd.DataFrame) -> pd.DataFrame:
+    """Rank candidate rows per well, allowing only dated rows to be earliest."""
     result = candidates.copy()
     result["_pressure_priority"] = result["test_type"].map(PRESSURE_PRIORITY).fillna(99)
     result = result.sort_values(["well_key", "test_date", "_pressure_priority"])
     result["screen_observation_priority"] = result.groupby("well_key").cumcount()
-    result["is_earliest_observation"] = result["screen_observation_priority"].eq(0)
+    result["is_earliest_observation"] = result["test_date"].notna() & result[
+        "screen_observation_priority"
+    ].eq(0)
     result = result.drop(columns=["_pressure_priority"]).reset_index(drop=True)
     for column in ["screen_promotable", "underpressured_screen_eligible"]:
         result[column] = result[column].astype(object)

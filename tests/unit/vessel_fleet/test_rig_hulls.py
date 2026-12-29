@@ -204,6 +204,15 @@ def test_missing_rig_name_falls_back_to_vessel_name(tmp_path, small, missing):
     assert len(rig_hulls.add_missing_hulls(result, curated)) == 3
 
 
+def test_categorical_rig_name_falls_back_to_vessel_name(tmp_path, small):
+    curated = _hull_dir(tmp_path, small)
+    fleet = pd.DataFrame(
+        {"RIG_NAME": pd.Categorical(["-"]), "VESSEL_NAME": ["Rig One"]}
+    )
+    result = rig_hulls.apply_hulls(fleet, curated)
+    assert list(result["HULL_NAME"]) == ["Rig One"]
+
+
 def test_all_missing_rig_name_column_falls_back(tmp_path, small):
     curated = _hull_dir(tmp_path, small)
     fleet = pd.DataFrame({"RIG_NAME": [np.nan], "VESSEL_NAME": ["rig  one"]})
