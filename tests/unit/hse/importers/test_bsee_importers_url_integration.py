@@ -28,6 +28,20 @@ def no_retry_delay(monkeypatch):
     monkeypatch.setattr(BSEEWebScraper, "RETRY_DELAY", 0)
 
 
+def test_refresh_guide_matches_archive_sources(pytestconfig):
+    guide = pytestconfig.rootpath / "docs/hse/URL_REFRESH_INTEGRATION.md"
+    text = guide.read_text(encoding="utf-8")
+    for importer, url in (
+        (BSEEIncidentsImporterURL, BSEEIncidentsImporterURL.BSEE_INCIDENT_DATA_URL),
+        (BSEEPenaltiesImporterURL, BSEEPenaltiesImporterURL.BSEE_INC_DATA_URL),
+    ):
+        assert any(
+            importer.__name__ in line and url in line for line in text.splitlines()
+        )
+    assert "APDRawData.zip" not in text
+    assert "eWellWARRawData.zip" not in text
+
+
 class TestBSEEIncidentsImporterURLIntegration:
     """Integration tests for BSEEIncidentsImporterURL with mock HTTP endpoints."""
 
