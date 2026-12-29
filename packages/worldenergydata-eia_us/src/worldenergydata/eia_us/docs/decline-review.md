@@ -38,7 +38,7 @@ decline stays higher.
 
 [Harmony's decline theory](https://www.ihsenergy.ca/support/documentation_ca/Harmony/content/html_files/reference_material/analysis_method_theory/decline_theory.htm)
 discusses nominal and effective decline, boundary-dominated flow and stable
-flowing pressure. Both public references were checked on 2026-12-20.
+flowing pressure. Both public references were checked on 2026-12-29.
 An exponent above one is empirical here. Basin totals may include new wells.
 Actual downtime, flow regime, economic recovery and field reserves accuracy
 are **not established** by this review.
@@ -113,11 +113,16 @@ about uncertainty in measured data.
 
 - Four shut-ins previously raised qi by 71.756 bbl/day, Di by 0.221946/month
   and b by 1.31108. Removing their residuals reduced the forecast from
-  708,222.61 to 549,655.39 bbl (−158,567.22). R² rose from 0.511954 to 1
-  and RMSE fell from 202.547 to zero bbl/day on the retained months.
+  708,222.61 to 549,655.39 bbl (−158,567.22). The old fit had an RMSE of
+  202.547 bbl/day over 36 calendar months (R² = 0.511954). Scoring that same
+  fit only on flowing observations gives 94.035 bbl/day over 32 producing months
+  (R² = 0.853854). Refitting on those 32 months gives zero RMSE and R² = 1.
   NaN gaps previously stopped fitting. Both now preserve original positions.
-  Supply one slot per month and at least six positive rates. Negative and
-  infinite values raise an input error. The tenfold initial-rate cap applies
+  Supply one slot per month and at least six positive rates. Use Python or
+  NumPy integers or floats, zero for shut-ins and numeric NaN for gaps.
+  Negative, infinite, masked and nonnumeric observations raise an input error.
+  The basin label must be nonblank printable text. Both exponent bounds must
+  be finite numbers with `0 ≤ b_min < b_max`. The tenfold initial-rate cap applies
   only when month zero is observed, since 10 × q(12) in the late case is
   just 923.08 bbl/day. Extrapolating back through gaps can be poorly constrained.
   This assumes decline continues during downtime and future months flow.
@@ -131,6 +136,17 @@ about uncertainty in measured data.
   month-12 rate from 1,200 to 600 bbl/day and cuts 4,377,600 to 81,166.88 bbl,
   removing a 4,296,433.12 bbl overestimate. Other previously successful fits
   except shut-ins changed by less than 0.003 bbl.
+
+## Late observations at basin scale
+
+For a separate synthetic basin, set `q(t) = 500000 / (1 + 0.0075 t)²` bbl/day.
+Fit months 0–23 with the first 12 slots missing. The terminal switch is at
+`s = (1/L − 1/0.015)/0.5`, about month 115.665. For months 24–143, sum the
+rates through month 115 and the exponential tail from month 116, then multiply
+by 30.4 days. This gives 746,459,301 bbl. The fit at `dd94ed04` forecast
+820.854 million bbl, 9.97% high. Scaling the optimizer steps by the Jacobian
+gives 746,459,339 bbl, about 38 bbl high. These are rounded results from the
+versions below. The test uses relative tolerance 1e-6 to allow for solver variation.
 
 ## Checks already passing on main
 
@@ -154,3 +170,7 @@ Reproduce from the repository root with Python 3.12, NumPy 2.3.3 and SciPy
 ```sh
 python3.12 -m pytest -q -s --no-cov -p no:cacheprovider tests/unit/eia_us/test*decline*.py
 ```
+
+## Continual improvement
+
+Repeat the independent volume and residual checks when upgrading the optimizer.

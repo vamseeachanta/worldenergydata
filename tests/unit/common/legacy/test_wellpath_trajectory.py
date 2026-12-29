@@ -1,7 +1,9 @@
 """Tests for wellbore trajectory calculations (Minimum Curvature Method)."""
 
 import math
+from datetime import datetime, timedelta
 
+import numpy as np
 import pytest
 
 from worldenergydata.common.legacy.wellpath_trajectory import (
@@ -136,6 +138,34 @@ class TestCalculateMinimumCurvature:
                 inc2=0,
                 azi2=0,
             )
+
+    def test_straight_metre_has_no_dogleg(self):
+        result = calculate_minimum_curvature(0, 0, 0, 0, 0, 0, 1, 0, 0)
+        assert result.tvd == 1
+        assert result.dogleg == result.dls == 0
+
+    @pytest.mark.parametrize("position", range(9))
+    def test_stations_require_real_scalars(self, position):
+        args = [np.int32(v) for v in (0, 0, 0, 0, 0, 0, 1, 0, 0)]
+        assert calculate_minimum_curvature(*args).tvd == 1
+        for value in (
+            True,
+            np.bool_(True),
+            None,
+            np.nan,
+            np.inf,
+            np.ma.masked,
+            datetime(2020, 1, 1),
+            timedelta(days=1),
+            np.timedelta64(1, "ns"),
+            np.datetime64("2020-01-01"),
+            1 + 0j,
+            np.complex128(1),
+            "bad",
+        ):
+            args[position] = value
+            with pytest.raises(ValueError):
+                calculate_minimum_curvature(*args)
 
     def test_vertical_well(self):
         result = calculate_minimum_curvature(

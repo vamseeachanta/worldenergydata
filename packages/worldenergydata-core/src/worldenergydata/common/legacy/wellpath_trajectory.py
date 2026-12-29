@@ -10,6 +10,8 @@ import math
 from dataclasses import dataclass
 from typing import NamedTuple
 
+from pandas.api.types import is_float, is_integer
+
 
 class SurveyPoint(NamedTuple):
     """A single survey point in a wellbore trajectory."""
@@ -37,10 +39,11 @@ class TrajectoryResult:
 
 
 def _finite(**values: float) -> None:
-    """Refuse a missing value; the acos clamp turned a NaN into a zero dogleg."""
+    """Require finite Python or NumPy integer or floating-point scalars."""
     for name, value in values.items():
-        if not math.isfinite(value):
-            raise ValueError(f"{name} must be finite, got {value}")
+        # Unlike isinstance(value, np.integer), is_integer excludes timedeltas.
+        if not (is_integer(value) or is_float(value)) or not math.isfinite(value):
+            raise ValueError(f"{name} must be a finite real number, got {value}")
 
 
 def _nonnegative(**values: float) -> None:
@@ -137,7 +140,8 @@ def calculate_minimum_curvature(
 
     The Minimum Curvature Method is an industry-standard method for
     calculating wellbore position between survey points. It assumes
-    the wellbore follows a smooth circular arc.
+    the wellbore follows a smooth circular arc. All inputs must be finite
+    Python or NumPy integer or floating-point scalars.
 
     Args:
         depth1: Measured depth at first survey point (meters).
@@ -172,10 +176,6 @@ def calculate_minimum_curvature(
 
     # Calculate dogleg
     dogleg = calculate_dogleg(inc1, azi1, inc2, azi2)
-
-    # Avoid division by zero
-    if dogleg == 0:
-        dogleg = 1
 
     # Calculate dogleg severity (per 30m)
     dls = calculate_dogleg_severity(dogleg, course_length)

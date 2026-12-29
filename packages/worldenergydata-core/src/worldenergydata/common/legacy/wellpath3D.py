@@ -39,6 +39,7 @@ from worldenergydata.common.legacy.wellpath_coordinates import (
 
 # Re-export database functions
 from worldenergydata.common.legacy.wellpath_database import (
+    WELL_NAME,
     delete_stratigraphy_point,
     delete_survey_point,
     delete_well,
@@ -227,15 +228,19 @@ class myApplication:
         """Create the 'Create Well' tab interface."""
 
         def createWell() -> None:
-            wellName: str = str(tab0nameEntry.get())
-            lat: float = float(tab0latEntry.get())
-            lon: float = float(tab0lonEntry.get())
-            alt: float = float(tab0altEntry.get())
-
-            well_instance: newwell = newwell(wellName, lat, lon, alt)
-            well_instance.create()
-            infoString: str = "New borehole created"
-            self.infoLabel["text"] = infoString
+            """Accept a literal name and three finite coordinates from text entries."""
+            try:
+                well_instance = newwell(
+                    tab0nameEntry.get(),
+                    float(tab0latEntry.get()),
+                    float(tab0lonEntry.get()),
+                    float(tab0altEntry.get()),
+                )
+                well_instance.create()
+            except (ValueError, FileExistsError) as exc:
+                self.infoLabel["text"] = str(exc)
+                return
+            self.infoLabel["text"] = "New borehole created"
 
         boreholeFrame: tk.Frame = tk.Frame(self.tab0)
         boreholeFrame.pack()
@@ -282,44 +287,48 @@ class myApplication:
         tab0Button.grid(row=7, column=0, columnspan=2)
 
     def wellsWin(self) -> None:
-        """Create the 'Wells' tab interface."""
+        """List all registry rows, allowing only valid filename stems to load."""
+
+        # ttk can turn a displayed value such as "00123" into the integer
+        # 123. Keep the registry text keyed by the tree's own item ID.
+        names: dict[str, str] = {}
 
         def fileload() -> None:
-            connection: sqlite3.Connection = sqlite3.connect("wellnames.db")
-            cursor: sqlite3.Cursor = connection.cursor()
-            sql: str = "SELECT * FROM wells"
-            cursor.execute(sql)
-            dsatz: list[Any] = cursor.fetchall()
             tab1Tree.delete(*tab1Tree.get_children())
-            for row in dsatz:
-                tab1Tree.insert("", tk.END, values=row)
-            connection.close()
+            names.clear()
+            for row in load_all_wells():
+                item = tab1Tree.insert("", tk.END, values=row)
+                names[item] = row[0]
 
-        def selectItem(a: Any) -> None:
-            curItem: str = tab1Tree.focus()
-            try:
-                self.infoLabel["text"] = tab1Tree.item(curItem)["values"][0]
-            except Exception:
-                self.infoLabel["text"] = (
-                    "choose a well with mouse button and press load"
-                )
+        def selectItem(event: Any) -> None:
+            self.infoLabel["text"] = names.get(
+                tab1Tree.focus(), "choose a well with mouse button and press load"
+            )
 
         def openwell() -> None:
-            curItem: str = tab1Tree.focus()
-            try:
-                ow: str = tab1Tree.item(curItem)["values"][0]
-                well(ow, 0, 0, 0)
-                currentwell: str = ow
-                wellactual.append(currentwell)
-                self.infoLabel["text"] = "Well loaded from database"
-                self.statusActive["text"] = ow
-            except Exception:
+            name = names.get(tab1Tree.focus())
+            if name is None:
                 self.infoLabel["text"] = "choose well from list"
+                return
+            if not isinstance(name, str) or not WELL_NAME.validate(name).is_valid:
+                self.infoLabel["text"] = "Legacy name cannot be used as a survey file"
+                return
+            wellactual.append(name)
+            self.infoLabel["text"] = "Well loaded from database"
+            self.statusActive["text"] = name
 
         def delwell() -> None:
-            currentItem: str = tab1Tree.focus()
-            deletewell_name: str = tab1Tree.item(currentItem)["values"][0]
-            delete_well(deletewell_name)
+            name = names.get(tab1Tree.focus())
+            if name is None:
+                self.infoLabel["text"] = "choose well from list"
+                return
+            try:
+                delete_well(name)
+            except ValueError as exc:
+                self.infoLabel["text"] = str(exc)
+                return
+            fileload()
+            wellnames_given[:] = first_start()
             self.infoLabel["text"] = "Well removed from database"
 
         wellsWinFrame: tk.Frame = tk.Frame(self.tab1)
