@@ -122,8 +122,10 @@ for fid, reg in registry.items():
     cap = (gb.get("dnc_total_usd", 0) or 0) + (gb.get("facilities_cost_usd", 0) or 0)
     repro_npv = fin.get("npv_usd")
     npv = gb.get("npv_usd")
+    # Use the frozen V30 start for both production and capex.
+    v30_start = gb.get("first_oil")
     row = {"field": name, "id": fid, "dev_system": reg["dev_system"], "status": reg["status"],
-           "first_oil": reg.get("first_oil"),
+           "first_oil": v30_start,
            "oil_bbl": gb.get("total_oil_bbl"), "revenue_usd": gb.get("revenue_usd"),
            "capex_usd": cap or None, "npv_usd": npv, "mirr_annual": gb.get("mirr_annual"),
            "net_cashflow_usd": gb.get("net_cashflow_usd"),
@@ -136,7 +138,7 @@ for fid, reg in registry.items():
     # by-well / by-block only for fields with real production
     leases = set(str(x).upper() for x in reg["leases"])
     sub = ogor[(ogor["LEASE_NUMBER"].isin(leases)) & (ogor["MON_O_PROD_VOL"]>0) & (ogor["date"]>="2000-09-01")]
-    fo = pd.Timestamp(reg["first_oil"]) if reg.get("first_oil") else None
+    fo = pd.Timestamp(v30_start) if v30_start else None
     if fo is not None: sub = sub[sub["date"]>=fo]
     sub = sub[sub["date"]<=V30_END]
     if sub.empty or not cap:
