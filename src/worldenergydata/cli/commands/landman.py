@@ -21,10 +21,12 @@ Examples:
 
 import json
 import re
+import stat
+from dataclasses import replace
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import TemporaryDirectory
 from typing import Optional
 
 import typer
@@ -209,17 +211,32 @@ def search(
                     parts = []
                     if section:
                         parts.append(f"Section {section}")
-                    if township:
-                        parts.append(f"T{township}")
-                    if range_:
-                        parts.append(f"R{range_}")
+                    for prefix, value in (("T", township), ("R", range_)):
+                        if value:
+                            suffix = value.strip().upper().removeprefix(prefix)
+                            parts.append(prefix + suffix)
                     legal_description = ", ".join(parts)
 
                 progress.update(
                     task, advance=20, description="[cyan]Querying provider..."
                 )
 
-                # Perform search
+                # Only the fixture returns a complete county result. Its API
+                # matches whole descriptions, so filter components here.
+                fixture_location = None
+                if provider == "fixture" and legal_description:
+                    ok, why = landman.validator.validate_legal_description(
+                        legal_description
+                    )
+                    # Standalone township/range codes can be shorter than
+                    # the validator's five-character minimum for full descriptions.
+                    if not ok and not re.fullmatch(
+                        r"T-?\d{1,3}-?[NS]|R-?\d{1,3}-?[EW]", legal_description
+                    ):
+                        raise typer.BadParameter(why)
+                    fixture_location = legal_description
+                    legal_description = None
+
                 if record_type == RecordType.leases:
                     result = _search_leases(
                         landman,
@@ -238,6 +255,9 @@ def search(
                         owner_name=owner,
                         provider=provider,
                     )
+
+                if fixture_location:
+                    result = _filter_location(result, fixture_location)
 
                 progress.update(
                     task, advance=50, description="[cyan]Processing results..."
@@ -947,23 +967,50 @@ def callback() -> None:
 
 
 def _save_json(destination: Path, data: dict) -> None:
-    """Replace the destination only after a complete write on the same filesystem."""
-    pending = NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=destination.parent, delete=False
-    )
-    path = Path(pending.name)
+    """Replace regular files atomically and write directly to streams."""
     try:
-        with pending:
+        mode = destination.lstat().st_mode
+    except FileNotFoundError:
+        mode = None
+    if mode is not None and not stat.S_ISREG(mode):
+        with destination.open("w", encoding="utf-8") as stream:
+            json.dump(data, stream, indent=2, default=str)
+        return
+
+    # A private staging directory lets open() honor the caller's umask.
+    with TemporaryDirectory(dir=destination.parent) as directory:
+        path = Path(directory) / "results.json"
+        with path.open("w", encoding="utf-8") as pending:
             json.dump(data, pending, indent=2, default=str)
+        if mode is not None:
+            path.chmod(stat.S_IMODE(mode))
         path.replace(destination)
-    finally:
-        path.unlink(missing_ok=True)
 
 
-def _lease_components(description: str) -> set[str]:
+def _location_components(description: str) -> set[str]:
     """Compare whole fixture components, treating T-1-S and T1S alike."""
     parts = (" ".join(part.upper().split()) for part in description.split(","))
     return {re.sub(r"^([TR])-?(\d+)-?([NSEW])$", r"\1\2\3", part) for part in parts}
+
+
+def _filter_location(result, description):
+    components = _location_components(description)
+
+    def matching(records):
+        return [
+            row
+            for row in records
+            if components <= _location_components(row.legal_description)
+        ]
+
+    # Rebuild the result so its total reflects the matching records.
+    return replace(
+        result,
+        legal_description=description,
+        search_criteria={**result.search_criteria, "legal_description": description},
+        ownership_records=matching(result.ownership_records),
+        lease_records=matching(result.lease_records),
+    )
 
 
 def _search_leases(landman, state, county, legal, owner, lessee, provider):
@@ -991,23 +1038,14 @@ def _search_leases(landman, state, county, legal, owner, lessee, provider):
     ):
         if value is not None:
             criteria[key] = value
-    # The offline provider compares full descriptions exactly. Apply the
-    # CLI's component filters to its complete county results instead.
-    components = _lease_components(legal) if legal and provider == "fixture" else set()
     leases = landman.get_lease_records(
         state=state.upper(),
         county=county.upper(),
         owner_name=owner,
-        legal_description=None if components else legal,
+        legal_description=legal,
         lessee=lessee,
         provider=provider,
     )
-    if components:
-        leases = [
-            lease
-            for lease in leases
-            if components <= _lease_components(lease.legal_description)
-        ]
     return OwnerSearchResult(
         search_id=str(uuid.uuid4()),
         search_criteria=criteria,

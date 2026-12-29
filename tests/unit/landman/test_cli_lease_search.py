@@ -6,7 +6,9 @@ PUBLIC SAMPLE OPERATING CO, royalty 0.1875 (3/16), 160.0 gross acres.
 """
 
 import json
+import os
 import socket
+import stat
 
 import pytest
 from typer.testing import CliRunner
@@ -118,6 +120,8 @@ def test_name_length_edges(option, name, code):
         (["--section", "13"], False),
         (["--section", "12, Block 42, T-1-S"], True),
         (["--township", "1S"], True),
+        (["--township", "T1S"], True),
+        (["--township", "T-1-S"], True),
         (["--section", "12", "--township", "1S"], True),
         (["--section", "12", "--township", "2S"], False),
         (["--section", "12", "--range", "36E"], False),
@@ -163,3 +167,39 @@ def test_interrupted_json_write_preserves_export(tmp_path, monkeypatch):
     assert "interrupted export" in result.output
     assert out.read_text() == '{"gross_acres": 160}'
     assert list(tmp_path.iterdir()) == [out]
+
+
+def test_oversized_lease_location_is_refused():
+    result = _run("--section", "1" * 1000)
+    assert result.exit_code == 1
+    assert "maximum length" in result.output
+    assert "Total records found" not in result.output
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
+@pytest.mark.parametrize("existing_mode", [None, 0o640])
+def test_json_export_permissions(tmp_path, existing_mode):
+    out = tmp_path / "leases.json"
+    if existing_mode is not None:
+        out.write_text("previous")
+        out.chmod(existing_mode)
+    previous = os.umask(0o022)
+    try:
+        result = _run("-f", "json", "--output", str(out))
+    finally:
+        os.umask(previous)
+    assert result.exit_code == 0, result.output
+    assert stat.S_IMODE(out.stat().st_mode) == (existing_mode or 0o644)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX device paths")
+@pytest.mark.parametrize("device", ["/dev/stdout", "/dev/null"])
+def test_json_device_export(tmp_path, capfd, device):
+    # Use a disposable link so even a broken writer cannot replace a device.
+    out = tmp_path / "stream"
+    out.symlink_to(device)
+    result = _run("-f", "json", "--output", str(out))
+    assert result.exit_code == 0, result.output
+    assert out.is_symlink()
+    if device == "/dev/stdout":
+        assert json.loads(capfd.readouterr().out)["total_records"] == 1

@@ -258,3 +258,44 @@ def test_failed_provider_preserves_previous_export(monkeypatch, tmp_path):
     assert "synthetic provider failure" in result.output
     assert out.read_text() == previous
     assert "Results saved" not in result.output
+
+
+@pytest.mark.parametrize(
+    ("filters", "description", "matches"),
+    [
+        (["--section", "12"], "Section 12", True),
+        (["--section", "1"], "Section 1", False),
+        (["--township", "T1S"], "T1S", True),
+        (
+            ["--type", "ownership", "--section", "12", "-t", "2S"],
+            "Section 12, T2S",
+            False,
+        ),
+    ],
+)
+def test_fixture_ownership_components(tmp_path, filters, description, matches):
+    out = tmp_path / "ownership.json"
+    result = CliRunner().invoke(
+        app,
+        [
+            "search",
+            "-s",
+            "TX",
+            "-c",
+            "MIDLAND",
+            "-p",
+            "fixture",
+            *filters,
+            "-f",
+            "json",
+            "--output",
+            str(out),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    data = json.loads(out.read_text())
+    expected = ["SYN-TX-MIDLAND-001"] if matches else []
+    assert [row["record_id"] for row in data["ownership_records"]] == expected
+    assert data["total_records"] == len(expected)
+    assert data["legal_description"] == description
+    assert data["search_criteria"]["legal_description"] == description
