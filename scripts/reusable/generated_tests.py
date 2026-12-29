@@ -13,11 +13,13 @@ See tests/fixtures/generated_tests for complete input examples.
   For a separate refused list of {input, field} rows, declare exception.
 * download-budgets: call(cache_arg=tmp_path, **constructor), then method with
   kwargs and budget. Responses match URL suffixes or request parameters.
-  List the files that must survive a failed refresh in cache.
+  Map each protected cache file to its expected body or binary fixture.
+  For metadata with timestamps, declare stable JSON fields by dotted path.
   Use body for text or fixture for binary data. Interrupts inject InterruptedError.
 * numeric-refusals: numeric_columns.yml and numeric_inputs.yml share baseline,
   substitution and rejection checks. Factories return frames or record lists.
   A method selects an instance method on a no-argument constructor.
+  Accepted NumPy values must give the same result as the plain integer.
   For fractional baselines specify a valid integer control for that parameter.
 
 Unquoted numbers must be plain decimals and flags true or false: 12:30, 010,
@@ -41,6 +43,7 @@ import math
 import re
 import socket
 import sys
+from dataclasses import fields, is_dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
@@ -431,6 +434,21 @@ class Column(Numeric):
             load(records)
 
 
+def compare_result(actual, expected):
+    """Compare scalar results and dataclass fields, including NaNs and frames."""
+    import numpy as np
+    import pandas as pd
+
+    if is_dataclass(expected):
+        assert type(actual) is type(expected)
+        for field in fields(expected):
+            compare_result(getattr(actual, field.name), getattr(expected, field.name))
+    elif isinstance(expected, pd.DataFrame):
+        pd.testing.assert_frame_equal(actual, expected, check_exact=True)
+    else:
+        np.testing.assert_equal(actual, expected)
+
+
 class Duration(Numeric):
     baseline: dict[Name, JsonValue]
     parameter: Name
@@ -468,12 +486,17 @@ class Duration(Numeric):
         import numpy as np
 
         call = self.invoke()
-        call(**self.baseline)
+        expected = call(**self.baseline)
         value = (
             self.control if self.control is not None else self.baseline[self.parameter]
         )
         if variant in self.accepted:
-            call(**{**self.baseline, self.parameter: getattr(np, variant)(value)})
+            if self.control is not None:
+                expected = call(**{**self.baseline, self.parameter: value})
+            actual = call(
+                **{**self.baseline, self.parameter: getattr(np, variant)(value)}
+            )
+            compare_result(actual, expected)
         else:
             duration = (
                 np.timedelta64("NaT")
@@ -484,8 +507,7 @@ class Duration(Numeric):
                 call(**{**self.baseline, self.parameter: duration})
 
 
-class Response(Model):
-    request: Text | dict[Name, JsonValue] = Field(min_length=1)
+class Content(Model):
     body: Text | None = None
     fixture: File | None = None
 
@@ -497,6 +519,14 @@ class Response(Model):
         return (
             fixture(self.fixture).read_bytes() if self.fixture else self.body.encode()
         )
+
+
+class Response(Content):
+    request: Text | dict[Name, JsonValue] = Field(min_length=1)
+
+
+class Metadata(Model):
+    fields: dict[Text, JsonValue] = Field(min_length=1)
 
 
 class Reply(io.BytesIO):
@@ -529,7 +559,7 @@ class Reply(io.BytesIO):
 class Download(Case):
     constructor: dict[Name, JsonValue] = {}
     cache_arg: Name
-    cache: list[File] = Field(min_length=1)
+    cache: dict[File, Content | Metadata] = Field(min_length=1)
     method: Name
     kwargs: dict[Name, JsonValue]
     budget: Name
@@ -546,6 +576,11 @@ class Download(Case):
             "duplicate budget or cache argument",
         )
         lengths = [len(item.bytes()) for item in self.responses]
+        for expected in self.cache.values():
+            if isinstance(expected, Content):
+                require(
+                    expected.bytes() not in (b"", b"previous"), "invalid cache body"
+                )
         require(
             all(lengths) and lengths[-1] > 1,
             "use nonempty bodies and a final reply over one byte",
@@ -599,7 +634,7 @@ class Download(Case):
         else:
             monkeypatch.setattr(module, "urlopen", get)
 
-        paths = [tmp_path / name for name in self.cache]
+        paths = {tmp_path / name: expected for name, expected in self.cache.items()}
         if not cold:
             for path in paths:
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -609,8 +644,17 @@ class Download(Case):
         args = {**self.kwargs, self.budget: budget}
         if variant in ("exact", "oversized"):
             download(**args)
-            for path in paths:
-                assert path.read_bytes() not in (b"", b"previous")
+            for path, expected in paths.items():
+                data = path.read_bytes()
+                if isinstance(expected, Content):
+                    assert data == expected.bytes(), path
+                else:
+                    metadata = json.loads(data, object_pairs_hook=unique)
+                    for key, value in expected.fields.items():
+                        actual = metadata
+                        for part in key.split("."):
+                            actual = actual[part]
+                        compare(actual, value, rel=0, abs_tol=0, path=key)
         else:
             error = self.interrupted if variant == "interrupted" else self.exception
             with pytest.raises(exception(error)):

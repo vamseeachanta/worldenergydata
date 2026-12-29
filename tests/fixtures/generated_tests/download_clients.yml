@@ -3,7 +3,10 @@
 - id: cores
   call: worldenergydata.spain.production.cores_source:CoresWorkbookSource
   cache_arg: cache_root
-  cache: [raw/gas-production.xlsx, metadata/cores_refresh_metadata.json]
+  cache:
+    raw/gas-production.xlsx: {body: ggggggg}
+    metadata/cores_refresh_metadata.json:
+      fields: {workbooks.oil.byte_count: 10, workbooks.gas.byte_count: 7}
   method: download_all
   kwargs: {validate_links: false, force_refresh: true}
   budget: max_bytes
@@ -18,7 +21,8 @@
 - id: nsta
   call: worldenergydata.ukcs.production.nsta_client:NSTAClient
   cache_arg: cache_dir
-  cache: [nsta_production_2022_monthly.csv]
+  cache:
+    nsta_production_2022_monthly.csv: {body: "FIELDNAME\nA\nB\n"}
   method: download
   kwargs: {year: 2022, force_refresh: true}
   budget: max_total_bytes

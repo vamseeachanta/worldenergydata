@@ -225,14 +225,14 @@ def test_plain_yaml_scalars_load_unchanged(text, value):
     assert loaded == value and type(loaded) is type(value)
 
 
-def column_case(name):
-    spec = yaml.safe_load((SPECS / "numeric_columns.yml").read_text())
-    return generated_tests.Column(**next(row for row in spec if row["id"] == name))
+def example(source, name):
+    rows = yaml.safe_load((SPECS / f"{source}.yml").read_text())
+    return next(row for row in rows if row["id"] == name)
 
 
 @pytest.mark.parametrize("name", ["ukcs_oil", "brazil_oil"])
 def test_empty_production_frame_is_a_configuration_error(name):
-    case = column_case(name)
+    case = generated_tests.Column(**example("numeric_columns", name))
     case.args[1] = []
     with pytest.raises(ValueError, match=f"{name}: factory .* returned no rows"):
         case.check("grouped", None, None)
@@ -250,10 +250,78 @@ def test_empty_production_frame_is_a_configuration_error(name):
 def test_column_factory_without_a_mutable_value_is_refused(
     records, message, monkeypatch
 ):
-    case = column_case("ukcs_oil")
+    case = generated_tests.Column(**example("numeric_columns", "ukcs_oil"))
     make = records if callable(records) else lambda: [dict(r) for r in records]
     loader = SimpleNamespace(**{case.method: lambda frame: None})
     targets = {case.factory: lambda *args: make(), case.call: lambda: loader}
     monkeypatch.setattr(generated_tests, "resolve", targets.__getitem__)
     with pytest.raises(ValueError, match=message):
         case.check("grouped", None, None)
+
+
+@pytest.mark.parametrize("dtype", ["int32", "int64"])
+@pytest.mark.parametrize(
+    "name", ["anp_budget", pytest.param("arps_months", marks=pytest.mark.slow)]
+)
+def test_accepted_numpy_result_must_match_integer(name, dtype, monkeypatch):
+    import numpy as np
+
+    case = generated_tests.Duration(**example("numeric_inputs", name))
+    original = case.invoke()
+
+    def wrong_result(**kwargs):
+        value = kwargs[case.parameter]
+        if isinstance(value, np.integer):
+            kwargs[case.parameter] = 6 if name == "arps_months" else int(value) * 1000
+        return original(**kwargs)
+
+    monkeypatch.setattr(generated_tests.Duration, "invoke", lambda self: wrong_result)
+    with pytest.raises(AssertionError):
+        case.check(dtype, None, monkeypatch)
+
+
+def test_accepted_numpy_uses_integer_control_for_fractional_baseline(monkeypatch):
+    row = example("numeric_inputs", "anp_budget")
+    case = generated_tests.Duration(**row, control=3)
+    case.baseline[case.parameter] = 2.5
+    calls = []
+
+    def echo(max_bytes):
+        calls.append(type(max_bytes))
+        return max_bytes
+
+    monkeypatch.setattr(generated_tests.Duration, "invoke", lambda self: echo)
+    case.check("int64", None, monkeypatch)
+    assert int in calls
+
+
+@pytest.mark.parametrize("variant", ["exact", "oversized"])
+@pytest.mark.parametrize(
+    "name,path,corrupted",
+    [
+        ("cores", "raw/gas-production.xlsx", b"g"),
+        ("cores", "raw/gas-production.xlsx", b"ggggggx"),
+        ("nsta", "nsta_production_2022_monthly.csv", b"F"),
+        ("nsta", "nsta_production_2022_monthly.csv", b"FIELDNAME\nB\nA\n"),
+        (
+            "cores",
+            "metadata/cores_refresh_metadata.json",
+            b'{"workbooks":{"oil":{"byte_count":10},"gas":{"byte_count":1}}}',
+        ),
+    ],
+)
+def test_successful_download_rejects_corrupt_cache(
+    name, path, corrupted, variant, tmp_path, monkeypatch
+):
+    case = generated_tests.Download(**example("download_clients", name))
+    client = generated_tests.resolve(case.call)
+    original = getattr(client, case.method)
+
+    def corrupt(*args, **kwargs):
+        result = original(*args, **kwargs)
+        (tmp_path / path).write_bytes(corrupted)
+        return result
+
+    monkeypatch.setattr(client, case.method, corrupt)
+    with pytest.raises(AssertionError):
+        case.check(variant, tmp_path, monkeypatch)
