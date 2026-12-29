@@ -393,6 +393,32 @@ def test_manual_test_created_after_absence_check(tmp_path, monkeypatch):
     assert "X-ONE" not in read(tmp_path / RISER)
 
 
+@pytest.mark.parametrize("catalog_first", [False, True])
+def test_manual_test_created_during_locked_check(tmp_path, monkeypatch, catalog_first):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    outputs = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    if catalog_first:
+        outputs = dict(reversed(outputs.items()))
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    lock = tmp_path / ".data_batches.lock"
+    before = snapshot(tmp_path)
+    manual = b"def test_manual(): pass\n"
+    exists = Path.exists
+
+    def create_after_locked_check(path):
+        present = exists(path)
+        if path == test and not present and lock.is_dir():
+            test.write_bytes(manual)
+        return present
+
+    monkeypatch.setattr(Path, "exists", create_after_locked_check)
+    with pytest.raises(FileExistsError):
+        data_batches.write(tmp_path, outputs, dry=False)
+    assert snapshot(tmp_path) == {**before, test: manual}
+    assert not lock.exists()
+
+
 def test_help_describes_yaml_cell_conversions(capsys):
     data = yaml.load(
         """riser_components:
@@ -545,3 +571,36 @@ def test_checks_refuse_a_missing_column(check):
 def test_cell_refuses_unusual_values(value):
     with pytest.raises(ValueError):
         data_batches.cell(value, "field")
+
+
+@pytest.mark.parametrize("argument", ["root", "dry"])
+def test_write_refuses_invalid_argument(tmp_path, argument):
+    import datetime
+
+    import numpy as np
+
+    for value in [*unusual(), np.int32(0), datetime.datetime(2026, 1, 1)]:
+        if argument == "dry" and isinstance(value, bool):
+            continue
+        args = {"root": tmp_path, "dry": False, argument: value}
+        with pytest.raises(ValueError, match=argument):
+            data_batches.write(outputs={}, **args)
+
+
+def test_write_refuses_unchanged_path_outside_checkout(tmp_path):
+    root = tmp_path / "checkout"
+    root.mkdir()
+    path = tmp_path / "manual.py"
+    put(path, "pass\n")
+    with pytest.raises(ValueError, match="unsafe output path"):
+        data_batches.write(root, {path: ("pass\n", "pass\n")}, dry=False)
+
+
+@pytest.mark.parametrize("field", ["base", "content"])
+def test_write_refuses_malformed_file_text(tmp_path, field):
+    path = tmp_path / "test_generated.py"
+    put(path, "pass\n")
+    for bad in ("", " \n", "NaN", "pass\0", "\ud800"):
+        pair = (bad, "pass\n") if field == "base" else ("pass\n", bad)
+        with pytest.raises(ValueError, match=field):
+            data_batches.write(tmp_path, {path: pair}, dry=True)

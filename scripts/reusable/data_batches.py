@@ -28,8 +28,8 @@ is not a pandas or YAML missing-value marker (MISSING). The YAML loader keeps
 numbers and dates as text. The expander converts CASING_SHEAR_RAM booleans
 to "True" or "False". Other boolean cells and nulls are refused. A ft_in
 value is "F ft I in" with I below 12 and a positive total.
-A write refuses outputs built from a file
-that has changed since, so overlapping builds cannot drop each other's rows.
+A write refuses stale outputs. New tests require hard-link support. If a
+test appears at publication time, the write stops before updating the catalog.
 """
 
 from __future__ import annotations
@@ -593,18 +593,35 @@ def stale(outputs):
 
 
 def write(root, outputs, dry):
-    """Write {absolute path: (text read at build or None, new text)}."""
+    """Publish build or inventory outputs under a resolved checkout directory.
+
+    Map resolved Paths to (original text or None for absence, new text).
+    File text must be nonblank UTF-8 without NULs or a lone missing marker.
+    A Python bool selects whether to preview the diff instead of writing.
+    """
+    require(
+        isinstance(root, Path) and root.resolve() == root and root.is_dir(),
+        "expected a resolved checkout root",
+    )
+    require(isinstance(dry, bool), "dry must be a boolean")
     require(isinstance(outputs, dict), "expected build outputs")
     changes = {}
     for path, pair in outputs.items():
         require(
-            isinstance(path, Path) and path.resolve() == path,
+            isinstance(path, Path) and root in path.parents and path.resolve() == path,
             f"unsafe output path {path}",
         )
         require(isinstance(pair, tuple) and len(pair) == 2, f"bad output {path}")
         base, content = pair
-        require(base is None or isinstance(base, str), f"bad base {path}")
-        require(isinstance(content, str), f"bad content {path}")
+        for field, text in (("base", base), ("content", content)):
+            if field == "base" and text is None:
+                continue
+            require(
+                isinstance(text, str)
+                and text.strip() not in MISSING | {""}
+                and not re.search(r"[\x00\ud800-\udfff]", text),
+                f"bad {field} {path}",
+            )
         before = current(path)
         if before != content:
             changes[path] = (before or "", content)
@@ -633,14 +650,19 @@ def write(root, outputs, dry):
             if path.exists():
                 temp.chmod(path.stat().st_mode & 0o777)
             staged[path] = temp
-        # Claim the checkout atomically for the final check and all replacements.
+        # Claim the checkout atomically for the final check and publication.
         if staged:
             lock = root / ".data_batches.lock"
             lock.mkdir()
             cleanup.callback(lock.rmdir)
         stale(outputs)
-        for path, temp in staged.items():
-            temp.replace(path)
+        # Claim new tests before changing the catalog, even if outputs were
+        # reordered. A manual file can appear after stale() despite the lock.
+        for path in sorted(staged, key=lambda p: outputs[p][0] is not None):
+            if outputs[path][0] is None:
+                path.hardlink_to(staged[path])
+            else:
+                staged[path].replace(path)
             print(f"Updated {path.relative_to(root).as_posix()}")
     if not changes:
         print("No changes")
