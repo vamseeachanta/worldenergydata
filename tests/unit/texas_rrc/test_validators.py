@@ -272,6 +272,11 @@ class TestValidateWellData:
         valid, errors = self.v.validate_well_data(data)
         assert valid is True
 
+    def test_month_only_completion_is_rejected(self):
+        valid, errors = self.v.validate_well_data({"completion_date": "2023-02"})
+        assert valid is False
+        assert errors[0].startswith("Completion date:")
+
     def test_invalid_api(self):
         data = {"api_number": "INVALID"}
         valid, errors = self.v.validate_well_data(data)
