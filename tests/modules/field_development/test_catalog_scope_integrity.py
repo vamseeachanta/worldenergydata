@@ -89,6 +89,42 @@ def test_phase_parent_conflict(api, inputs, registered):
         api.build_integration(*inputs)
 
 
+@pytest.mark.parametrize(
+    "development,parent",
+    [
+        ("Mafumeira", {}),
+        ("Unassigned", {}),
+        ("Mafumeira", {"parent_entity_id": "ao-mafumeira"}),
+        ("Unassigned", {"development": "Mafumeira"}),
+    ],
+)
+def test_registered_phase_link(api, inputs, tmp_path, development, parent):
+    phase = support.field_rows()[-1]
+    fields = [
+        dict(phase, development=development),
+        dict(
+            phase,
+            entity_type="development_system",
+            entity_id="ao-mafumeira",
+            name="Mafumeira",
+        ),
+    ]
+    row = dict(
+        support.evidence_tables([])["milestone_observations"][1],
+        scope="phase",
+        subject=phase["name"],
+        **parent,
+    )
+    replace_table(inputs, "field_observations", fields)
+    replace_table(inputs, "milestone_observations", [row])
+    bundle = read_public(api, inputs, tmp_path)
+    link = next(
+        r for r in bundle["links"]["records"] if r["table"] == "milestone_observations"
+    )
+    assert link["entity_id"] == bundle["manifest"]["dataset_id"] + ":ao-phase"
+    assert link["link_status"] == "candidate"
+
+
 @pytest.mark.parametrize("other,value,misnamed", [("Alpha", 1, 0), ("Kaminho", 6, 1)])
 def test_cost_uses_explicit_scope(api, inputs, tmp_path, other, value, misnamed):
     rows = support.evidence_tables([])["cost_observations"]
@@ -216,7 +252,15 @@ def test_invalid_milestone(api, inputs, changes, reason):
 
 
 @pytest.mark.parametrize(
-    "bounds", ["2020/2026", "2020-02/2020-03", "2020-02-29/2020-03-01"]
+    "bounds",
+    [
+        "2020/2026",
+        "2020-02/2020-03",
+        "2020-02-29/2020-03-01",
+        "2016-H1/2016-H2",
+        "2016-10/2017",
+        "2016-H2/2016-10",
+    ],
 )
 def test_ordered_date_range_preserved(api, inputs, tmp_path, bounds):
     row = support.evidence_tables([])["milestone_observations"][0]
@@ -302,7 +346,15 @@ def test_padded_unassigned_has_no_scope(api, inputs, tmp_path, placeholder):
 
 @pytest.mark.parametrize(
     "bounds",
-    ["2020-12-31/2020-W01-1", "2020-W01-1/2021-12-31", "2019/２０２０"],
+    [
+        "2020-12-31/2020-W01-1",
+        "2020-W01-1/2021-12-31",
+        "2019/２０２０",
+        "2016-H2/2016-H1",
+        "2017/2016-10",
+        "2016-10/2016-H1",
+        "2016-H3/2017",
+    ],
 )
 def test_range_requires_canonical_calendar_bounds(api, inputs, bounds):
     row = support.evidence_tables([])["milestone_observations"][0]

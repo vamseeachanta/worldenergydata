@@ -1,5 +1,6 @@
 """Evidence row contracts and CSV decoding."""
 
+import calendar
 import csv
 import datetime
 import importlib.util
@@ -28,6 +29,26 @@ require = common.require
 unique = common.unique
 
 
+def _range_endpoint(text, *, upper):
+    """Use the first or last day of the stated period only for ordering."""
+    unit = {4: "year", 7: "month", 10: "day"}.get(len(text))
+    if text[4:6] == "-H":
+        unit = "half_year"
+    validate_date({"precision": unit, "event_date": text})
+    if unit == "day":
+        return datetime.date.fromisoformat(text)
+    year = int(text[:4])
+    if unit == "year":
+        month = 12 if upper else 1
+    elif unit == "half_year":
+        month = (int(text[-1]) - 1) * 6 + (6 if upper else 1)
+    else:
+        month = int(text[5:])
+    return datetime.date(
+        year, month, calendar.monthrange(year, month)[1] if upper else 1
+    )
+
+
 def validate_date(row):
     """Require canonical calendar text or a missing date for unknown precision."""
     require(isinstance(row, dict), "invalid date row")
@@ -44,13 +65,13 @@ def validate_date(row):
         return
     if precision == "range":
         bounds = value.split("/") if isinstance(value, str) else []
+        require(len(bounds) == 2, "invalid date range")
         require(
-            len(bounds) == 2 and len(bounds[0]) == len(bounds[1]), "invalid date range"
+            _range_endpoint(bounds[0], upper=False)
+            <= _range_endpoint(bounds[1], upper=True),
+            "reversed date range",
         )
-        for bound in bounds:
-            unit = {4: "year", 7: "month", 10: "day"}.get(len(bound))
-            validate_date({"precision": unit, "event_date": bound})
-        require(bounds[0] <= bounds[1], "reversed date range")
+        return
     if precision in {"day", "upper_bound_day"}:
         require(common.nonblank(value), "invalid day date")
         try:
@@ -73,6 +94,26 @@ def validate_date(row):
         )
 
 
+def _development_ids(fields):
+    ids = {}
+    for row in fields:
+        validate_field(row)
+        if TYPE_MAP.get(row["entity_type"], row["entity_type"]) == "development":
+            ids.setdefault(row["name"], set()).add(row["entity_id"])
+    return ids
+
+
+def _parent_identity(row, development_ids):
+    parent = input_contract.parent_scope(row)
+    if parent is None or parent[0] == "parent_entity_id":
+        return parent
+    # Only a registered development can establish that a name denotes an ID.
+    matches = development_ids.get(parent[1], set())
+    if len(matches) == 1:
+        return "parent_entity_id", next(iter(matches))
+    return parent
+
+
 def validate_evidence(tables):
     """Check JSON table lists of row dictionaries at import, write and readback."""
     require(
@@ -89,6 +130,8 @@ def validate_evidence(tables):
         "invalid source reference",
     )
     sources = unique(source_rows, "source_ref")
+    fields = tables.get("field_observations", [])
+    development_ids = _development_ids(fields)
     # Only milestones need name resolution. Distinct original IDs stay distinct.
     parents = {}
     for row in tables.get("milestone_observations", []):
@@ -96,18 +139,17 @@ def validate_evidence(tables):
         scope, name = row.get("scope"), row.get("subject")
         require(common.nonblank(scope), "invalid milestone scope")
         require(common.nonblank(name), "invalid milestone subject")
-        parent = input_contract.parent_scope(row)
-        if scope in {"phase", "well"}:
+        parent = _parent_identity(row, development_ids)
+        if scope in {"phase", "well"} and parent is not None:
             require(
                 parents.setdefault((scope, name), parent) == parent,
                 "conflicting milestone parents",
             )
-    for row in tables.get("field_observations", []):
-        validate_field(row)
-        parent = input_contract.parent_scope(row)
+    for row in fields:
+        parent = _parent_identity(row, development_ids)
         scope = TYPE_MAP.get(row["entity_type"], row["entity_type"])
         require(
-            parents.get((scope, row["name"]), parent) == parent,
+            parent is None or parents.get((scope, row["name"]), parent) == parent,
             "milestone conflicts with registered parent",
         )
     for table in ("field_observations", "cost_observations", "milestone_observations"):
