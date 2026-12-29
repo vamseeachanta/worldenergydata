@@ -21,6 +21,7 @@ import hashlib
 import json
 import logging
 import re
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, Generator, List, Optional
@@ -111,6 +112,39 @@ __all__ = [
     "generate_title",
     "calculate_severity",
 ]
+
+
+# Fields whose cleaned value, not their spelling, identifies a casualty.
+_CLEANED_FIELDS = {
+    "incident_date": date,
+    "fatalities": int,
+    "injuries": int,
+    "missing_persons": int,
+    "latitude": Decimal,
+    "longitude": Decimal,
+}
+
+
+def _row_id(populated: Dict[str, str], parsed: Dict[str, Any]) -> str:
+    """Hash every populated field, using stored values for numbers and dates.
+
+    So 3, 3.0, 03 and "3 " (or -0 and 0) give one ID, while any other
+    field, including unmapped details, counts by its stripped text.
+    """
+    used = {}
+    for field, target in FIELD_MAPPINGS.items():
+        if field in populated:
+            used[target] = field  # the last mapped field wins, as in parse_record
+    row = {}
+    for field, value in populated.items():
+        target = FIELD_MAPPINGS.get(field)
+        if target in _CLEANED_FIELDS and used[target] == field:
+            cleaned = parsed[target]
+            row[field] = str(abs(cleaned) if cleaned == 0 else cleaned)
+        else:
+            row[field] = value.strip()
+    digest = hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()
+    return f"IMO-{digest}"
 
 
 class IMOGISISImporter(BaseImporter):
@@ -233,9 +267,12 @@ class IMOGISISImporter(BaseImporter):
 
         Args:
             raw_record: GISIS CSV dictionary with nonempty text headers, text
-                cells and a valid incident date. Blank cells are absent. All
-                populated fields distinguish casualties without a reference,
-                including fields outside FIELD_MAPPINGS.
+                cells and a valid incident date. Blank cells are absent.
+                Counts, coordinates and dates must clean to finite values,
+                or the row is skipped. Without a reference, every populated
+                field identifies the casualty, including fields outside
+                FIELD_MAPPINGS: dates, counts and coordinates by their
+                cleaned (stored) value, other fields by their stripped text.
 
         Returns:
             Parsed record dictionary or None if invalid
@@ -281,8 +318,6 @@ class IMOGISISImporter(BaseImporter):
                     "vessel_name", "UNKNOWN"
                 )
                 parsed["legacy_id"] = f"IMO-{date_part}-{vessel_part}"
-                row = json.dumps(populated, sort_keys=True).encode()
-                parsed["source_incident_id"] = f"IMO-{hashlib.sha256(row).hexdigest()}"
 
             # Keep the source spelling above for legacy ID reconciliation.
             parsed["incident_date"] = incident_date
@@ -354,15 +389,12 @@ class IMOGISISImporter(BaseImporter):
 
             # Clean the data
             parsed = self.cleaner.process(parsed)
-            for field in (
-                "fatalities",
-                "injuries",
-                "missing_persons",
-                "latitude",
-                "longitude",
-            ):
-                if field in parsed and parsed[field] is None:
+            # None, or the raw text when the cleaner gave up (e.g. "inf").
+            for field, kind in _CLEANED_FIELDS.items():
+                if field in parsed and not isinstance(parsed[field], kind):
                     return None
+            if "legacy_id" in parsed:
+                parsed["source_incident_id"] = _row_id(populated, parsed)
 
             # Normalize the data
             parsed = self.normalizer.process(parsed)

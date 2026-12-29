@@ -212,3 +212,68 @@ def test_legacy_imo_key_requires_reconciliation(tmp_path, test_session):
     with pytest.raises(ValueError, match="ambiguous.*IMO-20250401-UNKNOWN"):
         IMOGISISImporter(source, test_session).import_data()
     assert test_session.query(Incident).one().fatalities == 0
+
+
+@pytest.mark.parametrize(
+    "first, second",
+    [
+        ("3", "3.0"),
+        ("3", "03"),
+        ("3", "3 "),
+        ("3", " 3e0"),
+    ],
+)
+def test_equivalent_imo_fatality_spellings_count_once(
+    tmp_path, test_session, first, second
+):
+    header = "DATE,VESSEL_NAME,CASUALTY_TYPE,LATITUDE,LONGITUDE,FATALITIES\n"
+    source = tmp_path / "imo.csv"
+    source.write_text(
+        f"{header}2025-04-01,Alpha,Collision,40,-60,{first}\n"
+        f"2025-04-01,Alpha,Collision,40,-60,{second}\n"
+    )
+    stats = IMOGISISImporter(source, test_session).import_data()
+    fatalities = sum(row.fatalities for row in test_session.query(Incident))
+    assert (stats["imported"], stats["duplicates"], fatalities) == (1, 1, 3)
+    # A separate replay of the other spelling is also a duplicate.
+    source.write_text(f"{header} 2025-04-01 ,Alpha,Collision,40.0,-60.00,{second}\n")
+    replay = IMOGISISImporter(source, test_session).import_data()
+    assert (replay["imported"], replay["duplicates"]) == (0, 1)
+    assert test_session.query(Incident).count() == 1
+
+
+def test_equivalent_imo_coordinates_and_zero_signs_count_once(tmp_path, test_session):
+    source = tmp_path / "imo.csv"
+    source.write_text(
+        "DATE,LATITUDE,LONGITUDE,FATALITIES,INJURIES\n"
+        "2025-04-01,0,-60.5,0,1\n"
+        "2025-04-01,-0.0,-60.50000,-0,01\n"
+    )
+    stats = IMOGISISImporter(source, test_session).import_data()
+    assert (stats["imported"], stats["duplicates"]) == (1, 1)
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        "2025-04-01,Alpha,Collision,40,-60,4,Port",  # different fatality count
+        "2025-04-01,Alpha,Collision,40.5,-60,3,Port",  # different position
+        "2025-04-01,Alpha,Collision,40,-60,3,port",  # unmapped detail, case
+        "2025-04-01,Alpha,Collision,40,-60,3,03",  # unmapped text kept as text
+    ],
+)
+def test_substantive_imo_differences_stay_distinct(tmp_path, test_session, second):
+    source = tmp_path / "imo.csv"
+    source.write_text(
+        "DATE,VESSEL_NAME,CASUALTY_TYPE,LATITUDE,LONGITUDE,FATALITIES,EVENT DETAIL\n"
+        f"2025-04-01,Alpha,Collision,40,-60,3,Port\n{second}\n"
+    )
+    stats = IMOGISISImporter(source, test_session).import_data()
+    assert (stats["imported"], stats["duplicates"]) == (2, 0)
+
+
+@pytest.mark.parametrize("value", ["inf", "-inf", "1e400", "nan", "NaN"])
+def test_imo_rejects_non_finite_counts_and_coordinates(tmp_path, test_session, value):
+    importer = IMOGISISImporter(tmp_path / "imo.csv", test_session)
+    for field in ("FATALITIES", "INJURIES", "MISSING", "LATITUDE", "LONGITUDE"):
+        assert importer.parse_record({"DATE": "2025-04-01", field: value}) is None
