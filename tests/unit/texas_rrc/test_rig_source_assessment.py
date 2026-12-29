@@ -248,7 +248,12 @@ def test_permit_operator_numbers_are_distinct(record):
         s for s in record["sources"] if s["source_family"] == "drilling_permits"
     )
     evidence = permits["rig_identity"]["evidence"]
-    assert "DA-OPERATOR-NUMBER is reported on Form W-1" in evidence
-    assert "DA-PERMIT-OPERATOR-NUMBER is approved by the RRC" in evidence
-    assert "numbers can differ" in evidence
+    assert (
+        "DA-OPERATOR-NUMBER and DA-OPERATOR-NAME are reported on Form W-1 "
+        "(OGA049M, PDF page 14)" in evidence
+    )
+    assert (
+        "DA-PERMIT-OPERATOR-NUMBER is approved by the RRC for the permit "
+        "and can differ from the reported number (OGA049M, PDF page 29)" in evidence
+    )
     assert evidence in html.unescape(PAGE.read_text(encoding="utf-8"))

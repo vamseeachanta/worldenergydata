@@ -32,7 +32,7 @@
       "rig_identity": {
         "status": "absent",
         "native_fields": [],
-        "evidence": "No field or definition containing RIG or CONTRACTOR in the 108-page layout. In OGA049M (PDF page 29), DA-OPERATOR-NUMBER is reported on Form W-1 alongside DA-OPERATOR-NAME. DA-PERMIT-OPERATOR-NUMBER is approved by the RRC for the permit. The two numbers can differ."
+        "evidence": "No field or definition containing RIG or CONTRACTOR in the 108-page layout. DA-OPERATOR-NUMBER and DA-OPERATOR-NAME are reported on Form W-1 (OGA049M, PDF page 14). DA-PERMIT-OPERATOR-NUMBER is approved by the RRC for the permit and can differ from the reported number (OGA049M, PDF page 29)."
       },
       "contractor": {
         "status": "absent",
