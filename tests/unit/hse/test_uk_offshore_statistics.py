@@ -19,21 +19,9 @@ PDF = b"%PDF-synthetic"
 
 @pytest.fixture
 def reviewed():
-    return {
-        "url": URL,
-        "sha256": hashlib.sha256(PDF).hexdigest(),
-        "years": [2024, 2025],
-        "provisional_years": [2025],
-        "tables": [
-            {
-                "figure": 10,
-                "page": 16,
-                "pdf_page": 18,
-                "series": "injuries",
-                "counts": {"fatal": [0, 1], "non_fatal": [4, 3]},
-            }
-        ],
-    }
+    review = json.loads((DATA / "reviewed.json").read_text())
+    review.update(url=URL, sha256=hashlib.sha256(PDF).hexdigest())
+    return review
 
 
 def link(year):
@@ -44,10 +32,11 @@ def link(year):
 
 
 def test_reviewed_tables_keep_zeros_and_distinguish_provisional_counts(reviewed):
-    check_source(reviewed, PDF, [link(2024), link(2025)])
+    current = link(2025) | {"text": link(2025)["text"] + " (PDF)"}
+    check_source(reviewed, PDF, [link(2024), current])
     rows = list(csv.DictReader(io.StringIO(render_counts(reviewed))))
-    assert len(rows) == 4
-    assert rows[0] == {
+    assert len(rows) == 100
+    assert {
         "year": "2024",
         "provisional": "false",
         "series": "injuries",
@@ -57,9 +46,9 @@ def test_reviewed_tables_keep_zeros_and_distinguish_provisional_counts(reviewed)
         "page": "16",
         "pdf_page": "18",
         "source_url": URL,
-    }
+    } in rows
     assert rows[-1]["provisional"] == "true"
-    assert rows[-1]["count"] == "3"
+    assert rows[-1]["count"] == "98"
 
 
 def test_fresh_review_required_for_replacement_or_new_report(reviewed):
@@ -74,7 +63,7 @@ def test_fresh_review_required_for_replacement_or_new_report(reviewed):
     "bad", [[1], [1, 2, 3], [0, None], [-1, 0], [True, 2], [0.5, 1]]
 )
 def test_counts_must_be_complete_nonnegative_integers(reviewed, bad):
-    reviewed["tables"][0]["counts"]["fatal"] = bad
+    reviewed["tables"][2]["counts"]["fatal"] = [0] * 8 + bad
     with pytest.raises(ValueError):
         render_counts(reviewed)
 
@@ -148,3 +137,73 @@ def test_published_counts_against_figure_columns():
     assert latest["releases", "non_process"] == 17
     assert latest["injuries", "fatal"] == 1
     assert latest["injuries", "non_fatal"] == 98
+
+
+@pytest.mark.parametrize(
+    "edition",
+    [
+        "2026 (PDF)",
+        "2026 – provisional",
+        "2024/2026",
+        "2024/25",
+        "forthcoming",
+        "2024 (PDF)",
+    ],
+)
+def test_new_or_unclear_listing_requires_review(reviewed, edition):
+    from worldenergydata.hse.monthly_refresh_fetch import ListingParser
+
+    parser = ListingParser("https://example.org/")
+    parser.feed(f'<a href="hsr2025.pdf">{link(2025)["text"]}</a>')
+    href = "hsr2026.pdf" if edition == "2024 (PDF)" else "report.pdf"
+    parser.feed(f'<a href="{href}">{link(edition)["text"]}</a>')
+    links = [{"url": url, "text": text} for url, text in parser.links.items()]
+    with pytest.raises(ValueError, match="listing"):
+        check_source(reviewed, PDF, links)
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "missing category",
+        "empty",
+        "missing table",
+        "duplicate table",
+        "duplicate year",
+        "short",
+    ],
+)
+def test_incomplete_review_preserves_csv(tmp_path, monkeypatch, damage, reviewed):
+    from scripts.hse import build_uk_offshore_statistics as builder
+
+    tables = reviewed["tables"]
+    if damage == "missing category":
+        del tables[1]["counts"]["non_process"]
+    elif damage == "empty":
+        tables.clear()
+    elif damage == "missing table":
+        tables.pop()
+    elif damage == "duplicate table":
+        tables.append(tables[0])
+    elif damage == "duplicate year":
+        reviewed["years"][0] = 2017
+    else:
+        reviewed["years"].pop(0)
+        for table in tables:
+            for counts in table["counts"].values():
+                counts.pop(0)
+
+    monkeypatch.setattr(builder, "DATA", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    Path("reviewed.json").write_text(json.dumps(reviewed))
+    Path("links.json").write_text(json.dumps([link(2025)]))
+    Path("report.pdf").write_bytes(PDF)
+    output = Path("annual_counts.csv")
+    original = (DATA / output).read_bytes()
+    output.write_bytes(original)
+    monkeypatch.setattr(
+        "sys.argv", ["build", "--links", "links.json", "--pdf", "report.pdf"]
+    )
+    with pytest.raises(ValueError):
+        builder.main()
+    assert output.read_bytes() == original

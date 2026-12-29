@@ -10,18 +10,41 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[2] / "data/modules/hse/uk_offshore"
 
+# Coverage of the reviewed 2025 edition, figures 8–10.
+EXPECTED_TABLES = {
+    (8, "dangerous_occurrences"): {
+        "hydrocarbon_releases",
+        "wells",
+        "pipelines",
+        "other",
+    },
+    (9, "releases"): {"non_process", "minor", "significant", "major"},
+    (10, "injuries"): {"fatal", "non_fatal"},
+}
+
 
 def check_source(reviewed: dict, pdf: bytes, links: list[dict]) -> None:
     """Require the same report edition and bytes that were transcribed."""
     reports = []
     for link in links:
-        match = re.fullmatch(
-            r"Annual offshore statistics and regulatory activity report (\d{4})",
-            link["text"],
+        title = " ".join(link["text"].split())
+        report = re.match(
+            r"Annual offshore statistics and regulatory activity report\b",
+            title,
             re.IGNORECASE,
         )
-        if match:
-            reports.append((int(match[1]), link["url"]))
+        filename = re.search(r"/hsr(\d{4})\.pdf\b", link["url"], re.IGNORECASE)
+        if not report and not filename:
+            continue
+        years = re.findall(r"\b\d{4}\b", title)
+        if (
+            not report
+            or len(years) != 1
+            or re.search(r"\d{4}\s*[/–-]\s*\d", title)
+            or (filename and filename[1] != years[0])
+        ):
+            raise ValueError("Ambiguous report edition in listing, review the tables")
+        reports.append((int(years[0]), link["url"]))
     year = max(reviewed["years"])
     if {row for row in reports if row[0] >= year} != {(year, reviewed["url"])}:
         raise ValueError("Check the latest report listing and review the tables")
@@ -31,6 +54,17 @@ def check_source(reviewed: dict, pdf: bytes, links: list[dict]) -> None:
 
 def render_counts(reviewed: dict) -> str:
     """Unpivot count rows in source order. Missing cells cannot become zeros."""
+    tables = reviewed["tables"]
+    coverage = {
+        (table["figure"], table["series"]): set(table["counts"]) for table in tables
+    }
+    if len(tables) != len(EXPECTED_TABLES) or coverage != EXPECTED_TABLES:
+        raise ValueError(
+            "Check the reviewed tables and categories against figures 8–10"
+        )
+    if reviewed["years"] != list(range(2016, 2026)):
+        raise ValueError("Expected annual counts in order from 2016 through 2025")
+
     stream = io.StringIO()
     writer = csv.writer(stream, lineterminator="\n")
     writer.writerow(
@@ -46,7 +80,7 @@ def render_counts(reviewed: dict) -> str:
             "source_url",
         ]
     )
-    for table in reviewed["tables"]:
+    for table in tables:
         for category, counts in table["counts"].items():
             for year, count in zip(reviewed["years"], counts, strict=True):
                 if type(count) is not int or count < 0:

@@ -550,6 +550,7 @@ def test_snapshot_keeps_a_regular_file_with_the_staging_prefix(tmp_path):
     # Only a leftover staging directory is excluded (#271). A regular
     # payload file whose name starts with the prefix is still copied.
     from worldenergydata.scheduler.output import (
+        MANIFEST_STAGING_MARKER,
         current_output_files,
         snapshot_outputs,
     )
@@ -560,6 +561,7 @@ def test_snapshot_keeps_a_regular_file_with_the_staging_prefix(tmp_path):
     (output / "other.csv").write_text("value\n2\n")
     leftover = output / ".manifest-abc123"
     leftover.mkdir()
+    (leftover / MANIFEST_STAGING_MARKER).touch()
     (leftover / "manifest.json").write_text("{}")
 
     live = sorted(p.name for p in current_output_files(output))
@@ -583,3 +585,34 @@ def test_snapshot_rejects_a_link_named_like_a_staging_folder(tmp_path):
         pytest.skip(f"Cannot create test symlink: {exc}")
     with pytest.raises(ValueError, match="symlinks"):
         snapshot_outputs(output)
+
+
+def test_manifest_prefixed_payload_survives_refresh(root):
+    from worldenergydata.scheduler.output import current_output_files
+
+    job = WritingJob()
+    scheduler = make_scheduler(root, job)
+    output = root / "data/modules/example"
+    report = Path(".manifest-reports/daily.csv")
+    (output / report.parent).mkdir(parents=True)
+    (output / report).write_bytes(b"value\n1\n")
+
+    result = scheduler.run_once(job.name)
+    assert result.status == "success", result.error_msg
+    assert output / report in current_output_files(output)
+    (snapshot,) = (output / "runs").iterdir()
+    assert (snapshot / report).read_bytes() == b"value\n1\n"
+
+
+def test_marked_stage_with_payload_blocks_publication(tmp_path):
+    from worldenergydata.scheduler.output import (
+        MANIFEST_STAGING_MARKER,
+        snapshot_outputs,
+    )
+
+    stage = tmp_path / ".manifest-reports"
+    stage.mkdir()
+    (stage / MANIFEST_STAGING_MARKER).touch()
+    (stage / "daily.csv").write_text("value\n1\n")
+    with pytest.raises(ValueError, match="Unexpected entry"):
+        snapshot_outputs(tmp_path)

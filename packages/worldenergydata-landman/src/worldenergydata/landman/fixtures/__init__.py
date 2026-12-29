@@ -15,8 +15,10 @@ def county_fixture_count() -> int | None:
     """Return the packaged example size, or None if the resource is absent."""
     path = files(__package__).joinpath("county_records_v1.json")
     # A file linked from a checkout would not travel with the package (#928).
-    if isinstance(path, Path) and (_is_link(path) or _is_link(path.parent)):
-        return None
+    if isinstance(path, Path):
+        package_dirs = path.parents[: len(__package__.split("."))]
+        if _is_link(path) or any(_is_link(parent) for parent in package_dirs):
+            return None
     if not path.is_file():
         return None
     example = json.loads(path.read_bytes())
