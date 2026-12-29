@@ -543,6 +543,29 @@ def _mixed_formats(df):
     return df
 
 
+@pytest.mark.parametrize(
+    "months",
+    [
+        [202001.0, 202002.0, 202003.0],
+        [202001.0, pd.Period("2020-02", "M"), pd.Timestamp("2020-03-15 12:30")],
+    ],
+)
+def test_text_month_in_another_field_preserves_production_months(adapter, months):
+    df = pd.DataFrame(
+        {
+            "FIELD_NAME_CODE": ["A", "A", "A", "B"],
+            "PRODUCTION_DATE": [*months, "202001"],
+            "DAYS_ON_PROD": [15] * 4,
+            "MON_O_PROD_VOL": [15000, 12000, 9000, 5000],
+        }
+    )
+    ts = adapter.extract_field_production(df, "A")
+    np.testing.assert_array_equal(
+        ts.dates, pd.date_range("2020-01", periods=3, freq="MS")
+    )
+    np.testing.assert_allclose(ts.rates, [1000, 800, 600])
+
+
 def test_one_month_in_two_formats_is_one_point(adapter):
     """c126 round 6: grouping used the source text, so "2020-02-01" and
     "202002" were two points of 1,000 bbl/d each (12 points, zero ambiguous).

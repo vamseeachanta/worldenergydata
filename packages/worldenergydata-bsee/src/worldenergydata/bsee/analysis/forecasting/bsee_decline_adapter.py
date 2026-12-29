@@ -7,6 +7,7 @@ shut-in periods, and rate conversions.
 
 import logging
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -57,6 +58,17 @@ def _pick_col(df: pd.DataFrame, candidates: list) -> Optional[str]:
     return None
 
 
+def _month_text(value) -> Optional[str]:
+    """Normalize a single month in a mixed column before parsing the text."""
+    if isinstance(value, (float, np.floating)) and value.is_integer():
+        return str(int(value))
+    if isinstance(value, pd.Period):
+        return value.strftime("%Y%m") if value.freqstr == "M" else None
+    if isinstance(value, (datetime, np.datetime64)):
+        return pd.Timestamp(value).strftime("%Y%m")
+    return str(value).strip()
+
+
 def _month_keys(dates: pd.Series, date_col: str, label: str) -> pd.Series:
     """One monthly ``Period`` key per row, whatever form the month came in.
 
@@ -87,6 +99,8 @@ def _month_keys(dates: pd.Series, date_col: str, label: str) -> pd.Series:
                 f"{sorted(set(dates[frac]))[:5]}; not a YYYYMM month"
             )
         text = num.astype("Int64").astype(str)
+    elif pd.api.types.is_object_dtype(dates):
+        text = dates.map(_month_text, na_action="ignore")
     else:
         text = dates.astype(str).str.strip()
     parsed = pd.to_datetime(text, format="%Y%m", errors="coerce")
