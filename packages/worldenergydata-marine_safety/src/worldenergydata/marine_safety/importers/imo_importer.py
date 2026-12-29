@@ -193,7 +193,7 @@ class IMOGISISImporter(BaseImporter):
             raise NotImplementedError(f"Format '{self.file_format}' not yet supported")
 
     def _read_csv(self) -> Generator[Dict[str, Any], None, None]:
-        """Read records from CSV file exported from GISIS."""
+        """Read UTF-8 GISIS CSV rows, treating omitted trailing cells as empty."""
         try:
             with open(self.source_path, "r", encoding="utf-8-sig") as f:
                 # Detect delimiter (GISIS exports may use comma, semicolon, or tab)
@@ -205,7 +205,7 @@ class IMOGISISImporter(BaseImporter):
                 delimiter_counts = {d: sample.count(d) for d in delimiters}
                 delimiter = max(delimiter_counts, key=delimiter_counts.get)
 
-                reader = csv.DictReader(f, delimiter=delimiter)
+                reader = csv.DictReader(f, delimiter=delimiter, restval="")
 
                 for row in reader:
                     # Normalize keys - handle various header formats
@@ -232,26 +232,47 @@ class IMOGISISImporter(BaseImporter):
         Parse raw IMO GISIS record into standardized format.
 
         Args:
-            raw_record: Raw record from GISIS file
+            raw_record: GISIS CSV dictionary with nonempty text headers, text
+                cells and a valid incident date. Blank cells are absent. All
+                populated fields distinguish casualties without a reference,
+                including fields outside FIELD_MAPPINGS.
 
         Returns:
             Parsed record dictionary or None if invalid
+
+        Raises:
+            ValueError: A nonblank date cannot be parsed. Roll back the batch.
         """
-        try:
-            parsed: Dict[str, Any] = {}
-
-            # Map fields using field mappings
-            for gisis_field, our_field in FIELD_MAPPINGS.items():
-                if gisis_field in raw_record:
-                    value = raw_record[gisis_field]
-                    if value and str(value).strip():
-                        parsed[our_field] = value
-
-            # Must have incident date
-            if "incident_date" not in parsed:
-                logger.warning("Record missing incident date, skipping")
+        if not isinstance(raw_record, dict):
+            return None
+        populated = {}
+        for field, value in raw_record.items():
+            if (
+                not isinstance(field, str)
+                or not field.strip()
+                or not isinstance(value, str)
+                or "\x00" in field
+                or "\x00" in value
+            ):
                 return None
+            if value.strip():
+                populated[field] = value
 
+        parsed: Dict[str, Any] = {
+            target: populated[field]
+            for field, target in FIELD_MAPPINGS.items()
+            if field in populated
+        }
+        if "incident_date" not in parsed:
+            logger.warning("Record missing incident date, skipping")
+            return None
+        incident_date = self.cleaner.clean_date(parsed["incident_date"])
+        if incident_date is None:
+            raise ValueError("Invalid IMO incident date")
+        if parsed.get("source_incident_id", "").strip().casefold() == "nan":
+            return None
+
+        try:
             # Generate source_incident_id if not present
             if "source_incident_id" not in parsed:
                 # Date and vessel can describe several different casualties.
@@ -260,10 +281,11 @@ class IMOGISISImporter(BaseImporter):
                     "vessel_name", "UNKNOWN"
                 )
                 parsed["legacy_id"] = f"IMO-{date_part}-{vessel_part}"
-                row = json.dumps(raw_record, sort_keys=True, default=str).encode()
+                row = json.dumps(populated, sort_keys=True).encode()
                 parsed["source_incident_id"] = f"IMO-{hashlib.sha256(row).hexdigest()}"
 
-            # Set source agency
+            # Keep the source spelling above for legacy ID reconciliation.
+            parsed["incident_date"] = incident_date
             parsed["source_agency"] = DataSource.IMO.value
 
             # Validate and normalize IMO number
@@ -332,6 +354,15 @@ class IMOGISISImporter(BaseImporter):
 
             # Clean the data
             parsed = self.cleaner.process(parsed)
+            for field in (
+                "fatalities",
+                "injuries",
+                "missing_persons",
+                "latitude",
+                "longitude",
+            ):
+                if field in parsed and parsed[field] is None:
+                    return None
 
             # Normalize the data
             parsed = self.normalizer.process(parsed)

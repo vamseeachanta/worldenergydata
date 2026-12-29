@@ -9,8 +9,10 @@ MISLE receipt check, #153).
 from __future__ import annotations
 
 import importlib
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from worldenergydata.marine_safety.database.models import Incident, Location, Vessel
@@ -65,6 +67,87 @@ def test_distinct_imo_casualties_without_references(tmp_path, test_session):
     assert stats["duplicates"] == 0
     assert sorted(row.fatalities for row in test_session.query(Incident)) == [0, 3]
     assert IMOGISISImporter(source, test_session).import_data()["duplicates"] == 2
+
+
+@pytest.mark.parametrize("suffix", ["", ",   "], ids=["omitted", "whitespace"])
+def test_blank_imo_references_count_fatalities_once(tmp_path, test_session, suffix):
+    source = tmp_path / "imo.csv"
+    row = "2025-04-01,Alpha,Collision,40,-60,3"
+    source.write_text(
+        "DATE,VESSEL_NAME,CASUALTY_TYPE,LATITUDE,LONGITUDE,FATALITIES,REFERENCE\n"
+        f"{row},\n{row}{suffix}\n"
+    )
+    stats = IMOGISISImporter(source, test_session).import_data()
+    fatalities = sum(row.fatalities for row in test_session.query(Incident))
+    assert (stats["imported"], stats["duplicates"], fatalities) == (1, 1, 3)
+
+
+def test_imo_replay_ignores_blank_columns_but_keeps_source_details(
+    tmp_path, test_session
+):
+    source = tmp_path / "imo.csv"
+    # A source field outside the standard mappings distinguishes the casualties.
+    source.write_text(
+        "DATE,VESSEL_NAME,FATALITIES,EVENT DETAIL\n"
+        "2025-04-01,Alpha,3,Port\n"
+        "2025-04-01,Alpha,3,Starboard\n"
+    )
+    assert IMOGISISImporter(source, test_session).import_data()["imported"] == 2
+    source.write_text(
+        "REFERENCE,EVENT DETAIL,FATALITIES,VESSEL_NAME,DATE,NOTES\n"
+        ",Starboard,3,Alpha,2025-04-01,  \n"
+        ",Port,3,Alpha,2025-04-01,\n"
+    )
+    stats = IMOGISISImporter(source, test_session).import_data()
+    assert (stats["imported"], stats["duplicates"]) == (0, 2)
+    assert sorted(row.fatalities for row in test_session.query(Incident)) == [3, 3]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.int32(3),
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2025, 4, 1),
+        np.datetime64("2025-04-01"),
+        1 + 2j,
+        "bad\x00text",
+    ],
+)
+def test_imo_rejects_invalid_csv_cells(tmp_path, test_session, value):
+    importer = IMOGISISImporter(tmp_path / "imo.csv", test_session)
+    for field in ("REFERENCE", "DATE", "FATALITIES", "EVENT DETAIL"):
+        assert importer.parse_record({"DATE": "2025-04-01", field: value}) is None
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("FATALITIES", "three"),
+        ("REFERENCE", "NaN"),
+        (None, "unlabelled"),
+    ],
+)
+def test_imo_rejects_malformed_fields(tmp_path, test_session, field, value):
+    importer = IMOGISISImporter(tmp_path / "imo.csv", test_session)
+    raw = {"DATE": "2025-04-01", "REFERENCE": "MAR1", field: value}
+    assert importer.parse_record(raw) is None
+
+
+@pytest.mark.parametrize("date", ["NaN", "12:30", "bad date"])
+def test_invalid_imo_date_rolls_back_pending_casualties(tmp_path, test_session, date):
+    source = tmp_path / "imo.csv"
+    source.write_text(f"DATE,VESSEL_NAME\n2025-04-01,Alpha\n{date},Beta\n")
+    with pytest.raises(ValueError, match="incident date"):
+        IMOGISISImporter(source, test_session).import_data()
+    assert test_session.query(Incident).count() == 0
+    assert test_session.query(Vessel).count() == 0
 
 
 def test_retry_after_commit_failure(tmp_path, test_session, monkeypatch):
