@@ -72,3 +72,23 @@ def test_read_uses_external_run_and_its_count(tmp_path):
     now = datetime(2026, 12, 30, tzinfo=timezone.utc)
     row = scorecard.read_scorecard(tmp_path, data_root=root, now=now)["modules"]["bsee"]
     assert (row["record_count"], row["freshness_status"]) == (126, "fresh")
+
+
+def test_read_uses_current_interval_after_policy_change(tmp_path):
+    save(tmp_path, refresh_interval_days=1)
+    folder = tmp_path / ".cache/public-sources/modules/bsee"
+    folder.mkdir(parents=True)
+    (folder / "manifest.json").write_text(
+        json.dumps(
+            dict(
+                last_success_ts="2026-12-27",
+                refresh_interval_days=7,
+                records_updated=120,
+            )
+        )
+    )
+    now = datetime(2026, 12, 29, tzinfo=timezone.utc)
+    row = scorecard.read_scorecard(tmp_path, now=now)["modules"]["bsee"]
+    assert (row["freshness_status"], row["record_count"]) == ("stale", 120)
+    rebuilt = scorecard.build_scorecard(tmp_path, "2026-12-29")["modules"]["bsee"]
+    assert (rebuilt["freshness_status"], rebuilt["record_count"]) == ("stale", 120)

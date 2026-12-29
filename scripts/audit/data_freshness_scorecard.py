@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -175,17 +177,44 @@ def _apply_run(row: dict, metadata: dict, manifest: dict, now: datetime) -> None
         row.update(
             last_refresh=metadata.get("last_refresh") or success,
             scheduler_last_success_ts=success,
-            record_count=manifest.get("records_updated", metadata.get("record_count")),
-            refresh_interval_days=manifest.get("refresh_interval_days")
-            or row.get("refresh_interval_days"),
+            record_count=manifest.get(
+                "records_updated", metadata.get("record_count", row.get("record_count"))
+            ),
+            refresh_interval_days=row.get("refresh_interval_days")
+            or manifest.get("refresh_interval_days"),
         )
         if manifest.get("status", "success") != "success":
             row["freshness_status"] = "stale"
             return
     days = row.get("refresh_interval_days")
     if days is not None or manifest:
-        stamp = row.get("scheduler_last_success_ts") or row.get("last_refresh")
+        stamp = row.get("scheduler_last_success_ts")
+        if not manifest and not stamp:
+            stamp = row.get("last_refresh")
         row["freshness_status"] = _age_status(stamp, days, now)
+
+
+def default_data_root(project_root: Path) -> Path:
+    return Path(
+        os.getenv("WORLDENERGYDATA_DATA_DIR")
+        or os.getenv("WED_DATA_ROOT")
+        or project_root / ".cache/public-sources"
+    )
+
+
+def column_signature(columns: list[str]) -> str:
+    """Keep the ordered header check portable without committing the tables."""
+    return hashlib.sha256(
+        json.dumps(columns, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def _remember_columns(card, name, manifest):
+    if manifest.get("status") == "success" and manifest.get("tables"):
+        card.setdefault("column_signatures", {})[name] = {
+            key: column_signature(table["columns"])
+            for key, table in manifest["tables"].items()
+        }
 
 
 def read_scorecard(
@@ -193,6 +222,7 @@ def read_scorecard(
 ) -> dict[str, Any]:
     """Read the published counts, overlay local runs, and age them at read time."""
     now = now or datetime.now(timezone.utc)
+    data_root = data_root or default_data_root(project_root)
     card = _load_json(project_root / "data/freshness-scorecard.json")
     outputs = _output_directories(project_root)
     for name, row in card["modules"].items():
@@ -202,6 +232,8 @@ def read_scorecard(
             project_root, name, data_root, outputs.get(name)
         )
         _apply_run(row, metadata, manifest, now)
+        _remember_columns(card, name, manifest)
+    card["generated_at"] = now.isoformat()
     card["report_date"] = now.date().isoformat()
     return card
 
@@ -218,6 +250,7 @@ def build_scorecard(
     the published evidence for external runs, including their original dates.
     """
     now = _report_instant(report_date)
+    data_root = data_root or default_data_root(project_root)
     report_date = now.date().isoformat()
     saved = _load_json(project_root / "data/freshness-scorecard.json")
     timed = {
@@ -270,9 +303,14 @@ def build_scorecard(
             for key in ("last_refresh", "scheduler_last_success_ts", "record_count"):
                 row[key] = previous.get(key)
         _apply_run(row, metadata, scheduler_manifest, now)
+        _remember_columns(saved, module_id, scheduler_manifest)
 
     return {
-        **{k: saved[k] for k in ("refresh_reasons", "fixed_references") if k in saved},
+        **{
+            k: saved[k]
+            for k in ("refresh_reasons", "fixed_references", "column_signatures")
+            if k in saved
+        },
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "report_date": report_date,
         "module_count": len(modules),

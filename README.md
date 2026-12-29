@@ -39,6 +39,9 @@ Bulk data is not stored in git. BSEE analysis needs about 300 MB of local files 
 
 | Command | What it does |
 |---|---|
+| `python -m scripts.refresh_sources --dry` | Lists overdue public sources in order of use |
+| `python -m scripts.refresh_sources` | [Checks and refreshes overdue sources](docs/data/refresh-public-sources.md) and logs the changes |
+| `python scripts/audit/data_freshness_scorecard.py --read` | Prints the scorecard with ages evaluated now |
 | `make data-dry` | Lists the BOEM/BSEE archives needed and the binaries to write |
 | `make data` | Fills missing, empty and Git LFS placeholder binaries |
 | `uv run worldenergydata bsee refresh` | Same refresh from the CLI |

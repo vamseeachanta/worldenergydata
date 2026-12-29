@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-12-18T20:50:28.441493+00:00",
-  "report_date": "2026-12-18",
-  "module_count": 33,
+  "generated_at": "2026-12-29T11:24:02.805301+00:00",
+  "report_date": "2026-12-29",
+  "module_count": 34,
   "modules": {
     "brazil_anp": {
       "module": "brazil_anp",
@@ -14,7 +14,7 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": 30
     },
     "bsee": {
       "module": "bsee",
@@ -24,9 +24,9 @@
       "in_scheduler": true,
       "public_cli": true,
       "dataset_count": 30,
-      "record_count": 2043054,
-      "last_refresh": "2026-12-18T20:08:31.961132+00:00",
-      "scheduler_last_success_ts": "2026-12-18T20:08:31.961132+00:00",
+      "record_count": 2043142,
+      "last_refresh": "2026-12-29T11:19:48.569449+00:00",
+      "scheduler_last_success_ts": "2026-12-29T11:19:48.569449+00:00",
       "refresh_interval_days": 7
     },
     "canada": {
@@ -58,15 +58,15 @@
     "cost": {
       "module": "cost",
       "catalog_status": "full",
-      "freshness_status": "full",
+      "freshness_status": "fresh",
       "fixture_readiness": "none",
       "in_scheduler": false,
       "public_cli": false,
       "dataset_count": 0,
-      "record_count": 0,
-      "last_refresh": null,
+      "record_count": 678,
+      "last_refresh": "2026-12-18",
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": 30
     },
     "eia_us": {
       "module": "eia_us",
@@ -115,9 +115,9 @@
       "in_scheduler": false,
       "public_cli": true,
       "dataset_count": 0,
-      "record_count": 482663,
-      "last_refresh": "2026-12-18T19:57:11.043408+00:00",
-      "scheduler_last_success_ts": "2026-12-18T19:57:11.109712+00:00",
+      "record_count": 482777,
+      "last_refresh": "2026-12-29T11:19:48.569449+00:00",
+      "scheduler_last_success_ts": "2026-12-29T11:19:48.569449+00:00",
       "refresh_interval_days": 7
     },
     "landman": {
@@ -181,8 +181,8 @@
       "public_cli": true,
       "dataset_count": 0,
       "record_count": 48,
-      "last_refresh": "2026-12-18T19:57:18.072067+00:00",
-      "scheduler_last_success_ts": "2026-12-18T19:57:18.097232+00:00",
+      "last_refresh": "2026-12-29T11:19:48.569449+00:00",
+      "scheduler_last_success_ts": "2026-12-29T11:19:48.569449+00:00",
       "refresh_interval_days": 1
     },
     "mexico_cnh": {
@@ -201,7 +201,7 @@
     "oil_price": {
       "module": "oil_price",
       "catalog_status": "unknown",
-      "freshness_status": "unknown",
+      "freshness_status": "fresh",
       "fixture_readiness": "none",
       "in_scheduler": false,
       "public_cli": false,
@@ -209,7 +209,7 @@
       "record_count": 800,
       "last_refresh": "2026-12-18",
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": 31
     },
     "pipeline": {
       "module": "pipeline",
@@ -310,10 +310,23 @@
       "in_scheduler": true,
       "public_cli": true,
       "dataset_count": 0,
-      "record_count": 11864,
-      "last_refresh": "2026-12-18T20:02:12.864098+00:00",
-      "scheduler_last_success_ts": "2026-12-18T20:02:12.864419+00:00",
+      "record_count": 11867,
+      "last_refresh": "2026-12-29T11:19:48.569449+00:00",
+      "scheduler_last_success_ts": "2026-12-29T11:19:48.569449+00:00",
       "refresh_interval_days": 1
+    },
+    "spain_cores": {
+      "module": "spain_cores",
+      "catalog_status": "runtime_fetched",
+      "freshness_status": "fresh",
+      "fixture_readiness": "none",
+      "in_scheduler": true,
+      "public_cli": false,
+      "dataset_count": 0,
+      "record_count": 4988,
+      "last_refresh": "2026-12-18T20:24:50.416852+00:00",
+      "scheduler_last_success_ts": "2026-12-18T20:24:50.416852+00:00",
+      "refresh_interval_days": 30
     },
     "subsea": {
       "module": "subsea",
@@ -422,7 +435,7 @@
     "wind": {
       "module": "wind",
       "catalog_status": "unknown",
-      "freshness_status": "unknown",
+      "freshness_status": "fresh",
       "fixture_readiness": "none",
       "in_scheduler": false,
       "public_cli": false,
@@ -430,7 +443,7 @@
       "record_count": 77839,
       "last_refresh": "2026-12-18",
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": 92
     }
   },
   "snapshots": {
@@ -439,6 +452,68 @@
       "retrieved_at_utc": "2026-12-18T20:00:50.423578Z",
       "freshness_status": "unknown",
       "source_manifest": "data/modules/bsee/leases/source_manifest.json"
+    }
+  },
+  "refresh_reasons": {
+    "bsee": "Check the five infrastructure tables on the weekly scheduler cycle.",
+    "brazil_anp": "Check monthly production after the first successful acquisition.",
+    "cost": "Check the price indices monthly after the mid-month release.",
+    "eia_us": "Rebuild weekly energy histories on the monthly bulk cycle.",
+    "hse": "Check the two offshore enforcement and incident archives weekly.",
+    "metocean": "Each forecast covers one day.",
+    "oil_price": "Check for a new monthly first purchase price once a month.",
+    "sodir": "Check the changing well, block and field registers daily.",
+    "spain_cores": "Check monthly oil and gas production workbooks.",
+    "ukcs": "Check monthly production from the UK field reports.",
+    "wind": "Check for a quarterly turbine release."
+  },
+  "fixed_references": {
+    "lng_terminals": "Fixed terminal seed. Individual disclosures need manual verification.",
+    "marine_safety": "Fixed collection of agency extracts. Some portals require manual acquisition.",
+    "vessel_fleet": "Fixed fleet sample assembled from published specifications and operator disclosures."
+  },
+  "column_signatures": {
+    "bsee": {
+      "bsee_platform_structures.parquet": "67ffd3489b3fe61022bbcc534ccd2c08e049c82945cc30c645fd0fd7bcedccdd",
+      "bsee_pipeline_permits.parquet": "4cd5db7f911dde98859b280e0a10a3e361d4de6f0efc6e019f516327635d1951",
+      "bsee_pipeline_locations.parquet": "b361eb4c6e05d374b4ebb069bed3f77b13f2a3d18bbc3d0613b5d1fe38263b7f",
+      "bsee_deepwater_structures.parquet": "5131761e454a5bcec90b1249e9296f01a772776f0ffd0c0de39f5ac2d79c2f68",
+      "bsee_deepwater_qualified_fields.parquet": "585fdde6e567cedac01f424bfe9abcab73f0fc48df69ea5741f78c8e7abe3c00"
+    },
+    "hse": {
+      "raw/bsee/IncInvRawData/mv_acc_investigations.txt": "4c6cfc7d9ac3068bce8fb7442d662a06368797614e0f18c13264d0c39bd4b7b4",
+      "raw/bsee/INCSRawData/mv_incs_by_oper.txt": "93f6bdae28d218bbef2536e7ddc070e3a213acc8cc335fc5b8bbf7e204d0b808",
+      "raw/bsee/INCSRawData/mv_incs_fac_shutins_alaska.txt": "67b0aff187538960a275484cbfb37bb81e203354dc14ae49a317ee411f3f418f",
+      "raw/bsee/INCSRawData/mv_incs_fac_shutins_gulf.txt": "67b0aff187538960a275484cbfb37bb81e203354dc14ae49a317ee411f3f418f",
+      "raw/bsee/INCSRawData/mv_incs_fac_shutins_pacific.txt": "67b0aff187538960a275484cbfb37bb81e203354dc14ae49a317ee411f3f418f",
+      "raw/bsee/INCSRawData/mv_incs_inspections_alaska.txt": "6268ef2a7c4f06ae8b4164eacfc77b9eb04188a995ba4274e0febc782b5e1558",
+      "raw/bsee/INCSRawData/mv_incs_inspections_gulf.txt": "6268ef2a7c4f06ae8b4164eacfc77b9eb04188a995ba4274e0febc782b5e1558",
+      "raw/bsee/INCSRawData/mv_incs_inspections_pacific.txt": "6268ef2a7c4f06ae8b4164eacfc77b9eb04188a995ba4274e0febc782b5e1558",
+      "raw/bsee/INCSRawData/mv_incs_shutins_alaska.txt": "67b0aff187538960a275484cbfb37bb81e203354dc14ae49a317ee411f3f418f",
+      "raw/bsee/INCSRawData/mv_incs_shutins_gulf.txt": "67b0aff187538960a275484cbfb37bb81e203354dc14ae49a317ee411f3f418f",
+      "raw/bsee/INCSRawData/mv_incs_shutins_pacific.txt": "67b0aff187538960a275484cbfb37bb81e203354dc14ae49a317ee411f3f418f",
+      "raw/bsee/INCSRawData/mv_incs_warnings_alaska.txt": "67b0aff187538960a275484cbfb37bb81e203354dc14ae49a317ee411f3f418f",
+      "raw/bsee/INCSRawData/mv_incs_warnings_gulf.txt": "67b0aff187538960a275484cbfb37bb81e203354dc14ae49a317ee411f3f418f",
+      "raw/bsee/INCSRawData/mv_incs_warnings_pacific.txt": "67b0aff187538960a275484cbfb37bb81e203354dc14ae49a317ee411f3f418f",
+      "raw/bsee/INCSRawData/mv_insp_by_oper.txt": "84fbb7b518bc768ffabe5449615bf6f9a86e67528f4335ff9b52fdfe2ca0c918"
+    },
+    "metocean": {
+      "open_meteo_gom.parquet": "e9415e7113ca567d70224c931439a1f37f38385f1f50f6d4c1217920002ba5f6",
+      "open_meteo_ncs.parquet": "e9415e7113ca567d70224c931439a1f37f38385f1f50f6d4c1217920002ba5f6"
+    },
+    "sodir": {
+      "sodir_blocks.parquet": "ed94d1c0e6ab8278a6402a08538e473ae7bc89a050b248a1fad0d68f1e21e3e0",
+      "sodir_wellbores.parquet": "8642dd414f1ac51c05c69a0faa4c15f1d9a438f24f1cbd51bc9d256ad8755e12",
+      "sodir_fields.parquet": "c37500b87f25cd6bf27335c99de39cc01a085920e598b3926f54c4450721c3d9"
+    },
+    "cost": {
+      "curated/cost_component_timeseries.csv": "20de15440f5ee4102fa06bc41d67f2f6a8ebf9fcc25fb3066a74477738aca3ca"
+    },
+    "oil_price": {
+      "us_crude_oil_first_purchase_price.csv": "63e5792fcf52f75213891955e58164bb8172eb4f2fc9f63d2cf50366a28b5d43"
+    },
+    "wind": {
+      "uswtdbCSV.zip": "177a86853dd9fb96f9752e58b93abb929ed09b6718ce55060a6ceb3e9c9bd3fe"
     }
   }
 }
