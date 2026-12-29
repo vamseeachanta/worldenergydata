@@ -198,9 +198,27 @@ class BSEEStatisticsImporter(BaseImporter):
         return normalized
 
     def validate_data(self, normalized_data: Dict[str, Any]) -> bool:
+        """Validate a normalized incident dictionary, including older records.
+
+        Optional counts are absent, None or nonnegative Python or NumPy integers.
+        If present, _invalid_counts lists count fields that failed conversion.
+        """
         valid = super().validate_data(normalized_data)
-        if isinstance(normalized_data, dict):
-            for field in normalized_data.get("_invalid_counts", ()):
+        if not isinstance(normalized_data, dict):
+            return False
+        invalid = normalized_data.get("_invalid_counts", ())
+        if not isinstance(invalid, (tuple, list)) or any(
+            not isinstance(name, str) or name not in AggregateImporter._COUNT_FIELDS
+            for name in invalid
+        ):
+            self.validation_errors.append("_invalid_counts must list count fields")
+            return False
+        for field in AggregateImporter._COUNT_FIELDS:
+            value = normalized_data.get(field)
+            # pandas excludes booleans and timedelta64 from integer scalars.
+            if field in invalid or (
+                value is not None and (not pd.api.types.is_integer(value) or value < 0)
+            ):
                 self.validation_errors.append(f"{field} must be a nonnegative integer")
                 valid = False
         return valid
