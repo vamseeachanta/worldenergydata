@@ -115,6 +115,29 @@ class TestMapAccidentType:
         """H2S release should map to 'spill'."""
         assert importer._map_accident_type("h2s release") == "spill"
 
+    def test_release_requires_explicit_evidence(self, importer):
+        for label in (
+            "- H2S detected excess of 20 ppm",
+            "- No gas release",
+            "- Fire without release of H2S",
+            "- No evidence of underwater gas release",
+            "- Gas releases",
+        ):
+            assert importer._map_accident_type(label) == "unknown"
+        assert (
+            importer._map_accident_type("- No injury - Underwater gas release")
+            == "spill"
+        )
+
+    def test_release_and_crane_failure_respect_injury_precedence(self, importer):
+        events = "- Crane Failure - Shutdown from Gas Release"
+        assert importer._map_accident_type(events) == "spill"
+        assert (
+            importer._map_accident_type(events + " - Required Evacuation") == "injury"
+        )
+        assert importer._map_accident_type("- LTA " + events) == "injury"
+        assert importer._map_severity("- LTA " + events) == "lost_time"
+
     def test_all_mapped_types_are_valid(self, importer):
         """All mapped values should be valid HSEIncident incident_type enums."""
         valid = {"injury", "spill", "equipment_failure", "violation"}

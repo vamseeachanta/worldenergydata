@@ -63,9 +63,9 @@ ACCIDENT_TYPE_MAP: Dict[str, str] = {
     "required evacuation": "injury",
     "spill": "spill",
     "pollution": "spill",
-    "h2s release": "spill",
-    "gas release": "spill",
     "equipment failure": "equipment_failure",
+    "crane failure": "equipment_failure",
+    "crane boom failure": "equipment_failure",
 }
 
 # Look only for listed categories. A dash can be unspaced (FATALITY-USCG)
@@ -75,6 +75,11 @@ _CATEGORY = re.compile(
     + "|".join(map(re.escape, ACCIDENT_TYPE_MAP))
     + r") *(?=[-–(]|> *\d+ *days?\b|$)"
 )
+
+# Releases can be embedded in descriptions such as "Shutdown from Gas Release".
+# Exclude negated text up to the next category before looking for a release.
+_NEGATED = re.compile(r"\b(?:no|non|without)\b[-– ]*[^-–]*")
+_RELEASE = re.compile(r"\b(?:(?:gas|h2s) release|release of h2s)\b")
 
 
 class BSEEIncInvImporter:
@@ -256,7 +261,10 @@ class BSEEIncInvImporter:
             or not _ACCIDENT_LABEL.validate(raw_type).is_valid
         ):
             raise ValueError("Invalid ACCIDENT_TYPE")
-        categories = _CATEGORY.findall(raw_type.lower())
+        text = raw_type.lower()
+        categories = _CATEGORY.findall(text)
+        if _RELEASE.search(_NEGATED.sub("", text)):
+            categories.append("spill")
         for label, value in ACCIDENT_TYPE_MAP.items():
             if label in categories:
                 return value

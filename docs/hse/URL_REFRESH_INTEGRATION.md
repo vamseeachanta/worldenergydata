@@ -83,9 +83,23 @@ that field. It does not rule out an injury.
 | LTA | injury | lost_time |
 | RW/JT | injury | recordable |
 | Injury, Other Injury or Required Evacuation | injury | unknown |
-| Spill, Pollution, H2S Release or Gas Release | spill | unknown |
-| Equipment Failure | equipment_failure | unknown |
+| Spill, Pollution, Gas Release, H2S Release or Release of H2S | spill | unknown |
+| Equipment Failure, Crane Failure or Crane Boom Failure | equipment_failure | unknown |
 | Other events, including Fire or Crane alone | unknown | unknown |
+
+Both readers look for explicit release phrases within a description, including
+`Underwater gas release` and `Loss well control/H2S release`. They ignore
+negated phrases such as `No gas release`. The [VR 122 report](https://www.bsee.gov/sites/bsee.gov/files/incident-summaries/data-type/090527-pdf.pdf)
+describes an uncontrolled subsea release. The [ST 52 report](https://www.bsee.gov/sites/bsee.gov/files/2026-05/ST%2052%20Arena%2014-Mar-2026.pdf)
+links a gas release to a shutdown, fire and muster. The [WD 29](https://www.bsee.gov/sites/bsee.gov/files/incident-summaries/inspection-and-enforcement/060331-pdf.pdf)
+and [SS 114](https://www.bsee.gov/sites/bsee.gov/files/reports/safety/050725-pdf.pdf)
+reports document crane failures.
+
+On the 2026-12-29 investigation archive, both readers inferred 735 injuries,
+460 spills, 12 equipment failures and 829 unknown types across 2,036 rows.
+Of 40 labels containing `Gas Release`, 37 mapped to spill and three to injury.
+The equipment failures comprised ten `Crane Failure` labels, one `Crane boom
+failure` and one `Equipment Failure`.
 
 The [GC 859 report](https://www.bsee.gov/sites/bsee.gov/files/gc-859-anadarko-10-feb-2017.pdf)
 records the evacuation of an injured worker. [30 CFR 250.188(a)(2)](https://www.govinfo.gov/content/pkg/CFR-2024-title30-vol2/xml/CFR-2024-title30-vol2-sec250-188.xml)

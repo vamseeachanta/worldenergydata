@@ -156,6 +156,50 @@ def test_publisher_labels_survive_both_readers(
 
 
 @pytest.mark.parametrize(
+    "row,expected",
+    [
+        ("5/8/2018,9:15,,GC 787,- Shutdown from Gas Release", "spill"),
+        ("5/27/2009,12:00,G22620,VR 122,- Underwater gas release", "spill"),
+        (
+            "3/14/2026,9:36,G01241,ST 52,- Shutdown from Gas Release"
+            " - Fire - Incident >$25K - Required Muster",
+            "spill",
+        ),
+        (
+            "12/15/2023,5:20,G02280,SM 130,- Shutdown from Gas Release Damaged/Disabled"
+            " Safety Sys. - Fire - Incident >$25K - Structural Damage - Required Muster",
+            "spill",
+        ),
+        ("12/4/2003,1:00,G22820,MO 862,- Loss well control/H2S release", "spill"),
+        ("5/22/2000,9:00,00605,ST 86,- Release of H2S", "spill"),
+        ("3/31/2006,8:45,00385,WD 29,- Crane Failure", "equipment_failure"),
+        ("7/25/2005,19:30,00064,SS 114,- Crane Failure", "equipment_failure"),
+        ("2/17/2006,10:00,G01142,VR 218,- Crane boom failure", "equipment_failure"),
+    ],
+)
+def test_release_and_crane_labels_in_file_and_sqlite(
+    tmp_path, session, monkeypatch, row, expected
+):
+    table = f"{INVESTIGATIONS}\n{row},DISTRICT,Complete\n"
+    local = BSEEIncInvImporter(tmp_path)
+    local.file_path.parent.mkdir()
+    local.file_path.write_text(table, encoding="cp1252")
+    (record,) = local.load()
+    assert (record["incident_type"], record["severity"]) == (expected, "unknown")
+
+    importer = BSEEIncidentsImporterURL(session)
+    data = BytesIO()
+    with ZipFile(data, "w") as archive:
+        archive.writestr(importer.processor.member, table)
+    monkeypatch.setattr(
+        importer.scraper, "download_zip_to_memory", lambda *a, **kw: data.getvalue()
+    )
+    assert importer.import_data()["error_count"] == 0
+    incident = session.query(HSEIncident).one()
+    assert (incident.incident_type, incident.severity) == (expected, "unknown")
+
+
+@pytest.mark.parametrize(
     "table",
     [
         "DATE_OCCURRED\n",
