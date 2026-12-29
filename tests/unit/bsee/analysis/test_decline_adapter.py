@@ -7,6 +7,7 @@ import pytest
 from worldenergydata.bsee.analysis.forecasting.bsee_decline_adapter import (
     BseeDeclineAdapter,
     ProductionTimeSeries,
+    _month_keys,
     _pick_col,
 )
 
@@ -564,6 +565,41 @@ def test_text_month_in_another_field_preserves_production_months(adapter, months
         ts.dates, pd.date_range("2020-01", periods=3, freq="MS")
     )
     np.testing.assert_allclose(ts.rates, [1000, 800, 600])
+
+
+@pytest.mark.parametrize("bad_month", [20201.0, np.int32(20201), "20201", "2020-1-1"])
+def test_malformed_month_cannot_double_january_rate(adapter, bad_month):
+    """The extra 15,000 bbl must never join January's 15,000 bbl in 15 days."""
+    df = pd.DataFrame(
+        {
+            "FIELD_NAME_CODE": ["A"] * 4,
+            "PRODUCTION_DATE": ["202001", "202002", "202003", bad_month],
+            "DAYS_ON_PROD": [15] * 4,
+            "MON_O_PROD_VOL": [15000, 12000, 9000, 15000],
+        }
+    )
+    with pytest.raises(ValueError, match="PRODUCTION_DATE"):
+        adapter.extract_field_production(df, "A")
+
+
+@pytest.mark.parametrize(
+    "months",
+    [
+        np.array([202001, 20201], dtype=np.int32),
+        [202001.0, 20201.0],
+        [202001.0, np.inf],
+        [202001 + 2j, 202002 + 0j],
+    ],
+)
+def test_invalid_numeric_month_column_raises(months):
+    with pytest.raises(ValueError, match="PRODUCTION_DATE"):
+        _month_keys(pd.Series(months), "PRODUCTION_DATE", "A")
+
+
+@pytest.mark.parametrize("date_col, label", [(True, "A"), ("PRODUCTION_DATE", None)])
+def test_month_keys_require_text_metadata(date_col, label):
+    with pytest.raises(ValueError, match="date_col|label"):
+        _month_keys(pd.Series([202001]), date_col, label)
 
 
 def test_one_month_in_two_formats_is_one_point(adapter):
