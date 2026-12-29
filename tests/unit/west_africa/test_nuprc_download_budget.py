@@ -1,8 +1,8 @@
 """NUPRC PDF downloads respect one caller byte budget per client (#1164).
 
 Budget arithmetic, specified independently of the code: with a budget B and
-earlier replies of total length S, the next PDF may read at most B - S bytes;
-when B - S is 0 no request starts. Synthetic 10-byte replies make the edges
+earlier replies of total length S, the next PDF may read B - S bytes plus
+one probe byte. When B - S is 0 no request starts. Synthetic replies make the edges
 easy to check: B = 20 allows two replies exactly, B = 19 refuses the second.
 """
 
@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
+from requests import Response
 
 from worldenergydata.west_africa.nigeria.nuprc_client import (
     NuprcAPIError,
@@ -23,10 +24,12 @@ REQUESTS = "worldenergydata.west_africa.nigeria.nuprc_client.requests"
 PDF = b"%PDF-1.4 x"  # 10 bytes
 
 
-class FakeResponse:
+class FakeResponse(Response):
     """Streamed reply that records how many bytes the client pulled."""
 
     def __init__(self, body=PDF, status_code=200):
+        super().__init__()
+        self.raw = self
         self.status_code = status_code
         self.body = body
         self.pulled = 0
@@ -36,11 +39,10 @@ class FakeResponse:
     def content(self):
         raise AssertionError("a budgeted download must stream, not read .content")
 
-    def iter_content(self, chunk_size=1):
-        for i in range(0, len(self.body), chunk_size):
-            chunk = self.body[i : i + chunk_size]
-            self.pulled += len(chunk)
-            yield chunk
+    def read(self, size, decode_content=True):
+        chunk = self.body[self.pulled : self.pulled + size]
+        self.pulled += len(chunk)
+        return chunk
 
     def close(self):
         self.closed = True
@@ -76,6 +78,18 @@ def test_one_byte_short_refuses_second_reply_and_caches_nothing(mock_requests):
     assert second.pulled <= 10
     assert second.closed
     assert list(client._cache.values()) == [PDF]
+
+
+@pytest.mark.parametrize("budget", [65536, 70000])
+@patch(REQUESTS)
+def test_multichunk_overflow_pulls_only_one_probe_byte(mock_requests, budget):
+    reply = FakeResponse(body=b"x" * 131072)
+    mock_requests.get.return_value = reply
+    client = _client(budget)
+    with pytest.raises(NuprcDownloadBudgetExceeded):
+        client.download_pdf("https://example.com/a.pdf")
+    assert reply.pulled == client.bytes_read == budget + 1
+    assert reply.closed and not client._cache
 
 
 @patch(REQUESTS)
@@ -135,6 +149,12 @@ def test_budget_refuses_non_integers(bad):
         NuprcClient(max_total_bytes=bad)
 
 
+@pytest.mark.parametrize("name", ["max_total_bytes", "max_retries"])
+def test_masked_scalar_integer_is_missing(name):
+    with pytest.raises(TypeError, match=name):
+        NuprcClient(**{name: np.ma.array(70000, mask=True)})
+
+
 def test_budget_refuses_negative():
     with pytest.raises(ValueError):
         NuprcClient(max_total_bytes=-1)
@@ -187,14 +207,6 @@ def test_download_refuses_malformed_url(mock_requests, url):
 # is refused with bytes_read = 400 + 1000 = 1400.
 
 
-class FakeRaw:
-    def __init__(self, told):
-        self.told = told
-
-    def tell(self):
-        return self.told
-
-
 class BrokenResponse(FakeResponse):
     """Reply whose connection drops after ``received`` wire bytes.
 
@@ -205,12 +217,16 @@ class BrokenResponse(FakeResponse):
     def __init__(self, received, told="received", yielded=0):
         super().__init__(body=b"x" * yielded)
         self.received = received
-        self.raw = FakeRaw(received if told == "received" else told)
+        self.told = received if told == "received" else told
 
-    def iter_content(self, chunk_size=1):
+    def tell(self):
+        return self.told
+
+    def read(self, size, decode_content=True):
         from requests.exceptions import ChunkedEncodingError
 
-        yield from super().iter_content(chunk_size)
+        if chunk := super().read(size, decode_content):
+            return chunk
         self.pulled = self.received
         raise ChunkedEncodingError("Connection broken: IncompleteRead")
 
