@@ -392,13 +392,13 @@ def _candidate_rows(
 
 
 def _select_reference_depth(frame: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
-    """Prefer positive TVD to MD in feet. Reject invalid or inconsistent depths."""
+    """Prefer positive TVD in feet, allowing 1% above positive MD for rounding."""
     tvd = _finite_numeric(frame["max_tvd_ft"])
     md = _finite_numeric(frame["max_md_ft"])
     invalid = (
         (frame["max_tvd_ft"].notna() & tvd.isna())
         | (frame["max_md_ft"].notna() & md.isna())
-        | tvd.gt(md)
+        | (md.gt(0) & tvd.gt(md * 1.01))
     )
     depth = tvd.where(tvd.gt(0), md)
     depth = depth.where(depth.gt(0) & ~invalid)

@@ -115,8 +115,10 @@ facility allows a unique API match. A malformed identifier rules out the row.
 
 The screen adds the configured atmospheric pressure to the gas pressure
 and divides by positive true vertical depth, using measured depth when
-needed. It rejects nonfinite readings and a true vertical depth greater
-than measured depth. Separate formations retain their own production.
+needed. It rejects nonfinite readings and treats zero depth as missing.
+When measured depth is positive, the screen allows true vertical depth
+to exceed it by up to 1% for rounding. Separate formations retain their
+own production.
 
 ## Production Ingest Lane (#751)
 

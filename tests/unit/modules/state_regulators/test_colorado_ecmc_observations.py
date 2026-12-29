@@ -325,9 +325,27 @@ def test_ambiguous_well_does_not_supply_a_depth(other_api, other_facility):
     assert build_pressure_observations(production, wells, SETTINGS).empty
 
 
+@pytest.mark.parametrize("tvd,md", [(8000, 0), (8000, 7999), (8080, 8000)])
+def test_tvd_survives_zero_or_rounded_measured_depth(tvd, md):
+    production = _production_rows([{"gas_pressure_tubing_psig": 85}])
+    wells = _wells().assign(max_tvd_ft=tvd, max_md_ft=md)
+    rows = build_pressure_observations(production, wells, SETTINGS)
+
+    assert rows["reference_depth_source"].item() == "Max_TVD"
+    assert rows["gradient_psi_ft"].item() == pytest.approx(99.7 / tvd)
+    quality = build_quality_stats(production, wells, rows, SETTINGS)
+    assert quality["filtered_missing_depth_count"] == 0
+
+
 @pytest.mark.parametrize(
     "tvd,md",
-    [(12000, 8000), (float("inf"), 8000), (None, float("inf")), (8000, float("inf"))],
+    [
+        (8081, 8000),
+        (12000, 8000),
+        (float("inf"), 8000),
+        (None, float("inf")),
+        (8000, float("inf")),
+    ],
 )
 def test_invalid_depth_pair_produces_no_gradient(tvd, md):
     production = _production_rows([{"gas_pressure_tubing_psig": 85}])
