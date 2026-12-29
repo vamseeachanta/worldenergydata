@@ -88,8 +88,6 @@ def supplement_registry(dataset, evidence, entities):
         "invalid registry",
     )
     common.validate_evidence(evidence)
-    for table in ("field_observations", "cost_observations", "milestone_observations"):
-        require(table in evidence, f"missing evidence table {table}")
     for scope, name, table, row in input_contract.scope_claims(evidence):
         existing = input_contract.name_candidate(entities, scope, name)
         if existing:
@@ -116,24 +114,37 @@ def supplement_registry(dataset, evidence, entities):
 
 
 def build_relationships(dataset, evidence, entities):
-    """Link validated field rows with an explicit development to registry entries."""
+    """Link field observations for a dataset slug, evidence dict and typed registry."""
+    require(
+        nonblank(dataset) and input_contract.DATASET_ID.fullmatch(dataset),
+        "invalid dataset identity",
+    )
+    common.validate_evidence(evidence)
+    require("field_observations" in evidence, "missing field evidence")
+    require(isinstance(entities, list), "invalid registry")
+    keys = ("entity_id", "primary_name", "entity_type", "evidence_record_id")
+    for entity in entities:
+        require(
+            isinstance(entity, dict)
+            and all(nonblank(entity.get(key)) for key in keys)
+            and entity["entity_type"] in common.TYPES,
+            "invalid registry",
+        )
     output = []
     for row in evidence["field_observations"]:
-        development = input_contract.parent_scope(row, ("development",))
-        if development is None:
+        if input_contract.parent_scope(row, ("development",)) is None:
             continue
-        target = input_contract.name_candidate(entities, "development", development)
+        target = input_contract.name_candidate(
+            entities, "development", row["development"]
+        )
         subject = f"{dataset}:{row['entity_id']}"
         if not target or subject == target["entity_id"]:
             continue
+        scope = TYPE_MAP.get(row["entity_type"], row["entity_type"])
         relation = dict(
             subject_entity_id=subject,
             object_entity_id=target["entity_id"],
-            predicate=(
-                "phase_of"
-                if TYPE_MAP.get(row["entity_type"], row["entity_type"]) == "phase"
-                else "part_of"
-            ),
+            predicate="phase_of" if scope == "phase" else "part_of",
             source_refs=[row["source_ref"]],
             source_vintage=row.get("source_vintage"),
             effective_date=None,

@@ -541,3 +541,107 @@ def test_scope_bindings_require_a_bundle(api):
     for value in (*NON_TEXT, None, "malformed"):
         with pytest.raises(ValueError, match="bundle"):
             api.storage._validate_scope_bindings(value)
+
+
+@pytest.mark.parametrize("scope", ["phase", "well"])
+@pytest.mark.parametrize("fallback", ["development", "project"])
+def test_parent_id_is_not_a_parent_name(api, inputs, tmp_path, scope, fallback):
+    template = support.field_rows()[-1]
+    fields = [
+        dict(template, entity_type="development", entity_id=key, name=name)
+        for key, name in [("K1", "Kaminho"), ("K2", "K1")]
+    ]
+    rows = [
+        dict(
+            scope=scope,
+            subject="Phase 1" if scope == "phase" else "Well 1",
+            source_ref="s1",
+            precision="year",
+            event_date=year,
+            parent_entity_id="K1",
+            development="Kaminho",
+        )
+        for year in ("2020", "2026")
+    ]
+    replace_table(inputs, "field_observations", fields)
+    replace_table(inputs, "milestone_observations", rows)
+    bundle = read_public(api, inputs, tmp_path)
+    evidence = bundle["evidence"]
+    later = evidence["milestone_observations"][1]
+    later.update(parent_entity_id=None, development=None)
+    later[fallback] = "K1"
+
+    manifest = bundle["manifest"]
+    bundle["links"] = api.build_links(
+        manifest["dataset_id"], evidence, bundle["entities"], inputs[2]
+    )
+    bundle["eligibility"] = api.eligibility_matrix(bundle["links"], [])
+    bundle["eligibility"] = support.reviewed_matrix(bundle)
+    manifest["eligibility_sha256"] = api.row_fingerprint(bundle["eligibility"])
+    reject_rewritten(api, bundle, tmp_path, "parent")
+    replace_table(inputs, "milestone_observations", evidence["milestone_observations"])
+    with pytest.raises(ValueError, match="parent"):
+        api.build_integration(*inputs)
+
+
+@pytest.mark.parametrize("regenerate", [False, True])
+@pytest.mark.parametrize("member", ["field", "development_phase"])
+def test_membership_rejects_renamed_entities(api, inputs, tmp_path, member, regenerate):
+    cameia = dict(support.field_rows()[0], entity_type=member, development="Alpha")
+    fields = [cameia] + [
+        dict(
+            support.field_rows()[-1],
+            entity_type="development",
+            entity_id=key,
+            name=name,
+        )
+        for key, name in [("ao-alpha", "Alpha"), ("ao-beta", "Beta")]
+    ]
+    replace_table(inputs, "field_observations", fields)
+    bundle = read_public(api, inputs, tmp_path)
+    dataset = bundle["manifest"]["dataset_id"]
+    assert bundle["relationships"][0]["object_entity_id"] == f"{dataset}:ao-alpha"
+    entities = {e["origin_entity_id"]: e for e in bundle["entities"]}
+    if regenerate:
+        entities["ao-alpha"]["primary_name"] = "Beta"
+        entities["ao-beta"]["primary_name"] = "Alpha"
+        bundle["relationships"] = api.build_relationships(
+            dataset, bundle["evidence"], bundle["entities"]
+        )
+        assert bundle["relationships"][0]["object_entity_id"] == f"{dataset}:ao-beta"
+    else:
+        entities["ao-cameia"]["primary_name"] = "Another subject"
+    reject_rewritten(api, bundle, tmp_path, "registry|relationship")
+
+
+def test_scope_claims_and_relationship_input_domains(api):
+    evidence = support.evidence_tables([])
+    for invalid in (*NON_TEXT, None, "bad input"):
+        with pytest.raises(ValueError, match="evidence"):
+            list(api.input_contract.scope_claims(invalid))
+        with pytest.raises(ValueError, match="dataset"):
+            api.build_relationships(invalid, evidence, [])
+        with pytest.raises(ValueError, match="evidence"):
+            api.build_relationships("synthetic", invalid, [])
+        with pytest.raises(ValueError, match="registry"):
+            api.build_relationships("synthetic", evidence, [invalid])
+        if not isinstance(invalid, list):
+            with pytest.raises(ValueError, match="registry"):
+                api.build_relationships("synthetic", evidence, invalid)
+
+
+@pytest.mark.parametrize(
+    "key",
+    ["entity_id", "primary_name", "entity_type", "evidence_record_id", "source_ref"],
+)
+def test_registry_columns_match_observations(api, inputs, tmp_path, key):
+    bundle = read_public(api, inputs, tmp_path)
+    for entity in bundle["entities"]:
+        del entity[key]
+    with pytest.raises(ValueError, match="registry"):
+        api.storage._validate_scope_bindings(bundle)
+    for value in (*NON_TEXT, None, "  ", "incorrect"):
+        for entity in bundle["entities"]:
+            entity[key] = value
+        with pytest.raises(ValueError, match="registry"):
+            api.storage._validate_scope_bindings(bundle)

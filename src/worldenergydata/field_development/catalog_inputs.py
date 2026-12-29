@@ -151,10 +151,12 @@ def name_candidate(entities, scope, name):
 
 
 def parent_scope(row, keys=("parent_entity_id", "development", "project")):
-    """Use a tuple of nonblank keys to find the first assigned text in a row dict.
+    """Return the first assigned (column, text) pair in a row dict, or None.
 
-    Nulls, blanks and padded Unassigned values are optional. Validate even the
-    lower-priority values so an explicit parent cannot hide a malformed project.
+    Keys must be a nonempty tuple of nonblank strings. Keep the column because
+    a parent ID can spell another development's name. Skip absent, null, blank
+    and padded Unassigned values. Validate lower-priority values too so an
+    explicit parent cannot hide a malformed project.
     """
     require(isinstance(row, dict), "invalid parent row")
     require(
@@ -170,7 +172,7 @@ def parent_scope(row, keys=("parent_entity_id", "development", "project")):
             continue
         require(isinstance(value, str), f"invalid parent {key}")
         if parent is None and value.strip() not in {"", "Unassigned"}:
-            parent = value
+            parent = (key, value)
     return parent
 
 
@@ -189,11 +191,17 @@ def cost_scope(row):
 
 
 def scope_claims(evidence):
-    """Yield typed claims from validated field, cost and milestone tables."""
+    """Yield claims from a dict of validated field, cost and milestone row lists."""
+    require(isinstance(evidence, dict), "invalid evidence")
+    for table in ("field_observations", "cost_observations", "milestone_observations"):
+        require(
+            isinstance(evidence.get(table), list)
+            and all(isinstance(row, dict) for row in evidence[table]),
+            f"missing or invalid evidence table {table}",
+        )
     for row in evidence["field_observations"]:
-        development = parent_scope(row, ("development",))
-        if development is not None:
-            yield "development", development, "field_observations", row
+        if parent_scope(row, ("development",)) is not None:
+            yield "development", row["development"], "field_observations", row
     for row in evidence["cost_observations"]:
         scope = cost_scope(row)
         if scope:

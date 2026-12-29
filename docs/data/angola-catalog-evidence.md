@@ -56,14 +56,21 @@ An in-memory draft can also be queried locally after building it.
   match receive supplemental IDs. Unmatched fields and developments and other
   scopes such as `wellhead` require a null ID and `unresolved` status.
 - Phase and well milestones use the parent ID first, then the development,
-  then the project. When a milestone needs a name match, the builder, writer
-  and reader reject conflicting parents for that type and name. Without a
-  milestone, distinct original IDs can retain different parents.
+  then the project. For the same type and name, the builder, writer and reader
+  require the same parent column and exact value, or no parent on either row.
+  They reject comparisons across columns even when the text matches. For
+  example, a parent ID of `K1` and a development named `K1` may identify
+  different developments. This also applies to matches with registered wells
+  and phases. Without a milestone, distinct original IDs can retain different
+  parents.
 - Parent values must be text or null. Missing keys, nulls, blank values and
   `Unassigned` with surrounding whitespace count as missing. An unassigned
   development creates no membership. An unassigned project cost keeps its
   original subject and remains unresolved.
 - The writer and reader check each field link against the original field ID.
+  For each exported registry ID they check the type, primary name, evidence
+  record ID and source reference against the observations. They rebuild
+  supported `part_of` and `phase_of` memberships from that independent registry.
   A development can have field memberships without any direct observations.
 - A date range uses two ordered bounds of the same precision separated by
   `/`. Use `YYYY`, `YYYY-MM` or `YYYY-MM-DD` with ASCII digits and calendar

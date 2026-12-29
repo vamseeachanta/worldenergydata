@@ -22,6 +22,7 @@ else:
 TABLES = common.TABLES
 input_contract = common.input_contract
 validation = common.validation
+nonblank = validation.nonblank
 canonical = common.canonical
 digest_bytes = common.digest_bytes
 validate_evidence = common.validate_evidence
@@ -218,11 +219,9 @@ def read_bundle(out_dir, public_only=False):
 def _validate_scope_bindings(bundle):
     """Check a decoded catalog bundle after evidence and foreign-key validation."""
     validation.require(isinstance(bundle, dict), "invalid catalog bundle")
-    dataset = bundle["manifest"]["dataset_id"]
-    entities, evidence = bundle["entities"], bundle["evidence"]
+    dataset, evidence = bundle["manifest"]["dataset_id"], bundle["evidence"]
     links = {r["record_id"]: r for r in bundle["links"]["records"]}
-    # Recreate supplemental IDs from evidence. A rewritten registry must not
-    # make a redirected link look like the original typed subject.
+    # Only observations can establish the expected identities.
     originals = registry.build_registry(dataset, evidence["field_observations"])
     expected = registry.supplement_registry(dataset, evidence, originals)
     by_id = {e["entity_id"]: e for e in expected}
@@ -235,28 +234,28 @@ def _validate_scope_bindings(bundle):
             entity_id = link.get("entity_id")
             validation.require(
                 link.get("table") == table
-                and validation.nonblank(link.get("subject"))
+                and nonblank(link.get("subject"))
                 and link["subject"] == name
-                and validation.nonblank(link.get("link_status"))
+                and nonblank(link.get("link_status"))
                 and link["link_status"] == ("candidate" if target else "unresolved")
-                and "entity_id" in link,
+                and "entity_id" in link
+                and (entity_id is None or nonblank(entity_id))
+                and entity_id == (target["entity_id"] if target else None),
                 f"{table} link does not match observation scope",
             )
-            if target:
-                registered = input_contract.name_candidate(
-                    entities, target["entity_type"], name
-                )
-                validation.require(
-                    registered is not None
-                    and validation.nonblank(entity_id)
-                    and entity_id == registered["entity_id"] == target["entity_id"],
-                    f"{table} link does not match typed subject",
-                )
-            else:
-                validation.require(entity_id is None, f"unexpected {table} target")
 
+    # Deferred entities may be absent. Check each exported identity by ID.
+    identity = ("entity_type", "primary_name", "evidence_record_id", "source_ref")
+    for entity in bundle["entities"]:
+        validation.require(nonblank(entity.get("entity_id")), "invalid registry ID")
+        original = by_id.get(entity["entity_id"], {})
+        for key in identity:
+            validation.require(
+                nonblank(entity.get(key)) and entity[key] == original.get(key),
+                f"registry {key} does not match evidence",
+            )
     # Rebuild native IDs before CSV turns null dates and vintages into empty cells.
-    relationships = registry.build_relationships(dataset, evidence, entities)
+    relationships = registry.build_relationships(dataset, evidence, expected)
     supported = {
         r["relationship_id"]: r for r in validation.parsed_csv(csv_bytes(relationships))
     }
