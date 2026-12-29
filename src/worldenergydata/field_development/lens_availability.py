@@ -81,19 +81,21 @@ def _hpht(badge):
     classification = badge.get("class")
     if badge.get("basis") not in ("reservoir", "subsea_system"):
         return _state("unavailable", ("basis",), "unsupported_basis")
+    pressure = badge.get("pressure_psi")
+    valid_pressure = _finite(pressure) and pressure >= 0
     if severity == "class-only" and (
-        isinstance(classification, str)
-        and classification.strip()
-        or _finite(badge.get("pressure_psi"))
+        isinstance(classification, str) and classification.strip() or valid_pressure
     ):
         return _state("partial", ("reservoir_equipment_comparison",), "class_only")
     if severity not in ("within", "at-rating", "over-rating"):
         return _state("unavailable", ("severity",), "unknown_or_absent_signal")
-    missing = [
-        key
-        for key in ("pressure_psi", "equip_rating_psi", "exceedance_pct")
-        if not _finite(badge.get(key))
-    ]
+    missing = []
+    if not valid_pressure:
+        missing.append("pressure_psi")
+    if not _finite(badge.get("equip_rating_psi")) or badge["equip_rating_psi"] <= 0:
+        missing.append("equip_rating_psi")
+    if not _finite(badge.get("exceedance_pct")):
+        missing.append("exceedance_pct")
     if badge.get("basis") != "reservoir":
         missing.append("reservoir_basis")
     return (

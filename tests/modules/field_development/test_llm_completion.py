@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from worldenergydata.field_development import (
@@ -60,6 +61,108 @@ def test_clean_concept_first_try():
     assert result.ok is True
     assert result.repairs_used == 0
     assert len(client.messages.calls) == 1
+
+
+def test_wet_tree_spar_needs_no_repair():
+    concept = FieldConcept(
+        name="Perdido",
+        concept_type=ConceptType.SPAR,
+        tree_type=TreeType.WET,
+        water_depth_m=2450,
+    )
+    client = _FakeClient([concept])
+    result = complete_concept("Wet-tree spar", client=client, max_repairs=0)
+    assert result.ok and result.concept == concept
+    assert "TLP/Spar = dry" not in client.messages.calls[0]["system"]
+
+
+def test_wet_tree_tlp_needs_no_repair():
+    # BSEE Hurricane Lili report, §4.1.1 and Fig. 23. 3,300 ft × 0.3048 m/ft.
+    concept = FieldConcept(
+        name="Allegheny", concept_type="tlp", tree_type="wet", water_depth_m=1005.84
+    )
+    client = _FakeClient([concept])
+    result = complete_concept(
+        "Wet-tree TLP", client=client, max_repairs=np.int32(0), max_tokens=np.int32(512)
+    )
+    assert result.ok and result.concept == concept and result.repairs_used == 0
+    request = client.messages.calls[0]
+    assert (
+        "TLPs, spars and semisub_fps concepts may use wet or dry trees"
+        in request["system"]
+    )
+    assert "tlp ~300–1580 m" in request["system"]
+    assert type(request["max_tokens"]) is int
+
+
+def test_dry_tree_semisub_needs_no_repair():
+    # DNV GL feasibility study in Offshore, 8,000 ft × 0.3048 m/ft.
+    concept = FieldConcept(
+        name="DTS",
+        concept_type="semisub_fps",
+        tree_type="dry",
+        water_depth_m=2438.4,
+        num_wells=np.int32(2),
+        num_trees=np.int32(2),
+    )
+    client = _FakeClient([concept, concept])
+    result = complete_concept("Dry-tree semisubmersible", client=client, max_repairs=1)
+    assert result.ok and result.concept == concept
+    assert result.repairs_used == 0
+    assert len(client.messages.calls) == 1
+
+
+@pytest.mark.parametrize("argument", ["max_repairs", "max_tokens"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "ns"),
+        np.datetime64("2025-01-01"),
+        1j,
+        "one",
+        1.5,
+    ],
+)
+def test_invalid_completion_limits_rejected_before_call(argument, value):
+    client = _FakeClient([_clean()])
+    with pytest.raises(ValueError, match=argument):
+        complete_concept("a tieback", client=client, **{argument: value})
+    assert not client.messages.calls
+
+
+@pytest.mark.parametrize(
+    "argument, value", [("brief", " "), ("model", ""), ("max_tokens", 0)]
+)
+def test_invalid_completion_request(argument, value):
+    client = _FakeClient([_clean()])
+    with pytest.raises(ValueError, match=argument):
+        complete_concept(client=client, **{"brief": "a tieback", argument: value})
+    assert not client.messages.calls
+
+
+def test_invalid_client_rejected():
+    with pytest.raises(ValueError, match="client"):
+        complete_concept("a tieback", client=np.bool_(True))
+
+
+def test_negative_budget_rejected_before_call():
+    client = _FakeClient([])
+    with pytest.raises(ValueError, match="max_repairs"):
+        complete_concept("a tieback", client=client, max_repairs=-1)
+    assert not client.messages.calls
+
+
+def test_missing_parsed_concept_fails_completion():
+    client = _FakeClient([_bad_tieback(), None])
+    result = complete_concept("a tieback", client=client)
+    assert not result.ok and result.concept is None
+    assert result.repairs_used == 1
+    assert [v.code for v in result.violations] == ["missing_parsed_output"]
 
 
 def test_repairs_then_succeeds():

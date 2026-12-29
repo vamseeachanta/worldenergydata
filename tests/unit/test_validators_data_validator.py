@@ -4,9 +4,11 @@
 import os
 import sys
 import tempfile
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -33,6 +35,29 @@ def clean_df():
 
 
 class TestDataValidatorInit:
+    @pytest.mark.parametrize(
+        "content", ["", "validation:", "validation:\n  numeric_fields:"]
+    )
+    def test_empty_settings_use_defaults(self, tmp_path, content):
+        cfg = tmp_path / "val.yaml"
+        cfg.write_text(content)
+        result = DataValidator(cfg).validate_dataframe(pd.DataFrame({"value": ["bad"]}))
+        assert result["type_issues"] == ["value: 1 non-numeric values"]
+
+    def test_scalar_numeric_field_is_one_column(self, tmp_path):
+        cfg = tmp_path / "val.yaml"
+        cfg.write_text("validation:\n  numeric_fields: pressure")
+        result = DataValidator(cfg).validate_dataframe(
+            pd.DataFrame({"pressure": ["bad"]})
+        )
+        assert result["type_issues"] == ["pressure: 1 non-numeric values"]
+
+    def test_malformed_field_list_is_rejected(self, tmp_path):
+        cfg = tmp_path / "val.yaml"
+        cfg.write_text("validation:\n  numeric_fields: [false]")
+        with pytest.raises(ValueError, match="numeric_fields"):
+            DataValidator(cfg).validate_dataframe(pd.DataFrame({"value": [1]}))
+
     def test_init_without_config(self):
         v = DataValidator()
         assert v.config == {}
@@ -83,6 +108,90 @@ class TestValidateDataframe:
         df = pd.DataFrame({"id": [1, 1, 2], "name": ["a", "b", "c"]})
         result = validator.validate_dataframe(df, unique_field="id")
         assert any("duplicate" in i for i in result["issues"])
+        assert result["valid"] is False
+
+    def test_missing_unique_field_fails(self, validator):
+        result = validator.validate_dataframe(
+            pd.DataFrame({"x": [1]}), unique_field="id"
+        )
+        assert result["valid"] is False
+        assert "id" in result["issues"][0]
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            ["offline", "bad"],
+            pd.Series(["offline", "bad"], dtype="string"),
+            pd.Series(["offline", "offline"], dtype="category"),
+            [True, False],
+            [float("inf"), -float("inf")],
+            pd.to_datetime(["2025-01-01", "2025-01-02"]),
+            pd.to_datetime(["2025-01-01", "2025-01-02"], utc=True),
+            pd.to_timedelta(["10:00:00", "11:00:00"]),
+            [1 + 2j, 3 + 0j],
+            pd.Series([np.ma.masked, np.bool_(True)], dtype=object),
+        ],
+    )
+    def test_no_usable_measurements(self, validator, values):
+        result = validator.validate_dataframe(pd.DataFrame({"value": values}))
+        assert result["valid"] is False
+        assert result["quality_score"] == 95
+        assert result["type_issues"] == ["value: 2 non-numeric values"]
+
+    def test_zero_filled_sparse_measurements(self, validator):
+        values = pd.Series(
+            [0.0, 0.0, 25.0, 0.0, 0.0], dtype=pd.SparseDtype("float64", 0)
+        )
+        result = validator.validate_dataframe(pd.DataFrame({"value": values}))
+        assert result["valid"] is True
+        assert result["quality_score"] == 100
+        assert result["issues"] == []
+
+    def test_mixed_measurements_count_only_finite_reals(self, validator):
+        values = pd.Series(
+            [
+                np.int32(0),
+                "2.5",
+                True,
+                np.bool_(False),
+                np.ma.masked,
+                np.timedelta64(1, "ns"),
+                np.datetime64("2025-01-01"),
+                datetime(2025, 1, 1),
+                timedelta(hours=1),
+                np.complex128(2),
+                "bad",
+            ],
+            dtype=object,
+        )
+        result = validator.validate_dataframe(pd.DataFrame({"value": values}))
+        assert result["valid"] is True
+        assert result["type_issues"] == ["value: 9 non-numeric values"]
+
+    def test_fully_missing_measurements_only_penalize_missingness(self, validator):
+        df = pd.DataFrame({"value": [None, np.nan]})
+        result = validator.validate_dataframe(df)
+        assert result["valid"] is False
+        assert result["quality_score"] == 60
+        assert not result.get("type_issues")
+
+    def test_missing_threshold_before_rounding(self, validator):
+        df = pd.DataFrame({"a": [None] * 61 + [1] * 142})
+        result = validator.validate_dataframe(df)
+        assert result["valid"] is False
+        assert result["quality_score"] == 60
+
+    def test_null_is_not_a_type_error(self, validator):
+        df = pd.DataFrame({"value": [1, 2, 3, 4, None]})
+        result = validator.validate_dataframe(df)
+        assert not result.get("type_issues")
+        assert result["quality_score"] == 80
+
+    def test_duplicate_columns_fail(self, validator):
+        df = pd.DataFrame([[1, 2]], columns=["id", "id"])
+        result = validator.validate_dataframe(df)
+        assert result["valid"] is False
+        assert "duplicate column" in result["issues"][0].lower()
 
     def test_high_missing_data_marks_invalid(self, validator):
         df = pd.DataFrame(

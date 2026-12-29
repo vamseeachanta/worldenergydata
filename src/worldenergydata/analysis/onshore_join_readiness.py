@@ -37,7 +37,7 @@ STATUSES = {
 
 def normalize_api(value: str, state: str) -> str | None:
     """Remove separator hyphens/spaces from a complete, state-qualified API."""
-    if not isinstance(value, str) or not re.fullmatch(r"[0-9 -]+", value):
+    if not isinstance(value, str) or not re.fullmatch(r" *[0-9][0-9 -]*[0-9] *", value):
         return None
     digits = value.replace("-", "").replace(" ", "")
     prefix = API_PREFIX.get(state)
@@ -140,6 +140,8 @@ def _key(row: dict, entry: dict) -> tuple | None:
         if not isinstance(value, str) or not value.strip():
             return None
         value = value.strip()
+        if key == "state" and value != entry["state"]:
+            return None
         if key in {"api10", "api12", "api14"}:
             value = normalize_api(value, entry["state"])
             # The suffix on the canonical name defines the exact grain.

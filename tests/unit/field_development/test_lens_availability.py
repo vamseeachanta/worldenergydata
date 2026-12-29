@@ -168,6 +168,40 @@ def test_class_only_hpht_retains_partial_state(registry):
     )
 
 
+@pytest.mark.parametrize(
+    "field, bad",
+    [("equip_rating_psi", 0), ("equip_rating_psi", -1), ("pressure_psi", -1)],
+)
+def test_impossible_hpht_comparison(registry, field, bad):
+    value = payload()
+    badge = value["risk"]["hpht"]
+    badge.update(pressure_psi=25000, severity="over-rating", exceedance_pct=25)
+    badge[field] = bad
+    hpht = project(registry, value)["underwriting"]["subpanels"]["hpht"]
+    assert hpht["status"] == "unavailable"
+    assert hpht["missing_dimensions"] == [field]
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), "", True])
+def test_invalid_ownership_keeps_lease_partial(registry, bad):
+    value = payload()
+    lease = value["landman"]["leases"][0]
+    lease.update(
+        status="active",
+        effective_date="2020-01-01",
+        expiration_date="2030-01-01",
+        lease_type="oil",
+        area_block="AA001",
+        operator_of_record_history=["A"],
+        current_owners=[{"ASSIGNMENT_PCT": 100.0}],
+    )
+    assert project(registry, value)["landman"]["status"] == "available"
+    lease["current_owners"][0]["ASSIGNMENT_PCT"] = bad
+    panel = project(registry, value)["landman"]
+    assert panel["status"] == "partial"
+    assert panel["missing_dimensions"] == ["per_lease_working_interest"]
+
+
 @pytest.mark.parametrize("classification", [True, False, "", "   ", "\t", None, 1])
 def test_class_only_hpht_requires_nonblank_string_or_pressure(registry, classification):
     value = payload()

@@ -40,15 +40,12 @@ HOST_DEPTH_ENVELOPES_M: dict[ConceptType, tuple[float, float]] = {
     ConceptType.SUBSEA_TO_SHORE: (0.0, 3000.0),
 }
 
-# Concepts whose trees are necessarily wet (subsea).
-_WET_TREE_CONCEPTS = {
-    ConceptType.SEMISUB_FPS,
+# The screening model assumes wet trees for these concepts.
+WET_TREE_ONLY_CONCEPTS = (
     ConceptType.FPSO,
     ConceptType.SUBSEA_TIEBACK,
     ConceptType.SUBSEA_TO_SHORE,
-}
-# Concepts whose trees are necessarily dry (surface, on the host).
-_DRY_TREE_CONCEPTS = {ConceptType.TLP, ConceptType.SPAR}
+)
 
 
 @dataclass(frozen=True)
@@ -92,8 +89,8 @@ def is_sane(concept: FieldConcept) -> bool:
 
 
 def _check_wet_tree_well_tree_parity(c: FieldConcept) -> list[SanityViolation]:
-    """Wet-tree fields: one subsea tree per well → num_trees == num_wells."""
-    is_wet = c.tree_type == TreeType.WET or c.concept_type in _WET_TREE_CONCEPTS
+    """Check a validated wet-tree concept when both counts are supplied."""
+    is_wet = c.tree_type == TreeType.WET or c.concept_type in WET_TREE_ONLY_CONCEPTS
     if is_wet and c.num_wells is not None and c.num_trees is not None:
         if c.num_trees != c.num_wells:
             return [
@@ -146,27 +143,19 @@ def _check_depth_envelope(c: FieldConcept) -> list[SanityViolation]:
 
 
 def _check_tree_type_consistency(c: FieldConcept) -> list[SanityViolation]:
-    """tree_type must agree with concepts that fix it (TLP/Spar dry; subsea wet)."""
+    """Check a validated concept with optional host and tree types.
+
+    TLPs, spars and semisubmersibles can serve surface or subsea trees.
+    """
     if c.tree_type is None or c.concept_type is None:
         return []
-    if c.concept_type in _DRY_TREE_CONCEPTS and c.tree_type != TreeType.DRY:
+    if c.concept_type in WET_TREE_ONLY_CONCEPTS and c.tree_type != TreeType.WET:
         return [
             SanityViolation(
                 code="tree_type_concept_conflict",
                 field="tree_type",
                 message=(
-                    f"concept '{c.concept_type.value}' uses dry trees, "
-                    f"got tree_type='{c.tree_type.value}'"
-                ),
-            )
-        ]
-    if c.concept_type in _WET_TREE_CONCEPTS and c.tree_type != TreeType.WET:
-        return [
-            SanityViolation(
-                code="tree_type_concept_conflict",
-                field="tree_type",
-                message=(
-                    f"concept '{c.concept_type.value}' uses wet (subsea) trees, "
+                    f"the model requires wet trees for '{c.concept_type.value}', "
                     f"got tree_type='{c.tree_type.value}'"
                 ),
             )
