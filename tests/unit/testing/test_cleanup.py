@@ -90,6 +90,52 @@ def test_archive_rejects_hard_links_before_any_writes(tmp_path):
         namespace["test_depth"]()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="requires a Windows junction")
+@pytest.mark.parametrize("outside_suite", [False, True])
+def test_archive_rejects_windows_junction(tmp_path, outside_suite):
+    suite = tmp_path / "tests"
+    suite.mkdir()
+    real = (tmp_path if outside_suite else suite) / "deep"
+    real.mkdir()
+    source = real / "test_depth.py"
+    original = b"def test_depth(): assert 1200 <= 500\ndef test_ok(): assert True\n"
+    source.write_bytes(original)
+    alias = suite / "deep_alias"
+    subprocess.run(["cmd", "/c", "mklink", "/J", alias, real], check=True)
+    try:
+        selected = f"{alias / source.name}::test_depth"
+        with pytest.raises(ValueError, match="^obsolete_tests"):
+            analyze_and_cleanup(suite, False, obsolete_tests=[selected])
+
+        assert source.read_bytes() == original
+        assert not (suite / "archived_tests").exists()
+        namespace = {}
+        exec(source.read_bytes(), namespace)
+        with pytest.raises(AssertionError):
+            namespace["test_depth"]()
+    finally:
+        subprocess.run(["cmd", "/c", "rmdir", alias], check=True)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks may require privileges")
+def test_archive_rejects_symlinked_suite_root(tmp_path):
+    real = tmp_path / "deep"
+    real.mkdir()
+    source = real / "test_depth.py"
+    original = b"def test_depth(): assert 1200 <= 500\ndef test_ok(): assert True\n"
+    source.write_bytes(original)
+    alias = tmp_path / "deep_alias"
+    alias.symlink_to(real, target_is_directory=True)
+
+    # rglob follows a symlink at the root even when it skips child symlinks.
+    with pytest.raises(ValueError, match="^obsolete_tests"):
+        analyze_and_cleanup(
+            alias, False, obsolete_tests=[f"{alias / source.name}::test_depth"]
+        )
+    assert source.read_bytes() == original
+    assert not (real / "archived_tests").exists()
+
+
 def test_archive_error_stops_cleanup(tmp_path):
     source = tmp_path / "test_rate.py"
     original = "def  test_rate_legacy(): assert 0.3048 > 0\n"
