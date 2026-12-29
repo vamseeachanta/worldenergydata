@@ -32,6 +32,10 @@ version = "6.0.1"
 """
 # uv run --no-project --python 3.12 python ARGS -> python3 ARGS
 FAKE_UV = """#!/usr/bin/env bash
+if [[ " $* " == *" pytest "* ]]; then
+  echo "pytest nightly=$WED_NIGHTLY fast=$WED_FAST_GATE"
+  exit 0
+fi
 while [ $# -gt 0 ] && [ "$1" != python ]; do shift; done
 shift
 exec python3 "$@"
@@ -162,3 +166,60 @@ def test_ci_lint_reads_the_same_versions_and_selection() -> None:
         "--check-only --diff --filter-files",
     ):
         assert shared in local, shared
+
+
+def _run_changed(repo: Path, *args: str) -> subprocess.CompletedProcess:
+    """Run the real selection script and record both pytest environments."""
+    bin_dir = repo.parent / "bin"
+    bin_dir.mkdir()
+    _executable(bin_dir / "uv", FAKE_UV)
+    return subprocess.run(
+        ["bash", str(ROOT / "scripts/test_changed.sh"), "--base", "base", *args],
+        cwd=repo,
+        env={
+            **os.environ,
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "WED_FAST_GATE": "1",
+        },
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_changed_rejects_missing_merge_base(repo: Path) -> None:
+    _git(
+        repo,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "--allow-empty",
+        "-qm",
+        "tip",
+    )
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo)
+    (repo / ".git/shallow").write_bytes(head)
+    result = _run_changed(repo)
+    assert result.returncode == 2, result.stdout
+    assert "nothing to run" not in result.stdout
+
+
+@pytest.mark.parametrize("args", [(), ("--dry-run",)])
+def test_changed_selector_failure_is_fatal_even_with_smoke(repo: Path, args) -> None:
+    (repo / "scripts/ci/select_test_targets.py").write_text(
+        'raise RuntimeError("selection failed")\n', encoding="utf-8"
+    )
+    (repo / "tests/unit/core").mkdir(parents=True)
+    result = _run_changed(repo, *args)
+    assert "selection failed" in result.stderr
+    assert "tests/unit/core" in result.stdout
+    assert result.stdout.count("pytest nightly=") == (0 if args else 1)
+    assert result.returncode == 2, result.stdout
+
+
+def test_changed_all_clears_fast_gate_for_both_runs(repo: Path) -> None:
+    (repo / "tests/unit").mkdir(parents=True)
+    result = _run_changed(repo, "--all")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.count("pytest nightly=1 fast=\n") == 2

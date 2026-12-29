@@ -13,7 +13,7 @@
 # and quarantine. CI spreads the shards over several jobs; here every xdist
 # shard runs in one pytest -n auto session and the seq shards run after it.
 # If the selector fails, the script falls back to the changed test files plus
-# the always-on smoke set. Works on Linux, macOS and Git Bash on Windows.
+# a smoke subset for diagnostics and still exits nonzero.
 set -uo pipefail
 
 all=0 dry=0 base=origin/main extra=()
@@ -74,6 +74,7 @@ started=$(date +%s)
 status=0
 if [ "$all" -eq 1 ]; then
   # Same split as .github/workflows/main-full-run.yml (WED_NIGHTLY=1: every marker).
+  unset WED_FAST_GATE
   targets=()
   for p in tests/*; do
     case "$p" in tests/integration|tests/performance|tests/__pycache__) continue ;; esac
@@ -94,8 +95,13 @@ fi
 if ! git rev-parse --verify -q "$base^{commit}" >/dev/null; then
   echo "test_changed: base ref $base not found; fetch it or pass --base REF" >&2; exit 2
 fi
-changed=$( { git diff --no-renames --name-only "$base"...HEAD; git diff --no-renames --name-only HEAD;
-             git ls-files --others --exclude-standard; } | tr -d '\r' | sort -u)
+changed=$(
+  {
+    git diff --no-renames --name-only "$base"...HEAD &&
+    git diff --no-renames --name-only HEAD &&
+    git ls-files --others --exclude-standard
+  } | tr -d '\r' | sort -u
+) || { echo "test_changed: could not list changes against $base" >&2; exit 2; }
 if [ -z "$changed" ]; then echo "test_changed: no changed files against $base; nothing to run"; exit 0; fi
 echo "test_changed: $(printf '%s\n' "$changed" | wc -l | tr -d ' ') changed file(s) against $base"
 
@@ -126,6 +132,7 @@ if sel=$(printf '%s\n' "$changed" | GITHUB_EVENT_NAME=pull_request "${py[@]}" sc
   printf '%s\n' "$sel" | grep '^scope='
 else
   how=fallback
+  status=2
   echo "test_changed: selector failed; running changed test files plus smoke" >&2
   printf '%s\n' "${sel:-}" "${flat:-}" | tail -5 >&2
   for t in tests/unit/core tests/unit/common tests/contracts tests/workflows tests/governance; do
@@ -137,7 +144,7 @@ else
 fi
 echo "xdist targets ($how): ${xdist:-none}"
 echo "seq targets ($how): ${seq:-none}"
-[ "$dry" -eq 1 ] && exit 0
+[ "$dry" -eq 1 ] && exit "$status"
 
 # shellcheck disable=SC2086 # targets are space-separated lists of paths
 [ -z "${xdist// /}" ] || run WED_FAST_GATE=1 $xdist -n auto --dist=worksteal --timeout=60 --durations=10 || status=$?
