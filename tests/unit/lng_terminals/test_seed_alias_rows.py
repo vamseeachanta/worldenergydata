@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -133,6 +135,47 @@ def test_repeated_target_id_reports_conflict(tmp_path, reverse, capacity):
 
     with pytest.raises(ValueError, match=f"Duplicate terminal_id: {target}"):
         TerminalLoader(path).load()
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("capacity", [None, 70.0])
+def test_repeated_alias_id_reports_conflict(tmp_path, reverse, capacity):
+    alias, target = RAS_LAFFAN
+    path = _seed_rows(
+        tmp_path, [alias, target, alias], **{target: {"capacity_mtpa": None}}
+    )
+    rows = pd.read_csv(path)
+    rows.loc[2, "terminal_id"] = f" {alias} "
+    rows.loc[2, "capacity_mtpa"] = capacity
+    (rows.iloc[::-1] if reverse else rows).to_csv(path, index=False)
+
+    with pytest.raises(ValueError, match=f"Duplicate terminal_id: {alias}"):
+        TerminalLoader(path).load()
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.int32(1),
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2024, 2, 29),
+        np.datetime64("2024-02-29"),
+        1 + 2j,
+        "invalid",
+    ],
+)
+def test_alias_resolution_requires_parsed_terminals(invalid):
+    loader = TerminalLoader(SEED)
+    with pytest.raises(ValueError):
+        loader._drop_alias_rows(invalid)
+    with pytest.raises(ValueError):
+        loader._drop_alias_rows([invalid])
 
 
 def test_kribi_keeps_its_verified_decommissioned_status():

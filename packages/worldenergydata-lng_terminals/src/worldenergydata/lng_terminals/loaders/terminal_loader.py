@@ -11,7 +11,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pandas as pd
-from pydantic import ValidationError
+from pydantic import InstanceOf, ValidationError, validate_call
 
 from ..constants import (
     SourceReliability,
@@ -83,7 +83,7 @@ class TerminalLoader:
 
         Raises:
             FileNotFoundError: If the data file does not exist.
-            ValueError: If the format is unsupported or an alias target ID repeats.
+            ValueError: If the format is unsupported or an alias or target ID repeats.
         """
         self.logger.info("Loading terminal data from %s", self.file_path)
 
@@ -158,8 +158,11 @@ class TerminalLoader:
             )
         return status == "verified" or self.include_unverified
 
-    def _drop_alias_rows(self, terminals: list[LNGTerminal]) -> list[LNGTerminal]:
-        """Drop parsed terminals that repeat a plant another terminal carries.
+    @validate_call(config={"strict": True})
+    def _drop_alias_rows(
+        self, terminals: list[InstanceOf[LNGTerminal]]
+    ) -> list[LNGTerminal]:
+        """Resolve plant aliases in a list of parsed LNGTerminal instances.
 
         PLANT_ALIASES maps a second seed ID to the cost-linked ID of the same
         plant (#2345). Loading both would count the plant's capacity twice,
@@ -168,13 +171,13 @@ class TerminalLoader:
         after parsing, so surrounding whitespace cannot hide a pair.
 
         Carry over cited status when the target does not cite it, and
-        cited capacity when the target has no value. Repeated target IDs
-        are ambiguous even if only one row supplies a capacity.
+        cited capacity when the target has no value. Reject repeated alias
+        or target IDs before merging so row order cannot select a capacity.
         """
         by_id = {}
         for terminal in terminals:
             tid = terminal.terminal_id
-            if tid in by_id and tid in PLANT_ALIASES.values():
+            if tid in by_id and (tid in PLANT_ALIASES or tid in PLANT_ALIASES.values()):
                 raise ValueError(f"Duplicate terminal_id: {tid}")
             by_id[tid] = terminal
         repeats = {
