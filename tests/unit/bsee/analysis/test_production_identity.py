@@ -1,5 +1,7 @@
 """Two wellbores can share a name, a completion label and a reporting month."""
 
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
@@ -182,3 +184,80 @@ def test_missing_report_prevents_field_total_and_subsequent_cumulative():
     summary = analysis.production_summary_df
     assert pd.isna(summary["Production Rate, BOPD"].iloc[0])
     assert summary["CUMULATIVE_MONTLY_PRODUCTION_MMbbl"].isna().all()
+
+
+@pytest.mark.parametrize("header_type", [int, float])
+def test_numeric_api_headers_keep_gc478_oil_on_lease(header_type):
+    source = (
+        Path(__file__).resolve().parents[4]
+        / "examples/workflows/bsee-production-summary"
+    )
+    data = pd.read_csv(source / "ogora2024_GC478.csv")
+    wide = (
+        data.pivot_table(
+            index="PROD_DATE",
+            columns="API_WELL_NUMBER",
+            values="OIL_PRODUCTION",
+            aggfunc="sum",
+            fill_value=0,
+        )
+        .rename(columns=header_type)
+        .rename_axis("YearMonth")
+        .reset_index()
+    )
+    wells = data.rename(columns={"LEASE_NUMBER": "LEASE_NUM"})
+    result = aggregate_production_by_lease(wide, wells, pd.DataFrame())
+    assert result.columns.tolist() == ["YearMonth", "G35662"]
+    assert result.G35662.sum() == 10_010_908
+
+
+def test_drilling_alias_across_sheets_and_first_oil(tmp_path):
+    path = tmp_path / "days.xlsx"
+    days = pd.DataFrame({"WELL_NAME": ["A"], "DRILL_DAYS": [2], "COMP_DAYS": [1]})
+    api = "608124003301"
+    month = pd.Timestamp("2024-01-01")
+    with pd.ExcelWriter(path) as writer:
+        days.assign(
+            API_WELL_NUMBER=int(api), WELL_SPUD_DATE=month, TOTAL_DEPTH_DATE=month
+        ).to_excel(writer, sheet_name="Totals", index=False)
+        days.assign(YearMonth=month).to_excel(writer, sheet_name="Monthly", index=False)
+
+    monthly, totals = SMEDataLoader().load_drilling_completion_data(path)
+    assert monthly.API_WELL_NUMBER.tolist() == [api]
+    assert totals.WELL_NAME.tolist() == ["A"]
+    processor = DrillingCompletionProcessor()
+    records, has_monthly = processor.process_dc_totals(totals, monthly)
+    assert records == {api: (2, 1, month, month)}
+    assert has_monthly == {api: True}
+    drill, comp, _ = build_dc_day_maps(totals, monthly)
+    assert drill == {"2024-01": {api: 2}}
+    assert comp == {"2024-01": {api: 1}}
+    production = pd.DataFrame({"YearMonth": [month], "A": [31]})
+    assert processor.calculate_first_oil_dates(totals, production) == {api: month}
+
+
+def test_name_only_totals_match_monthly_api(wells):
+    monthly = wells.iloc[:1].assign(YearMonth="2024-01", DRILL_DAYS=2, COMP_DAYS=1)
+    totals = monthly.drop(columns=["YearMonth", "API_WELL_NUMBER"])
+    records, flags = DrillingCompletionProcessor().process_dc_totals(totals, monthly)
+    assert list(records) == [APIS[0]]
+    assert flags == {APIS[0]: True}
+
+
+def test_ambiguous_drilling_name_cannot_identify_monthly_days(wells):
+    monthly = pd.DataFrame(
+        {
+            "WELL_NAME": ["A"],
+            "YearMonth": ["2024-01"],
+            "DRILL_DAYS": [2],
+            "COMP_DAYS": [1],
+        }
+    )
+    with pytest.raises(ValueError, match="ambiguous.*A"):
+        build_dc_day_maps(wells, monthly)
+
+
+def test_ambiguous_production_name_cannot_identify_first_oil(wells):
+    production = pd.DataFrame({"YearMonth": ["2024-01"], "A": [31]})
+    with pytest.raises(ValueError, match="ambiguous.*A"):
+        DrillingCompletionProcessor().calculate_first_oil_dates(wells, production)

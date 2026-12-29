@@ -9,7 +9,11 @@ from typing import Dict, Optional, Set, Tuple
 
 import pandas as pd
 
-from .data_loader import pick_column, well_column
+from worldenergydata.bsee.data.utils.api_well_normalizer import (
+    normalize_api_well_number,
+)
+
+from .data_loader import pick_column, resolve_well_name, well_aliases, well_column
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +90,22 @@ def calculate_completion_costs(
     return costs
 
 
+def _keyed_wells(frame, aliases):
+    column = well_column(frame)
+    if not column:
+        return frame
+    if column.upper() in ("API_WELL_NUMBER", "API"):
+        keys = normalize_api_well_number(frame[column])
+    else:
+        keys = (
+            frame[column]
+            .astype(str)
+            .str.strip()
+            .map(lambda n: resolve_well_name(n, aliases))
+        )
+    return frame.assign(**{column: keys})
+
+
 def build_dc_day_maps(
     dc_totals: pd.DataFrame, dc_monthly: pd.DataFrame
 ) -> Tuple[Dict, Dict, Dict]:
@@ -99,6 +119,15 @@ def build_dc_day_maps(
     Returns:
         Tuple of (drill_map, comp_map, input_totals)
     """
+    drill, comp, totals, _ = _build_dc_day_maps(dc_totals, dc_monthly)
+    return drill, comp, totals
+
+
+def _build_dc_day_maps(dc_totals, dc_monthly):
+    aliases = well_aliases(dc_totals, dc_monthly)
+    dc_totals = _keyed_wells(dc_totals, aliases)
+    dc_monthly = _keyed_wells(dc_monthly, aliases)
+    monthly_wells = set()
     drill_map = {}
     comp_map = {}
     input_totals = {}
@@ -133,6 +162,7 @@ def build_dc_day_maps(
         well_col = well_column(dc_monthly)
 
         if well_col:
+            monthly_wells = set(dc_monthly[well_col])
             # Group by well to get totals
             grp = (
                 dc_monthly.groupby(well_col, dropna=True)
@@ -184,7 +214,7 @@ def build_dc_day_maps(
                         comp_map[month_key] = {}
                     comp_map[month_key][well] = comp_days
 
-    return drill_map, comp_map, input_totals
+    return drill_map, comp_map, input_totals, monthly_wells
 
 
 def allocate_dc_costs_monthly(
@@ -359,16 +389,10 @@ class DrillingCompletionProcessor:
         Returns:
             Tuple of (totals_map, has_monthly)
         """
-        _, _, input_totals = build_dc_day_maps(dc_totals, dc_monthly)
-
-        # Check which wells have monthly data
+        _, _, input_totals, monthly_wells = _build_dc_day_maps(dc_totals, dc_monthly)
         has_monthly = {}
-        if not dc_monthly.empty:
-            well_col = well_column(dc_monthly)
-            if well_col:
-                monthly_wells = set(dc_monthly[well_col].astype(str).str.strip())
-                for well in input_totals:
-                    has_monthly[well] = well in monthly_wells
+        if monthly_wells:
+            has_monthly = {well: well in monthly_wells for well in input_totals}
 
         return input_totals, has_monthly
 
@@ -518,18 +542,18 @@ class DrillingCompletionProcessor:
         if not well_col or production_df.empty:
             return first_oil
 
-        for _, row in dc_totals.iterrows():
-            well = str(row[well_col]).strip()
-            if not well:
+        aliases = well_aliases(dc_totals)
+        wells = set(_keyed_wells(dc_totals, aliases)[well_col])
+        for column in production_df.columns:
+            if column == "YearMonth":
                 continue
-
-            # Check if well has production
-            if well in production_df.columns:
-                well_prod = production_df[["YearMonth", well]].copy()
-                well_prod = well_prod[well_prod[well] > 0]
-
-                if not well_prod.empty:
-                    first_oil[well] = well_prod["YearMonth"].min()
+            label = str(column).strip()
+            well = label if label in wells else resolve_well_name(label, aliases)
+            if well not in wells or (label != well and well in production_df.columns):
+                continue
+            dates = production_df.loc[production_df[column] > 0, "YearMonth"]
+            if not dates.empty:
+                first_oil[well] = dates.min()
 
         return first_oil
 

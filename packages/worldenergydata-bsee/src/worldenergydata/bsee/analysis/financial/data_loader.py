@@ -10,6 +10,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
 
+from worldenergydata.bsee.data.utils.api_well_normalizer import (
+    normalize_api_well_number,
+)
 from worldenergydata.common.data_resolver import get_module_data
 
 from ...data.sources.bin.api_data import APIData
@@ -67,7 +70,7 @@ def pick_column(
     Returns:
         First matching column name or None
     """
-    colsU = [c.upper() for c in df.columns]
+    colsU = [c.upper() if isinstance(c, str) else None for c in df.columns]
     for k in keys:
         if k.upper() in colsU:
             return df.columns[colsU.index(k.upper())]
@@ -86,6 +89,28 @@ def well_column(df: pd.DataFrame) -> Optional[str]:
         if blank.any():
             raise ValueError(f"missing {column} at rows {df.index[blank].tolist()}")
     return column
+
+
+def well_aliases(*frames):
+    """Index all candidate APIs before resolving a name on either sheet."""
+    aliases = {}
+    for frame in frames:
+        api = pick_column(frame, ["API_WELL_NUMBER", "API"])
+        name = pick_column(frame, ["WELL_NAME", "WELL"])
+        if api and name:
+            for label, key in zip(frame[name], normalize_api_well_number(frame[api])):
+                if pd.notna(label) and str(label).strip():
+                    aliases.setdefault(str(label).strip(), set()).add(key)
+    return aliases
+
+
+def resolve_well_name(name, aliases):
+    matches = aliases.get(name)
+    if not matches:
+        return name
+    if len(matches) > 1:
+        raise ValueError(f"ambiguous well name {name!r} matches multiple APIs")
+    return next(iter(matches))
 
 
 def validate_required_columns(df: pd.DataFrame, required_cols: List[str]) -> None:
@@ -235,6 +260,11 @@ class SMEDataLoader:
 
             # Find well column
             well_col = well_column(df)
+            # Retain the display name alongside the API for name-only sheets.
+            name = pick_column(df, ["WELL_NAME", "WELL"])
+            identifiers = [well_col]
+            if name and name != well_col:
+                identifiers.append(name)
             month_col = pick_column(df, ["YEARMONTH", "MONTH", "DATE"])
 
             # Process monthly data
@@ -252,7 +282,7 @@ class SMEDataLoader:
                     c
                     for c in [
                         "YearMonth",
-                        well_col,
+                        *identifiers,
                         "DRILL_DAYS",
                         "COMP_DAYS",
                         "LEASE_NUM",
@@ -276,7 +306,7 @@ class SMEDataLoader:
                 keep_cols = [
                     c
                     for c in [
-                        well_col,
+                        *identifiers,
                         "WELL_SPUD_DATE",
                         "TOTAL_DEPTH_DATE",
                         "DRILL_DAYS",
@@ -288,6 +318,19 @@ class SMEDataLoader:
                     if c in df.columns
                 ]
                 totals_frames.append(df[keep_cols].copy())
+
+        # Resolve before concatenation so name-only sheets do not acquire null APIs.
+        frames = monthly_frames + totals_frames
+        aliases = well_aliases(*frames)
+        for frame in frames:
+            api = pick_column(frame, ["API_WELL_NUMBER", "API"])
+            if api:
+                frame.rename(columns={api: "API_WELL_NUMBER"}, inplace=True)
+            elif aliases:
+                names = frame[well_column(frame)].astype(str).str.strip()
+                keys = names.map(lambda n: resolve_well_name(n, aliases))
+                if names.isin(aliases).all():
+                    frame["API_WELL_NUMBER"] = keys
 
         monthly = (
             pd.concat(monthly_frames, ignore_index=True)
