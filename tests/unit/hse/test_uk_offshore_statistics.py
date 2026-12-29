@@ -212,18 +212,35 @@ def test_incomplete_review_preserves_csv(tmp_path, monkeypatch, damage, reviewed
 
 
 @pytest.mark.parametrize(
-    "edition", ["2025 to 26", "2025—26", "2025 (withdrawn)", "31 December 2025"]
+    ("href", "title"),
+    [
+        ("hsr2025.pdf", link("2025 to 26")["text"]),
+        ("hsr2025.pdf", link("2025—26")["text"]),
+        ("hsr2025.pdf", link("2025 (withdrawn)")["text"]),
+        ("hsr2025.pdf", link("31 December 2025")["text"]),
+        (
+            "hsr2026-revised.pdf",
+            "2026 Annual offshore statistics and regulatory activity report",
+        ),
+        ("report.pdf", "New: " + link(2026)["text"]),
+        ("hsr2026-revised.pdf", link(2024)["text"]),
+        ("hsr2026-revised.pdf", "Revised report"),
+    ],
 )
 def test_ambiguous_reviewed_link_preserves_csv(
-    tmp_path, monkeypatch, reviewed, edition
+    tmp_path, monkeypatch, reviewed, href, title
 ):
     from scripts.hse import build_uk_offshore_statistics as builder
     from worldenergydata.hse.monthly_refresh_fetch import ListingParser
 
     parser = ListingParser("https://example.org/")
-    parser.feed(f'<a href="hsr2025.pdf">{link(edition)["text"]}</a>')
+    if href != "hsr2025.pdf":
+        current = link(2025)["text"] + " (PDF)"
+        parser.feed(f'<a href="hsr2025.pdf">{current}</a>')
+        assert parser.links == {URL: current}
+    parser.feed(f'<a href="{href}">{title}</a>')
     links = [{"url": url, "text": text} for url, text in parser.links.items()]
-    assert links == [link(2025) | {"text": link(edition)["text"]}]
+    assert links[-1] == {"url": f"https://example.org/{href}", "text": title}
     monkeypatch.setattr(builder, "DATA", tmp_path)
     monkeypatch.chdir(tmp_path)
     Path("reviewed.json").write_text(json.dumps(reviewed))

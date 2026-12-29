@@ -44,10 +44,15 @@ python scripts/hse/build_uk_offshore_statistics.py \
 ```
 
 The builder checks the listing, PDF signature, digest and table coverage
-before writing the 100 rows. An annual report title must end with one
-four-digit year, optionally followed by `(PDF)`. A range, full date,
-withdrawal notice or conflicting report filename stops the build and leaves
-the existing CSV unchanged.
+before writing the 100 rows. It checks every link whose text contains the
+annual report name or whose filename starts with `hsr`. The title must be
+“Annual offshore statistics and regulatory activity report” followed by one
+four-digit year and an optional `(PDF)`. Filenames starting with `hsr` must
+follow the pattern `hsrYYYY.pdf` and agree with the title. A prefix such as
+`New:`, a year range, a full date, a withdrawal notice or a filename such
+as `hsr2026-revised.pdf` stops the build for review and leaves the existing
+CSV unchanged.
+
 When the [listing](https://www.hse.gov.uk/offshore/statistics.htm) changes
 edition, update the PDF link in `config/hse/monthly_sources.yml` and collect it.
 For a new or revised PDF, transcribe the count rows again, check each column
