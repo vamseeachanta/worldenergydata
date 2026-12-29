@@ -336,6 +336,7 @@ def test_missing_operator_keys_cannot_collapse_distinct_incs(session):
             importer.processor.process_zip_in_memory(data.getvalue())
 
 
+@pytest.mark.parametrize("quoted", [False, True], ids=["plain", "quoted"])
 @pytest.mark.parametrize(
     "field,extra",
     [
@@ -347,15 +348,17 @@ def test_missing_operator_keys_cannot_collapse_distinct_incs(session):
         ("penalty_status", "proposed"),
     ],
 )
-def test_duplicate_paid_header_rejected_before_writes(session, tmp_path, field, extra):
+def test_duplicate_paid_header_rejected_before_writes(
+    session, tmp_path, field, extra, quoted
+):
     header = PAID.strip().split(",")
     values = ["C1", "2024-01-15", "Example", "minor", "12500", "paid"]
     index = header.index(field) + 1
-    header.insert(index, f'"{field}"')
+    header.insert(index, f'"{field}"' if quoted else field)
     values.insert(index, extra)
     path = tmp_path / "paid.csv"
     path.write_text(",".join(header) + "\n" + ",".join(values) + "\n")
-    with pytest.raises(ValueError, match="paid"):
+    with pytest.raises(ValueError, match="paid civil penalty columns"):
         BSEEPenaltiesImporterURL(session, paid_summary_csv=path).import_data()
     assert session.query(HSEIncident).count() == 0
     assert session.query(ViolationIncident).count() == 0
@@ -379,6 +382,34 @@ def test_paid_summary_requires_unambiguous_columns(session, tmp_path):
         assert session.query(HSEIncident).count() == 0
 
 
+@pytest.mark.parametrize(
+    "event",
+    [
+        # BSEE investigation listing, checked 2026-12-29.
+        "8/3/2026,1:16,G19545,KC 291,- LTA (>3 days) - Required Evacuation",
+        "9/10/2026,23:05,G21817,GC 768,- LTA (>3 days) - Required Evacuation - Crane",
+        "9/5/2026,20:00,G36211,EI 320,- LTA (>3 days) - Required Evacuation"
+        " - Other Lifting Device",
+        # A failure that would independently establish the equipment type.
+        "1/5/2024,7:00,00001,AA 1,- Crane Failure - LTA (>3 days)",
+    ],
+)
+def test_lost_time_survives_equipment_labels_in_sqlite(session, monkeypatch, event):
+    importer = BSEEIncidentsImporterURL(session)
+    data = BytesIO()
+    with ZipFile(data, "w") as archive:
+        archive.writestr(
+            importer.processor.member, f"{INVESTIGATIONS}\n{event},DISTRICT,Complete\n"
+        )
+    monkeypatch.setattr(
+        importer.scraper, "download_zip_to_memory", lambda *a, **kw: data.getvalue()
+    )
+    stats = importer.import_data()
+    assert (stats["imported_count"], stats["error_count"]) == (1, 0)
+    incident = session.query(HSEIncident).one()
+    assert (incident.incident_type, incident.severity) == ("injury", "lost_time")
+
+
 def test_investigation_classification_in_sqlite(session, monkeypatch):
     importer = BSEEIncidentsImporterURL(session)
     data = BytesIO()
@@ -386,7 +417,6 @@ def test_investigation_classification_in_sqlite(session, monkeypatch):
         "5/2/2026,2:15,G03520,WC 498,- RW/JT (1-3 days) - Required Evacuation,DISTRICT,Complete",
         "5/24/2026,11:38,G01315,MP 298,- Fire,DISTRICT,Complete",
         "1/17/2013,18:05,G26519,HI A119,- Spill,DISTRICT,Complete",
-        "8/3/2026,1:16,G19545,KC 291,- LTA (>3 days) - Required Evacuation,DISTRICT,Complete",
         "1/1/2024,7:00,00001,AA 1,- Crane - LTA (1-3 days),DISTRICT,Complete",
         "1/2/2024,7:00,00001,AA 1,- LTA - Lifting Device,DISTRICT,Complete",
         "1/3/2024,7:00,00001,AA 1,- Crane - Voltage,DISTRICT,Complete",
@@ -408,7 +438,6 @@ def test_investigation_classification_in_sqlite(session, monkeypatch):
         ("injury", "recordable"),
         ("unknown", "unknown"),
         ("spill", "unknown"),
-        ("injury", "lost_time"),
         ("injury", "lost_time"),
         ("injury", "lost_time"),
         ("unknown", "unknown"),

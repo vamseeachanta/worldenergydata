@@ -6,7 +6,9 @@ The importers never infer a payment from the number of violations.
 
 ## Public data sources
 
-The publisher pages and both ZIP members below were checked on 2026-12-29.
+The archive layouts and classification counts below come from the earlier
+2026-12-29 refresh. The latest check confirmed the investigation listing
+and paid summary. Both live ZIP downloads were unavailable for rechecking.
 
 | Source | Importer | Input |
 |---|---|---|
@@ -120,7 +122,9 @@ covers evacuation of injured personnel. `Required Evacuation` alone leaves
 severity unknown. `Platform Evacuation` alone leaves both fields unknown.
 
 The [KC 291 report](https://www.bsee.gov/sites/bsee.gov/files/2026-11/KC%20291%20BP%20Exploration%20%26%20Production%2003-AUG-2026.pdf)
-documents lost time. The [WC 498 report](https://www.bsee.gov/sites/bsee.gov/files/2026-07/WC%20498%20B%20White%20Fleet%2002-May-2026_0.pdf)
+marks both evacuation and more than three days of lost time. The investigation
+listing also pairs LTA with Crane at GC 768 and Other Lifting Device at EI 320.
+All three map to `injury` and `lost_time`. The [WC 498 report](https://www.bsee.gov/sites/bsee.gov/files/2026-07/WC%20498%20B%20White%20Fleet%2002-May-2026_0.pdf)
 marks RW/JT after a hand injury. Restricted work or job transfer meets
 [OSHA's recording criteria](https://www.osha.gov/laws-regs/regulations/standardnumber/1904/1904.7).
 The [MP 298 report](https://www.bsee.gov/sites/bsee.gov/files/2026-07/MP%20298%20Cantium%2024-May-26.pdf)
@@ -144,7 +148,9 @@ incident_id,incident_date,operator_name,severity,penalty_amount,penalty_status
 Include each required header above exactly once. All headers, including
 optional ones, must be nonblank and unique after trimming. Each nonempty
 record must have the same number of cells as the header. The reader checks
-the original CSV header before assigning names to payment values.
+the original CSV header before assigning names to payment values. Quoting
+a repeated `penalty_amount` or `incident_id` header still rejects the entire
+file before any database write.
 
 Supply a nonblank case ID, a date in `YYYY-MM-DD` format with optional
 `HH:MM:SS`, a nonblank operator, a valid severity, a finite nonnegative dollar
