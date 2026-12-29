@@ -177,10 +177,14 @@ shall capture those paths, freeze their bytes, and calculate SHA-256 fingerprint
 before rendering begins. Input identities and paths are supplied by the caller;
 files added outside that frozen set are not discovered during rendering.
 
-Every semantic read shall use the returned immutable byte mapping. External
-binary fingerprints shall be supplied through `expected_sha256` and validated
-before extraction or rendering. Unknown fingerprint identities and mismatched
-fingerprints fail before the context yields any input bytes.
+Every semantic read must use the frozen bytes. Pass external binary fingerprints
+to `expected_sha256` when known in advance. The helper rejects unknown identities
+and mismatches before yielding any bytes. If a local manifest supplies the pins,
+freeze it with the binaries and read the pins from that snapshot. Check **all**
+required pins against the initial SHA-256 values before opening the first
+workbook or extracting the first archive. Reject missing or mismatched pins.
+For example, the BOEM lease builder enumerates the ZIPs from the retrieval
+layout and checks every filename, digest and size against the frozen manifest.
 
 All outputs shall be rendered within the context. On successful exit, every
 captured input is read in 1 MiB chunks and hashed again. Changed or unavailable
@@ -189,10 +193,8 @@ shall come from the initial frozen snapshot. Two equal endpoint hashes do not
 establish that a live file remained unchanged throughout rendering; frozen bytes
 keep the rendered input basis fixed even if a file changes and is restored.
 
-Inputs are held in memory for the length of the block; peak memory is about
-once the total input size plus one closing-read chunk. Present candidates are
-text sources and one workbook; entry capture is not intended to stream large
-binary inputs. The closing check runs only when the body finishes normally.
+The snapshot holds all inputs in memory. Closing revalidation needs one
+additional read buffer and runs only when rendering finishes normally.
 The result exposes read-only `bytes`, `sha256` and `size` mappings; `size` records
 the frozen byte length, and `algorithm` is `"sha256"`.
 
@@ -227,22 +229,6 @@ second output read between validation and use. Renderers shall not write canonic
 paths. With that contract, integrity failures preserve existing canonical outputs
 byte-for-byte and leave absent outputs absent.
 
-```python
-import json
-
-from worldenergydata.common.artifact_snapshot import build_artifacts
-
-
-def render(inputs, stage):
-    stage.write("report", inputs.bytes["source"].upper())
-    manifest = {"inputs": dict(inputs.sha256), "outputs": dict(stage.sha256)}
-    stage.write("manifest", json.dumps(manifest, sort_keys=True).encode())
-
-
-result = build_artifacts(input_paths, ("report", "manifest"), render)
-# The caller now publishes result.bytes through its transactional writer.
-```
-
 The helper does not publish, implement multi-file atomic replacement or roll back
 publication I/O failures. Callers own those controls. It is a cooperative integrity
 guard, not a sandbox for hostile renderers or concurrent processes with access to
@@ -267,10 +253,47 @@ For shallow checkouts, CI or test orchestration must hydrate the exact artifact
 head ancestry from the configured trusted origin, then prove the producer exists,
 is an ancestor and has matching executable blobs. An unsigned hash attestation
 cannot substitute for those checks. The producer must remain reachable after
-squash merges, rebases and source-branch deletion. Choose a durable ancestor
-containing the executable inputs and record its identity in a later artifact
-change; do not embed an artifact commit that must hash itself. Generalized
-producer validation and its shallow-history matrix remain follow-up work.
+squash merges, rebases and source-branch deletion. Commit the code first.
+Pin a durable commit containing that code in a later artifact change. This
+avoids a cycle where the manifest would need to contain its own commit ID.
+
+Use `worldenergydata.common.manifest_producer.verified_producer` at the start
+of rendering in a checkout of the trusted artifact head. Supply a full 40-hex
+commit ID. The helper checks ancestry against local `HEAD` and compares each
+declared Git blob with its frozen bytes. It returns the pinned commit and
+executable SHA-256 values sorted by path. A later artifact-only commit leaves
+this record unchanged.
+
+Include the builder and every executable helper in the snapshot under their
+repository-relative POSIX paths so closing revalidation covers code and data.
+
+```python
+import json
+
+from worldenergydata.common.artifact_snapshot import build_artifacts, publish_artifacts
+from worldenergydata.common.manifest_producer import verified_producer
+
+executable_paths = ("scripts/build.py", "scripts/helper.py")
+input_paths = {name: root / name for name in executable_paths}
+input_paths["source"] = root / "source.csv"
+
+
+def render(inputs, stage):
+    producer = verified_producer(root, producer_commit, inputs, executable_paths)
+    stage.write("report", inputs.bytes["source"].upper())
+    manifest = {
+        "producer": producer,
+        "inputs": dict(inputs.sha256),
+        "outputs": dict(stage.sha256),
+    }
+    stage.write("manifest", json.dumps(manifest, sort_keys=True).encode())
+
+
+result = build_artifacts(input_paths, ("report", "manifest"), render)
+publish_artifacts(
+    result, {"report": root / "report.csv", "manifest": root / "manifest.json"}
+)
+```
 
 ### Publishing a validated snapshot
 
@@ -299,7 +322,7 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 | `safety_analysis/equipment/table.py` `build_outputs` (CLI `build`) | Migrated in #1048 follow-up: recorded digests checked before any parse; table and summary staged |
 | `scripts/bsee/build_well_status_snapshot.py` `build` | Migrated in #1048 follow-up: archive and manifest frozen; archive digest matched to the manifest before the archive is opened; CSV and sidecar staged and published together |
 | `scripts/bsee/build_field_reserves_snapshot.py` `build` | Migrated in #1048 follow-up: archive and manifest frozen; digest matched before parsing; CSV and sidecar staged and published together |
-| `scripts/bsee/build_lease_history_snapshot.py` `build` | Migrated in #1048 follow-up: manifest and the archives it names frozen; each archive digest matched before it is opened; members and sidecar staged and published together |
+| `scripts/bsee/build_lease_history_snapshot.py` `build` | Freezes the manifest and all required ZIPs before parsing. Verifies the full set before extraction and publishes the members and sidecar together after revalidation. |
 | `bsee/analysis/directional_survey_validation.py` `build_record`, `write_record` | Migrated in #1048 follow-up: the five retained inputs and both pinned method files frozen; recorded digests are those of the parsed bytes; the record JSON is staged and published after the closing check |
 | `ukcs/ukcs.py` `Ukcs.build_facts`, `Ukcs.router` | Migrated in #1048 follow-up: the offline CSV or every retained NSTA cache file frozen after retrieval; `raw_sha256` digests are those of the parsed bytes; report and facts staged and published together after the closing check |
 | `scripts/eia/build_weekly_snapshot.py` `build` | Migrated in #1048 follow-up: both bulk files frozen; tables, `source_sha256`, `source_size_bytes` and `released_at` come from the parsed bytes; CSVs and sidecar staged and published together after the closing check |
@@ -311,6 +334,9 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 **Own frozen snapshot and staging** (move to the shared helpers without changing output bytes)
 
 - `cost/timeseries/evidence_pack.py` with `scripts/cost/build_big_foot_cost_map.py`
+  checks executable blobs locally. Move the test-only ancestry check into
+  generation with `verified_producer` when migrating the pack. Pin the merged
+  producer in a later artifact change to preserve the v1 manifest contract.
 
 **Before/after hash check, but rendering re-reads the live files**
 

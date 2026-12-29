@@ -231,6 +231,70 @@ def test_snapshot_refuses_archive_that_differs_from_manifest(tmp_path, monkeypat
     assert not (tmp_path / "snap").exists()
 
 
+def test_all_archive_pins_checked_before_first_extraction(tmp_path, monkeypatch):
+    module = _build_module()
+    present = sorted(m for m in MEMBER_COLUMNS if (FIXTURES / m).exists())
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", dict.fromkeys(present))
+    run = _run_folder(tmp_path)
+    last = present[-1].split("/", 1)[0]
+    archive = run / f"{last}.zip"
+    raw = archive.read_bytes()
+    archive.write_bytes(raw[:-1] + bytes([raw[-1] ^ 1]))
+
+    def unexpected_open(*args, **kwargs):
+        pytest.fail("opened a ZIP before checking every archive fingerprint")
+
+    monkeypatch.setattr(module.zipfile, "ZipFile", unexpected_open)
+    with pytest.raises(ValueError, match="digest"):
+        module.build(run, tmp_path / "snap")
+    assert not (tmp_path / "snap").exists()
+
+
+def test_frozen_manifest_cannot_redirect_an_archive(tmp_path, monkeypatch):
+    module = _build_module()
+    present = [m for m in MEMBER_COLUMNS if (FIXTURES / m).exists()]
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", dict.fromkeys(present))
+    run = _run_folder(tmp_path)
+    path = run / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    entry = next(iter(manifest["archives"].values()))
+    (run / "other.zip").write_bytes((run / entry["file"]).read_bytes())
+    entry["file"] = "other.zip"
+    path.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="unexpected archive file"):
+        module.build(run, tmp_path / "snap")
+    assert not (tmp_path / "snap").exists()
+
+
+def test_manifest_mutation_after_last_member_blocks_publication(tmp_path, monkeypatch):
+    from worldenergydata.common.artifact_snapshot import StagedOutputs
+    from worldenergydata.common.input_snapshot import InputIntegrityError
+
+    module = _build_module()
+    present = [m for m in MEMBER_COLUMNS if (FIXTURES / m).exists()]
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", dict.fromkeys(present))
+    run = _run_folder(tmp_path)
+    manifest = run / "manifest.json"
+    out = tmp_path / "snap"
+    out.mkdir()
+    (out / SNAPSHOT_SIDECAR).write_bytes(b"previous")
+    write = StagedOutputs.write
+
+    def change_after_render(stage, identity, data):
+        path = write(stage, identity, data)
+        if identity == present[-1]:
+            manifest.write_bytes(manifest.read_bytes() + b"\n")
+        return path
+
+    monkeypatch.setattr(StagedOutputs, "write", change_after_render)
+    with pytest.raises(InputIntegrityError) as caught:
+        module.build(run, out)
+    assert caught.value.reason == "changed"
+    assert caught.value.identity == "manifest.json"
+    assert list(out.iterdir()) == [out / SNAPSHOT_SIDECAR]
+    assert (out / SNAPSHOT_SIDECAR).read_bytes() == b"previous"
+
+
 def test_snapshot_refuses_archive_changed_during_build(tmp_path, monkeypatch):
     """#1048: an archive rewritten mid-build fails and old outputs stay."""
     from worldenergydata.common.input_snapshot import InputIntegrityError
