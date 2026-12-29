@@ -43,7 +43,11 @@ python scripts/hse/build_uk_offshore_statistics.py \
   --pdf "$WED_HSE_SOURCES_ROOT/uk_hse_offshore_report/2026-12/hsr2025.pdf"
 ```
 
-The builder checks the listing and PDF digest before writing the 100 rows.
+The builder checks the listing, PDF signature, digest and table coverage
+before writing the 100 rows. An annual report title must end with one
+four-digit year, optionally followed by `(PDF)`. A range, full date,
+withdrawal notice or conflicting report filename stops the build and leaves
+the existing CSV unchanged.
 When the [listing](https://www.hse.gov.uk/offshore/statistics.htm) changes
 edition, update the PDF link in `config/hse/monthly_sources.yml` and collect it.
 For a new or revised PDF, transcribe the count rows again, check each column

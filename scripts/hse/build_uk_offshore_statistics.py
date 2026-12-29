@@ -8,6 +8,9 @@ import json
 import re
 from pathlib import Path
 
+from worldenergydata.hse.monthly_refresh_fetch import check_content, validate_url
+
+REPORT_TITLE = "Annual offshore statistics and regulatory activity report"
 DATA = Path(__file__).resolve().parents[2] / "data/modules/hse/uk_offshore"
 
 # Coverage of the reviewed 2025 edition, figures 8–10.
@@ -24,31 +27,47 @@ EXPECTED_TABLES = {
 
 
 def check_source(reviewed: dict, pdf: bytes, links: list[dict]) -> None:
-    """Require the same report edition and bytes that were transcribed."""
+    """Match reviewed JSON metadata, PDF bytes and monthly listing records.
+
+    Years are four-digit JSON integers. Annual titles end in a single year
+    with an optional (PDF) label. A range, date or qualification needs review.
+    """
+    if not isinstance(reviewed, dict) or not isinstance(links, list):
+        raise ValueError("Expected reviewed metadata and a listing array")
+    years = reviewed.get("years")
+    if (
+        not isinstance(years, list)
+        or not years
+        or any(type(y) is not int or not 1000 <= y <= 9999 for y in years)
+    ):
+        raise ValueError("Expected four-digit years in reviewed metadata")
+    year = max(years)
+    reviewed_url = validate_url(reviewed.get("url"))
+    if not isinstance(pdf, bytes):
+        raise ValueError("Expected PDF bytes")
+    check_content(pdf, "pdf")
+
     reports = []
     for link in links:
+        if not isinstance(link, dict) or not isinstance(link.get("text"), str):
+            raise ValueError("Expected report listing text")
         title = " ".join(link["text"].split())
-        report = re.match(
-            r"Annual offshore statistics and regulatory activity report\b",
-            title,
-            re.IGNORECASE,
-        )
-        filename = re.search(r"/hsr(\d{4})\.pdf\b", link["url"], re.IGNORECASE)
-        if not report and not filename:
+        if not title or not isinstance(link.get("url"), str):
+            raise ValueError("Expected report listing text and URL")
+        url = validate_url(link["url"])
+        filename = re.search(r"/hsr([0-9]{4})\.pdf\b", url, re.IGNORECASE)
+        if not filename and not title.casefold().startswith(REPORT_TITLE.casefold()):
             continue
-        years = re.findall(r"\b\d{4}\b", title)
-        if (
-            not report
-            or len(years) != 1
-            or re.search(r"\d{4}\s*[/–-]\s*\d", title)
-            or (filename and filename[1] != years[0])
-        ):
+        edition = re.fullmatch(
+            rf"{REPORT_TITLE} ([0-9]{{4}})(?: \(PDF\))?", title, re.IGNORECASE
+        )
+        if not edition or (filename and filename[1] != edition[1]):
             raise ValueError("Ambiguous report edition in listing, review the tables")
-        reports.append((int(years[0]), link["url"]))
-    year = max(reviewed["years"])
-    if {row for row in reports if row[0] >= year} != {(year, reviewed["url"])}:
+        reports.append((int(edition[1]), url))
+    if {row for row in reports if row[0] >= year} != {(year, reviewed_url)}:
         raise ValueError("Check the latest report listing and review the tables")
-    if hashlib.sha256(pdf).hexdigest() != reviewed["sha256"]:
+    digest = reviewed.get("sha256")
+    if not isinstance(digest, str) or hashlib.sha256(pdf).hexdigest() != digest:
         raise ValueError("Report digest changed, review the tables again")
 
 

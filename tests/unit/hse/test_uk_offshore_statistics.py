@@ -4,8 +4,10 @@ import csv
 import hashlib
 import io
 import json
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -207,3 +209,83 @@ def test_incomplete_review_preserves_csv(tmp_path, monkeypatch, damage, reviewed
     with pytest.raises(ValueError):
         builder.main()
     assert output.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    "edition", ["2025 to 26", "2025—26", "2025 (withdrawn)", "31 December 2025"]
+)
+def test_ambiguous_reviewed_link_preserves_csv(
+    tmp_path, monkeypatch, reviewed, edition
+):
+    from scripts.hse import build_uk_offshore_statistics as builder
+    from worldenergydata.hse.monthly_refresh_fetch import ListingParser
+
+    parser = ListingParser("https://example.org/")
+    parser.feed(f'<a href="hsr2025.pdf">{link(edition)["text"]}</a>')
+    links = [{"url": url, "text": text} for url, text in parser.links.items()]
+    assert links == [link(2025) | {"text": link(edition)["text"]}]
+    monkeypatch.setattr(builder, "DATA", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    Path("reviewed.json").write_text(json.dumps(reviewed))
+    Path("links.json").write_text(json.dumps(links))
+    Path("report.pdf").write_bytes(PDF)
+    output = Path("annual_counts.csv")
+    output.write_bytes(b"previous review\n")
+    monkeypatch.setattr(
+        "sys.argv", ["build", "--links", "links.json", "--pdf", "report.pdf"]
+    )
+    with pytest.raises(ValueError, match="listing"):
+        builder.main()
+    assert output.read_bytes() == b"previous review\n"
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        float("nan"),
+        None,
+        timedelta(days=1),
+        datetime(2025, 1, 1),
+        np.timedelta64(1, "D"),
+        np.datetime64("2025-01-01"),
+        2025 + 0j,
+        "bad",
+        np.int32(2016),
+    ],
+)
+def test_source_requires_json_fields_and_pdf_bytes(reviewed, invalid):
+    years = [invalid, *reviewed["years"][1:]]
+    for key, value in (("years", years), ("url", invalid), ("sha256", invalid)):
+        with pytest.raises(ValueError):
+            check_source(reviewed | {key: value}, PDF, [link(2025)])
+    for key in ("text", "url"):
+        with pytest.raises(ValueError):
+            check_source(reviewed, PDF, [link(2025) | {key: invalid}])
+    with pytest.raises(ValueError):
+        check_source(reviewed, invalid, [link(2025)])
+    with pytest.raises(ValueError):
+        check_source(invalid, PDF, [link(2025)])
+    with pytest.raises(ValueError):
+        check_source(reviewed, PDF, invalid)
+    reviewed["tables"][0]["counts"]["wells"] = [invalid] * len(years)
+    with pytest.raises(ValueError):
+        render_counts(reviewed)
+
+
+@pytest.mark.parametrize("field", ["url", "text"])
+def test_missing_listing_column_requires_review(reviewed, field):
+    links = [link(2024), link(2025)]
+    for record in links:
+        del record[field]
+    with pytest.raises(ValueError, match="listing"):
+        check_source(reviewed, PDF, links)
+
+
+def test_digest_does_not_make_malformed_pdf_valid(reviewed):
+    payload = b"not a PDF"
+    reviewed["sha256"] = hashlib.sha256(payload).hexdigest()
+    with pytest.raises(ValueError, match="PDF"):
+        check_source(reviewed, payload, [link(2025)])
