@@ -50,6 +50,7 @@ from worldenergydata.common.legacy.data import getClosestIntegerInList
 from worldenergydata.cost.timeseries.schema import (
     CostComponent,
     FigureType,
+    PriceBasis,
     Provenance,
 )
 from worldenergydata.cost.timeseries.series import annual_means
@@ -530,6 +531,8 @@ def _cost(value, year):
         value=value,
         provenance=Provenance.SOURCED,
         currency="USD",
+        unit="usd_per_bbl",
+        price_basis=PriceBasis.NOMINAL,
         figure_type=FigureType.DISCLOSED_TOTAL,
         region="global",
         year=year,
