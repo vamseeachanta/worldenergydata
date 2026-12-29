@@ -11,6 +11,8 @@ hurricane-season window.
 HARD SEPARATION OF DATA vs ASSUMPTIONS:
   - Every "data" figure traces to LOCAL BSEE WAR-derived CSVs (paths in SOURCES).
     These are the activity-period START dates of real GoM well-operation records.
+  - The monthly wave overlay traces to the retained public NDBC buoy
+    percentiles in WAVE_SOURCE (waves only; no current data is retained).
   - The ONLY non-data inputs are the Atlantic hurricane-season calendar dates
     (Jun 1-Nov 30 season, Aug-Oct peak). These are PUBLIC KNOWLEDGE (NOAA/NHC
     climatology) carried in ASSUMPTIONS and surfaced verbatim. Nothing else is
@@ -30,8 +32,11 @@ Run:  PYTHONPATH=src python3 reports/gtm/seasonal_intervention_risk_windows.py
 import csv
 import datetime
 import json
+import math
 import os
+import re
 from collections import Counter
+from fractions import Fraction
 
 DATE = "2026-07-05"
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -209,6 +214,131 @@ def load_records():
     return recs, per_source
 
 
+#: Public NDBC monthly significant-wave-height percentiles retained in the repo
+#: (data/modules/metocean/first_set_manifest.json lists every source file).
+WAVE_SOURCE = "data/modules/metocean/first_set_percentiles.csv"
+WAVE_SOURCE_NOTE = (
+    "NOAA NDBC historical standard meteorological archives "
+    "(https://www.ndbc.noaa.gov/historical_data.shtml), GoM buoys; public domain."
+)
+_WAVE_COLS = ("station_id", "period_kind", "season", "height_p50_m", "height_p90_m")
+
+
+#: Height cells are plain ASCII decimals ("1.66", "2", " 0.95 "); exponent,
+#: sign, underscore, fraction and non-ASCII-digit forms are malformed here.
+_DECIMAL_TEXT = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+_MONTH_TEXT = re.compile(r"[0-9]{1,2}")
+#: Display rule for every wave figure: the exact decimal value, rounded
+#: ROUND_HALF_UP to 0.01 m (1.675 -> 1.68, 0.885 -> 0.89).
+WAVE_ROUNDING = "ROUND_HALF_UP to 0.01 m from the exact decimal mean"
+
+
+def _positive_height(text, where):
+    """Exact metres > 0 from CSV text, as a Fraction; anything else raises.
+
+    Accepted: a str of ASCII digits with an optional decimal part, padded with
+    whitespace or not, whose value is > 0 and finite as a float. Refused with
+    ValueError: anything not a str (None from a short row, bool, NumPy and
+    masked values, datetime, timedelta, complex), NaN, inf, signs, exponents,
+    underscores, fractions, non-ASCII digits and trailing units.
+    """
+    s = text.strip() if isinstance(text, str) else None
+    if s is None or not _DECIMAL_TEXT.fullmatch(s):
+        raise ValueError(f"{where}: height {text!r} is not a plain decimal number")
+    v = Fraction(s)
+    try:
+        big = not math.isfinite(float(v))
+    except OverflowError:
+        big = True
+    if v <= 0 or big:
+        raise ValueError(f"{where}: height {text!r} must be finite and > 0")
+    return v
+
+
+def _fmt_m(value, where):
+    """A wave figure (m) as text, by WAVE_ROUNDING.
+
+    ``value`` is a stored figure: a Python int or float > 0 whose repr is a
+    plain decimal (as compute() and its JSON give). It is checked by
+    _positive_height on its repr, so bool, NumPy and masked values, NaN, inf,
+    None, datetime, timedelta, complex and str are refused with ValueError.
+    repr of a float is the shortest text that reads back to it, so an exact
+    mean such as 1.675 is rounded from 1.675, not from 1.6749999999999998.
+    """
+    v = _positive_height(repr(value), where)
+    n = math.floor(v * 100 + Fraction(1, 2))
+    return f"{n // 100}.{n % 100:02d}"
+
+
+def load_wave_overlay(path):
+    """Monthly mean of station p50/p90 Hs (m) over the 'dominant' rows.
+
+    ``path`` must be a str or os.PathLike (bytes, bool, numbers, NumPy and
+    masked values, None, datetime and timedelta raise TypeError); a missing
+    file returns None and a path that is not a file raises ValueError. The
+    file is UTF-8, with or without a BOM. Each month needs at least one
+    station; heights must pass _positive_height and p90 >= p50. Means are
+    summed exactly from the CSV text; the JSON holds the nearest float to each
+    exact mean, so 6.70 / 4 is stored as 1.675.
+    """
+    if isinstance(path, bytes) or not isinstance(path, (str, os.PathLike)):
+        raise TypeError(f"path must be str or os.PathLike, not {type(path).__name__}")
+    if not os.path.exists(path):
+        return None
+    if not os.path.isfile(path):
+        raise ValueError(f"{path}: not a file")
+    by_month = {m: {} for m in range(1, 13)}
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        r = csv.DictReader(f)
+        missing = [c for c in _WAVE_COLS if c not in (r.fieldnames or [])]
+        if missing:
+            raise ValueError(f"{path}: missing column(s) {', '.join(missing)}")
+        for row in r:
+            season = (row["season"] or "").strip()
+            if row["period_kind"] != "dominant" or not season.startswith("month_"):
+                continue
+            where = f"{row['station_id']} {season}"
+            tail = season[len("month_") :]
+            if not (_MONTH_TEXT.fullmatch(tail) and 1 <= int(tail) <= 12):
+                raise ValueError(f"{where}: not a calendar month")
+            stn = row["station_id"].strip()
+            if stn in by_month[int(tail)]:
+                raise ValueError(f"{where}: duplicate station-month row")
+            p50 = _positive_height(row["height_p50_m"], where)
+            p90 = _positive_height(row["height_p90_m"], where)
+            if p90 < p50:
+                raise ValueError(f"{where}: p90 {p90} below p50 {p50}")
+            by_month[int(tail)][stn] = (p50, p90)
+    months = []
+    exact_p50 = {}
+    for m, rows in by_month.items():
+        if not rows:
+            raise ValueError(f"{path}: no station row for month {m}")
+        vals = list(rows.values())
+        exact_p50[m] = sum(v[0] for v in vals) / len(vals)
+        months.append(
+            {
+                "month": m,
+                "label": MONTH_ABBR[m],
+                "hs_p50_m": float(exact_p50[m]),
+                "hs_p90_m": float(sum(v[1] for v in vals) / len(vals)),
+                "station_count": len(vals),
+            }
+        )
+    season = set(ASSUMPTIONS["atlantic_hurricane_season"]["season_months"])
+    ins = [v for m, v in exact_p50.items() if m in season]
+    off = [v for m, v in exact_p50.items() if m not in season]
+    return {
+        "source": WAVE_SOURCE,
+        "source_note": WAVE_SOURCE_NOTE,
+        "rounding": WAVE_ROUNDING,
+        "stations": sorted({s for rows in by_month.values() for s in rows}),
+        "months": months,
+        "hs_p50_m_in_season_mean": float(sum(ins) / len(ins)),
+        "hs_p50_m_off_season_mean": float(sum(off) / len(off)),
+    }
+
+
 def compute():
     recs, per_source = load_records()
     hs = ASSUMPTIONS["atlantic_hurricane_season"]
@@ -307,6 +437,7 @@ def compute():
                 {"month": mm["label"], "count": mm["count"]} for mm in off_season_ranked
             ],
         },
+        "metocean_overlay": load_wave_overlay(os.path.join(REPO_ROOT, WAVE_SOURCE)),
     }
     return payload
 
@@ -413,6 +544,29 @@ def render_md(p):
         )
     L.append("")
 
+    wo = p.get("metocean_overlay")
+    if wo:
+        L.append("## Wave climate by month (DATA, NDBC)\n")
+        L.append(
+            f"Mean over stations {', '.join(wo['stations'])} of each buoy's monthly "
+            f"significant-wave-height percentiles (`{wo['source']}`; "
+            f"{wo['source_note']})\n"
+        )
+        L.append("| Month | Hs p50 (m) | Hs p90 (m) | Stations |")
+        L.append("|---|---:|---:|---:|")
+        for mm in wo["months"]:
+            L.append(
+                f"| {mm['label']} | {_fmt_m(mm['hs_p50_m'], mm['label'])} "
+                f"| {_fmt_m(mm['hs_p90_m'], mm['label'])} | {mm['station_count']} |"
+            )
+        L.append(
+            f"\nMean monthly p50 Hs: "
+            f"{_fmt_m(wo['hs_p50_m_in_season_mean'], 'in-season mean')} m in "
+            f"hurricane season, "
+            f"{_fmt_m(wo['hs_p50_m_off_season_mean'], 'off-season mean')} m off "
+            f"season. Figures are rounded {WAVE_ROUNDING}.\n"
+        )
+
     L.append("## Lower-risk operating windows (read-through)\n")
     L.append(
         f"- The Atlantic hurricane season ({hs['season_label']}; source: {hs['source']}) "
@@ -450,8 +604,9 @@ def render_md(p):
         "incident-rate-by-season half of #427's scope is deferred to when INCINV lands.\n"
     )
     L.append(
-        "- **No metocean current/wave overlay** included; that requires the #403 "
-        "metocean datasets, out of scope for this local-only pass.\n"
+        "- **No current overlay**: the retained NDBC set holds waves only. Monthly "
+        "p50/p90 Hs describe typical seas, not hurricane extremes; calm summer "
+        "months still carry the storm risk above.\n"
     )
 
     L.append("## Cross-links\n")
@@ -526,6 +681,25 @@ def render_html(p):
         f'<svg width="{chart_w}" height="{top+h+30}" style="max-width:100%">'
         f'{"".join(bars)}</svg>'
     )
+
+    wo = p.get("metocean_overlay")
+    wave_html = ""
+    if wo:
+        wrows = "".join(
+            f"<tr><td>{mm['label']}</td><td>{_fmt_m(mm['hs_p50_m'], mm['label'])}</td>"
+            f"<td>{_fmt_m(mm['hs_p90_m'], mm['label'])}</td>"
+            f"<td>{mm['station_count']}</td></tr>"
+            for mm in wo["months"]
+        )
+        wave_html = (
+            '<div class="section"><h2>Wave climate by month (data, NDBC)</h2>'
+            '<table class="data-table"><thead><tr><th>Month</th><th>Hs p50 (m)</th>'
+            f"<th>Hs p90 (m)</th><th>Stations</th></tr></thead><tbody>{wrows}"
+            f'</tbody></table><div class="data-note">Mean over stations '
+            f"{esc(', '.join(wo['stations']))} of each buoy's monthly p50 and p90, "
+            f"rounded {esc(WAVE_ROUNDING)}; {esc(wo['source_note'])} Typical "
+            "seas only, not hurricane extremes.</div></div>"
+        )
 
     def kpi(label, value, unit="", note=""):
         return (
@@ -655,8 +829,10 @@ off-season activity: {esc(lrw)}.</div>
 <b>Dec–May off-season</b> (and avoiding the <b>Aug–Oct peak</b>) reduces exposure to storm-driven
 deferral, evacuation, and weather-window loss. This is a <b>directional, descriptive</b> recommendation;
 the local sample (N={d['total_records']}) is too small to attach a quantified HSE-rate delta or a
-significance test — that awaits the INCINV/HSE data and the #403 metocean overlay.</p>
+significance test — that awaits the INCINV/HSE data (#416).</p>
 </div>
+
+{wave_html}
 
 <div class="section"><h2>5 · Local data sources (data)</h2>
 <table class="data-table"><thead><tr><th>Source</th><th>Path</th><th>Rows</th><th>Parseable dates</th></tr></thead>

@@ -431,15 +431,5 @@ class NOAAImporter(BaseImporter):
             logger.error(f"Error creating location: {e}")
             return None
 
-    def is_duplicate(self, model_instance: Incident) -> bool:
-        """Check if record already exists in database."""
-        existing = (
-            self.session.query(Incident)
-            .filter(
-                Incident.source_agency == model_instance.source_agency,
-                Incident.source_incident_id == model_instance.source_incident_id,
-            )
-            .first()
-        )
-
-        return existing is not None
+    # is_duplicate comes from BaseImporter: it also rejects an incident ID
+    # repeated within one file, which the database cannot see before commit.

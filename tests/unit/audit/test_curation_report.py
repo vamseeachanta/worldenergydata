@@ -175,15 +175,18 @@ def test_landed_project_tables_and_sources(catalog, name):
         assert (ROOT / row["path"]).is_file()
 
 
-def test_survey_pointer_is_not_counted_as_observations(catalog):
+def test_survey_sample_is_catalogued_as_real_data(catalog):
+    # The file was a Git LFS pointer until #2342 committed its 7,931 real bytes.
     path = "data/modules/bsee/current/wells/well_directional_surveys.csv"
+    assert not (ROOT / path).read_bytes().startswith(b"version https://git-lfs")
     for file in ("catalog.yaml", "catalog/data-catalog.yml"):
         module = yaml.safe_load((DATA / file).read_text())["modules"]["bsee"]
         entry = next(item for item in module["datasets"] if item["path"] == path)
-        assert entry["is_lfs_stub"] and entry["data_status"] == "lfs_stub"
-        assert entry["row_count"] is None and not entry["columns"]
-    assert catalog[path]["availability"] == "lfs_stub"
-    assert catalog[path]["row_count"] is None
+        assert not entry["is_lfs_stub"] and entry["data_status"] == "real"
+        assert entry["row_count"] == 100
+        assert entry["size_bytes"] == (ROOT / path).stat().st_size
+    assert catalog[path]["availability"] == "tracked"
+    assert catalog[path]["row_count"] == 100
 
 
 def test_freshness_window():

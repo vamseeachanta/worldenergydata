@@ -2,13 +2,20 @@
 
 Discovery remains in :func:`terrain.find_dem_tiles`. A successful download
 establishes byte transport only: TIFF structure, CRS, vertical datum, coverage,
-NoData and suitability for engineering use remain NOT_EVALUATED.
+NoData and suitability for engineering use remain NOT_EVALUATED for it.
+
+``dem_tile_manifest.json`` pins tiles that were downloaded and inspected
+(#933): size, SHA-256, the CRS and NoData read from the GeoTIFF, and the
+vertical datum and units from the publisher's FGDC metadata. Engineering
+suitability stays NOT_EVALUATED there too.
 """
 
 from __future__ import annotations
 
+import json
 import math
 import os
+import re
 import shutil
 import tempfile
 from copy import deepcopy
@@ -23,10 +30,24 @@ import requests
 
 from worldenergydata.field_development.terrain import (
     TerrainFetchError,
+    _checked_endpoint,
     load_terrain_sources,
 )
 
-__all__ = ["DemTileDownload", "download_dem_tile"]
+__all__ = [
+    "DEM_TILE_MANIFEST_PATH",
+    "DemTileDownload",
+    "dem_tile_conventions",
+    "dem_tile_product_record",
+    "download_dem_tile",
+    "load_dem_tile_manifest",
+    "verify_dem_tile",
+]
+
+DEM_TILE_MANIFEST_PATH = Path(__file__).with_name("dem_tile_manifest.json")
+# FGDC CSDGM (FGDC-STD-001-1998) section 4.2.1, Altitude System Definition:
+# altunits is the publisher's unit name; only metres are accepted here.
+_METRE_UNIT_NAMES = {"meters", "metres", "meter", "metre"}
 
 # libtiff tiff.h (accessed 2026-10-21): TIFF_VERSION_CLASSIC=42,
 # TIFF_VERSION_BIG=43, TIFF_LITTLEENDIAN=0x4949, TIFF_BIGENDIAN=0x4d4d.
@@ -34,6 +55,10 @@ __all__ = ["DemTileDownload", "download_dem_tile"]
 # These signatures identify TIFF transport; they do not validate GeoTIFF tags.
 _TIFF_SIGNATURES = (b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")
 _SOURCE_ID = "usgs_3dep_staged_tiles"
+# S3 ETag as listed: MD5 hex, or MD5-of-MD5s with "-<part count>" for a
+# multipart upload. AWS S3 User Guide, "Checking object integrity" (2026):
+# https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity-upload.html
+_S3_ETAG = re.compile(r"[0-9a-f]{32}(?:-[1-9][0-9]*)?", re.ASCII)
 
 
 @dataclass(frozen=True)
@@ -115,7 +140,9 @@ def download_dem_tile(
     A missing or zero product size is treated as unknown. Positive advertised
     sizes and any HTTP Content-Length must match the received byte count.
 
-    Redirects and non-identity encodings are refused. Files appear at out_path
+    The download host must be listed in the catalog entry's ``allowed_hosts``,
+    on port 443 with no user information. Redirects and non-identity encodings
+    are refused. Files appear at out_path
     only after the complete stream passes byte-count and TIFF-signature checks.
     Existing files (including ones created during transfer) are never replaced.
     Temporary staging is on the destination filesystem; failures remove only
@@ -137,6 +164,9 @@ def download_dem_tile(
         raise TerrainFetchError("staged DEM source is not verified")
     snapshot = deepcopy(product)
     url = _validate_product(snapshot, entry["endpoints"]["staged_download_root"])
+    # The root check binds the URL to the catalog root; allowed_hosts (#933)
+    # is the list of hosts a terrain helper may contact, checked as well.
+    _checked_endpoint(_SOURCE_ID, entry, url)
     expected_size = snapshot.get("sizeInBytes")
     if expected_size and expected_size > max_bytes:
         raise TerrainFetchError("product size exceeds download budget")
@@ -200,3 +230,191 @@ def download_dem_tile(
         product=snapshot,
         retrieved_at=datetime.now(timezone.utc).isoformat(),
     )
+
+
+def load_dem_tile_manifest(path: Path = DEM_TILE_MANIFEST_PATH) -> list[dict[str, Any]]:
+    """Return the pinned tile rows; the bundled manifest is read-only at runtime."""
+    with Path(path).open(encoding="utf-8") as stream:
+        return list(json.load(stream)["files"])
+
+
+def dem_tile_conventions(row: dict[str, Any]) -> dict[str, Any]:
+    """Return the inspected conventions of a manifest row, or refuse.
+
+    The horizontal CRS and NoData come from the GeoTIFF tags. The staged tiles
+    carry no vertical CRS, so the vertical datum and units come from the
+    publisher's FGDC metadata, and the result names that basis. Only the
+    inspected NAD83 and NAVD88 conventions of the pinned tile are supported.
+    Engineering suitability is outside this check.
+    """
+    evidence = row.get("convention_evidence") or {}
+    if evidence.get("status") != "inspected":
+        raise TerrainFetchError("tile conventions are not inspected")
+    geotiff = evidence.get("geotiff") or {}
+    vertical = evidence.get("vertical") or {}
+    crs = geotiff.get("crs_authority")
+    nodata = geotiff.get("nodata")
+    datum = vertical.get("altdatum")
+    basis = vertical.get("basis")
+    units = vertical.get("altunits")
+    if not isinstance(crs, str) or crs != "EPSG:4269":
+        raise TerrainFetchError("horizontal CRS is not established")
+    if isinstance(nodata, bool) or not isinstance(nodata, (int, float)):
+        raise TerrainFetchError("NoData value is not established")
+    if (
+        not isinstance(datum, str)
+        or datum != "North American Vertical Datum of 1988"
+        or not isinstance(basis, str)
+        or basis
+        != "publisher FGDC metadata beside the tile, section spref/vertdef/altsys"
+    ):
+        raise TerrainFetchError("vertical datum is not established")
+    if not isinstance(units, str) or units.strip().lower() not in _METRE_UNIT_NAMES:
+        raise TerrainFetchError("vertical units are not established as metres")
+    return {
+        "horizontal_crs": crs,
+        "vertical_datum": datum,
+        "vertical_datum_basis": "publisher_fgdc_metadata",
+        "units": "m",
+        "nodata": float(nodata),
+    }
+
+
+def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
+    """Return the TNM products API record a manifest row is tied to, or refuse.
+
+    The pinned file comes from the ``current`` staged path; the TNM products
+    API lists the same tile under ``historical/`` with its publication date.
+    The tie is the S3 ETag and byte count. The row's pinned listing evidence
+    (``server.etag``, ``server.size_bytes``) must agree with both HTTP HEAD
+    records and with the row's size, so the helper cannot certify an object
+    other than the pinned one. Equal multipart ETags are not a SHA-256 of
+    the historical object; the result says so in ``match_basis``.
+
+    Accepted domain, refused with :class:`TerrainFetchError` otherwise:
+
+    - ``row``, ``row["server"]``, ``tnm_product`` and its ``object_match``
+      are ``dict`` objects.
+    - The five byte counts (row, listing, product, current HEAD, historical
+      HEAD) are built-in ``int`` (``type(x) is int``, as in
+      :func:`verify_dem_tile`), positive and equal. Booleans, NumPy scalars
+      (``np.timedelta64`` included), floats, NaN, None, masked entries,
+      complex, date, time and text values are refused.
+    - ``source_id`` is ``str`` with no whitespace, as nonblank as
+      :func:`_validate_product` requires of ``sourceId``.
+    - ``server.etag`` is an S3 ETag as listed, unquoted: 32 lowercase hex
+      digits and an optional ``-<part count>`` with a positive ASCII count.
+      Each HEAD ETag must equal it inside one pair of HTTP quotes (RFC 9110
+      section 8.8.3 ``entity-tag``); weak (``W/``) validators are refused.
+    - ``title``, ``publication_date``, ``download_url`` and ``meta_url`` may
+      be absent (returned as None). If present each is nonblank ``str``;
+      ``publication_date`` is a calendar ``YYYY-MM-DD`` date; ``download_url``
+      passes :func:`_validate_product` for the staged catalog root and
+      ``meta_url`` is an ``https`` URL with a host and no whitespace.
+    """
+    if not isinstance(row, dict):
+        raise TerrainFetchError("manifest row is not a mapping")
+    product = row.get("tnm_product")
+    if not isinstance(product, dict):
+        raise TerrainFetchError("TNM product record is not established")
+    match = product.get("object_match")
+    server = row.get("server")
+    if not isinstance(match, dict):
+        raise TerrainFetchError("object match evidence is not established")
+    if not isinstance(server, dict):
+        raise TerrainFetchError("pinned server evidence is not established")
+    source_id = product.get("source_id")
+    if (
+        not isinstance(source_id, str)
+        or not source_id.strip()
+        or any(char.isspace() for char in source_id)
+    ):
+        raise TerrainFetchError("TNM product id is not established")
+    size = row.get("size_bytes")
+    if type(size) is not int or size <= 0:
+        raise TerrainFetchError("manifest size is not established")
+    for name, value in (
+        ("pinned server", server.get("size_bytes")),
+        ("TNM product", product.get("size_bytes")),
+        ("current object", match.get("current_size_bytes")),
+        ("historical object", match.get("historical_size_bytes")),
+    ):
+        if type(value) is not int or value != size:
+            raise TerrainFetchError(f"{name} size does not match the row")
+    etag = server.get("etag")
+    if not isinstance(etag, str) or _S3_ETAG.fullmatch(etag) is None:
+        raise TerrainFetchError("pinned server ETag is not established")
+    for side in ("current", "historical"):
+        head = match.get(f"{side}_etag")
+        if not isinstance(head, str) or head != f'"{etag}"':
+            raise TerrainFetchError(
+                f"{side} object ETag does not match the pinned tile"
+            )
+
+    fields = {}
+    for key in ("title", "publication_date", "download_url", "meta_url"):
+        value = product.get(key) if key in product else None
+        if key in product and (not isinstance(value, str) or not value.strip()):
+            raise TerrainFetchError(f"TNM product {key} is not text")
+        fields[key] = value
+    published = fields["publication_date"]
+    if published is not None:
+        try:
+            if len(published) != 10:
+                raise ValueError(published)
+            datetime.strptime(published, "%Y-%m-%d")
+        except ValueError as exc:
+            raise TerrainFetchError("TNM publication date is not YYYY-MM-DD") from exc
+    if fields["download_url"] is not None:
+        root = load_terrain_sources()[_SOURCE_ID]["endpoints"]["staged_download_root"]
+        try:
+            _validate_product(
+                {
+                    "sourceId": source_id,
+                    "format": "GeoTIFF",
+                    "sizeInBytes": size,
+                    "downloadURL": fields["download_url"],
+                },
+                root,
+            )
+        except ValueError as exc:
+            raise TerrainFetchError("TNM download URL is not a staged TIFF") from exc
+    meta_url = fields["meta_url"]
+    if meta_url is not None:
+        parsed = urlsplit(meta_url)
+        if (
+            parsed.scheme != "https"
+            or not parsed.netloc
+            or any(char.isspace() or ord(char) < ord(" ") for char in meta_url)
+        ):
+            raise TerrainFetchError("TNM metadata URL is not an https URL")
+    return {
+        "source_id": source_id,
+        **fields,
+        "size_bytes": size,
+        "current_matches_product": True,
+        "match_basis": "s3_etag_and_size",
+    }
+
+
+def verify_dem_tile(path: Path, row: dict[str, Any]) -> None:
+    """Fail closed unless the local file has the row's byte count and SHA-256."""
+    size = row.get("size_bytes")
+    digest = row.get("sha256")
+    if type(size) is not int or size <= 0:
+        raise TerrainFetchError("manifest size is not established")
+    if (
+        not isinstance(digest, str)
+        or len(digest) != 64
+        or digest.strip("0123456789abcdef")
+    ):
+        raise TerrainFetchError("invalid manifest SHA-256")
+    target = Path(path)
+    if not target.is_file() or target.stat().st_size != size:
+        raise TerrainFetchError("file size does not match manifest")
+    hasher = sha256()
+    with target.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(shutil.COPY_BUFSIZE), b""):
+            hasher.update(chunk)
+    if hasher.hexdigest() != digest:
+        raise TerrainFetchError("file SHA-256 does not match manifest")

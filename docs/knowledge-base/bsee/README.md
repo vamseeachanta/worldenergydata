@@ -172,6 +172,5 @@ See [integration/codebase-mapping.md](integration/codebase-mapping.md) for compl
 
 ## Related Documentation
 
-- [BSEE Data Exploration](../../raw_data/bsee/data_exploration.md)
 - [BSEE Analysis Documentation](../../data-sources/bsee/)
 - [HSE URL Integration](../../hse/URL_REFRESH_INTEGRATION.md)

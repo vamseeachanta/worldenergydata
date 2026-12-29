@@ -24,6 +24,8 @@ from math import floor, isfinite
 from numbers import Integral, Rational, Real
 from typing import Any
 
+import numpy as np
+
 _REQUIRED = (
     "year",
     "water_depth_band",
@@ -34,8 +36,17 @@ _REQUIRED = (
 )
 
 
+def _not_number(value: object) -> bool:
+    """Booleans and NumPy time scalars are not counts, years or days.
+
+    ``np.timedelta64`` subclasses ``np.signedinteger``, so it passes the
+    ``numbers.Integral`` and ``numbers.Real`` checks and must be named here.
+    """
+    return isinstance(value, (bool, np.timedelta64, np.datetime64))
+
+
 def _integer(value: object, field: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, Integral):
+    if _not_number(value) or not isinstance(value, Integral):
         raise ValueError(f"{field} must be an integer")
     return int(value)
 
@@ -50,7 +61,7 @@ def _duration(value: object, field: str) -> float | None:
     if value is None:
         return None
     message = f"{field} must be finite nonnegative real days or None"
-    if isinstance(value, bool) or not isinstance(value, Real):
+    if _not_number(value) or not isinstance(value, Real):
         raise ValueError(message)
     try:
         days = float(value)

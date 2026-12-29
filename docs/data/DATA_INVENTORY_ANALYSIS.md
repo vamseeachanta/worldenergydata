@@ -337,8 +337,8 @@ Based on the code structure, data is accessed via:
 
 1. **Engine Pattern:** `src/worldenergydata/engine.py`
 2. **Module-Specific Loaders:**
-   - `src/worldenergydata/modules/bsee/analysis/bsee_analysis.py`
-   - `src/worldenergydata/modules/bsee/analysis/financial/data_loader.py`
+   - `packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/bsee_analysis.py`
+   - `packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/financial/data_loader.py`
 
 3. **Expected Data Paths:**
    - Current data: `data/modules/bsee/current/`

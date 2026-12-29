@@ -4,8 +4,8 @@
 
 Each card contains the worldenergydata logo, description, figures, deliverables
 and report address. Cards remain in ``reports/capabilities/pdf/`` to preserve
-published addresses; ``build_pages.py`` copies the folder, including retired
-PDFs that remain tracked but are no longer generated, to the published tree.
+published addresses; ``build_pages.py`` copies the folder to the published
+tree. PDF output was retired; the cards embed the committed Open Sans faces.
 The optional ``--brand CSS_FILE`` argument inlines a resource-free stylesheet
 following the default styles.
 
@@ -54,7 +54,8 @@ _WITHHELD_NOTICE = """<!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Data unavailable</title>
 <main><h1>Data unavailable</h1><p>The data set is held privately pending redistribution-terms review.</p>
 <p>The public report is withheld with its source data.</p>
-<p><a href="https://www.data.bsee.gov/">Independent BSEE public records</a></p></main></html>"""
+<p><a href="https://www.data.bsee.gov/">Independent Bureau of Safety and Environmental Enforcement public records</a></p>
+<p>worldenergydata · Revision: {revision_date}</p></main></html>"""
 
 # id, kind, title, source and data basis, live path, deliverable, figures, bullets.
 SPECS: list[dict] = [{'id': 'sec-economics',
@@ -495,7 +496,7 @@ def _render_html(spec: dict, brand_css: str = "") -> str:
     _validate_spec(spec)
     _validate_brand(brand_css)
     if spec["id"] in _WITHHELD_CARDS:
-        return _WITHHELD_NOTICE
+        return _WITHHELD_NOTICE.format(revision_date=REVISION_DATE)
     figs = ""
     if spec["figures"]:
         cells = "".join(

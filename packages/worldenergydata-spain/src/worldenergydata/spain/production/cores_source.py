@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import operator
 import warnings
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
@@ -15,7 +16,11 @@ from typing import Any
 from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
+import numpy as np
+
 STATISTICS_PAGE_URL = "https://www.cores.es/en/estadisticas"
+# Largest single read of a capped workbook body, in bytes.
+_READ_CHUNK = 65536
 
 
 @dataclass(frozen=True)
@@ -69,6 +74,10 @@ class CoresSourceError(RuntimeError):
     """Raised when CORES source discovery or download fails closed."""
 
 
+class CoresDownloadBudgetExceeded(CoresSourceError):
+    """A workbook download would read more bytes than the caller allowed (#1164)."""
+
+
 class CoresWorkbookSource:
     """Discovers and downloads the official CORES production workbooks."""
 
@@ -105,12 +114,24 @@ class CoresWorkbookSource:
         *,
         force_refresh: bool = False,
         validate_links: bool = True,
+        max_bytes: int | None = None,
     ) -> dict[str, Path]:
+        """Download or reuse both workbooks.
+
+        ``max_bytes`` caps the workbook bytes read over the whole refresh: a
+        Python or NumPy integer >= 0, or None for no cap. Each download may
+        read only what is left; once nothing is left no request starts.
+        Cached workbooks and the statistics page cost nothing.
+        """
+        budget = _check_inputs(force_refresh, validate_links, max_bytes)
         workbooks = self.discover() if validate_links else DEFAULT_WORKBOOKS
         paths = {}
         entries = {}
         for product, workbook in workbooks.items():
-            path, entry = self._download_or_reuse(workbook, force_refresh)
+            path, entry, used = self._download_or_reuse(
+                workbook, force_refresh, budget
+            )
+            budget = None if budget is None else budget - used
             paths[product] = path
             entries[product] = entry
         self._write_metadata(entries)
@@ -122,11 +143,19 @@ class CoresWorkbookSource:
         *,
         force_refresh: bool = False,
         validate_links: bool = True,
+        max_bytes: int | None = None,
     ) -> Path:
+        """Download or reuse one workbook; ``product`` is "oil" or "gas".
+
+        ``max_bytes`` follows :meth:`download_all`.
+        """
+        budget = _check_inputs(force_refresh, validate_links, max_bytes)
+        if not isinstance(product, str) or product not in DEFAULT_WORKBOOKS:
+            raise CoresSourceError(f"unknown CORES product: {product!r}")
         workbook = (
             self.discover()[product] if validate_links else DEFAULT_WORKBOOKS[product]
         )
-        path, entry = self._download_or_reuse(workbook, force_refresh)
+        path, entry, _ = self._download_or_reuse(workbook, force_refresh, budget)
         metadata = self.metadata()
         entries = dict(metadata.get("workbooks", {}))
         entries[product] = entry
@@ -151,15 +180,29 @@ class CoresWorkbookSource:
         self,
         workbook: CoresWorkbook,
         force_refresh: bool,
-    ) -> tuple[Path, dict[str, Any]]:
+        budget: int | None,
+    ) -> tuple[Path, dict[str, Any], int]:
+        """Return the path, its metadata and the network bytes read."""
         path = self.raw_dir / workbook.filename
         if path.exists() and not force_refresh:
-            return path, self._cached_metadata(workbook, path)
-        response = self._http_get(workbook.source_url, method="GET")
+            return path, self._cached_metadata(workbook, path), 0
+        if budget is None:
+            response = self._http_get(workbook.source_url, method="GET")
+        elif budget <= 0:
+            raise CoresDownloadBudgetExceeded(
+                f"CORES download budget is spent before {workbook.filename}"
+            )
+        else:
+            response = self._http_get(
+                workbook.source_url, method="GET", max_bytes=budget
+            )
+            # A getter may ignore the cap; never keep bytes past it.
+            _check_cap(workbook.filename, len(response.content), budget)
         _validate_workbook_response(workbook, response)
         self.raw_dir.mkdir(parents=True, exist_ok=True)
         _atomic_write(path, response.content)
-        return path, self._response_metadata(workbook, path, response)
+        metadata = self._response_metadata(workbook, path, response)
+        return path, metadata, len(response.content)
 
     def _cached_metadata(
         self,
@@ -227,6 +270,45 @@ class CoresWorkbookSource:
         )
 
 
+def _check_inputs(force_refresh, validate_links, max_bytes) -> int | None:
+    """Refuse non-boolean flags and return the byte budget as ``int`` or None.
+
+    ``operator.index`` accepts Python and NumPy integers and refuses floats
+    (NaN too), text, bytes, complex, datetime, timedelta and masked values.
+    """
+    for name, flag in (
+        ("force_refresh", force_refresh),
+        ("validate_links", validate_links),
+    ):
+        if not isinstance(flag, (bool, np.bool_)):
+            raise TypeError(f"{name} must be a boolean, got {type(flag).__name__}")
+    if max_bytes is None:
+        return None
+    if isinstance(max_bytes, (bool, np.bool_)):
+        raise TypeError("max_bytes must be an integer, got bool")
+    if isinstance(max_bytes, np.ndarray):
+        # operator.index takes a 0-d array, masked or not, as its data value.
+        raise TypeError(
+            f"max_bytes must be an integer, got {type(max_bytes).__name__}"
+        )
+    try:
+        budget = operator.index(max_bytes)
+    except TypeError:
+        raise TypeError(
+            f"max_bytes must be an integer, got {type(max_bytes).__name__}"
+        ) from None
+    if budget < 0:
+        raise ValueError("max_bytes must not be negative")
+    return budget
+
+
+def _check_cap(filename: str, size: int, budget: int) -> None:
+    if size > budget:
+        raise CoresDownloadBudgetExceeded(
+            f"{filename} exceeds the remaining download budget of {budget} bytes"
+        )
+
+
 def _utc_instant(value: str) -> datetime:
     """Treat legacy naive acquisitions as UTC before comparing instants."""
     instant = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -285,6 +367,13 @@ def _validate_workbook_response(
         raise CoresSourceError(f"{workbook.filename} returned HTTP {response.status}")
     if not response.content:
         raise CoresSourceError(f"{workbook.filename} download was empty")
+    # Bounded HTTP reads can return EOF before the advertised length.
+    length = _header(response.headers, "content-length").strip()
+    if length and (not length.isdecimal() or int(length) != len(response.content)):
+        raise CoresSourceError(
+            f"{workbook.filename} Content-Length {length!r} does not match "
+            f"{len(response.content)} bytes received"
+        )
     content_type = _header(response.headers, "content-type").lower()
     valid_type = any(
         token in content_type for token in ("spreadsheet", "excel", "octet-stream")
@@ -333,11 +422,36 @@ def _atomic_write(path: Path, content: bytes) -> None:
     tmp_path.replace(path)
 
 
-def _urlopen_get(url: str, *, method: str = "GET") -> CoresHttpResponse:
+def _urlopen_get(
+    url: str, *, method: str = "GET", max_bytes: int | None = None
+) -> CoresHttpResponse:
+    """GET ``url``; with ``max_bytes`` read at most one byte past the cap.
+
+    Accepted inputs: ``url`` and ``method`` are text; ``max_bytes`` is None or
+    a Python or NumPy integer >= 0, checked by ``_check_inputs``. The body is
+    read in chunks of at most ``_READ_CHUNK`` bytes: a reply without
+    Content-Length makes ``read(n)`` allocate ``n`` bytes up front, so one
+    ``read(max_bytes + 1)`` with ``max_bytes=sys.maxsize`` would fail.
+    """
+    for name, text in (("url", url), ("method", method)):
+        if not isinstance(text, str):
+            raise TypeError(f"{name} must be text, got {type(text).__name__}")
+    max_bytes = _check_inputs(False, False, max_bytes)
     request = Request(url, method=method, headers={"User-Agent": "worldenergydata"})
     with urlopen(request, timeout=60) as response:
+        if max_bytes is None:
+            content = response.read()
+        else:
+            buffer = bytearray()
+            while len(buffer) <= max_bytes:
+                chunk = response.read(min(_READ_CHUNK, max_bytes + 1 - len(buffer)))
+                if not chunk:
+                    break
+                buffer += chunk
+            content = bytes(buffer)
+            _check_cap(url, len(content), max_bytes)
         return CoresHttpResponse(
-            content=response.read(),
+            content=content,
             headers=dict(response.headers.items()),
             status=getattr(response, "status", 200),
         )

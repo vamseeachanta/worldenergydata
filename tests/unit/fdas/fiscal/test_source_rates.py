@@ -41,6 +41,9 @@ def test_royalty_rate_equals_its_source_note(country, dev_system):
     elif country == "norway":
         assert "no production royalty" in note
         expected = Decimal(0)  # norway.yml, revision 1, source_ref.
+    elif country == "australia":
+        assert "no Commonwealth royalty" in note
+        expected = Decimal(0)  # australia.yml, revision 1, source_ref.
     else:
         pytest.fail(f"Add a source-note royalty mapping for {country}")
 
@@ -63,6 +66,8 @@ def test_corrected_us_gom_deck_has_distinct_provenance():
         ("norway", "ordinary_cit", r"(\d+(?:\.\d+)?)% CIT"),
         ("norway", "special_petroleum_tax", r"(\d+(?:\.\d+)?)% special petroleum tax"),
         ("norway", "marginal_rate", r"(\d+(?:\.\d+)?)% marginal regime"),
+        ("australia", "prrt", r"PRRT (\d+(?:\.\d+)?)%"),
+        ("australia", "company_tax", r"company tax (\d+(?:\.\d+)?)%"),
     ],
 )
 def test_income_tax_rate_equals_its_source_note(country, tax_key, note_pattern):

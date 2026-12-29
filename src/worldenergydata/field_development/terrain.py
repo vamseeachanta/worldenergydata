@@ -26,6 +26,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 from typing import Any, Optional
+from urllib.parse import urlsplit
 
 import requests
 import yaml
@@ -127,6 +128,58 @@ def validate_terrain_sources(sources: dict[str, dict[str, Any]]) -> None:
                 )
 
 
+def _checked_endpoint(source_id: str, entry: dict[str, Any], url: str) -> str:
+    """Return ``url`` if its host is one the catalog entry names, else refuse.
+
+    ``allowed_hosts`` (#933) lists every host a helper may contact for the
+    entry. A missing or empty list refuses the fetch rather than allowing any
+    host. User information and ports other than 443 are refused so that the
+    listed hostname is the host actually contacted.
+    """
+    allowed = entry.get("allowed_hosts")
+    if not isinstance(allowed, list) or not allowed:
+        raise TerrainFetchError(
+            f"terrain source '{source_id}' lists no allowed_hosts; refusing to fetch"
+        )
+    parsed = urlsplit(url)
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise TerrainFetchError(
+            f"terrain source '{source_id}' endpoint has a malformed port"
+        ) from exc
+    if parsed.scheme != "https" or parsed.hostname not in allowed:
+        raise TerrainFetchError(
+            f"terrain source '{source_id}' endpoint host {parsed.hostname!r} "
+            "is not in its allowed_hosts"
+        )
+    if parsed.username is not None or parsed.password is not None:
+        raise TerrainFetchError(
+            f"terrain source '{source_id}' endpoint carries user information"
+        )
+    if port not in (None, 443):
+        raise TerrainFetchError(
+            f"terrain source '{source_id}' endpoint uses port {port}, not 443"
+        )
+    return url
+
+
+def _get_without_redirect(http: Any, source_id: str, url: str, **kwargs: Any) -> Any:
+    """GET ``url`` with redirects off; a 3xx answer is an error, not data.
+
+    A redirect target is not checked against ``allowed_hosts``, so it is
+    refused here and the catalog entry must be re-verified instead.
+    """
+    response = http.get(url, allow_redirects=False, **kwargs)
+    status = getattr(response, "status_code", None)
+    if isinstance(status, int) and 300 <= status < 400:
+        raise TerrainFetchError(
+            f"terrain source '{source_id}' answered HTTP {status} (redirect); "
+            "redirects are refused, re-verify the catalog endpoint"
+        )
+    return response
+
+
 def _validate_bbox(bbox: tuple[float, float, float, float]) -> None:
     if len(bbox) != 4:
         raise ValueError("bbox must be (min_lon, min_lat, max_lon, max_lat)")
@@ -193,6 +246,7 @@ def fetch_dem(
         raise TerrainFetchError(
             f"terrain source '{source_id}' has no 'export_image' endpoint"
         )
+    _checked_endpoint(source_id, entry, export_url)
 
     if out_path is None:
         min_lon, min_lat, max_lon, max_lat = bbox
@@ -217,7 +271,9 @@ def fetch_dem(
         "adjustAspectRatio": "false",
     }
     http = session or requests
-    response = http.get(export_url, params=params, timeout=timeout)
+    response = _get_without_redirect(
+        http, source_id, export_url, params=params, timeout=timeout
+    )
     response.raise_for_status()
 
     content = response.content
@@ -267,6 +323,9 @@ def find_dem_tiles(
     entry = load_terrain_sources(catalog_path)["usgs_3dep_staged_tiles"]
     if entry["status"] != "verified":
         raise TerrainFetchError("staged DEM source is not verified")
+    products_url = _checked_endpoint(
+        "usgs_3dep_staged_tiles", entry, entry["endpoints"]["tnm_products_api"]
+    )
     params = dict(entry["query_parameters"])
     params.update(
         bbox=",".join(str(value) for value in bbox),
@@ -275,8 +334,12 @@ def find_dem_tiles(
         outputFormat="JSON",
     )
     http = session or requests
-    response = http.get(
-        entry["endpoints"]["tnm_products_api"], params=params, timeout=timeout
+    response = _get_without_redirect(
+        http,
+        "usgs_3dep_staged_tiles",
+        products_url,
+        params=params,
+        timeout=timeout,
     )
     response.raise_for_status()
     try:

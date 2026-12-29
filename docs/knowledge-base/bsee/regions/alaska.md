@@ -227,5 +227,5 @@ https://www.data.bsee.gov/Production/ProductionData/Default.aspx
 - [Region Index](index.md) - All regions overview
 - [Area Codes](../data-dictionaries/leasing/area-codes.md) - Complete area list
 - [NAD Projections](../data-dictionaries/common/nad-projections.md) - Coordinate systems
-- [API Well Numbers](../data-dictionaries/wells/api-well-number.md) - Alaska pseudo-state code 55
-- [Well Status Codes](../data-dictionaries/wells/well-status-codes.md) - Status definitions
+- [API Well Numbers](../data-dictionaries/common/api-number-format.md) - Alaska pseudo-state code 55
+- [Well Status Codes](../data-dictionaries/wells/status-codes.md) - Status definitions

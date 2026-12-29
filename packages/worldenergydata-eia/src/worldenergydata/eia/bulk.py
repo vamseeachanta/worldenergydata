@@ -8,8 +8,10 @@ fetch methods as ``EIAFeedClient`` and returns records with the same ``period``,
 
 from __future__ import annotations
 
+import io
 import json
 import logging
+import os
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
@@ -51,12 +53,29 @@ def download_bulk(dataset: str, directory: Path, timeout: int = 120) -> Path:
     return path
 
 
-def read_bulk(path: Path) -> Iterator[Dict[str, Any]]:
-    """Yield the series and category entries of one bulk file."""
-    with zipfile.ZipFile(path) as archive:
+def read_bulk(source: Path | bytes) -> Iterator[Dict[str, Any]]:
+    """Yield the series and category entries of one bulk file.
+
+    ``source`` is the path of the zip file (``str`` or ``os.PathLike``) or its
+    bytes, for example frozen by ``freeze_inputs``. Anything else is refused
+    with ``TypeError``; bytes that are not a zip file raise ``EIAFeedError``.
+    """
+    if isinstance(source, bytes):
+        name = "(bytes)"
+        if not zipfile.is_zipfile(io.BytesIO(source)):
+            raise EIAFeedError("EIA bulk bytes are not a zip file.")
+        opened: Any = io.BytesIO(source)
+    elif isinstance(source, (str, os.PathLike)):
+        name = Path(source).name
+        opened = source
+    else:
+        raise TypeError(
+            f"EIA bulk source must be a path or bytes, not {type(source).__name__}"
+        )
+    with zipfile.ZipFile(opened) as archive:
         members = [n for n in archive.namelist() if n.lower().endswith(".txt")]
         if len(members) != 1:
-            raise EIAFeedError(f"EIA bulk file {path.name} has unexpected members.")
+            raise EIAFeedError(f"EIA bulk file {name} has unexpected members.")
         with archive.open(members[0]) as stream:
             for line in stream:
                 if line.strip():
@@ -64,7 +83,7 @@ def read_bulk(path: Path) -> Iterator[Dict[str, Any]]:
                         yield json.loads(line)
                     except ValueError:
                         raise EIAFeedError(
-                            f"EIA bulk file {path.name} holds a line that is not JSON."
+                            f"EIA bulk file {name} holds a line that is not JSON."
                         ) from None
 
 
@@ -106,12 +125,15 @@ def _series_in_category(categories: Dict[int, Dict[str, Any]], name: str) -> set
 
 
 def weekly_feed_records(
-    path: Path, category: str, start_date: Optional[str] = None
+    source: Path | bytes, category: str, start_date: Optional[str] = None
 ) -> List[Dict[str, Any]]:
-    """Return the weekly records of one category, oldest period first."""
+    """Return the weekly records of one category, oldest period first.
+
+    ``source`` is a bulk file path or its bytes, as for ``read_bulk``.
+    """
     categories: Dict[int, Dict[str, Any]] = {}
     weekly: Dict[str, Dict[str, Any]] = {}
-    for entry in read_bulk(path):
+    for entry in read_bulk(source):
         if "category_id" in entry:
             categories[entry["category_id"]] = entry
         elif entry.get("f") == "W" and "series_id" in entry:

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import zipfile
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import pytest
 from worldenergydata.bsee.boem_lease_history import (
     LEASE_HISTORY_INPUT_SCHEMA,
     MEMBER_COLUMNS,
+    SNAPSHOT_SIDECAR,
     BoemLeaseSource,
     lease_history,
     load_lease_history_snapshot,
@@ -227,3 +229,101 @@ def test_snapshot_refuses_archive_that_differs_from_manifest(tmp_path, monkeypat
     with pytest.raises(ValueError, match="digest"):
         module.build(run, tmp_path / "snap")
     assert not (tmp_path / "snap").exists()
+
+
+def test_snapshot_refuses_archive_changed_during_build(tmp_path, monkeypatch):
+    """#1048: an archive rewritten mid-build fails and old outputs stay."""
+    from worldenergydata.common.input_snapshot import InputIntegrityError
+
+    present = {m for m in MEMBER_COLUMNS if (FIXTURES / m).exists()}
+    module = _build_module()
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", {m: None for m in present})
+    run = _run_folder(tmp_path)
+    out = tmp_path / "snap"
+    module.build(run, out)
+    before = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    real = module.read_member
+    calls = []
+
+    def mutate_then_read(member, raw):
+        if not calls:  # rewrite the archive whose digest was just checked
+            archive = member.split("/", 1)[0]
+            with zipfile.ZipFile(run / f"{archive}.zip", "a") as bundle:
+                bundle.writestr("extra.txt", b"changed")
+        calls.append(member)
+        return real(member, raw)
+
+    monkeypatch.setattr(module, "read_member", mutate_then_read)
+    with pytest.raises(InputIntegrityError) as caught:
+        module.build(run, out)
+    assert caught.value.reason == "changed"
+    assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == before
+
+
+def test_snapshot_sidecar_records_the_bytes_it_parsed(tmp_path, monkeypatch):
+    present = {m for m in MEMBER_COLUMNS if (FIXTURES / m).exists()}
+    module = _build_module()
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", {m: None for m in present})
+    run = _run_folder(tmp_path)
+    out = tmp_path / "snap"
+    sidecar = module.build(run, out)
+    assert json.loads((out / SNAPSHOT_SIDECAR).read_text()) == sidecar
+    for name, entry in sidecar["source"]["archives"].items():
+        body = (run / f"{name}.zip").read_bytes()
+        assert entry["sha256"] == hashlib.sha256(body).hexdigest()
+    for member, entry in sidecar["members"].items():
+        assert (
+            hashlib.sha256((out / member).read_bytes()).hexdigest() == entry["sha256"]
+        )
+
+
+@pytest.mark.parametrize("linesep", ["\n", "\r\n"])
+def test_snapshot_sidecar_bytes_match_the_previous_text_write(
+    tmp_path, monkeypatch, linesep
+):
+    """#2621 review: the sidecar keeps the platform newline ``write_text`` gave.
+
+    Before #2621 the sidecar was written with ``Path.write_text``, which turns
+    each newline into ``os.linesep`` (CRLF on Windows). The reference below is
+    that call with the newline made explicit, so both platforms run here.
+    """
+    present = {m for m in MEMBER_COLUMNS if (FIXTURES / m).exists()}
+    module = _build_module()
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", {m: None for m in present})
+    run = _run_folder(tmp_path)
+    out = tmp_path / "snap"
+    monkeypatch.setattr(os, "linesep", linesep)
+    sidecar = module.build(run, out)
+    reference = tmp_path / "reference.json"
+    reference.write_text(
+        json.dumps(sidecar, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+        newline=linesep,
+    )
+    assert (out / SNAPSHOT_SIDECAR).read_bytes() == reference.read_bytes()
+
+
+def test_snapshot_refuses_archive_size_that_differs_from_manifest(
+    tmp_path, monkeypatch
+):
+    """#2621 review: the recorded archive size is measured, not trusted."""
+    present = {m for m in MEMBER_COLUMNS if (FIXTURES / m).exists()}
+    module = _build_module()
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", {m: None for m in present})
+    run = _run_folder(tmp_path)
+    manifest = json.loads((run / "manifest.json").read_text())
+    next(iter(manifest["archives"].values()))["size_bytes"] = 0
+    (run / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="size"):
+        module.build(run, tmp_path / "snap")
+    assert not (tmp_path / "snap").exists()
+
+
+def test_snapshot_sidecar_archive_size_is_the_archive_length(tmp_path, monkeypatch):
+    present = {m for m in MEMBER_COLUMNS if (FIXTURES / m).exists()}
+    module = _build_module()
+    monkeypatch.setattr(module, "MEMBER_COLUMNS", {m: None for m in present})
+    run = _run_folder(tmp_path)
+    sidecar = module.build(run, tmp_path / "snap")
+    for name, entry in sidecar["source"]["archives"].items():
+        assert entry["size_bytes"] == len((run / f"{name}.zip").read_bytes())

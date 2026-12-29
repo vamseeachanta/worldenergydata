@@ -168,20 +168,20 @@ class TestCrossRegionalValidation(unittest.TestCase):
             self.assertIn(field, normalized_bsee_fields.columns)
 
         # Verify unit conversions
-        # Fixture hand count: 500 million Sm³ at the processor's 6.29 gives 3145.
+        # Fixture hand count: 500 million Sm³ at the shared 6.2898 gives 3144.9.
         self.assertAlmostEqual(
             normalized_sodir_fields.iloc[0]["oil_reserves_mmbbl"],
-            3145.0,
+            3144.9,
             delta=0.01,
         )
-        # Fixture hand count: 0.1 billion Sm³ at 35.3 gives 3.53 billion ft³.
+        # Fixture hand count: 0.1 billion Sm³ at 35.3147 gives 3.53 billion ft³.
         self.assertAlmostEqual(
             normalized_sodir_fields.iloc[0]["gas_reserves_bcf"], 3.53, delta=0.01
         )
         self.assertEqual(normalized_bsee_fields.iloc[0]["oil_reserves_mmbbl"], 3145.0)
-        # Fixture hand calculation: 400 million Sm³ * 6.29 = 2516 million barrels.
+        # Fixture hand calculation: 400 million Sm³ * 6.2898 = 2515.92 million barrels.
         self.assertEqual(
-            normalized_sodir_fields.iloc[0]["remaining_reserves_oil_mmbbl"], 2516.0
+            normalized_sodir_fields.iloc[0]["remaining_reserves_oil_mmbbl"], 2515.92
         )
         self.assertEqual(
             normalized_bsee_fields.iloc[0]["remaining_reserves_oil_mmbbl"], 2500.0
@@ -320,12 +320,16 @@ class TestCrossRegionalValidation(unittest.TestCase):
         comparison = analyzer.compare_regions(sodir_metrics, bsee_metrics)
 
         # Verify metrics structure
-        for metrics in (sodir_metrics, bsee_metrics):
+        # SODIR: 500 million Sm³ x 6.2898 = 3144.9; BSEE fixture: 3145.
+        for metrics, oil in ((sodir_metrics, 3144.9), (bsee_metrics, 3145.0)):
             self.assertEqual(metrics.total_fields, 1)
-            self.assertEqual(metrics.total_oil_reserves_mmbbl, 3145.0)
+            self.assertAlmostEqual(metrics.total_oil_reserves_mmbbl, oil, places=9)
             self.assertAlmostEqual(metrics.total_gas_reserves_bcf, 3.53, delta=0.01)
         self.assertAlmostEqual(comparison.metrics_diff["recovery_factor_diff"], 0.0)
-        self.assertAlmostEqual(comparison.metrics_diff["field_size_diff_mmboe"], 0.0)
+        # Oil differs by 3144.9 - 3145 = -0.1 MMbbl; gas is 3.53 Bcf on both sides.
+        self.assertAlmostEqual(
+            comparison.metrics_diff["field_size_diff_mmboe"], -0.1, places=9
+        )
 
     def test_discovery_timeline_compatibility(self):
         """Test that discovery timelines can be compared."""
@@ -388,10 +392,10 @@ class TestCrossRegionalValidation(unittest.TestCase):
         self.assertEqual(annual.index.tolist(), [2009, 2010, 2011, 2012])
         self.assertEqual(annual["sodir_discoveries"].tolist(), [0, 1, 1, 1])
         self.assertEqual(annual["bsee_discoveries"].tolist(), [1, 1, 0, 1])
-        # Hand calculations on the existing fixture basis: 500, 100 and 75
-        # million Sm³ at 6.29 yield 3145, 629 and 471.75 million barrels.
+        # Hand calculations: 500, 100 and 75 million Sm³ at 6.2898 yield
+        # 3144.9, 628.98 and 471.735 million barrels.
         np.testing.assert_allclose(
-            annual["sodir_volume_bbl"], [0, 3145000000, 629000000, 471750000]
+            annual["sodir_volume_bbl"], [0, 3144900000, 628980000, 471735000]
         )
         self.assertEqual(
             annual["bsee_volume_bbl"].tolist(), [3145000000, 300000000, 0, 440000000]
@@ -499,7 +503,8 @@ class TestCrossRegionalValidation(unittest.TestCase):
 
         # Check status breakdown
         self.assertTrue((all_fields["status"] == "PRODUCING").all())
-        self.assertEqual(all_fields["oil_reserves"].sum(), 6290.0)
+        # SODIR 500 million Sm³ x 6.2898 = 3144.9 plus the BSEE 3145 fixture.
+        self.assertAlmostEqual(all_fields["oil_reserves"].sum(), 6289.9, places=9)
         self.assertEqual(
             all_fields.groupby("status").size().to_dict(), {"PRODUCING": 2}
         )
@@ -517,13 +522,13 @@ class TestCrossRegionalValidation(unittest.TestCase):
             }
         )
         # Hand calculations using the existing processor fixture basis:
-        # 1 million Sm³ oil * 6.29 = 6.29 million barrels;
-        # 1 billion Sm³ gas * 35.3 = 35.3 billion ft³;
+        # 1 million Sm³ oil * 6.2898 = 6.29 million barrels (2 decimals);
+        # 1 billion Sm³ gas * 35.3147 = 35.31 billion ft³ (2 decimals);
         # 1000 m * 3.28084 = 3280.84 ft.
         self.assertAlmostEqual(
             converted["original_reserves_oil_mmbbl"], 6.29, delta=0.0001
         )
-        self.assertAlmostEqual(converted["original_reserves_gas_bcf"], 35.3, delta=0.01)
+        self.assertAlmostEqual(converted["original_reserves_gas_bcf"], 35.31, places=9)
         self.assertAlmostEqual(
             WellboreProcessor().meters_to_feet(1000), 3280.84, delta=0.01
         )

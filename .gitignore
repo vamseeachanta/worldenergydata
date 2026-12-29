@@ -204,6 +204,8 @@ data/modules/vessel_fleet/curated/
 
 # Local data - not synced to git (large files, downloaded on demand)
 data/modules/bsee/.local/
+# Spec PDF download cache with a 30-day TTL (issue #1102)
+data/modules/vessel_fleet/.local/
 
 # Derived binary-ingest tables; counts and provenance remain in the catalog.
 data/modules/bsee/borehole/[0-9]*.csv

@@ -4,6 +4,11 @@ from dataclasses import dataclass
 from datetime import date
 from math import isfinite
 
+# NIST, U.S. Survey Foot: Revised Unit Conversion Factors (2023 adoption),
+# table row "foot (ft)", international foot metric equivalent (exact):
+# https://www.nist.gov/pml/us-surveyfoot/revised-unit-conversion-factors
+METRES_PER_INTERNATIONAL_FOOT = 0.3048
+
 WellKey = tuple[str, str, str]
 
 

@@ -15,8 +15,8 @@ Pipeline
    mapping each lease to its **dominant** producing field (most OGOR rows).
 3. :func:`build_field_decom_liability` sums each lease across its TYPE rows,
    maps lease->field, sums per field, and divides by 1e6 (-> $MM).
-4. :func:`apply_field_decom` left-joins the three DECOM_* columns onto an
-   AllFieldsRunner result.
+4. :func:`apply_field_decom` left-joins the DECOM_* columns (three
+   percentiles and the blank-row count) onto an AllFieldsRunner result.
 
 Honesty notes
 -------------
@@ -31,6 +31,15 @@ Honesty notes
   (with their unmapped P50 total) — never forced onto an arbitrary field.
 * Fields with no decom estimate get an honest ``NaN`` in
   :func:`apply_field_decom` (left join), not a fabricated ``0``.
+* **Unknown stays unknown.**  A blank cost makes that percentile of its lease,
+  and of the field the lease maps to, ``NaN``: a sum over the known rows only
+  would be a partial total shown as a field total. ``DECOM_BLANK_COST_ROWS``
+  counts the blank cost rows behind each field so such a ``NaN`` is told apart
+  from a field with no estimate at all.
+* **Distribution sums only.**  BSEE's decom query adds deterministic costs to
+  each distribution sum. Whether ``mv_decom_cost_totals`` already includes
+  that component has not been checked against the binary, so these are the
+  file's P50/P70/P90 sums, not confirmed total liabilities.
 """
 
 from __future__ import annotations
@@ -40,6 +49,7 @@ import pickle  # nosec B403
 from pathlib import Path
 from typing import Dict, Optional
 
+import numpy as np
 import pandas as pd
 
 from worldenergydata.bsee.data.sources.bin.ogor_production_loader import (
@@ -58,7 +68,9 @@ _DECOM_OUT_COLUMNS = [
     "DECOM_P50_MM_USD",
     "DECOM_P70_MM_USD",
     "DECOM_P90_MM_USD",
+    "DECOM_BLANK_COST_ROWS",
 ]
+_COST_COLUMNS = ["P50_COST", "P70_COST", "P90_COST"]
 _LOADED_COLUMNS = ["AUTH_NUMBER", "TYPE", "P50_COST", "P70_COST", "P90_COST"]
 
 
@@ -92,7 +104,9 @@ def load_decom_totals(data_dir: Optional[Path] = None) -> pd.DataFrame:
     -------
     pd.DataFrame
         Columns ``AUTH_NUMBER``, ``TYPE``, ``P50_COST``, ``P70_COST``,
-        ``P90_COST`` (costs coerced numeric, NaN->0).  Empty (correctly-typed)
+        ``P90_COST``.  Blank costs stay ``NaN`` (unknown, counted in
+        ``attrs["blank_cost_values"]``); non-numeric text raises ``ValueError``.
+        Empty (correctly-typed)
         when the file is an LFS stub, missing, unreadable, or not a DataFrame.
     """
     if data_dir is None:
@@ -134,13 +148,51 @@ def load_decom_totals(data_dir: Optional[Path] = None) -> pd.DataFrame:
             "TYPE": obj["TYPE"],
         }
     )
+    blank_counts: Dict[str, int] = {}
     for col in ("P50_COST", "P70_COST", "P90_COST"):
-        out[col] = pd.to_numeric(
-            obj[col].astype(str).str.replace('"', "", regex=False).str.strip(),
-            errors="coerce",
-        ).fillna(0.0)
+        out[col], blank_counts[col] = _parse_cost_column(obj[col], col, path)
+    out.attrs["blank_cost_values"] = blank_counts
+    if any(blank_counts.values()):
+        logger.warning(
+            "Decom totals %s: blank cost values kept as unknown (NaN), not 0: %s",
+            path,
+            blank_counts,
+        )
     logger.info("Loaded %d decom cost rows from %s", len(out), path)
     return out[_LOADED_COLUMNS]
+
+
+def _parse_cost_column(raw: pd.Series, col: str, path: Path) -> tuple[pd.Series, int]:
+    """Parse one BSEE cost column: blank -> NaN (unknown), malformed -> error.
+
+    A blank or missing cost is an unknown estimate, never a zero liability.
+    Non-blank text that is not a finite number is malformed source data and raises,
+    naming the column, the count and up to three examples.
+    """
+    # Strip one pair of surrounding quotes only: removing every quote would
+    # read a malformed 1"2 as 12.
+    text = (
+        raw.astype("string")
+        .str.strip()
+        .str.replace(r'^"(.*)"$', r"\1", regex=True)
+        .str.strip()
+    )
+    blank = text.isna() | (text == "") | text.str.lower().isin(["nan", "none"])
+    values = pd.to_numeric(text.where(~blank), errors="coerce")
+    # "inf" and "-inf" parse as numbers but are no liability either.
+    malformed = (values.isna() & ~blank) | values.isin([np.inf, -np.inf])
+    if malformed.any():
+        examples = text[malformed].head(3).tolist()
+        raise ValueError(
+            f"Decom totals {path}: {int(malformed.sum())} {col} value(s) are not "
+            f"numbers (e.g. {examples}); refusing to read them as 0"
+        )
+    return values.astype(float), int(blank.sum())
+
+
+def _sum_or_unknown(values: pd.Series) -> float:
+    """Sum, or NaN when any value is unknown (``skipna=False``)."""
+    return float(values.sum(skipna=False))
 
 
 def build_lease_to_field(
@@ -249,8 +301,9 @@ def build_field_decom_liability(
     -------
     pd.DataFrame
         Columns ``FIELD_NAME_CODE``, ``DECOM_P50_MM_USD``, ``DECOM_P70_MM_USD``,
-        ``DECOM_P90_MM_USD`` (millions of USD).  Empty (correctly-typed) when
-        no decom data is found.
+        ``DECOM_P90_MM_USD`` (millions of USD; NaN where any contributing
+        cost row is blank) and ``DECOM_BLANK_COST_ROWS``.  Empty
+        (correctly-typed) when no decom data is found.
     """
     decom = load_decom_totals(data_dir)
     if decom.empty:
@@ -260,9 +313,13 @@ def build_field_decom_liability(
     # Sum each lease across its cost-category TYPE rows.
     decom = decom.copy()
     decom["LEASE"] = _normalize_lease(decom["AUTH_NUMBER"])
-    per_lease = decom.groupby("LEASE", as_index=False)[
-        ["P50_COST", "P70_COST", "P90_COST"]
-    ].sum()
+    # Any blank row leaves that percentile of the lease unknown (NaN): a sum
+    # over the known rows only is a partial total, not the lease's liability.
+    decom["_BLANK_ROWS"] = decom[_COST_COLUMNS].isna().any(axis=1).astype(int)
+    per_lease = decom.groupby("LEASE", as_index=False).agg(
+        **{c: (c, _sum_or_unknown) for c in _COST_COLUMNS},
+        _BLANK_ROWS=("_BLANK_ROWS", "sum"),
+    )
 
     crosswalk = build_lease_to_field(
         data_dir=ogor_dir, start_year=start_year, end_year=end_year
@@ -273,41 +330,60 @@ def build_field_decom_liability(
     unmapped = per_lease[per_lease["FIELD_NAME_CODE"].isna()]
     logger.info(
         "Decom lease join: %d/%d leases mapped to a producing field "
-        "(%d unmapped, $%.1f MM P50 dropped — leases/ROW/RUE with no "
+        "(%d unmapped, known P50 subtotal $%.1f MM dropped, %d unmapped "
+        "leases with unknown P50 not included — leases/ROW/RUE with no "
         "producing field, not fabricated).",
         len(mapped),
         len(per_lease),
         len(unmapped),
-        float(unmapped["P50_COST"].sum()) / 1e6,
+        float(unmapped["P50_COST"].sum()) / 1e6,  # known leases only
+        int(unmapped["P50_COST"].isna().sum()),
     )
 
     if mapped.empty:
         logger.warning("No decom leases mapped to a producing field.")
         return pd.DataFrame(columns=_DECOM_OUT_COLUMNS)
 
-    by_field = mapped.groupby("FIELD_NAME_CODE", as_index=False)[
-        ["P50_COST", "P70_COST", "P90_COST"]
-    ].sum()
+    # Same rule at field level: one unknown lease leaves the field unknown.
+    by_field = mapped.groupby("FIELD_NAME_CODE", as_index=False).agg(
+        **{c: (c, _sum_or_unknown) for c in _COST_COLUMNS},
+        _BLANK_ROWS=("_BLANK_ROWS", "sum"),
+    )
     out = pd.DataFrame(
         {
             "FIELD_NAME_CODE": by_field["FIELD_NAME_CODE"],
             "DECOM_P50_MM_USD": by_field["P50_COST"] / 1e6,
             "DECOM_P70_MM_USD": by_field["P70_COST"] / 1e6,
             "DECOM_P90_MM_USD": by_field["P90_COST"] / 1e6,
+            "DECOM_BLANK_COST_ROWS": by_field["_BLANK_ROWS"].astype(int),
         }
     )
+    partial = int((out["DECOM_BLANK_COST_ROWS"] > 0).sum())
+    if partial:
+        logger.warning(
+            "%d field(s) have blank decom cost rows; their affected percentiles "
+            "are NaN (unknown), not partial sums",
+            partial,
+        )
+    # sum() skips unknown (NaN) fields, so the logged sums are known
+    # subtotals over the fields that are fully known, not basin totals.
     logger.info(
-        "Built decom liability for %d fields; basin P50 $%.1f MM, "
-        "P90 $%.1f MM (BSEE estimates).",
+        "Built decom liability for %d fields; known P50 subtotal $%.1f MM "
+        "over %d fields, known P90 subtotal $%.1f MM over %d fields "
+        "(BSEE estimates; fields with unknown cost not included).",
         len(out),
         float(out["DECOM_P50_MM_USD"].sum()),
+        int(out["DECOM_P50_MM_USD"].notna().sum()),
         float(out["DECOM_P90_MM_USD"].sum()),
+        int(out["DECOM_P90_MM_USD"].notna().sum()),
     )
-    return out[_DECOM_OUT_COLUMNS]
+    out = out[_DECOM_OUT_COLUMNS]
+    out.attrs["blank_cost_values"] = dict(decom.attrs.get("blank_cost_values", {}))
+    return out
 
 
 def apply_field_decom(result_df: pd.DataFrame, decom_df: pd.DataFrame) -> pd.DataFrame:
-    """Merge the three DECOM_* columns into an AllFieldsRunner result.
+    """Merge the DECOM_* columns into an AllFieldsRunner result.
 
     Left-joins ``decom_df`` (keyed on ``FIELD_NAME_CODE``) onto ``result_df``
     (keyed on ``FIELD_CODE``).  Fields with no decom estimate get an honest
@@ -323,9 +399,14 @@ def apply_field_decom(result_df: pd.DataFrame, decom_df: pd.DataFrame) -> pd.Dat
     Returns
     -------
     pd.DataFrame
-        Copy of ``result_df`` with the three ``DECOM_*`` columns.
+        Copy of ``result_df`` with the ``DECOM_*`` columns.
     """
-    decom_cols = ["DECOM_P50_MM_USD", "DECOM_P70_MM_USD", "DECOM_P90_MM_USD"]
+    decom_cols = [
+        "DECOM_P50_MM_USD",
+        "DECOM_P70_MM_USD",
+        "DECOM_P90_MM_USD",
+        "DECOM_BLANK_COST_ROWS",
+    ]
     out = result_df.copy()
 
     if "FIELD_CODE" not in out.columns:
@@ -339,6 +420,8 @@ def apply_field_decom(result_df: pd.DataFrame, decom_df: pd.DataFrame) -> pd.Dat
             out[col] = pd.NA
         return out
 
+    if "DECOM_BLANK_COST_ROWS" not in decom_df.columns:
+        decom_df = decom_df.assign(DECOM_BLANK_COST_ROWS=pd.NA)
     dec = decom_df[["FIELD_NAME_CODE", *decom_cols]].copy()
     dec["FIELD_NAME_CODE"] = dec["FIELD_NAME_CODE"].astype(str).str.strip()
 

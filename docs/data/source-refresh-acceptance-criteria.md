@@ -299,6 +299,14 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 | `safety_analysis/equipment/table.py` `build_outputs` (CLI `build`) | Migrated in #1048 follow-up: recorded digests checked before any parse; table and summary staged |
 | `scripts/bsee/build_well_status_snapshot.py` `build` | Migrated in #1048 follow-up: archive and manifest frozen; archive digest matched to the manifest before the archive is opened; CSV and sidecar staged and published together |
 | `scripts/bsee/build_field_reserves_snapshot.py` `build` | Migrated in #1048 follow-up: archive and manifest frozen; digest matched before parsing; CSV and sidecar staged and published together |
+| `scripts/bsee/build_lease_history_snapshot.py` `build` | Migrated in #1048 follow-up: manifest and the archives it names frozen; each archive digest matched before it is opened; members and sidecar staged and published together |
+| `bsee/analysis/directional_survey_validation.py` `build_record`, `write_record` | Migrated in #1048 follow-up: the five retained inputs and both pinned method files frozen; recorded digests are those of the parsed bytes; the record JSON is staged and published after the closing check |
+| `ukcs/ukcs.py` `Ukcs.build_facts`, `Ukcs.router` | Migrated in #1048 follow-up: the offline CSV or every retained NSTA cache file frozen after retrieval; `raw_sha256` digests are those of the parsed bytes; report and facts staged and published together after the closing check |
+| `scripts/eia/build_weekly_snapshot.py` `build` | Migrated in #1048 follow-up: both bulk files frozen; tables, `source_sha256`, `source_size_bytes` and `released_at` come from the parsed bytes; CSVs and sidecar staged and published together after the closing check |
+| `cost/scope_crosscheck_mcp.py` `build_snapshot` | Migrated in #1048 follow-up: the six CSVs, the cost index table and the reference-series manifest frozen; copies, row counts, dates and digests come from the frozen bytes; CSVs and `snapshot.json` staged and published together after the closing check |
+| `cost/project_field_crosswalk.py` `build_manifest`, `validate_repository` | Migrated in #1048 follow-up: every candidate input, the held manifest and the candidate crosswalk frozen; parsing and digests read one private copy of those bytes; live inputs rehashed on exit |
+| `texas_rrc/operators/io.py` `load_operator_inputs` | Migrated in #1048 follow-up: the production and wells files frozen; tables and recorded `sha256` come from the parsed bytes; both files rehashed after parsing. `write_operator_registry` still digests its outputs by re-reading them |
+| `analysis/small_operator_screen/__main__.py` `main` | Migrated in #1048 follow-up: `--input` and each `--ogor-csv` frozen; `input_sha256` is the SHA-256 of their frozen bytes concatenated in order without a separator, and the screen parses those bytes; output and report staged and published together after the closing check. `onepager.py` keeps its own digest |
 
 **Own frozen snapshot and staging** (move to the shared helpers without changing output bytes)
 
@@ -316,21 +324,17 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 
 **Inputs hashed by a separate read with no closing check** (first to migrate)
 
-- `bsee/analysis/directional_survey_validation.py` `build_record`
 - `bsee/analysis/drilling_refresh.py` `analyse`
 - `hse/public_refresh.py` `analyze`
 - `hse/importers/offshore_importer.py` `export` (SQLite content digest)
 - `lower_tertiary/comprehensive_report.py` `write_manifest`
-- `cost/project_field_crosswalk.py` `build_manifest`
-- `cost/scope_crosscheck_mcp.py` `build_snapshot`
-- `texas_rrc/operators/io.py`; `texas_rrc/pressure_observations/sources.py` (staged)
-- `ukcs/ukcs.py` `build_facts`
-- `analysis/onshore_join_readiness.py`; `analysis/small_operator_screen/__main__.py` and `onepager.py`
+- `texas_rrc/pressure_observations/sources.py` (staged)
+- `analysis/onshore_join_readiness.py`; `analysis/small_operator_screen/onepager.py`
 - `modules/state_regulators/kansas_kgs/pipeline.py`; `workflow_api/bsee_pilot.py`
-- `scripts/bsee/`: `build_dca_sample.py` (sources.json), `build_lease_history_snapshot.py`,
+- `scripts/bsee/`: `build_dca_sample.py` (sources.json),
   `build_pipeline_screening.py`, `fetch_borehole_status.py`,
   `fetch_leases.py --from-saved`, `fetch_sands_atlas.py`
-- `scripts/economics/bp_gulf/extract.py`; `scripts/eda/report.py`; `scripts/eia/build_weekly_snapshot.py`
+- `scripts/economics/bp_gulf/extract.py`; `scripts/eda/report.py`
 - `scripts/hf_export/publish_explorer_refresh_to_hf.py`
 - `scripts/lower_tertiary/`: `build_dc_republication_audit.py`, `build_phase_norms.py`,
   `collect_life_to_date.py`, `run_parametric_economics.py`
@@ -357,6 +361,7 @@ are relative to the package `src/worldenergydata/` directory or the repository.
   `scripts/marine_safety/incident_inputs.py`; `scripts/eia/refresh_prices.py`;
   `scripts/cost/refresh_abex.py`; `scripts/hf_export/publish_dc_days_to_hf.py`
 
-Two digests are not plain file digests and need a stated basis when migrated:
-`analysis/small_operator_screen/__main__.py` concatenates input bytes without a
-separator, and `texas_rrc/operator_screen/` hashes a canonical JSON of parsed input.
+Two digests are not plain file digests: `analysis/small_operator_screen/__main__.py`
+concatenates input bytes without a separator (basis stated in its row above), and
+`texas_rrc/operator_screen/` hashes a canonical JSON of parsed input, which still
+needs a stated basis when migrated.

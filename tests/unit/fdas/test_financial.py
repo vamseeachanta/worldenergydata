@@ -268,3 +268,28 @@ class TestCalculateAllMetrics:
         result = calculate_all_metrics(cf, 0.10, "monthly")
         # NPV should still work
         assert result["npv"] is not None
+
+
+# ---------------------------------------------------------------------------
+# Finite-cashflow guard: 0-d and 2-D inputs (#2805)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "value", [float("nan"), np.array(np.nan), np.float32("inf"), np.int32(5)]
+)
+def test_a_scalar_cashflow_names_the_input_without_an_index(value):
+    # A 0-d input used to be indexed on the error path (IndexError).
+    with pytest.raises(FinancialCalculationError, match=r"^cashflows must be "):
+        calculate_npv(value, 0.10)
+
+
+def test_a_missing_entry_of_a_2d_cashflow_names_its_flat_index_and_value():
+    for value in (
+        [[-1.0, 2.0], [3.0, float("nan")]],
+        np.array([[-1.0, 2.0], [3.0, np.nan]]),
+    ):
+        with pytest.raises(
+            FinancialCalculationError, match=r"^cashflows\[3\] must be finite, got nan$"
+        ):
+            calculate_npv(value, 0.10)

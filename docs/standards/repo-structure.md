@@ -87,6 +87,17 @@ old path plus a new file; the old path needs a matching entry and the new path
 must be classified under the existing rules. Without an entry, deletion and
 rename remain refused under the original violation code.
 
+A path-only rename needs no retirement when `config/generated_renames.yml`
+holds a reviewed entry: `source`, `destination` (both under a generated root and
+different), `sha256` (64 lowercase hexadecimal characters), `review` (a pull
+request review URL of this repository) and `reviewer`. The rename must be staged
+(status `R `). The SHA-256 of the `HEAD` source blob and of the staged
+destination blob must both equal the entry digest. A different destination,
+edited bytes or a stale digest is reported as `rename-evidence-mismatch`. A
+malformed or unattributed entry is reported as `invalid-rename-entry` and grants
+nothing. A rename entry never authorizes a deletion. The destination is still
+classified under the usual rules. The register is absent until a rename needs it.
+
 A path with a valid retirement entry no longer needs an `allowed_paths` row.
 The same change must remove its row: a leftover row is an error. An entry for a
 path that is still tracked is also an error; paths being deleted and old paths

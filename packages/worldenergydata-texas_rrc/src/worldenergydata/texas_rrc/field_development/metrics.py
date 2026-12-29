@@ -7,6 +7,7 @@ from typing import Any
 import pandas as pd
 
 from worldenergydata.texas_rrc.field_development._lifecycle_aggregation import (
+    WELLS_WITHOUT_FIELD_KEY,
     aggregate_lifecycle,
 )
 from worldenergydata.texas_rrc.field_development._metrics_helpers import (
@@ -93,7 +94,9 @@ def build_field_development_metrics(inputs: FieldDevelopmentInputs) -> pd.DataFr
     metric_gap = pdq_water_or_well_count_gap(inputs.production_quality)
     records = [_record_from_joined(row, metric_gap) for _, row in joined.iterrows()]
     metrics = pd.DataFrame(records, columns=OUTPUT_COLUMNS)
-    return _with_ranks(metrics)
+    ranked = _with_ranks(metrics)
+    ranked.attrs[WELLS_WITHOUT_FIELD_KEY] = lifecycle.attrs[WELLS_WITHOUT_FIELD_KEY]
+    return ranked
 
 
 def _aggregate_lifecycle(lifecycle: pd.DataFrame) -> pd.DataFrame:

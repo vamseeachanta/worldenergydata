@@ -16,6 +16,8 @@ from urllib.response import addinfourl
 
 import pytest
 
+from tests.helpers.sqlite_engine import UnsyncedSqlite
+
 _PATH = Path(__file__).resolve().parents[3] / "scripts" / "bsee" / "row_scan_ocr.py"
 _spec = importlib.util.spec_from_file_location("row_scan_ocr", _PATH)
 rso = importlib.util.module_from_spec(_spec)
@@ -23,6 +25,14 @@ sys.modules["row_scan_ocr"] = rso  # dataclasses look the module up
 _spec.loader.exec_module(rso)
 
 PDF = b"%PDF-1.4\n fake scan body\n"
+
+
+@pytest.fixture(autouse=True)
+def _state_database_without_fsync(monkeypatch):
+    """The job commits after each queue change; skip the disk wait each time."""
+    monkeypatch.setattr(rso, "sqlite3", UnsyncedSqlite())
+
+
 Usage = namedtuple("Usage", "total used free")
 NIGHT = datetime(2026, 11, 22, 2, 0, tzinfo=timezone.utc)
 DAY = datetime(2026, 11, 22, 15, 0, tzinfo=timezone.utc)

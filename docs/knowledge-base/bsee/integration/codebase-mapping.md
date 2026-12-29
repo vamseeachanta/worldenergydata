@@ -70,7 +70,7 @@ BOEM_SOURCES = {
 
 | Lookup | Location | Notes |
 |--------|----------|-------|
-| Status Codes | `docs/data-sources/bsee/data/clean_up/well_activity_cd_description.md` | Partial |
+| Status Codes | `docs/data-sources/bsee/data/WELL_ACTIVITY_CD/well_activity_cd_description.md` | Partial |
 | Area Codes | `data/config/` | Configuration files |
 | Company Codes | (Derived from data) | No static lookup |
 
@@ -171,7 +171,6 @@ src/worldenergydata/modules/bsee/
 
 | Doc Type | Location |
 |----------|----------|
-| Data Exploration | `docs/raw_data/bsee/data_exploration.md` |
 | Data Explanation | `docs/data-sources/bsee/data/clean_up/data_explaination.md` |
 | Production Notes | `docs/data-sources/bsee/data/production/notes.md` |
 | APM Data | held privately |
@@ -193,8 +192,8 @@ src/worldenergydata/modules/bsee/
 | Test Location | Coverage |
 |---------------|----------|
 | `tests/modules/bsee/analysis/` | Analysis modules |
-| `tests/modules/data-procurement/` | API discovery |
-| `tests/_archived_tests/modules/bsee/` | Archived tests |
+| `tests/unit/data_procurement/` | API discovery |
+| `tests/_archive/modules/bsee/` | Archived tests |
 
 ---
 
@@ -222,6 +221,5 @@ Based on knowledge base creation, these codebase updates are recommended:
 
 ## Related Documents
 
-- [Scraper URLs](scraper-urls.md) - Complete URL inventory
 - [Data Sources Index](../data-sources/index.md) - Master URL registry
 - [Borehole Fields](../data-dictionaries/wells/borehole-fields.md) - Field definitions

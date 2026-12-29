@@ -25,3 +25,29 @@ Recorder access and title-chain feasibility metadata are available through
 [county recorder coverage guide](../../docs/data-sources/onshore/county-recorder-coverage.md)
 and the [offline example](../../examples/landman/recorder_coverage.py).
 The catalog performs no record acquisition and makes no title-completeness claim.
+
+## Provider and source labels
+
+`worldenergydata landman providers` (table and `--format json`) and
+`worldenergydata landman status --verbose` label each name:
+
+| Label | Names | Meaning |
+|---|---|---|
+| Implemented | none yet | `search` can route to it |
+| Synthetic fixture only | `fixture` | Packaged synthetic records, ownership, leases and one deed, offline; named explicitly |
+| Not implemented | `county_records`, `drillinginfo`, `txdir`, `ogorgs`, `auto` | Accepted provider name; `search` fails with `PROVIDER_UNAVAILABLE` |
+| Reference only | `county_reference` | Embedded county clerk details, shown by `county-info`; no record search |
+| Configured only | `blm`, `state_gis` | Listed in `config/landman.yml`; `search` cannot route to them |
+
+The `fixture` leases are reached through the Python API (`Landman.get_lease_records`),
+the router (`data_types` `leases`) and `worldenergydata landman search --type leases`,
+which filters on `--owner` (the lessor), `--lessee` and the section, township and
+range. `search --type all` means ownership; `--type title` and `--type deeds` refuse.
+The `fixture` deed is reached through `Landman.get_title_records` and the router
+(`data_types` `title`), filtered on owner name (the grantor or the grantee), grantor,
+grantee, legal description and document number (the document id or instrument
+number); the CLI does not search it yet.
+
+The JSON keeps search providers under `provider_status` and the other package
+sources under `source_status`, so the "N of M provider names work" count in
+`status` covers search providers only.

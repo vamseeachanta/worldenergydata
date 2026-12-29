@@ -746,3 +746,132 @@ def test_retirement_terminal_dot_host_reference_is_rejected(
             "generated-artifact-deletion-or-relocation",
         },
     )
+
+
+def _rename_entry(**changes: object) -> dict:
+    """Return a reviewed path-only rename of the fixture artifact (#1341)."""
+    entry = {
+        "source": "reports/example.txt",
+        "destination": "reports/new.txt",
+        "sha256": hashlib.sha256(b"committed\x00content\xff").hexdigest(),
+        "review": "https://github.com/vamseeachanta/worldenergydata/pull/1340"
+        "#pullrequestreview-7",
+        "reviewer": "second reader",
+    }
+    entry.update(changes)
+    return entry
+
+
+def _write_renames(root: Path, entries: object) -> None:
+    (root / "config/generated_renames.yml").write_text(
+        yaml.safe_dump({"renames": entries}), encoding="utf-8"
+    )
+
+
+def test_approved_rename_passes_without_retirement(
+    retirement_repo: Path, capsys
+) -> None:
+    """A staged path-only rename with matching evidence needs no retirement."""
+    _fixture_git(retirement_repo, "mv", "reports/example.txt", "reports/new.txt")
+    _set_allowed_paths(retirement_repo, ["reports/new.txt"])
+    _write_renames(retirement_repo, [_rename_entry()])
+    _assert_checker(capsys, set(), 0)
+
+
+def test_approved_rename_refuses_edited_destination(
+    retirement_repo: Path, capsys
+) -> None:
+    """A move whose bytes changed after staging is not the approved rename."""
+    _fixture_git(retirement_repo, "mv", "reports/example.txt", "reports/new.txt")
+    (retirement_repo / "reports/new.txt").write_bytes(b"committed\x00content\xff\n")
+    _set_allowed_paths(retirement_repo, ["reports/new.txt"])
+    _write_renames(retirement_repo, [_rename_entry()])
+    _assert_checker(capsys, {"rename-evidence-mismatch"})
+
+
+def test_approved_rename_refuses_staged_edit(retirement_repo: Path) -> None:
+    """The staged destination blob, not the source, must match the digest."""
+    _fixture_git(retirement_repo, "mv", "reports/example.txt", "reports/new.txt")
+    (retirement_repo / "reports/new.txt").write_bytes(b"edited")
+    _fixture_git(retirement_repo, "add", "reports/new.txt")
+    violations = verify_repo_structure.validate_worktree_status_entries(
+        [
+            verify_repo_structure.WorktreeStatusEntry(
+                "R ", "reports/new.txt", "reports/example.txt"
+            )
+        ],
+        load_contract(retirement_repo / "config/repo_structure.yml"),
+        repo_root=retirement_repo,
+        renames={"reports/example.txt": _rename_entry()},
+    )
+    assert [v.code for v in violations] == ["rename-evidence-mismatch"]
+
+
+@pytest.mark.parametrize("staged", [True, False], ids=["staged", "unstaged"])
+def test_approved_rename_does_not_authorize_deletion(
+    retirement_repo: Path, capsys, staged: bool
+) -> None:
+    """A rename entry never stands in for a retirement of the source."""
+    if staged:
+        _fixture_git(retirement_repo, "rm", "reports/example.txt")
+    else:
+        (retirement_repo / "reports/example.txt").unlink()
+    _write_renames(retirement_repo, [_rename_entry()])
+    _assert_checker(capsys, {"generated-artifact-deletion-or-relocation"})
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"sha256": hashlib.sha256(b"stale").hexdigest()},
+        {"destination": "reports/other.txt"},
+    ],
+    ids=["stale-digest", "other-destination"],
+)
+def test_approved_rename_refuses_stale_evidence(
+    retirement_repo: Path, capsys, changes: dict
+) -> None:
+    _fixture_git(retirement_repo, "mv", "reports/example.txt", "reports/new.txt")
+    _set_allowed_paths(retirement_repo, ["reports/new.txt"])
+    _write_renames(retirement_repo, [_rename_entry(**changes)])
+    _assert_checker(capsys, {"rename-evidence-mismatch"})
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        _rename_entry(review=""),
+        _rename_entry(review=None),
+        _rename_entry(
+            review="https://github.com/example/other/pull/1#pullrequestreview-2"
+        ),
+        _rename_entry(reviewer=" "),
+        _rename_entry(reviewer=True),
+        _rename_entry(sha256=0),
+        _rename_entry(sha256="A" * 64),
+        _rename_entry(source="reports/../example.txt"),
+        _rename_entry(destination="src/new.txt"),
+        _rename_entry(destination="reports/example.txt"),
+        {k: v for k, v in _rename_entry().items() if k != "review"},
+        {**_rename_entry(), "extra": 1},
+        "reports/example.txt",
+    ],
+)
+def test_rename_without_provenance_is_refused(
+    retirement_repo: Path, capsys, entry: object
+) -> None:
+    """Malformed or unattributed evidence grants nothing and is reported."""
+    _fixture_git(retirement_repo, "mv", "reports/example.txt", "reports/new.txt")
+    _set_allowed_paths(retirement_repo, ["reports/new.txt"])
+    _write_renames(retirement_repo, [entry])
+    _assert_checker(
+        capsys,
+        {"invalid-rename-entry", "generated-artifact-deletion-or-relocation"},
+    )
+
+
+def test_duplicate_rename_source_is_refused(retirement_repo: Path, capsys) -> None:
+    _fixture_git(retirement_repo, "mv", "reports/example.txt", "reports/new.txt")
+    _set_allowed_paths(retirement_repo, ["reports/new.txt"])
+    _write_renames(retirement_repo, [_rename_entry(), _rename_entry()])
+    _assert_checker(capsys, {"duplicate-rename-entry"})

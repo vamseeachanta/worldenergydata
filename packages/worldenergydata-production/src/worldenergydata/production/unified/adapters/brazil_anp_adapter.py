@@ -117,7 +117,7 @@ class BrazilAnpAdapter(AbstractProductionAdapter):
 
         out = pd.DataFrame()
         field_col = "field_name" if "field_name" in loader_df.columns else "field"
-        out["field_name"] = loader_df[field_col].astype(str).str.strip()
+        out["field_name"] = self._field_names(loader_df[field_col])
         out["region"] = self.region
         if "year" in loader_df.columns and "month" in loader_df.columns:
             out["year"] = loader_df["year"].astype(int)
@@ -126,12 +126,11 @@ class BrazilAnpAdapter(AbstractProductionAdapter):
             date = pd.to_datetime(loader_df["date"])
             out["year"] = date.dt.year.astype(int)
             out["month"] = date.dt.month.astype(int)
-        out["oil_bbl"] = pd.to_numeric(loader_df["oil_bbl"], errors="coerce")
-        out["gas_mcf"] = pd.to_numeric(loader_df["gas_mcf"], errors="coerce")
-        out["water_bbl"] = pd.to_numeric(loader_df["water_bbl"], errors="coerce")
-        out["condensate_bbl"] = pd.to_numeric(
-            loader_df["condensate_bbl"],
-            errors="coerce",
+        out["oil_bbl"] = self._volume_values(loader_df["oil_bbl"], "oil_bbl")
+        out["gas_mcf"] = self._volume_values(loader_df["gas_mcf"], "gas_mcf")
+        out["water_bbl"] = self._volume_values(loader_df["water_bbl"], "water_bbl")
+        out["condensate_bbl"] = self._volume_values(
+            loader_df["condensate_bbl"], "condensate_bbl"
         )
         out["source"] = "anp_producao_poco"
         return out[list(STANDARD_COLUMNS)]

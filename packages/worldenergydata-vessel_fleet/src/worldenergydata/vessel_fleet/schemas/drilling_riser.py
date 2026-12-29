@@ -305,7 +305,7 @@ class FlexJointSchema(BaseModel):
 
     COMPONENT_ID: str
     COMPONENT_TYPE: str = "flex_joint"
-    POSITION: Optional[str] = None  # upper / lower
+    POSITION: Optional[str] = None  # upper / intermediate / lower
     MANUFACTURER: Optional[str] = None
     MODEL: Optional[str] = None
 

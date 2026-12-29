@@ -86,8 +86,8 @@
     {
       "name": "noble.parquet",
       "path": "raw/spec_details/noble.parquet",
-      "size_bytes": 7010,
-      "modified": "2026-05-15"
+      "size_bytes": 7160,
+      "modified": "2026-12-24"
     },
     {
       "name": "seadrill.parquet",

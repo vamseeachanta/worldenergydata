@@ -186,7 +186,6 @@ Each query interface has detailed documentation:
 - [Production Query](production-query.md)
 - [Platform Query](platform-query.md)
 - [Pipeline Query](pipeline-query.md)
-- [Lease Query](lease-query.md)
 - [Export Formats](export-formats.md)
 
 ---

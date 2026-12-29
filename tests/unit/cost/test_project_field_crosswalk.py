@@ -3,6 +3,7 @@
 import csv
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 from copy import deepcopy
@@ -600,3 +601,78 @@ def test_catalog_source_drift_is_rejected(api, tmp_path):
         with pytest.raises(ValueError, match=message):
             api.load_catalog(tmp_path)
         entry[key] = original
+
+
+def _checkout(tmp_path):
+    root = tmp_path / "checkout"
+    shutil.copytree(ROOT / "data/modules/cost", root / "data/modules/cost")
+    for relative in (
+        "src/worldenergydata/field_development/past_projects.yml",
+        "config/fields.yml",
+    ):
+        (root / relative).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / relative, root / relative)
+    return root
+
+
+def test_validation_parses_the_bytes_the_manifest_attests(api, tmp_path, monkeypatch):
+    # #1048: bytes parsed for validation and bytes checked against the manifest
+    # must be one frozen read; a swap back between the two reads must fail.
+    root = _checkout(tmp_path)
+    table = root / api.CURATED / "contract_awards.csv"
+    attested = table.read_bytes()
+    table.write_bytes(attested + b"\n")  # parses the same; digest differs
+    with pytest.raises(ValueError, match="digest mismatch"):
+        api.validate_repository(root)
+    load_catalog = api.load_catalog
+
+    def swap_back(path):
+        table.write_bytes(attested)
+        return load_catalog(path)
+
+    monkeypatch.setattr(api, "load_catalog", swap_back)
+    with pytest.raises(ValueError, match="digest mismatch"):
+        api.validate_repository(root)
+
+
+def test_documented_limit_of_each_files_closing_read(api, tmp_path, monkeypatch):
+    root = _checkout(tmp_path)
+    table = root / api.CURATED / "contract_awards.csv"
+    expected = len(api.load_cost_projects(root))
+    original_open = Path.open
+    reads = 0
+
+    def edit_after_table_check(path, *args, **kwargs):
+        nonlocal reads
+        if path == root / api.FIELD_IDENTITIES:
+            reads += 1
+            if reads == 2:  # Closing pass has already rehashed the CSV.
+                data = table.read_bytes().replace(b"PROJECT", b"PROJECT_NAME", 1)
+                table.write_bytes(data)
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", edit_after_table_check)
+    assert api.validate_repository(root)["accounted_for"] == expected
+    with pytest.raises(ValueError, match="invalid CSV PROJECT header"):
+        api.validate_repository(root)
+
+    guide = (ROOT / "docs/modules/cost/PROJECT_FIELD_CROSSWALK.md").read_text("utf-8")
+    for text in (guide, api._frozen_root.__doc__):
+        assert "after its closing read" in " ".join(text.split())
+
+
+def test_manifest_fails_when_an_input_changes_mid_build(api, tmp_path, monkeypatch):
+    root = _checkout(tmp_path)
+    table = root / api.CURATED / "contract_awards.csv"
+    steady = api.build_manifest(root)
+    assert steady == api.build_manifest(root)
+    project_tables = api._project_tables
+
+    def mutate(path):
+        tables = project_tables(path)
+        table.write_bytes(table.read_bytes().replace(b"\n", b"\r\n"))
+        return tables
+
+    monkeypatch.setattr(api, "_project_tables", mutate)
+    with pytest.raises(ValueError, match="changed"):
+        api.build_manifest(root)

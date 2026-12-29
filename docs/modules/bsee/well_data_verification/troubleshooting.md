@@ -557,12 +557,11 @@ results = client.map(engine.verify_data, data_chunks)
    - Configuration Guide: `docs/modules/bsee/well_data_verification/configuration_guide.md`
 
 2. **Code Examples:**
-   - Workflow examples: `tests/modules/analysis/well-data-verification/`
-   - Configuration templates: `tests/modules/analysis/well-data-verification/configs/`
+   - Workflow examples: `tests/modules/bsee/analysis/well-data-verification/`
 
 3. **Source Code:**
-   - Main module: `src/worldenergydata/modules/analysis/verification/`
-   - Tests: `tests/modules/analysis/well-data-verification/`
+   - Main module: `packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/well_data_verification/`
+   - Tests: `tests/modules/bsee/analysis/well-data-verification/`
 
 ### Debug Mode
 

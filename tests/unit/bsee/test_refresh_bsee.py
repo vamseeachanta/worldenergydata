@@ -1,25 +1,24 @@
 """Unit tests for the BSEE full-refresh orchestrator script."""
 
 import io
+import json
 import pickle
 import sys
 import zipfile
 from pathlib import Path
+from unittest.mock import Mock
 
 import pandas as pd
 import pytest
 
-# Add scripts dir to path for import
-_scripts_dir = Path(__file__).resolve().parents[3] / "scripts"
-sys.path.insert(0, str(_scripts_dir))
-from refresh_bsee_all import (
+from scripts.refresh_bsee_all import (
     BSEERefreshOrchestrator,
     RefreshResult,
     is_lfs_stub,
 )
-
 from worldenergydata.bsee.data.refresh.url_registry import (
     DatasetSpec,
+    get_all_specs,
     get_specs_for_dir,
 )
 
@@ -529,3 +528,155 @@ def test_refuse_digest_inside_the_cache_before_download(tmp_path):
     orch = BSEERefreshOrchestrator(tmp_path)
     with pytest.raises(ValueError, match="outside the cache"):
         orch.refresh_all([], digest_path=orch.bin_root / "digests.json")
+
+
+def test_empty_bin_is_refreshed_and_auditable(tmp_path, monkeypatch):
+    from scripts.bsee.audit_registry_cache import audit
+
+    folder = _make_project_tree(tmp_path, "sample")
+    target = folder / "new.bin"
+    target.touch()
+    spec = DatasetSpec("sample", "https://example.com/test.zip", ["new.bin"])
+    orch = BSEERefreshOrchestrator(tmp_path)
+    archive = _make_csv_zip("new.csv", "id,value\n1,2\n")
+    monkeypatch.setattr(orch, "_download_zip", lambda *_: archive)
+    output = tmp_path / "digests.json"
+    (result,) = orch.refresh_all([spec], digest_path=output)
+    assert result.status == "success"
+    assert result.bins_written == 1
+    assert pd.read_pickle(target).to_dict("records") == [{"id": 1, "value": 2}]
+    assert audit([spec], orch.bin_root, output)["states"]["MATCH"] == 1
+
+
+def test_empty_required_bin_cannot_cover_for_missing_zip_member(war_refresh):
+    orch, spec, folder = war_refresh
+    (folder / "mv_war_main_prop.bin").touch()
+    result = orch._process_zip_to_bins(_war_zip(property_text=None), spec)
+    assert result.status == "failed"
+    assert "mv_war_main_prop.bin" in result.error
+
+
+def test_directory_at_bin_path_is_reported_and_preserved(war_refresh, monkeypatch):
+    orch, spec, folder = war_refresh
+    target = folder / "mv_war_main_prop.bin"
+    target.mkdir()
+    _make_real_bin(folder / "mv_war_main.bin")
+    monkeypatch.setattr(orch, "_download_zip", lambda *_: _war_zip())
+    result = orch.refresh_single(spec)
+    assert result.status == "failed"
+    assert target.name in result.error
+    assert target.is_dir()
+
+
+@pytest.mark.parametrize(
+    "make_bad", [Path.mkdir, Path.touch], ids=["directory", "empty"]
+)
+def test_dry_run_counts_non_cache_bin_beside_valid_bin(war_refresh, caplog, make_bad):
+    # Two expected war bins: one valid pickle, one directory or 0-byte file.
+    # Only the bad one needs a download, so the plan count is 1 (base: 0).
+    orch, spec, folder = war_refresh
+    _make_real_bin(folder / "mv_war_main.bin")
+    make_bad(folder / "mv_war_main_prop.bin")
+    orch.dry_run = True
+    with caplog.at_level("INFO", logger="bsee-refresh"):
+        result = orch.refresh_single(spec)
+    assert result.status == "skipped"
+    assert "→ 1 missing, empty or stub bins" in caplog.text
+
+
+@pytest.fixture
+def refresh_cli(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[3] / "scripts"))
+    import refresh_bsee_all
+
+    monkeypatch.setattr(refresh_bsee_all, "_find_project_root", lambda: tmp_path)
+
+    def run(*args):
+        monkeypatch.setattr(sys, "argv", ["refresh_bsee_all.py", *map(str, args)])
+        refresh_bsee_all.main()
+
+    return run
+
+
+def test_cli_refresh_then_verify_without_download_or_unpickling(
+    refresh_cli, tmp_path, monkeypatch, capsys
+):
+    response = Mock()
+    response.iter_content.return_value = [_war_zip()]
+    request = Mock(return_value=response)
+    monkeypatch.setattr("requests.sessions.Session.request", request)
+    baseline = tmp_path / "war.json"
+    refresh_cli("--dir", "war", "--write-digests", baseline)
+    request.assert_called_once()
+    capsys.readouterr()
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("verification must only read bytes")
+
+    monkeypatch.setattr("requests.Session", forbidden)
+    monkeypatch.setattr(pickle, "load", forbidden)
+    monkeypatch.setattr(pickle, "loads", forbidden)
+    refresh_cli("--dir", "war", "--verify", baseline)
+    report = json.loads(capsys.readouterr().out)
+    assert report["all_files_match"]
+    assert report["states"]["MATCH"] == 2
+
+    folder = tmp_path / BSEERefreshOrchestrator.BIN_ROOT / "war"
+    (folder / "mv_war_main.bin").write_bytes(b"changed")
+    (folder / "mv_war_main_prop.bin").unlink()
+    with pytest.raises(SystemExit) as exc:
+        refresh_cli("--dir", "war", "--verify", baseline)
+    assert exc.value.code == 1
+    report = json.loads(capsys.readouterr().out)
+    assert {item["path"]: item["state"] for item in report["files"]} == {
+        "war/mv_war_main.bin": "MISMATCH",
+        "war/mv_war_main_prop.bin": "MISSING",
+    }
+    assert (folder / "mv_war_main.bin").read_bytes() == b"changed"
+    assert not (folder / "mv_war_main_prop.bin").exists()
+
+
+@pytest.mark.parametrize(
+    "options", [("--force",), ("--dry-run",), ("--write-digests", "new.json")]
+)
+def test_cli_verify_rejects_refresh_flags(refresh_cli, options, capsys):
+    with pytest.raises(SystemExit) as exc:
+        refresh_cli("--verify", "baseline.json", *options)
+    assert exc.value.code == 2
+    assert "--verify cannot be combined" in capsys.readouterr().err
+
+
+def test_cli_verify_rejects_an_unknown_directory(refresh_cli, capsys):
+    with pytest.raises(SystemExit) as exc:
+        refresh_cli("--dir", "unknown", "--verify", "baseline.json")
+    assert exc.value.code == 2
+    assert "No specs found for directory 'unknown'" in capsys.readouterr().err
+
+
+def test_cli_preview_counts_only_archives_needed_for_registered_bins(
+    refresh_cli, tmp_path, caplog, capsys
+):
+    (master,) = get_specs_for_dir("fieldreserves_master")
+    folder = _make_project_tree(tmp_path, master.bin_dir)
+    _make_real_bin(folder / master.expected_bins[0])
+    war = _make_project_tree(tmp_path, "war")
+    _make_real_bin(war / "mv_war_main.bin")
+    _make_lfs_stub(war / "mv_war_main_prop.bin")
+
+    with caplog.at_level("INFO", logger="bsee-refresh"):
+        refresh_cli("--dry-run")
+
+    specs = get_all_specs()
+    expected = sum(len(spec.expected_bins) for spec in specs)
+    planned = [line for line in caplog.messages if "would download" in line]
+    assert len(planned) == len(specs) - 1
+    assert all(master.zip_url not in line for line in planned)
+    assert any("mv_war_main_prop.bin" in line for line in planned)
+    output = capsys.readouterr().out
+    assert f"Planned downloads: {len(specs) - 1}/{len(specs)}" in output
+    assert f"Registered bins to write: {expected - 2}" in output
+
+    refresh_cli("--dir", master.bin_dir, "--dry-run", "--force")
+    output = capsys.readouterr().out
+    assert "Planned downloads: 1/1" in output
+    assert "Registered bins to write: 1" in output

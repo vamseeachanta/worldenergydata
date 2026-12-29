@@ -197,8 +197,6 @@ for filename, name in GIS_DATASETS:
 
 ## Related Documents
 
-- [Shapefiles](shapefiles.md) - Shapefile details
-- [Geodatabases](geodatabases.md) - Geodatabase details
-- [Coordinate Systems](coordinate-systems.md) - NAD27/NAD83 reference
+- [NAD Projections](../data-dictionaries/common/nad-projections.md) - NAD27/NAD83 reference
 - [Platform Fields](../data-dictionaries/platforms/structure-fields.md) - Platform attributes
 - [Pipeline Fields](../data-dictionaries/pipelines/location-fields.md) - Pipeline attributes

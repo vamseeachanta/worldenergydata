@@ -118,16 +118,128 @@ def test_load_decom_totals_coerces_costs_numeric(tmp_path):
     rows = [
         _decom_row("G100", "Wells Decom Cost", "1000", "1500", "2000"),
         _decom_row("G100", "Platforms Decom Cost", 500, 700, 900),
-        _decom_row("G100", "Bad Cost", "not-a-number", "", None),
+        _decom_row("G100", "Blank Cost", "", "", None),
     ]
     f = tmp_path / "mv_decom_cost_totals.bin"
     _write_decom_bin(f, rows)
     df = load_decom_totals(data_dir=tmp_path)
     assert len(df) == 3
-    # Strings coerced to numbers; non-numeric -> 0 (NaN->0).
-    assert df["P50_COST"].sum() == pytest.approx(1500.0)
-    assert df["P70_COST"].sum() == pytest.approx(2200.0)
-    assert df["P90_COST"].sum() == pytest.approx(2900.0)
+    # Strings coerced to numbers; a blank cost is unknown (NaN), never 0.
+    assert df["P50_COST"].sum() == pytest.approx(1500.0)  # 1,000 + 500
+    assert df["P70_COST"].sum() == pytest.approx(2200.0)  # 1,500 + 700
+    assert df["P90_COST"].sum() == pytest.approx(2900.0)  # 2,000 + 900
+    assert df["P50_COST"].isna().sum() == 1
+    assert df.attrs["blank_cost_values"] == {
+        "P50_COST": 1,
+        "P70_COST": 1,
+        "P90_COST": 1,
+    }
+
+
+@unit
+def test_load_decom_totals_malformed_cost_raises(tmp_path):
+    """c126: non-numeric cost text was read as a $0 liability without a message."""
+    rows = [
+        _decom_row("G100", "Wells Decom Cost", "1000", "1500", "2000"),
+        _decom_row("G100", "Bad Cost", "1,234,000", "1500", "2000"),
+    ]
+    _write_decom_bin(tmp_path / "mv_decom_cost_totals.bin", rows)
+    with pytest.raises(ValueError, match=r"1 P50_COST value\(s\) are not numbers"):
+        load_decom_totals(data_dir=tmp_path)
+
+
+@unit
+@pytest.mark.parametrize("bad", ["inf", "-inf", "Infinity", '"inf"'])
+def test_load_decom_totals_infinite_cost_raises(tmp_path, bad):
+    """c126 round 3: "inf" parsed to infinity, passed isna() and gave an
+    infinite field P50 with DECOM_BLANK_COST_ROWS = 0."""
+    rows = [
+        _decom_row("G100", "Wells Decom Cost", "1000", "1500", "2000"),
+        _decom_row("G100", "Bad Cost", bad, "1500", "2000"),
+    ]
+    _write_decom_bin(tmp_path / "mv_decom_cost_totals.bin", rows)
+    with pytest.raises(ValueError, match=r"1 P50_COST value\(s\) are not numbers"):
+        load_decom_totals(data_dir=tmp_path)
+
+
+@unit
+def test_build_field_decom_liability_all_blank_lease_is_unknown(tmp_path):
+    """c126: a field whose only estimate is blank reads NaN (unknown), not $0 MM."""
+    decom_rows = [
+        _decom_row("G100", "Wells Decom Cost", 1_000_000, 1_500_000, 2_000_000),
+        _decom_row("G200", "Wells Decom Cost", "", "", ""),
+    ]
+    _write_decom_bin(tmp_path / "mv_decom_cost_totals.bin", decom_rows)
+    ogor_rows = [
+        _ogor_row("DUMMY", "DUMMY"),
+        _ogor_row("G100", "FIELDA"),
+        _ogor_row("G200", "FIELDB"),
+    ]
+    ogor_dir = tmp_path / "ogor"
+    ogor_dir.mkdir()
+    _write_corrupted_ogor_bin(ogor_dir / "ogora2024delimit.bin", ogor_rows)
+
+    df = build_field_decom_liability(
+        data_dir=tmp_path, ogor_dir=ogor_dir, start_year=2024, end_year=2024
+    )
+    by_field = df.set_index("FIELD_NAME_CODE")
+    assert by_field.loc["FIELDA", "DECOM_P50_MM_USD"] == pytest.approx(1.0)
+    assert pd.isna(by_field.loc["FIELDB", "DECOM_P50_MM_USD"])
+    assert by_field.loc["FIELDB", "DECOM_BLANK_COST_ROWS"] == 1
+    assert by_field.loc["FIELDA", "DECOM_BLANK_COST_ROWS"] == 0
+    assert df.attrs["blank_cost_values"]["P50_COST"] == 1
+
+
+@unit
+@pytest.mark.parametrize("blank_where", ["other_lease", "same_lease"])
+def test_field_with_a_blank_lease_or_category_is_unknown(tmp_path, blank_where):
+    """c126 round 2: with G200 (all blank) mapped to FIELDA beside G100, the
+    field read $1.0/$1.5/$2.0 million, as if the unknown lease cost $0. A
+    blank category within G100 did the same."""
+    blank_lease = "G200" if blank_where == "other_lease" else "G100"
+    decom_rows = [
+        _decom_row("G100", "Wells Decom Cost", 1_000_000, 1_500_000, 2_000_000),
+        _decom_row(blank_lease, "Platforms Decom Cost", "", "", ""),
+    ]
+    _write_decom_bin(tmp_path / "mv_decom_cost_totals.bin", decom_rows)
+    ogor_rows = [
+        _ogor_row("DUMMY", "DUMMY"),
+        _ogor_row("G100", "FIELDA"),
+        _ogor_row("G200", "FIELDA"),
+    ]
+    ogor_dir = tmp_path / "ogor"
+    ogor_dir.mkdir()
+    _write_corrupted_ogor_bin(ogor_dir / "ogora2024delimit.bin", ogor_rows)
+
+    df = build_field_decom_liability(
+        data_dir=tmp_path, ogor_dir=ogor_dir, start_year=2024, end_year=2024
+    )
+    row = df.set_index("FIELD_NAME_CODE").loc["FIELDA"]
+    for col in ("DECOM_P50_MM_USD", "DECOM_P70_MM_USD", "DECOM_P90_MM_USD"):
+        assert pd.isna(row[col]), col
+    assert row["DECOM_BLANK_COST_ROWS"] == 1
+    # The flag reaches the atlas frame.
+    out = apply_field_decom(pd.DataFrame({"FIELD_CODE": ["FIELDA"]}), df)
+    assert out.loc[0, "DECOM_BLANK_COST_ROWS"] == 1
+    assert pd.isna(out.loc[0, "DECOM_P50_MM_USD"])
+
+
+@unit
+@pytest.mark.parametrize("bad", ['1"2', '"1"2"'])
+def test_inner_quote_is_malformed_not_stripped(tmp_path, bad):
+    """c126 round 2: removing every quote read a malformed 1"2 as 12."""
+    rows = [_decom_row("G100", "Bad Cost", bad, "1500", "2000")]
+    _write_decom_bin(tmp_path / "mv_decom_cost_totals.bin", rows)
+    with pytest.raises(ValueError, match=r"P50_COST value\(s\) are not numbers"):
+        load_decom_totals(data_dir=tmp_path)
+
+
+@unit
+def test_surrounding_quotes_still_parse(tmp_path):
+    rows = [_decom_row("G100", "Wells Decom Cost", '"1000"', " 1500 ", "2000")]
+    _write_decom_bin(tmp_path / "mv_decom_cost_totals.bin", rows)
+    df = load_decom_totals(data_dir=tmp_path)
+    assert df.loc[0, "P50_COST"] == pytest.approx(1000.0)
 
 
 # --------------------------------------------------------------------------
@@ -203,6 +315,7 @@ def test_build_field_decom_liability_rollup(tmp_path):
         "DECOM_P50_MM_USD",
         "DECOM_P70_MM_USD",
         "DECOM_P90_MM_USD",
+        "DECOM_BLANK_COST_ROWS",
     ]
     by_field = df.set_index("FIELD_NAME_CODE")
     # FIELDA = G100 (1.0M+0.5M=1.5M P50) + 00016 (0.25M P50) = 1.75M -> 1.75 MM
@@ -261,6 +374,7 @@ def test_build_field_decom_liability_empty_when_no_decom_file(tmp_path):
         "DECOM_P50_MM_USD",
         "DECOM_P70_MM_USD",
         "DECOM_P90_MM_USD",
+        "DECOM_BLANK_COST_ROWS",
     ]
 
 
@@ -324,3 +438,55 @@ def test_apply_field_decom_handles_empty():
     out2 = apply_field_decom(result, empty_decom)
     assert "DECOM_P50_MM_USD" in out2.columns
     assert pd.isna(out2["DECOM_P50_MM_USD"].iloc[0])
+
+
+@unit
+def test_unmapped_lease_log_labels_known_subtotal(tmp_path, caplog):
+    """c126 round 3: the dropped-P50 log used sum(), which skips unknowns,
+    so an all-blank unmapped lease read as "$0.0 MM dropped"."""
+    import logging
+
+    decom_rows = [
+        _decom_row("G100", "Wells Decom Cost", 1_000_000, 1_500_000, 2_000_000),
+        _decom_row("G300", "Wells Decom Cost", "", "", ""),  # no field
+    ]
+    _write_decom_bin(tmp_path / "mv_decom_cost_totals.bin", decom_rows)
+    ogor_dir = tmp_path / "ogor"
+    ogor_dir.mkdir()
+    _write_corrupted_ogor_bin(
+        ogor_dir / "ogora2024delimit.bin",
+        [_ogor_row("DUMMY", "DUMMY"), _ogor_row("G100", "FIELDA")],
+    )
+    with caplog.at_level(logging.INFO):
+        build_field_decom_liability(
+            data_dir=tmp_path, ogor_dir=ogor_dir, start_year=2024, end_year=2024
+        )
+    assert "known P50 subtotal $0.0 MM dropped, 1 unmapped leases with unknown P50" in (
+        caplog.text
+    )
+
+
+@unit
+def test_basin_log_labels_known_subtotals(tmp_path, caplog):
+    """c126 round 4: with every mapped value unknown, the basin log read
+    "basin P50 $0.0 MM, P90 $0.0 MM", as if the liability were zero."""
+    import logging
+
+    _write_decom_bin(
+        tmp_path / "mv_decom_cost_totals.bin",
+        [_decom_row("G100", "Wells Decom Cost", "", "", "")],
+    )
+    ogor_dir = tmp_path / "ogor"
+    ogor_dir.mkdir()
+    _write_corrupted_ogor_bin(
+        ogor_dir / "ogora2024delimit.bin",
+        [_ogor_row("DUMMY", "DUMMY"), _ogor_row("G100", "FIELDA")],
+    )
+    with caplog.at_level(logging.INFO):
+        out = build_field_decom_liability(
+            data_dir=tmp_path, ogor_dir=ogor_dir, start_year=2024, end_year=2024
+        )
+    assert pd.isna(out["DECOM_P50_MM_USD"].iloc[0])
+    assert "known P50 subtotal $0.0 MM over 0 fields" in caplog.text
+    assert "known P90 subtotal $0.0 MM over 0 fields" in caplog.text
+    assert "basin P50" not in caplog.text

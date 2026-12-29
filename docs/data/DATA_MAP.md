@@ -203,15 +203,15 @@ git commit -m "chore: configure Git LFS for large data files"
 ## 📚 Supporting Documentation
 
 ### Key Documents
-- **[DATA_DICTIONARY.md](../bsee/DATA_DICTIONARY.md)** - Field definitions for BSEE data
-- **[README.md](../bsee/README.md)** - BSEE module overview
+- **[DATA_DICTIONARY.md](../../data/modules/bsee/DATA_DICTIONARY.md)** - Field definitions for BSEE data
+- **[README.md](../../data/modules/bsee/README.md)** - BSEE module overview
 - **[DATA_INVENTORY_ANALYSIS.md](DATA_INVENTORY_ANALYSIS.md)** - Detailed inventory and cleanup analysis
 
 ### Code References
 - **Engine:** `src/worldenergydata/engine.py`
 - **BSEE Analysis:** `src/worldenergydata/modules/bsee/analysis/`
-- **Financial Analysis:** `src/worldenergydata/modules/bsee/analysis/financial/`
-- **Data Loaders:** `src/worldenergydata/modules/bsee/analysis/financial/data_loader.py`
+- **Financial Analysis:** `packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/financial/`
+- **Data Loaders:** `packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/financial/data_loader.py`
 
 ---
 

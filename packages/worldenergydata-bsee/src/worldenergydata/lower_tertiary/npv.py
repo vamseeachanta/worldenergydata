@@ -151,8 +151,19 @@ def calculate_monthly_financials(
     """Calculate monthly financial metrics for a field-level production frame."""
 
     df = monthly.copy()
-    if df.empty:
+    # Only zero rows means no months. DataFrame.empty is also true for rows
+    # with no columns, which would skip the volume check below.
+    if len(df) == 0:
         return df
+
+    # A missing volume column is unknown production, not zero production:
+    # reading it as 0 would drop that stream's revenue and BOE without a message.
+    missing = [col for col in ("oil_bbl", "gas_mcf") if col not in df.columns]
+    if missing:
+        raise ValueError(
+            f"monthly production has no {', '.join(missing)} column; "
+            "supply the volume (use 0.0 only for a stream that truly did not flow)"
+        )
 
     oil_price = float(
         econ_config["commodity_prices"]["oil"]["base_case"]["wti_usd_per_bbl"]
@@ -163,10 +174,10 @@ def calculate_monthly_financials(
     royalty_rate = float(econ_config["fiscal_terms"]["royalty"]["rate"])
     tax_rate = float(econ_config["fiscal_terms"]["taxes"]["federal_income_tax"]["rate"])
 
-    df["oil_revenue"] = df.get("oil_bbl", 0.0) * oil_price
-    df["gas_revenue"] = df.get("gas_mcf", 0.0) * gas_price
+    df["oil_revenue"] = df["oil_bbl"] * oil_price
+    df["gas_revenue"] = df["gas_mcf"] * gas_price
     df["total_revenue"] = df["oil_revenue"] + df["gas_revenue"]
-    df["boe"] = df.get("oil_bbl", 0.0) + df.get("gas_mcf", 0.0) / MCF_PER_BOE_REPORTING
+    df["boe"] = df["oil_bbl"] + df["gas_mcf"] / MCF_PER_BOE_REPORTING
     df["royalty"] = df["total_revenue"] * royalty_rate
     df["net_revenue"] = df["total_revenue"] - df["royalty"]
     df["opex"] = df["boe"] * opex_per_boe

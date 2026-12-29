@@ -171,15 +171,16 @@ sources:
   - name: Mexico hydrocarbons statistics (SIH, SENER, datos.gob.mx)
     publisher: Comision Nacional de Hidrocarburos / SENER
     urls:
-      - https://sih.hidrocarburos.gob.mx
       - https://hidrocarburos.energia.gob.mx/estadisticas/
-      - https://datos.gob.mx/busca/api/3
-    fetched: Field and well production dashboards and bulk statistics files
+    fetched: >-
+      Bulk statistics workbooks from the SENER listing. The SIH dashboards
+      (sih.hidrocarburos.gob.mx, HTTP 522/523) and the CNH datos.gob.mx page
+      (HTTP 404) did not answer on 2026-12-18 (issue #720)
     newest_data: null
     newest_data_basis: none in repo (runtime fetched; scorecard mexico_cnh missing)
     publisher_cadence: unknown
     repo_cadence: monthly
-    module: worldenergydata.mexico_cnh.bulk; worldenergydata.mexico_cnh.scrapers.sih_scraper; config/mexico_cnh.yml
+    module: worldenergydata.mexico_cnh.bulk; config/mexico_cnh.yml (bulk_statistics)
 
   - name: Alberta Energy Regulator and Petrinex
     publisher: Alberta Energy Regulator

@@ -63,6 +63,14 @@ from worldenergydata.production.unified.query import (
 
 logger = logging.getLogger(__name__)
 
+# The benchmark and the per-country reference chains are two deliberately
+# different economics views (#832); a reader must not compare their numbers.
+# This report: discounted post-tax cash flow over historical production, no
+# capex. The country chains (``<country>/reference_chain.py``): undiscounted
+# pre-tax cash flow through the FDAS CashflowEngine.
+ECONOMICS_LABEL = "historical_post_tax_discounted_no_capex"
+COUNTRY_CHAIN_LABEL = "chain_plumbing_pre_tax"
+
 _CONCEPT_BUCKETS = ("dry", "subsea15", "subsea20", "unknown")
 
 # Fail-CLOSED provenance: a region is "real" ONLY when every one of its source
@@ -303,6 +311,8 @@ def build_benchmark(
             "discount_rate": _DISCOUNT_RATE,
             "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "n_rows": len(rows),
+            "economics_label": ECONOMICS_LABEL,
+            "not_comparable_with": COUNTRY_CHAIN_LABEL,
         },
     }
 
@@ -609,7 +619,10 @@ def render_benchmark_html(benchmark: dict) -> str:
     ingested public regulatory records. The <strong>Discounted post-tax CF</strong>
     column is discounted post-tax cash flow over <strong>historical production
     only, excluding all capital expenditure</strong> — it is a backward-looking
-    cash-flow proxy, not a forward-looking investment NPV.
+    cash-flow proxy, not a forward-looking investment NPV. The per-country
+    reference-chain pages report <strong>undiscounted pre-tax</strong> cash
+    flow on a different basis, so their figures are not comparable with this
+    column.
   </div>
   {summary_html}
   <aside class="legend" aria-label="Evidence badge legend">

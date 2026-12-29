@@ -96,7 +96,7 @@ definitions for them are on <https://www.data.bsee.gov>.
 
 ## `wells/well_directional_surveys.csv`
 
-Committed as a Git LFS pointer. The real file has 100 rows and these columns.
+100 rows of two wells, committed as plain CSV since #2342 (it was a Git LFS pointer).
 
 | Column | Meaning | Unit | Blank rows |
 | --- | --- | --- | ---: |
@@ -109,8 +109,12 @@ Committed as a Git LFS pointer. The real file has 100 rows and these columns.
 | `DIR_MINS_VAL` | Direction within the quadrant, minutes | arcminutes | 0 |
 | `WELL_E_W_CODE` | Direction quadrant, E or W |  | 0 |
 | `SURVEY_POINT_TVD` | Station true vertical depth | ft | 0 |
-| `DELTA_X` | Longitude change from the previous station | degrees | 0 |
-| `DELTA_Y` | Latitude change from the previous station | degrees | 0 |
-| `SURF_LONGITUDE` | Surface longitude | degrees | 0 |
-| `SURF_LATITUDE` | Surface latitude | degrees | 0 |
+| `DELTA_X` | Longitude offset of the station from the well's surface location (not from the previous station) | degrees | 0 |
+| `DELTA_Y` | Latitude offset of the station from the well's surface location (not from the previous station) | degrees | 0 |
+| `SURF_LONGITUDE` | Station longitude, despite the name: the well's surface longitude plus `DELTA_X` | degrees | 0 |
+| `SURF_LATITUDE` | Station latitude, despite the name: the well's surface latitude plus `DELTA_Y` | degrees | 0 |
+
+BSEE's survey point layout (https://www.data.bsee.gov/Main/HtmlPage.aspx?page=dirSurvPoints)
+measures both deltas from the well's surface location. For well 177000002801 at MD 9,161 ft:
+-93.59336565 + (-0.00435) = -93.59771565, printed as `SURF_LONGITUDE` -93.597716.
 

@@ -1046,9 +1046,18 @@ def refresh(
     dry_run: bool = typer.Option(  # noqa: B008
         False, "--dry-run", help="Preview the full refresh without downloading data"
     ),
+    directory: Optional[str] = typer.Option(  # noqa: B008
+        None, "--dir", help="Limit the registry to one cache directory, such as war"
+    ),
+    write_digests: Optional[Path] = typer.Option(  # noqa: B008
+        None, "--write-digests", help="Save SHA-256 digests for newly written bins"
+    ),
+    verify: Optional[Path] = typer.Option(  # noqa: B008
+        None, "--verify", help="Check cached bins offline against trusted digest JSON"
+    ),
 ) -> None:
     """
-    Refresh BSEE data from source.
+    Refresh BOEM/BSEE data or verify the local cache.
 
     The default full refresh runs scripts/refresh_bsee_all.py from a repository
     checkout, using its URL registry, progress output and backup handling.
@@ -1056,13 +1065,25 @@ def refresh(
 
     Examples:
         worldenergydata bsee refresh --dry-run
+        worldenergydata bsee refresh --dir war --force --write-digests war.json
+        worldenergydata bsee refresh --dir war --verify war.json
         worldenergydata bsee refresh --type well --verbose
         worldenergydata bsee refresh --type production --force
         worldenergydata bsee refresh --type platform
         worldenergydata bsee refresh --type infrastructure
     """
-    if dry_run and data_type != DataType.all:
-        raise typer.BadParameter("--dry-run is only supported with --type all")
+    registry_args = ["--dry-run"] if dry_run else []
+    for option, value in (
+        ("--dir", directory),
+        ("--write-digests", write_digests),
+        ("--verify", verify),
+    ):
+        if value is not None:
+            registry_args.extend([option, str(value)])
+    if registry_args and data_type != DataType.all:
+        raise typer.BadParameter(
+            f"{registry_args[0]} is only supported with --type all"
+        )
 
     if data_type == DataType.all:
         script = Path(__file__).resolve().parents[4] / "scripts" / "refresh_bsee_all.py"
@@ -1072,8 +1093,7 @@ def refresh(
         command = [sys.executable, str(script)]
         if force:
             command.append("--force")
-        if dry_run:
-            command.append("--dry-run")
+        command.extend(registry_args)
         try:
             result = subprocess.run(command, check=False)
         except OSError as exc:

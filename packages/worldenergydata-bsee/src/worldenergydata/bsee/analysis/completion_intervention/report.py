@@ -259,7 +259,19 @@ def _area_distributions(result):
     status = result.get("operator_class_analysis", {})
     body += "<h3>Operator class</h3><p>" + _text(status.get("status", "NOT_EVALUATED"))
     body += ": " + _text(status.get("reason", "No sourced class mapping supplied."))
-    return body + "</p></section>"
+    body += "</p>"
+    if status.get("status") == "SUPPLIED":
+        body += "<p>Sources: " + _text("; ".join(status["sources"])) + "</p>"
+        columns = common + [("operator_class", "Operator class"), ("code", "Raw code")]
+        columns += [("records", "Records"), ("wells", "Distinct API12 within group")]
+        for key, label in [
+            ("completion", "Completion"),
+            ("eor", "EOR"),
+            ("war", "WAR"),
+        ]:
+            caption = f"{label} counts by year, area, operator class and raw code."
+            body += _table(status["counts"][key], columns, caption)
+    return body + "</section>"
 
 
 def _outliers(result):

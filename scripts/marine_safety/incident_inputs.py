@@ -242,6 +242,27 @@ def reuse_verified_archive(root, source, previous):
         return None
     for key in ("status", "path", "sha256", "row_count", "download_date_utc"):
         source[key] = previous[key]
+    if "retrieval_method" in previous:
+        # Reused bytes keep how they were obtained (e.g. a browser download).
+        source["retrieval_method"] = previous["retrieval_method"]
+    return frame
+
+
+def verified_frame(root, source):
+    """Return a source frame only when it verifies as load_inputs requires."""
+    if source.get("status") != "FETCHED":
+        return None
+    path = (root / str(source["path"])).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        return None
+    if sha256(path) != source.get("sha256"):
+        return None
+    try:
+        frame = read_source(path, source["id"])
+    except ValueError:
+        return None
+    if len(frame) != source.get("row_count"):
+        return None
     return frame
 
 
@@ -344,6 +365,63 @@ def fetch_inputs(raw_dir, manifest_path=DEFAULT_MANIFEST):
     return manifest
 
 
+def record_manual_input(raw_dir, source_id, download, retrieved_utc, manifest_path):
+    """Record a file fetched in a browser when the host refuses scripts (#1529).
+
+    The bytes are kept content-addressed outside the repository; the manifest
+    gains the digest, row count and stated retrieval time, and counts are
+    re-derived only when every source verifies. Nothing is written on error.
+    """
+    root = Path(raw_dir).resolve()
+    if root == REPO_ROOT or REPO_ROOT in root.parents:
+        raise ValueError("Raw input directory must be outside the repository")
+    if source_id not in REQUIRED_COLUMNS:
+        raise ValueError(f"Unknown incident input: {source_id}")
+    try:
+        stamp = datetime.fromisoformat(retrieved_utc.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValueError("Retrieval time must be ISO 8601 UTC") from error
+    if stamp.utcoffset() is None or stamp.utcoffset().total_seconds():
+        raise ValueError("Retrieval time must be ISO 8601 UTC")
+    manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    frame = read_source(download, source_id)
+    if frame.empty:
+        raise ValueError(f"Manual input has no records: {source_id}")
+    source = next(s for s in manifest["sources"] if s["id"] == source_id)
+    digest = sha256(download)
+    relative = Path("sha256") / digest / Path(source["path"]).name
+    destination = root / relative
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if not destination.exists():
+        shutil.copyfile(download, destination)
+    if sha256(destination) != digest:
+        raise ValueError("Retained input digest mismatch")
+    source.pop("error", None)
+    source.update(
+        status="FETCHED",
+        path=relative.as_posix(),
+        sha256=digest,
+        row_count=int(len(frame)),
+        download_date_utc=retrieved_utc,
+        retrieval_method="manual-browser",
+    )
+    # Counts derived from earlier bytes never stand beside a new input.
+    manifest["counts"] = UNKNOWN
+    manifest["readiness"] = "unavailable"
+    frames = {}
+    for item in manifest["sources"]:
+        frame = verified_frame(root, item)
+        if frame is not None:
+            frames[item["id"]] = frame
+    if sorted(frames) == sorted(REQUIRED_COLUMNS):
+        manifest["counts"] = analyse_frames(frames)["counts"]
+        manifest["readiness"] = "count-agreement-only"
+    Path(manifest_path).write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    return manifest
+
+
 def provenance_html(manifest):
     """Render the same provenance and count definitions used by agreement checks."""
     revisions = "".join(
@@ -407,7 +485,22 @@ def main():
         action="store_true",
         help="Verify retained inputs without downloading",
     )
+    parser.add_argument(
+        "--record-manual",
+        metavar="SOURCE_ID=PATH",
+        help="Record a file downloaded in a browser (needs --retrieved-utc)",
+    )
+    parser.add_argument("--retrieved-utc", help="Browser download time, ISO 8601 UTC")
     args = parser.parse_args()
+    if args.record_manual:
+        if not args.retrieved_utc:
+            parser.error("--record-manual needs --retrieved-utc")
+        source_id, _, path = args.record_manual.partition("=")
+        manifest = record_manual_input(
+            args.raw_dir, source_id, Path(path), args.retrieved_utc, args.manifest
+        )
+        print(json.dumps(manifest["counts"], indent=2))
+        return 0 if manifest["counts"] != UNKNOWN else 1
     if args.check:
         result = load_inputs(args.raw_dir, args.manifest)
         print(json.dumps(result["counts"], indent=2))

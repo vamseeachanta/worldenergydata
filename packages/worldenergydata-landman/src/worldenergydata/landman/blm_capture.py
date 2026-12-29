@@ -1,9 +1,11 @@
 """Capture federal oil and gas lease records published by the BLM.
 
 One small page is read from the public national lease layer, stored exactly as
-received with its source record, and mapped to underwriting fields. The layer
-describes the administrative status of federal leases. It is not a county title
-record. See docs/data-sources/onshore/blm-capture.md.
+received with its source record, and mapped to underwriting fields. A state is
+read page by page across runs: each run starts after the highest OBJECTID of the
+previous full page (``next_cursor``). The layer describes the administrative
+status of federal leases. It is not a county title record. See
+docs/data-sources/onshore/blm-capture.md.
 """
 
 import argparse
@@ -12,10 +14,12 @@ import json
 import re
 import tempfile
 from datetime import date, datetime, timedelta, timezone
+from numbers import Integral
 from pathlib import Path
 from typing import Any, Optional
 
 import httpx
+import numpy as np
 
 from worldenergydata.landman.exceptions import ProviderError
 
@@ -43,6 +47,7 @@ MAX_RECORDS = 10
 MAX_BYTES = 1_000_000
 SCHEMA_VERSION = "blm-lease-capture-v2"
 RAW_DIR = Path("landman/blm/raw")
+CURSOR = re.compile(r" AND OBJECTID > (0|[1-9][0-9]*)$")
 
 
 def _error(message: str, cause: Optional[Exception] = None) -> ProviderError:
@@ -68,8 +73,8 @@ def _payload(body: bytes) -> dict[str, Any]:
     return data
 
 
-def _check_request(request_url: str, limit: int) -> None:
-    """Verify the layer and any explicit page size in the captured URL."""
+def _check_request(request_url: str, limit: int) -> Optional[int]:
+    """Verify the layer and page size in the captured URL; return its cursor."""
     url = httpx.URL(request_url)
     if str(url.copy_with(query=None)) != f"{LAYER_URL}/query" or url.userinfo:
         raise ValueError("request_url must be the public BLM lease layer")
@@ -78,15 +83,30 @@ def _check_request(request_url: str, limit: int) -> None:
     sizes = url.params.get_list("resultRecordCount")
     if sizes and sizes != [str(limit)]:
         raise ValueError("request_url does not match the record limit")
+    where = url.params.get("where", "")
+    if "OBJECTID" not in where:
+        return None
+    match = CURSOR.search(where)
+    if not match or where.count("OBJECTID") != 1:
+        raise ValueError("request_url has an unreadable OBJECTID cursor")
+    return int(match.group(1))
 
 
-def _derive_page(data: dict, digest: str, limit: int) -> tuple[dict, bytes]:
+def _derive_page(
+    data: dict, digest: str, limit: int, after: Optional[int] = None
+) -> tuple[dict, bytes]:
     """Derive the v2 coverage and lease file from the source page alone."""
     if type(limit) is not int or not 1 <= limit <= MAX_RECORDS:
         raise ValueError("invalid coverage record limit")
     count = len(data["features"])
     if count > limit:
         raise ValueError("response exceeds the record limit")
+    if after is not None and not all(
+        type(item["attributes"].get("OBJECTID")) is int
+        and item["attributes"]["OBJECTID"] > after
+        for item in data["features"]
+    ):
+        raise ValueError(f"a record is not after the cursor OBJECTID > {after}")
     export = {
         "response_sha256": digest,
         "partial": bool(data.get("exceededTransferLimit")) or count >= limit,
@@ -109,10 +129,10 @@ def write_capture(
     if retrieved_at.utcoffset() is None:
         raise ValueError("retrieved_at must have a time zone")
     data = _payload(body)
-    _check_request(request_url, limit)
+    after = _check_request(request_url, limit)
     stamp = retrieved_at.astimezone(timezone.utc)
     digest = hashlib.sha256(body).hexdigest()
-    coverage, normalized = _derive_page(data, digest, limit)
+    coverage, normalized = _derive_page(data, digest, limit, after)
     manifest = {
         "schema_version": SCHEMA_VERSION,
         "source": SOURCE,
@@ -162,8 +182,8 @@ def read_capture(folder: Path) -> tuple[dict[str, Any], dict[str, Any]]:
     payload = _payload(body)
     if manifest["schema_version"] == SCHEMA_VERSION:
         limit = manifest["coverage"]["record_limit"]
-        _check_request(manifest["request_url"], limit)
-        coverage, derived = _derive_page(payload, actual[1], limit)
+        after = _check_request(manifest["request_url"], limit)
+        coverage, derived = _derive_page(payload, actual[1], limit, after)
         stored = manifest["coverage"]
         # Python equality treats true, 1 and 1.0 alike. JSON types must match.
         if (
@@ -189,16 +209,38 @@ def fetch_leases(
     disposition: str = "Authorized",
     limit: int = MAX_RECORDS,
     client: Optional[httpx.Client] = None,
+    after: Optional[int] = None,
 ) -> Path:
-    """Read one page of leases for a state and store it. Makes one request."""
-    if not re.fullmatch(r"[A-Z]{2}", state):
+    """Read one page of leases for a state and store it. Makes one request.
+
+    ``limit`` is a whole number from 1 to 10. ``after`` is None (first page) or
+    a whole number of at least 0: only records with a higher OBJECTID are read.
+    Python and NumPy integers are accepted; booleans, floats, text, complex,
+    dates and durations are refused before any request.
+    """
+    if not isinstance(state, str) or not re.fullmatch(r"[A-Z]{2}", state):
         raise ValueError("state must be a two-letter code such as NM")
-    if disposition not in DISPOSITIONS:
+    if not isinstance(disposition, str) or disposition not in DISPOSITIONS:
         raise ValueError(f"disposition must be one of {DISPOSITIONS}")
-    if not 1 <= limit <= MAX_RECORDS:
-        raise ValueError(f"limit must be between 1 and {MAX_RECORDS}")
+    # np.timedelta64 subclasses np.signedinteger, so it passes Integral.
+    if (
+        isinstance(limit, (bool, np.timedelta64))
+        or not isinstance(limit, Integral)
+        or not 1 <= limit <= MAX_RECORDS
+    ):
+        raise ValueError(f"limit must be a whole number from 1 to {MAX_RECORDS}")
+    limit = int(limit)
+    where = f"GEO_STATE='{state}' AND CSE_DISP='{disposition}'"
+    if after is not None:
+        if (
+            isinstance(after, (bool, np.timedelta64))
+            or not isinstance(after, Integral)
+            or after < 0
+        ):
+            raise ValueError("after must be None or a whole number of at least 0")
+        where += f" AND OBJECTID > {int(after)}"
     params = {
-        "where": f"GEO_STATE='{state}' AND CSE_DISP='{disposition}'",
+        "where": where,
         "outFields": "*",
         "returnGeometry": "false",
         "orderByFields": "OBJECTID",
@@ -224,6 +266,23 @@ def fetch_leases(
     return write_capture(
         output_root, bytes(body), request_url, limit, datetime.now(timezone.utc)
     )
+
+
+def next_cursor(folder: Path) -> Optional[int]:
+    """Return the OBJECTID to read after, or None when the reading is complete.
+
+    A page that is not partial (fewer records than its limit and no transfer
+    flag) ends the reading. Otherwise the cursor is its highest OBJECTID.
+    """
+    manifest, payload = read_capture(folder)
+    if "coverage" not in manifest:
+        raise ValueError("a version 1 capture records no coverage")
+    if not manifest["coverage"]["partial"]:
+        return None
+    ids = [item["attributes"].get("OBJECTID") for item in payload["features"]]
+    if not ids or not all(type(value) is int for value in ids):
+        raise ValueError("every record of a partial page needs a whole-number OBJECTID")
+    return max(ids)
 
 
 def _day(value: Optional[int]) -> Optional[date]:
@@ -273,10 +332,14 @@ def main(argv: Optional[list[str]] = None) -> None:
     parser.add_argument("--state", required=True, help="two-letter code, e.g. NM")
     parser.add_argument("--disposition", choices=DISPOSITIONS, default="Authorized")
     parser.add_argument("--limit", type=int, default=MAX_RECORDS)
+    parser.add_argument("--after", type=int, help="read records after this OBJECTID")
     args = parser.parse_args(argv)
-    folder = fetch_leases(args.output_root, args.state, args.disposition, args.limit)
+    folder = fetch_leases(
+        args.output_root, args.state, args.disposition, args.limit, after=args.after
+    )
     manifest, payload = read_capture(folder)
-    print(json.dumps({"capture": folder.name, **manifest["coverage"]}))
+    summary = {"capture": folder.name, **manifest["coverage"]}
+    print(json.dumps({**summary, "next_after": next_cursor(folder)}))
     for row in normalize_leases(payload):
         print(json.dumps(row, default=str))
 

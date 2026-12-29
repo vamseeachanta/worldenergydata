@@ -22,6 +22,7 @@ Usage::
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import Any, Dict, Iterable, Optional, Union
 
@@ -351,7 +352,43 @@ class CompaniesQuery:
         return df if df is not None else pd.DataFrame()
 
 
-# Module-level singleton instances for convenience attribute access
-production = ProductionQuery()
-wells = WellsQuery()
-companies = CompaniesQuery()
+# Module-level convenience objects (``api.production``, ``api.wells``,
+# ``api.companies``). Each is built on first access (PEP 562), so importing
+# this module imports no loader and resolves no data directory.
+_LAZY_QUERIES = {
+    "production": ProductionQuery,
+    "wells": WellsQuery,
+    "companies": CompaniesQuery,
+}
+# One build per name even when threads race on first access; the cache is
+# checked again inside the lock. RLock: a factory may read another lazy name.
+_LAZY_LOCK = threading.RLock()
+
+# ``from api import *`` reads ``__all__`` (not ``__dir__``) and resolves each
+# name through ``__getattr__``, so the lazy objects stay exported (#2702).
+__all__ = [  # noqa: F822 (the three query names resolve via __getattr__)
+    "ProductionQuery",
+    "WellsQuery",
+    "CompaniesQuery",
+    "production",
+    "wells",
+    "companies",
+]
+
+
+def __getattr__(name: str) -> Any:
+    """Build a lazy query object; accepted domain: exactly one of the three
+    query names as text. Any other value (non-text, masked, NaN, case or
+    whitespace variants) raises AttributeError, as PEP 562 requires."""
+    if not isinstance(name, str) or name not in _LAZY_QUERIES:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    with _LAZY_LOCK:
+        cached = globals().get(name)
+        if cached is None:
+            cached = _LAZY_QUERIES[name]()
+            globals()[name] = cached  # later lookups skip __getattr__
+    return cached
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(_LAZY_QUERIES))

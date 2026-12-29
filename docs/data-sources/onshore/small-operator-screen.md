@@ -161,7 +161,9 @@ PYTHONPATH=src uv run --no-project python -m worldenergydata.analysis.small_oper
 The output records the input SHA-256 digest, policy, rankings, evidence, exclusions,
 coverage and validation gate. The command writes its output and exits with code
 2 because no documented field cases were supplied. Gate PASS exits 0; FAIL exits
-1. Input errors do not produce a completed result. Output must differ from input.
+1. Input errors do not produce a completed result. Output must differ from input,
+and the report from the output. The digest is of the bytes the screen parsed: each
+input is frozen first, and a file changed during the run fails it with nothing written.
 Use a caller-selected data location; no bulk or generated field results belong
 in the repository.
 

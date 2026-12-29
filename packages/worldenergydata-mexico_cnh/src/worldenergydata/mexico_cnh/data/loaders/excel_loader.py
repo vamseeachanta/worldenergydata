@@ -8,6 +8,12 @@ from typing import Dict, List, Optional, Sequence, Union
 
 import pandas as pd
 
+from worldenergydata.production.unified.adapters.base import AbstractProductionAdapter
+
+# Blank cells stay NaN; unreadable text ("1,234", "n/a"), booleans, dates,
+# infinity and complex values raise instead of becoming NaN (#2511).
+_numeric = AbstractProductionAdapter._volume_values
+
 logger = logging.getLogger(__name__)
 
 # Spanish to English column mapping for CNH data
@@ -260,15 +266,16 @@ class CNHExcelLoader:
             DataFrame with normalized production data.
 
         Raises:
-            ValueError: If no production column is recognised.
+            ValueError: If no production column is recognised, or a
+                production cell is not a number (blank cells stay NaN).
         """
         df = self.load(file_path, sheet_name=sheet_name)
         self._require_any(df, PRODUCTION_COLUMNS, "production", file_path)
 
-        # Ensure numeric production columns
+        # Numeric production columns; unreadable values raise (#2511)
         for col in PRODUCTION_COLUMNS:
             if col in df.columns:
-                df[col] = pd.to_numeric(df[col], errors="coerce")
+                df[col] = _numeric(df[col], col)
 
         # Sort by date if available
         if "date" in df.columns:
@@ -294,22 +301,26 @@ class CNHExcelLoader:
             DataFrame with normalized well data.
 
         Raises:
-            ValueError: If no well name or identifier column is recognised.
+            ValueError: If no well name or identifier column is recognised,
+                or a coordinate or depth cell is not a number (blank cells
+                stay NaN).
         """
         df = self.load(file_path, sheet_name=sheet_name)
         self._require_any(df, WELL_ID_COLUMNS, "well", file_path)
 
-        # Ensure numeric coordinate columns
-        coord_cols = ["latitude", "longitude", "x_coordinate", "y_coordinate"]
-        for col in coord_cols:
+        # Numeric coordinate and depth columns; unreadable values raise (#2511)
+        numeric_cols = [
+            "latitude",
+            "longitude",
+            "x_coordinate",
+            "y_coordinate",
+            "depth",
+            "total_depth",
+            "vertical_depth",
+        ]
+        for col in numeric_cols:
             if col in df.columns:
-                df[col] = pd.to_numeric(df[col], errors="coerce")
-
-        # Ensure numeric depth columns
-        depth_cols = ["depth", "total_depth", "vertical_depth"]
-        for col in depth_cols:
-            if col in df.columns:
-                df[col] = pd.to_numeric(df[col], errors="coerce")
+                df[col] = _numeric(df[col], col)
 
         return df
 

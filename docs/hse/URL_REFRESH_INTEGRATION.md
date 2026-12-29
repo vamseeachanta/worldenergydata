@@ -40,8 +40,18 @@ BaseImporter (abstract)
 | Data Type | URL | Update Frequency | Size | Importer Class |
 |-----------|-----|------------------|------|----------------|
 | **APD (Well Data)** | https://www.data.bsee.gov/Well/Files/APDRawData.zip | Daily | 10-20 MB | BSEEIncidentsImporterURL |
-| **Production Statistics** | https://www.data.bsee.gov/Production/Files/ProductionRawData.zip | Bi-monthly | 50-80 MB | BSEEStatisticsImporterURL |
+| **Offshore incident totals** | https://www.bsee.gov/stats-facts/offshore-incident-statistics | Annual periods | HTML | [Incident statistics refresh](incident-statistics.md) |
 | **WAR (Well Activity)** | https://www.data.bsee.gov/Well/Files/eWellWARRawData.zip | Daily | 120+ MB | BSEEPenaltiesImporterURL |
+
+The public statistics page provides totals across operators. Categories can overlap.
+Use `BSEEStatisticsImporterURL.fetch_public_totals()` or the recorded
+[annual counts](incident-statistics.md). The operator-level ZIP importer has
+no verified live feed.
+
+The legacy CSV importer checks every normalized count, including records saved
+before conversion errors were tracked. Each optional count can be absent,
+`None`, or a nonnegative Python or NumPy integer. A conversion error recorded
+in `_invalid_counts` still rejects the row when the count itself is missing.
 
 **Portal**: https://www.data.bsee.gov/Main/RawData.aspx
 
@@ -106,7 +116,7 @@ class BSEEIncidentsImporterURL(BSEEIncidentsImporter):
 
 ### 1. BSEEWebScraper (Download Layer)
 
-**File**: `src/worldenergydata/modules/bsee/data/scrapers/bsee_web.py`
+**File**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/scrapers/bsee_web.py`
 
 **Responsibilities**:
 - HTTP download with streaming (32KB chunks)
@@ -119,7 +129,7 @@ class BSEEIncidentsImporterURL(BSEEIncidentsImporter):
 
 ### 2. MemoryProcessor (Extraction Layer)
 
-**File**: `src/worldenergydata/modules/bsee/data/processors/in_memory.py`
+**File**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/processors/in_memory.py`
 
 **Responsibilities**:
 - ZIP extraction without disk storage (`io.BytesIO`)
@@ -132,7 +142,7 @@ class BSEEIncidentsImporterURL(BSEEIncidentsImporter):
 
 ### 3. OptimizedProcessor (Performance Layer)
 
-**File**: `src/worldenergydata/modules/bsee/data/processors/high_performance.py`
+**File**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/processors/high_performance.py`
 
 **Responsibilities**:
 - Chunked CSV processing (25k-100k rows per chunk)
@@ -146,7 +156,7 @@ class BSEEIncidentsImporterURL(BSEEIncidentsImporter):
 
 ### 4. ConfigRouter (Mode Selection)
 
-**File**: `src/worldenergydata/modules/bsee/data/config/config_router.py`
+**File**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/config/config_router.py`
 
 **Responsibilities**:
 - Mode detection via `cfg['meta']['mode']` flag
@@ -297,7 +307,6 @@ if not has_memory:
 | Importer | Download | Processing | Total | Notes |
 |----------|----------|------------|-------|-------|
 | BSEEIncidentsImporterURL | 30-60s | 20-30s | ~1-1.5 min | Well data, optimized=True |
-| BSEEStatisticsImporterURL | 2-3 min | 1-2 min | ~3-5 min | Production data, optimized=True |
 | BSEEPenaltiesImporterURL | 5-8 min | 3-5 min | ~8-13 min | WAR data (120+ MB), **REQUIRES optimized=True** |
 
 **Optimization Impact**:
@@ -628,11 +637,11 @@ def fetch_data(self):
 ## References
 
 - **BSEE Data Portal**: https://www.data.bsee.gov/Main/RawData.aspx
-- **BaseImporter**: `src/worldenergydata/modules/hse/importers/base_importer.py`
-- **BSEEWebScraper**: `src/worldenergydata/modules/bsee/data/scrapers/bsee_web.py`
-- **MemoryProcessor**: `src/worldenergydata/modules/bsee/data/processors/in_memory.py`
-- **OptimizedProcessor**: `src/worldenergydata/modules/bsee/data/processors/high_performance.py`
-- **ConfigRouter**: `src/worldenergydata/modules/bsee/data/config/config_router.py`
+- **BaseImporter**: `packages/worldenergydata-bsee/src/worldenergydata/hse/importers/base_importer.py`
+- **BSEEWebScraper**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/scrapers/bsee_web.py`
+- **MemoryProcessor**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/processors/in_memory.py`
+- **OptimizedProcessor**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/processors/high_performance.py`
+- **ConfigRouter**: `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/config/config_router.py`
 
 ---
 

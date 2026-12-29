@@ -88,7 +88,7 @@ dependencies = [
     "scrapy>=2.16.0,<3.0",
     "selenium>=4.54.0,<5.0",
     "beautifulsoup4>=4.15.0,<5.0",
-    "pdfplumber>=0.11.10,<1.0",
+    "pdfplumber>=0.11.11,<1.0",
     "sqlalchemy>=2.0.58,<3.0",
     "sqlmodel>=0.0.49,<1.0",
     "fastapi>=0.162.5,<2.0",
@@ -104,9 +104,9 @@ dependencies = [
     "dash>=4.5.1,<5.0",
     "seaborn>=0.13.2,<1.0",
     # HTTP client
-    "httpx>=0.28.1,<1.0",
+    "httpx>=0.29.0,<1.0",
     # PDF generation
-    "reportlab>=4.0.0,<5.0",
+    "reportlab>=5.2.0,<6.0",
     # Excel support
     "openpyxl>=3.1.5,<4.0",
     "xlsxwriter>=3.3.4,<4.0",
@@ -126,7 +126,7 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "pytest-asyncio>=1.5.0",
-    "pytest-benchmark>=5.1.0",
+    "pytest-benchmark>=5.3.1",
     "faker>=40.69.0",
     "factory-boy>=3.3.3",
     "psutil>=7.2.2",
@@ -141,11 +141,11 @@ dev = [
     "types-python-dateutil>=2.9.0.20260807",
 ]
 test = [
-    "jsonschema>=4.0.0,<5.0",
+    "jsonschema>=4.26.0,<5.0",
     # The F821 scan tests run the real tool; the NPV tests use the benchmark fixture.
     "flake8>=7.4.1",
     "pytest>=9.2.0",
-    "pytest-benchmark>=5.1.0",
+    "pytest-benchmark>=5.3.1",
     "pytest-cov>=7.1.0",
     "pytest-asyncio>=1.5.0",
     "pytest-mock>=3.17.0",
@@ -167,6 +167,9 @@ docs = [
     "sphinx-rtd-theme>=3.1.0",
     "mkdocs>=1.6.1",
     "mkdocstrings[python]>=1.0.6",
+    # pymdown-extensions >= 12.2 needs mkdocstrings >= 1.0.7 (Highlight md);
+    # the lock pins 12.3 on 3.11.0-3.11.4 and 14 on >= 3.11.5, so floor 3.11+.
+    "mkdocstrings[python]>=1.0.8; python_version >= '3.11'",
     "mkdocs-material>=9.7.7",
 ]
 llm = [
@@ -587,11 +590,14 @@ dev-install = "uv pip install -e .[dev]"
 
 [dependency-groups]
 benchmark = [
-    "pytest-benchmark>=5.1.0,<6.0.0",
+    "pytest-benchmark>=5.3.1,<6.0.0",
 ]
 docs = [
     "mkdocs>=1.6.1",
     "mkdocstrings[python]>=1.0.6",
+    # pymdown-extensions >= 12.2 needs mkdocstrings >= 1.0.7 (Highlight md);
+    # the lock pins 12.3 on 3.11.0-3.11.4 and 14 on >= 3.11.5, so floor 3.11+.
+    "mkdocstrings[python]>=1.0.8; python_version >= '3.11'",
     "mkdocs-material>=9.7.7",
 ]
 dev = [

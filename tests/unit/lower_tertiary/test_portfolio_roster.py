@@ -43,15 +43,16 @@ class TestLowerTertiaryRoster:
             f"Either add the yaml or remove the field from the roster."
         )
 
-    def test_loader_finds_all_roster_fields(self):
+    def test_loader_finds_all_roster_fields(self, tmp_path):
         """load_field_inputs must surface every field in the roster.
 
         This is the regression-guard against silent drops: if the loader
         ever filters out a field for a non-status reason, this test fails.
+        The lease mapping is synthetic and empty: field discovery must not
+        depend on it.
         """
-        lease_mapping_path = (
-            PROJECT_ROOT / "config/analysis/lower_tertiary/lease_mapping_fdas.yml"
-        )
+        lease_mapping_path = tmp_path / "lease_mapping.yml"
+        lease_mapping_path.write_text("fields: {}\nlease_to_field: {}\n")
         lease_mapping = load_lease_mapping(lease_mapping_path)
 
         # No status filter — we want every roster field surfaced.

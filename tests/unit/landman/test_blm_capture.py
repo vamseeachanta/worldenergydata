@@ -2,9 +2,10 @@
 
 import hashlib
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import httpx
+import numpy as np
 import pytest
 
 from worldenergydata.landman import blm_capture as blm
@@ -300,3 +301,125 @@ def test_page_cannot_exceed_its_record_limit(tmp_path):
     with pytest.raises(ValueError, match="record limit"):
         blm.write_capture(tmp_path, body(LEASE, {"CSE_NR": "X1"}), URL, 1, WHEN)
     assert not (tmp_path / blm.RAW_DIR).exists()
+
+
+# Resumable reading: each run is still one request of at most 10 records, and
+# the next run starts after the highest OBJECTID of the previous full page.
+CURSOR_URL = (
+    f"{blm.LAYER_URL}/query?where=GEO_STATE%3D%27NM%27+AND+OBJECTID+%3E+7000&f=json"
+)
+
+
+def test_fetch_after_a_cursor_reads_the_next_page(tmp_path):
+    seen = []
+
+    def reply(request):
+        seen.append(request)
+        return httpx.Response(200, content=body(LEASE))
+
+    folder = blm.fetch_leases(tmp_path, "NM", "Closed", 1, client(reply), after=7000)
+    assert len(seen) == 1
+    params = seen[0].url.params
+    assert params["where"] == "GEO_STATE='NM' AND CSE_DISP='Closed' AND OBJECTID > 7000"
+    assert params["orderByFields"] == "OBJECTID"
+    # A full page (1 of limit 1) may have more after it: resume after 7473.
+    assert blm.next_cursor(folder) == 7473
+
+
+def test_a_page_that_is_not_full_ends_the_reading(tmp_path):
+    folder = blm.write_capture(tmp_path, body(LEASE), CURSOR_URL, 2, WHEN)
+    assert blm.next_cursor(folder) is None
+
+
+def test_numpy_integers_are_accepted_as_plain_numbers(tmp_path):
+    seen = []
+
+    def reply(request):
+        seen.append(request)
+        return httpx.Response(200, content=body(LEASE))
+
+    blm.fetch_leases(
+        tmp_path, "NM", "Closed", np.int32(3), client(reply), after=np.int64(7000)
+    )
+    assert seen[0].url.params["resultRecordCount"] == "3"
+    assert seen[0].url.params["where"].endswith(" AND OBJECTID > 7000")
+
+
+def test_a_record_before_the_cursor_is_refused(tmp_path):
+    url = CURSOR_URL.replace("7000", "8000")
+    with pytest.raises(ValueError, match="cursor"):
+        blm.write_capture(tmp_path, body(LEASE), url, 2, WHEN)
+    assert not (tmp_path / blm.RAW_DIR).exists()
+
+
+@pytest.mark.parametrize(
+    "clause", ["OBJECTID+%3E%3D+7000", "OBJECTID+%3E+-1", "OBJECTID+IS+NULL"]
+)
+def test_an_unreadable_cursor_clause_is_refused(tmp_path, clause):
+    url = CURSOR_URL.replace("OBJECTID+%3E+7000", clause)
+    with pytest.raises(ValueError, match="request_url"):
+        blm.write_capture(tmp_path, body(LEASE), url, 2, WHEN)
+
+
+@pytest.mark.parametrize("object_id", [None, "7473", 7473.0, True])
+def test_next_cursor_needs_whole_number_object_ids(tmp_path, object_id):
+    folder = blm.write_capture(
+        tmp_path, body({**LEASE, "OBJECTID": object_id}), URL, 1, WHEN
+    )
+    with pytest.raises(ValueError, match="OBJECTID"):
+        blm.next_cursor(folder)
+
+
+BAD_VALUES = [
+    True,
+    np.True_,
+    -1,
+    1.5,
+    float("nan"),
+    "7000",
+    1 + 0j,
+    np.timedelta64(2),
+    np.datetime64("2020-01-01"),
+    timedelta(days=1),
+    datetime(2020, 1, 1),
+    np.ma.masked,
+]
+
+
+@pytest.mark.parametrize("value", BAD_VALUES, ids=repr)
+def test_bad_cursor_values_are_refused_before_any_request(tmp_path, value):
+    with pytest.raises(ValueError, match="after"):
+        blm.fetch_leases(tmp_path, "NM", client=client(refuse), after=value)
+
+
+@pytest.mark.parametrize("value", BAD_VALUES, ids=repr)
+def test_bad_limits_are_refused_before_any_request(tmp_path, value):
+    with pytest.raises(ValueError, match="limit"):
+        blm.fetch_leases(tmp_path, "NM", "Closed", value, client=client(refuse))
+
+
+def test_command_line_passes_the_cursor_and_prints_the_next(
+    tmp_path, monkeypatch, capsys
+):
+    calls = []
+
+    def fake_fetch(root, state, disposition, limit, after=None):
+        calls.append(after)
+        return blm.write_capture(root, body(LEASE), CURSOR_URL, 1, WHEN)
+
+    monkeypatch.setattr(blm, "fetch_leases", fake_fetch)
+    blm.main(
+        [
+            "--output-root",
+            str(tmp_path),
+            "--state",
+            "NM",
+            "--after",
+            "7000",
+            "--limit",
+            "1",
+        ]
+    )
+    assert calls == [7000]
+    first = json.loads(capsys.readouterr().out.splitlines()[0])
+    assert first["next_after"] == 7473

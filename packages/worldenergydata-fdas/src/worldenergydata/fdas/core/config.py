@@ -27,6 +27,32 @@ class ConfigurationError(ConfigError):
     default_code = "FDAS_CONFIG_ERROR"
 
 
+_REQUIRED: Any = object()  # sentinel: AssumptionsManager.get has no default
+
+
+def _blank_to_nan(value: Any) -> Any:
+    """Read a whitespace-only text cell as blank (NaN), not as float(" ")."""
+    if isinstance(value, str) and not value.strip():
+        return np.nan
+    return value
+
+
+def _reader_float(value: Any) -> float:
+    """Convert one cell as ``AssumptionsManager.get`` does; NaN if it cannot.
+
+    ``get`` applies ``float()`` to the cell, so a value ``float()`` rejects
+    (a date, unreadable text) is unusable even where ``pd.to_numeric`` would
+    turn it into a number such as an integer timestamp.
+    """
+    value = _blank_to_nan(value)
+    if pd.isna(value):
+        return np.nan
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return np.nan
+
+
 # Default assumptions for development systems
 DEFAULT_ASSUMPTIONS = {
     "DEV_SYSTEM": ["dry", "subsea15", "subsea20", "default"],
@@ -70,6 +96,9 @@ def normalize_dev_system(system_name: Optional[str]) -> str:
         .replace(" ", "")
         .replace("-", "")
         .replace("_", "")
+        # Strip again: removing separators can expose whitespace they
+        # shielded ("-\tField-A"), and a key must normalize to itself.
+        .strip()
     )
 
     # Map common variants
@@ -81,6 +110,30 @@ def normalize_dev_system(system_name: Optional[str]) -> str:
         return "subsea15"
     else:
         return normalized
+
+
+class _UnsuppliedName(str):
+    """The "unknown" key that normalization makes from a missing name.
+
+    It equals "unknown", so get("unknown") still reads the row, but its type
+    tells validate() that no name was supplied. Kept in the cell itself, so
+    the mark follows the row through reindexing and copies.
+    """
+
+    __slots__ = ()
+
+
+def _normalize_cell(value: Any) -> str:
+    """Normalize one DEV_SYSTEM cell, marking a missing name as unsupplied."""
+    if isinstance(value, _UnsuppliedName):
+        return value
+    if not isinstance(value, str) and bool(pd.isna(value)):
+        return _UnsuppliedName("unknown")
+    return normalize_dev_system(value)
+
+
+SUBSEA15_MIN_DEPTH_FT = 500
+SUBSEA20_MIN_DEPTH_FT = 6000
 
 
 def classify_dev_system_by_depth(
@@ -112,9 +165,9 @@ def classify_dev_system_by_depth(
     if depth < 0:
         return "unknown"
 
-    if depth < 500:
+    if depth < SUBSEA15_MIN_DEPTH_FT:
         return "dry"
-    elif depth < 6000:
+    elif depth < SUBSEA20_MIN_DEPTH_FT:
         return "subsea15"
     else:
         return "subsea20"
@@ -168,10 +221,16 @@ class AssumptionsManager:
             self.assumptions_version = "custom"
             self.assumptions = assumptions_df.copy(deep=True)
 
-        # Normalize development system names
+        # Normalize development system names. A missing name becomes the
+        # "unknown" key so get("unknown") still reads the row, but as an
+        # _UnsuppliedName: validate() must not count it as a supplied name
+        # (#2625). The mark lives in the cell, so it survives reindexing,
+        # duplicate labels, copies and pickling (#2647).
         if "DEV_SYSTEM" in self.assumptions.columns:
-            self.assumptions["DEV_SYSTEM"] = self.assumptions["DEV_SYSTEM"].apply(
-                normalize_dev_system
+            self.assumptions["DEV_SYSTEM"] = pd.Series(
+                [_normalize_cell(v) for v in self.assumptions["DEV_SYSTEM"]],
+                index=self.assumptions.index,
+                dtype=object,
             )
 
     @classmethod
@@ -239,7 +298,30 @@ class AssumptionsManager:
         df = pd.DataFrame(assumptions_dict)
         return cls(df)
 
-    def get(self, system_name: str, parameter: str, default: float = 0.0) -> float:
+    def _lookup_mask(self, system: str) -> np.ndarray:
+        """Rows get() and get_all_for_system() read for a normalized system.
+
+        Rows keyed ``system`` come first, then the "default" rows. Within a
+        key a supplied name wins over an "unknown" made from a missing name,
+        so a missing row can never hide a supplied "unknown" row (#2647).
+        A missing-only table still reads as "unknown". Positional (a NumPy
+        array), so duplicate index labels cannot misalign it.
+        """
+        keys = self.assumptions["DEV_SYSTEM"]
+        supplied = np.array(
+            [not isinstance(key, _UnsuppliedName) for key in keys], dtype=bool
+        )
+        for wanted in (system, "default"):
+            # A nullable column compares to <NA> on a missing cell; that is
+            # no match, as boolean indexing would treat it (#2647 r4).
+            mask = (keys == wanted).to_numpy(dtype=bool, na_value=False)
+            if (mask & supplied).any():
+                return mask & supplied
+            if mask.any():
+                return mask
+        return np.zeros(len(keys), dtype=bool)
+
+    def get(self, system_name: str, parameter: str, default: Any = _REQUIRED) -> float:
         """
         Get assumption value for development system and parameter.
 
@@ -249,10 +331,15 @@ class AssumptionsManager:
         Args:
             system_name: Development system (dry, subsea15, subsea20)
             parameter: Parameter name (case-insensitive)
-            default: Default value if not found
+            default: Value returned when the parameter is absent or blank.
+                With no default, an absent or blank parameter raises
+                ``ConfigurationError`` instead of reading as 0.
 
         Returns:
             Parameter value for system
+
+        Raises:
+            ConfigurationError: parameter absent or blank and no default given.
 
         Examples:
             >>> mgr = AssumptionsManager()
@@ -267,17 +354,17 @@ class AssumptionsManager:
 
         # Try direct match first
         if param_upper in self.assumptions.columns:
-            # Try exact system match
-            mask = self.assumptions["DEV_SYSTEM"] == system
-
-            # Fallback to default system if not found
-            if not mask.any():
-                mask = self.assumptions["DEV_SYSTEM"] == "default"
+            # Exact system match, else the "default" row; supplied names first
+            mask = self._lookup_mask(system)
 
             # Return value if found
             if mask.any():
-                value = self.assumptions.loc[mask, param_upper].iloc[0]
-                return float(value) if pd.notna(value) else default
+                value = _blank_to_nan(self.assumptions.loc[mask, param_upper].iloc[0])
+                return (
+                    float(value)
+                    if pd.notna(value)
+                    else self._missing(system, param_upper, default)
+                )
 
         # Try alternate formats (/ replaced with _ in cleaning)
         for alt_param in [
@@ -285,14 +372,25 @@ class AssumptionsManager:
             param_upper.replace("$/", "$_"),
         ]:
             if alt_param in self.assumptions.columns:
-                mask = self.assumptions["DEV_SYSTEM"] == system
-                if not mask.any():
-                    mask = self.assumptions["DEV_SYSTEM"] == "default"
-
+                mask = self._lookup_mask(system)
                 if mask.any():
-                    value = self.assumptions.loc[mask, alt_param].iloc[0]
-                    return float(value) if pd.notna(value) else default
+                    value = _blank_to_nan(self.assumptions.loc[mask, alt_param].iloc[0])
+                    return (
+                        float(value)
+                        if pd.notna(value)
+                        else self._missing(system, param_upper, default)
+                    )
 
+        return self._missing(system, param_upper, default)
+
+    @staticmethod
+    def _missing(system: str, parameter: str, default: Any) -> Any:
+        """Return the caller's default, or raise when none was given."""
+        if default is _REQUIRED:
+            raise ConfigurationError(
+                f"assumption {parameter} is missing or blank for development "
+                f"system {system!r} (and its 'default' row); refusing to read it as 0"
+            )
         return default
 
     def get_all_for_system(self, system_name: str) -> Dict[str, float]:
@@ -306,11 +404,7 @@ class AssumptionsManager:
             Dictionary of parameter name -> value
         """
         system = normalize_dev_system(system_name)
-        mask = self.assumptions["DEV_SYSTEM"] == system
-
-        if not mask.any():
-            mask = self.assumptions["DEV_SYSTEM"] == "default"
-
+        mask = self._lookup_mask(system)
         if not mask.any():
             return {}
 
@@ -320,6 +414,26 @@ class AssumptionsManager:
             for col in self.assumptions.columns
             if col != "DEV_SYSTEM" and pd.notna(row[col])
         }
+
+    def _named_rows(self) -> np.ndarray:
+        """Flag the current rows whose DEV_SYSTEM key get() can match.
+
+        get() normalizes the query before comparing, so a stored key is
+        reachable only when it is already in normalized form (normalizing
+        is idempotent) and nonblank. An "unknown" made from a missing name
+        does not count. Read at call time, so rows edited, removed or
+        relabeled after construction are seen.
+        """
+        return np.array(
+            [
+                isinstance(key, str)
+                and not isinstance(key, _UnsuppliedName)
+                and key != ""
+                and normalize_dev_system(key) == key
+                for key in self.assumptions["DEV_SYSTEM"]
+            ],
+            dtype=bool,
+        )
 
     def validate(self) -> Dict[str, Any]:
         """
@@ -352,13 +466,33 @@ class AssumptionsManager:
                 f"Missing development systems: {missing_systems}"
             )
 
-        # Check required parameters
+        # get() selects a row by DEV_SYSTEM, so a table without that column
+        # cannot supply a value. One usable system is enough; the warning
+        # above covers the others.
+        if "DEV_SYSTEM" not in self.assumptions.columns:
+            validation["errors"].append("Missing DEV_SYSTEM column")
+            validation["valid"] = False
+        elif not self._named_rows().any():
+            # No current row has a supplied name that get() can match (zero
+            # rows; every name null, blank, only "-" and "_", or edited to a
+            # key get() never builds), so get() raises for all three
+            # standard systems (#2625, #2647).
+            validation["errors"].append(
+                "No DEV_SYSTEM row has a supplied, nonblank name"
+            )
+            validation["valid"] = False
+
+        # Check required parameters. Fixed OPEX and the rig rate are mandatory
+        # reads in CashflowEngine.generate_monthly_cashflow, so a table
+        # without them (or with a blank cell) is not valid for cash flow.
         required_params = {
             "HOST_CAPEX_MM",
             "SURF_PER_WELL_MM",
             "ROYALTY_RATE",
             "VARIABLE_OPEX_$/BBL",
             "DISCOUNT_RATE_ANNUAL",
+            "FIXED_OPEX_MM_PER_YEAR",
+            "MODU_LOADED_DAYRATE_MM",
         }
         found_params = set(validation["parameters_found"])
         missing_params = required_params - found_params
@@ -371,10 +505,16 @@ class AssumptionsManager:
 
         # Nullable pandas comparisons skip pd.NA during any()/all(). Check
         # completeness before applying the existing parameter-specific bounds.
-        nonnegative = {"HOST_CAPEX_MM", "SURF_PER_WELL_MM", "DISCOUNT_RATE_ANNUAL"}
+        nonnegative = {
+            "HOST_CAPEX_MM",
+            "SURF_PER_WELL_MM",
+            "DISCOUNT_RATE_ANNUAL",
+            "FIXED_OPEX_MM_PER_YEAR",
+            "MODU_LOADED_DAYRATE_MM",
+        }
         for param in sorted(required_params & found_params):
-            values = pd.to_numeric(self.assumptions[param], errors="coerce").to_numpy(
-                dtype=float, na_value=np.nan
+            values = np.array(
+                [_reader_float(v) for v in self.assumptions[param]], dtype=float
             )
             invalid = ~np.isfinite(values)
             if invalid.any():

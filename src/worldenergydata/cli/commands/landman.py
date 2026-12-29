@@ -63,6 +63,9 @@ class OutputFormat(str, Enum):
 _PROVIDER_STATUS_TEXT = {
     "implemented": "[green]Implemented[/green]",
     "not_implemented": "[yellow]Not implemented[/yellow]",
+    "fixture_only": "[cyan]Synthetic fixture only[/cyan]",
+    "reference_only": "[dim]Reference only[/dim]",
+    "configured_only": "[dim]Configured only[/dim]",
 }
 
 
@@ -84,7 +87,10 @@ def search(
         None, "--range", "-r", help="Range designation"
     ),
     owner: Optional[str] = typer.Option(
-        None, "--owner", "-o", help="Owner name to search"
+        None, "--owner", "-o", help="Owner name to search (the lessor for leases)"
+    ),
+    lessee: Optional[str] = typer.Option(
+        None, "--lessee", help="Lessee name to search (with --type leases only)"
     ),
     record_type: RecordType = typer.Option(
         RecordType.all, "--type", help="Type of records to search"
@@ -106,7 +112,10 @@ def search(
     Search for mineral/lease records by location.
 
     No record provider is implemented yet, so this command reports that and
-    fails. Use county-info to find the county clerk's own search.
+    fails. Use county-info to find the county clerk's own search. The
+    "fixture" provider searches packaged synthetic records offline, for
+    ownership and (with --type leases) leases; they are examples, not county
+    records. "all" means ownership; title and deeds are refused.
 
     Searches county records for mineral ownership, leases, and title documents
     based on location criteria (state, county, section-township-range).
@@ -133,6 +142,8 @@ def search(
             params_table.add_row("Range", range_)
         if owner:
             params_table.add_row("Owner", owner)
+        if lessee is not None:
+            params_table.add_row("Lessee", lessee)
         params_table.add_row("Record Type", record_type.value)
         params_table.add_row("Provider", provider)
 
@@ -156,6 +167,31 @@ def search(
                     task, advance=10, description="[cyan]Loading Landman module..."
                 )
 
+                # This command searches ownership or leases, and "all" means
+                # ownership; title and deeds are refused before any search
+                # rather than answered with ownership rows.
+                searchable = (RecordType.ownership, RecordType.all, RecordType.leases)
+                if record_type not in searchable:
+                    from worldenergydata.landman.exceptions import ProviderError
+
+                    raise ProviderError(
+                        message=(
+                            f"'search --type {record_type.value}' is not "
+                            "supported: this command searches ownership "
+                            "and leases only"
+                        ),
+                        error_code="PROVIDER_OPERATION_UNSUPPORTED",
+                        details={
+                            "provider": provider,
+                            "operation": record_type.value,
+                            "supported": ["ownership", "leases"],
+                        },
+                    )
+                if lessee is not None and record_type != RecordType.leases:
+                    raise typer.BadParameter(
+                        "--lessee needs --type leases", param_hint="--lessee"
+                    )
+
                 landman = Landman()
 
                 # Build legal description if components provided
@@ -175,13 +211,24 @@ def search(
                 )
 
                 # Perform search
-                result = landman.search_ownership(
-                    state=state.upper(),
-                    county=county.upper(),
-                    legal_description=legal_description,
-                    owner_name=owner,
-                    provider=provider,
-                )
+                if record_type == RecordType.leases:
+                    result = _search_leases(
+                        landman,
+                        state,
+                        county,
+                        legal_description,
+                        owner,
+                        lessee,
+                        provider,
+                    )
+                else:
+                    result = landman.search_ownership(
+                        state=state.upper(),
+                        county=county.upper(),
+                        legal_description=legal_description,
+                        owner_name=owner,
+                        provider=provider,
+                    )
 
                 progress.update(
                     task, advance=50, description="[cyan]Processing results..."
@@ -534,6 +581,7 @@ def providers(
 
                 # Get provider information
                 provider_status = landman.get_provider_status()
+                source_status = landman.get_source_status()
                 valid_data_types = landman.get_valid_data_types()
                 supported_states = county_ref.get_supported_states()
 
@@ -549,6 +597,7 @@ def providers(
                     result = {
                         "providers": list(provider_status),
                         "provider_status": provider_status,
+                        "source_status": source_status,
                         "data_types": valid_data_types,
                         "supported_states": supported_states,
                         "counties": [c.to_dict() for c in counties],
@@ -557,7 +606,7 @@ def providers(
                 else:
                     # Display providers table
                     providers_table = Table(
-                        title="Record Search Providers",
+                        title="Record Search Providers and Sources",
                         show_header=True,
                         header_style="bold cyan",
                     )
@@ -570,10 +619,15 @@ def providers(
                         "drillinginfo": "Enverus/DrillingInfo (subscription)",
                         "txdir": "Texas Direct (subscription)",
                         "ogorgs": "Oil & Gas OGS",
+                        "fixture": "Packaged synthetic records (offline)",
                         "auto": "Auto-select best available",
+                        "county_reference": "County clerk details (county-info)",
+                        "blm": "BLM records; search cannot route here",
+                        "state_gis": "State GIS; search cannot route here",
                     }
 
-                    for prov, state_name in provider_status.items():
+                    rows = {**provider_status, **source_status}
+                    for prov, state_name in rows.items():
                         desc = provider_descriptions.get(prov, "Data provider")
                         providers_table.add_row(
                             prov, desc, _PROVIDER_STATUS_TEXT[state_name]
@@ -708,6 +762,7 @@ def status(
 
                 status_data["module_loaded"] = True
                 status_data["provider_status"] = landman.get_provider_status()
+                status_data["source_status"] = landman.get_source_status()
                 status_data["supported_states"] = county_ref.get_supported_states()
                 status_data["data_types"] = landman.get_valid_data_types()
 
@@ -831,14 +886,15 @@ def status(
         if verbose and provider_status:
             console.print("\n")
             providers_table = Table(
-                title="Record Search Providers",
+                title="Record Search Providers and Sources",
                 show_header=True,
                 header_style="bold cyan",
             )
             providers_table.add_column("Provider")
             providers_table.add_column("Status")
 
-            for prov, state_name in provider_status.items():
+            rows = {**provider_status, **status_data.get("source_status", {})}
+            for prov, state_name in rows.items():
                 providers_table.add_row(prov, _PROVIDER_STATUS_TEXT[state_name])
 
             console.print(providers_table)
@@ -876,6 +932,52 @@ def callback() -> None:
     information for oil and gas producing regions across the United States.
     """
     pass
+
+
+def _search_leases(landman, state, county, legal, owner, lessee, provider):
+    """Search leases and return them in an OwnerSearchResult (lease_records).
+
+    owner (the lessor) and lessee are None or a name the validator accepts;
+    an empty or malformed name is refused, not dropped as "not given".
+    """
+    import uuid
+
+    from worldenergydata.landman.models import OwnerSearchResult
+    from worldenergydata.landman.validators import LandmanDataValidator
+
+    for hint, name in (("--owner", owner), ("--lessee", lessee)):
+        if name is not None:
+            ok, why = LandmanDataValidator().validate_owner_name(name)
+            if not ok:
+                raise typer.BadParameter(why, param_hint=hint)
+    start = datetime.now()
+    criteria = {"state": state.upper(), "county": county.upper()}
+    for key, value in (
+        ("legal_description", legal),
+        ("owner_name", owner),
+        ("lessee", lessee),
+    ):
+        if value is not None:
+            criteria[key] = value
+    leases = landman.get_lease_records(
+        state=state.upper(),
+        county=county.upper(),
+        owner_name=owner,
+        legal_description=legal,
+        lessee=lessee,
+        provider=provider,
+    )
+    return OwnerSearchResult(
+        search_id=str(uuid.uuid4()),
+        search_criteria=criteria,
+        state=state.upper(),
+        county=county.upper(),
+        owner_name=owner,
+        legal_description=legal,
+        lease_records=leases,
+        provider=provider,
+        search_duration_ms=int((datetime.now() - start).total_seconds() * 1000),
+    )
 
 
 def _display_search_results(result, verbose: bool = False) -> None:

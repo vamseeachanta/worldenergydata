@@ -15,6 +15,7 @@ from worldenergydata.safety_analysis.risk_index.config_loader import (
     RiskConfig,
     default_config,
 )
+from worldenergydata.safety_analysis.risk_index.data_assembler import _strict_numeric
 
 logger = logging.getLogger(__name__)
 
@@ -55,8 +56,10 @@ class RiskSlicer:
         if len(incidents) == 0:
             return self._empty_result()
         df = incidents.copy()
-        depth_col = pd.to_numeric(
-            df.get("water_depth_ft", pd.Series(dtype=float)), errors="coerce"
+        # Text such as "1,234" raises instead of landing in the "unknown" band.
+        depth_col = _strict_numeric(
+            df.get("water_depth_ft", pd.Series(pd.NA, index=df.index)),
+            "water_depth_ft",
         )
         df["_group"] = depth_col.apply(
             lambda d: self._config.get_water_depth_band(d) if pd.notna(d) else "unknown"
@@ -72,11 +75,19 @@ class RiskSlicer:
         return self._aggregate(df, group_type="era")
 
     def _aggregate(self, df: pd.DataFrame, group_type: str) -> pd.DataFrame:
-        """Aggregate incidents by the _group column."""
-        df["fatalities"] = pd.to_numeric(
-            df.get("fatalities", 0), errors="coerce"
-        ).fillna(0)
-        df["injuries"] = pd.to_numeric(df.get("injuries", 0), errors="coerce").fillna(0)
+        """Aggregate incidents by the _group column.
+
+        A blank or absent count is unknown: it adds nothing to the group total
+        and is counted per group in ``attrs["casualties_unknown"]``. Text that
+        is not a number (``"1,234"``, ``"n/a"``) raises instead of counting as
+        zero (issue #2511).
+        """
+        unknown: Dict[str, pd.Series] = {}
+        for column in ("fatalities", "injuries"):
+            values = df.get(column, pd.Series(pd.NA, index=df.index))
+            numbers = _strict_numeric(values, column)
+            unknown[column] = numbers.isna()
+            df[column] = numbers.fillna(0)
 
         grouped = df.groupby("_group", sort=True)
         rows: List[Dict[str, Any]] = []
@@ -97,7 +108,16 @@ class RiskSlicer:
                 }
             )
 
-        return pd.DataFrame(rows, columns=SLICE_COLUMNS)
+        result = pd.DataFrame(rows, columns=SLICE_COLUMNS)
+        result.attrs["casualties_unknown"] = {
+            column: {
+                str(key): int(count)
+                for key, count in mask.groupby(df["_group"], sort=True).sum().items()
+                if count
+            }
+            for column, mask in unknown.items()
+        }
+        return result
 
     @staticmethod
     def _empty_result() -> pd.DataFrame:

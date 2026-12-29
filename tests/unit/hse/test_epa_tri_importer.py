@@ -82,3 +82,73 @@ def test_row_without_a_required_value_is_an_error(session, tmp_path, row):
     stats = EPATRIImporter(session).import_file(_write(tmp_path / "a.csv", row))
     assert stats == _stats(imported=0, skipped=0, errors=1)
     assert session.query(ToxicRelease).count() == 0
+
+
+# --- Column disposition (issue #366): no source column is dropped silently ---
+
+
+def test_column_disposition_names_every_source_column():
+    from worldenergydata.hse.importers.epa_tri_importer import column_disposition
+
+    columns = [
+        "TRIFD",
+        "Facility Name",
+        "ON-SITE RELEASE TOTAL",
+        "TOTAL ON- AND OFF-SITE RELEASES",
+        "CHEMICAL",
+        "YEAR",
+        "PARENT CO NAME",
+        "CARCINOGEN",
+    ]
+    report = column_disposition(columns)
+
+    assert report["stored"] == {
+        "TRIFD": "tri_facility_id",
+        "Facility Name": "facility_name",
+        "ON-SITE RELEASE TOTAL": "total_releases_pounds",
+        "CHEMICAL": "chemical_name",
+        "YEAR": "reporting_year",
+    }
+    # The off-site-inclusive total is a different quantity; it is reported,
+    # not merged into the on-site figure.
+    assert report["shadowed"] == {
+        "TOTAL ON- AND OFF-SITE RELEASES": "total_releases_pounds"
+    }
+    assert report["unmapped"] == ["PARENT CO NAME", "CARCINOGEN"]
+    accounted = (
+        set(report["stored"]) | set(report["shadowed"]) | set(report["unmapped"])
+    )
+    assert accounted == set(columns)
+
+
+def test_import_records_and_warns_about_columns_not_stored(session, tmp_path, caplog):
+    path = tmp_path / "tri_basic_2020.csv"
+    path.write_text(
+        "TRIFD,FACILITY NAME,CHEMICAL,YEAR,ON-SITE RELEASE TOTAL,"
+        "TOTAL ON- AND OFF-SITE RELEASES,CARCINOGEN\n"
+        "F1,Plant,Benzene,2020,10,25,YES\n",
+        encoding="utf-8",
+    )
+    importer = EPATRIImporter(session)
+    with caplog.at_level("WARNING"):
+        stats = importer.import_file(path)
+
+    assert stats == _stats(imported=1, skipped=0, errors=0)
+    report = importer.column_reports["tri_basic_2020.csv"]
+    assert report["unmapped"] == ["CARCINOGEN"]
+    assert report["shadowed"] == {
+        "TOTAL ON- AND OFF-SITE RELEASES": "total_releases_pounds"
+    }
+    assert "CARCINOGEN" in caplog.text
+    # The first matching column fills the field, as before; values unchanged.
+    assert session.query(ToxicRelease).one().total_releases_pounds == 10.0
+
+
+def test_fully_mapped_header_logs_no_warning(session, tmp_path, caplog):
+    path = _write(tmp_path / "tri_basic_2021.csv", "F1,Plant,Benzene,2021")
+    importer = EPATRIImporter(session)
+    with caplog.at_level("WARNING"):
+        importer.import_file(path)
+    report = importer.column_reports["tri_basic_2021.csv"]
+    assert report["unmapped"] == [] and report["shadowed"] == {}
+    assert "not stored" not in caplog.text

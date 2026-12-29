@@ -325,7 +325,6 @@ Returns removed structures not yet cleared.
 ## Related Documents
 
 - [Platform Structure Fields](../data-dictionaries/platforms/structure-fields.md) - Field definitions
-- [Structure Type Codes](../data-dictionaries/platforms/structure-types.md) - Complete type reference
-- [Authority Codes](../data-dictionaries/platforms/authority-codes.md) - Regulatory authorities
+- [Structure Type Codes](../data-dictionaries/platforms/structure-fields.md#structure-type-codes) - Structure type codes
+- [Authority Types](../data-dictionaries/platforms/structure-fields.md#authority-types) - Regulatory authorities
 - [Export Formats](export-formats.md) - Export options and best practices
-- [Deepwater Structures](../data-sources/deepwater-structures.md) - Deepwater-specific data

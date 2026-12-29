@@ -9,7 +9,7 @@ The Examples section provides practical, real-world use cases and code examples 
 
 ## Example Categories
 
-### 🚀 [Basic Usage](basic-usage/)
+### 🚀 Basic Usage
 
 Simple examples to get started with WorldEnergyData fundamentals.
 
@@ -45,7 +45,7 @@ print(summary)
 wed.plot.production_curves(data, save_path='julia_production.png')
 ```
 
-### 🏗️ [Field Analysis](field-analysis/)
+### 🏗️ Field Analysis
 
 Complete field analysis workflows for comprehensive evaluation.
 
@@ -103,7 +103,7 @@ def analyze_field(field_name):
 julia_analysis = analyze_field('Julia')
 ```
 
-### 💰 [Economic Modeling](economic-modeling/)
+### 💰 Economic Modeling
 
 Detailed economic evaluation examples for investment decision-making.
 

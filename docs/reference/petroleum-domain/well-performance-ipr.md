@@ -85,7 +85,7 @@ Engineers use the IPR to:
 ## In this repository
 
 Production / deliverability modelling lives under
-[`src/worldenergydata/production/`](../../../src/worldenergydata/production/).
+[`packages/worldenergydata-production/src/worldenergydata/production/`](../../../packages/worldenergydata-production/src/worldenergydata/production/).
 Decline-curve and forecast methods are described in
 [`../../analysis-guides/index.md`](../../analysis-guides/index.md).
 

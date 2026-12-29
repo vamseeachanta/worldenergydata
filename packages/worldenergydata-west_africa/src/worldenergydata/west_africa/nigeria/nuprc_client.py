@@ -16,9 +16,13 @@ import hashlib
 import io
 import logging
 import math
+import numbers
+import operator
 import re
 from typing import Any, Dict, List, Optional
 from urllib.parse import urljoin, urlsplit
+
+import numpy as np
 
 try:
     import requests
@@ -60,6 +64,14 @@ class NuprcAPIError(Exception):
         self.status_code = status_code
 
 
+class NuprcDownloadBudgetExceeded(NuprcAPIError):
+    """A PDF download would read more bytes than the caller allowed (#1164)."""
+
+
+def _is_bool(value: Any) -> bool:
+    return isinstance(value, (bool, np.bool_))
+
+
 class NuprcClient:
     """
     HTTP client for downloading NUPRC production report PDFs.
@@ -68,20 +80,115 @@ class NuprcClient:
     - PDF download with in-memory caching
     - Configurable timeout and retry
     - Link scraping for report index page
+    - Optional byte budget over all downloads (``max_total_bytes``)
+
+    Inputs: ``base_url`` non-blank text; ``timeout`` a finite real number of
+    seconds > 0; ``cache_enabled`` a Python or NumPy boolean; ``max_retries``
+    and ``max_total_bytes`` Python or NumPy integers >= 0 (``max_total_bytes``
+    may be None, meaning no cap). Booleans are refused where a number is
+    expected; NaN, text, bytes, complex, dates, timedeltas and masked values
+    are refused.
+
+    With ``max_total_bytes`` set, each PDF may read the remaining allowance
+    plus one probe byte to detect overflow. A spent budget starts no request.
+    An over-budget reply raises :class:`NuprcDownloadBudgetExceeded` without
+    being cached.
+    Cache hits and the bodies of retried error replies cost nothing. A reply
+    that breaks off partway is charged the bytes it took before the retry.
     """
 
     def __init__(
         self,
         base_url: str = NUPRC_BASE_URL,
-        timeout: int = 30,
+        timeout: float = 30,
         cache_enabled: bool = True,
         max_retries: int = 2,
+        max_total_bytes: Optional[int] = None,
     ):
+        if not isinstance(base_url, str) or not base_url.strip():
+            raise ValueError("base_url must be non-blank text")
+        if (
+            _is_bool(timeout)
+            or not isinstance(timeout, numbers.Real)
+            or not math.isfinite(timeout)
+            or timeout <= 0
+        ):
+            raise ValueError("timeout must be a finite number of seconds > 0")
+        if not _is_bool(cache_enabled):
+            raise TypeError("cache_enabled must be a boolean")
         self.base_url = base_url
-        self.timeout = timeout
-        self.cache_enabled = cache_enabled
-        self.max_retries = max_retries
+        self.timeout = float(timeout)
+        self.cache_enabled = bool(cache_enabled)
+        self.max_retries = self._count(max_retries, "max_retries")
+        self.max_total_bytes = (
+            None
+            if max_total_bytes is None
+            else self._count(max_total_bytes, "max_total_bytes")
+        )
+        self.bytes_read = 0
         self._cache: Dict[str, bytes] = {}
+
+    @staticmethod
+    def _count(value: Any, name: str) -> int:
+        """Return ``value`` as an ``int`` >= 0; refuse non-integers."""
+        if _is_bool(value):
+            raise TypeError(f"{name} must be an integer, got bool")
+        if np.ma.is_masked(value):
+            raise TypeError(f"{name} must be an integer, got a masked value")
+        try:
+            count = operator.index(value)
+        except TypeError:
+            raise TypeError(
+                f"{name} must be an integer, got {type(value).__name__}"
+            ) from None
+        if count < 0:
+            raise ValueError(f"{name} must not be negative")
+        return count
+
+    def _read_within_budget(self, resp: Any, url: str) -> bytes:
+        """Stream a 200 reply, reading at most one byte past the budget."""
+        remaining = self.max_total_bytes - self.bytes_read
+        payload = bytearray()
+        try:
+            while True:
+                size = min(65536, remaining - len(payload) + 1)
+                chunk = resp.raw.read(size, decode_content=True)
+                if not chunk:
+                    break
+                payload += chunk
+                self.bytes_read += len(chunk)
+                if len(payload) > remaining:
+                    raise NuprcDownloadBudgetExceeded(
+                        f"{url} exceeds the caller byte budget of "
+                        f"{self.max_total_bytes}"
+                    )
+        except NuprcDownloadBudgetExceeded:
+            raise
+        except BaseException:
+            # A reply that breaks off partway (IncompleteRead,
+            # ChunkedEncodingError) raises before yielding the bytes already
+            # received, and download_pdf retries it.  Charge those bytes, so
+            # the next attempt sees only what is truly left.
+            self.bytes_read += self._unyielded_bytes(resp, len(payload), remaining)
+            raise
+        finally:
+            resp.close()
+        return bytes(payload)
+
+    @classmethod
+    def _unyielded_bytes(cls, resp: Any, yielded: int, remaining: int) -> int:
+        """Bytes a broken reply received but did not yield.
+
+        ``resp.raw.tell()`` (urllib3) gives the bytes taken off the wire.
+        When it is missing or not a count >= 0, charge the whole rest of the
+        budget plus the probe byte (``remaining + 1 - yielded``): the bound is
+        conservative, so the cap still holds.
+        """
+        try:
+            received = cls._count(resp.raw.tell(), "received bytes")
+        except Exception:
+            return max(0, remaining + 1 - yielded)
+        return max(0, received - yielded)
 
     def _cache_key(self, url: str) -> str:
         return hashlib.md5(url.encode()).hexdigest()
@@ -98,7 +205,11 @@ class NuprcClient:
 
         Raises:
             NuprcAPIError: On HTTP error or network failure.
+            NuprcDownloadBudgetExceeded: When ``max_total_bytes`` is spent.
+            ValueError: When ``url`` is not non-blank text.
         """
+        if not isinstance(url, str) or not url.strip():
+            raise ValueError("url must be non-blank text")
         cache_key = self._cache_key(url)
         if self.cache_enabled and cache_key in self._cache:
             logger.debug("Cache hit for %s", url)
@@ -110,9 +221,22 @@ class NuprcClient:
                 if requests is None:
                     raise NuprcAPIError("requests library not installed")
 
-                resp = requests.get(url, timeout=self.timeout)
+                budgeted = self.max_total_bytes is not None
+                if budgeted and self.bytes_read >= self.max_total_bytes:
+                    raise NuprcDownloadBudgetExceeded(
+                        f"byte budget of {self.max_total_bytes} is spent "
+                        f"before {url}"
+                    )
+                if budgeted:
+                    resp = requests.get(url, timeout=self.timeout, stream=True)
+                else:
+                    resp = requests.get(url, timeout=self.timeout)
                 if resp.status_code == 200:
-                    data = resp.content
+                    data = (
+                        self._read_within_budget(resp, url)
+                        if budgeted
+                        else resp.content
+                    )
                     if self.cache_enabled:
                         self._cache[cache_key] = data
                     return data
@@ -121,6 +245,8 @@ class NuprcClient:
                 if (
                     resp.status_code >= 500 or resp.status_code == 429
                 ) and attempt < self.max_retries:
+                    if budgeted:
+                        resp.close()
                     last_error = NuprcAPIError(
                         f"HTTP {resp.status_code} downloading {url}",
                         status_code=resp.status_code,
@@ -133,6 +259,8 @@ class NuprcClient:
                     )
                     continue
 
+                if budgeted:
+                    resp.close()
                 raise NuprcAPIError(
                     f"HTTP {resp.status_code} downloading {url}",
                     status_code=resp.status_code,
@@ -312,10 +440,7 @@ def _parse_blend_rows_from_table(
         if blend_name.lower() == header[blend_col]:
             continue  # Repeated table header on a continuation page.
 
-        try:
-            volume_kbd = float(volume_raw.replace(",", ""))
-        except (ValueError, AttributeError) as exc:
-            raise NuprcAPIError("Invalid blend production value") from exc
+        volume_kbd = _parse_volume(volume_raw)
         if not math.isfinite(volume_kbd) or volume_kbd < 0:
             raise NuprcAPIError("Blend production must be finite and nonnegative")
 
@@ -329,6 +454,30 @@ def _parse_blend_rows_from_table(
         )
 
     return rows
+
+
+# A comma is read only as a thousands separator in groups of three, with a
+# dot as the decimal point. Other commas ("12,5", "1.234,5") are ambiguous
+# and are not guessed: stripping them read "12,5" kbd as 125 kbd.
+_COMMA_GROUPED = re.compile(r"^\d{1,3}(?:,\d{3})+(?:\.\d+)?$")
+
+
+def _parse_volume(volume_raw: str) -> float:
+    """Return a blend volume from its cell text, or raise NuprcAPIError.
+
+    NaN, infinity and negative values are returned and are left to the
+    caller's finite and nonnegative check.
+    """
+    text = (
+        volume_raw.replace(",", "") if _COMMA_GROUPED.match(volume_raw) else volume_raw
+    )
+    try:
+        return float(text)
+    except ValueError as exc:
+        raise NuprcAPIError(
+            f"Invalid blend production value {volume_raw!r}: "
+            "separators are ambiguous or the text is not a number"
+        ) from exc
 
 
 def _find_column(header: List[str], keywords: List[str]) -> Optional[int]:

@@ -684,28 +684,8 @@ class NTSBImporter(BaseImporter):
         self._vessel_cache[cache_key] = vessel.vessel_id
         return vessel.vessel_id
 
-    def is_duplicate(self, incident: Incident) -> bool:
-        """
-        Check if incident already exists in database.
-
-        Uses source_agency + source_incident_id as unique key.
-
-        Args:
-            incident: Incident model instance to check
-
-        Returns:
-            True if duplicate exists, False otherwise
-        """
-        existing = (
-            self.session.query(Incident)
-            .filter(
-                Incident.source_agency == incident.source_agency,
-                Incident.source_incident_id == incident.source_incident_id,
-            )
-            .first()
-        )
-
-        return existing is not None
+    # is_duplicate comes from BaseImporter: it also rejects an incident ID
+    # repeated within one file, which the database cannot see before commit.
 
     def preview_data(self, num_records: int = 5) -> List[Dict[str, Any]]:
         """

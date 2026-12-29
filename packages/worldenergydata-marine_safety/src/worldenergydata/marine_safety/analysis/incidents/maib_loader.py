@@ -11,6 +11,8 @@ from typing import List, Optional
 
 import pandas as pd
 
+from ._incident_dates import describe_incidents, filter_by_year as _filter_by_year
+
 from worldenergydata.marine_safety.analysis.incidents.incident_taxonomy import (
     IncidentDataFrameNormaliser,
     IncidentTaxonomyClassifier,
@@ -112,7 +114,7 @@ class MAIBLoader:
 
         df = self._normaliser.normalise(raw_df, source="maib")
 
-        if year_filter is not None and "incident_date" in df.columns:
+        if year_filter is not None:
             df = _filter_by_year(df, year_filter)
             logger.info("After year filter (%d): %d rows remain", year_filter, len(df))
 
@@ -225,51 +227,6 @@ def load_dataframe_as_maib(
 # ---------------------------------------------------------------------------
 
 
-def _filter_by_year(df: pd.DataFrame, year: int) -> pd.DataFrame:
-    """Filter DataFrame rows to the specified calendar year in incident_date."""
-    try:
-        dates = pd.to_datetime(df["incident_date"], errors="coerce")
-        mask = dates.dt.year == year
-        return df[mask].copy()
-    except Exception as exc:
-        logger.warning("Year filtering failed: %s — returning unfiltered data", exc)
-        return df
-
-
 def describe_maib_dataset(df: pd.DataFrame) -> dict:
-    """
-    Return a brief summary dict describing a MAIB normalised DataFrame.
-
-    Args:
-        df: Normalised MAIB DataFrame.
-
-    Returns:
-        Dict with keys: total_records, date_range, vessel_types, columns_present.
-    """
-    if df.empty:
-        return {
-            "total_records": 0,
-            "date_range": None,
-            "vessel_types": [],
-            "columns_present": [],
-        }
-
-    date_range = None
-    if "incident_date" in df.columns:
-        dates = pd.to_datetime(df["incident_date"], errors="coerce").dropna()
-        if not dates.empty:
-            date_range = (
-                dates.min().date().isoformat(),
-                dates.max().date().isoformat(),
-            )
-
-    vessel_types: List[str] = []
-    if "vessel_type" in df.columns:
-        vessel_types = sorted(df["vessel_type"].dropna().unique().tolist())
-
-    return {
-        "total_records": len(df),
-        "date_range": date_range,
-        "vessel_types": vessel_types,
-        "columns_present": list(df.columns),
-    }
+    """Include missing and unreadable incident dates in the coverage count."""
+    return describe_incidents(df)

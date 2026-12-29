@@ -9,7 +9,7 @@ The Reference section provides comprehensive access to academic literature, indu
 
 ## Reference Categories
 
-### 📚 [Literature](literature/)
+### 📚 Literature
 
 Academic papers, industry publications, and technical reports that form the theoretical foundation for WorldEnergyData methodologies.
 
@@ -33,7 +33,7 @@ Academic papers, industry publications, and technical reports that form the theo
 - Literature is regularly updated with new publications
 - Access restrictions noted for copyrighted materials
 
-### ⚙️ [Equipment Specs](equipment-specs/)
+### ⚙️ Equipment Specs
 
 Technical specifications and performance data for energy industry equipment.
 
@@ -58,7 +58,7 @@ Technical specifications and performance data for energy industry equipment.
 - Risk assessment and reliability analysis
 - Regulatory compliance verification
 
-### 📋 [Industry Standards](industry-standards/)
+### 📋 Industry Standards
 
 Industry standards, best practices, and regulatory frameworks that guide energy analysis.
 

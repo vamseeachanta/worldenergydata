@@ -78,7 +78,7 @@ class CanadaAdapter(AbstractProductionAdapter):
             return self._empty_frame()
 
         out = pd.DataFrame()
-        out["field_name"] = loader_df["field_name"].astype(str).str.strip()
+        out["field_name"] = self._field_names(loader_df["field_name"])
         out["region"] = self.region
         out["year"] = loader_df["year"].astype(int)
         out["month"] = loader_df["month"].astype(int)
@@ -110,7 +110,7 @@ def _numeric_or_default(
     default: float,
 ) -> pd.Series:
     if column in frame.columns:
-        values = pd.to_numeric(frame[column], errors="coerce")
+        values = AbstractProductionAdapter._volume_values(frame[column], column)
         if pd.isna(default):
             return values
         return values.fillna(default)

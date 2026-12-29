@@ -75,8 +75,11 @@ that of the first vessel listed. Ro-ro and refrigerated cargo ships are `general
 Service craft (such as dredgers and rescue boats) and recreational craft are `other`.
 
 The tool refuses a snapshot whose CSV SHA-256 differs from the sidecar, whose sidecar does not
-record `data_kind: live`, or that holds any id of the built-in synthetic set. The builder
-refuses rows that were read but not parsed unless `--accept-unparsed` is given; the count is
+record `data_kind: live`, or that holds any id of the built-in synthetic set. Each source must have a nonblank address,
+a valid retrieval date and the expected publisher, licence and attribution.
+The tool checks incident dates and matches the record count and year range
+against the CSV before answering, so a wider sidecar cannot imply zero incidents
+in a year outside the snapshot. The builder refuses rows that were read but not parsed unless `--accept-unparsed` is given; the count is
 then reported in every result. Vessel types come only from each source's linked vessel file
 (`--maib-vessels`, `--tsb-vessels`); without one, every record of that source is `other` and a
 `vessel_type` filter for that source is refused rather than answered with zero counts.

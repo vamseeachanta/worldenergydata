@@ -83,9 +83,71 @@ consistency is not verified. No pair warning is added when the play was checked
 against the Lower Tertiary grouping or when no play exists.
 
 When supplied by `build_field_era_map`, the map describes the dominant era of
-joined paleo wells, including nonproducing wells. This is field-level context,
-not proof of the producing reservoir's age or formation. Source enrichment,
-measurement backfill and catalog integration remain separate work under #761.
+joined paleo wells, including nonproducing wells. A producing reservoir can
+have a different age.
+
+### Public Lower Tertiary samples
+
+```python
+from worldenergydata.lower_tertiary.reservoir_concepts import load_reservoir_concepts
+
+projects = load_reservoir_concepts()
+big_foot = projects["big_foot"]["WR029"]
+jack, st_malo = projects["jack_st_malo"]["WR759"], projects["jack_st_malo"]["WR678"]
+```
+
+Each concept describes **one sample**. Read `data_source` with its values.
+The [snapshot](../../../config/analysis/lower_tertiary/reservoirs.yml)
+records the source addresses, definitions, retrieval date, licence, archive
+digests and row identifiers. The loader needs no network or BSEE binaries.
+It leaves the portfolio design assumptions and poster HPHT classifications
+unchanged.
+
+**Published inputs.** Match the well API number in `mv_api_list_all` to
+`BOTM_FLD_NAME_CD` and `BOTM_LEASE_NUMBER`. The lease resolves the project
+in `config/fields.yml`. Keep both field codes for paired projects.
+
+* **Fluid and gravity.** Match the selected completion by field, lease and
+  well in the 2024 Atlas `2024xref_oper-comp` sheet. Join its `SAND_NAME`
+  to `2024sands.SAND` within that field. `SN_FORMSAND` identifies the row.
+  `SD_TYPE` O means oil, `API` is sand-weighted oil gravity in °API and
+  `TI` is sand-weighted initial temperature in °F. The cross-reference
+  can name just one sand for a commingled completion.
+* **Survey readings.** BOEM-0140 items 9, 18 and 19 give the temperature
+  at maximum survey depth (°F), TVD from the kelly bushing (ft) and
+  pressure at the survey stop (psia). Use `mv_bhpsurvey_all.BHTST_PRESSURE`.
+  Shut-in tubing pressure is a separate measurement. Both retained surveys
+  carry a waiver remark. The public rows do not establish whether all
+  readings were measured directly.
+* **Interval only.** For Kaskida, North Platte and Tiber, the 2024 Atlas
+  has no matched sand. The cited `mv_hcbearing_intervals` row joins to
+  `mv_eor_mainquery` by `SN_EOR_FK = SN_EOR`. The EOR hydrocarbon code O
+  identifies oil. Temperature and gravity remain unknown.
+
+**Selection and inference.** Use the identified well and sand as an example,
+without averaging across sands. Prefer a dated survey at its deepest reported
+TVD when the well, completion and lease agree and that TVD falls within an
+EOR perforation interval. The interval is a screening check. Convert the
+survey depth using `(BHTST_TVD - RKB_ELEVATION) × 0.3048`. The borehole
+header gives the rig elevation above mean sea level in feet. The resulting
+depth and paired pressure describe that survey stop. Use its temperature
+instead of the initial sand average.
+
+**Unknown references.** Without a qualified survey, depth and pressure stay
+null. Atlas `SS` (ft subsea) and `PI` (initial psi) remain in the snapshot
+for audit because the Atlas omits the named datum and pressure basis.
+In particular, the Jack and St. Malo survey depths do not reach the reported
+perforation intervals. The Chinook survey has inconsistent depth ordering.
+
+**Inferred context.** Remove duplicate records from `gepaldmp_Paleo.txt`.
+Use API columns 2–13 and age columns 33–132 (one-based). As in the Lower
+Tertiary picks file, retain ages matching `LOWER_TERTIARY_ERAS`. Apply
+`GeologicalEraClassifier.get_well_eras` and group the resulting well votes
+by bottom-hole field code. The loader shares `dominant_field_eras` with
+`build_field_era_map`, then applies `enrich_concept_context`. Cascade's
+Eocene and Oligocene votes tie. The first vote in ascending API order
+selects Eocene. Missing votes leave both context fields unknown. This
+grouping describes the selected picks only.
 
 ### Proposed reservoir input conventions
 

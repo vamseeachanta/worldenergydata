@@ -397,3 +397,50 @@ class TestDescribeMAIBDataset:
         assert desc["date_range"] is None
         assert desc["vessel_types"] == []
         assert desc["columns_present"] == []
+
+
+def test_year_filter_reports_undated_rows():
+    from worldenergydata.marine_safety.analysis.incidents.maib_loader import (
+        _filter_by_year,
+    )
+
+    frame = pd.DataFrame(
+        {
+            "incident_date": [
+                "2019-12-31",
+                "2020-01-01",
+                "2020-02-29",
+                "2020-12-31",
+                "2021-01-01",
+                "bad",
+                None,
+            ]
+        }
+    )
+    selected = _filter_by_year(frame, 2020)
+    assert selected.index.tolist() == [1, 2, 3]
+    assert selected.attrs["excluded_undated"] == 2
+    assert describe_maib_dataset(frame)["undated_records"] == 2
+
+
+def test_year_filter_requires_date_column():
+    from worldenergydata.marine_safety.analysis.incidents.maib_loader import (
+        _filter_by_year,
+    )
+
+    with pytest.raises(ValueError, match="incident_date"):
+        _filter_by_year(pd.DataFrame({"wrong": [2020]}), 2020)
+
+
+def test_uscg_counts_bad_dates_and_does_not_return_unfiltered_data():
+    from worldenergydata.marine_safety.analysis.incidents import uscg_client
+
+    frame = pd.DataFrame({"incident_date": ["2019-12-31", "2020-01-01", "unreadable"]})
+    assert uscg_client.describe_uscg_dataset(frame)["undated_records"] == 1
+    selected = uscg_client._filter_by_year(frame, 2020)
+    assert selected.index.tolist() == [1]
+    assert selected.attrs["excluded_undated"] == 1
+    with pytest.raises(ValueError, match="incident_date"):
+        uscg_client._filter_by_year(
+            frame.rename(columns={"incident_date": "other"}), 2020
+        )

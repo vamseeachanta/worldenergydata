@@ -45,18 +45,19 @@ carries no zone information.
 | Maximum potential release | NOAA ORR `max_ptl_release_gallons` | US gallons by the field name, as given; a value of 0 is read as absent |
 | Casualties | all sources | persons; a negative count is refused (`cross_database._casualty_count`) |
 
-## IMO reporting circular named in the code
+## Casualty reporting sources
 
-| Where | Circular named |
+Checked 21 December 2026. These references describe reporting procedures.
+A circular cannot identify the format of an individual export without its
+source record or data dictionary.
+
+| Importer or mapping | Evidence and boundary |
 |---|---|
-| `importers/imo_importer.py` (module docstring and the parser docstring) | MSC-MEPC.3/Circ.4/Rev.1 |
-| `importers/emsa_importer.py` (taxonomy comment and the `imo_alignment` metadata value) | MSC-MEPC.3/Circ.3 |
-| `analysis/incidents/incident_taxonomy.py` | MSC-MEPC.3/Circ.4 |
+| IMO GISIS MCI | The [IMO reporting page](https://www.imo.org/en/ourwork/iiis/pages/reporting.aspx) points to MSC-MEPC.3/Circ.4/Rev.1 of 18 November 2014. Paragraphs 4 and 5 describe the change in reporting format, paragraph 9 addresses GISIS, and paragraph 10 supersedes MSC-MEPC.3/Circ.3. No CSV field order or historical export edition is inferred. |
+| EMSA EMCIP | [EMSA platform background](https://portal.emsa.europa.eu/web/emcip/background) describes a taxonomy drawing on CASMET, CREAM and IMO reporting formats under the European framework including Directive 2009/18/EC. The specific IMO edition is not established. |
+| MAIB, USCG and NTSB taxonomy maps | These maps rename local fields. An IMO reporting edition is not established. The investigation code is [resolution MSC.255(84)](https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MSCResolutions/MSC.255%2884%29.pdf), distinct from the reporting circular. |
+| Other source formats listed above | No per-record IMO edition is established by the importer. Retain the source format and obtain its export documentation before asserting equivalence. |
 
-Which circular each source's records follow is not established. The IMO's casualty reporting page
-([imo.org, Reporting](https://www.imo.org/en/OurWork/IIIS/Pages/Reporting.aspx)) lists
-MSC-MEPC.3/Circ.4/Rev.1 as the harmonized reporting procedure. The circular itself is hosted on
-`wwwcdn.imo.org`, which this check could not reach, so its date and the circulars it supersedes were
-not read and are not stated here. A proposal to revise it was put to MSC 110 (MSC 110/18/15) and
-MSC 111 (MSC 111/19/4); whether a revision was adopted is not established. No code value was changed
-on the strength of this record.
+[IMO circular, pages 1-3](https://wwwcdn.imo.org/localresources/en/OurWork/MSAS/Documents/MSC-MEPC3/MSC-MEPC.3-Circ.4%20Rev%201%20%20Revised%20harmonized%20reporting%20procedures%20-%20Reports%20required%20under%20SOLAS%20regulations%20I21.pdf).
+The checked edition is the one linked by IMO. Later revisions and source-specific
+implementation dates are not established here.

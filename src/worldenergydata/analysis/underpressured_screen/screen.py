@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import argparse
 import json
+from decimal import Decimal, Inexact, localcontext
+from numbers import Integral, Real
 from pathlib import Path
 
 import numpy as np
@@ -24,6 +26,9 @@ import pandas as pd
 import yaml
 
 from worldenergydata.analysis.underpressured_screen.observations import (
+    FLUID_GAS,
+    FLUID_NOT_EVALUATED,
+    FLUID_OIL,
     load_observations,
 )
 
@@ -31,10 +36,52 @@ TIER_NORMAL = "normal"
 TIER_MILD = "mildly_underpressured"
 TIER_SEVERE = "severely_underpressured"
 
+# 16 Tex. Admin. Code 3.79, items (11)(B) and (18): a well producing one barrel
+# or more of oil per 100,000 cubic feet of gas is an oil well; above that ratio
+# it is a gas well. https://www.law.cornell.edu/regulations/texas/16-Tex-Admin-Code-SS-3-79
+# classify_fluid applies it exactly, in decimal, as 100 Mcf per barrel.
+GAS_WELL_MIN_GOR_SCF_PER_BBL = 100_000.0
+_GAS_WELL_MIN_MCF_PER_BBL = Decimal(GAS_WELL_MIN_GOR_SCF_PER_BBL) / 1000
+
+
+_PRESSURE_KINDS = {
+    "BHP_measured",
+    "BHP_calc",
+    "WHP_shut_in",
+    "WHP_flowing_tubing",
+    "WHP_casing",
+    "WHP_flowing_tubing_initial_test",
+    "WHP_casing_initial_test",
+}
+
 
 def load_config(config_path: str | Path) -> dict:
     with Path(config_path).open("r", encoding="utf-8") as handle:
         return yaml.safe_load(handle)
+
+
+def _positive_number(value: object) -> float:
+    if not isinstance(value, (Real, Decimal)) or isinstance(
+        value, (bool, np.timedelta64)
+    ):
+        return np.nan
+    number = float(value)
+    return number if np.isfinite(number) and number > 0 else np.nan
+
+
+def _positive_setting(settings: dict, key: str) -> float:
+    number = _positive_number(settings.get(key))
+    if np.isnan(number):
+        raise ValueError(f"{key} must be finite and positive")
+    return number
+
+
+def _gradient_limits(tiers: dict) -> tuple[float, float]:
+    normal = _positive_setting(tiers, "hydrostatic_normal_min")
+    mild = _positive_setting(tiers, "mild_underpressure_min")
+    if mild >= normal:
+        raise ValueError("mild_underpressure_min must be below hydrostatic_normal_min")
+    return normal, mild
 
 
 def estimate_bhp(observations: pd.DataFrame, settings: dict) -> pd.DataFrame:
@@ -42,7 +89,7 @@ def estimate_bhp(observations: pd.DataFrame, settings: dict) -> pd.DataFrame:
 
     Shut-in wellhead readings get the average-temperature-and-z static gas-column
     correction; measured BHP and non-shut-in WHP values pass through unchanged.
-    Non-finite depth or pressure yields null estimates and a NOT_EVALUATED method.
+    Invalid measurements or unsupported kinds yield NOT_EVALUATED.
     """
     frame = observations.copy()
     # Empty and all-null loader columns may be object-typed. Normalize working
@@ -51,50 +98,44 @@ def estimate_bhp(observations: pd.DataFrame, settings: dict) -> pd.DataFrame:
         frame["reference_depth_ft"].to_numpy(dtype=float, na_value=np.nan),
         index=frame.index,
     )
-    pressure = pd.Series(
-        frame["pressure_psia"].to_numpy(dtype=float, na_value=np.nan),
-        index=frame.index,
-    )
-    # NumPy 2.2 manual, numpy.isfinite (definition and Notes): exclude both
-    # infinities and NaN before arithmetic, including the pass-through path.
-    # https://numpy.org/doc/2.2/reference/generated/numpy.isfinite.html
-    finite_inputs = np.isfinite(depth) & np.isfinite(pressure)
-    depth = depth.where(finite_inputs)
-    pressure = pressure.where(finite_inputs)
-    exponent = (
-        0.01875
-        * settings["gas_sg"]
-        * depth
-        / (settings["z_avg"] * settings["t_avg_rankine"])
-    )
-    multiplier = np.exp(exponent)
-    is_shut_in_whp = frame["pressure_kind"].fillna("").astype(str).eq("WHP_shut_in")
-    frame["bhp_psia_est"] = pressure.where(~is_shut_in_whp, pressure * multiplier)
+    pressure = frame["pressure_psia"].map(_positive_number).astype(float)
+    frame["pressure_psia"] = pressure
+    kind = frame["pressure_kind"].astype("string").str.strip()
+    frame["pressure_kind"] = kind
+    is_shut_in_whp = kind.eq("WHP_shut_in").fillna(False)
+    depth = depth.where(np.isfinite(depth) & (depth > 0))
+    gas_sg = _positive_setting(settings, "gas_sg")
+    z = _positive_setting(settings, "z_avg")
+    temperature = _positive_setting(settings, "t_avg_rankine")
+    with np.errstate(over="ignore"):
+        multiplier = np.exp(0.01875 * gas_sg * depth / (z * temperature))
+        bhp = pressure.where(~is_shut_in_whp, pressure * multiplier)
+        gradient = bhp / depth
+    usable = kind.isin(_PRESSURE_KINDS) & np.isfinite(bhp) & np.isfinite(gradient)
+    frame["bhp_psia_est"] = bhp.where(usable)
+    frame["bhp_gradient_psi_ft"] = gradient.where(usable)
     frame["bhp_method"] = np.where(
         is_shut_in_whp, "static_gas_column_avg_zt", "as_reported"
     )
-    frame.loc[~finite_inputs, "bhp_method"] = "NOT_EVALUATED"
-    has_depth = depth > 0
-    frame["bhp_gradient_psi_ft"] = np.where(
-        has_depth, frame["bhp_psia_est"] / depth, np.nan
-    )
+    frame.loc[~usable, "bhp_method"] = "NOT_EVALUATED"
     return frame
 
 
 def classify_tiers(frame: pd.DataFrame, tiers: dict) -> pd.DataFrame:
     frame = frame.copy()
+    normal, mild = _gradient_limits(tiers)
     gradient = frame["bhp_gradient_psi_ft"]
     frame["pressure_tier"] = np.select(
         [
-            gradient >= tiers["hydrostatic_normal_min"],
-            gradient >= tiers["mild_underpressure_min"],
+            gradient >= normal,
+            gradient >= mild,
             gradient.notna(),
         ],
         [TIER_NORMAL, TIER_MILD, TIER_SEVERE],
         default=None,
     )
     frame["near_vacuum"] = (frame["pressure_kind"] == "WHP_shut_in") & (
-        frame["pressure_psia"] < tiers["near_vacuum_whp_psia"]
+        frame["pressure_psia"] < _positive_setting(tiers, "near_vacuum_whp_psia")
     )
     if "bhp_method" in frame:
         not_evaluated = frame["bhp_method"].eq("NOT_EVALUATED")
@@ -103,14 +144,125 @@ def classify_tiers(frame: pd.DataFrame, tiers: dict) -> pd.DataFrame:
     return frame
 
 
+def classify_fluid(frame: pd.DataFrame) -> pd.DataFrame:
+    """Add ``fluid_class``: gas well, oil well or NOT_EVALUATED.
+
+    Accepted input domain:
+
+    - ``source_fluid_class`` (optional column): null (None, NaN, NA) or
+      exactly the text ``gas_well`` or ``oil_well``. A non-null value wins
+      over the rates. Any other value (booleans, numbers, masked entries,
+      timedeltas, datetimes, other text such as ``"GAS_WELL"``) raises
+      ``ValueError``.
+    - ``gas_mcf_per_day`` and ``oil_bbl_per_day`` (optional columns): finite,
+      non-negative Python ints and floats, other ``numbers.Real`` values, and
+      NumPy integer and float scalars. Booleans (Python, NumPy and bool
+      columns), complex numbers, text, datetimes, timedeltas
+      (``np.timedelta64`` included), None, NaN, NA, masked entries,
+      infinities and numbers too large for a float are not rates; they, a
+      missing column and a test with neither gas nor oil give NOT_EVALUATED.
+
+    The rates decide by 16 TAC 3.79 items (11)(B) and (18): more than
+    100,000 scf of gas per barrel (gas with no oil included) is a gas well;
+    one barrel or more per 100,000 scf is an oil well. The test is
+    ``gas_mcf > 100 * oil_bbl``, done exactly in decimal on each rate's
+    shortest decimal form, so a test exactly on the limit (230 Mcf with
+    2.3 bbl) is an oil well whatever the binary rounding of the product.
+    """
+    frame = frame.copy()
+    gas_mcf = _rate_values(frame, "gas_mcf_per_day")
+    oil_bbl = _rate_values(frame, "oil_bbl_per_day")
+    fluid = pd.Series(
+        [_fluid_from_rates(gas, oil) for gas, oil in zip(gas_mcf, oil_bbl)],
+        index=frame.index,
+        dtype=object,
+    )
+    if "source_fluid_class" in frame:
+        source = frame["source_fluid_class"]
+        given = ~source.isna()
+        valid = source.map(
+            lambda value: isinstance(value, str) and value in (FLUID_GAS, FLUID_OIL)
+        )
+        if bool((given & ~valid).any()):
+            raise ValueError(
+                f"source_fluid_class must be null, {FLUID_GAS!r} or {FLUID_OIL!r}"
+            )
+        fluid = fluid.where(~given, source)
+    frame["fluid_class"] = fluid
+    return frame
+
+
+def _fluid_from_rates(gas_mcf: Decimal | None, oil_bbl: Decimal | None) -> str:
+    """Class one test from exact decimal rates (None means not a rate)."""
+    if gas_mcf is None or oil_bbl is None or (gas_mcf == 0 and oil_bbl == 0):
+        return FLUID_NOT_EVALUATED
+    # 100,000 scf/bbl = 100 Mcf/bbl. A float rate has at most 309 integer
+    # digits, so 400 digits hold the product exactly; Inexact is trapped so
+    # a rounded product could never pass silently.
+    with localcontext() as context:
+        context.prec = 400
+        context.traps[Inexact] = True
+        limit_mcf = oil_bbl * _GAS_WELL_MIN_MCF_PER_BBL
+    return FLUID_GAS if gas_mcf > limit_mcf else FLUID_OIL
+
+
+def _rate_values(frame: pd.DataFrame, column: str) -> list[Decimal | None]:
+    """Each rate as an exact Decimal of its shortest decimal form, else None.
+
+    ``np.timedelta64`` subclasses ``np.signedinteger`` and so passes an
+    ``isinstance`` test on ``Real`` (and on ``np.integer``); NumPy scalars
+    are therefore held to integer or float dtype kinds. NumPy floats keep
+    their own shortest form (``np.float32(2.3)`` is 2.3, not
+    2.299999952316284). Numbers too large for a float become None.
+    """
+    if column not in frame or pd.api.types.is_bool_dtype(frame[column].dtype):
+        return [None] * len(frame)
+    return [_rate(value) for value in frame[column].array]
+
+
+def _rate(value: object) -> Decimal | None:
+    if not isinstance(value, Real) or isinstance(value, (bool, np.bool_)):
+        return None
+    if isinstance(value, np.generic) and value.dtype.kind not in "iuf":
+        return None
+    try:
+        as_float = float(value)
+    except (OverflowError, TypeError, ValueError):
+        return None
+    if not np.isfinite(as_float) or as_float < 0:
+        return None
+    if isinstance(value, (int, np.integer)):
+        return Decimal(int(value))
+    if isinstance(value, np.floating):
+        return Decimal(str(value))
+    return Decimal(repr(as_float))
+
+
+def _identified(keys: pd.Series) -> pd.Series:
+    return keys.astype("string").str.strip().ne("").fillna(False)
+
+
 def earliest_per_well(frame: pd.DataFrame) -> pd.DataFrame:
     """One row per well: its earliest test with a usable gradient."""
-    usable = frame[frame["bhp_gradient_psi_ft"].notna()].copy()
+    gradient = frame["bhp_gradient_psi_ft"]
+    usable = frame[
+        _identified(frame["well_key"])
+        & gradient.notna()
+        & ~gradient.isin([np.inf, -np.inf])
+    ]
     sort_columns = ["well_key", "test_year"]
     if "screen_observation_priority" in usable:
         sort_columns.append("screen_observation_priority")
-    usable = usable.sort_values(sort_columns)
-    return usable.groupby("well_key", as_index=False).first()
+    if "test_date" in usable:
+        sort_columns.append("test_date")
+
+    def sort_key(column):
+        if column.name == "test_date":
+            return pd.to_datetime(column, format="mixed", errors="coerce", utc=True)
+        return column
+
+    ordered = usable.sort_values(sort_columns, key=sort_key)
+    return ordered.drop_duplicates("well_key", ignore_index=True)
 
 
 def rank_fields(wells: pd.DataFrame, settings: dict) -> pd.DataFrame:
@@ -125,17 +277,35 @@ def rank_fields(wells: pd.DataFrame, settings: dict) -> pd.DataFrame:
         states=("state", lambda s: ",".join(sorted(s.dropna().unique()))),
         era=("era", lambda s: ",".join(sorted(s.dropna().unique()))),
     ).reset_index()
+    if "fluid_class" in wells:
+        fluid = wells["fluid_class"]
+        counts = (
+            pd.DataFrame(
+                {
+                    "field": wells["field"].fillna("(unmatched)"),
+                    "evaluated": fluid.isin([FLUID_GAS, FLUID_OIL]),
+                    "gas": fluid.eq(FLUID_GAS),
+                }
+            )
+            .groupby("field")[["evaluated", "gas"]]
+            .sum()
+        )
+        evaluated = ranking["field"].map(counts["evaluated"]).astype(int)
+        gas = ranking["field"].map(counts["gas"]).astype(float)
+        ranking["fluid_evaluated_wells"] = evaluated
+        ranking["gas_well_share"] = (gas / evaluated).where(evaluated > 0)
     ranking = ranking[ranking["well_count"] >= settings["min_wells_per_field"]]
     return ranking.sort_values("well_count", ascending=False).reset_index(drop=True)
 
 
 def apply_field_tier(ranking: pd.DataFrame, tiers: dict) -> pd.DataFrame:
     ranking = ranking.copy()
+    normal, mild = _gradient_limits(tiers)
     gradient = ranking["median_gradient_psi_ft"]
     ranking["field_tier"] = np.select(
         [
-            gradient >= tiers["hydrostatic_normal_min"],
-            gradient >= tiers["mild_underpressure_min"],
+            gradient >= normal,
+            gradient >= mild,
             gradient.notna(),
         ],
         [TIER_NORMAL, TIER_MILD, TIER_SEVERE],
@@ -162,8 +332,15 @@ def run_participation_gate(wells: pd.DataFrame, gate: dict) -> dict:
     """Verify configured state/source participation without tier claims."""
     results = {}
     for state, rules in gate.get("required_states", {}).items():
-        state_wells = wells[wells["state"] == state]
-        min_wells = int(rules.get("min_wells", 1))
+        state_wells = wells[(wells["state"] == state) & _identified(wells["well_key"])]
+        minimum = rules.get("min_wells", 1)
+        if (
+            not isinstance(minimum, Integral)
+            or isinstance(minimum, (bool, np.timedelta64))
+            or minimum < 0
+        ):
+            raise ValueError("min_wells must be a non-negative integer")
+        min_wells = int(minimum)
         well_count = int(state_wells["well_key"].nunique())
         results[state] = {
             "well_count": well_count,
@@ -191,7 +368,7 @@ def build_screen_summary(
         if not isinstance(gate.get("passed"), bool):
             raise ValueError(f"{name}.passed must be a boolean")
     tier_counts = wells["pressure_tier"].value_counts().to_dict()
-    return {
+    summary = {
         "screening_status": (
             "pass"
             if validation_gate["passed"] and participation_gate["passed"]
@@ -216,13 +393,18 @@ def build_screen_summary(
         "loaded_row_counts": load_summary.get("loaded_row_counts", {}),
         "source_warnings": load_summary.get("source_warnings", {}),
     }
+    if "fluid_class" in wells:
+        summary["fluid_class_counts"] = _counts(wells["fluid_class"])
+    return summary
 
 
 def run_screen(config_path: str | Path) -> dict:
     config = load_config(config_path)
     observations, load_summary = load_observations(config["inputs"])
-    enriched = classify_tiers(
-        estimate_bhp(observations, config["bhp_estimate"]), config["tiers"]
+    enriched = classify_fluid(
+        classify_tiers(
+            estimate_bhp(observations, config["bhp_estimate"]), config["tiers"]
+        )
     )
     wells = earliest_per_well(enriched)
     ranking = apply_field_tier(

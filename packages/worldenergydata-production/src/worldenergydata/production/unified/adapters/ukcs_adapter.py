@@ -116,15 +116,15 @@ class UkcsAdapter(AbstractProductionAdapter):
             return self._empty_frame()
 
         out = pd.DataFrame()
-        out["field_name"] = loader_df["field"].astype(str).str.strip().str.title()
+        out["field_name"] = self._field_names(loader_df["field"], title=True)
         out["region"] = self.region
         out["year"] = loader_df["year"].astype(int)
         out["month"] = loader_df["month"].astype(int)
-        out["oil_bbl"] = pd.to_numeric(loader_df["oil_bbl"], errors="coerce")
-        out["gas_mcf"] = pd.to_numeric(loader_df["gas_mcf"], errors="coerce")
-        out["water_bbl"] = pd.to_numeric(loader_df["water_bbl"], errors="coerce")
+        out["oil_bbl"] = self._volume_values(loader_df["oil_bbl"], "oil_bbl")
+        out["gas_mcf"] = self._volume_values(loader_df["gas_mcf"], "gas_mcf")
+        out["water_bbl"] = self._volume_values(loader_df["water_bbl"], "water_bbl")
         out["condensate_bbl"] = (
-            pd.to_numeric(loader_df["condensate_bbl"], errors="coerce")
+            self._volume_values(loader_df["condensate_bbl"], "condensate_bbl")
             if "condensate_bbl" in loader_df
             else np.nan
         )

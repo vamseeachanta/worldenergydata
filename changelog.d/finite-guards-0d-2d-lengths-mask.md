@@ -1,0 +1,2 @@
+- economics.dcf and the financial core (`_require_finite_cashflows`): a cash-flow input given as a NaN scalar, a 0-d array or None now raises an error naming the input, not `IndexError`; a missing entry of a 2-D input is reported by its flat index and value. `_require_finite_cashflows` refuses a scalar cash flow (#2805).
+- economics.field_valuation: `decline_offset_programme` refuses `max_wells_per_year` not one value per year and a `response` shorter than the years, and a masked entry of any array input is refused, not read as its stored value (#2805).

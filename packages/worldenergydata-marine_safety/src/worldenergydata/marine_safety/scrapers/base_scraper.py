@@ -4,6 +4,7 @@ Base Scraper for Marine Safety Module
 Abstract base class for all web scrapers with common functionality.
 """
 
+import random
 import time
 from abc import ABC, abstractmethod
 from datetime import datetime
@@ -73,6 +74,18 @@ class BaseScraper(ABC):
                 time.sleep(wait_time)
         self._last_request_time = time.time()
 
+    def _backoff_delay(self, retries: int) -> float:
+        """
+        Wait in seconds before retry number ``retries`` (1-based int >= 1).
+
+        Exponential backoff with equal jitter, as in the metocean BaseClient:
+        the base wait (``retry_delay``) doubles on each retry, and the actual
+        wait is a random value between half and all of it, so many scrapers
+        do not retry in step.
+        """
+        base = self.config.retry_delay * (2 ** (retries - 1))
+        return base / 2 + random.uniform(0, base / 2)
+
     def _make_request(
         self, url: str, method: str = "GET", **kwargs: Any
     ) -> httpx.Response:
@@ -115,7 +128,7 @@ class BaseScraper(ABC):
                         url=full_url, timeout=self.config.request_timeout
                     )
                 retries += 1
-                time.sleep(self.config.retry_delay * retries)
+                time.sleep(self._backoff_delay(retries))
 
             except httpx.HTTPStatusError as e:
                 status_code = e.response.status_code
@@ -140,7 +153,7 @@ class BaseScraper(ABC):
                     and retries < self.config.max_retries
                 ):
                     retries += 1
-                    time.sleep(self.config.retry_delay * retries)
+                    time.sleep(self._backoff_delay(retries))
                     continue
 
                 # Don't retry client errors
@@ -152,7 +165,7 @@ class BaseScraper(ABC):
                         url=full_url, status_code=0, message=f"Request failed: {str(e)}"
                     )
                 retries += 1
-                time.sleep(self.config.retry_delay * retries)
+                time.sleep(self._backoff_delay(retries))
 
         raise HTTPError(url=full_url, status_code=0, message="Max retries exceeded")
 

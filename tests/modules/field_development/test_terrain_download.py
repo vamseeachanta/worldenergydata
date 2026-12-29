@@ -343,3 +343,42 @@ def test_real_requests_session_streams_through_injected_adapter(tmp_path):
         result = download(tmp_path, session=session)
     assert result.path.read_bytes() == TIFF
     assert result.size_bytes == 7
+
+
+@pytest.mark.parametrize(
+    "allowed_hosts",
+    [["tnmaccess.nationalmap.gov"], [], None],
+    ids=["host-not-listed", "empty-list", "missing"],
+)
+def test_download_host_must_be_in_allowed_hosts(tmp_path, monkeypatch, allowed_hosts):
+    """#933: the download host is checked against allowed_hosts, not only the root.
+
+    The staged root and the product URL agree (prd-tnm.s3.amazonaws.com), so the
+    root check alone passes; the catalog entry no longer lists that host.
+    """
+    sources = terrain_tiles.load_terrain_sources()
+    entry = sources["usgs_3dep_staged_tiles"]
+    if allowed_hosts is None:
+        entry.pop("allowed_hosts")
+    else:
+        entry["allowed_hosts"] = allowed_hosts
+    monkeypatch.setattr(terrain_tiles, "load_terrain_sources", lambda path: sources)
+    session, _ = stream_session()
+    with pytest.raises(TerrainFetchError, match="allowed_hosts"):
+        download(tmp_path, session=session)
+    session.get.assert_not_called()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_download_refuses_root_with_non_default_port(tmp_path, monkeypatch):
+    """A root and product URL on port 8443 match each other but not port 443."""
+    sources = terrain_tiles.load_terrain_sources()
+    root = "https://prd-tnm.s3.amazonaws.com:8443/StagedProducts/Elevation/13/TIFF/"
+    sources["usgs_3dep_staged_tiles"]["endpoints"]["staged_download_root"] = root
+    monkeypatch.setattr(terrain_tiles, "load_terrain_sources", lambda path: sources)
+    product = deepcopy(PRODUCT)
+    product["downloadURL"] = root + "historical/n30w096/USGS_13_n30w096_20100201.tif"
+    session, _ = stream_session()
+    with pytest.raises(TerrainFetchError, match="port 8443"):
+        download(tmp_path, product=product, session=session)
+    session.get.assert_not_called()

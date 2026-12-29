@@ -9,6 +9,17 @@ interval. Frequency conversion, trimming and validation belong to adapters.
 import numpy as np
 
 
+def _cash_flow_stream(cash_flows) -> np.ndarray:
+    """Keep one value per period, including a single table column."""
+    values = np.asarray(cash_flows, dtype=float)
+    if values.ndim == 2 and values.shape[1] == 1:
+        # Otherwise dividing (n, 1) by (n,) discounts each flow n times.
+        return values[:, 0]
+    if values.ndim != 1:
+        raise ValueError("Expected a single cash-flow stream (vector or column)")
+    return values
+
+
 def discounted_cash_flows(cash_flows, discount_rate: float) -> np.ndarray:
     """Return CF[t] / (1 + rate)**t for a one-dimensional periodic stream.
 
@@ -17,7 +28,7 @@ def discounted_cash_flows(cash_flows, discount_rate: float) -> np.ndarray:
     # A rate at or below -1 has no discount factor; one above -1 may be negative.
     if not discount_rate > -1.0:
         raise ValueError(f"discount_rate must be greater than -1, got {discount_rate}")
-    values = np.asarray(cash_flows, dtype=float)
+    values = _cash_flow_stream(cash_flows)
     periods = np.arange(len(values))
     return values / (1.0 + discount_rate) ** periods
 
@@ -42,7 +53,7 @@ def internal_rates_of_return(cash_flows) -> list[float]:
     zero. A stream that changes sign more than once can have several. A repeated
     root is one rate.
     """
-    values = np.asarray(cash_flows, dtype=float)
+    values = _cash_flow_stream(cash_flows)
     if not (np.any(values > 0) and np.any(values < 0)):
         return []
     roots = np.roots(values[::-1])
@@ -97,7 +108,7 @@ def payback_point(cash_flows) -> tuple[str, int | None, int | None]:
     recovers (position None) and ``"reached"`` otherwise. ``again`` is the first
     later position at which the cumulative falls below zero again, or None.
     """
-    cumulative = np.cumsum(np.asarray(cash_flows, dtype=float))
+    cumulative = np.cumsum(_cash_flow_stream(cash_flows))
     negative = np.flatnonzero(cumulative < 0)
     if negative.size == 0:
         return PAYBACK_NOT_APPLICABLE, None, None

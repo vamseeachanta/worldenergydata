@@ -77,17 +77,43 @@ class SpainCoresAdapter(AbstractProductionAdapter):
         frames = [frame for frame in frames if frame is not None and len(frame) > 0]
         if not frames:
             return pd.DataFrame()
-        merged = frames[0].copy()
-        for frame in frames[1:]:
-            merged = merged.merge(frame, how="outer", on=keys)
-        return merged
+        # pandas joins a missing key to another missing key, so a row with no
+        # field name (or period) took the other product's unnamed volume as
+        # its own. Such rows are kept apart, unjoined (#1164). A repeated key
+        # copied the other product's volume onto each repeat; it is refused.
+        keyed, unkeyed = [], []
+        for frame in frames:
+            names = frame["field_name"].astype("string").str.strip()
+            has_key = names.notna() & (names != "")
+            has_key &= frame["year"].notna() & frame["month"].notna()
+            has_key = has_key.fillna(False).astype(bool)
+            # Check and join on the stripped names, the ones the output shows:
+            # "Ayoluengo " is the same field as "Ayoluengo".
+            frame_keyed = frame.loc[has_key].copy()
+            frame_keyed["field_name"] = names.loc[has_key].astype(object)
+            keyed.append(frame_keyed)
+            unkeyed.append(frame.loc[~has_key])
+            repeated = frame_keyed.duplicated(keys, keep=False)
+            if repeated.any():
+                raise ValueError(
+                    f"{int(repeated.sum())} rows share a field name, year and "
+                    "month with another row (more than one row for a key); "
+                    "joining them would copy the other product's volume"
+                )
+        merged = keyed[0].copy()
+        for frame in keyed[1:]:
+            merged = merged.merge(frame, how="outer", on=keys, validate="one_to_one")
+        rest = [frame for frame in unkeyed if len(frame)]
+        if not rest:
+            return merged
+        return pd.concat([merged, *rest], ignore_index=True)
 
     def _loader_to_standard_columns(self, loader_df: pd.DataFrame) -> pd.DataFrame:
         if loader_df is None or loader_df.empty:
             return self._empty_frame()
 
         out = pd.DataFrame()
-        out["field_name"] = loader_df["field_name"].astype(str).str.strip()
+        out["field_name"] = self._field_names(loader_df["field_name"])
         out["region"] = self.region
         out["year"] = loader_df["year"].astype(int)
         out["month"] = loader_df["month"].astype(int)
@@ -121,7 +147,7 @@ def _numeric_or_default(
     default: float,
 ) -> pd.Series:
     if column in frame.columns:
-        values = pd.to_numeric(frame[column], errors="coerce")
+        values = AbstractProductionAdapter._volume_values(frame[column], column)
         if pd.isna(default):
             return values
         return values.fillna(default)

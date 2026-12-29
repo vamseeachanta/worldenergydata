@@ -535,3 +535,56 @@ def test_missing_or_wrong_licence_information_refuses_snapshot(snapshot, field):
             {"source": "maib", "start_year": 2020, "end_year": 2022},
             snapshot_path=snapshot,
         )
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("address", "  "),
+        ("retrieval_date", "2026-02-30"),
+        ("first_year", 2019),
+        ("last_year", 2023),
+        ("records_held", None),
+        ("records_held", 7.5),
+    ],
+)
+def test_source_metadata_must_match_held_records(snapshot, field, value):
+    path = sidecar_path(snapshot)
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    meta["sources"]["tsb"][field] = value
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    with pytest.raises(SnapshotUnavailableError, match=field):
+        mcp_tool(
+            {"source": "tsb", "start_year": 2020, "end_year": 2022},
+            snapshot_path=snapshot,
+        )
+
+
+def test_invalid_incident_date_is_refused_even_with_matching_year(snapshot):
+    with snapshot.open(encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    rows[0]["date"] = rows[0]["year"] + "-02-31"
+    text = rows_csv(rows)
+    snapshot.write_bytes(text.encode("utf-8"))
+    path = sidecar_path(snapshot)
+    meta = json.loads(path.read_bytes())
+    meta["csv_sha256"] = sha256_text(text)
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    with pytest.raises(SnapshotUnavailableError, match="date"):
+        mcp_tool(
+            {"source": "maib", "start_year": 2020, "end_year": 2022},
+            snapshot_path=snapshot,
+        )
+
+
+@pytest.mark.parametrize("sources", [None, [], {}])
+def test_snapshot_requires_a_source_inventory(snapshot, sources):
+    path = sidecar_path(snapshot)
+    meta = json.loads(path.read_bytes())
+    meta["sources"] = sources
+    path.write_text(json.dumps(meta), encoding="utf-8")
+    with pytest.raises(SnapshotUnavailableError, match="sources"):
+        mcp_tool(
+            {"source": "maib", "start_year": 2020, "end_year": 2022},
+            snapshot_path=snapshot,
+        )

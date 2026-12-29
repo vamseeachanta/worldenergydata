@@ -392,10 +392,17 @@ class ProductionForecaster:
         # Fit decline curve
         decline_curve = self.fit_decline_curve(production, curve_type)
 
-        # Generate forecast
-        forecast = decline_curve.predict(forecast_years)
+        # The fit's time origin is the first positive point, so the forecast
+        # starts after the last fitted point (#2502). Starting at 0 repeated
+        # the start of the history under future period labels.
+        return decline_curve.predict(self._future_periods(production, forecast_years))
 
-        return forecast
+    @staticmethod
+    def _future_periods(production: pd.Series, forecast_years: int) -> List[int]:
+        """Curve times after the history: fit_decline_curve indexes only the
+        positive, non-missing points from 0, as calculate_eur does."""
+        start = int((production.dropna() > 0).sum())
+        return list(range(start, start + forecast_years))
 
     def _forecast_with_moving_average(
         self, production: pd.Series, forecast_years: int, window: int = 3
@@ -506,7 +513,9 @@ class ProductionForecaster:
                         else historical_data
                     )
                     decline = self.fit_decline_curve(production, model)
-                    forecasts[model] = decline.predict(forecast_years)
+                    forecasts[model] = decline.predict(
+                        self._future_periods(production, forecast_years)
+                    )
                     model_objects[model] = decline
                 else:
                     result = self.forecast_production(

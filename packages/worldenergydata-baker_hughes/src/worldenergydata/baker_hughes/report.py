@@ -3,7 +3,9 @@
 
 """Baker Hughes ingestion report generator."""
 
+import os
 from copy import deepcopy
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -12,6 +14,46 @@ from worldenergydata.baker_hughes.loader import (
     _validate_dimension_types,
     _validated_dates,
 )
+from worldenergydata.common.input_snapshot import freeze_inputs
+
+# Evidence still needed before a workbook is qualified: knowledge pack
+# section 10 and issue #1336. A digest gives byte identity only; none of
+# these can be inferred from it.
+_UNQUALIFIED_EVIDENCE = {
+    "source_revision": "Permitted publisher workbook revision is not established.",
+    "depth_units": "Source well-depth and water-depth units are not established.",
+    "independent_counts": "Independent expected counts and their source are absent.",
+    "signed_qa": "Signed QA evidence bound to this fingerprint is absent.",
+}
+
+
+def generate_workbook_evidence(path: str | os.PathLike[str]) -> dict[str, Any]:
+    """Fingerprint a workbook file and list the evidence it still lacks.
+
+    Accepts a ``str`` or ``os.PathLike`` naming a readable file. Any other
+    type (None, bool, NumPy scalars, NaN, bytes, dates, masked values) raises
+    TypeError. A missing file, a directory or empty text raises
+    ``InputIntegrityError`` (a ValueError) with reason ``unreadable``.
+
+    The SHA-256 digest (FIPS 180-4, August 2015) and byte size come from the
+    repository's ``freeze_inputs`` helper. The function does not parse Excel,
+    authenticate the publisher, verify a signature or bind the bytes to a
+    loaded DataFrame, so every check and the overall status are always
+    ``NOT_EVALUATED``. No local path or file name enters the result.
+    """
+    if not isinstance(path, (str, os.PathLike)):
+        raise TypeError("path must be a str or os.PathLike")
+    with freeze_inputs({"workbook": Path(path)}) as frozen:
+        digest = frozen.sha256["workbook"]
+        size = frozen.size["workbook"]
+    return {
+        "status": "NOT_EVALUATED",
+        "fingerprint": {"algorithm": "sha256", "digest": digest, "size_bytes": size},
+        "checks": {
+            name: {"status": "NOT_EVALUATED", "reason": reason}
+            for name, reason in _UNQUALIFIED_EVIDENCE.items()
+        },
+    }
 
 
 def _dimension_completeness(

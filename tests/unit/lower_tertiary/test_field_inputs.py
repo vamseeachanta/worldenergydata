@@ -22,17 +22,28 @@ from worldenergydata.lower_tertiary.npv import (  # noqa: E402
     summarize_field_financials,
 )
 
+SYNTHETIC_LEASE_MAPPING = """\
+fields:
+  jack_st_malo:
+    leases:
+      - G00001
+      - g00002
+lease_to_field:
+  G00001: jack_st_malo
+  G00002: jack_st_malo
+"""
+
 
 @unit
 class TestLowerTertiaryFieldInputs:
     """Validate modular field inputs and lease mappings."""
 
     @pytest.fixture(scope="class")
-    def config_paths(cls):  # type: ignore[override]
+    def config_paths(cls, tmp_path_factory):  # type: ignore[override]
         fields_dir = PROJECT_ROOT / "config/analysis/lower_tertiary/fields"
-        lease_mapping_path = (
-            PROJECT_ROOT / "config/analysis/lower_tertiary/lease_mapping_fdas.yml"
-        )
+        # Synthetic lease mapping: the lease numbers are placeholders.
+        lease_mapping_path = tmp_path_factory.mktemp("leases") / "lease_mapping.yml"
+        lease_mapping_path.write_text(SYNTHETIC_LEASE_MAPPING, encoding="utf-8")
         return fields_dir, lease_mapping_path
 
     @pytest.fixture(scope="class")
@@ -61,14 +72,7 @@ class TestLowerTertiaryFieldInputs:
 
         assert "jack_st_malo" in field_inputs
         leases = field_inputs["jack_st_malo"]["leases"]
-        expected_leases = {
-            "G21245",
-            "G18753",
-            "G18745",
-            "G17015",
-            "G17016",
-            "G20394",
-        }
+        expected_leases = {"G00001", "G00002"}
         assert set(leases) == expected_leases
 
     def test_status_filter_excludes_non_producing_fields(self, config_paths):

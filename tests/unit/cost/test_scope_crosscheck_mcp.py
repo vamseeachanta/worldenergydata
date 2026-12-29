@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from worldenergydata.common.input_snapshot import InputIntegrityError
 from worldenergydata.cost import scope_crosscheck as xc
 from worldenergydata.cost import scope_crosscheck_mcp as mcp
 
@@ -300,3 +301,209 @@ def test_source_block_holds_when_the_checkout_sits_under_a_data_folder(
     result = mcp.mcp_tool(example, root=root)
     assert result["source"] == demo["source"]
     assert result["elements"] == demo["elements"]
+
+
+# ----------------------------------------------- snapshot input integrity (#1048)
+
+SNAPSHOT_INPUTS = [
+    *(p for paths in mcp._SNAPSHOT_CSVS.values() for p in paths),
+    xc.INDICES,
+    mcp.MANIFEST,
+]
+
+
+def _snapshot_root(tmp_path, *, manifest=True):
+    root = tmp_path / "root"
+    for rel in SNAPSHOT_INPUTS:
+        if rel == mcp.MANIFEST and not manifest:
+            continue
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO / rel, root / rel)
+    return root
+
+
+def _change_during_render(monkeypatch, path):
+    calls = []
+    dates = mcp._dates
+
+    def mutate(rows):
+        if not calls:
+            with open(path, "ab") as handle:
+                handle.write(b"\n")
+        calls.append(1)
+        return dates(rows)
+
+    monkeypatch.setattr(mcp, "_dates", mutate)
+
+
+@pytest.mark.parametrize(
+    "rel", [xc.CURATED / "unit_rates.csv", xc.INDICES, mcp.MANIFEST]
+)
+def test_snapshot_input_changed_mid_build_fails_and_keeps_outputs(
+    tmp_path, monkeypatch, rel
+):
+    root = _snapshot_root(tmp_path)
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "snapshot.json").write_bytes(b"previous\n")
+    _change_during_render(monkeypatch, root / rel)
+    with pytest.raises(InputIntegrityError) as error:
+        mcp.build_snapshot(out, root)
+    assert error.value.reason == "changed"
+    assert sorted(p.name for p in out.iterdir()) == ["snapshot.json"]
+    assert (out / "snapshot.json").read_bytes() == b"previous\n"
+
+
+def test_snapshot_missing_input_fails_before_any_write(tmp_path):
+    root = _snapshot_root(tmp_path)
+    (root / mcp._SNAPSHOT_CSVS["sanctioned_register"][-1]).unlink()
+    out = tmp_path / "out"
+    with pytest.raises(InputIntegrityError) as error:
+        mcp.build_snapshot(out, root)
+    assert error.value.reason == "unreadable"
+    assert not out.exists() or not any(out.iterdir())
+
+
+def test_snapshot_digests_are_those_of_the_source_bytes(tmp_path):
+    root = _snapshot_root(tmp_path)
+    sidecar = mcp.build_snapshot(tmp_path / "out", root)
+    by_path = {f["path"]: f for f in sidecar["files"]}
+    for paths in mcp._SNAPSHOT_CSVS.values():
+        for rel in paths:
+            assert by_path[rel.name]["sha256"] == mcp._sha(root / rel)
+            assert (tmp_path / "out" / rel.name).read_bytes() == (
+                root / rel
+            ).read_bytes()
+    index = by_path[mcp.PUBLIC_INDEX_CSV]
+    assert index["source_sha256"] == mcp._sha(root / xc.INDICES)
+    assert index["sha256"] == mcp._sha(tmp_path / "out" / mcp.PUBLIC_INDEX_CSV)
+
+
+def test_snapshot_without_reference_manifest_lists_no_series(tmp_path):
+    root = _snapshot_root(tmp_path, manifest=False)
+    sidecar = mcp.build_snapshot(tmp_path / "out", root)
+    index = next(f for f in sidecar["files"] if f["table"] == "cost_indices")
+    assert index["series"] == []
+
+
+@pytest.mark.parametrize("bad", [True, None, 1.5, 3])
+def test_snapshot_refuses_a_non_path_out_dir_or_root(tmp_path, bad):
+    with pytest.raises(TypeError):
+        mcp.build_snapshot(bad, REPO)
+    if bad is not None:
+        with pytest.raises(TypeError):
+            mcp.build_snapshot(tmp_path / "out", bad)
+
+
+# ------------------------------- reference-series manifest shape (#2737 follow-up)
+
+_GOOD_MANIFEST = json.loads((REPO / mcp.MANIFEST).read_text(encoding="utf-8"))
+
+
+def _manifest_with(**changes):
+    manifest = json.loads(json.dumps(_GOOD_MANIFEST))
+    manifest.update(changes)
+    return json.dumps(manifest).encode("utf-8")
+
+
+def _series_with(**changes):
+    series = json.loads(json.dumps(_GOOD_MANIFEST["series"]))
+    series[0].update(changes)
+    return _manifest_with(series=series)
+
+
+BAD_MANIFESTS = {
+    "null": b"null",
+    "array": b"[]",
+    "empty-object": b"{}",
+    "number": b"3",
+    "nan": b"NaN",
+    "zero-bytes": b"",
+    "not-utf8": b"\xff{}",
+    "no-series": _manifest_with(series=None),
+    "series-not-list": _manifest_with(series={"index_cpi": {}}),
+    "series-item-null": _manifest_with(series=[None]),
+    "wrong-schema": _manifest_with(schema="cost_reference_series_manifest.v0"),
+    "no-date": _manifest_with(retrieved_date=None),
+    "date-nan": _manifest_with(retrieved_date=float("nan")),
+    "date-bool": _manifest_with(retrieved_date=True),
+    "date-malformed": _manifest_with(retrieved_date="2026-02-31"),
+    "date-text": _manifest_with(retrieved_date="18 Dec 2026"),
+    "component-missing": _series_with(component=None),
+    "component-bool": _series_with(component=True),
+    "component-number": _series_with(component=3),
+    "component-blank": _series_with(component="  "),
+    "url-nan": _series_with(source_url=float("nan")),
+    "id-missing": _series_with(series_id=None),
+}
+
+
+@pytest.mark.parametrize("raw", BAD_MANIFESTS.values(), ids=BAD_MANIFESTS.keys())
+def test_snapshot_refuses_a_malformed_reference_manifest(tmp_path, raw):
+    root = _snapshot_root(tmp_path)
+    (root / mcp.MANIFEST).write_bytes(raw)
+    out = tmp_path / "out"
+    with pytest.raises(mcp.ScopeInputError) as error:
+        mcp.build_snapshot(out, root)
+    assert error.value.field.startswith("reference_series.manifest")
+    assert not out.exists() or not any(out.iterdir())
+
+
+@pytest.mark.parametrize("raw", [b"null", b"[]", b"{}"], ids=["null", "array", "{}"])
+def test_tool_refuses_a_malformed_reference_manifest(tmp_path, example, raw):
+    root = tmp_path / "root"
+    shutil.copytree(REPO / "data/modules/cost", root / "data/modules/cost")
+    (root / mcp.MANIFEST).write_bytes(raw)
+    with pytest.raises(mcp.ScopeInputError) as error:
+        mcp.mcp_tool(example, root=root)
+    assert error.value.field.startswith("reference_series.manifest")
+
+
+def test_held_manifest_still_lists_its_series(tmp_path):
+    sidecar = mcp.build_snapshot(tmp_path / "out", _snapshot_root(tmp_path))
+    index = next(f for f in sidecar["files"] if f["table"] == "cost_indices")
+    held = sorted(
+        s["component"]
+        for s in _GOOD_MANIFEST["series"]
+        if s["component"] in mcp.PUBLIC_INDEX_COMPONENTS
+    )
+    assert [s["component"] for s in index["series"]] == held
+    assert {s["retrieval_date"] for s in index["series"]} == {"2026-12-18"}
+
+
+def _odd_values():
+    np = pytest.importorskip("numpy")
+    return [
+        np.True_,
+        np.int64(3),
+        np.timedelta64(1, "D"),
+        np.ma.masked,
+        float("nan"),
+        1 + 2j,
+        __import__("datetime").datetime(2026, 1, 1),
+        __import__("datetime").timedelta(days=1),
+        b"out",
+    ]
+
+
+@pytest.mark.parametrize("index", range(9))
+def test_snapshot_refuses_odd_out_dir_or_root(tmp_path, monkeypatch, index):
+    monkeypatch.chdir(tmp_path)  # a wrongly accepted value must not write here
+    bad = _odd_values()[index]
+    with pytest.raises(TypeError):
+        mcp.build_snapshot(bad, REPO)
+    with pytest.raises(TypeError):
+        mcp.build_snapshot(tmp_path / "out", bad)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("text", ["", "   ", "out\0dir"], ids=["empty", "blank", "nul"])
+def test_snapshot_refuses_malformed_path_text(tmp_path, monkeypatch, text):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(mcp.ScopeInputError) as error:
+        mcp.build_snapshot(text, REPO)
+    assert error.value.field == "out_dir"
+    with pytest.raises(mcp.ScopeInputError) as error:
+        mcp.build_snapshot(tmp_path / "out", text)
+    assert error.value.field == "root"
+    assert list(tmp_path.iterdir()) == []

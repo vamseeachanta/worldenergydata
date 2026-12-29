@@ -23,8 +23,11 @@ Reconciliation is pending the next curation run.
 The GEBCO 2024 requested ZIP endpoint redirects to the ice-surface-elevation
 variant `GEBCO_2024_CF.nc`, an uncompressed netCDF file, served at
 7,466,018,396 bytes. The issue's 4,267,373,073 bytes describes the earlier ZIP
-rather than the current distribution. GEBCO has not yet been fetched; curation is pending. A null hash and assumed
-conventions deny reuse until completion and inspection.
+rather than the current distribution. The file was fetched in full on 2026-12-26
+(SHA-256 `cc9db915…d1d6a7`, pinned in the manifest). Its `lon`, `lat` and `elevation`
+units and the global `geospatial_vertical_positive = up` attribute were inspected.
+The nearest cell to 92° W, 26° N reads −2,401 m, against −2,403.958 m in the BOEM
+west record at the same point: a sign and magnitude check, not an accuracy measure.
 Rights remain catalog/issue provenance; no new licence qualification is claimed.
 
 Set `WORLDENERGYDATA_BATHYMETRY_ROOT` to an external data directory, or provide
@@ -76,7 +79,7 @@ extraction path. `max_cells` defaults to one million.
 Each read still hashes the entire source file before opening it. Verified BOEM
 clips took approximately 8.1 s (west) and 13.3 s (east), including this hash and
 ZIP reader work; these are observed timings, not a benchmark guarantee. The
-GEBCO verification cost remains unmeasured while its transfer is incomplete.
+full GEBCO hash took approximately 5.3 s on one cloud sandbox (observed, not a benchmark).
 No verification cache or digest bypass is introduced.
 
 GeoTIFF CRS is transformed to WGS84 with nearest-cell sampling. Inspected

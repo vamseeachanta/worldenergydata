@@ -9,6 +9,15 @@ maturity: beta
 
 ## Objective
 
+Public energy data (BSEE, EIA, NOAA, USGS) as clean tables the tools query, every value with its source and retrieval date.
+
+- Serves: More useful MCP tools
+- Measure: Datasets behind a live tool; days since refresh.
+- Ecosystem objective: watch real-world work, help with the Deckhand MCP, reach people, do the work, offer paid support, and improve every cycle.
+- Seamless rule: each repository states what it hands to the next layer and one measure. Work that moves neither this repository's measure nor an ecosystem objective's measure waits.
+
+## This repository
+
 Turn public energy data (BSEE, BOEM, EIA, SODIR, NSTA, state regulators, safety authorities) into
 clean, cited datasets and checked calculations: production, wells, leases, costs, field economics, incidents.
 It serves engineers, analysts and small operators who need sourced numbers without building the pipeline.

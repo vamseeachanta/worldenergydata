@@ -163,7 +163,5 @@ Available export options:
 
 ## Related Documents
 
-- [Deepwater Structures](deepwater-structures.md) - Deepwater (>1000ft)
-- [Authority Codes](authority-codes.md) - Complete authority reference
-- [Structure Types](structure-types.md) - Complete type reference
-- [Offshore Stats](offshore-stats.md) - Statistics by water depth
+- [Platform Query](../../query-interfaces/platform-query.md) - Query interface for these fields
+- [GIS Catalog](../../gis-catalog/index.md) - Platform shapefiles

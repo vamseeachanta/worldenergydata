@@ -8,6 +8,7 @@ from worldenergydata.common.finance import (
     internal_rate_of_return,
     internal_rates_of_return,
     net_present_value,
+    payback_point,
     select_internal_rate,
 )
 
@@ -102,3 +103,24 @@ def test_no_unique_rate_is_refused_and_listed(rates):
 def test_no_rate_is_refused(flows):
     with pytest.raises(ValueError, match="no rate"):
         internal_rate_of_return(flows)
+
+
+def test_single_column_is_one_cash_flow_per_period():
+    """#2502: a column must discount once per period, without broadcasting."""
+    flows = np.array([[-100.0], [121.0]])
+    assert net_present_value(flows, 0) == 21
+    np.testing.assert_allclose(discounted_cash_flows(flows, 0.1), [-100, 110])
+    rate = internal_rate_of_return(flows)
+    assert rate == pytest.approx(0.21)
+    assert net_present_value(flows, rate) == pytest.approx(0)
+    delayed = np.vstack(([0], flows))
+    assert net_present_value(delayed, 0.1) == pytest.approx(10 / 1.1)
+
+
+@pytest.mark.parametrize(
+    "calculate", [net_present_value, internal_rate_of_return, payback_point]
+)
+def test_multiple_cash_flow_columns_cannot_be_one_stream(calculate):
+    args = (0.1,) if calculate is net_present_value else ()
+    with pytest.raises(ValueError, match="single"):
+        calculate([[-100, -200], [121, 242]], *args)

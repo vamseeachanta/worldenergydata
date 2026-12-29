@@ -20,6 +20,7 @@ from __future__ import annotations
 import logging
 import pickle
 from collections import Counter, defaultdict
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -126,6 +127,13 @@ def build_field_era_map(data_dir: Optional[Path] = None) -> Dict[str, str]:
     if not api_to_field:
         return {}
 
+    return dominant_field_eras(well_eras, api_to_field)
+
+
+def dominant_field_eras(
+    well_eras: Mapping[str, str], api_to_field: Mapping[str, str]
+) -> Dict[str, str]:
+    """Count one vote per matched well. The first era encountered wins ties."""
     field_votes: Dict[str, Counter] = defaultdict(Counter)
     for api, era in well_eras.items():
         api_str = str(api).strip()

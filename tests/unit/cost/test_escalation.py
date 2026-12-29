@@ -274,6 +274,8 @@ def test_existing_named_readers_and_derived_composite_key():
             "installation_per_km",
             "subsea_package_per_tree",
             "floating_production_unit",
+            "well_cost_drill",
+            "opex_fixed",
         }
         for observation in observations
     )

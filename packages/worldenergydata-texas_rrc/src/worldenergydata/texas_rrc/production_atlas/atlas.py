@@ -147,6 +147,7 @@ def normalize_production_frame(
         + normalized["condensate_bbl"]
         + normalized["gas_mcf"] / MCF_PER_BOE_REPORTING
     )
+    normalized["boe_basis"] = BOE_BASIS_REPORTING
     normalized["report_filed"] = _report_filed_values(renamed)
     normalized["source_id"] = "production_pdq"
     if not sort_rows:
@@ -894,10 +895,6 @@ def _rename_map(frame: pd.DataFrame) -> dict[str, str]:
         "FIELD_GAS_PROD_VOL": "gas_production",
         "FIELD_COND_PROD_VOL": "condensate",
         "FIELD_CSGD_PROD_VOL": "casinghead_gas",
-        "LEASE_OIL_PROD_VOL": "oil_production",
-        "LEASE_GAS_PROD_VOL": "gas_production",
-        "LEASE_COND_PROD_VOL": "condensate",
-        "LEASE_CSGD_PROD_VOL": "casinghead_gas",
         "OPER_OIL_PROD_VOL": "oil_production",
         "OPER_GAS_PROD_VOL": "gas_production",
         "OPER_COND_PROD_VOL": "condensate",
@@ -1146,6 +1143,7 @@ def _empty_normalized_frame() -> pd.DataFrame:
             "well_count_available",
             "report_filed",
             "boe",
+            "boe_basis",
             "source_id",
         ]
     )

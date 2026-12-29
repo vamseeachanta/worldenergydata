@@ -86,8 +86,10 @@
   ],
   "meta": {
     "discount_rate": 0.1,
-    "generated_utc": "2026-12-20T15:34:02Z",
+    "economics_label": "historical_post_tax_discounted_no_capex",
+    "generated_utc": "2026-12-22T18:45:44Z",
     "n_rows": 28,
+    "not_comparable_with": "chain_plumbing_pre_tax",
     "oil_price_usd": 70.0
   },
   "provenance": {

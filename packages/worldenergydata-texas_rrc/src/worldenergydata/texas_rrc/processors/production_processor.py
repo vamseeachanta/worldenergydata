@@ -79,6 +79,39 @@ def _sum_unless_not_evaluated(values: pd.Series) -> float:
     return pd.to_numeric(values, errors="coerce").sum(skipna=False)
 
 
+def merge_volume_aliases(field: str, aliases: Dict[str, pd.Series]) -> pd.Series:
+    """Merge the input columns that all name one volume field, row by row.
+
+    Several spellings map to one field (``gas_production``, ``GAS_MCF``,
+    ``OG_GAS_PROD``, ``LEASE_GAS_PROD_VOL``...).  Each row keeps its sole
+    populated value; equal values count once; a blank alias never erases a
+    reported volume, whatever the key order.  Different volumes for one row
+    raise ``ValueError``: choosing one would report the other as missing.
+    """
+    parsed = pd.DataFrame(
+        {
+            column: strict_volume_values(values, column)
+            for column, values in aliases.items()
+        }
+    )
+    distinct = parsed.nunique(axis=1, dropna=True)
+    conflicts = distinct > 1
+    if conflicts.any():
+        example = parsed[conflicts].iloc[0].dropna().to_dict()
+        raise ValueError(
+            f"{field} has {int(conflicts.sum())} row(s) with conflicting volumes "
+            f"across {', '.join(map(repr, aliases))} (for example {example})"
+        )
+    return parsed.bfill(axis=1).iloc[:, 0]
+
+
+def _reporting_boe(data):
+    """Combine the two liquids in bbl and the two gas streams in Mcf."""
+    liquids = data.get("oil_production", 0.0) + data.get("condensate", 0.0)
+    gas = data.get("gas_production", 0.0) + data.get("casinghead_gas", 0.0)
+    return liquids + gas / MCF_PER_BOE_REPORTING
+
+
 class ProductionProcessor:
     """
     Processor for Texas RRC production data.
@@ -102,11 +135,20 @@ class ProductionProcessor:
     # Data Query Dump Manual, OG_LEASE_CYCLE, pp. 12-13, field descriptions
     # LEASE_GAS_PROD_VOL and LEASE_CSGD_PROD_VOL (cited in
     # operator_screen/io.py), and the GAS_MCF / CASINGHEAD_GAS_MCF column names.
-    # BOE = oil bbl + gas Mcf / MCF_PER_BOE_REPORTING (6 Mcf/boe, the reporting
+    # BOE = liquids bbl + total gas Mcf / MCF_PER_BOE_REPORTING (the reporting
     # convention); every BOE value carries BOE_BASIS_REPORTING beside it. The
     # earlier 0.1714 boe/Mcf had no recorded basis (PRO-116) and does not
     # return; against it the gas part of a BOE is 2.76 % lower (1/6 / 0.1714).
     BOE_BASIS = BOE_BASIS_REPORTING
+
+    # Raw lease fields use the same units as their loader aliases.
+    VOLUME_COLUMNS = (
+        "oil_production",
+        "gas_production",
+        "water_production",
+        "condensate",
+        "casinghead_gas",
+    )
 
     # Column name mappings for common PDQ formats
     COLUMN_MAPPINGS = {
@@ -120,6 +162,13 @@ class ProductionProcessor:
         "OPERATOR_NAME": "operator_name",
         "FIELD_NO": "field_number",
         "FIELD_NAME": "field_name",
+        "LEASE_OIL_PROD_VOL": "oil_production",
+        "LEASE_GAS_PROD_VOL": "gas_production",
+        "LEASE_COND_PROD_VOL": "condensate",
+        "LEASE_CSGD_PROD_VOL": "casinghead_gas",
+        "OG_OIL_PROD": "oil_production",
+        "OG_GAS_PROD": "gas_production",
+        "OG_COND_PROD": "condensate",
         "OIL_BBL": "oil_production",
         "OIL_PROD": "oil_production",
         "GAS_MCF": "gas_production",
@@ -219,29 +268,11 @@ class ProductionProcessor:
             )
 
         # Convert numeric fields
-        numeric_fields = [
-            "oil_production",
-            "gas_production",
-            "water_production",
-            "condensate",
-            "casinghead_gas",
-        ]
-        for field in numeric_fields:
+        for field in self.VOLUME_COLUMNS:
             if field in result.columns:
                 result[field] = strict_volume_values(result[field], field).fillna(0.0)
 
-        # Calculate BOE (barrel oil equivalent)
-        gas_col = "gas_production" if "gas_production" in result.columns else None
-        oil_col = "oil_production" if "oil_production" in result.columns else None
-
-        if gas_col and oil_col:
-            result["boe_total"] = (
-                result[oil_col] + result[gas_col] / MCF_PER_BOE_REPORTING
-            )
-        elif oil_col:
-            result["boe_total"] = result[oil_col]
-        else:
-            result["boe_total"] = 0.0
+        result["boe_total"] = _reporting_boe(result)
         result["boe_basis"] = self.BOE_BASIS
         result.attrs["boe_basis"] = self.BOE_BASIS
 
@@ -285,6 +316,18 @@ class ProductionProcessor:
                 rename_map[col] = self.COLUMN_MAPPINGS[upper_col]
             else:
                 rename_map[col] = upper_col.lower()
+
+        # Volume aliases are merged from the input columns before renaming;
+        # renaming alone leaves duplicate labels (GAS_MCF and OG_GAS_PROD).
+        df = df.copy()
+        for field in self.VOLUME_COLUMNS:
+            sources = [col for col, name in rename_map.items() if name == field]
+            if len(sources) > 1:
+                merged = merge_volume_aliases(field, {col: df[col] for col in sources})
+                df = df.drop(columns=sources)
+                df[field] = merged
+                for col in sources:
+                    del rename_map[col]
 
         return df.rename(columns=rename_map)
 
@@ -392,11 +435,20 @@ class ProductionProcessor:
             Processed record
         """
         processed = record.copy()
+        # Collect every alias of a volume field from the original input first,
+        # so a blank alias cannot overwrite a reported volume.
+        aliases: Dict[str, Dict[str, pd.Series]] = {}
         for column in record:
             key = column.strip().upper().replace(" ", "_").replace("-", "_")
-            if key in NUMERIC_DISTRICT_COLUMNS or key in {"DISTRICT", "DISTRICT_NAME"}:
-                value = processed.pop(column)
-                processed[self.COLUMN_MAPPINGS.get(key, key.lower())] = value
+            field = self.COLUMN_MAPPINGS.get(key, key.lower())
+            if field in self.VOLUME_COLUMNS:
+                aliases.setdefault(field, {})[column] = pd.Series(
+                    [processed.pop(column)], dtype=object
+                )
+            elif key in NUMERIC_DISTRICT_COLUMNS or field == "district":
+                processed[field] = processed.pop(column)
+        for field, columns in aliases.items():
+            processed[field] = merge_volume_aliases(field, columns)[0]
 
         # Normalize district
         if "district" in processed:
@@ -411,22 +463,13 @@ class ProductionProcessor:
             )
 
         # Ensure numeric fields are floats
-        numeric_fields = [
-            "oil_production",
-            "gas_production",
-            "water_production",
-            "condensate",
-        ]
-        for field in numeric_fields:
-            if field in processed and processed[field] is not None:
+        for field in self.VOLUME_COLUMNS:
+            if field in processed:
                 # PRO-140: unparseable text such as "1,234" raises; blank is 0.0.
                 value = strict_volume_values(pd.Series([processed[field]]), field)
                 processed[field] = 0.0 if pd.isna(value[0]) else float(value[0])
 
-        # Calculate BOE if gas production exists
-        gas_prod = processed.get("gas_production", 0) or 0
-        oil_prod = processed.get("oil_production", 0) or 0
-        processed["boe_total"] = oil_prod + gas_prod / MCF_PER_BOE_REPORTING
+        processed["boe_total"] = _reporting_boe(processed)
         processed["boe_basis"] = self.BOE_BASIS
 
         # Normalize API to 14-digit if present

@@ -149,6 +149,6 @@ FSR PDFs are the most complete and current source. They are tabular and can be p
 ## Scraping Infrastructure
 
 - **Pass 1 tool**: `WebFetch` (raw HTTP, no JS execution)
-- **Pass 2 tool**: `scripts/vessel_fleet/scrape_contractor_fleets.js` (Puppeteer + headless Chrome)
+- **Pass 2 tool**: a Puppeteer + headless Chrome script (not kept in this repository)
 - **Raw data**: `data/modules/vessel_fleet/raw/contractor_scrape/` (JSON + PNG screenshots per operator)
 - **Chrome**: Google Chrome 144.0, Puppeteer via `@modelcontextprotocol/server-puppeteer` node_modules

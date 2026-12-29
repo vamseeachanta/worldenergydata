@@ -380,6 +380,5 @@ Segment Number ─────┬───── Pipeline Permits
 ## Related Documents
 
 - [Pipeline Location Fields](../data-dictionaries/pipelines/location-fields.md) - Field definitions
-- [Product Codes](../data-dictionaries/pipelines/product-codes.md) - Pipeline product types
 - [GIS Catalog](../gis-catalog/index.md) - Pre-built shapefiles
 - [Export Formats](export-formats.md) - Export options and best practices

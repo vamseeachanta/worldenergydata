@@ -1,7 +1,10 @@
 """UKCS NSTA reference-chain tests (#717)."""
 
+import json
 import math
+from datetime import datetime, timedelta
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -205,3 +208,147 @@ def test_enriched_chain_keeps_region_economics_and_ranking(chain_inputs):
     assert [r.concept_type for r in first["ranked_concepts"]] == [
         r.concept_type for r in sparse["ranked_concepts"]
     ]
+
+
+def _synthetic_wells_depth(depth_m=140.0, field="FORTIES"):
+    """Wells-theme record from an invented snapshot (#795); not NSTA values."""
+    from worldenergydata.ukcs.field_metadata import read_wells_theme_water_depth
+
+    raw = json.dumps(
+        {
+            "features": [
+                {
+                    "attributes": {
+                        "OBJECTID": 21,
+                        "WELLORIGIN": "21/10- 1",
+                        "TARGETFLD": field,
+                        "WATDEP_M": depth_m,
+                    }
+                }
+            ]
+        }
+    ).encode()
+    return read_wells_theme_water_depth(
+        raw,
+        field,
+        source_url="https://example.invalid/nsta/wells/0/query",
+        retrieved_at="2026-12-24T12:00:00+00:00",
+    )
+
+
+def test_sparse_chain_has_no_wells_depth(chain_inputs):
+    assert run_ukcs_reference_chain(**chain_inputs)["wells_depth"] is None
+
+
+def test_wells_depth_fills_missing_depth_and_sets_dev_system(chain_inputs):
+    chain_inputs["field_meta"] = {"field_name": "FORTIES", "source": "NSTA"}
+    unknown = run_ukcs_reference_chain(**chain_inputs)
+    assert unknown["cashflow_basis"]["development_system_basis"] == (
+        "fallback: water depth unknown"
+    )
+
+    # 200 m = 656.2 ft: subsea15 by the 500-6000 ft band, same as the fallback,
+    # so economics match; only the basis changes.
+    result = run_ukcs_reference_chain(
+        **chain_inputs, wells_depth=_synthetic_wells_depth(200.0)
+    )
+    assert result["field_concept"].water_depth_m == 200.0
+    basis = result["cashflow_basis"]
+    assert basis["development_system"] == "subsea15"
+    assert basis["development_system_basis"] == (
+        "classified from wells-theme median water depth"
+    )
+    assert result["pre_tax_metrics"] == unknown["pre_tax_metrics"]
+    assert result["wells_depth"]["label"] == "metadata_screening_only"
+    assert result["wells_depth"]["source"]["object_ids"] == [21]
+    assert set(result["unified_production"]["region"]) == {"ukcs"}
+
+
+def test_field_depth_wins_over_wells_depth(chain_inputs):
+    sparse = run_ukcs_reference_chain(**chain_inputs)
+    result = run_ukcs_reference_chain(
+        **chain_inputs, wells_depth=_synthetic_wells_depth(2000.0)
+    )
+    assert result["field_concept"].water_depth_m == 128.0
+    assert result["cashflow_basis"] == sparse["cashflow_basis"]
+    assert result["wells_depth"]["water_depth_m"] == 2000.0
+
+
+def test_unmatched_wells_depth_keeps_fallback(chain_inputs):
+    chain_inputs["field_meta"] = {"field_name": "FORTIES", "source": "NSTA"}
+    record = _synthetic_wells_depth(field="BRENT")
+    record = {**record, "field_name": "FORTIES", "matched": False}
+    record["water_depth_m"] = None
+    result = run_ukcs_reference_chain(**chain_inputs, wells_depth=record)
+    assert result["cashflow_basis"]["development_system_basis"] == (
+        "fallback: water depth unknown"
+    )
+
+
+def test_wells_depth_for_another_field_is_refused(chain_inputs):
+    with pytest.raises(ValueError, match="BRENT"):
+        run_ukcs_reference_chain(
+            **chain_inputs, wells_depth=_synthetic_wells_depth(field="BRENT")
+        )
+
+
+@pytest.mark.parametrize("record", [True, np.bool_(True), "140", 140.0, [], ()])
+def test_wells_depth_must_be_a_record(chain_inputs, record):
+    with pytest.raises(TypeError, match="wells_depth must be a record"):
+        run_ukcs_reference_chain(**chain_inputs, wells_depth=record)
+
+
+@pytest.mark.parametrize("record", [True, "x", 1, []])
+def test_fields_metadata_must_be_a_record(chain_inputs, record):
+    with pytest.raises(TypeError, match="fields_metadata must be a record"):
+        run_ukcs_reference_chain(**chain_inputs, fields_metadata=record)
+
+
+@pytest.mark.parametrize(
+    "depth",
+    [
+        True,
+        np.bool_(True),
+        float("nan"),
+        float("inf"),
+        -1.0,
+        "140",
+        complex(140, 0),
+        datetime(2026, 1, 1),
+        timedelta(days=1),
+        # np.timedelta64 subclasses np.signedinteger, so it passes numbers.Real;
+        # float() of an ns, ps or unitless value is the raw count.
+        np.timedelta64(140, "ns"),
+        np.timedelta64(2000, "ps"),
+        np.timedelta64(140),
+        np.timedelta64(140, "s"),
+        np.timedelta64("NaT"),
+        np.datetime64("2026-01-01"),
+        pytest.param(10**400, id="int-10e400"),
+        np.ma.masked,
+    ],
+)
+def test_bad_wells_depth_value_is_refused(chain_inputs, depth):
+    chain_inputs["field_meta"] = {"field_name": "FORTIES", "source": "NSTA"}
+    record = {**_synthetic_wells_depth(), "water_depth_m": depth}
+    with pytest.raises(ValueError, match="water_depth_m"):
+        run_ukcs_reference_chain(**chain_inputs, wells_depth=record)
+
+
+@pytest.mark.parametrize(
+    "depth, system",
+    [
+        (np.int32(100), "dry"),
+        (np.float64(200.0), "subsea15"),
+        (0.0, "dry"),
+        # Just past the 500 ft (152.4 m) and 6000 ft (1828.8 m) band edges; the
+        # exact edges are classifier issue #2734.
+        (152.5, "subsea15"),
+        (1829.0, "subsea20"),
+    ],
+)
+def test_wells_depth_numeric_types_and_edges(chain_inputs, depth, system):
+    chain_inputs["field_meta"] = {"field_name": "FORTIES", "source": "NSTA"}
+    record = {**_synthetic_wells_depth(), "water_depth_m": depth}
+    result = run_ukcs_reference_chain(**chain_inputs, wells_depth=record)
+    assert result["cashflow_basis"]["development_system"] == system

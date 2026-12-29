@@ -42,6 +42,9 @@ env:
   # Run every test: tests/conftest.py leaves slow, nightly_only and network
   # tests out of a plain pytest run (the two-minute full default run).
   WED_NIGHTLY: "1"
+  # uv bytecode-compiles every install (uv.toml compile-bytecode = true). Its
+  # 60 s default startup budget timed out on busy shared runners (#2659).
+  UV_COMPILE_BYTECODE_TIMEOUT: "600"
 
 jobs:
   full-suite:
@@ -150,8 +153,11 @@ jobs:
           # tests/integration kills xdist workers (a CLI edge-case test
           # hard-exits the process); tests/performance asserts wall-clock
           # budgets; both run sequentially in the next step.
+          # One worker per CPU filled memory and swap on a large runner
+          # (25-26 Dec 2026); cap the count by available memory.
+          workers=$(uv run --no-project --python 3.12 python scripts/ci/xdist_workers.py)
           uv run --no-sync pytest $TEST_TARGETS \
-            -n logical --dist=worksteal \
+            -n "$workers" --dist=worksteal \
             --timeout=300 --durations=20 --tb=short \
             --cov=src \
             --cov-report=xml:coverage.xml \
@@ -220,7 +226,7 @@ jobs:
         with:
           name: test-results-3.12
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7
         with:
           files: coverage.xml
           flags: unittests
@@ -581,7 +587,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COMMENT: ${{ github.event_name == 'workflow_dispatch' && inputs.comment_on_drift && 'true' || 'false' }}
         run: |
-          args=(--repo "$GITHUB_REPOSITORY" --cli --report-dir "$RUNNER_TEMP/closure-check")
+          args=(--repo "$GITHUB_REPOSITORY" --cli --catalog data/catalog/data-catalog.yml
+                --report-dir "$RUNNER_TEMP/closure-check")
           [ "$COMMENT" = true ] && args+=(--comment)
           set +e
           uv run --no-sync python scripts/hygiene/verify_recent_closures.py "${args[@]}" > "$RUNNER_TEMP/closure-check.md"

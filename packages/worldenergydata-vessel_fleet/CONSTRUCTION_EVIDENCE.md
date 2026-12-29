@@ -20,11 +20,23 @@ assigned to named vessels.
 The third identity field, `owner`, means the registered title holder from a
 vessel register; a designer's ownership label does not establish that fact.
 
-Coverage at 2026-12-18: 163 roster rows, 0 resolved, 30 partial and 133 unresolved.
-The unresolved rows comprise 28 researched-unresolved and 103 not researched.
+Coverage at 2026-12-25: 163 roster rows, 0 resolved, 35 partial and 128 unresolved.
+The unresolved rows comprise 28 researched-unresolved and 100 not researched.
 Four rows have sourced IMO numbers, two vessels have sourced lay tension, and
 five vessels have crane ratings (20 ratings). Six previously unresolved rows
-now have exact published fleet names. This is partial coverage of the roster.
+now have exact published fleet names. Q5000 and Q7000 have their names and the
+data sheets' owner label, "Helix Energy Solutions Group, Inc.", as printed on
+the 12 Sep 2024 and 11 Oct 2023 sheets (page 3); the sheets print no IMO number.
+Helix Energy Solutions Group, Inc. was renamed Hornbeck Offshore Services, Inc.
+on 1 September 2026, when its merger with Hornbeck completed (Form 8-K,
+Explanatory Note,
+https://www.sec.gov/Archives/edgar/data/866829/000119312526383687/d117247d8k.htm),
+so the label is the vessels' pre-merger fleet association. TAKLIFT 4, TAKLIFT 6
+and TAKLIFT 7 have their names and the publisher, Royal Boskalis Westminster
+N.V., from the Boskalis equipment sheets dated May 2017, June 2013 and May 2017;
+the sheets print no IMO number or owner field, and the Boskalis offshore-vessels
+page retrieved on 25 Dec 2026 does not name them, so current fleet membership
+is not established. This is partial coverage of the roster.
 
 Every unresolved row has `searched` and `candidates` lists. Each search attempt
 records its URL, date, locator and outcome. An empty search list means

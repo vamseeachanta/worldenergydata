@@ -9,18 +9,18 @@ than as issue prose. Part of epic #423; the runtime fixes address #267.
 
 | Closed-thread knowledge | Source thread | Code home |
 |---|---|---|
-| `https://www.data.bsee.gov/Main/RawData.aspx` is the authoritative index of all bulk zip downloads | #9, #12 | `config/bsee.yml` (`portal.raw_data_index`); full per-dataset registry in `src/worldenergydata/bsee/data/refresh/url_registry.py` |
-| Scheduler dataset catalog (URLs, primary tables, timeouts) externalized as reviewable config | #9 | `config/bsee.yml` (`scheduler_datasets`), loaded by `src/worldenergydata/scheduler/jobs/bsee_refresh.py:load_dataset_catalog` with built-in fallback |
-| Scraping-method hierarchy: plain request/POST first, Selenium background, Selenium foreground last | #11 | Bulk path uses plain requests only (`src/worldenergydata/bsee/data/scrapers/bsee_web.py`); hierarchy documented in `config/bsee.yml` and `payload.py` module docstring |
+| `https://www.data.bsee.gov/Main/RawData.aspx` is the authoritative index of all bulk zip downloads | #9, #12 | `config/bsee.yml` (`portal.raw_data_index`); full per-dataset registry in `packages/worldenergydata-bsee/src/worldenergydata/bsee/data/refresh/url_registry.py` |
+| Scheduler dataset catalog (URLs, primary tables, timeouts) externalized as reviewable config | #9 | `config/bsee.yml` (`scheduler_datasets`), loaded by `packages/worldenergydata-scheduler/src/worldenergydata/scheduler/jobs/bsee_refresh.py:load_dataset_catalog` with built-in fallback |
+| Scraping-method hierarchy: plain request/POST first, Selenium background, Selenium foreground last | #11 | Bulk path uses plain requests only (`packages/worldenergydata-bsee/src/worldenergydata/bsee/data/scrapers/bsee_web.py`); hierarchy documented in `config/bsee.yml` and `payload.py` module docstring |
 | Downloaded data goes stale easily; prefer re-download over cached archives (refresh cadence) | #9 | Scheduler `bsee_refresh` weekly job (`config/scheduler/scheduler_config.yml`); BSEE regenerates files daily ~09:45 UTC (live-verified 2026-06-10) |
 | Read zips live from URL into memory without temp extraction (for files ~10 MB) | #12 | `BSEEWebScraper.download_zip_to_memory` + `worldenergydata.bsee.data.refresh.payload.extract_primary_table` |
 | Platform-structure / pipeline-segment / lease-area datasets enumerated | #12 | `url_registry.py` (`platstruc`, `pipeloc`, `lab` = LeaseAreaBlock, `serialreg`, `leaseowner`, ...); scheduler subset in `config/bsee.yml` |
-| Well/borehole by-API12 query workflow (download → load → query; online query preferred) | #9 | `src/worldenergydata/bsee/analysis/well_api12.py` and `bsee/data/sources/` (pre-existing; not reworked here) |
+| Well/borehole by-API12 query workflow (download → load → query; online query preferred) | #9 | `packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/well_api12.py` and `bsee/data/sources/` (pre-existing; not reworked here) |
 
 ## Runtime contract gotchas (issue #267, live-verified 2026-06-10)
 
 These are encoded as code + tests in
-`src/worldenergydata/bsee/data/refresh/payload.py` and
+`packages/worldenergydata-bsee/src/worldenergydata/bsee/data/refresh/payload.py` and
 `tests/unit/bsee/test_bsee_payload.py` /
 `tests/unit/scheduler/test_bsee_adapter.py`:
 
@@ -81,10 +81,16 @@ contract is wired structurally, not by string convention:
 
 ## Deliberately out of scope
 
-- **#49 KeyError `'Total Depth Date'`** lives in the analysis path
-  (`src/worldenergydata/bsee/analysis/well_api12.py:511`,
-  `get_api12_analysis`), not the refresh path reworked here. Left for
-  a dedicated rework of the directional-survey/well-path module.
+- **#49 KeyError `'Total Depth Date'`** was in the analysis path
+  (`packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/well_api12.py`),
+  not the refresh path reworked here. It was fixed by
+  [#1226](https://github.com/vamseeachanta/worldenergydata/pull/1226) and
+  [#1366](https://github.com/vamseeachanta/worldenergydata/pull/1366)
+  (merged 15 and 28 Oct 2026; the issue was closed on 18 Dec 2026 (UTC) by
+  a comment naming both
+  ([closing comment](https://github.com/vamseeachanta/worldenergydata/issues/49#issuecomment-7847369089))):
+  the date columns are read with `.get()`, so a missing column gives an
+  unknown date instead of a KeyError.
 - Writing *all* archive members (not just the primary table) to
   Parquet, and lease-area (`lab`) / serial-register datasets in the
   scheduler job — the catalog structure supports adding them as new

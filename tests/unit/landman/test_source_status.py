@@ -1,0 +1,62 @@
+"""Reference-only and configured-only sources get their own label (#924)."""
+
+import json
+
+from typer.testing import CliRunner
+
+from worldenergydata.cli.commands.landman import app
+from worldenergydata.landman.landman import Landman
+
+_EXPECTED = {
+    "county_reference": "reference_only",
+    "blm": "configured_only",
+    "state_gis": "configured_only",
+}
+
+
+def test_each_package_source_has_its_label():
+    assert Landman().get_source_status() == _EXPECTED
+
+
+def test_source_status_is_a_copy():
+    landman = Landman()
+    landman.get_source_status()["blm"] = "implemented"
+    assert landman.get_source_status()["blm"] == "configured_only"
+
+
+def test_no_source_is_a_router_provider():
+    # A labelled source is never accepted as a search provider, so the
+    # "N of M provider names work" count is unchanged by this table.
+    assert not set(_EXPECTED) & set(Landman.VALID_PROVIDERS)
+
+
+def _providers_json():
+    result = CliRunner().invoke(app, ["providers", "--format", "json"])
+    assert result.exit_code == 0, result.output
+    start = result.output.index("{")
+    payload, _ = json.JSONDecoder().raw_decode(result.output, start)
+    return payload
+
+
+def test_providers_json_lists_source_status():
+    payload = _providers_json()
+    assert payload["source_status"] == _EXPECTED
+    assert "county_reference" not in payload["provider_status"]
+
+
+def test_providers_table_shows_both_labels():
+    result = CliRunner().invoke(app, ["providers"])
+    assert result.exit_code == 0, result.output
+    text = " ".join(result.output.split())
+    assert "Reference only" in text
+    assert "Configured only" in text
+    assert "state_gis" in text
+
+
+def test_verbose_status_shows_both_labels(tmp_path):
+    args = ["status", "--verbose", "--data-path", str(tmp_path)]
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    text = " ".join(result.output.split())
+    assert "Reference only" in text
+    assert "Configured only" in text

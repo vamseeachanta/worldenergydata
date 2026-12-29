@@ -125,6 +125,38 @@ COLUMN_MAPPINGS = {
 }
 
 
+def column_disposition(columns) -> Dict[str, Any]:
+    """Say what happens to each source column, so no column is dropped silently.
+
+    Matching is case-insensitive after trimming, as in the importer. Returns:
+
+    - ``stored``: source column -> database field it fills.
+    - ``shadowed``: source column -> database field already filled by an
+      earlier column in file order. Its values are not stored. Two source
+      columns can name different quantities (for example on-site total and
+      on- and off-site total), so a shadowed column is a basis question for
+      the caller, not a duplicate.
+    - ``unmapped``: source columns with no database field. Not stored.
+
+    Lists keep file order. The database schema is not changed here (issue #366).
+    """
+    stored: Dict[str, str] = {}
+    shadowed: Dict[str, str] = {}
+    unmapped: List[str] = []
+    taken: Dict[str, str] = {}
+    for column in columns:
+        key = str(column).upper().strip()
+        target = COLUMN_MAPPINGS.get(key)
+        if target is None:
+            unmapped.append(str(column))
+        elif target in taken:
+            shadowed[str(column)] = target
+        else:
+            taken[target] = str(column)
+            stored[str(column)] = target
+    return {"stored": stored, "shadowed": shadowed, "unmapped": unmapped}
+
+
 class EPATRIImporter:
     """
     Importer for EPA TRI basic data CSV files.
@@ -149,6 +181,8 @@ class EPATRIImporter:
         self.imported_count = 0
         self.skipped_count = 0
         self.error_count = 0
+        # File name -> column_disposition of that file's header.
+        self.column_reports: Dict[str, Dict[str, Any]] = {}
 
     def import_file(self, file_path: Path) -> Dict[str, int]:
         """
@@ -169,6 +203,17 @@ class EPATRIImporter:
 
         df = pd.read_csv(file_path, low_memory=False)
         logger.info(f"Read {len(df)} records from {file_path.name}")
+
+        report = column_disposition(df.columns)
+        self.column_reports[file_path.name] = report
+        if report["unmapped"] or report["shadowed"]:
+            logger.warning(
+                "%s: %d source columns not stored (unmapped: %s; shadowed: %s)",
+                file_path.name,
+                len(report["unmapped"]) + len(report["shadowed"]),
+                report["unmapped"],
+                report["shadowed"],
+            )
 
         # Normalize columns
         df = self._normalize_columns(df)
@@ -537,6 +582,10 @@ Examples:
             logger.info(f"File: {input_path}")
             logger.info(f"Records: {len(df)}")
             logger.info(f"Columns: {list(df.columns)}")
+            report = column_disposition(df.columns)
+            logger.info(f"Stored: {report['stored']}")
+            logger.info(f"Shadowed (not stored): {report['shadowed']}")
+            logger.info(f"Unmapped (not stored): {report['unmapped']}")
             logger.info("Sample (first 3 rows):")
             logger.info(df.head(3).to_string())
         return

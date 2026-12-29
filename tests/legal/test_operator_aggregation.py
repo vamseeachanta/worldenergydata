@@ -48,6 +48,46 @@ EXPECTED_ALIASES = [
     ("Kosmos", "block"),
     ("Oxy", "block"),
 ]
+# Predecessor names of listed operators, transcribed independently from the
+# TERM_REMARK field of BSEE CompanyRawData.zip (mv_companies_all.txt), retrieved
+# 24-Dec-2026: (current listed name, BSEE company number, predecessor name, alias).
+PREDECESSORS = [
+    (
+        "Talos ERT LLC",
+        "02899",
+        "Energy Resource Technology GOM, LLC",
+        "Energy Resource Technology",
+    ),
+    ("Talos QN Exploration LLC", "03672", "QuarterNorth Energy LLC", "QuarterNorth"),
+    ("Talos Petroleum LLC", "01834", "Stone Energy Corporation", "Stone Energy"),
+    ("Talos Energy Ventures, LLC", "03026", "EnVen Energy Ventures, LLC", "EnVen"),
+    (
+        "Kosmos Energy Gulf of Mexico Operations, LLC",
+        "03362",
+        "Deep Gulf Energy III, LLC",
+        "Deep Gulf Energy",
+    ),
+    (
+        "Woodside Energy (GOM) Inc.",
+        "02010",
+        "BHP Billiton Petroleum (GOM) Inc.",
+        "BHP Billiton",
+    ),
+    (
+        "Union Oil Company of California",
+        "00058",
+        "The Pure Oil Company",
+        "Pure Oil Company",
+    ),
+    ("Hess Corporation", "00059", "Amerada Petroleum Corporation", "Amerada"),
+    (
+        "Chevron U.S.A. Inc.",
+        "00078",
+        "California Oil Company",
+        "California Oil Company",
+    ),
+]
+EXPECTED_ALIASES += [(alias, "block") for *_rest, alias in PREDECESSORS]
 
 
 def run_check(tmp_path, text, external=None, local=None, filename="memo.md"):
@@ -155,6 +195,53 @@ def test_routine_narratives_do_not_block(tmp_path, text, warning):
     assert result.returncode == 0, result.stderr
     assert "BLOCK" not in result.stdout
     assert ("WARN memo.md:1" in result.stdout) is warning
+
+
+@pytest.mark.parametrize("current,number,former,alias", PREDECESSORS)
+def test_bsee_predecessor_names_block(tmp_path, current, number, former, alias):
+    """Each predecessor name blocks in full and short form, including the merger."""
+    assert current.split()[0] in {
+        "Talos",
+        "Kosmos",
+        "Woodside",
+        "Union",
+        "Hess",
+        "Chevron",
+    }
+    assert alias in former and number.isdigit()
+    for text in (former, alias, f"Wells operated by {alias} were reviewed."):
+        result = run_check(tmp_path, text)
+        assert result.returncode == 1, (text, result.stdout, result.stderr)
+        assert "BLOCK memo.md:1" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["bhp was recorded", "Bottom-hole BHP rose", "Gulf energy", "Stone Energies"],
+)
+def test_predecessor_aliases_leave_routine_words(tmp_path, text):
+    """BHP alone is bottom-hole pressure; only the BHP Billiton name blocks."""
+    result = run_check(tmp_path, text)
+    assert result.returncode == 0, result.stdout
+    assert "BLOCK" not in result.stdout
+
+
+def test_bsee_company_03362_name():
+    # BSEE company directory, p. 582.
+    name = "Kosmos Energy Gulf of Mexico Operations, LLC"
+    assert (name, "03362") in [(op, num) for op, num, *_ in PREDECESSORS]
+    notes = POLICY.with_suffix(".md").read_text(encoding="utf-8")
+    assert f"| {name} | 03362 |" in notes
+
+
+def test_predecessor_source_is_cited():
+    policy = yaml.safe_load(POLICY.read_text(encoding="utf-8"))
+    sources = {entry["url"]: entry["title"] for entry in policy["sources"]}
+    title = sources["https://www.data.bsee.gov/Company/Files/CompanyRawData.zip"]
+    notes = POLICY.with_suffix(".md").read_text(encoding="utf-8")
+    for text in (title, notes):
+        assert "eight name changes and one merger" in " ".join(text.lower().split())
+    assert "00058 (merged into 00003) | The Pure Oil Company (1965)" in notes
 
 
 @pytest.mark.slow

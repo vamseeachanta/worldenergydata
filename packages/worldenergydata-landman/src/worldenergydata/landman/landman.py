@@ -77,12 +77,26 @@ class Landman:
         "drillinginfo",  # Enverus/DrillingInfo (subscription)
         "txdir",  # Texas Direct (subscription)
         "ogorgs",  # Oil & Gas OGS
+        "fixture",  # Packaged synthetic ownership, lease and deed records, offline
         "auto",  # Auto-select best available
     ]
 
     # Providers that can search ownership, lease and title records. There are
     # none yet (#924). "auto" picks the first one listed here.
     IMPLEMENTED_PROVIDERS: List[str] = []
+
+    # Providers that serve only packaged synthetic records. "auto" never picks
+    # one; they run only when named.
+    FIXTURE_PROVIDERS = ["fixture"]
+
+    # Package sources that are not search providers (#924). reference_only:
+    # embedded county clerk details, shown by 'county-info'. configured_only:
+    # listed in config/landman.yml, but 'search' cannot route to them.
+    SOURCE_STATUS = {
+        "county_reference": "reference_only",
+        "blm": "configured_only",
+        "state_gis": "configured_only",
+    }
 
     def __init__(self):
         """Initialize Landman module."""
@@ -197,9 +211,23 @@ class Landman:
             )
 
         # Validate data types if specified
+        # Accepted: a list or tuple whose entries are text in VALID_DATA_TYPES.
+        # Anything else (None, a bare string, NaN, bools, NumPy scalars,
+        # masked entries, dates, timedeltas, complex) is refused here.
         if "data_types" in cfg:
+            if not isinstance(cfg["data_types"], (list, tuple)):
+                raise LandmanValidationError(
+                    message=(
+                        f"data_types must be a list of {self.VALID_DATA_TYPES}, "
+                        f"not {type(cfg['data_types']).__name__}"
+                    ),
+                    error_code="LANDMAN_INVALID_DATA_TYPES",
+                    details={"invalid_types": [cfg["data_types"]]},
+                )
             invalid_types = [
-                dt for dt in cfg["data_types"] if dt not in self.VALID_DATA_TYPES
+                dt
+                for dt in cfg["data_types"]
+                if not isinstance(dt, str) or dt not in self.VALID_DATA_TYPES
             ]
             if invalid_types:
                 raise LandmanValidationError(
@@ -264,6 +292,14 @@ class Landman:
             # Select best available provider based on state and configuration
             provider_name = self._select_best_provider(cfg)
 
+        if (
+            provider_name in self.FIXTURE_PROVIDERS
+            and provider_name not in self._providers
+        ):
+            from .providers.fixture import FixtureProvider
+
+            self._providers[provider_name] = FixtureProvider()
+
         if provider_name not in self._providers:
             # An implemented provider is created here when one is added.
             raise LandmanProviderError.unavailable(
@@ -300,8 +336,23 @@ class Landman:
         data: Dict[str, Any] = {}
         data_types = cfg.get("data_types", ["all"])
 
+        supported = getattr(provider, "operations", None)
+        # Refuse every named type the provider lacks before expanding "all",
+        # so ["all", "leases"] cannot drop "leases" without a word.
+        for data_type in data_types:
+            if (
+                data_type != "all"
+                and supported is not None
+                and data_type not in supported
+            ):
+                # Ask for the operation so the provider raises its own error.
+                getattr(provider, f"search_{data_type}")(cfg.get("search", {}))
         if "all" in data_types:
-            data_types = ["ownership", "leases", "title"]
+            data_types = [
+                kind
+                for kind in ("ownership", "leases", "title")
+                if supported is None or kind in supported
+            ]
 
         for data_type in data_types:
             try:
@@ -532,14 +583,26 @@ class Landman:
         return self.VALID_PROVIDERS.copy()
 
     def get_provider_status(self) -> Dict[str, str]:
-        """Return 'implemented' or 'not_implemented' for each accepted name."""
+        """Return 'implemented', 'fixture_only' or 'not_implemented' per name."""
         ready = set(self.IMPLEMENTED_PROVIDERS)
         if ready:
             ready.add("auto")
         return {
-            name: "implemented" if name in ready else "not_implemented"
+            name: (
+                "implemented"
+                if name in ready
+                else (
+                    "fixture_only"
+                    if name in self.FIXTURE_PROVIDERS
+                    else "not_implemented"
+                )
+            )
             for name in self.VALID_PROVIDERS
         }
+
+    def get_source_status(self) -> Dict[str, str]:
+        """Return 'reference_only' or 'configured_only' per package source."""
+        return dict(self.SOURCE_STATUS)
 
     def get_valid_states(self) -> Dict[str, str]:
         """Return dictionary of valid US state codes."""

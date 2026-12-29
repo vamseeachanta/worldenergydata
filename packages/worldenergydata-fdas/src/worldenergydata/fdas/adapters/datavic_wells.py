@@ -12,12 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from .wells import WellRecord, require_text
-
-# NIST, U.S. Survey Foot: Revised Unit Conversion Factors (2023 adoption),
-# table row "foot (ft)", international foot metric equivalent (exact):
-# https://www.nist.gov/pml/us-surveyfoot/revised-unit-conversion-factors
-METRES_PER_INTERNATIONAL_FOOT = 0.3048
+from .wells import METRES_PER_INTERNATIONAL_FOOT, WellRecord, require_text
 
 
 class DataVicInputError(ValueError):

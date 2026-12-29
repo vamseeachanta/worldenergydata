@@ -10,8 +10,12 @@ This processor handles field data including:
 """
 
 import logging
+import math
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
+
+from worldenergydata.common.disclosure_control import _is_number
+from worldenergydata.common.units import GasUnits, OilUnits
 
 logger = logging.getLogger(__name__)
 
@@ -39,10 +43,10 @@ class FieldProcessor:
 
     # Conversion factors
     # Norwegian data often in Sm3 (standard cubic meters)
-    # 1 Sm3 oil = 6.29 barrels
-    # 1 billion Sm3 gas = 35.3 billion cubic feet
-    SM3_TO_BARRELS = 6.29
-    BILLION_SM3_TO_BCF = 35.3
+    # Shared factors from worldenergydata.common.units (issue #2502)
+    SM3_TO_BARRELS = OilUnits.SM3_TO_BBL  # 6.2898
+    # 1 billion Sm3 = 35.3147 billion scf = 35.3147 Bcf
+    BILLION_SM3_TO_BCF = GasUnits.SM3_TO_SCF
 
     def __init__(self):
         """Initialize the FieldProcessor."""
@@ -365,6 +369,28 @@ class FieldProcessor:
         except (ValueError, TypeError, ZeroDivisionError):
             return None
 
+    @staticmethod
+    def _finite_volume(value: Any) -> Optional[float]:
+        """Return a finite real volume, or None for any other input.
+
+        Accepts real numbers (NumPy integers and floats included) and numeric
+        text. Refuses None, booleans, NaN, infinity, complex, masked, datetime,
+        timedelta (``np.timedelta64`` and ``np.datetime64`` included) and
+        malformed text.
+        """
+        if isinstance(value, str):
+            try:
+                value = float(value)
+            except ValueError:
+                return None
+        # np.timedelta64 subclasses np.signedinteger, so _is_number admits it;
+        # its dtype kind is "m" (datetime64 is "M"). Keep only int/uint/float.
+        if getattr(getattr(value, "dtype", None), "kind", "f") not in "iuf":
+            return None
+        if not _is_number(value):
+            return None
+        return float(value)
+
     def _convert_to_mmbbl(self, value: Any) -> Optional[float]:
         """
         Convert value to million barrels (from Sm3 if needed).
@@ -375,15 +401,13 @@ class FieldProcessor:
         Returns:
             Value in million barrels or None
         """
-        if value is None:
+        msm3 = self._finite_volume(value)
+        if msm3 is None:
             return None
-        try:
-            # Assuming input is in million Sm3, convert to million barrels
-            msm3 = float(value)
-            mmbbl = msm3 * self.SM3_TO_BARRELS
-            return round(mmbbl, 2)
-        except (ValueError, TypeError):
+        converted = msm3 * self.SM3_TO_BARRELS
+        if not math.isfinite(converted):  # overflow near float max
             return None
+        return round(converted, 2)
 
     def _convert_to_bcf(self, value: Any) -> Optional[float]:
         """
@@ -395,15 +419,13 @@ class FieldProcessor:
         Returns:
             Value in billion cubic feet or None
         """
-        if value is None:
+        bsm3 = self._finite_volume(value)
+        if bsm3 is None:
             return None
-        try:
-            # Assuming input is in billion Sm3, convert to BCF
-            bsm3 = float(value)
-            bcf = bsm3 * self.BILLION_SM3_TO_BCF
-            return round(bcf, 2)
-        except (ValueError, TypeError):
+        converted = bsm3 * self.BILLION_SM3_TO_BCF
+        if not math.isfinite(converted):  # overflow near float max
             return None
+        return round(converted, 2)
 
     def _safe_float(self, value: Any) -> Optional[float]:
         """

@@ -52,6 +52,9 @@ ALWAYS_XDIST = [
     "tests/workflows",
     "tests/governance",
     "tests/integration/reporting",
+    # Catalog row counts and coverage, about 1 s: any data edit can drift them
+    # and no module owns data/catalog/curation.yml (#2864).
+    "tests/unit/audit/test_curation_report.py",
 ]
 
 # Changing any of these can affect every module -> run the whole tree.
@@ -110,8 +113,6 @@ CONTRACT_ROUTES = {
     "scripts/build_pages.py": PAGES_CONTRACTS,
     "scripts/pages_scope.py": "tests/test_pages_scope.py",
     ".github/workflows/pages.yml": PAGES_CONTRACTS,
-    "config/analysis/lower_tertiary/v50_assumptions_change_log.html": PAGES_CONTRACTS,
-    "reports/lower_tertiary/fdas_revision_comparison.md": PAGES_CONTRACTS,
     "tests/test_build_pages_assets.py": "tests/test_build_pages_assets.py",
     "tests/test_pages_scope.py": "tests/test_pages_scope.py",
     "tests/modules/field_development/catalog_test_support.py": CATALOG_CONTRACTS,

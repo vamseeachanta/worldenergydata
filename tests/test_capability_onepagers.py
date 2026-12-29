@@ -382,10 +382,10 @@ def test_footer_has_fixed_revision_date() -> None:
     assert getattr(mod, "REVISION_DATE", None) == "2026-10-13"
     for spec in mod.SPECS:
         text = mod._render_html(spec)
+        # Issue #1199, requirement 12: withheld notices carry the revision too.
+        assert f"Revision: {mod.REVISION_DATE}" in text, spec["id"]
         if spec["id"] in WITHHELD_CARDS:
             assert "<title>Data unavailable</title>" in text
-        else:
-            assert f"Revision: {mod.REVISION_DATE}" in text
 
 
 def test_pages_embed_committed_font_weights() -> None:
@@ -441,6 +441,16 @@ def test_source_and_engineering_abbreviations_are_expanded() -> None:
     )
     for page, field, text in copy_fields(load_builder()):
         assert not re.search(unexplained, text), (page, field)
+
+
+@pytest.mark.parametrize("card_id", WITHHELD_CARDS)
+def test_withheld_notice_expands_abbreviations(card_id: str) -> None:
+    """Issue #1199, requirement 6, applies to the visible withheld notice text."""
+    mod = load_builder()
+    spec = next(spec for spec in mod.SPECS if spec["id"] == card_id)
+    visible = re.sub(r"<[^>]+>", " ", mod._render_html(spec))
+    assert not re.search(r"\bBSEE\b", visible), card_id
+    assert "Bureau of Safety and Environmental Enforcement" in visible
 
 
 def test_economic_pages_state_price_and_cost_basis() -> None:

@@ -11,7 +11,11 @@ from assetutilities.common.yml_utilities import WorkingWithYAML  # noqa
 from loguru import logger
 
 from worldenergydata.bsee.analysis.well_rig_days import WellRigDays
-from worldenergydata.bsee.data.utils.api_well_normalizer import select_by_api
+from worldenergydata.bsee.data.utils.api_well_normalizer import (
+    api_matches,
+    normalize_api_well_number,
+    select_by_api,
+)
 
 wwy = WorkingWithYAML()
 transform = Transform()
@@ -608,20 +612,7 @@ class WellAPI12:
             survey_for_db["y"] = survey_xyz_wh_adjusted["y_coor"]
             survey_for_db["z"] = survey_xyz_wh_adjusted["z_coor"]
             survey_for_db = survey_for_db.round(decimals=1)
-            try:
-                api10_value = self.get_API10_from_well_API(api12)
-                label = (
-                    self.output_data_api12_df[
-                        self.output_data_api12_df.API10 == api10_value
-                    ]["Well Name"].values[0]
-                    + "-"
-                    + self.output_data_api12_df[
-                        self.output_data_api12_df.API10 == api10_value
-                    ]["Sidetrack and Bypass"].values[0]
-                )
-                label = label.strip()
-            except Exception:
-                label = str(api12)
+            label = self._well_path_label(api12)
             output_well_path_for_db = {
                 "data": survey_for_db.to_dict(orient="records"),
                 "label": label,
@@ -819,6 +810,42 @@ class WellAPI12:
 
         return survey_xyz_wh_adjusted
 
+    def _well_path_label(self, api12):
+        """Return "<Well Name>-<Sidetrack and Bypass>" for one borehole.
+
+        Sidetracks and bypasses share an API10, so the row is matched on the
+        full API12, comparing int, float and string spellings alike (#493:
+        every Julia sidetrack was labelled ST00BP00). A borehole without a
+        row of its own takes only the well name from an API10 sibling and
+        keeps its own API12 in place of the unknown suffix, for example
+        "JU102-608124003301"; a sibling's suffix is never borrowed. Without
+        a metadata table or any matching well, the bare API12 is returned.
+        """
+        fallback = str(api12)
+        df = getattr(self, "output_data_api12_df", None)
+        if not isinstance(df, pd.DataFrame) or "API12" not in df.columns:
+            return fallback
+
+        def text(value):
+            return "" if pd.isna(value) else str(value).strip()
+
+        try:
+            rows = select_by_api(df, api12, column="API12")
+            if not rows.empty:
+                name = text(rows["Well Name"].iloc[0])
+                suffix = text(rows["Sidetrack and Bypass"].iloc[0])
+                if name and suffix:
+                    return f"{name}-{suffix}"
+                return f"{name}-{fallback}" if name else fallback
+            key = normalize_api_well_number(pd.Series([api12])).iloc[0]
+            if pd.isna(key) or len(key) != 12 or "API10" not in df.columns:
+                return fallback
+            siblings = df[api_matches(df["API10"], key[:10])]
+            names = [n for n in siblings["Well Name"].map(text) if n]
+            return f"{names[0]}-{fallback}" if names else fallback
+        except Exception:
+            return fallback
+
     def export_well_paths(self, output_path=None, field_name=""):
         """Export computed well paths as a renderer-agnostic JSON payload.
 
@@ -835,20 +862,9 @@ class WellAPI12:
         if not getattr(self, "output_data_well_path", None):
             return None
 
-        labels = {}
-        for api12 in self.output_data_well_path:
-            try:
-                api10 = self.get_API10_from_well_API(api12)
-                rows = self.output_data_api12_df[
-                    self.output_data_api12_df.API10 == api10
-                ]
-                labels[api12] = (
-                    rows["Well Name"].values[0]
-                    + "-"
-                    + rows["Sidetrack and Bypass"].values[0]
-                ).strip()
-            except Exception:
-                labels[api12] = str(api12)
+        labels = {
+            api12: self._well_path_label(api12) for api12 in self.output_data_well_path
+        }
 
         payload = build_well_paths_payload(
             self.output_data_well_path, labels, field_name=field_name

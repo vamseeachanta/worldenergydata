@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "notes": "USGS 3DEP staged 1/3 arc-second tiles downloaded once and inspected (#933). The tiles are not in git; verify_dem_tile checks a local copy against its row. Engineering suitability is not evaluated.",
+  "files": [
+    {
+      "source_id": "usgs_3dep_staged_tiles",
+      "tile": "n30w096",
+      "file": "USGS_13_n30w096.tif",
+      "source_url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n30w096/USGS_13_n30w096.tif",
+      "size_bytes": 487781914,
+      "sha256": "33a986ecb9abf0bf5a1a0544f30d4b40ebdf4466ee473ae1b3f01509a46e440e",
+      "retrieved_at": "2026-12-26T09:15:58+00:00",
+      "server": {
+        "listing_url": "https://prd-tnm.s3.amazonaws.com/?prefix=StagedProducts/Elevation/13/TIFF/current/n30w096/",
+        "last_modified": "2026-06-24T22:03:17.000Z",
+        "etag": "cd8d0744b7df64f523eb7017ed92dda4-94",
+        "size_bytes": 487781914,
+        "checked_at": "2026-12-26T09:17:00+00:00"
+      },
+      "license": "US Government public domain (USGS 3DEP)",
+      "format": "GeoTIFF",
+      "convention_evidence": {
+        "status": "inspected",
+        "date_utc": "2026-12-26T09:25:00+00:00",
+        "geotiff": {
+          "basis": "tags read from the downloaded file with rasterio 1.5.2 (GDAL GTiff driver)",
+          "tiff_signature": "II*\\x00",
+          "layout": "COG",
+          "compression": "LZW",
+          "predictor": 3,
+          "width": 10812,
+          "height": 10812,
+          "band_count": 1,
+          "dtype": "float32",
+          "crs_authority": "EPSG:4269",
+          "crs_name": "NAD83",
+          "vertical_crs_in_file": null,
+          "band_units_in_file": null,
+          "area_or_point": "Area",
+          "pixel_size_deg": [9.259259269220167e-05, 9.25925927753796e-05],
+          "bounds_deg": {
+            "left": -96.00055555579365,
+            "bottom": 28.999444443507116,
+            "right": -94.99944444360557,
+            "top": 30.00055555659452
+          },
+          "nodata": -999999.0,
+          "overview_factors": [2, 4, 8, 16, 32],
+          "embedded_statistics": {
+            "minimum": -10.400019645691,
+            "maximum": 89.319076538086,
+            "mean": 17.826105012944,
+            "valid_percent": 99.999
+          }
+        },
+        "full_read": {
+          "basis": "band 1 read in full on 2026-12-26; cells equal to nodata excluded",
+          "cells": 116899344,
+          "valid_cells": 116899308,
+          "nodata_cells": 36,
+          "nan_cells": 0,
+          "minimum": -10.400019645690918,
+          "maximum": 89.31907653808594
+        },
+        "vertical": {
+          "basis": "publisher FGDC metadata beside the tile, section spref/vertdef/altsys",
+          "metadata_url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n30w096/USGS_13_n30w096.xml",
+          "metadata_size_bytes": 12100,
+          "metadata_sha256": "dd5cd134a3d42e025da44b75c9036bf246a04ae8527a45c21bd04c57c04e81cf",
+          "metadata_title": "USGS 1/3 Arc Second n30w096 20260623",
+          "metadata_pubdate": "20260623",
+          "horizdn": "North American Datum of 1983",
+          "altdatum": "North American Vertical Datum of 1988",
+          "altunits": "meters",
+          "altres": 1.0
+        }
+      },
+      "tnm_product": {
+        "basis": "TNM products API v1 item for this tile and publication; the current staged object is tied to it by S3 ETag and byte count",
+        "api_url": "https://tnmaccess.nationalmap.gov/api/v1/products?datasets=National%20Elevation%20Dataset%20(NED)%201/3%20arc-second&bbox=-95.6,29.6,-95.4,29.8&max=20",
+        "retrieved_at": "2026-12-26T10:20:00+00:00",
+        "items_returned": 5,
+        "source_id": "6a427cc51ba49b09ad1760c5",
+        "title": "USGS 1/3 Arc Second n30w096 20260623",
+        "publication_date": "2026-06-23",
+        "date_created": "2026-06-29T08:10:13.062-06:00",
+        "last_updated": "2026-06-29T08:10:18.942-06:00",
+        "format": "GeoTIFF",
+        "size_bytes": 487781914,
+        "download_url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/historical/n30w096/USGS_13_n30w096_20260623.tif",
+        "meta_url": "https://www.sciencebase.gov/catalog/item/6a427cc51ba49b09ad1760c5",
+        "object_match": {
+          "basis": "HTTP HEAD of the current and historical objects on 2026-12-26T10:20:50Z; equal multipart ETag and Content-Length, not a SHA-256 of the historical object",
+          "current_etag": "\"cd8d0744b7df64f523eb7017ed92dda4-94\"",
+          "current_size_bytes": 487781914,
+          "current_last_modified": "2026-06-24T22:03:17Z",
+          "historical_etag": "\"cd8d0744b7df64f523eb7017ed92dda4-94\"",
+          "historical_size_bytes": 487781914,
+          "historical_last_modified": "2026-06-24T22:03:06Z"
+        },
+        "other_publications_listed": ["2010-02-01", "2020-02-10", "2021-11-03", "2024-02-29"]
+      },
+      "qualification": "NOT_EVALUATED"
+    }
+  ]
+}

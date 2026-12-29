@@ -308,3 +308,28 @@ class TestBuildCashFlowSchedule:
         )
         assert schedule.opex[1] == pytest.approx(100_000.0)
         assert schedule.opex[2] == pytest.approx(80_000.0)
+
+
+# ---------------------------------------------------------------------------
+# Finite-value guard: 0-d and 2-D inputs (#2805)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("value", [float("nan"), np.float32("inf"), np.array(np.nan)])
+def test_a_missing_scalar_production_raises_value_error_naming_it(value):
+    # A 0-d input used to be indexed on the error path (IndexError).
+    with pytest.raises(
+        ValueError, match=r"^production_boe_per_year must be finite, got (nan|inf)$"
+    ):
+        build_cash_flow_schedule([0], value, 70.0, 10.0, [0.0], 0.0, 0.0, 0.0)
+
+
+def test_a_missing_entry_of_a_2d_schedule_names_its_flat_index_and_value():
+    with pytest.raises(ValueError, match=r"^capex\[3\] must be finite, got nan$"):
+        CashFlowSchedule(
+            years=[0, 1],
+            capex=[[1.0, 2.0], [3.0, float("nan")]],
+            revenue=[0.0, 0.0],
+            opex=[0.0, 0.0],
+            carbon_cost=[0.0, 0.0],
+        )

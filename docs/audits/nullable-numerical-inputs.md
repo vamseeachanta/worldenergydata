@@ -16,6 +16,7 @@ missing comparison. Two required columns had no value check at all.
 | Mexico CNH `SenerProductionAdapter.fdas_inputs` | Checks completeness and signs after conversion to a NumPy float array. |
 | BSEE `SanctionedProjectDataset.validate_schema` | Tests cost and depth columns for missing values before accepting their ranges. |
 | Metocean `JointProbabilityModel.fit` | Rejects missing Hs and Tp before the pandas finite and positive reductions. |
+| BSEE financial `validate_production_data` and `FinancialAnalyzer.run_analysis` | Counts missing values in each numeric volume column and reports them with the negative check. The run unpacks the `(is_valid, errors)` result before testing it; before this, a tuple was always truthy and no failed check stopped the run. |
 | Cost `calibration.capex_estimator.conformal_radius` | Tests the NumPy float array of residuals for non-finite and negative values. |
 
 The regression cases in `tests/unit/fdas/core/test_config.py` supply a

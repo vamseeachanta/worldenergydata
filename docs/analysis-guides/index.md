@@ -9,7 +9,7 @@ The Analysis Guides provide detailed methodologies, best practices, and step-by-
 
 ## Available Analysis Methods
 
-### 💰 [Economic Evaluation](economic-evaluation/)
+### 💰 Economic Evaluation
 
 Comprehensive economic analysis tools for energy projects and investments.
 
@@ -33,7 +33,7 @@ Comprehensive economic analysis tools for energy projects and investments.
 - Tax and royalty calculations
 - Capital and operating cost modeling
 
-### 📈 [Production Analysis](production-analysis/)
+### 📈 Production Analysis
 
 Advanced techniques for analyzing well and field production performance.
 
@@ -57,7 +57,7 @@ Advanced techniques for analyzing well and field production performance.
 - Visualization of production trends
 - Integration with economic evaluation
 
-### 🏗️ [Field Development](field-development/)
+### 🏗️ Field Development
 
 Strategic analysis tools for field development planning and optimization.
 
