@@ -352,6 +352,18 @@ def test_profile_refuses_incomplete_or_invalid_endpoint(bad):
             depth_profile(grid, start, end, samples=3)
 
 
+@pytest.mark.parametrize("position", [0, 1])
+def test_profile_distinguishes_integer_coordinates_from_durations(position):
+    grid = DepthGrid(np.arange(2), np.arange(2), np.array([[10, np.nan], [20, np.nan]]))
+    point = (np.int32(1), np.int32(0))
+    endpoints = [point, (np.int32(1), np.int32(1))]
+    assert np.isnan(depth_profile(grid, *endpoints, samples=2)).all()
+    for bad in (np.timedelta64(1, "ns"), np.timedelta64(1, "D")):
+        endpoints[position] = (bad, 0)
+        with pytest.raises(ValueError, match="lon/lat"):
+            depth_profile(grid, *endpoints, samples=2)
+
+
 @pytest.mark.parametrize("depths", [[[-9999, 12]], [[np.inf, 12]], [[True, False]]])
 def test_grid_refuses_invalid_water_depths(depths):
     with pytest.raises(ValueError, match="depth"):

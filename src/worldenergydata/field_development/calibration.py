@@ -18,7 +18,8 @@ established by those tests.
 
 The default catalog supplies water depth, fluid and region. Regional affinity
 can change the ranking. Satellite label correction requires a matching name
-and explicit location. A shared regional scoring preference is insufficient.
+and the same recognized catalog location. An unknown location or a shared
+regional scoring preference is insufficient.
 Without an independently established host distance, a tieback is infeasible.
 """
 

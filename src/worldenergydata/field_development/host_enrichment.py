@@ -41,6 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+from worldenergydata.field_development.basin import region_to_basin
 from worldenergydata.field_development.catalog_validation_common import require
 from worldenergydata.field_development.data_availability import require_available_source
 from worldenergydata.field_development.enums import ConceptType
@@ -60,7 +61,7 @@ GOM_TYPICAL_TIEBACK_KM = 25.0
 _MIN_HOST_MATCH_LEN = 4
 
 # Only explicit aliases qualify. Scoring priors group distinct countries.
-_LOCATION_ALIASES = {"gulf of mexico": "gom", "us gulf of mexico": "gom"}
+_LOCATION_ALIASES = {"gom": "gulf of mexico", "us gulf of mexico": "gulf of mexico"}
 
 
 @dataclass(frozen=True)
@@ -243,9 +244,10 @@ def correct_satellite_labels(
 
     Accept a list of FieldConcept records and a list of HostRecord records
     (None loads the registry). A normalized satellite name must match within
-    the same explicit region, ignoring case and surrounding whitespace and
-    accepting Gulf of Mexico aliases. Missing or conflicting location evidence
-    leaves the supplied label intact. Never supply a missing label or features.
+    the same recognized catalog location, ignoring case and surrounding
+    whitespace and accepting Gulf of Mexico aliases. Missing, unrecognized or
+    conflicting locations leave the label intact. Never supply a missing label
+    or features.
     """
     require(
         isinstance(fields, list) and all(isinstance(f, FieldConcept) for f in fields),
@@ -261,10 +263,11 @@ def correct_satellite_labels(
         if not _has_text(host.general_location):
             continue
         location = host.general_location.strip().casefold()
-        if _norm(location) in {"", "na", "nan", "none", "null", "unknown"}:
-            continue
         key = _LOCATION_ALIASES.get(location, location)
-        by_location.setdefault(key, []).append(host)
+        # Use the catalog vocabulary for recognition only. The same scoring
+        # basin can contain different countries, or both US and Gulf labels.
+        if region_to_basin(key) is not None:
+            by_location.setdefault(key, []).append(host)
 
     out: list[FieldConcept] = []
     for f in fields:

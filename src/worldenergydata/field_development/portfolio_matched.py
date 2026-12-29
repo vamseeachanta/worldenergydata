@@ -23,12 +23,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from worldenergydata.field_development.catalog_validation_common import require
 from worldenergydata.field_development.data_availability import require_available_source
 from worldenergydata.field_development.enums import ConceptType
 from worldenergydata.field_development.host_enrichment import correct_satellite_labels
 from worldenergydata.field_development.models import FieldConcept
 from worldenergydata.field_development.recommendation import recommend
-from worldenergydata.field_development.subseaiq import load_subseaiq_fields
+from worldenergydata.field_development.site_environment import _has_text
+from worldenergydata.field_development.subseaiq import (
+    AREA_ABBR,
+    bsee_block_key,
+    load_subseaiq_fields,
+)
 from worldenergydata.private_data import offshore_assets_dir
 
 
@@ -143,14 +149,27 @@ def build_portfolio(
 ) -> list[PortfolioRow]:
     """Build the matched-field portfolio rows from the curated data.
 
-    Join fields.csv inputs to crosswalk labels, correct satellite labels, then
-    recommend on a copy stripped of the as-built concept and operator.
+    Each input is a CSV path (None selects the configured catalog). Only a
+    recognized Gulf area in the matched BSEE code refines a US country label.
+    Correct satellite labels before scoring without the concept or operator.
     """
+    for path in (crosswalk_path, fields_path):
+        require(
+            path is None or isinstance(path, Path) or _has_text(path),
+            "expected a nonblank CSV path",
+        )
     matches = load_matched_crosswalk(crosswalk_path)
     catalog = {f.name: f for f in load_subseaiq_fields(csv_path=fields_path)}
-    concepts = [
-        to_concept_from_crosswalk(m, base=catalog.get(m.og_field_name)) for m in matches
-    ]
+    concepts = []
+    for match in matches:
+        concept = to_concept_from_crosswalk(
+            match, base=catalog.get(match.og_field_name)
+        )
+        if _has_text(concept.region) and concept.region.strip().casefold() == "us":
+            block = bsee_block_key(match.bsee_block_code)
+            if block is not None and block[0] in AREA_ABBR.values():
+                concept.region = "Gulf of Mexico"
+        concepts.append(concept)
     corrected = correct_satellite_labels(concepts)
     return [
         PortfolioRow(concept=c, match=m, recommended=top_recommendation(c))

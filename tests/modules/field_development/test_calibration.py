@@ -149,6 +149,31 @@ def test_matching_placeholders_are_not_geographic_evidence(missing):
     assert correct_satellite_labels([field], [host]) == [field]
 
 
+@pytest.mark.parametrize("location", ["Unknown region", "Not available", "123?!"])
+def test_unrecognized_location_cannot_turn_a_miss_into_a_hit(monkeypatch, location):
+    from tests.modules.field_development.test_host_enrichment import _registry
+    from worldenergydata.field_development import calibration, host_enrichment
+    from worldenergydata.field_development.enums import FluidType
+
+    host = replace(_registry()[1], general_location=location)
+    field = FieldConcept(
+        name="Synthetic Satellite",
+        region=location,
+        fluid_type=FluidType.OIL,
+        water_depth_m=np.int32(1000),
+        concept_type=ConceptType.FPSO,
+        distance_to_host_km=np.int32(20),
+        host_spare_capacity=True,
+    )
+    monkeypatch.setattr(host_enrichment, "load_host_registry", lambda: [host])
+    monkeypatch.setattr(calibration, "load_subseaiq_fields", lambda **kw: [field])
+    reports = compare_enrichment(fields=[field])
+    for report in (reports["enriched"], backtest_fields()):
+        assert report.confusion == {("fpso", "subsea_tieback"): 1}
+        assert report.top1 == 0 and report.n == 1
+    assert reports["baseline"].confusion == {("fpso", "tlp"): 1}
+
+
 @pytest.mark.parametrize("unknown", [float("nan"), float("inf")])
 def test_nonfinite_measurements_are_missing(unknown):
     jacket = FieldConcept(

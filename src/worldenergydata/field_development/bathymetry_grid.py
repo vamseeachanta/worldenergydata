@@ -11,13 +11,14 @@ from __future__ import annotations
 import math
 import zipfile
 from dataclasses import dataclass
-from numbers import Real
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 import numpy as np
 
 from .bathymetry import verify_file
+from .catalog_validation_common import require
+from .site_environment import _geographic_point
 from .terrain import TerrainFetchError, _validate_bbox
 
 
@@ -105,19 +106,27 @@ def depth_profile(
 ) -> Any:
     """Return nearest-cell depths along evenly spaced lon/lat points.
 
-    Points outside the grid centre extent are refused; ties select the first
-    axis cell. Missing bathymetry propagates as NaN without interpolation.
+    Supply a DepthGrid, two finite numeric WGS84 lon/lat pairs within its
+    centre extent and a Python integer sample count of at least two. Ties
+    select the first axis cell. Missing depth propagates as NaN.
     """
-    if isinstance(samples, bool) or not isinstance(samples, int) or samples < 2:
-        raise ValueError("samples must be an integer of at least two")
+    require(isinstance(grid, DepthGrid), "expected a DepthGrid")
+    require(
+        type(samples) is int and samples >= 2,
+        "samples must be an integer of at least two",
+    )
     for endpoint in (start, end):
-        if np.shape(endpoint) != (2,) or any(
-            not isinstance(value, Real)
-            or isinstance(value, bool)
-            or not math.isfinite(value)
-            for value in endpoint
-        ):
-            raise ValueError("points must be finite lon/lat pairs")
+        # Check scalars before coercion: a duration can look like an integer.
+        require(
+            isinstance(endpoint, (tuple, list, np.ndarray))
+            and getattr(endpoint, "ndim", 1) == 1
+            and len(endpoint) == 2
+            and all(
+                np.isscalar(v) and np.asarray(v).dtype.kind in "iuf" for v in endpoint
+            )
+            and _geographic_point(float(endpoint[0]), float(endpoint[1])),
+            "points must be finite lon/lat pairs",
+        )
     points = np.linspace(
         np.asarray(start, dtype=float), np.asarray(end, dtype=float), samples
     )
