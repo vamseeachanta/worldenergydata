@@ -83,6 +83,39 @@ def test_each_factor_is_sourced_and_unknown_scope_is_visible(basis):
     }
 
 
+@pytest.mark.parametrize(
+    "figure,keep",
+    [
+        ("NREL_fixed_bottom", [1, 2]),
+        ("NREL_fixed_bottom", [0, 2]),
+        ("NREL_fixed_bottom", [0, 1]),
+        ("NREL_fixed_bottom", []),
+        ("BVG_UK_reference", [1, 2]),
+    ],
+)
+def test_incomplete_scope_has_no_strict_cost(inputs, figure, keep):
+    fig = next(f for f in inputs["figures"] if f["id"] == figure)
+    partial = dict(fig, scope_steps=[fig["scope_steps"][i] for i in keep])
+    rows = cb.build_cost_basis(dict(inputs, figures=[partial]))
+    assert rows[-1]["strict_scope_usd_per_kw"] == cb.UNKNOWN
+
+
+def test_irena_needs_transmission_evidence_even_if_exclusions_are_resolved(inputs):
+    fig = next(f for f in inputs["figures"] if f["id"] == "IRENA_global_2024")
+    steps = [dict(item, action="none") for item in fig["scope_steps"][:3]]
+    rows = cb.build_cost_basis(dict(inputs, figures=[dict(fig, scope_steps=steps)]))
+    assert rows[-1]["strict_scope_usd_per_kw"] == cb.UNKNOWN
+
+
+@pytest.mark.parametrize("name", ["Construction financing", " construction FINANCING "])
+def test_duplicate_scope_deduction_is_refused(inputs, name):
+    fig = inputs["figures"][0]
+    steps = fig["scope_steps"]
+    duplicate = dict(fig, scope_steps=[*steps, dict(steps[1], item=name)])
+    with pytest.raises(cb.BasisError, match="duplicate"):
+        cb.build_cost_basis(dict(inputs, figures=[duplicate]))
+
+
 @pytest.mark.parametrize("error", ["wrong year", "no source", "missing index year"])
 def test_cannot_silently_change_the_basis(inputs, error):
     bad = json.loads(json.dumps(inputs))

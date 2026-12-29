@@ -96,7 +96,15 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
             fig.get("note", ""),
         )
     )
+    required = {"lease price", "construction financing", "decommissioning"}
+    if fig["id"] == "IRENA_global_2024":
+        required.add("transmission assets")
+    seen = set()
     for item in fig["scope_steps"]:
+        name = " ".join(item["item"].split()).casefold()
+        if name in seen:
+            raise BasisError(f"duplicate scope item {name!r} in {fig['id']}")
+        seen.add(name)
         step += 1
         action = item["action"]
         if action in ("remove", "add"):
@@ -212,7 +220,9 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
                 "divide by units of currency per USD",
             )
         )
-    unresolved = any(r["kind"] == "scope_unsourced" for r in rows)
+    unresolved = not required.issubset(seen) or any(
+        r["kind"] == "scope_unsourced" for r in rows
+    )
     rows[-1]["strict_scope_usd_per_kw"] = UNKNOWN if unresolved else value
     return rows
 
