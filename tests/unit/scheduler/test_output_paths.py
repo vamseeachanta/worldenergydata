@@ -5,10 +5,15 @@ No engineering coefficients or acceptance limits are used in these tests.
 """
 
 import json
+import os
 import socket
-from datetime import datetime, timezone
+import stat
+import subprocess
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 import yaml
 
@@ -616,3 +621,94 @@ def test_marked_stage_with_payload_blocks_publication(tmp_path):
     (stage / "daily.csv").write_text("value\n1\n")
     with pytest.raises(ValueError, match="Unexpected entry"):
         snapshot_outputs(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [".manifest-reports", ".manifest-reports/nested", "ordinary/deeper/link", "runs"],
+)
+def test_junction_never_scanned_or_published(root, monkeypatch, relative):
+    from worldenergydata.scheduler.output import current_output_files
+
+    job = WritingJob()
+    scheduler = make_scheduler(root, job)
+    output = root / "data/modules/example"
+    junction = output / relative
+    junction.parent.mkdir(parents=True)
+    outside = root / "outside"
+    outside.mkdir()
+    (outside / "daily.csv").write_bytes(b"external")
+    if os.name == "nt":
+        subprocess.run(["cmd", "/c", "mklink", "/J", junction, outside], check=True)
+    else:
+        junction.mkdir()
+        (junction / "daily.csv").write_bytes(b"external")
+        monkeypatch.setattr(Path, "is_junction", lambda p: p == junction, raising=False)
+
+    original = os.scandir
+
+    def guarded_scan(path):
+        if not isinstance(path, int):
+            assert Path(path) != junction, "descended into junction"
+        return original(path)
+
+    monkeypatch.setattr(os, "scandir", guarded_scan)
+    live = output / "manifest.json"
+    live.write_bytes(b"previous")
+    assert list(current_output_files(output)) == [live]
+    result = scheduler.run_once(job.name)
+    assert result.status == "failure"
+    assert "junction" in result.error_msg
+    assert live.read_bytes() == b"previous"
+    if relative == "runs":
+        monkeypatch.setattr(os, "scandir", original)
+        assert [path.name for path in junction.iterdir()] == ["daily.csv"]
+    else:
+        assert not list((output / "runs").rglob("daily.csv"))
+        assert not list((output / "runs").rglob("manifest.json"))
+
+
+def test_output_walks_require_path_objects():
+    from worldenergydata.scheduler.output import current_output_files, snapshot_outputs
+
+    for bad in (
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        float("nan"),
+        None,
+        timedelta(days=1),
+        datetime(2025, 1, 1),
+        np.timedelta64(1, "D"),
+        np.datetime64("2025-01-01"),
+        1j,
+        "  ",
+        np.int32(1),
+    ):
+        with pytest.raises(ValueError, match="output_dir"):
+            list(current_output_files(bad))
+        with pytest.raises(ValueError, match="output_dir"):
+            snapshot_outputs(bad)
+
+
+def test_junction_without_pathlib_support(root, monkeypatch):
+    """Older Windows runtimes identify mount points by the lstat tag."""
+    from worldenergydata.scheduler.output import current_output_files, snapshot_outputs
+
+    junction = root / ".manifest-reports"
+    junction.mkdir()
+    (junction / "daily.csv").write_bytes(b"external")
+    tag = object()
+    original = Path.lstat
+
+    def lstat(path):
+        if path == junction:
+            return SimpleNamespace(st_mode=original(path).st_mode, st_reparse_tag=tag)
+        return original(path)
+
+    monkeypatch.setattr(Path, "is_junction", None, raising=False)
+    monkeypatch.setattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", tag, raising=False)
+    monkeypatch.setattr(Path, "lstat", lstat)
+    assert not list(current_output_files(root))
+    with pytest.raises(ValueError, match="junction"):
+        snapshot_outputs(root)
