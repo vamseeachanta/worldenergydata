@@ -302,6 +302,26 @@ def test_hazards_use_selected_tieback_including_zero():
         assert risk.severity == RiskSeverity.HIGH
 
 
+def test_nonfinite_tieback_falls_back_to_host_distance():
+    line = FieldConcept(
+        name="Synthetic",
+        fluid_type=FluidType.OIL,
+        gor_scf_stb=3000,
+        water_depth_m=1000,
+        wax_appearance_temp_c=20,
+        distance_to_host_km=40,
+    )
+    for value in (float("nan"), float("inf")):
+        line.tieback_distance_km = value
+        result = assess_flow_assurance(line)
+        assert result.hydrate.severity == RiskSeverity.CRITICAL
+        assert result.wax.severity == RiskSeverity.CRITICAL
+        assert result.slugging.severity == RiskSeverity.HIGH
+        assert line.flowline_length_km == 40
+    line.distance_to_host_km = float("nan")
+    assert line.flowline_length_km is None
+
+
 def test_nan_wax_temperature_prevents_overall_low():
     line = FieldConcept(
         name="Synthetic",

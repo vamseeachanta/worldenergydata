@@ -73,8 +73,11 @@ def classify_tree_type(host_type_text: str) -> tuple[str | None, str]:
     if not host_type_text:
         return (None, "")
     low = host_type_text.lower()
-    match = re.search(r"\b(wet|dry)[\s-]+trees?\b", low)
-    explicit = match.group(1) if match else None
+    explicit = None
+    for match in re.finditer(r"\b(?:(no|not|without)\s+)?(wet|dry)[\s-]+trees?\b", low):
+        if not match.group(1):
+            explicit = match.group(2)
+            break
     for keywords, concept in _KEYWORD_RULES:
         if any(re.search(k, low) for k in keywords):
             tree = explicit or ("dry" if concept in _DRY_TREE else "wet")

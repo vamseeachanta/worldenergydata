@@ -76,5 +76,13 @@ def test_explicit_tree_type_overrides_hull_default():
     assert classify_tree_type("dry trees on semisub") == ("dry", "Semisub FPU")
 
 
+def test_negated_tree_type_does_not_override_hull_default():
+    host = "Semisubmersible FPU (no dry trees)"
+    assert classify_tree_type(host) == ("wet", "Semisub FPU")
+    assert classify_tree_type("Spar without wet-trees") == ("dry", "Spar")
+    assert classify_tree_type("Spar (no dry trees, wet trees only)") == ("wet", "Spar")
+    assert classify_tree_type("No dry trees") == (None, "")
+
+
 def test_spare_capacity_is_not_a_spar():
     assert classify_tree_type("FPSO with spare capacity") == ("wet", "FPSO")
