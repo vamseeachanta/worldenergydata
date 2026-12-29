@@ -26,6 +26,7 @@ from typing import List, Optional
 from uuid import uuid4
 
 import typer
+from pydantic import validate_call
 from rich.console import Console
 from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
@@ -1556,20 +1557,21 @@ def build_field_architecture_portfolio_command(
 
 
 @app.command()
+@validate_call(config={"strict": True})
 def analyze(
     district: Optional[str] = typer.Option(
         None, "--district", "-d", help="RRC district to analyze (e.g., '08', '7B')"
     ),
     county: Optional[str] = typer.Option(
-        None, "--county", "-c", help="County name to analyze"
+        None, "--county", "-c", help="County filtering is unsupported"
     ),
     operator: Optional[str] = typer.Option(
-        None, "--operator", help="Operator name to filter analysis"
+        None, "--operator", help="Operator filtering is unsupported"
     ),
     include_economics: bool = typer.Option(
         False,
         "--include-economics",
-        help="Include economic analysis (production value, etc.)",
+        help="Economic analysis is unsupported",
     ),
     output: Path = typer.Option(
         Path("./reports/texas_rrc"),
@@ -1591,10 +1593,16 @@ def analyze(
 
     Aggregate one local production CSV by district into a new JSON report.
 
-    Supply input and output directories and optionally a valid RRC district
-    name. Omit the filter to include unclassified production under JSON null.
-    The CSV needs unique normalized headers, district or district_name, and
-    a recognized volume column. Populated district aliases must agree.
+    Supply input and output directories, an optional RRC district name and
+    an optional verbose flag. County, operator and economics are unsupported.
+    Omit the district filter to include unclassified production under JSON null.
+
+    Each row must match the unique normalized headers, including district or
+    district_name and a recognized volume column. Integral decimal district
+    names such as 5.0 match 05. Populated district aliases must agree.
+    A lease_number is one to ten digits or blank. Counts ignore surrounding
+    whitespace, leading zeros and blank identifiers.
+    Explicitly blank volume cells follow the processor's zero convention.
 
     Examples:
         worldenergydata texas-rrc analyze
@@ -1640,6 +1648,7 @@ def analyze(
 
             try:
                 from worldenergydata.texas_rrc.analysis import TexasRRCAnalysis
+                from worldenergydata.texas_rrc.data.loaders import CSVLoader
 
                 progress.update(
                     task, advance=20, description="[cyan]Loading analysis module..."
@@ -1668,12 +1677,19 @@ def analyze(
                     if not district_columns:
                         raise ValueError("Production CSV requires district names")
 
+                    loader = CSVLoader()
                     records = []
                     for row in reader:
+                        # DictReader pads short rows with None and stores
+                        # extra fields under a None key. A blank cell is "".
+                        if None in row or None in row.values():
+                            raise ValueError(
+                                f"Wrong field count on line {reader.line_num}"
+                            )
                         # Keep unknown codes distinct until conflicts are checked.
                         codes = set()
                         for column in district_columns:
-                            value = (row.pop(column) or "").strip()
+                            value = loader._convert_value("district", row.pop(column))
                             if value:
                                 codes.add(
                                     validator.normalize_district(value) or value.upper()
@@ -1683,8 +1699,16 @@ def analyze(
                                 f"Conflicting district names on line {reader.line_num}"
                             )
                         row["district"] = next(iter(codes), "")
-                        if district is None or row["district"] == district:
-                            records.append(row)
+                        if district is not None and row["district"] != district:
+                            continue
+                        if "lease_number" in row:
+                            lease = row["lease_number"].strip()
+                            if lease and not validator.validate_lease_number(lease)[0]:
+                                raise ValueError(
+                                    f"Invalid lease number on line {reader.line_num}"
+                                )
+                            row["lease_number"] = int(lease) if lease else None
+                        records.append(row)
                 config = {
                     "basename": "texas_rrc",
                     "texas_rrc": {},

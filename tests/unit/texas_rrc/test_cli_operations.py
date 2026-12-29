@@ -1,13 +1,14 @@
 """Texas RRC CLI regressions with local data and simulated downloads."""
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import Mock
 
+import numpy as np
 import pytest
 from typer.testing import CliRunner
 
-from worldenergydata.cli.commands.texas_rrc import app
+from worldenergydata.cli.commands.texas_rrc import analyze, app
 from worldenergydata.texas_rrc.data.texas_rrc_data import TexasRRCData
 
 
@@ -81,6 +82,110 @@ def test_analyze_only_selected_district(tmp_path):
     (row,) = report["aggregated_data"]
     assert row["district"] == "08"
     assert row["oil_production"] == 100
+
+
+@pytest.mark.parametrize("options", [[], ["--district", "05"]])
+@pytest.mark.parametrize(
+    "content",
+    [
+        "district,oil_production\n05,100\n5.0,200\n",
+        "District Name,district,oil_production\n 05.00 ,05,100\n5.0,,200\n",
+    ],
+    ids=["district", "aliases"],
+)
+def test_analyze_normalizes_decimal_districts(tmp_path, content, options):
+    (tmp_path / "production.csv").write_text(content)
+    result = invoke(
+        "analyze", "--data-path", str(tmp_path), "-o", str(tmp_path), *options
+    )
+    assert result.exit_code == 0, result.output
+    report = json.loads(next(tmp_path.glob("*.json")).read_text())
+    (row,) = report["production"]["aggregated_data"]
+    assert row["district"] == "05"
+    assert row["oil_production"] == 300
+
+
+@pytest.mark.parametrize(
+    "leases,expected",
+    [
+        (("123456", " 123456 ", ""), 1),
+        (("001234", "1234", "5678"), 2),
+        (("", "  ", ""), 0),
+    ],
+)
+def test_analyze_counts_only_distinct_reported_leases(tmp_path, leases, expected):
+    (tmp_path / "production.csv").write_text(
+        "district,oil_production,lease_number\n"
+        f"08,100,{leases[0]}\n08,200,{leases[1]}\n08,300,{leases[2]}\n"
+    )
+    result = invoke(
+        "analyze", "--district", "08", "--data-path", str(tmp_path), "-o", str(tmp_path)
+    )
+    assert result.exit_code == 0, result.output
+    report = json.loads(next(tmp_path.glob("*.json")).read_text())
+    (row,) = report["production"]["aggregated_data"]
+    assert row["oil_production"] == 600
+    assert row["lease_count"] == expected
+
+
+@pytest.mark.parametrize("lease", ["NaN", "None", "123.5", "True", "invalid"])
+def test_analyze_rejects_malformed_lease_number(tmp_path, lease):
+    (tmp_path / "production.csv").write_text(
+        f"district,oil_production,lease_number\n08,100,{lease}\n"
+    )
+    result = invoke("analyze", "--data-path", str(tmp_path), "-o", str(tmp_path))
+    assert result.exit_code == 1
+    assert "lease" in result.output.lower()
+    assert not list(tmp_path.glob("*.json"))
+
+
+@pytest.mark.parametrize(
+    "rows,line", [("08\n", 2), ("08,100\n01\n", 3), ("08,100,200\n", 2)]
+)
+def test_analyze_rejects_wrong_width_before_filtering(tmp_path, rows, line):
+    (tmp_path / "production.csv").write_text(f"district,oil_production\n{rows}")
+    result = invoke(
+        "analyze", "--district", "08", "--data-path", str(tmp_path), "-o", str(tmp_path)
+    )
+    assert result.exit_code == 1
+    assert f"line {line}" in result.output
+    assert not list(tmp_path.glob("*.json"))
+
+
+def test_analyze_explicit_blank_cells_keep_the_record(tmp_path):
+    (tmp_path / "production.csv").write_text(
+        "district,oil_production,lease_number\n08,,\n"
+    )
+    result = invoke("analyze", "--data-path", str(tmp_path), "-o", str(tmp_path))
+    assert result.exit_code == 0, result.output
+    report = json.loads(next(tmp_path.glob("*.json")).read_text())["production"]
+    assert report["total_records"] == 1
+    (row,) = report["aggregated_data"]
+    assert row["oil_production"] == 0
+    assert row["lease_count"] == 0
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        np.bool_(False),
+        np.int32(1),
+        np.ma.masked,
+        float("nan"),
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2025, 1, 1),
+        np.datetime64("2025-01-01"),
+        1 + 2j,
+        "false",
+    ],
+)
+def test_analyze_requires_a_boolean_verbose_flag(tmp_path, value):
+    (tmp_path / "production.csv").write_text("district,oil_production\n08,100\n")
+    with pytest.raises(ValueError):
+        analyze(None, None, None, False, tmp_path, tmp_path, value)
+    assert not list(tmp_path.glob("*.json"))
 
 
 def test_status_ignores_dates(tmp_path):
