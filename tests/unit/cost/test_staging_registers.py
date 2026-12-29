@@ -9,8 +9,10 @@ allowed: the register leaves a figure blank when no public source gives it.
 from __future__ import annotations
 
 import csv
-import re
+import math
+from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -74,8 +76,6 @@ NON_NEGATIVE_NUMBERS = (
     "RECOVERABLE_RESOURCE_MMBOE",
 )
 
-DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-
 
 def _rows(name: str) -> tuple[list[str], list[dict[str, str]]]:
     with (STAGING / name).open(encoding="utf-8", newline="") as fh:
@@ -125,12 +125,19 @@ def test_project_key_unique_across_tranches():
 @pytest.mark.parametrize("name", sorted(EXPECTED_ROWS))
 def test_every_row_cites_a_source(name):
     _, rows = _rows(name)
-    bad = [
-        r["PROJECT"]
-        for r in rows
-        if not r["SOURCE_URL"].startswith(("http://", "https://"))
-        or not DATE_RE.match(r["ACCESSED_DATE"].strip())
-    ]
+    bad = []
+    for r in rows:
+        url = r["SOURCE_URL"]
+        accessed = r["ACCESSED_DATE"].strip()
+        try:
+            if (
+                not url.startswith(("http://", "https://"))
+                or not urlsplit(url).hostname
+                or date.fromisoformat(accessed).isoformat() != accessed
+            ):
+                bad.append(r["PROJECT"])
+        except ValueError:
+            bad.append(r["PROJECT"])
     assert not bad, bad
 
 
@@ -144,7 +151,8 @@ def test_numbers_are_well_formed(name):
             if not value:
                 continue
             try:
-                if float(value) < 0:
+                number = float(value)
+                if not math.isfinite(number) or number < 0:
                     bad.append((r["PROJECT"], col, value))
             except ValueError:
                 bad.append((r["PROJECT"], col, value))

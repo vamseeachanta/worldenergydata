@@ -19,10 +19,13 @@ The schema is documented in ``docs/modules/cost/SANCTIONED_REGISTER_2016_2026.md
 from __future__ import annotations
 
 import csv
+import math
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
 #: Tranche key -> file name under ``data/modules/cost/staging``.
 TRANCHES: dict[str, str] = {
@@ -166,7 +169,12 @@ def _blank(value: str | None) -> bool:
 
 
 def _float(value: str | None) -> float | None:
-    return None if _blank(value) else float(str(value).strip().replace(",", ""))
+    if _blank(value):
+        return None
+    number = float(str(value).strip().replace(",", ""))
+    if not math.isfinite(number):
+        raise ValueError(f"expected a finite number, got {value!r}")
+    return number
 
 
 def _int(value: str | None) -> int | None:
@@ -240,8 +248,20 @@ def check_row(row: RegisterRow, record: dict[str, str]) -> list[str]:
         problems.append("PROJECT is blank")
     if row.confidence not in CONFIDENCE_LEVELS:
         problems.append(f"CONFIDENCE {row.confidence!r} not in high/medium/low")
-    if not row.source_url.startswith(("https://", "http://")):
-        problems.append("SOURCE_URL is not an http(s) URL")
+    try:
+        host = urlsplit(row.source_url).hostname
+    except ValueError:
+        host = None
+    if not row.source_url.startswith(("https://", "http://")) or not host:
+        problems.append("SOURCE_URL must be an http(s) URL with a hostname")
+    try:
+        valid_date = (
+            date.fromisoformat(row.accessed_date).isoformat() == row.accessed_date
+        )
+    except ValueError:
+        valid_date = False
+    if not valid_date:
+        problems.append("ACCESSED_DATE must be a calendar date in YYYY-MM-DD format")
     if not row.page_reference:
         problems.append("PAGE_REFERENCE is blank")
     low, high = FID_YEAR_RANGE

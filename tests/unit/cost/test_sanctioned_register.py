@@ -171,6 +171,7 @@ def _write(path, sr, overrides, extra_columns=()):
     record.update(
         PROJECT="Example field",
         SOURCE_URL="https://example.org/release",
+        ACCESSED_DATE="2024-02-29",
         PAGE_REFERENCE="p.1",
         CONFIDENCE="medium",
         FID_YEAR="2020",
@@ -194,6 +195,23 @@ def test_not_public_text_reads_as_blank(sr, tmp_path):
         row.quantities["water_depth_m"] is None and row.quantities["tieback_km"] is None
     )
     assert not row.has_capex
+
+
+@pytest.mark.parametrize("value", ["NaN", "Infinity"])
+def test_nonfinite_capex_is_rejected(sr, tmp_path, value):
+    path = _write(
+        tmp_path / "t.csv",
+        sr,
+        {
+            "SANCTIONED_CAPEX_USD_MM": value,
+            "CAPEX_SCOPE": "gross",
+            "CAPEX_BASIS": "announced",
+            "CAPEX_STATEMENT_YEAR": "2020",
+            "QUOTED_TEXT": "Project cost",
+        },
+    )
+    with pytest.raises(sr.RegisterError, match="finite"):
+        sr.read_tranche(path, "t")
 
 
 @pytest.mark.parametrize(
@@ -221,6 +239,8 @@ def test_not_public_text_reads_as_blank(sr, tmp_path):
         ({"FID_YEAR": "2014"}, "outside 2016-2026"),
         ({"CONFIDENCE": "certain"}, "CONFIDENCE"),
         ({"SOURCE_URL": "Operator release"}, "SOURCE_URL"),
+        ({"SOURCE_URL": "https://"}, "SOURCE_URL"),
+        ({"ACCESSED_DATE": "2026-02-29"}, "ACCESSED_DATE"),
         ({"WATER_DEPTH_M": "about 1500"}, "line 2"),
     ],
 )
