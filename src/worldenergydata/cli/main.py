@@ -115,12 +115,13 @@ def status() -> None:
     Reads ``_metadata.json`` from each module under ``data/modules/`` and
     displays a colour-coded freshness table.  Green = refreshed within
     30 days, yellow = 31-90 days, red = older than 90 days or never.
-    Refresh times require timestamp text with a timezone. Counts and sizes
-    require nonnegative JSON integers.
+    YYYY-MM-DD dates use midnight UTC. Timestamps require a timezone.
+    Counts and sizes require nonnegative JSON integers.
 
     Run ``python3 scripts/generate_metadata.py`` to regenerate metadata.
     """
     import json
+    import re
     from datetime import datetime, timezone
     from pathlib import Path
 
@@ -202,6 +203,11 @@ def status() -> None:
 
         last_refresh = meta.get("last_refresh")
         age_days = None
+        # generate_metadata.py records the refresh date without a clock.
+        if isinstance(last_refresh, str) and re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}", last_refresh
+        ):
+            last_refresh += "T00:00:00Z"
         # Require a clock so numeric strings cannot become Unix timestamps.
         if isinstance(last_refresh, str) and ":" in last_refresh:
             try:
