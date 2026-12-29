@@ -12,10 +12,11 @@ import csv
 import importlib.util
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -246,6 +247,42 @@ def test_invalid_counts_fail_validation(importer, field, value):
     valid = importer.normalize_data(row)
     assert type(valid[field]) is int
     assert importer.validate_data(valid)
+
+
+@pytest.mark.parametrize("field", COUNT_FIELDS)
+def test_validate_previous_records_without_count_diagnostics(importer, field):
+    """An older normalizer could emit -1 for '-1.0' without a marker."""
+    record = {
+        "bsee_incident_id": "1",
+        "operator": "test",
+        "incident_date": datetime(2024, 1, 1),
+        "severity": "minor",
+        "incident_type": "spill",
+    }
+    assert importer.validate_data(record)
+    for value in (None, 0, np.int32(2)):
+        assert importer.validate_data({**record, field: value})
+    assert not importer.validate_data({**record, field: 0, "_invalid_counts": [field]})
+    assert not importer.validate_data({**record, field: 0, "_invalid_counts": None})
+    for value in (
+        -1,
+        np.int32(-1),
+        1.5,
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        float("nan"),
+        float("inf"),
+        timedelta(days=1),
+        np.timedelta64(1, "ns"),
+        datetime(2024, 1, 1),
+        np.datetime64("2024-01-01"),
+        1 + 0j,
+        "bad",
+    ):
+        importer.validation_errors.clear()
+        assert not importer.validate_data({**record, field: value}), value
+        assert any(field in error for error in importer.validation_errors)
 
 
 @pytest.mark.parametrize("field", COUNT_FIELDS)
