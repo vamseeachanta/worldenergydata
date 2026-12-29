@@ -229,6 +229,14 @@ def _build_wed_cfg(row: dict, params: dict | None) -> dict:
     return cfg
 
 
+def _caller_output_directory(caller_cfg: dict | None):
+    """Return the caller's ``file_management.output_directory``, if set."""
+    section = (caller_cfg or {}).get("file_management")
+    if isinstance(section, dict) and section.get("output_directory"):
+        return section["output_directory"]
+    return None
+
+
 def run_workflow(
     workflow_id: str | None = None,
     params: dict | None = None,
@@ -254,6 +262,11 @@ def run_workflow(
     from assetutilities.workflow_api.runner import ResultLocator, extract_result
 
     wid = workflow_id or "(inline-cfg)"
+    # An embedded run writes to a temporary root and returns its results in
+    # the envelope, so a caller's output folder is not used. It used to be
+    # dropped without a message (#2506); now it is named in the warnings.
+    caller_cfg = cfg if cfg is not None else params
+    unused_output_dir = _caller_output_directory(caller_cfg)
     try:
         if cfg is None:
             row = _resolve_wed_registry_row(workflow_id)
@@ -288,6 +301,12 @@ def run_workflow(
                 shutil.rmtree(root, ignore_errors=True)
 
         payload, warns, rhash = _run_once()
+        if unused_output_dir is not None:
+            warns = list(warns) + [
+                f"file_management.output_directory={unused_output_dir!r} is not "
+                "used in an embedded run; the results are returned in this "
+                "envelope and the temporary output folder is removed"
+            ]
         repro = compute_reproducible(lambda: _run_once()[2], rhash, verify_reproducible)
         return ResultEnvelope(
             workflow_id=wid,
