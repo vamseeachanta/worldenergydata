@@ -54,9 +54,12 @@ VERIFICATION_STATUSES = frozenset({"unverified", "landing_page_verified"})
 def validate_inventory(rows: Iterable[Mapping[str, object]]) -> list[dict[str, str]]:
     """Return copied rows, rejecting incomplete or ambiguous metadata.
 
-    Use the literal ``unknown`` for undetermined access, format or rights.
+    Each row maps the required keys to nonempty strings. Use the literal
+    ``unknown`` for undetermined access, format or rights.
     ``verification_time`` is the timezone-aware time of the metadata check,
     including an unsuccessful attempt when the status is ``unverified``.
+    Supply YYYY-MM-DD and HH:MM (optional seconds and fractional seconds)
+    separated by T or a space, with Z or a signed HH:MM offset.
     Validation checks structure, not source authority, access or permissions.
     """
     if isinstance(rows, (str, bytes, Mapping)) or not isinstance(rows, Iterable):
@@ -86,14 +89,19 @@ def validate_inventory(rows: Iterable[Mapping[str, object]]) -> list[dict[str, s
         ):
             if clean[field] not in allowed:
                 raise ValueError(f"unsupported {field}; use unknown when applicable")
+        timestamp = clean["verification_time"]
+        # Bound the entire offset before fromisoformat can carry excess units.
+        if not re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?"
+            r"(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)",
+            timestamp,
+            re.ASCII,
+        ):
+            raise ValueError("verification_time needs a timestamp with Z or ±HH:MM")
         try:
-            checked = datetime.fromisoformat(
-                clean["verification_time"].replace("Z", "+00:00")
-            )
+            datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
         except ValueError:
             raise ValueError("verification_time must be an ISO timestamp") from None
-        if checked.tzinfo is None or checked.utcoffset() is None:
-            raise ValueError("verification_time must include a timezone")
         validated.append(clean)
     return validated
 

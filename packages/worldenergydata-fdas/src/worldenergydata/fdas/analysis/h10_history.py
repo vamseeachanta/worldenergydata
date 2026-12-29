@@ -70,9 +70,10 @@ def read_h10_daily_usd_per_aud(html: str) -> H10DailyRates:
         raise ValueError(
             f"Table is {parser.title.strip()!r}, not the Australian dollar page"
         )
-    if not re.search(r"\(\s*Rates in " + re.escape(UNIT_LINE) + r"\s*\)", html):
+    unit = " ".join("".join(parser.unit).split())
+    if not re.fullmatch(r"\(\s*Rates in " + re.escape(UNIT_LINE) + r"\s*\)", unit):
         raise ValueError(
-            f"No unit line 'Rates in {UNIT_LINE}': the quote is not established"
+            f"Expected a single unit line 'Rates in {UNIT_LINE}' for the rate table"
         )
     if not parser.rows:
         raise ValueError("No rate rows in the table")
@@ -98,11 +99,14 @@ def read_h10_daily_usd_per_aud(html: str) -> H10DailyRates:
 
 
 class _H10TableParser(HTMLParser):
-    """Collects the title and the (date, rate) body rows of the rate table."""
+    """Collect the unit preceding the rate table, its title and its body rows."""
 
     def __init__(self) -> None:
         super().__init__()
         self.title: str | None = None
+        self.unit: list[str] = []
+        self._unit_span_depth = 0
+        self._skip_tag: str | None = None
         self.rows: list[tuple[str, str]] = []
         self._in_table = False
         self._in_head = False
@@ -110,38 +114,76 @@ class _H10TableParser(HTMLParser):
         self._cell: list[str] | None = None
 
     def handle_starttag(self, tag, attrs):
-        if tag == "table" and self.title is None:
-            if "pubtables" in (dict(attrs).get("class") or "").split():
-                self.title = dict(attrs).get("title") or ""
+        if self._skip_tag:
+            return
+        if self.title is None:
+            attributes = dict(attrs)
+            classes = (attributes.get("class") or "").split()
+            if tag in ("script", "style", "template") or (
+                tag in ("span", "div") and "hidden" in attributes
+            ):
+                self._skip_tag = tag
+            elif tag == "table" and "pubtables" in classes:
+                self.title = attributes.get("title") or ""
                 self._in_table = True
+            elif tag == "table" or "tablehead" in classes:
+                # A preceding unit belongs to a different table.
+                self.unit.clear()
+            elif tag == "span" and (self._unit_span_depth or "tableunit" in classes):
+                self._unit_span_depth += 1
         elif not self._in_table:
             return
         elif tag == "thead":
             self._in_head = True
         elif tag == "tr" and not self._in_head:
+            self._finish_row()
             self._row = []
         elif tag in ("th", "td") and self._row is not None:
+            self._finish_cell()
             self._cell = []
 
     def handle_endtag(self, tag):
+        if self._skip_tag:
+            if tag == self._skip_tag:
+                self._skip_tag = None
+            return
+        if tag == "span" and self._unit_span_depth:
+            self._unit_span_depth -= 1
         if not self._in_table:
             return
-        if tag in ("th", "td") and self._cell is not None:
-            self._row.append(" ".join("".join(self._cell).split()))
-            self._cell = None
-        elif tag == "tr" and self._row is not None:
-            if len(self._row) != 2:
-                raise ValueError(f"Row with {len(self._row)} cells, expected 2")
-            self.rows.append((self._row[0], self._row[1]))
-            self._row = None
+        if tag in ("th", "td"):
+            self._finish_cell()
+        elif tag in ("tr", "tbody", "table"):
+            self._finish_row()
+            if tag == "table":
+                self._in_table = False
         elif tag == "thead":
             self._in_head = False
-        elif tag == "table":
-            self._in_table = False
+
+    def _finish_cell(self):
+        if self._cell is not None and self._row is not None:
+            self._row.append(" ".join("".join(self._cell).split()))
+            self._cell = None
+
+    def _finish_row(self):
+        if self._row is None:
+            return
+        self._finish_cell()
+        if len(self._row) != 2:
+            raise ValueError(f"Row with {len(self._row)} cells, expected 2")
+        self.rows.append((self._row[0], self._row[1]))
+        self._row = None
 
     def handle_data(self, data):
-        if self._cell is not None:
+        if self._unit_span_depth and not self._skip_tag and self.title is None:
+            self.unit.append(data)
+        elif self._cell is not None:
             self._cell.append(data)
+
+    def close(self):
+        super().close()
+        if self._in_table:
+            raise ValueError("Truncated H.10 rate table")
 
 
 def _day(label: str) -> date:

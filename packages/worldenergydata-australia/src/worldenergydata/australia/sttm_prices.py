@@ -22,7 +22,7 @@ import io
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 SOURCE_URL = "https://nemweb.com.au/Reports/CURRENT/STTM/"
 REPORT_ID = "int651_v1_ex_ante_market_price_rpt_1"
@@ -40,8 +40,13 @@ COLUMNS = (
     "approval_datetime",
     "report_datetime",
 )
-# Columns blank in ordinary rows of the observed file.
-OPTIONAL = ("cap_applied", "administered_price_cap", "schedule_price")
+# AEMO STTM Reports Specifications v19.1 §5.4.1, checked together in _record.
+OPTIONAL = (
+    "schedule_identifier",
+    "cap_applied",
+    "administered_price_cap",
+    "schedule_price",
+)
 # English month abbreviations as written in the observed file ("02 Dec 2026");
 # parsed without the process locale.
 _MONTHS = {
@@ -82,7 +87,7 @@ class STTMExAntePrice:
     gas_date: date
     hub_identifier: str
     hub_name: str
-    schedule_identifier: str
+    schedule_identifier: str | None
     ex_ante_market_price: Decimal
     administered_price_period: bool
     cap_applied: str | None
@@ -140,13 +145,12 @@ class STTMPriceInspection:
 
 
 def _decimal(value: str, column: str) -> Decimal:
-    try:
-        number = Decimal(value)
-    except InvalidOperation as exc:
-        raise ValueError(f"invalid {column}") from exc
-    if not number.is_finite():
+    # Check numeric(15,4) before Decimal can discard separators or expand exponents.
+    if value.lower().lstrip("+-") in ("nan", "inf", "infinity"):
         raise ValueError(f"non-finite {column}")
-    return number
+    if not re.fullmatch(r"[+-]?[0-9]{1,11}(?:\.[0-9]{1,4})?", value):
+        raise ValueError(f"invalid {column}")
+    return Decimal(value)
 
 
 def _optional_decimal(value: str, column: str) -> Decimal | None:
@@ -184,23 +188,36 @@ def _datetime(value: str) -> datetime:
 
 
 def _record(row: dict[str, str]) -> STTMExAntePrice:
+    # csv handles double quotes. INT651 also permits single-quoted literals.
+    hub = row["hub_identifier"]
+    if hub.startswith("'") != hub.endswith("'"):
+        raise ValueError("invalid hub identifier")
+    if hub.startswith("'"):
+        row["hub_identifier"] = hub[1:-1]
     if any(not row[column].strip() for column in COLUMNS if column not in OPTIONAL):
         raise ValueError("missing record identity, price or date")
-    if not re.fullmatch(r"[0-9]+", row["schedule_identifier"]):
-        raise ValueError("invalid schedule identifier")
     flag = row["administered_price_period"]
     if flag not in ("Y", "N"):
         raise ValueError("invalid administered_price_period")
+    schedule = row["schedule_identifier"]
+    if (schedule or flag == "N") and not re.fullmatch(r"[0-9]+", schedule):
+        raise ValueError("invalid schedule identifier")
+    cap = row["cap_applied"]
+    if (flag == "Y" and cap not in ("Y", "N")) or (flag == "N" and cap):
+        raise ValueError("invalid cap_applied")
+    for column in ("administered_price_cap", "schedule_price"):
+        if bool(row[column].strip()) != (cap == "Y"):
+            raise ValueError(f"{column} inconsistent with cap_applied")
     return STTMExAntePrice(
         gas_date=_date(row["gas_date"]),
         hub_identifier=row["hub_identifier"],
         hub_name=row["hub_name"],
-        schedule_identifier=row["schedule_identifier"],
+        schedule_identifier=schedule or None,
         ex_ante_market_price=_decimal(
             row["ex_ante_market_price"], "ex_ante_market_price"
         ),
         administered_price_period=flag == "Y",
-        cap_applied=row["cap_applied"] or None,
+        cap_applied=cap or None,
         administered_price_cap=_optional_decimal(
             row["administered_price_cap"], "administered_price_cap"
         ),
