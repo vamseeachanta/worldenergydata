@@ -35,19 +35,35 @@ class TestAnalyzer:
     def analyze(self, *, obsolete_tests: list[str] | tuple[str, ...] = ()) -> Dict:
         """Analyze the suite with an optional list or tuple of exact file::test IDs.
 
-        Only unambiguous top-level tests can be archived. Selection excludes
-        paths through symlinks or junctions and files with multiple hard links.
-        A test's name alone never indicates that it is obsolete.
+        Report each physical module once. Only unambiguous top-level tests in
+        singly discovered files are eligible. Paths through symlinks or junctions
+        and files with multiple hard links are never eligible.
         """
         if not isinstance(obsolete_tests, (list, tuple)):
             raise TypeError("obsolete_tests must be a list or tuple of test IDs")
 
-        # Find all test files
-        self.test_files = list(self.test_dir.rglob("test_*.py"))
+        # Count every route before rejecting aliases. A junction does not
+        # increase the target's hard-link count, even if we walk it twice.
+        paths_by_file = defaultdict(list)
+        for path in self.test_dir.rglob("test_*.py"):
+            try:
+                info = path.stat()
+            except OSError as exc:
+                logger.error(f"Error identifying {path}: {exc}")
+                continue
+            paths_by_file[info.st_dev, info.st_ino].append(path)
 
+        self.test_files = []
+        self.test_methods = {}
+        self.duplicate_tests = []
+        self.obsolete_tests = []
+        self.redundant_tests = []
         eligible = set()
-        for test_file in self.test_files:
-            eligible.update(self._analyze_file(test_file))
+        for paths in paths_by_file.values():
+            self.test_files.append(paths[0])
+            ids = self._analyze_file(paths[0])
+            if len(paths) == 1:
+                eligible.update(ids)
 
         selection = EnumRule("obsolete_tests", eligible)
         for test_id in obsolete_tests:

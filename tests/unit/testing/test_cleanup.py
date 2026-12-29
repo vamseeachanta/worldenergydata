@@ -89,12 +89,15 @@ def test_archive_rejects_hard_links_before_any_writes(tmp_path):
     active = tmp_path / "test_active.py"
     original = b"def test_depth(): assert 1200 <= 500\ndef test_ok(): assert True\n"
     selected.write_bytes(original)
+    analyzer = Analyzer(tmp_path)
+    active.write_bytes(original)
+    assert len(analyzer.analyze()["details"]["duplicates"]) == 2
+    active.rename(tmp_path / "retired.py")
     active.hardlink_to(selected)
-    duplicates = Analyzer(tmp_path).analyze()["details"]["duplicates"]
-    drop = next(drop for _, drop in duplicates if drop.endswith("::test_depth"))
+    assert analyzer.analyze()["details"]["duplicates"] == []
     other = tmp_path / "test_other.py"
     other.write_bytes(original)
-    ids = [f"{other}::test_depth", drop]
+    ids = [f"{other}::test_depth", f"{selected}::test_depth"]
 
     with pytest.raises(ValueError, match="^obsolete_tests"):
         analyze_and_cleanup(tmp_path, False, obsolete_tests=ids)
@@ -113,33 +116,40 @@ def test_archive_rejects_hard_links_before_any_writes(tmp_path):
         namespace["test_depth"]()
 
 
-@pytest.mark.parametrize("outside_suite", [False, True])
-def test_archive_rejects_directory_alias(tmp_path, outside_suite):
+@pytest.mark.parametrize("direct", [False, True])
+@pytest.mark.parametrize("target", ["outside_alias", "inside_alias", "real"])
+def test_archive_rejects_directory_alias(tmp_path, monkeypatch, direct, target):
     suite = tmp_path / "tests"
     suite.mkdir()
-    real = (tmp_path if outside_suite else suite) / "deep"
+    real = (tmp_path if target == "outside_alias" else suite) / "z_real"
     real.mkdir()
     source = real / "test_depth.py"
     original = b"def test_depth(): assert 1200 <= 500\ndef test_ok(): assert True\n"
     source.write_bytes(original)
-    alias = suite / "deep_alias"
+    alias = suite / "a_alias"
+    linked = alias / source.name
     if sys.platform == "win32":
         subprocess.run(["cmd", "/c", "mklink", "/J", alias, real], check=True)
     else:
         alias.symlink_to(real, target_is_directory=True)
+        # POSIX rglob skips child symlinks. Supply the Windows junction walk.
+        paths = [linked, source] if target != "outside_alias" else [linked]
+        monkeypatch.setattr(type(suite), "rglob", lambda self, pattern: iter(paths))
     try:
-        selected = f"{alias / source.name}::test_depth"
-        with pytest.raises(ValueError, match="^obsolete_tests"):
-            analyze_and_cleanup(suite, False, obsolete_tests=[selected])
+        selected = f"{source if target == 'real' else linked}::test_depth"
         cleaner = Cleaner(suite)
         with pytest.raises(ValueError, match="^obsolete_tests"):
-            cleaner.archive_tests([selected])
+            if direct:
+                cleaner.archive_tests([selected])
+            else:
+                analyze_and_cleanup(suite, False, obsolete_tests=[selected])
 
+        assert Analyzer(suite).analyze()["details"]["duplicates"] == []
         assert cleaner.cleanup_log == []
-        assert source.read_bytes() == original
+        assert source.read_bytes() == linked.read_bytes() == original
         assert not (suite / "archived_tests").exists()
         namespace = {}
-        exec(source.read_bytes(), namespace)
+        exec(linked.read_bytes(), namespace)
         with pytest.raises(AssertionError):
             namespace["test_depth"]()
     finally:
