@@ -27,6 +27,7 @@ Usage:
 """
 
 import argparse
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -34,12 +35,21 @@ from typing import Any, Dict, List, Optional
 import pandas as pd
 
 from worldenergydata.common import get_logger
+from worldenergydata.common.validation import PatternRule
 
 logger = get_logger(__name__)
 
 # File location within the extracted BSEE data directory
 INCINV_SUBDIR = "IncInvRawData"
 INCINV_FILENAME = "mv_acc_investigations.txt"
+
+# Require a single line of descriptive text, including for unknown labels.
+_ACCIDENT_LABEL = PatternRule(
+    "ACCIDENT_TYPE",
+    r"(?i)(?!\s*(?:na|nan|none|null|true|false)\s*$)(?=.*[a-z])[^\x00-\x1f]+\Z",
+)
+# Match the LTA code as a word so "voltage" cannot imply lost time.
+_LTA = re.compile(r"\blta\b")
 
 # Accident type mapping from BSEE codes to HSEIncident incident_type values
 ACCIDENT_TYPE_MAP: Dict[str, str] = {
@@ -252,11 +262,19 @@ class BSEEIncInvImporter:
         Map raw BSEE accident type to HSEIncident incident_type enum.
 
         Args:
-            raw_type: Lowercase, stripped accident type from raw data.
+            raw_type: Single-line BSEE accident label containing letters.
 
         Returns:
             One of: injury, spill, equipment_failure, violation.
         """
+        if (
+            not isinstance(raw_type, str)
+            or not _ACCIDENT_LABEL.validate(raw_type).is_valid
+        ):
+            raise ValueError("Invalid ACCIDENT_TYPE")
+        raw_type = raw_type.lower()
+        if _LTA.search(raw_type):
+            return "injury"
         for keyword, mapped_type in ACCIDENT_TYPE_MAP.items():
             if keyword in raw_type:
                 return mapped_type
@@ -267,11 +285,19 @@ class BSEEIncInvImporter:
         Derive severity from accident type.
 
         Args:
-            raw_type: Lowercase, stripped accident type from raw data.
+            raw_type: Single-line BSEE accident label containing letters.
 
         Returns:
             One of: fatality, lost_time, recordable, near_miss, minor.
         """
+        if (
+            not isinstance(raw_type, str)
+            or not _ACCIDENT_LABEL.validate(raw_type).is_valid
+        ):
+            raise ValueError("Invalid ACCIDENT_TYPE")
+        raw_type = raw_type.lower()
+        if _LTA.search(raw_type) and "fatality" not in raw_type:
+            return "lost_time"
         for keyword, severity in ACCIDENT_SEVERITY_MAP.items():
             if keyword in raw_type:
                 return severity

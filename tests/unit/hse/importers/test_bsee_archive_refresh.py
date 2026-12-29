@@ -173,3 +173,72 @@ def test_missing_operator_keys_cannot_collapse_distinct_incs(session):
             archive.writestr(importer.processor.member, INCS + "\n" + row)
         with pytest.raises(ValueError, match="INC"):
             importer.processor.process_zip_in_memory(data.getvalue())
+
+
+@pytest.mark.parametrize(
+    "field,extra",
+    [
+        ("penalty_amount", "25000"),
+        ("incident_id", "C2"),
+        ("incident_date", "2024-01-16"),
+        ("operator_name", "Other"),
+        ("severity", "recordable"),
+        ("penalty_status", "proposed"),
+    ],
+)
+def test_duplicate_paid_header_rejected_before_writes(session, tmp_path, field, extra):
+    header = PAID.strip().split(",")
+    values = ["C1", "2024-01-15", "Example", "minor", "12500", "paid"]
+    index = header.index(field) + 1
+    header.insert(index, f'"{field}"')
+    values.insert(index, extra)
+    path = tmp_path / "paid.csv"
+    path.write_text(",".join(header) + "\n" + ",".join(values) + "\n")
+    with pytest.raises(ValueError, match="paid"):
+        BSEEPenaltiesImporterURL(session, paid_summary_csv=path).import_data()
+    assert session.query(HSEIncident).count() == 0
+    assert session.query(ViolationIncident).count() == 0
+
+
+def test_paid_summary_requires_unambiguous_columns(session, tmp_path):
+    path = tmp_path / "paid.csv"
+    row = "C1,2024-01-15,Example,minor,12500,paid\n"
+    for text in (
+        PAID.replace("penalty_amount,", "") + row.replace("12500,", ""),
+        PAID + row.replace("12500", "NaN"),
+        PAID + row + row.replace("12500", ""),
+        PAID.replace("penalty_amount", "penalty_amount, penalty_amount ")
+        + row.replace("12500", "12500,25000"),
+        PAID + "extra," + row,
+        PAID + row.replace("paid", '"paid'),
+    ):
+        path.write_text(text)
+        with pytest.raises(ValueError, match="paid"):
+            BSEEPenaltiesImporterURL(session, paid_summary_csv=path).import_data()
+        assert session.query(HSEIncident).count() == 0
+
+
+def test_investigation_lta_classification_in_sqlite(session, monkeypatch):
+    importer = BSEEIncidentsImporterURL(session)
+    data = BytesIO()
+    rows = [
+        "8/3/2026,1:16,G19545,KC 291,- LTA (>3 days) - Required Evacuation,DISTRICT,Complete",
+        "1/1/2024,7:00,00001,AA 1,- Crane - LTA (1-3 days),DISTRICT,Complete",
+        "1/2/2024,7:00,00001,AA 1,- LTA - Lifting Device,DISTRICT,Complete",
+        "1/3/2024,7:00,00001,AA 1,- Crane - Voltage,DISTRICT,Complete",
+        "1/4/2024,7:00,00001,AA 1,- LTA - Fatality,DISTRICT,Complete",
+    ]
+    with ZipFile(data, "w") as archive:
+        archive.writestr(importer.processor.member, "\n".join([INVESTIGATIONS, *rows]))
+    monkeypatch.setattr(
+        importer.scraper, "download_zip_to_memory", lambda *a, **kw: data.getvalue()
+    )
+    assert importer.import_data()["error_count"] == 0
+    incidents = session.query(HSEIncident).order_by(HSEIncident.id)
+    assert [(row.incident_type, row.severity) for row in incidents] == [
+        ("injury", "lost_time"),
+        ("injury", "lost_time"),
+        ("injury", "lost_time"),
+        ("equipment_failure", "recordable"),
+        ("injury", "fatality"),
+    ]

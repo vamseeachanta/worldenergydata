@@ -1,5 +1,6 @@
 """Keep BSEE violation counts separate from paid civil penalties."""
 
+import csv
 from pathlib import Path
 
 from worldenergydata.bsee.data.scrapers.bsee_web import BSEEWebScraper
@@ -72,15 +73,12 @@ class BSEEPenaltiesImporterURL(BSEEPenaltiesImporter):
     def fetch_data(self) -> list[dict]:
         """Read the primary INC table or preflight a nonempty paid CSV.
 
+        A local UTF-8 CSV must have unique headers and equal-width rows.
         Paid rows require a trimmed text case ID, incident date, operator,
         severity, nonnegative dollar amount and explicit paid status. A case
         may recur only with the same normalized values, including stored cases.
         """
         if self.csv_file_path is not None:
-            rows = super().fetch_data()
-            if not rows:
-                raise ValueError("Empty paid civil penalty summary")
-            cases = {}
             required = {
                 key: RequiredRule(key)
                 for key in (
@@ -92,10 +90,41 @@ class BSEEPenaltiesImporterURL(BSEEPenaltiesImporter):
                     "penalty_status",
                 )
             }
+            # Check the original header before mapping cells to names. Pandas
+            # would silently rename a second penalty_amount to penalty_amount.1.
+            rows = []
+            try:
+                with Path(self.csv_file_path).open(
+                    encoding="utf-8-sig", newline=""
+                ) as stream:
+                    reader = csv.reader(stream, strict=True)
+                    fields = [name.strip() for name in next(reader, [])]
+                    if (
+                        not required.keys() <= set(fields)
+                        or len(fields) != len(set(fields))
+                        or "" in fields
+                    ):
+                        raise ValueError("Invalid paid civil penalty columns")
+                    for cells in reader:
+                        if not cells:
+                            continue
+                        if len(cells) != len(fields):
+                            raise ValueError("Invalid paid civil penalty row width")
+                        # Preserve the parent CSV reader's missing-value policy.
+                        rows.append(
+                            {
+                                key: None if value in ("", "NA") else value
+                                for key, value in zip(fields, cells)
+                            }
+                        )
+            except (csv.Error, UnicodeDecodeError) as exc:
+                raise ValueError("Malformed paid civil penalty CSV") from exc
+            if not rows:
+                raise ValueError("Empty paid civil penalty summary")
+            cases = {}
             for row in rows:
                 if any(
-                    not isinstance(row.get(key), str)
-                    or not rule.validate(row[key]).is_valid
+                    not rule.validate(row[key]).is_valid
                     for key, rule in required.items()
                 ):
                     raise ValueError("Missing required paid civil penalty field")

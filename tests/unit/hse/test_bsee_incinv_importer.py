@@ -9,10 +9,11 @@ mv_acc_investigations.txt and maps to HSEIncident-compatible dicts.
 """
 
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -252,3 +253,27 @@ class TestLoadFromFile:
         importer = BSEEIncInvImporter(data_dir=str(tmp_path))
         with pytest.raises(FileNotFoundError):
             importer.load()
+
+
+def test_accident_mappers_reject_invalid_labels(importer):
+    for classify in (importer._map_accident_type, importer._map_severity):
+        for bad in (
+            "",
+            " - ",
+            "NaN",
+            "123",
+            "LTA\x00",
+            None,
+            True,
+            np.bool_(True),
+            np.ma.masked,
+            float("nan"),
+            np.int32(1),
+            timedelta(days=1),
+            np.timedelta64(1, "ns"),
+            datetime(2024, 1, 15),
+            np.datetime64("2024-01-15"),
+            1j,
+        ):
+            with pytest.raises((TypeError, ValueError)):
+                classify(bad)

@@ -6,7 +6,8 @@ The importers never infer a payment from the number of violations.
 
 ## Public data sources
 
-The following publisher pages and ZIP members were checked on 2026-12-28.
+The publisher pages were checked on 2026-12-29. The ZIP layouts below are
+assumed from the fixtures. The live archives could not be rechecked.
 
 | Source | Importer | Input |
 |---|---|---|
@@ -41,8 +42,13 @@ an investigation's status leaves the other IDs unchanged.
 
 - Investigations use date, military time, lease, area/block, accident type and
   panel/district. A lease can be blank. The file mapper infers incident type
-  and severity. If it cannot parse a time, it uses midnight. The original time
-  text still contributes to the ID.
+  and severity from a single line of accident text containing letters. A
+  standalone `LTA` means `injury` with `lost_time` severity, including when
+  crane or lifting-device labels appear alongside it. An explicit fatality
+  takes precedence over lost time. The [KC 291 report](https://www.bsee.gov/sites/bsee.gov/files/2026-11/KC%20291%20BP%20Exploration%20%26%20Production%2003-AUG-2026.pdf)
+  records both evacuation and more than three days of lost time. An
+  unparseable time defaults to midnight. The original time text still
+  contributes to the ID.
 - INCs use the full date and time as supplied, region, operator code and
   category. Each positive count produces a warning, component shut-in or
   facility shut-in record. The count appears in the description. Regional
@@ -51,7 +57,8 @@ an investigation's status leaves the other IDs unchanged.
 `BaseImporter` skips IDs already present. It does not update a changed count
 or status. An edit to an identifying field can produce a new ID. Reconcile
 earlier row-number IDs before using these importers with a database populated
-by an earlier version. The import does not migrate old IDs.
+by an earlier version. The import does not migrate old IDs or correct
+classifications already stored under the same ID.
 
 ## Paid summaries
 
@@ -63,6 +70,11 @@ shows the separate case, payment and date fields.
 ```csv
 incident_id,incident_date,operator_name,severity,penalty_amount,penalty_status
 ```
+
+Include each required header above exactly once. All headers, including
+optional ones, must be nonblank and unique after trimming. Each nonempty
+record must have the same number of cells as the header. The reader checks
+the original CSV header before assigning names to payment values.
 
 Supply a nonblank case ID, a date in `YYYY-MM-DD` format with optional
 `HH:MM:SS`, a nonblank operator, a valid severity, a finite nonnegative dollar
