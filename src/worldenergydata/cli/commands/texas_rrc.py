@@ -1597,8 +1597,9 @@ def analyze(
     an optional verbose flag. County, operator and economics are unsupported.
     Omit the district filter to include unclassified production under JSON null.
 
-    Each row must match the unique normalized headers, including district or
-    district_name and a recognized volume column. Integral decimal district
+    Each row must match the CSV loader's unique normalized headers, including
+    district or district_name and a recognized volume column. For example,
+    Oil (BBL) and Gas (MCF) become oil_bbl and gas_mcf. Integral decimal district
     names such as 5.0 match 05. Populated district aliases must agree.
     A lease_number is one to ten digits or blank. Counts ignore surrounding
     whitespace, leading zeros and blank identifiers.
@@ -1662,10 +1663,11 @@ def analyze(
                     raise ValueError("Expected one production CSV in --data-path")
                 with files[0].open(encoding="utf-8-sig", newline="") as stream:
                     reader = csv.DictReader(stream, strict=True)
-                    # Match the processor's spelling rules before DictReader
-                    # can overwrite a value with a duplicate key.
+                    # Normalize before DictReader can overwrite duplicate keys.
+                    # Leave volume cells untouched for strict processor validation.
+                    loader = CSVLoader()
                     headers = [
-                        name.strip().lower().replace(" ", "_").replace("-", "_")
+                        loader._normalize_field_name(name)
                         for name in reader.fieldnames or []
                     ]
                     if len(headers) != len(set(headers)):
@@ -1677,7 +1679,6 @@ def analyze(
                     if not district_columns:
                         raise ValueError("Production CSV requires district names")
 
-                    loader = CSVLoader()
                     records = []
                     for row in reader:
                         # DictReader pads short rows with None and stores

@@ -84,6 +84,46 @@ def test_analyze_only_selected_district(tmp_path):
     assert row["oil_production"] == 100
 
 
+@pytest.mark.parametrize(
+    "headers,gas,boe",
+    [
+        ("Oil (BBL),Gas Production", 12, 102),
+        ("Oil Production,Gas (MCF)", 600, 200),
+        ("Oil  Production,Gas Production", 12, 102),
+    ],
+)
+def test_analyze_preserves_loader_volume_headers(tmp_path, headers, gas, boe):
+    (tmp_path / "production.csv").write_text(f"District,{headers}\n08,100,{gas}\n")
+    result = invoke(
+        "analyze", "--district", "08", "--data-path", str(tmp_path), "-o", str(tmp_path)
+    )
+    assert result.exit_code == 0, result.output
+    report = json.loads(next(tmp_path.glob("*.json")).read_text())
+    (row,) = report["production"]["aggregated_data"]
+    assert row["boe_total"] == boe
+    assert row["oil_production"] == 100
+    assert row["gas_production"] == gas
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "District,District  Name,Oil Production\n08,01,100\n",
+        "District,Oil Production,Oil  Production\n08,100,200\n",
+        "District,Oil Production,Oil (BBL)\n08,100,200\n",
+        "District,Oil (BBL),Gas Production\n08,invalid,12\n",
+    ],
+    ids=["district-conflict", "duplicate", "volume-conflict", "bad-volume"],
+)
+def test_analyze_rejects_invalid_loader_columns(tmp_path, content):
+    (tmp_path / "production.csv").write_text(content)
+    result = invoke(
+        "analyze", "--district", "08", "--data-path", str(tmp_path), "-o", str(tmp_path)
+    )
+    assert result.exit_code == 1
+    assert not list(tmp_path.glob("*.json"))
+
+
 @pytest.mark.parametrize("options", [[], ["--district", "05"]])
 @pytest.mark.parametrize(
     "content",
