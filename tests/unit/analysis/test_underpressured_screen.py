@@ -88,6 +88,7 @@ def test_nullable_numeric_flags_select_severe_pressure(flag):
     "column,value",
     [
         ("pressure_psia", -99),
+        ("pressure_psia", 0),
         ("pressure_psia", True),
         ("reference_depth_ft", True),
         ("api14", ""),
