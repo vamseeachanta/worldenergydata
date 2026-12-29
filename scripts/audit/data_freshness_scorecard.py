@@ -13,6 +13,10 @@ from typing import Any
 
 import yaml
 
+# Omitted options use the environment and UTC clock. A supplied value must
+# satisfy the reader's input contract, including when it is falsey.
+_DEFAULT: Any = object()
+
 
 def _load_yaml(path: Path) -> dict[str, Any]:
     if not path.exists():
@@ -155,19 +159,34 @@ def _output_directories(project_root: Path) -> dict[str, str]:
 
 
 def _refresh_record(
-    project_root: Path, module_id: str, data_root: Path | None, output: str | None
+    project_root: Path, module_id: str, data_root: Path, output: str
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Return (metadata, manifest), preferring a run stored in ``data_root``.
+    """Read one run given two root Paths, a module ID and a relative output path.
 
-    The pair always comes from one folder, so counts and dates describe one run.
+    Prefer the external manifest. A partial scheduler run cannot replace the
+    saved count, timestamps or headers, even when its status says success.
     """
-    if data_root is not None:
-        external = data_root / (output or f"modules/{module_id}")
-        manifest = _load_json(external / "manifest.json")
-        if manifest:
-            return _load_json(external / "_metadata.json"), manifest
-    local = project_root / "data" / "modules" / module_id
-    return _load_json(local / "_metadata.json"), _load_json(local / "manifest.json")
+    from worldenergydata.scheduler.output import validate_output_dir
+
+    if not isinstance(project_root, Path) or not isinstance(data_root, Path):
+        raise TypeError("expected project and data root Paths")
+    if not isinstance(module_id, str) or not module_id.isidentifier():
+        raise ValueError("invalid module ID")
+    validate_output_dir(output)
+    relative = Path(output)
+    if relative.anchor or ".." in relative.parts or not relative.parts:
+        raise ValueError("expected a relative module output path")
+
+    folder = data_root / relative
+    manifest = _load_json(folder / "manifest.json")
+    if not manifest:
+        folder = project_root / "data" / "modules" / module_id
+        manifest = _load_json(folder / "manifest.json")
+    # Metocean reports "Partial ...", BSEE prefixes "[partial:deterministic]".
+    warning = manifest.get("error_msg") or ""
+    if warning.lstrip().lower().startswith(("partial ", "[partial:")):
+        return {}, {}
+    return _load_json(folder / "_metadata.json"), manifest
 
 
 def _apply_run(
@@ -242,18 +261,27 @@ def _remember_columns(card, name, manifest):
 
 
 def read_scorecard(
-    project_root: Path, data_root: Path | None = None, now: datetime | None = None
+    project_root: Path, data_root: Path = _DEFAULT, now: datetime = _DEFAULT
 ) -> dict[str, Any]:
-    """Read the published counts, overlay local runs, and age them at read time."""
-    now = now or datetime.now(timezone.utc)
-    data_root = data_root or default_data_root(project_root)
+    """Age published rows using project and data Paths and an aware datetime.
+
+    Omit the data root or instant to use the configured folder or UTC clock.
+    """
+    if now is _DEFAULT:
+        now = datetime.now(timezone.utc)
+    if not isinstance(now, datetime) or now.utcoffset() is None:
+        raise ValueError("expected a timezone-aware check time")
+    if data_root is _DEFAULT:
+        data_root = default_data_root(project_root)
+    if not isinstance(project_root, Path) or not isinstance(data_root, Path):
+        raise TypeError("expected project and data root Paths")
     card = _load_json(project_root / "data/freshness-scorecard.json")
     outputs = _output_directories(project_root)
     for name, row in card["modules"].items():
         if row.get("refresh_interval_days") is None:
             continue
         metadata, manifest = _refresh_record(
-            project_root, name, data_root, outputs.get(name)
+            project_root, name, data_root, outputs.get(name, f"modules/{name}")
         )
         _apply_run(name, row, metadata, manifest, now)
         _remember_columns(card, name, manifest)
@@ -264,17 +292,26 @@ def read_scorecard(
 
 def build_scorecard(
     project_root: Path,
-    report_date: str | None = None,
-    data_root: Path | None = None,
+    report_date: str = _DEFAULT,
+    data_root: Path = _DEFAULT,
 ) -> dict[str, Any]:
     """Build a module-keyed freshness scorecard.
 
+    Supply project and data Paths and a YYYY-MM-DD report date. Omit the
+    data root or date to use the configured folder or current UTC instant.
     Refreshed data is kept outside git. ``data_root`` is the folder named by
     WORLDENERGYDATA_DATA_DIR during the refresh. In a clean checkout retain
     the published evidence for external runs, including their original dates.
     """
-    now = _report_instant(report_date)
-    data_root = data_root or default_data_root(project_root)
+    if report_date is not _DEFAULT and not isinstance(report_date, str):
+        raise TypeError("expected a YYYY-MM-DD report date")
+    now = _report_instant(None if report_date is _DEFAULT else report_date)
+    if report_date is not _DEFAULT and report_date != now.date().isoformat():
+        raise ValueError("expected a YYYY-MM-DD report date")
+    if data_root is _DEFAULT:
+        data_root = default_data_root(project_root)
+    if not isinstance(project_root, Path) or not isinstance(data_root, Path):
+        raise TypeError("expected project and data root Paths")
     report_date = now.date().isoformat()
     saved = _load_json(project_root / "data/freshness-scorecard.json")
     timed = {
@@ -295,7 +332,10 @@ def build_scorecard(
         manifest_entry = module_manifest.get(module_id, previous)
         catalog_entry = catalog_modules.get(module_id, {})
         metadata, scheduler_manifest = _refresh_record(
-            project_root, module_id, data_root, outputs.get(module_id)
+            project_root,
+            module_id,
+            data_root,
+            outputs.get(module_id, f"modules/{module_id}"),
         )
         datasets = catalog_entry.get("datasets", []) or []
         dataset_count = len(datasets)
@@ -403,16 +443,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Read CLI arguments from a list of strings or the process arguments."""
     args = parse_args(argv)
     project_root = args.project_root.resolve()
     if args.data_root is not None and not args.data_root.is_dir():
         raise SystemExit("--data-root is not a folder")
+    data_root = args.data_root or default_data_root(project_root)
     if args.read:
         now = _report_instant(args.date)
-        print(json.dumps(read_scorecard(project_root, args.data_root, now), indent=2))
+        print(json.dumps(read_scorecard(project_root, data_root, now), indent=2))
         return 0
     scorecard = build_scorecard(
-        project_root, report_date=args.date, data_root=args.data_root
+        project_root,
+        report_date=args.date if args.date is not None else _DEFAULT,
+        data_root=data_root,
     )
 
     json_output = args.json_output or project_root / "data" / "freshness-scorecard.json"

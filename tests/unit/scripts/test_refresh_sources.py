@@ -232,22 +232,140 @@ def test_refuse_missing_table_in_fresh_checkout(command, tmp_path, monkeypatch):
     assert "other.csv" in log(root)[0]["error"]
 
 
+@pytest.mark.slow
 def test_ukcs_uses_conditional_transport_for_every_page(command, tmp_path):
+    import numpy as np
+    import pandas as pd
+
     offsets = []
 
     def page(url, params):
         offset = params["resultOffset"]
         offsets.append(offset)
-        attrs = dict(
-            FIELDNAME="TEST", PERIODYR=2026, PERIODMNTH=1 + offset, OILPRODMAS=1
-        )
+        attrs = dict(FIELDNAME="TEST", PERIODYR="2027", PERIODMNTH=f"0{1 + offset}")
+        if offset:
+            attrs["AGASPROKSM"] = 0
         return json.dumps(
             {"features": [{"attributes": attrs}], "exceededTransferLimit": offset == 0}
         ).encode()
 
-    (name,) = command.ADAPTERS["ukcs"](tmp_path, page)
+    (name,) = command.ADAPTERS["ukcs"](tmp_path, page, year=np.int32(2027))
     assert offsets == [0, 1]
     assert command.shape(tmp_path / name)[0] == 2
+    frame = pd.read_parquet(tmp_path / name)
+    assert frame["oil_bbl"].isna().all()
+    assert frame["associated_gas_mcf"].iloc[1] == 0
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {},
+        {"OILPRODMAS": None},
+        {"OILPRODMAS": float("nan")},
+        {"OILPRODMAS": float("inf")},
+        {"OILPRODMAS": True},
+        {"OILPRODMAS": "bad"},
+        {"GASINJVOL": 10},
+        {"OILPRODMAS": 10, "PERIODYR": 2026},
+        {"OILPRODMAS": 10, "PERIODYR": 2027.5},
+        {"OILPRODMAS": 10, "Year": 2026},
+        {"OilProduction (Thousand Tonnes)": True},
+        {"OILPRODMAS": 10, "PERIODMNTH": True},
+        {"OILPRODMAS": 10, "FIELDNAME": " "},
+    ],
+)
+def test_ukcs_refuses_unusable_or_misdated_replacement(
+    command, tmp_path, monkeypatch, change
+):
+    project(tmp_path, ("ukcs",))
+    root = tmp_path / "store"
+    jan = datetime(2027, 1, 18, tzinfo=timezone.utc)
+    keys = [dict(FIELDNAME=f"F{i}", PERIODYR=2027, PERIODMNTH=1) for i in range(250)]
+
+    def response(attrs):
+        body = {"features": [{"attributes": {**key, **attrs}} for key in keys]}
+        return 200, json.dumps(body).encode(), {}
+
+    replies(monkeypatch, response({"OILPRODMAS": 10}), response(change))
+    assert command.run(tmp_path, root, now=jan) == 0
+    held = {
+        p: p.read_bytes()
+        for p in root.rglob("*")
+        if p.is_file() and p.name != "refresh.jsonl"
+    }
+    later = jan + timedelta(days=8)
+    assert command.run(tmp_path, root, now=later) == 1
+    assert log(root)[-1]["after"] == 250
+    assert all(p.read_bytes() == data for p, data in held.items())
+    row = command.read_scorecard(tmp_path, root, later)["modules"]["ukcs"]
+    assert (row["last_refresh"], row["freshness_status"]) == (jan.isoformat(), "stale")
+
+
+def test_ukcs_rejects_one_wrong_year_on_a_later_page(command, tmp_path):
+    def page(url, params):
+        first = params["resultOffset"] == 0
+        attrs = dict(
+            FIELDNAME="TEST",
+            PERIODYR="2027" if first else "2026",
+            PERIODMNTH=1,
+            OILPRODMAS=10,
+        )
+        return json.dumps(
+            {"features": [{"attributes": attrs}], "exceededTransferLimit": first}
+        ).encode()
+
+    with pytest.raises(ValueError, match="year"):
+        command.ADAPTERS["ukcs"](tmp_path, page, year=2027)
+
+
+@pytest.mark.slow
+def test_partial_scheduler_cannot_lower_forecast_minimum(
+    command, tmp_path, monkeypatch
+):
+    from worldenergydata.metocean.clients.open_meteo_client import OpenMeteoClient
+    from worldenergydata.scheduler.jobs.base import write_success_manifest
+    from worldenergydata.scheduler.jobs.metocean_refresh import MetoceanRefreshJob
+
+    root = tmp_path / "store"
+    live = root / "modules/metocean"
+    project(tmp_path, ("metocean",))
+    path = tmp_path / "data/freshness-scorecard.json"
+    card = json.loads(path.read_text())
+    card["modules"]["metocean"].update(record_count=48, refresh_interval_days=1)
+    path.write_text(json.dumps(card))
+
+    def forecast(hours):
+        hourly = {name: [1] * hours for name in OpenMeteoClient.ALL_HOURLY_VARS}
+        hourly["time"] = [f"2026-12-29T{i:02}:00" for i in range(hours)]
+        return {"hourly": hourly}
+
+    responses = iter((forecast(24), {}))
+    monkeypatch.setattr(OpenMeteoClient, "_get_json", lambda *a, **kw: next(responses))
+    result = MetoceanRefreshJob().run(
+        dict(
+            output_dir=live,
+            locations=[
+                dict(name="GOM", lat=28.5, lon=-88.5),
+                dict(name="NCS", lat=60, lon=2),
+            ],
+        )
+    )
+    assert result.error_msg == "Partial metocean refresh failures: NCS"
+    result.start_time = result.end_time = NOW
+    write_success_manifest(result.job_name, live, result, "daily")
+    later = NOW + timedelta(days=2)
+    replies(
+        monkeypatch,
+        *((200, json.dumps(forecast(n)).encode(), {}) for n in (24, 1, 24, 22)),
+    )
+    assert command.run(tmp_path, root, now=later) == 1
+    failed = log(root)[-1]
+    assert (failed["before"], failed["after"]) == (48, 48)
+    assert "48 -> 25" in failed["error"]
+    assert not (live / "open_meteo_ncs.parquet").exists()
+    assert command.run(tmp_path, root, now=later) == 0
+    assert log(root)[-1]["after"] == 46
 
 
 @pytest.mark.slow
@@ -514,16 +632,34 @@ def test_timeout_log_includes_message(command, tmp_path, monkeypatch):
     assert "connection timed out" in log(root)[0]["error"]
 
 
-def test_ukcs_rejects_masked_year_before_request(command, tmp_path):
+def test_ukcs_rejects_invalid_inputs_before_request(command, tmp_path):
     import numpy as np
 
     def unexpected(*args):
-        pytest.fail("requested a masked year")
+        pytest.fail("requested data with an invalid input")
 
-    with pytest.raises((TypeError, ValueError)):
-        command.ADAPTERS["ukcs"](
-            tmp_path, unexpected, year=np.ma.array(2027, mask=True)
-        )
+    for bad in (
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.ma.array(2027, mask=True),
+        float("nan"),
+        None,
+        timedelta(days=1),
+        np.timedelta64(2027),
+        NOW,
+        np.datetime64("2027"),
+        1j,
+        "bad",
+        0,
+    ):
+        for stage, fetch, year in (
+            (tmp_path, unexpected, bad),
+            (bad, unexpected, 2027),
+            (tmp_path, bad, 2027),
+        ):
+            with pytest.raises((TypeError, ValueError)):
+                command.ADAPTERS["ukcs"](stage, fetch, year=year)
 
 
 def test_ukcs_empty_new_year_in_a_clean_store(command, tmp_path, monkeypatch):

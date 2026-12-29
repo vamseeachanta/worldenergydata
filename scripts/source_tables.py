@@ -16,6 +16,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+_CURRENT_YEAR = object()
 
 
 def bsee(stage, fetch):
@@ -191,35 +192,84 @@ def cost(stage, fetch):
     return [f"curated/{monthly_refresh.INDEX.name}"]
 
 
-def ukcs(stage, fetch, *, year=None):
-    """Stage paged JSON for a positive integer year (default current UTC year)."""
-    from worldenergydata.bsee.analysis.annual_duration_summary import _integer
-    from worldenergydata.ukcs.production.field_production import (
-        UKCSFieldProductionLoader,
-    )
+def ukcs(stage, fetch, *, year=_CURRENT_YEAR):
+    """Stage NSTA production in a directory Path using a callable byte transport.
+
+    Omit year for the UTC year or pass a positive Python or NumPy integer.
+    PPRS periods are integers or decimal strings. Null measurements are gaps.
+    """
+    import numpy as np
+
+    from worldenergydata.bsee.analysis.annual_duration_summary import _integer, _label
+    from worldenergydata.metocean.clients.metocean_api_adapter import _real
+    from worldenergydata.scheduler.output import validate_output_dir
+    from worldenergydata.ukcs.production import field_production as production
     from worldenergydata.ukcs.production.nsta_client import NSTAClient
 
-    if year is None:
+    validate_output_dir(stage)
+    if not isinstance(stage, Path) or not callable(fetch):
+        raise TypeError("expected a staging Path and a callable transport")
+    if year is _CURRENT_YEAR:
         year = datetime.now(timezone.utc).year
     year = _integer(year, "year")
+    measurements = (
+        production._PPRS_OIL_TONNES_COL,
+        production._PPRS_WATER_M3_COL,
+        *(source for source, _ in production._PPRS_COMPONENTS.values()),
+    )
 
     def page(url, params):
         payload = json.loads(fetch(url, params))
         for feature in payload.get("features", []):
-            if (
-                not isinstance(feature.get("attributes"), dict)
-                or not feature["attributes"]
-            ):
+            attrs = feature.get("attributes") if isinstance(feature, dict) else None
+            if not isinstance(attrs, dict) or not attrs:
                 raise ValueError("missing UKCS production attributes")
+            _label(attrs.get("FIELDNAME"), "FIELDNAME")
+            # Check before the loader's integer cast can truncate a wrong period.
+            reported = attrs.get("PERIODYR")
+            if not isinstance(reported, str):
+                reported = str(_integer(reported, "production year"))
+            if reported != str(year):
+                raise ValueError(f"UKCS production year differs from {year}")
+            month = attrs.get("PERIODMNTH")
+            if isinstance(month, str) and month.isascii() and month.isdecimal():
+                month = int(month)
+            if not 1 <= _integer(month, "PERIODMNTH") <= 12:
+                raise ValueError("invalid UKCS production month")
+            for name in measurements:
+                if attrs.get(name) is not None:
+                    _real(attrs[name], name)
         return payload
 
     client = NSTAClient(cache_dir=str(stage / "raw"))
-    raw = client.download(year, get_json=page)
+    raw = client.download(year, force_refresh=True, get_json=page)
     if raw.empty:
         return []
+    # The loader also accepts legacy CSV aliases. They must never override
+    # validated PPRS fields in an ArcGIS response.
+    legacy = {
+        production._RAW_FIELD_COL,
+        production._RAW_YEAR_COL,
+        production._RAW_MONTH_COL,
+        production._RAW_OIL_COL,
+        production._RAW_GAS_COL,
+        production._RAW_WATER_COL,
+    }
+    if legacy.intersection(raw.columns):
+        raise ValueError("conflicting UKCS production schemas")
+    normalized = production.UKCSFieldProductionLoader().load(raw)
+    produced = [
+        "oil_bbl",
+        "water_bbl",
+        "condensate_bbl",
+        "associated_gas_mcf",
+        "dry_gas_mcf",
+    ]
+    if not np.isfinite(normalized[produced].to_numpy()).any():
+        raise ValueError("UKCS table has no usable production measurements")
     raw.to_parquet(stage / f"raw/nsta_production_{year}_monthly.parquet", index=False)
     name = f"ukcs_production_{year}_monthly.parquet"
-    UKCSFieldProductionLoader().load(raw).to_parquet(stage / name, index=False)
+    normalized.to_parquet(stage / name, index=False)
     return [name]
 
 

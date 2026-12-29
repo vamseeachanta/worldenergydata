@@ -16,6 +16,12 @@ Run `python scripts/audit/data_freshness_scorecard.py --read` to get live JSON.
 It accepts the same data folder options. The [saved scorecard](../../data/freshness-scorecard.json)
 is a dated snapshot. Its per-source intervals, reasons and fixed references
 define the scope. Both readers sum the rows in a successful table inventory.
+If the scheduler reports partial failures in `error_msg`, both readers ignore
+that run's manifest and metadata. They age the saved evidence and keep its
+row count and column signatures. A partial forecast for one location cannot
+reset the minimum for the next refresh. With 48 saved rows, the minimum
+is 46 because 95% of 48 is 45.6.
+
 Scheduler `records_updated` counts writes. For cost and EIA, a scheduler run
 without a table inventory advances the check date and keeps the published
 total. Without a manifest, checkout metadata with a count and an equal or
@@ -60,6 +66,12 @@ UKCS counts the latest accepted production year. The first nonempty release
 of a new year starts its own count, keeps earlier files and still checks
 the columns. An empty response before that release logs `waiting` and
 leaves the last check unchanged for retry. Empty same-year data fails.
+Every field record must match the requested year on every page and have
+a field name and a month from 1 through 12. The whole table needs at least
+one finite measurement of oil, condensate, associated gas, dry gas or produced
+water after conversion. Zero counts. Missing fields and nulls stay unknown.
+Injection, flaring and venting alone cannot establish production coverage.
+
 Wind checks the release against the retained archive, falling back to the
 checkout archive on first use. Each forecast location needs at least one
 finite measurement. Individual variables may be entirely null.

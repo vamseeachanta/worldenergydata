@@ -129,6 +129,80 @@ def test_incremental_manifest_preserves_published_total(tmp_path, name, total, w
         assert (row["record_count"], row["freshness_status"]) == (total, "fresh")
 
 
+@pytest.mark.parametrize(
+    "name,warning",
+    [
+        ("metocean", "Partial metocean refresh failures: NCS"),
+        ("bsee", "[partial:deterministic] Partial BSEE refresh"),
+    ],
+)
+@pytest.mark.parametrize("external", [True, False])
+def test_partial_success_cannot_reset_saved_evidence(tmp_path, name, warning, external):
+    stamp = "2026-12-18T20:00:00Z"
+    save(tmp_path, name, scheduler_last_success_ts=stamp, record_count=48)
+    root = tmp_path / "external"
+    folder = (root if external else tmp_path / "data") / "modules" / name
+    folder.mkdir(parents=True)
+    (folder / "_metadata.json").write_text(
+        json.dumps(dict(last_refresh="2026-12-29", record_count=24))
+    )
+    (folder / "manifest.json").write_text(
+        json.dumps(
+            dict(
+                status="success",
+                last_success_ts="2026-12-29",
+                error_msg=warning,
+                records_updated=24,
+            )
+        )
+    )
+    now = datetime(2026, 12, 30, tzinfo=timezone.utc)
+    for card in (
+        scorecard.read_scorecard(tmp_path, root, now),
+        scorecard.build_scorecard(tmp_path, "2026-12-30", root),
+    ):
+        row = card["modules"][name]
+        assert (row["record_count"], row["freshness_status"]) == (48, "stale")
+        assert row["last_refresh"] == row["scheduler_last_success_ts"] == stamp
+
+
+def test_refresh_record_refuses_invalid_paths_and_module_ids(tmp_path):
+    from datetime import timedelta
+
+    import numpy as np
+
+    save(tmp_path)
+    for bad in (
+        False,
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.ma.array(1, mask=True),
+        float("nan"),
+        None,
+        timedelta(days=1),
+        np.timedelta64(1),
+        datetime(2027, 1, 1),
+        np.datetime64("2027"),
+        1j,
+        "../bad",
+    ):
+        for index in range(4):
+            args = [tmp_path, "metocean", tmp_path, "modules/metocean"]
+            args[index] = bad
+            with pytest.raises((TypeError, ValueError)):
+                scorecard._refresh_record(*args)
+        for reader in (scorecard.read_scorecard, scorecard.build_scorecard):
+            with pytest.raises((TypeError, ValueError)):
+                reader(bad)
+            with pytest.raises((TypeError, ValueError)):
+                reader(tmp_path, data_root=bad)
+        with pytest.raises((TypeError, ValueError)):
+            scorecard.read_scorecard(tmp_path, now=bad)
+        with pytest.raises((TypeError, ValueError)):
+            scorecard.build_scorecard(tmp_path, report_date=bad)
+
+
 def test_newer_checkout_metadata_replaces_saved_run_for_both_readers(tmp_path):
     save(
         tmp_path,
