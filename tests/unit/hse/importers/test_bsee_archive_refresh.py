@@ -175,9 +175,65 @@ def test_publisher_labels_survive_both_readers(
         ("3/31/2006,8:45,00385,WD 29,- Crane Failure", "equipment_failure"),
         ("7/25/2005,19:30,00064,SS 114,- Crane Failure", "equipment_failure"),
         ("2/17/2006,10:00,G01142,VR 218,- Crane boom failure", "equipment_failure"),
+        ("5/1/2009,2:30,G04935,MC 20,- Fire - Drawworks Failure", "equipment_failure"),
+        (
+            "4/3/2005,21:30,00796,EI 100,- Top Drive Quill Shaft Failure",
+            "equipment_failure",
+        ),
+        (
+            "3/17/2005,4:00,G01294,SP 62,- Fast line on crane broke.",
+            "equipment_failure",
+        ),
+        (
+            "6/2/2001,14:19,G21823,GC 1001,-  Dynamically Position Failure",
+            "equipment_failure",
+        ),
+        (
+            "7/8/2005,15:25,G09868,MC 778,- Incident >$25K - Ballast Control Failure",
+            "equipment_failure",
+        ),
+        ("1/18/2017,4:00,G02646,EB 159,- Casing weld failure", "equipment_failure"),
+        (
+            "4/22/2010,1:20,G21790,GC 338,- Fire - Hydraulic pump seal failure",
+            "equipment_failure",
+        ),
+        ("11/5/1997,5:00,G06037,MI 604,- Structural failure", "equipment_failure"),
+        (
+            "10/9/2021,9:10,G04909,MP 64,- Explosion - Line Failure and Rupture",
+            "equipment_failure",
+        ),
+        (
+            "6/5/2024,15:38,G24102,MC 727,- Explosion - Incident >$25K"
+            " - Required Muster - Rupture of nitrogen bottle",
+            "equipment_failure",
+        ),
+        (
+            "4/25/2001,1:40,G02006,WC 504,- Explosion - wireline lubricator ruptured",
+            "equipment_failure",
+        ),
+        ("3/11/2015,9:00,G13079,EW 910,- Accidental Sheared Pipe", "equipment_failure"),
+        (
+            "4/3/2012,13:01,G02324,EI 361,- Crane - Load line severed by crane",
+            "equipment_failure",
+        ),
+        ("9/5/2004,23:30,G21788,GC 242,- Casing Parted", "equipment_failure"),
+        (
+            '1/18/2024,13:03,G35662,GC 478,"- Other Lifting Device'
+            ' - Incident >$25K - 22"" casing parted at rigfloor"',
+            "equipment_failure",
+        ),
+        ("7/26/1997,13:40,G00989,EI 276,- Casing Burst", "equipment_failure"),
+        ("3/8/1997,9:25,G09529,VR 398,- Piping parted", "equipment_failure"),
+        ("4/27/2000,7:00,00599,ST 63,- Crane slings parted", "equipment_failure"),
+        ("2/3/2003,22:00,00196,EI 32,- EQUIPMENT COLLAPSE", "equipment_failure"),
+        ("4/22/1997,20:00,G02105,EI 296,- Crane Boom Collapse", "equipment_failure"),
+        (
+            "6/23/2006,12:30,G03237,HI 193,- derrick fell on heliport",
+            "equipment_failure",
+        ),
     ],
 )
-def test_release_and_crane_labels_in_file_and_sqlite(
+def test_published_releases_and_failures_in_file_and_sqlite(
     tmp_path, session, monkeypatch, row, expected
 ):
     table = f"{INVESTIGATIONS}\n{row},DISTRICT,Complete\n"

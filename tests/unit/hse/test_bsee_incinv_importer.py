@@ -100,6 +100,46 @@ class TestMapAccidentType:
         assert importer._map_accident_type("- Equipment Failure") == "equipment_failure"
         assert importer._map_accident_type("- Crane") == "unknown"
 
+    def test_component_failure_requires_affirmative_evidence(self, importer):
+        for label in (
+            "- Crane - Dropped Object",
+            "- Crane Boom",
+            "- Structural Damage",
+            "- Failure to bleed gas",
+            "- Failed Communication",
+            "- Crane operator failed to stop",
+            "- Crane failure drill",
+            "- Operator on crane broke wrist",
+            "- No evidence of drawworks failure",
+            "- Not a crane failure",
+            "- Fire without hydraulic pump seal failure",
+            "- Non-crane failure",
+        ):
+            assert importer._map_accident_type(label) == "unknown"
+        assert (
+            importer._map_accident_type("- No injury - Hydraulic pump seal failure")
+            == "equipment_failure"
+        )
+
+    def test_component_failure_preserves_injury_and_spill_priority(self, importer):
+        for event in (
+            "- Top Drive Quill Shaft Failure",
+            "- Motor on shale shaker failed",
+            "- Slip Joint Packer failure",
+            "- Pressure Regulator Failure",
+            "- Wellhead failure",
+            "- Mooring Failure",
+            "- Failure of ball valve",
+            "- Master manual valve failure",
+            "- Eline failure - corrosion",
+        ):
+            assert importer._map_accident_type(event) == "equipment_failure"
+            assert importer._map_accident_type(event + " - Pollution") == "spill"
+            assert importer._map_accident_type("- Gas Release " + event) == "spill"
+            injury = event + " - Spill - RW/JT (1-3 days)"
+            assert importer._map_accident_type(injury) == "injury"
+            assert importer._map_severity(injury) == "recordable"
+
     def test_spill_among_other_events(self, importer):
         assert importer._map_accident_type("- Fire - Spill") == "spill"
 

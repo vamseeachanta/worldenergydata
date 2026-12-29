@@ -84,7 +84,7 @@ that field. It does not rule out an injury.
 | RW/JT | injury | recordable |
 | Injury, Other Injury or Required Evacuation | injury | unknown |
 | Spill, Pollution, Gas Release, H2S Release or Release of H2S | spill | unknown |
-| Equipment Failure, Crane Failure or Crane Boom Failure | equipment_failure | unknown |
+| Explicit equipment or component failure, including breakage or collapse | equipment_failure | unknown |
 | Other events, including Fire or Crane alone | unknown | unknown |
 
 Both readers look for explicit release phrases within a description, including
@@ -95,11 +95,24 @@ links a gas release to a shutdown, fire and muster. The [WD 29](https://www.bsee
 and [SS 114](https://www.bsee.gov/sites/bsee.gov/files/reports/safety/050725-pdf.pdf)
 reports document crane failures.
 
-On the 2026-12-29 investigation archive, both readers inferred 735 injuries,
-460 spills, 12 equipment failures and 829 unknown types across 2,036 rows.
+The equipment rule pairs a component with a failure or break at the end of
+a category. It covers the disabled drawworks at [MC 20](https://www.bsee.gov/sites/bsee.gov/files/incident-summaries/data-type/090501-pdf.pdf),
+the failed quill shaft at [EI 100](https://www.bsee.gov/sites/bsee.gov/files/reports/divisions/050403-pdf.pdf)
+and the broken crane fast line at [SP 62](https://www.bsee.gov/sites/bsee.gov/files/reports/safety/050317-pdf.pdf).
+It also recognizes parted casing, piping or slings, ruptures, and equipment
+collapse. The [HI 193 report](https://www.bsee.gov/sites/bsee.gov/files/incident-summaries/inspection-and-enforcement/060623-pdf.pdf)
+describes the broken derrick legs. The [MI 604 entry](https://www.bsee.gov/sites/bsee.gov/files/incident-summaries/presentations/finalocs97.pdf#page=112)
+identifies a failed weld behind the `Structural failure` label.
+The type describes what failed. Use the investigation report to establish
+the cause. A crane mention, structural damage, a negated failure or a
+procedural omission alone leaves the type unknown.
+
+Both readers classified the 2,036 investigations in the 2026-12-29 archive
+as **735 injuries, 460 spills, 33 equipment failures and 808 unknown types**.
 Of 40 labels containing `Gas Release`, 37 mapped to spill and three to injury.
-The equipment failures comprised ten `Crane Failure` labels, one `Crane boom
-failure` and one `Equipment Failure`.
+Of 30 labels containing the word `failure`, 20 mapped to equipment failure,
+six to spill and four to injury. Another 13 described breakage or collapse
+without that word. Severity stayed unknown for all 33 equipment failures.
 
 The [GC 859 report](https://www.bsee.gov/sites/bsee.gov/files/gc-859-anadarko-10-feb-2017.pdf)
 records the evacuation of an injured worker. [30 CFR 250.188(a)(2)](https://www.govinfo.gov/content/pkg/CFR-2024-title30-vol2/xml/CFR-2024-title30-vol2-sec250-188.xml)

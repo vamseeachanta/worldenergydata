@@ -63,9 +63,6 @@ ACCIDENT_TYPE_MAP: Dict[str, str] = {
     "required evacuation": "injury",
     "spill": "spill",
     "pollution": "spill",
-    "equipment failure": "equipment_failure",
-    "crane failure": "equipment_failure",
-    "crane boom failure": "equipment_failure",
 }
 
 # Look only for listed categories. A dash can be unspaced (FATALITY-USCG)
@@ -76,10 +73,22 @@ _CATEGORY = re.compile(
     + r") *(?=[-–(]|> *\d+ *days?\b|$)"
 )
 
-# Releases can be embedded in descriptions such as "Shutdown from Gas Release".
-# Exclude negated text up to the next category before looking for a release.
-_NEGATED = re.compile(r"\b(?:no|non|without)\b[-– ]*[^-–]*")
+# Descriptions can include a release or break within a longer category.
+_NEGATED = re.compile(r"\b(?:no|non|not|without)\b[-– ]*[^-–]*")
 _RELEASE = re.compile(r"\b(?:(?:gas|h2s) release|release of h2s)\b")
+
+# Require a component and a failure mode at the end of a BSEE category.
+# This excludes "Crane", "Failure to bleed gas" and "Crane failure drill".
+_COMPONENT_FAILURE = re.compile(
+    r"\b(?:"
+    r"(?:equipment|crane|boom|drawworks|shaft|seal|weld|line|eline|mooring|"
+    r"ballast control|dynamically position|structural|casing|piping|slings?|"
+    r"lubricator|shaker|packer|regulator|wellhead|choke|valve|pump|tank|hose|rig) "
+    r"(?:failure(?: and rupture)?|failed|broke|collapse|parted(?: at rigfloor)?|burst|ruptured?)"
+    r"|line severed by crane|accidental sheared pipe|derrick fell on heliport"
+    r"|rupture of nitrogen bottle|failure of ball valve"
+    r")\.? *(?=[-–(]|$)"
+)
 
 
 class BSEEIncInvImporter:
@@ -263,11 +272,14 @@ class BSEEIncInvImporter:
             raise ValueError("Invalid ACCIDENT_TYPE")
         text = raw_type.lower()
         categories = _CATEGORY.findall(text)
-        if _RELEASE.search(_NEGATED.sub("", text)):
-            categories.append("spill")
         for label, value in ACCIDENT_TYPE_MAP.items():
             if label in categories:
                 return value
+        description = _NEGATED.sub("", text)
+        if _RELEASE.search(description):
+            return "spill"
+        if _COMPONENT_FAILURE.search(description):
+            return "equipment_failure"
         return "unknown"
 
     def _map_severity(self, raw_type: str) -> str:
