@@ -555,10 +555,11 @@ def status(
     """
     Show Mexico CNH data status.
 
-    Scan a directory for nonempty data files. A missing directory has no
-    coverage. The verbose flag shows sources and types. An explicit filename
-    takes precedence over the nearest matching directory, up to and including
-    the selected directory. The Selenium check is optional.
+    Supply a directory path. A missing directory has no coverage. Count
+    nonempty data files, including gzip-compressed files, and ignore bulk
+    download receipts. The verbose flag shows sources and types. A filename
+    tag takes precedence over the nearest matching directory, up to and
+    including the selected directory. The Selenium check is optional.
 
     Examples:
         worldenergydata mexico-cnh status
@@ -600,6 +601,8 @@ def status(
                 sources_found = set()
 
                 supported = {".csv", ".json", ".parquet", ".xls", ".xlsx"}
+                # BulkProductionClient writes <sha256>.<uuid hex>.json per download.
+                receipt = re.compile(r"[0-9a-f]{64}\.[0-9a-f]{32}\.json", re.I)
                 # Give "." and ".." their directory names, keeping named symlinks.
                 root = (
                     data_path.resolve() if data_path.name in ("", "..") else data_path
@@ -608,7 +611,12 @@ def status(
                 tags = "|".join([*all_types, *DATA_SOURCES])
                 file_tag = re.compile(rf"(?<![a-z0-9])({tags})(?![a-z0-9])")
                 for f in root.rglob("*"):
-                    if f.suffix.lower() not in supported or not f.is_file():
+                    data_file = f.with_suffix("") if f.suffix.lower() == ".gz" else f
+                    if (
+                        data_file.suffix.lower() not in supported
+                        or receipt.fullmatch(data_file.name)
+                        or not f.is_file()
+                    ):
                         continue
                     stat = f.stat()
                     if stat.st_size == 0:
@@ -617,7 +625,7 @@ def status(
                     total_files += 1
                     total_size += stat.st_size
                     # Only whole directory names count, from the file up to root.
-                    names = file_tag.findall(f.stem.lower())
+                    names = file_tag.findall(data_file.stem.lower())
                     folders = f.parent.relative_to(root.parent).parts
                     names.extend(part.lower() for part in reversed(folders))
                     sources_found.update(DATA_SOURCES.keys() & names)

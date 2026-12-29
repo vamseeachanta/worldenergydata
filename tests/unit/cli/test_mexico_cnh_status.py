@@ -1,5 +1,6 @@
 """Regression tests for the Mexico CNH well key and local data inventory."""
 
+import gzip
 import os
 from datetime import datetime, timedelta
 
@@ -7,9 +8,12 @@ import numpy as np
 import pytest
 import typer
 from rich.console import Console
+from rich.text import Text
 from typer.testing import CliRunner
 
+from tests.unit.mexico_cnh.test_bulk_production import workbook
 from worldenergydata.cli.commands import mexico_cnh
+from worldenergydata.mexico_cnh.bulk_client import LISTING_URL, BulkProductionClient
 
 
 @pytest.mark.parametrize(
@@ -129,6 +133,45 @@ def test_nested_data_source_and_type(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
+    "extension", ["csv.gz", "JSON.GZ", "parquet.gz", "xls.gz", "xlsx.gz"]
+)
+def test_gzip_data_uses_inner_extension(tmp_path, monkeypatch, extension):
+    root = tmp_path / "open_data"
+    folder = root / "2025" / "01" / "production"
+    folder.mkdir(parents=True)
+    payload = gzip.compress(b"oil\n1\n")
+    (folder / f"open_data_production_20250101.{extension}").write_bytes(payload)
+    (folder / "wells.log.gz").write_bytes(gzip.compress(b"failed"))
+    output = _status(root, monkeypatch)
+    assert "Data Files 1" in output
+    assert "Production 1 Available" in output and "Wells 0 Not collected" in output
+    assert "Data Sources Datos Abiertos" in output and "Data Available" in output
+
+
+@pytest.mark.parametrize("keep_workbook", [True, False])
+def test_bulk_receipt_never_supplies_coverage(tmp_path, monkeypatch, keep_workbook):
+    root = tmp_path / "open_data"
+    payload = workbook(tmp_path / "source.xlsx").read_bytes()
+    client = BulkProductionClient(timeout=5, max_bytes=len(payload))
+    monkeypatch.setattr(client, "_get", lambda url, remaining: payload)
+    download = client.download(
+        root / "production" / "2025", url=LISTING_URL + "oil.xlsx"
+    )
+    if keep_workbook:
+        stamp = datetime(2023, 11, 14).timestamp()
+        os.utime(download.path, (stamp, stamp))
+        output = _status(root, monkeypatch)
+        assert "Production 1 Available" in output and "Data Files 1" in output
+        assert "Last Updated 2023-11-14" in output
+    else:
+        download.path.rename(tmp_path / "retained.xlsx")
+        output = _status(root, monkeypatch)
+        assert "Production 0 Not collected" in output
+        assert "No data files found" in output and "Data Available" not in output
+        assert "Last Updated" not in output
+
+
+@pytest.mark.parametrize(
     "directory,filename,expected",
     [
         ("open_data", "production.csv", "Data Sources Datos Abiertos"),
@@ -156,8 +199,13 @@ def test_relative_parent_is_the_selected_directory(tmp_path, monkeypatch):
 def test_status_refuses_file_as_directory(tmp_path):
     path = tmp_path / "production.csv"
     path.write_text("oil\n1\n")
-    result = CliRunner().invoke(mexico_cnh.app, ["status", "--data-path", str(path)])
-    assert result.exit_code == 2 and "--data-path" in result.output
+    result = CliRunner().invoke(
+        mexico_cnh.app,
+        ["status", "--data-path", str(path)],
+        env={"FORCE_COLOR": "1", "TERM": "xterm", "NO_COLOR": None},
+    )
+    assert result.exit_code == 2
+    assert "--data-path" in Text.from_ansi(result.output).plain
     with pytest.raises(typer.BadParameter):
         mexico_cnh.status(path)
 

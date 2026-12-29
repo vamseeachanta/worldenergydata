@@ -639,8 +639,11 @@ well type `00` and checks the format only. Under [CNH Annex I, section
 well code `03600006` combines operator registration `036` with well number
 `00006`. The code can also be entered without the internal hyphen.
 
-`status` counts nonempty CSV, JSON, Parquet, XLS and XLSX files. It reports
-empty files separately and shows size in decimal MB. Filename tags such as
+`status` counts CSV, JSON, Parquet, XLS and XLSX files, including those with
+an outer `.gz` suffix. It uses the size on disk in decimal MB and reports
+zero-byte files separately. It skips bulk download receipts named
+`<sha256>.<uuid-hex>.json` even if the workbook is missing. Receipts do
+not affect file counts, size, coverage or freshness. Filename tags such as
 `wells` in `sih_wells_2025.csv` determine the type first. Otherwise the
 nearest matching directory name determines it. The scan includes the selected
 directory and stops there. For example, `open_data/production/01.csv` shows
