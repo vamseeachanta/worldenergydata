@@ -50,6 +50,28 @@ def test_lease_without_development_name_raises(missing):
         v30.aggregate_production_by_development(two_leases(), leases)
 
 
+@pytest.mark.parametrize("override", [False, True], ids=["baseline", "override"])
+def test_padded_development_keeps_first_oil_cutoff(monkeypatch, override):
+    name = "A "
+    leases = pd.DataFrame({"LEASE_NUM": ["G00001"], "DEV_NAME": [name]})
+    data = pd.concat([ogor("G00001", 5), ogor("G00001", 10, 202402)])
+    monkeypatch.setattr(v30, "load_ogor_production", lambda **kwargs: data)
+    cutoff = "2024-02-01"
+    project = {
+        "display_name": "A" if override else name,
+        "first_oil": "2024-01-01" if override else cutoff,
+    }
+    results = v30.reproduce_v30_production(
+        leases_df=leases,
+        baseline={"projects": {"a": project}},
+        first_oil_overrides={name: cutoff} if override else None,
+    )
+    result = results["A"]
+    assert result["total_oil_bbl"] == 10
+    assert result["months"] == 1
+    assert result["first_date"] == pd.Timestamp(cutoff)
+
+
 def test_missing_development_column_raises():
     leases = pd.DataFrame({"LEASE_NUM": ["G00001"]})
     with pytest.raises(ValueError, match="DEV_NAME"):

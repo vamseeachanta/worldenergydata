@@ -71,6 +71,23 @@ def test_missing_volume_is_not_valid(column):
     assert any("missing" in e and "OIL" in e for e in errors)
 
 
+def test_nullable_arithmetic_nan_stops_analysis():
+    oil = pd.Series([100, 0], dtype="Float64") / pd.Series([1, 0], dtype="Float64")
+    analyzer = _analyzer(pd.DataFrame({"YearMonth": MONTHS, "OIL": oil}))
+    result = analyzer.run_analysis(output_path="unused.xlsx")
+    assert analyzer.processed is False
+    assert "1 missing" in result.error_message
+
+
+@pytest.mark.parametrize("name", ["OIL", "OIL_BBL"])
+@pytest.mark.parametrize("volumes, count", [([100.0, pd.NA], 1), ([None, None], 2)])
+def test_missing_object_volumes_fail_comprehensive_validation(name, volumes, count):
+    df = pd.DataFrame({"YearMonth": MONTHS, name: volumes})
+    report = DataValidator().run_comprehensive_validation({"production": df})
+    assert report["all_valid"] is False
+    assert any(f"'{name}' has {count} missing" in e for e in report["errors"])
+
+
 def test_fully_missing_volume_column_is_not_valid():
     df = pd.DataFrame({"YearMonth": MONTHS, "OIL": [np.nan, np.nan]})
     is_valid, errors = validate_production_data(df)

@@ -156,16 +156,20 @@ def validate_production_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
         errors.append("Missing required column: YearMonth")
         return False, errors
 
-    # Check for negative and missing production. A pandas comparison skips
-    # missing values (NaN, pd.NA), so count them separately: a missing
-    # volume is not a zero volume (#1873).
+    # Keep numeric well columns and check named volumes even when nulls
+    # cause pandas to infer object dtype (#1873).
+    volume_cols = {"OIL", "GAS", "WATER", "OIL_BBL", "GAS_MCF", "WATER_BBL"}
     numeric_cols = df.select_dtypes(include=[np.number]).columns
-    for col in numeric_cols:
-        if col == "YearMonth":
+    for col in df.columns:
+        if col == "YearMonth" or (col not in numeric_cols and col not in volume_cols):
             continue
-        if (df[col] < 0).any():
+        # Nullable arithmetic can produce NaN outside the pandas missing mask.
+        values = pd.to_numeric(df[col], errors="coerce").to_numpy(
+            dtype=float, na_value=np.nan
+        )
+        if (values < 0).any():
             errors.append(f"Column '{col}' contains negative production values")
-        missing = int(df[col].isna().sum())
+        missing = int(np.isnan(values).sum())
         if missing:
             errors.append(f"Column '{col}' has {missing} missing production values")
 

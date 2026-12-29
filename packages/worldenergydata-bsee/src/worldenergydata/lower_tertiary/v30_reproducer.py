@@ -339,7 +339,7 @@ def _build_first_oil_map(baseline: dict) -> dict[str, pd.Timestamp]:
     first_oil_map: dict[str, pd.Timestamp] = {}
     for proj_data in baseline["projects"].values():
         if proj_data.get("first_oil"):
-            first_oil_map[proj_data["display_name"]] = pd.Timestamp(
+            first_oil_map[proj_data["display_name"].strip()] = pd.Timestamp(
                 proj_data["first_oil"]
             )
     return first_oil_map
@@ -394,7 +394,7 @@ def reproduce_v30_production(
     # Apply corrected first_oil dates (preserves golden baseline untouched)
     if first_oil_overrides:
         for dev_name, date_str in first_oil_overrides.items():
-            first_oil_map[dev_name] = pd.Timestamp(date_str)
+            first_oil_map[dev_name.strip()] = pd.Timestamp(date_str)
 
     results: dict[str, dict] = {}
     for dev_name, monthly_df in dev_production.items():
@@ -445,7 +445,7 @@ if __name__ == "__main__":
     logger.info("-" * 75)
 
     for _proj_id, proj_data in baseline["projects"].items():
-        dev_name = proj_data["display_name"]
+        dev_name = proj_data["display_name"].strip()
         expected = proj_data["total_oil_bbl"]
 
         if dev_name in results:
