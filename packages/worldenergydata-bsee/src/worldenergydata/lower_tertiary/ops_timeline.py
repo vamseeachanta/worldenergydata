@@ -33,6 +33,7 @@ import pandas as pd
 from worldenergydata.bsee.analysis import war_activity_codes as _war_activity_codes
 from worldenergydata.bsee.data.production_duplicates import OGOR_RECORD_KEY
 from worldenergydata.common.data_resolver import get_module_data_safe
+from worldenergydata.common.validation import PatternRule
 from worldenergydata.lower_tertiary import v30_reproducer
 
 logger = logging.getLogger(__name__)
@@ -232,24 +233,60 @@ def _refuse_undated_volume(frame: pd.DataFrame, periods: pd.Series, name: str) -
 
 
 def _bin_record_keys(frame: pd.DataFrame) -> pd.MultiIndex:
-    """Match the header row's text labels to the body's inferred values."""
+    """Compare OGOR key columns with parsed YYYYMM months, without editing rows.
+
+    Codes are text or integer-valued numbers. A lease is digits with an
+    optional letter prefix. Unit fields may be missing, and a unit agreement
+    may identify production without a lease.
+    """
+    if not isinstance(frame, pd.DataFrame):
+        raise ValueError("Expected an OGOR-A DataFrame")
 
     def code(value):
-        if pd.isna(value):
+        """Read a text or integral CSV code, leaving missing fields blank."""
+        if isinstance(value, str):
+            text = value.strip()
+            if len(text) >= 2 and text[0] == text[-1] == '"':
+                text = text[1:-1].strip()
+            if '"' in text:
+                raise ValueError(f"Invalid OGOR-A {col}: {value!r}")
+            return text
+        if value is None or value is pd.NA:
             return ""
-        if isinstance(value, float) and value.is_integer():
-            return str(int(value))
-        return str(value).strip().strip('"').strip()
+        if pd.api.types.is_float(value):
+            if pd.isna(value):
+                return ""
+            if value.is_integer():
+                return str(int(value))
+        if pd.api.types.is_integer(value):
+            return str(value)
+        raise ValueError(f"Invalid OGOR-A {col}: {value!r}")
 
     keys = frame.loc[:, list(OGOR_RECORD_KEY)].copy()
+    if keys.empty:
+        return pd.MultiIndex.from_frame(keys)
     for col in OGOR_RECORD_KEY:
-        if col == "PRODUCTION_DATE":  # Already parsed as YYYYMM.
+        if col == "PRODUCTION_DATE":
+            if _parse_production_month(keys[col]).isna().any():
+                raise ValueError("Missing OGOR-A PRODUCTION_DATE")
             continue
         # read_csv names empty header fields "Unnamed: <position>".
         keys[col] = (
             keys[col].map(code).replace(f"Unnamed: {OGOR_COLUMNS.index(col)}", "")
         )
-    keys["LEASE_NUMBER"] = keys["LEASE_NUMBER"].str.replace(" ", "").str.upper()
+        if col not in {"LEASE_NUMBER", "UNIT_AGT_NUMBER", "UNIT_ALOC_SUFFIX"}:
+            if keys[col].eq("").any():
+                raise ValueError(f"Missing OGOR-A {col}")
+    leases = keys["LEASE_NUMBER"].str.replace(" ", "", regex=False).str.upper()
+    if (leases.eq("") & keys["UNIT_AGT_NUMBER"].eq("")).any():
+        raise ValueError("Missing OGOR-A LEASE_NUMBER and UNIT_AGT_NUMBER")
+    lease_rule = PatternRule("LEASE_NUMBER", r"^[A-Z]?[0-9]+$")
+    for lease in leases.unique():
+        if lease and not lease_rule.validate(lease).is_valid:
+            raise ValueError(f"Invalid OGOR-A LEASE_NUMBER: {lease!r}")
+    # read_csv infers 00016 as 16 in the body but keeps the padded header.
+    # Remove padding only from numeric keys, retaining one digit for zero.
+    keys["LEASE_NUMBER"] = leases.str.replace(r"^0+([0-9]+)$", r"\1", regex=True)
     keys["PRODUCT_CODE"] = keys["PRODUCT_CODE"].str.upper()
     return pd.MultiIndex.from_frame(keys)
 

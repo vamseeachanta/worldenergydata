@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from scripts.refresh_bsee_all import BSEERefreshOrchestrator
 from worldenergydata.lower_tertiary import ops_timeline
 from worldenergydata.lower_tertiary import v30_reproducer as v30
 
@@ -146,6 +147,98 @@ def test_yearly_precedence_matches_only_the_same_interval(tmp_path, monkeypatch)
         pd.read_csv(StringIO(text)).to_pickle(tmp_path / name)
     result = ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
     assert list(result.MON_O_PROD_VOL) == [11, 7, 4]
+
+
+def test_padded_lease_in_rolling_header_matches_yearly_body(tmp_path, monkeypatch):
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    # July wells, intervals and oil from BSEE OGOR-A, p. 7 (2026-12-29).
+    # https://www.data.bsee.gov/Production/Files/Production-A-2026.pdf
+    # Other fields are synthetic.
+    first = row(202607, 729, interval="S01")
+    first[0], first[1], first[8] = "00016", "N019", "177194026000"
+    second = row(202607, 4159, interval="D01")
+    second[0], second[1], second[8] = "00016", "N020", "177194026101"
+    for name, rows in [
+        ("ogora2026delimit.bin", [first, second]),
+        ("ogoradelimit.bin", [second]),
+    ]:
+        text = "".join(",".join(map(str, r)) + "\n" for r in rows)
+        frame = BSEERefreshOrchestrator._read_csv_text(text)
+        assert frame.columns[0] == "00016"
+        if len(frame):
+            assert frame.iat[0, 0] == 16
+        frame.to_pickle(tmp_path / name)
+
+    result = ops_timeline._load_ogor_from_bin_uncached(2026, 2026)
+    assert result.MON_O_PROD_VOL.sum() == 4888
+    assert list(result.COMPLETION_NAME) == ["N019", "N020"]
+
+
+def test_bin_lease_padding_only_matches_equivalent_numeric_keys():
+    leases = ["00016", np.int32(16), np.float32(16), "G00016", "00017", "00000", 0]
+    frame = pd.DataFrame(
+        [row(202607, 1) for _ in leases], columns=ops_timeline.OGOR_COLUMNS
+    )
+    frame["LEASE_NUMBER"] = pd.Series(leases, dtype=object)
+    frame["UNIT_AGT_NUMBER"] = np.nan
+    frame["UNIT_ALOC_SUFFIX"] = None
+    keys = ops_timeline._bin_record_keys(frame)
+    assert keys.duplicated().tolist() == [False, True, True, False, False, False, True]
+    assert frame.LEASE_NUMBER.iloc[0] == "00016"
+
+
+def test_bin_unit_only_rows_remain_distinct_from_zero_lease():
+    frame = pd.DataFrame([row(202607, 1)] * 4, columns=ops_timeline.OGOR_COLUMNS)
+    frame["LEASE_NUMBER"] = ["Unnamed: 0", None, "00000", np.int32(0)]
+    frame["UNIT_AGT_NUMBER"] = ["1234", 1234.0, 1234, "1234"]
+    keys = ops_timeline._bin_record_keys(frame)
+    assert keys.duplicated().tolist() == [False, True, False, True]
+
+
+def test_empty_numeric_bin_has_no_keys():
+    frame = pd.DataFrame(columns=ops_timeline.OGOR_COLUMNS, dtype=np.int32)
+    assert ops_timeline._bin_record_keys(frame).empty
+
+
+@pytest.mark.parametrize(
+    "column",
+    [
+        "API_WELL_NUMBER",
+        "COMPLETION_NAME",
+        "PRODUCTION_DATE",
+        "PROD_INTERVAL_CD",
+        "PRODUCT_CODE",
+    ],
+)
+def test_bin_rejects_missing_required_key_column(column):
+    frame = pd.DataFrame([row(202607, 1)] * 2, columns=ops_timeline.OGOR_COLUMNS)
+    frame[column] = np.nan
+    with pytest.raises(ValueError, match=column):
+        ops_timeline._bin_record_keys(frame)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(16, "D"),
+        np.datetime64("2026-07-16"),
+        16 + 0j,
+        16.5,
+        "16.5",
+        '00"016',
+        "not a lease",
+    ],
+)
+def test_bin_rejects_invalid_lease_without_a_unit(bad):
+    frame = pd.DataFrame([row(202607, 1)], columns=ops_timeline.OGOR_COLUMNS)
+    frame["LEASE_NUMBER"] = pd.Series([bad], dtype=object)
+    with pytest.raises(ValueError, match="LEASE_NUMBER"):
+        ops_timeline._bin_record_keys(frame)
 
 
 def test_bin_days_on_prod_are_numeric(tmp_path, monkeypatch):
