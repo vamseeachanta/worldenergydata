@@ -420,7 +420,7 @@ def _rank_operators(registry: dict, wells: list[dict], rows: list[dict], config:
         )
     )
     for rank, row in enumerate(operators, start=1):
-        row["rank"] = rank
+        row["rank"] = rank if row["score"] is not None else None
     return operators
 
 
@@ -466,15 +466,12 @@ def run_screen(data: dict, config: dict) -> dict:
     alternate_operator_map = {row["operator_no"]: row for row in alternate_operators}
     for row in operators:
         other = alternate_operator_map[row["operator_no"]]
+        both_scored = other["score"] is not None and row["score"] is not None
         row["sensitivity"] = {
             "score": other["score"],
             "rank": other["rank"],
-            "rank_delta": other["rank"] - row["rank"],
-            "score_delta": (
-                other["score"] - row["score"]
-                if other["score"] is not None and row["score"] is not None
-                else None
-            ),
+            "rank_delta": other["rank"] - row["rank"] if both_scored else None,
+            "score_delta": other["score"] - row["score"] if both_scored else None,
         }
     return {
         "config": deepcopy(config),

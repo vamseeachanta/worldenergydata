@@ -160,6 +160,42 @@ def test_screen_ranks_ogor_wells_and_operators_with_reasons(data):
     )
 
 
+def test_wr627_example_dates_match_first_oil_and_restore_screen():
+    root = Path(__file__).resolve().parents[3]
+    policy = root / "examples/analysis/small_operator_screen_ogor_config.json"
+    payload = json.loads(policy.read_text())
+    raw = root / "data/economics/julia_life_to_date/raw"
+    frame = read_ogor_csv(sorted(raw.glob("ogora20*.csv")))
+    dates = payload.get("data", {}).get("well_first_production_dates", {})
+    data = screen_data_from_ogor(
+        frame, payload["config"]["as_of"], well_first_production_dates=dates
+    )
+    result = run_screen(data, payload["config"])
+    assert len(result["wells"]) == 5
+    assert result["excluded"] == []
+    assert result["operators"][0]["score"] == 1
+    for well in data["wells"]:
+        api = well["well_key"]
+        rows = frame[frame.API_WELL_NUMBER == api]
+        assert set(rows.FIRST_PROD_DATE) - {""} == {dates[api]}
+        first_oil = rows.loc[
+            rows.MON_O_PROD_VOL.astype(int) > 0, "PRODUCTION_DATE"
+        ].min()
+        assert dates[api][:6] == first_oil
+
+
+def test_operators_without_well_dates_have_no_rank():
+    data = screen_data_from_ogor(read_ogor_csv(FIXTURE), "2024-03")
+    result = run_screen(data, config())
+    assert len(result["operators"]) == 2
+    for row in result["operators"]:
+        assert row["score"] is None
+        assert row["rank"] is None
+        assert row["sensitivity"]["rank"] is None
+        assert row["sensitivity"]["rank_delta"] is None
+    assert top_rows_markdown(result, 2, 2).count("| not ranked |") == 2
+
+
 def test_report_lists_inputs_behind_top_rows(data):
     text = top_rows_markdown(run_screen(data, config()), wells=2, operators=2)
     assert "| 1 | 608000000001 | 00001 | BSEE:XX001 | 4 |" in text

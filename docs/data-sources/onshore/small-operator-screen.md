@@ -98,8 +98,9 @@ increasing idle duration, then identifier. Each signal reports its measured valu
 threshold, weight, contribution, peer count and comparator when applicable.
 No enabled triggered signal means `candidate: false`. A row with no evaluable
 signals is NOT_EVALUATED; partial evidence is exposed through `signals_evaluated`.
-Operator scores with no evaluable wells are null. Evaluated operators sort by
-decreasing score, with identifier as tie breaker; unevaluated operators sort last.
+Operators with no evaluated wells appear last with null score and rank.
+Only scored operators count toward the ranking, ordered by decreasing score
+then identifier. Rank changes are null unless both policies give a score.
 The operator mean uses evaluated wells only; its count and inventory coverage
 must be read alongside the score. HHI describes the **supplied eligible inventory**,
 not an inferred full portfolio. It supplies service concentration context, not
@@ -252,10 +253,17 @@ Sensitivity: 5-year bucket. Operator size band: 1–50 supplied wells.
 
 ### Public Julia extract (WR627)
 
-The example command reads five oil wells through June 2026. The example
-policy supplies no independent well dates, so all five are listed under
-`excluded`. No well or operator score is available. The
-[operator page](operator-onepager.md) still reports the production totals.
+The example policy supplies five **inferred** well vintages. In the
+[BSEE extract](../../../data/economics/julia_life_to_date/sources.json)
+retrieved 2026-10-14, each API has one distinct nonblank lease date and
+its month matches that API's first observed oil and gas. The example uses
+those dates for grouping only. Monthly volumes cannot verify the exact day.
+
+All five wells enter the screen through June 2026. Four have enough peers
+and score zero. The 2020 well has no peers in its decade. The operator
+scores 0 + 1.00 field HHI = 1.00. Without the supplied dates, all five
+wells are excluded and the [operator page](operator-onepager.md) shows
+“not ranked” with the same production totals.
 
 ### Top rows: fixed test sample
 

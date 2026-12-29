@@ -187,6 +187,21 @@ def test_every_registry_operator_renders_and_unknown_is_rejected():
         _page("99999", data=data)
 
 
+def test_unscored_operator_is_not_ranked_or_counted():
+    frame = read_ogor_csv(FIXTURE)
+    page = _page(data=screen_data_from_ogor(frame, "2024-03"))
+    assert page["summary"]["rank"] is None
+    assert page["summary"]["operators_ranked"] == 0
+    for render in (onepager.render_markdown, onepager.render_html):
+        assert "not ranked: no evaluated wells" in render(page)
+
+    # Only the idle well supplies a score. Its operator ranks first of one.
+    data = screen_data_from_ogor(
+        frame, "2024-03", well_first_production_dates={"608000000004": "20200101"}
+    )
+    assert "1 of 1 (score 2.00" in onepager.render_markdown(_page(data=data))
+
+
 def test_operator_outside_size_band_is_shown_not_ranked():
     policy = config()
     policy["max_operator_wells"] = 3  # operator 00002 supplies 4 wells

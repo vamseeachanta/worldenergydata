@@ -21,7 +21,8 @@ Refs #1128; screen and OGOR-A input #1127; parent #1125.
   SVG, no scripts, fonts or external requests) and, with `--pdf`, a PDF printed
   by headless Chrome.
 - Any operator number in the registry of the supplied extract gets a page.
-  An operator outside the policy's size band is shown as "not ranked".
+  Operators outside the policy's size band or without evaluated wells are
+  shown as "not ranked" and do not count toward the rank total.
 - Operators appear only by the number and name reported in OGOR-A.
 
 ## Page content
@@ -103,17 +104,18 @@ location.
 The provenance-tracked extract `data/economics/julia_life_to_date/raw/`
 (retrieved 2026-10-14 per its `sources.json`) holds one field with one
 operator, 00276, reported as EXXON MOBIL CORPORATION. Cutoff 2026-06,
-12-month lookback. The page prints on one sheet.
+12-month lookback. The example uses [inferred well vintages](small-operator-screen.md#public-julia-extract-wr627).
+Without those dates the page shows "not ranked: no evaluated wells".
 
 | Item | Value |
 | --- | --- |
 | Oil wells in extract | 5 |
-| Wells screened / excluded | 0 / 5 (no verified well dates supplied) |
+| Wells screened / excluded | 5 / 0 |
 | Wells at or over a threshold | 0 |
 | BOEM fields | BSEE:WR627 (5 wells) |
 | Oil rate at 2026-06 | 22,121.2 bopd from 5 reporting wells, 5 above zero |
 | Oil, 2025-07 to 2026-06 | 8,141,731 bbl |
-| Operator rank in screen | 1 of 1 (score not captured, field HHI not captured) |
+| Operator rank in screen | 1 of 1 (score 1.00, field HHI 1.00) |
 | Validation gate | NOT_EVALUATED |
 
 There is no other operator in WR627 in this extract, so every peer median in
