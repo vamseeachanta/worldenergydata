@@ -84,7 +84,7 @@ def offshore_assets_dir() -> Path:
                     and all(header)
                     and len(header) == len(set(header))
                     and not header[0].lstrip().startswith("#")
-                    and all(len(row) == len(header) for row in reader)
+                    and all(len(row) == len(header) for row in reader if row)
                 ):
                     return directory
         except (FileNotFoundError, UnicodeDecodeError, csv.Error):

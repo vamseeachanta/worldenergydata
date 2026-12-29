@@ -33,6 +33,16 @@ def test_dataset_directory_wins(tmp_path, monkeypatch):
     assert (field.name, field.water_depth_m) == ("Synthetic field", 120)
 
 
+def test_catalog_with_blank_lines(tmp_path, monkeypatch):
+    folder = catalog(tmp_path)
+    (folder / "curated" / "fields.csv").write_text(
+        "FIELD_NAME,WATER_DEPTH_M\nA,120\n\nB,1200\n\n", encoding="utf-8"
+    )
+    monkeypatch.setenv(DIRECT, str(folder))
+    fields = load_subseaiq_fields()
+    assert [(f.name, f.water_depth_m) for f in fields] == [("A", 120), ("B", 1200)]
+
+
 def test_private_root(tmp_path, monkeypatch):
     folder = catalog(tmp_path / "offshore_assets")
     monkeypatch.setenv(ROOT, str(tmp_path))
