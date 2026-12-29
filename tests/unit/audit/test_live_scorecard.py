@@ -166,6 +166,56 @@ def test_partial_success_cannot_reset_saved_evidence(tmp_path, name, warning, ex
         assert row["last_refresh"] == row["scheduler_last_success_ts"] == stamp
 
 
+@pytest.mark.parametrize("name", ["sodir", "bsee", "hse", "spain_cores", "brazil_anp"])
+@pytest.mark.parametrize("manifest", [False, True])
+def test_scheduler_writes_cannot_replace_snapshot_before_first_check(
+    tmp_path, name, manifest
+):
+    save(tmp_path, name, record_count=300)
+    folder = tmp_path / "data/modules" / name
+    folder.mkdir(parents=True)
+    (folder / "_metadata.json").write_text(
+        json.dumps(dict(last_refresh="2026-12-29", record_count=30))
+    )
+    if manifest:
+        (folder / "manifest.json").write_text(
+            json.dumps(
+                dict(status="success", last_success_ts="2026-12-29", records_updated=30)
+            )
+        )
+    now = datetime(2026, 12, 30, tzinfo=timezone.utc)
+    for card in (
+        scorecard.read_scorecard(tmp_path, now=now),
+        scorecard.build_scorecard(tmp_path, "2026-12-30"),
+    ):
+        row = card["modules"][name]
+        assert (row["record_count"], row["freshness_status"]) == (300, "stale")
+        assert row["last_refresh"] == "2026-12-18T20:00:00Z"
+
+
+def test_initial_build_uses_catalogue_total_instead_of_scheduler_writes(tmp_path):
+    folder = tmp_path / "data/modules/sodir"
+    folder.mkdir(parents=True)
+    (tmp_path / "data/catalog.yaml").write_text(
+        "modules:\n  sodir:\n    datasets: [{row_count: 300}]\n"
+    )
+    (folder / "_metadata.json").write_text(
+        json.dumps(dict(last_refresh="2026-12-29", record_count=30))
+    )
+    (folder / "manifest.json").write_text(
+        json.dumps(
+            dict(
+                last_success_ts="2026-12-29",
+                records_updated=30,
+                refresh_interval_days=1,
+            )
+        )
+    )
+    row = scorecard.build_scorecard(tmp_path, "2026-12-30")["modules"]["sodir"]
+    assert row["record_count"] == 300
+    assert row["refresh_interval_days"] == 1
+
+
 def test_refresh_record_refuses_invalid_paths_and_module_ids(tmp_path):
     from datetime import timedelta
 
@@ -201,6 +251,44 @@ def test_refresh_record_refuses_invalid_paths_and_module_ids(tmp_path):
             scorecard.read_scorecard(tmp_path, now=bad)
         with pytest.raises((TypeError, ValueError)):
             scorecard.build_scorecard(tmp_path, report_date=bad)
+
+
+def test_apply_run_checks_arguments_and_inventory_counts():
+    from datetime import timedelta
+
+    import numpy as np
+
+    now = datetime(2026, 12, 30, tzinfo=timezone.utc)
+    row = dict(refresh_interval_days=1, record_count=300)
+    table = dict(rows=100, columns=["id"])
+    manifest = dict(last_success_ts="2026-12-29", tables={"a": table})
+    for bad in (
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.ma.array(1, mask=True),
+        float("nan"),
+        None,
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2026, 12, 30),
+        np.datetime64("2026"),
+        1j,
+        "../bad",
+    ):
+        for index in range(5):
+            args = ["sodir", row.copy(), {}, manifest, now]
+            args[index] = bad
+            with pytest.raises((TypeError, ValueError)):
+                scorecard._apply_run(*args)
+        with pytest.raises((TypeError, ValueError)):
+            scorecard._apply_run(
+                "sodir", row.copy(), {}, dict(tables={"a": dict(rows=bad)}), now
+            )
+    table["rows"] = np.int32(100)
+    scorecard._apply_run("sodir", row, {}, manifest, now)
+    assert row["record_count"] == 100
+    assert type(row["record_count"]) is int
 
 
 def test_newer_checkout_metadata_replaces_saved_run_for_both_readers(tmp_path):

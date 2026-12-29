@@ -18,19 +18,18 @@ is a dated snapshot. Its per-source intervals, reasons and fixed references
 define the scope. Both readers sum the rows in a successful table inventory.
 Both readers ignore scheduler runs that report partial failures in `error_msg`.
 
-For metocean and UKCS the command keeps the verified inventory in
-`_accepted.json` alongside `manifest.json`. The scheduler can overwrite the
-live tables, manifest and metadata even when a response is short or empty.
-The readers use the verified counts, dates and headers for these two sources.
-Without the separate inventory they use a manifest with table counts or the
-saved scorecard. A scheduler write count alone never advances their dates.
-The inventory protects the next check. It cannot restore files overwritten
-by another writer.
+For every source the command saves the verified inventory in `_accepted.json`
+alongside `manifest.json`. Both readers prefer its counts, dates and headers.
+If it is absent, they use a manifest with table counts or the saved scorecard.
+The scheduler can replace the live tables, manifest and metadata even on a
+short or empty run. Its write count cannot replace a verified total. The
+inventory protects the next check but cannot restore overwritten files.
 
-Scheduler `records_updated` counts writes. For cost and EIA, a scheduler run
-without a table inventory advances the check date and keeps the published
-total. Without a manifest, checkout metadata with a count and an equal or
-newer date takes precedence over the saved evidence for other sources.
+Before the first inventory, successful incremental cost and EIA jobs can
+advance the check date while keeping the published total. For wind and oil
+price, checkout metadata can supply a count when there is no manifest and
+the check date is at least as recent as the saved date. Other timed sources
+keep the saved date until a table inventory is available.
 
 A source is due once the elapsed time since its last successful check
 exceeds its interval in UTC.
@@ -66,6 +65,11 @@ The manifest retains the full headers and counts. Staging and rollback copies
 use the system temporary directory selected by `TMPDIR`. Same-volume installs
 use rename. Across volumes the command copies and verifies the bytes, so
 readers should wait for the completed log entry.
+
+For example, after verifying three SODIR tables of 100 rows each, the
+command still requires 285 rows overall and 95 per table even if the scheduler
+has since written only 10 per table. A candidate with 94, 96 and 95 rows
+meets the total but fails the first table's check.
 
 UKCS counts the latest accepted production year. The first nonempty release
 of a new year starts its own count, keeps earlier files and still checks

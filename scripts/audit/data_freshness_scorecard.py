@@ -17,10 +17,6 @@ import yaml
 # satisfy the reader's input contract, including when it is falsey.
 _DEFAULT: Any = object()
 
-# These scheduler jobs replace the same files, even on short or empty runs.
-# Only a verified table inventory establishes coverage and its check date.
-INVENTORY_REQUIRED = frozenset({"metocean", "ukcs"})
-
 
 def _load_yaml(path: Path) -> dict[str, Any]:
     if not path.exists():
@@ -167,8 +163,8 @@ def _refresh_record(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Read one run given two root Paths, a module ID and a relative output path.
 
-    For forecasts and UKCS use the independently published inventory. Older
-    command manifests also contain tables. Scheduler write counts do not.
+    The module ID must be an identifier. Prefer the command's independent
+    inventory even when a scheduler has since replaced the live manifest.
     """
     from worldenergydata.scheduler.output import validate_output_dir
 
@@ -182,68 +178,78 @@ def _refresh_record(
         raise ValueError("expected a relative module output path")
 
     folder = data_root / relative
-    if module_id in INVENTORY_REQUIRED:
-        accepted = _load_json(folder / "_accepted.json")
-        if accepted:
-            return {}, accepted
-    manifest = _load_json(folder / "manifest.json")
+    manifest = _load_json(folder / "_accepted.json") or _load_json(
+        folder / "manifest.json"
+    )
     if not manifest:
         folder = project_root / "data" / "modules" / module_id
         manifest = _load_json(folder / "manifest.json")
-    if module_id in INVENTORY_REQUIRED and not manifest.get("tables"):
-        return {}, {}
-    # Other scheduler jobs can explicitly flag partial results.
     warning = manifest.get("error_msg") or ""
     if warning.lstrip().lower().startswith(("partial ", "[partial:")):
         return {}, {}
+    # Scheduler metadata repeats the write count. Even an initial catalogue
+    # build must not use it to seed a source total.
+    if "records_updated" in manifest or manifest.get("tables"):
+        return {}, manifest
     return _load_json(folder / "_metadata.json"), manifest
 
 
 def _apply_run(
     name: str, row: dict, metadata: dict, manifest: dict, now: datetime
 ) -> None:
-    """Age one module's JSON records at an aware instant using only table totals."""
-    refreshed = metadata.get("last_refresh")
-    checked = _parse_datetime(refreshed)
-    saved = _parse_datetime(
-        row.get("scheduler_last_success_ts") or row.get("last_refresh")
-    )
-    total = None
-    if manifest:
-        success = manifest.get("last_success_ts")
+    """Age a module ID's row, metadata and manifest dictionaries at an aware instant.
+
+    Inventory rows are positive Python or NumPy integers. Only standalone
+    checkout metadata can supply a nonnegative total without an inventory.
+    """
+    from worldenergydata.bsee.analysis.annual_duration_summary import _integer, _label
+
+    if not _label(name, "module").isidentifier():
+        raise ValueError("invalid module ID")
+    if not all(isinstance(item, dict) for item in (row, metadata, manifest)):
+        raise TypeError("expected a scorecard row, metadata and manifest")
+    if not isinstance(now, datetime) or now.utcoffset() is None:
+        raise ValueError("expected a timezone-aware check time")
+
+    days = row.get("refresh_interval_days")
+    stamp = row.get("scheduler_last_success_ts") or row.get("last_refresh")
+    tables = manifest.get("tables")
+    # A first catalogue build can discover a schedule. Once timed, only the
+    # incremental jobs can advance the clock without a table inventory.
+    if manifest and (tables or days is None or name in {"cost", "eia_us"}):
+        stamp = manifest.get("last_success_ts")
+        if days is None:
+            days = manifest.get("refresh_interval_days")
         row.update(
-            last_refresh=success if manifest.get("tables") else refreshed or success,
-            scheduler_last_success_ts=success,
-            refresh_interval_days=row.get("refresh_interval_days")
-            or manifest.get("refresh_interval_days"),
+            last_refresh=stamp,
+            scheduler_last_success_ts=stamp,
+            refresh_interval_days=days,
         )
         if manifest.get("status", "success") != "success":
             row["freshness_status"] = "stale"
             return
-        # The scheduler counts writes. EIA also copies that delta into
-        # _metadata.json. The refresh command inventories complete tables.
-        if manifest.get("tables"):
-            counts = [table["rows"] for table in manifest["tables"].values()]
-            if any(type(count) is not int or count <= 0 for count in counts):
+        if tables:
+            counts = [_integer(table["rows"], "rows") for table in tables.values()]
+            if any(count <= 0 for count in counts):
                 raise ValueError(f"{name} invalid table count")
-            total = sum(counts)
-        elif name not in {"cost", "eia_us"}:
-            total = metadata.get("record_count")
-    elif checked and (saved is None or checked >= saved):
-        total = metadata.get("record_count")
-        if total is not None:
-            row["last_refresh"] = refreshed
+            row["record_count"] = sum(counts)
+    elif not manifest and name in {"wind", "oil_price"}:
+        # These checkout releases have their own metadata and no scheduler.
+        checked = _parse_datetime(metadata.get("last_refresh"))
+        saved = _parse_datetime(stamp)
+        if (
+            checked
+            and (saved is None or checked >= saved)
+            and "record_count" in metadata
+        ):
+            total = _integer(metadata["record_count"], "record_count")
+            if total < 0:
+                raise ValueError(f"{name} invalid record count")
+            stamp = metadata["last_refresh"]
+            row.update(last_refresh=stamp, record_count=total)
             if checked != saved:
                 row["scheduler_last_success_ts"] = None
-    if total is not None:
-        if type(total) is not int or total < 0:
-            raise ValueError(f"{name} invalid record count")
-        row["record_count"] = total
-    days = row.get("refresh_interval_days")
     if days is not None or manifest:
-        stamp = row.get("scheduler_last_success_ts")
-        if not manifest and not stamp:
-            stamp = row.get("last_refresh")
         row["freshness_status"] = _age_status(stamp, days, now)
 
 

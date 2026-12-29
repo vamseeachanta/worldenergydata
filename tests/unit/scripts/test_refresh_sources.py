@@ -758,6 +758,70 @@ def test_short_scheduler_forecast_without_warning_keeps_coverage(
     assert log(root)[-1]["after"] == 46
 
 
+@pytest.mark.slow
+def test_short_scheduler_sodir_without_warning_keeps_coverage(
+    command, tmp_path, monkeypatch
+):
+    from scripts.audit.data_freshness_scorecard import build_scorecard
+    from worldenergydata.scheduler.jobs.base import write_success_manifest
+    from worldenergydata.scheduler.jobs.sodir_refresh import SodirRefreshJob
+    from worldenergydata.sodir.api_client import SodirAPIClient
+
+    def layer(count):
+        return {"features": [{"attributes": {"OBJECTID": i}} for i in range(count)]}
+
+    # The accepted run must take precedence over both the snapshot and the job.
+    project(tmp_path, ("sodir",), count=240, interval=1)
+    root = tmp_path / "store"
+    live = root / "modules/sodir"
+    candidates = [(100, 100, 100), (10, 10, 10), (94, 96, 95), (95, 95, 95)]
+    replies(
+        monkeypatch,
+        *(
+            (200, json.dumps(layer(n)).encode(), {})
+            for counts in candidates
+            for n in counts
+        ),
+    )
+    assert command.run(tmp_path, root, now=NOW) == 0
+    saved = command.read_scorecard(tmp_path, root, NOW)
+    scheduled = NOW + timedelta(days=2)
+    monkeypatch.setattr(SodirAPIClient, "get", lambda *a, **kw: layer(10))
+    result = SodirRefreshJob().run(dict(output_dir=live))
+    assert (result.status, result.records_updated, result.error_msg) == (
+        "success",
+        30,
+        None,
+    )
+    result.start_time = result.end_time = scheduled
+    write_success_manifest(result.job_name, live, result, "daily")
+    for card in (
+        command.read_scorecard(tmp_path, root, scheduled),
+        build_scorecard(tmp_path, scheduled.date().isoformat(), root),
+    ):
+        row = card["modules"]["sodir"]
+        assert (row["record_count"], row["freshness_status"]) == (300, "stale")
+        assert (
+            row["last_refresh"] == row["scheduler_last_success_ts"] == NOW.isoformat()
+        )
+        assert card["column_signatures"] == saved["column_signatures"]
+
+    held = published_files(root)
+    later = scheduled + timedelta(days=2)
+    assert command.run(tmp_path, root, now=later) == 1
+    failed = log(root)[-1]
+    assert (failed["before"], failed["after"]) == (300, 300)
+    assert "300 -> 30" in failed["error"]
+    # 94 + 96 + 95 meets the total minimum but loses too many blocks.
+    assert command.run(tmp_path, root, now=later) == 1
+    assert "sodir_blocks.parquet rejected 100 -> 94" in log(root)[-1]["error"]
+    assert published_files(root) == held
+    assert command.run(tmp_path, root, now=later) == 0
+    assert log(root)[-1]["after"] == 285
+    updated = command.read_scorecard(tmp_path, root, later)["modules"]["sodir"]
+    assert (updated["record_count"], updated["freshness_status"]) == (285, "fresh")
+
+
 def production_page(ids, more=False):
     features = [
         dict(

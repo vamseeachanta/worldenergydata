@@ -25,7 +25,6 @@ if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(ROOT))
 
 from scripts.audit.data_freshness_scorecard import (
-    INVENTORY_REQUIRED,
     _load_json,
     _output_directories,
     _parse_datetime,
@@ -258,9 +257,10 @@ def publish(files, work):
 def refresh(name, row, root, output, now, known):
     """Refresh a registered source at an aware instant under a data root Path.
 
-    Supply a relative output path, a dictionary of table names to signatures,
-    and a scorecard dictionary with a nonnegative count and positive interval
-    in days (Python or NumPy integers). UKCS uses the UTC production year.
+    Supply a relative output path, a dictionary of nonblank table names to
+    nonblank signatures and the live scorecard row with a nonnegative count
+    and positive interval in days (Python or NumPy integers). UKCS uses the
+    UTC production year.
     """
     from worldenergydata.bsee.analysis.annual_duration_summary import _integer, _label
     from worldenergydata.scheduler.output import validate_output_dir
@@ -335,15 +335,14 @@ def refresh(name, row, root, output, now, known):
         ):
             baseline = ROOT / "data/modules" / name
         total, inventory, first = validate(stage, baseline, tables, before, known)
-        accepted = live / "_accepted.json" if name in INVENTORY_REQUIRED else None
-        if accepted is not None:
-            # The scheduler can overwrite individual live tables as well as
-            # manifest.json. Keep the last verified per-table minimum too.
-            previous = _load_json(accepted).get("tables", {})
-            for filename in inventory.keys() & previous.keys():
-                check_count(
-                    filename, previous[filename]["rows"], inventory[filename]["rows"]
-                )
+        # A scheduler can replace both the manifest and the live tables.
+        # Growth in one table must not hide a loss in another.
+        accepted = live / "_accepted.json"
+        previous = _load_json(accepted).get("tables", {})
+        for filename in inventory.keys() & previous.keys():
+            check_count(
+                filename, previous[filename]["rows"], inventory[filename]["rows"]
+            )
         changed = []
         files = []
         for path in sorted(stage.rglob("*")):
@@ -383,11 +382,10 @@ def refresh(name, row, root, output, now, known):
                 requests=fetch.receipts,
             ),
         )
-        if accepted is not None:
-            shutil.copyfile(work / "manifest", work / "accepted")
-            files.append((work / "accepted", accepted))
+        shutil.copyfile(work / "manifest", work / "accepted")
         files.extend(
             [
+                (work / "accepted", accepted),
                 (work / "metadata", live / "_metadata.json"),
                 (work / "manifest", manifest),
             ]
