@@ -107,6 +107,10 @@ def table(rows, as_of):
         yield ""
         if historical:
             yield "</details>"
+    yield ""
+    yield "## Continual improvement"
+    yield ""
+    yield "Track changes in coverage and source vintages across successive releases."
 
 
 if __name__ == "__main__":

@@ -1,0 +1,47 @@
+module: field_development
+description: Norwegian fields and annual investment. Column sources and derivations are in norway/README.md.
+datasets:
+- name: fields.csv
+  path: data/modules/field_development/norway/fields.csv
+  description: One record per Sodir field number in the investment export
+  format: csv
+  primary_key: field_id
+  columns:
+  - {name: field_id, type: integer, unit: '', nullable: false, description: Sodir field number}
+  - {name: field_name, type: string, unit: '', nullable: false, description: Investment reporting name}
+  - {name: reserves_version, type: integer, unit: year, nullable: true, description: Reserves edition}
+  - {name: reserves_as_of, type: date, unit: '', nullable: true, description: Reserve estimate date}
+  - {name: recoverable_million_sm3_oe_hindsight, type: float, unit: million Sm3 oe, nullable: true, description: Latest original recoverable volume}
+  - {name: recoverable_mmboe_hindsight, type: float, unit: MMboe, nullable: true, description: Converted original recoverable volume}
+  - {name: first_production_year, type: integer, unit: year, nullable: true, description: First positive saleable production}
+  - {name: water_depth_m, type: float, unit: m, nullable: true, description: Median positive facility depth}
+  - name: host_kind
+    type: string
+    unit: ''
+    nullable: true
+    description: Inferred facility classification across phases
+    enum: [fpso, semisub_fps, tlp, spar, fixed_jacket, concrete_gravity, jack_up, monotower, mixed_surface, subsea_only]
+  - {name: last_investment_year, type: integer, unit: year, nullable: true, description: Last included reporting year}
+  - {name: gap_years, type: integer, unit: years, nullable: true, description: Missing years within reported history}
+  - {name: first_spend_year, type: integer, unit: year, nullable: true, description: First positive investment}
+  - {name: to_date_nominal_mnok, type: float, unit: million NOK, nullable: true, description: Sum of reported nominal investment}
+  - {name: through_plus3_nominal_mnok, type: float, unit: million NOK, nullable: true, description: Nominal investment through production year plus three}
+  - {name: to_date_real_mnok, type: float, unit: million NOK, nullable: true, description: Sum of reported investment at money-year prices}
+  - {name: through_plus3_real_mnok, type: float, unit: million NOK, nullable: true, description: Real investment through production year plus three}
+  - {name: money_year, type: integer, unit: year, nullable: false, description: Price year for real investment}
+  - {name: read_on, type: date, unit: '', nullable: false, description: UTC retrieval date}
+- name: investment_yearly.csv
+  path: data/modules/field_development/norway/investment_yearly.csv
+  description: One published investment observation per field and year
+  format: csv
+  primary_key: [field_id, year]
+  columns:
+  - {name: field_id, type: integer, unit: '', nullable: false, description: Sodir field number}
+  - {name: year, type: integer, unit: year, nullable: false, description: Investment year}
+  - {name: nominal_mnok, type: float, unit: million NOK, nullable: true, description: Signed amount at current prices}
+  - {name: in_history, type: boolean, unit: '', nullable: false, description: Included in historical totals}
+  - {name: cpi, type: float, unit: index, nullable: true, description: Annual average Norwegian CPI}
+  - {name: real_mnok, type: float, unit: million NOK, nullable: true, description: Signed amount at money-year prices}
+  - {name: money_year, type: integer, unit: year, nullable: false, description: Price year for real investment}
+  - {name: read_on, type: date, unit: '', nullable: false, description: UTC retrieval date}
+binary_stores: []

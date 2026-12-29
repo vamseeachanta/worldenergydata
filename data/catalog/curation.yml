@@ -1,8 +1,8 @@
 # Module defaults apply unless overridden by a dataset. See CURATION.md.
 version: 1.0.0
-report_date: '2026-12-21'
-total_modules: 20
-total_datasets: 228
+report_date: '2026-12-29'
+total_modules: 21
+total_datasets: 230
 modules:
   bsee:
     module: bsee
@@ -1245,6 +1245,33 @@ modules:
     license: Unverified
     datasets: []
     legacy_source: Historical FDAS inventory. The enhanced well sample was withdrawn.
+  field_development:
+    module: field_development
+    owner_job: scripts/field_development/build_norway.py
+    article_series: International fields
+    update_frequency: annual
+    license: Sodir FactPages under NLOD and Statistics Norway under CC BY 4.0. Retain the table note in norway/README.md.
+    datasets:
+    - name: fields
+      path: data/modules/field_development/norway/fields.csv
+      format: csv
+      description: Norwegian field investment, recoverable volume, water depth, host and first production
+      row_count: 142
+      source: Sodir FactPages and Statistics Norway table 14711. See norway/README.md for column sources.
+      last_refreshed: '2026-12-29'
+      status: draft
+      availability: tracked
+      known_gaps: Recoverable volume includes hindsight. Incomplete windows have no three-year cost.
+    - name: investment_yearly
+      path: data/modules/field_development/norway/investment_yearly.csv
+      format: csv
+      description: Norwegian field investment in nominal and CPI-adjusted million NOK
+      row_count: 3650
+      source: Sodir field_investment_yearly and Statistics Norway table 14711. See norway/README.md.
+      last_refreshed: '2026-12-29'
+      status: draft
+      availability: tracked
+      known_gaps: Trailing all-zero years after 2024 are outside the observed history.
   fields_international:
     module: fields_international
     owner_job: International field review

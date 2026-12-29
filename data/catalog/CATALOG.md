@@ -1,4 +1,4 @@
-# Dataset catalog, 2026-12-21
+# Dataset catalog, 2026-12-29
 
 See [curation records](curation.yml) for sources, licences, owners and gaps.
 Run `python scripts/curation_report.py --json` for all fields and past entries.
@@ -117,6 +117,8 @@ Historical counts come from earlier inventories.
 | `facility_specs/curated/spar_basic_info.csv` | not established | draft / withheld | unknown |
 | `facility_specs/curated/spar_riser_info.csv` | not established | draft / withheld | unknown |
 | `facility_specs/curated/tlp_basic_info.csv` | not established | draft / withheld | unknown |
+| `field_development/norway/fields.csv` | 142 | draft | current 2026-12-29 |
+| `field_development/norway/investment_yearly.csv` | 3,650 | draft | current 2026-12-29 |
 | `fields_international/curated/fields.csv` | 73 | draft | current 2026-12-16 |
 | `frontier_basins/curated/frontier_discoveries.csv` | 51 | draft | stale 2026-06-26 |
 | `hse/equipment_failures/offshore_equipment_failures.csv` | 1,069 | draft | current 2026-12-19 |
@@ -135,7 +137,7 @@ Historical counts come from earlier inventories.
 | `hse/offshore/source_registry.json` | 11 | draft | stale 2026-10-17 |
 | `hse/offshore/source_review.json` | 5 | draft | on_demand 2026-10-17 |
 | `hse/safety_alerts/safety_alert_index.csv` | 618 | draft | current 2026-12-19 |
-| `hse/source_inventory.yml` | 38 | draft | current 2026-11-12 |
+| `hse/source_inventory.yml` | 38 | draft | stale 2026-11-12 |
 | `hse/source_inventory.yml#bsee_incident_investigations` | 1,987 | draft / external | stale 2026-02-16 |
 | `hse/source_inventory.yml#bsee_incident_statistics` | not established | draft / external | unknown |
 | `hse/source_inventory.yml#bsee_incs` | 51,872 | draft / external | stale 2026-02-16 |
@@ -471,3 +473,7 @@ Historical counts come from earlier inventories.
 | `vessel_fleet/raw/xls_historical/floaters.parquet` | not established | draft / historical | unknown |
 
 </details>
+
+## Continual improvement
+
+Track changes in coverage and source vintages across successive releases.
