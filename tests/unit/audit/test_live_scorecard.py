@@ -130,6 +130,57 @@ def test_incremental_manifest_preserves_published_total(tmp_path, name, total, w
 
 
 @pytest.mark.parametrize(
+    "name,partial,complete",
+    [
+        (
+            "cost",
+            {"reference.csv": 232},
+            {"curated/cost_component_timeseries.csv": 680},
+        ),
+        (
+            "eia_us",
+            {"eia_petroleum_weekly.parquet": 100},
+            {
+                "eia_petroleum_weekly.parquet": 100,
+                "eia_gas_storage_weekly.parquet": 600,
+            },
+        ),
+    ],
+)
+def test_incremental_totals_need_the_complete_inventory(
+    tmp_path, name, partial, complete
+):
+    save(tmp_path, name, record_count=678)
+    folder = tmp_path / ".cache/public-sources/modules" / name
+    folder.mkdir(parents=True)
+    now = datetime(2026, 12, 30, tzinfo=timezone.utc)
+    for counts in (partial, {}, complete):
+        manifest = dict(
+            status="success",
+            last_success_ts="2026-12-29",
+            records_updated=1,
+            tables={
+                key: dict(rows=count, columns=["id"]) for key, count in counts.items()
+            },
+        )
+        (folder / "manifest.json").write_text(json.dumps(manifest))
+        for card in (
+            scorecard.read_scorecard(tmp_path, now=now),
+            scorecard.build_scorecard(tmp_path, "2026-12-30"),
+        ):
+            row = card["modules"][name]
+            signatures = card.get("column_signatures", {}).get(name, {})
+            if counts != complete:
+                assert row["record_count"] == 678
+                assert row["freshness_status"] == "stale"
+                assert not signatures
+            else:
+                assert row["record_count"] == sum(complete.values())
+                assert row["freshness_status"] == "fresh"
+                assert set(signatures) == set(complete)
+
+
+@pytest.mark.parametrize(
     "name,warning",
     [
         ("metocean", "Partial metocean refresh failures: NCS"),

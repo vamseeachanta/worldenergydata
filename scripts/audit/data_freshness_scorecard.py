@@ -165,6 +165,7 @@ def _refresh_record(
 
     The module ID must be an identifier. Prefer the command's independent
     inventory even when a scheduler has since replaced the live manifest.
+    An explicit cost or EIA inventory must cover the complete source.
     """
     from worldenergydata.scheduler.output import validate_output_dir
 
@@ -187,6 +188,20 @@ def _refresh_record(
     warning = manifest.get("error_msg") or ""
     if warning.lstrip().lower().startswith(("partial ", "[partial:")):
         return {}, {}
+    # A reference-only job or one EIA feed cannot establish a new total,
+    # date or header set for the complete source.
+    if "tables" in manifest and module_id in {"cost", "eia_us"}:
+        if module_id == "cost":
+            from worldenergydata.cost.timeseries.dataset import TIMESERIES_CSV
+
+            expected = {f"curated/{TIMESERIES_CSV}"}
+        else:
+            from worldenergydata.eia.bulk import BULK_FEEDS
+
+            expected = {f"eia_{feed}.parquet" for feed in BULK_FEEDS}
+        tables = manifest["tables"]
+        if not isinstance(tables, dict) or tables.keys() != expected:
+            return {}, {}
     # Scheduler metadata repeats the write count. Even an initial catalogue
     # build must not use it to seed a source total.
     if "records_updated" in manifest or manifest.get("tables"):

@@ -8,6 +8,7 @@ import errno
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import sys
@@ -33,6 +34,7 @@ from scripts.audit.data_freshness_scorecard import (
     read_scorecard,
 )
 from scripts.source_tables import ADAPTERS
+from worldenergydata.scheduler.output import validate_output_dir
 
 
 def usage(project: Path) -> Counter:
@@ -58,6 +60,9 @@ def usage(project: Path) -> Counter:
 
 def digest(path: Path) -> str:
     """Hash a readable file Path, including files larger than memory."""
+    validate_output_dir(path)
+    if not isinstance(path, Path):
+        raise TypeError("expected a file Path")
     checksum = hashlib.sha256()
     with path.open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
@@ -194,25 +199,51 @@ def validate(stage, live, tables, before, known):
     return total, inventory, new_schemas
 
 
-def install(source, dest):
-    """Prefer a rename. On separate mounts copy validated bytes and read back."""
+def install(source: Path, dest: Path) -> None:
+    """Replace a file Path from a staged file Path, even across volumes."""
+    for path in (source, dest):
+        validate_output_dir(path)
+        if not isinstance(path, Path):
+            raise TypeError("expected a file Path")
     try:
         source.replace(dest)
     except OSError as error:
         if error.errno != errno.EXDEV:
             raise
-        shutil.copyfile(source, dest)
-        if digest(dest) != digest(source):
-            raise OSError("incomplete cross-volume copy")
+        # Never open the live file for writing. Verify the copy on its
+        # destination volume before the single rename that commits it.
+        candidate = dest.with_name(f".{uuid4().hex}.new")
+        try:
+            shutil.copyfile(source, candidate)
+            if digest(candidate) != digest(source):
+                raise OSError("incomplete cross-volume copy")
+            os.replace(candidate, dest)
+        except OSError:
+            candidate.unlink(missing_ok=True)
+            raise
 
 
-def publish(files, work):
-    """Install staged (source, destination) Path pairs using a scratch directory.
+def publish(files, work: Path) -> None:
+    """Install a nonempty list or tuple of (source, destination) Path pairs.
 
-    Include the current file in rollback since a cross-volume copy can fail
-    after truncation. Keep unrecoverable originals outside the scratch tree.
+    Sources live under the staging directory Path. Save originals beside
+    their destinations before replacing anything that may need restoring.
     """
+    validate_output_dir(work)
+    if not isinstance(work, Path) or not work.is_dir():
+        raise ValueError("expected a staging directory Path")
+    if not isinstance(files, (list, tuple)) or not files:
+        raise ValueError("expected staged files")
+    for source, dest in files:
+        for path in (source, dest):
+            validate_output_dir(path)
+            if not isinstance(path, Path):
+                raise TypeError("expected file Paths")
+        if not source.resolve().is_relative_to(work.resolve()):
+            raise ValueError("source outside staging directory")
+
     replaced = []
+    disposable = set()
     try:
         for source, dest in files:
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -220,38 +251,42 @@ def publish(files, work):
                 raise ValueError("symlink destination")
             backup = None
             if dest.exists():
-                backup = work / f"previous-{len(replaced)}"
-                shutil.copy2(dest, backup)
-            replaced.append((dest, backup))
+                backup = dest.with_name(f"{dest.name}.{uuid4().hex}.recovery")
+                disposable.add(backup)
+                try:
+                    os.link(dest, backup)
+                except OSError:
+                    shutil.copy2(dest, backup)
             install(source, dest)
-    except (OSError, ValueError) as error:
-        failed = []
+            replaced.append((dest, backup))
+    except BaseException as error:
+        # Unwind on interruption too. Keep every installed file's original
+        # until its own restore succeeds, even if rollback is interrupted.
+        disposable.difference_update(backup for _, backup in replaced)
+        pending = []
         for dest, backup in reversed(replaced):
             try:
                 if backup is None:
                     dest.unlink(missing_ok=True)
-                elif not dest.is_file() or digest(dest) != digest(backup):
+                else:
                     install(backup, dest)
-            except OSError as rollback_error:
-                failed.append((dest, backup, rollback_error))
-        pending = []
-        for dest, backup, rollback_error in failed:
-            if backup is None:
-                pending.append(f"remove {dest.name} ({rollback_error})")
-                continue
-            recovery = dest.with_name(f"{dest.name}.{uuid4().hex}.recovery")
-            try:
-                shutil.copy2(backup, recovery)
-            except OSError:
-                # A read-only destination may also refuse a recovery file.
-                recovery = work.parent / recovery.name
-                backup.rename(recovery)
-            pending.append(f"restore {dest.name} from {recovery}")
+                    disposable.add(backup)
+            except Exception as rollback_error:
+                if backup is None:
+                    pending.append(f"remove {dest} ({rollback_error})")
+                else:
+                    pending.append(f"restore {dest.name} from {backup}")
         if pending:
             raise OSError(
                 f"{error}. Rollback incomplete. " + ", ".join(pending)
             ) from error
         raise
+    finally:
+        for backup in disposable:
+            try:
+                backup.unlink(missing_ok=True)
+            except OSError as error:
+                print(f"Unused backup {backup}: {error}", file=sys.stderr)
 
 
 def refresh(name, row, root, output, now, known):
@@ -263,7 +298,6 @@ def refresh(name, row, root, output, now, known):
     UTC production year.
     """
     from worldenergydata.bsee.analysis.annual_duration_summary import _integer, _label
-    from worldenergydata.scheduler.output import validate_output_dir
 
     if _label(name, "source") not in ADAPTERS:
         raise ValueError("unknown refresh source")

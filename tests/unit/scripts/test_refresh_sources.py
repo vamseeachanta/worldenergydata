@@ -217,6 +217,134 @@ def test_external_volume_install_and_rollback(command, tmp_path, monkeypatch):
     assert live.read_bytes() == b"new"
 
 
+def test_failed_cross_volume_copy_never_truncates_live_file(
+    command, tmp_path, monkeypatch
+):
+    import errno
+
+    candidate = tmp_path / "candidate"
+    candidate.write_bytes(b"new contents")
+    live = tmp_path / "table"
+    live.write_bytes(b"original")
+
+    def cross_device(*args):
+        raise OSError(errno.EXDEV, "different mounts")
+
+    def interrupted_copy(source, target):
+        Path(target).write_bytes(b"new")
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "replace", cross_device)
+    monkeypatch.setattr(command.shutil, "copyfile", interrupted_copy)
+    with pytest.raises(OSError, match="disk full"):
+        command.install(candidate, live)
+    assert live.read_bytes() == b"original"
+    assert set(tmp_path.iterdir()) == {candidate, live}
+
+
+@pytest.mark.parametrize("hard_links", [True, False])
+def test_recovery_survives_when_no_more_copies_can_be_made(
+    command, tmp_path, monkeypatch, hard_links
+):
+    import os
+    from tempfile import TemporaryDirectory
+
+    first, second, third, manifest = live = [
+        tmp_path / name for name in ("a", "b", "c", "manifest.json")
+    ]
+    install = command.install
+
+    def blocked(*args, **kwargs):
+        raise PermissionError("no more storage")
+
+    def locked(source, dest):
+        if dest == manifest:
+            monkeypatch.setattr(command.shutil, "copy2", blocked)
+            monkeypatch.setattr(Path, "rename", blocked)
+            raise PermissionError("locked manifest")
+        if dest == third and source.read_bytes() == b"old":
+            raise ValueError("restore rejected")
+        if dest == second and source.read_bytes() == b"old":
+            raise PermissionError("locked table")
+        install(source, dest)
+
+    if not hard_links:
+        monkeypatch.setattr(os, "link", blocked)
+    monkeypatch.setattr(command, "install", locked)
+    with TemporaryDirectory(dir=tmp_path) as directory:
+        work = Path(directory)
+        files = []
+        for dest in live:
+            dest.write_bytes(b"old")
+            source = work / dest.name
+            source.write_bytes(b"new")
+            files.append((source, dest))
+        with pytest.raises(OSError, match="locked manifest") as error:
+            command.publish(files, work)
+    assert first.read_bytes() == manifest.read_bytes() == b"old"
+    for dest in (second, third):
+        (backup,) = tmp_path.glob(f"{dest.name}.*.recovery")
+        assert backup.read_bytes() == b"old"
+        assert str(backup) in str(error.value)
+    assert len(list(tmp_path.glob("*.recovery"))) == 2
+
+
+@pytest.mark.parametrize("target", ["digest", "install", "publish", "wind"])
+def test_file_arguments_are_checked_before_writing(command, tmp_path, target):
+    import numpy as np
+
+    def unexpected(*args):
+        pytest.fail("invalid arguments reached the transport")
+
+    work = tmp_path / "stage"
+    work.mkdir()
+    candidate = work / "table"
+    candidate.write_bytes(b"new")
+    live = tmp_path / "held"
+    live.write_bytes(b"old")
+    for bad in (
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.ma.array(1, mask=True),
+        float("nan"),
+        None,
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        NOW,
+        np.datetime64("2026"),
+        1j,
+        "../bad",
+    ):
+        if target == "digest":
+            with pytest.raises((TypeError, ValueError)):
+                command.digest(bad)
+        elif target == "install":
+            for pair in ((bad, live), (candidate, bad)):
+                with pytest.raises((TypeError, ValueError)):
+                    command.install(*pair)
+        elif target == "publish":
+            for files, scratch in (
+                (bad, work),
+                ([(candidate, live)], bad),
+                ([(candidate, live), (bad, live)], work),
+                ([(candidate, live), (candidate, bad)], work),
+            ):
+                with pytest.raises((TypeError, ValueError)):
+                    command.publish(files, scratch)
+        else:
+            for folder, fetch, store in (
+                (bad, unexpected, tmp_path),
+                (work, bad, tmp_path),
+                (work, unexpected, bad),
+            ):
+                with pytest.raises((TypeError, ValueError)):
+                    command.ADAPTERS["wind"](folder, fetch, live=store)
+        assert candidate.read_bytes() == b"new"
+        assert live.read_bytes() == b"old"
+        assert list(work.iterdir()) == [candidate]
+
+
 def test_refuse_missing_table_in_fresh_checkout(command, tmp_path, monkeypatch):
     project(tmp_path)
     path = tmp_path / "data/freshness-scorecard.json"

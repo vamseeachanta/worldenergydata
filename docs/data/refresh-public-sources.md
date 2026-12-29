@@ -25,11 +25,15 @@ The scheduler can replace the live tables, manifest and metadata even on a
 short or empty run. Its write count cannot replace a verified total. The
 inventory protects the next check but cannot restore overwritten files.
 
-Before the first inventory, successful incremental cost and EIA jobs can
-advance the check date while keeping the published total. For wind and oil
-price, checkout metadata can supply a count when there is no manifest and
-the check date is at least as recent as the saved date. Other timed sources
-keep the saved date until a table inventory is available.
+Before the first verified inventory, successful incremental cost and EIA
+jobs without a table list can advance the check date while keeping the
+published total. If a job supplies an inventory, it must list the complete
+cost index or all configured EIA feeds. Both readers ignore an empty or
+partial list, including its date and headers.
+
+For wind and oil price, checkout metadata can supply a count when there is
+no manifest and the check date is at least as recent as the saved date.
+Other timed sources keep the saved date until a table inventory is available.
 
 A source is due once the elapsed time since its last successful check
 exceeds its interval in UTC.
@@ -46,10 +50,12 @@ It does not measure live queries.
 
 Each attempted source prints one JSON line and appends the same line to the log.
 Check `before`, `after`, `changed`, `downloaded_bytes` and `status`.
-A failed publication attempts to restore every file, including the previous
-date and count. If restoration is blocked, the error lists recovery paths.
-Restore those originals before retrying. Other sources continue. Exit status 1
-means at least one attempt failed.
+If publication fails, the command rolls back each completed replacement in
+reverse order. A locked file cannot stop the remaining restorations. The
+error lists any originals left in `*.recovery` files beside their destinations
+and any newly created files that could not be removed. Restore those originals
+and remove the listed new files before retrying. Other sources continue.
+Exit status 1 means at least one attempt failed.
 
 Conditional GETs use ETag or Last-Modified when the cached bytes match
 their SHA-256 digest. A server without validators requires a body download
@@ -61,10 +67,12 @@ Each candidate must have the same ordered column names and at least 95% of
 the prior rows, both per held table and for the source total. Empty tables
 fail. In a new folder the saved total and available column signatures guard
 the first load. The log lists tables without a prior header under `new_schemas`.
-The manifest retains the full headers and counts. Staging and rollback copies
-use the system temporary directory selected by `TMPDIR`. Same-volume installs
-use rename. Across volumes the command copies and verifies the bytes, so
-readers should wait for the completed log entry.
+The manifest retains the full headers and counts. The command stages downloads
+in the temporary directory selected by `TMPDIR`. It preserves each original
+beside the live file with a hard link or, where links are unavailable, a copy.
+Across volumes it copies and verifies the candidate in the destination folder
+before renaming it into place. Each file changes in a single rename. Readers
+should wait for the completed log entry before reading the group of files.
 
 For example, after verifying three SODIR tables of 100 rows each, the
 command still requires 285 rows overall and 95 per table even if the scheduler

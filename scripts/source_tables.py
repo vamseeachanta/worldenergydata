@@ -17,6 +17,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 _CURRENT_YEAR = object()
+_CHECKOUT = object()
 
 
 def bsee(stage, fetch):
@@ -145,11 +146,22 @@ def metocean(stage, fetch):
     return tables
 
 
-def wind(stage, fetch, *, live=None):
-    """Stage a ZIP from a byte transport, preferring the live directory's release."""
-    from scripts.wind.refresh_uswtdb import ARCHIVE, URL, WIND, refresh
+def wind(stage, fetch, *, live=_CHECKOUT):
+    """Stage a ZIP in a directory Path using a callable byte transport.
 
-    retained = live / ARCHIVE if live is not None else WIND / ARCHIVE
+    Supply the persistent directory Path to check its release. Omit it
+    for a first download using only the checkout archive.
+    """
+    from scripts.wind.refresh_uswtdb import ARCHIVE, URL, WIND, refresh
+    from worldenergydata.scheduler.output import validate_output_dir
+
+    if live is _CHECKOUT:
+        live = WIND
+    validate_output_dir(stage)
+    validate_output_dir(live)
+    if not isinstance(stage, Path) or not isinstance(live, Path) or not callable(fetch):
+        raise TypeError("expected directory Paths and a callable transport")
+    retained = live / ARCHIVE
     shutil.copyfile(retained if retained.is_file() else WIND / ARCHIVE, stage / ARCHIVE)
     refresh(fetch(URL), stage, datetime.now(timezone.utc).isoformat())
     return [ARCHIVE]
