@@ -1,7 +1,9 @@
 """Offline reseeding must preserve hand-curated records and corrections."""
 
+from datetime import datetime, timedelta
 from shutil import copyfile
 
+import numpy as np
 import pytest
 
 from scripts.cost import seed_cost_timeseries as seed
@@ -9,7 +11,7 @@ from worldenergydata.cost.timeseries.dataset import (
     read_timeseries_csv,
     write_timeseries_csv,
 )
-from worldenergydata.cost.timeseries.schema import CostComponent, Provenance
+from worldenergydata.cost.timeseries.schema import CostComponent, PriceBasis, Provenance
 from worldenergydata.cost.timeseries.series import FIXTURE_LENS, annual_means
 
 
@@ -59,6 +61,126 @@ def test_reseed_preserves_corrected_citation(offline_seed, edit):
     result = read_timeseries_csv(path)
     assert annual_means(result, component)[2004] == 59143
     assert result == rows
+
+
+def test_nominal_basis_year_does_not_duplicate_a_rate(offline_seed):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    component = CostComponent.RIG_DAY_RATE_JACKUP
+    index = next(
+        i for i, r in enumerate(rows) if r.component == component and r.value == 44511
+    )
+    rows[index] = rows[index].model_copy(update={"basis_year": np.int32(2004)})
+    write_timeseries_csv(rows, path)
+
+    assert seed.main() == 0
+    result = read_timeseries_csv(path)
+    assert annual_means(result, component)[2004] == (44511 + 73775) / 2
+    assert result == rows
+
+
+@pytest.mark.parametrize("clear_all", [False, True], ids=["encourage", "whole-column"])
+def test_missing_segment_preserves_identical_citations(offline_seed, clear_all):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    component = CostComponent.RIG_DAY_RATE_SEMI
+    for i, row in enumerate(rows):
+        if clear_all or (row.component == component and row.value == 416000):
+            rows[i] = row.model_copy(update={"segment": None})
+    write_timeseries_csv(rows, path)
+
+    assert seed.main() == 0
+    result = read_timeseries_csv(path)
+    assert len(result) == len(rows)
+    means = annual_means(
+        result, component, figure_types=FIXTURE_LENS, region="North Sea"
+    )
+    assert means[2026] == (455000 + 416000) / 2
+    assert result == rows
+    assert seed.main() == 0
+    assert read_timeseries_csv(path) == rows
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        {"segment": None, "quoted_text": "Other fixture"},
+        {"segment": None, "value": 396000},
+        {"segment": "other"},
+    ],
+)
+def test_segment_fallback_preserves_distinct_fixtures(offline_seed, edit):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    component = CostComponent.RIG_DAY_RATE_SEMI
+    enabler = next(r for r in rows if r.component == component and r.value == 455000)
+    encourage = next(r for r in rows if r.component == component and r.value == 416000)
+    rows.remove(enabler)
+    rows.remove(encourage)
+    other = enabler.model_copy(update=edit)
+    held = encourage.model_copy(update={"segment": None})
+    write_timeseries_csv([*rows, other, held], path)
+
+    assert seed.main() == 0
+    result = read_timeseries_csv(path)
+    assert result.count(enabler) == result.count(other) == result.count(held) == 1
+    assert encourage not in result
+
+
+def test_missing_segment_cannot_choose_between_identical_rates(
+    offline_seed, monkeypatch
+):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    rate = next(r for r in rows if r.value == 44511)
+    second = rate.model_copy(update={"segment": "other"})
+    monkeypatch.setattr(seed, "RIG_DAY_RATES", [*seed.RIG_DAY_RATES, second])
+    held = rate.model_copy(update={"segment": None})
+    rows[rows.index(rate)] = held
+    write_timeseries_csv(rows, path)
+
+    assert seed.main() == 0
+    result = read_timeseries_csv(path)
+    assert result.count(rate) == result.count(second) == result.count(held) == 1
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        float("nan"),
+        None,
+        timedelta(days=1),
+        np.timedelta64(2004, "ns"),
+        datetime(2004, 1, 1),
+        np.datetime64("2004-01-01"),
+        1j,
+        np.complex128(1j),
+        "bad",
+    ],
+)
+def test_observation_key_rejects_invalid_records_and_numbers(bad):
+    row = seed.RIG_DAY_RATES[0]
+    for field in ("year", "value", "basis_year"):
+        if field == "basis_year" and bad is None:
+            continue
+        with pytest.raises(ValueError):
+            seed._observation_key(row.model_copy(update={field: bad}))
+    with pytest.raises((TypeError, ValueError)):
+        seed._observation_key(bad)
+
+
+def test_only_real_basis_years_distinguish_observations():
+    row = seed.RIG_DAY_RATES[0]
+    nominal = row.model_copy(
+        update={"year": np.int32(row.year), "basis_year": np.int32(2000)}
+    )
+    real = nominal.model_copy(update={"price_basis": PriceBasis.REAL})
+    other = real.model_copy(update={"basis_year": np.int32(2001)})
+    assert seed._observation_key(row) == seed._observation_key(nominal)
+    assert seed._observation_key(real) != seed._observation_key(other)
 
 
 @pytest.mark.parametrize("missing", [44511, 73775, 455000, 416000])
@@ -130,10 +252,13 @@ def test_unsourced_row_does_not_replace_sourced_seed(offline_seed, edit):
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf")])
-def test_nonfinite_rate_is_refused_before_writing(offline_seed, value):
+@pytest.mark.parametrize(
+    "component", [CostComponent.RIG_DAY_RATE_JACKUP, CostComponent.INDEX_CPI]
+)
+def test_nonfinite_rate_is_refused_before_writing(offline_seed, value, component):
     _, tmp_path, rows = offline_seed
     path = tmp_path / seed.TIMESERIES_CSV
-    index = next(i for i, row in enumerate(rows) if row.value == 44511)
+    index = next(i for i, row in enumerate(rows) if row.component == component)
     rows[index] = rows[index].model_copy(update={"value": value})
     write_timeseries_csv(rows, path)
     original = path.read_bytes()

@@ -8,8 +8,9 @@ Writes ``data/modules/cost/curated/cost_component_timeseries.csv`` and
 ``sanctioned_projects.csv`` from the research records below, then appends the
 FRED reference series (CPI / PPI / Brent / WTI) pulled live.
 On reruns, keep hand-curated records and add only missing seed entries.
-Within a series and source, a sourced observation represents one seed when
-its quote or value matches. Keep unsourced rows without counting them as seeds.
+Within a series, source and segment, a sourced row can match one seed by
+quote or value. If only one segment is blank, both must match a unique seed.
+Only real prices distinguish basis years. Unsourced rows never replace seeds.
 Only fetched FRED series-years replace existing observations.
 
 WHY THE RECORDS LIVE IN CODE
@@ -58,6 +59,8 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
+from pandas.api.types import is_float, is_integer
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
@@ -86,13 +89,37 @@ from worldenergydata.cost.timeseries.records import (  # noqa: E402
 from worldenergydata.cost.timeseries.reference_series import (  # noqa: E402
     build_reference_observations,
 )
-from worldenergydata.cost.timeseries.schema import Provenance  # noqa: E402
+from worldenergydata.cost.timeseries.schema import (  # noqa: E402
+    CostObservation,
+    PriceBasis,
+    Provenance,
+)
 
 ACCESSED = date(2026, 7, 14)
 
 
-def _observation_key(row):
-    # One citation can cover multiple regions, bands or price series.
+def _observation_key(row: CostObservation) -> tuple:
+    """Group cost observations by series and source, before matching segments.
+
+    Accept schema-valid records with integer years and finite real values
+    (including NumPy scalars). Only TODO values and optional fields may be blank.
+    """
+    if not isinstance(row, CostObservation):
+        raise TypeError("expected a CostObservation")
+    # model_copy(update=...) bypasses validation. Check scalar types before
+    # float conversion can turn a NumPy boolean or complex into a rate.
+    if row.value is not None and (
+        not (is_integer(row.value) or is_float(row.value))
+        or not math.isfinite(row.value)
+    ):
+        raise ValueError(
+            f"{row.component} value for {row.year} must be finite and real"
+        )
+    fields = dict(row)
+    for name in ("year", "basis_year"):
+        if is_integer(fields[name]):
+            fields[name] = int(fields[name])
+    row = CostObservation.model_validate(fields, strict=True)
     return (
         row.component,
         row.year,
@@ -101,15 +128,14 @@ def _observation_key(row):
         row.unit,
         row.currency,
         row.price_basis,
-        row.basis_year,
+        row.basis_year if row.price_basis is PriceBasis.REAL else None,
         row.figure_type,
-        row.segment,
         row.source_url,
     )
 
 
 def main() -> int:
-    """Reseed from validated cost records. Only TODO rows may lack a finite value."""
+    """Reseed from schema-valid CSVs and cost records. Takes no arguments."""
     curated = curated_dir(PROJECT_ROOT)
 
     research_rows = (
@@ -129,43 +155,58 @@ def main() -> int:
     print(f"reference rows (CPI/PPI/Brent/WTI): {len(reference_rows)}")
 
     series_path = curated / TIMESERIES_CSV
-    if series_path.exists():
-        existing = read_timeseries_csv(series_path)
-        replaced = {(r.component, r.source_url, r.year) for r in reference_rows}
-        held = [
-            r for r in existing if (r.component, r.source_url, r.year) not in replaced
+    existing = read_timeseries_csv(series_path) if series_path.exists() else []
+    replaced = set()
+    for row in reference_rows:
+        _observation_key(row)
+        replaced.add((row.component, row.source_url, row.year))
+    missing = defaultdict(list)
+    for row in research_rows:
+        missing[_observation_key(row)].append(row)
+
+    held = []
+    sourced = []
+    for row in existing:
+        key = _observation_key(row)
+        if (row.component, row.source_url, row.year) in replaced:
+            continue
+        held.append(row)
+        if row.provenance is Provenance.SOURCED and key in missing:
+            sourced.append((row, missing[key]))
+
+    # Resolve explicit segments first without changing the curated output order.
+    for row, group in sorted(sourced, key=lambda pair: pair[0].segment is None):
+        candidates = [
+            r
+            for r in group
+            if r.segment == row.segment
+            and (r.quoted_text == row.quoted_text or r.value == row.value)
         ]
-        missing = defaultdict(list)
-        for row in research_rows:
-            missing[_observation_key(row)].append(row)
-        for row in held:
-            if row.provenance is not Provenance.SOURCED:
-                continue
-            candidates = missing.get(_observation_key(row))
-            if candidates:
-                # Prefer the original quote when a rate was corrected. A
-                # citation edit can still match by value within this series.
-                match = max(
-                    candidates,
-                    key=lambda r: (
-                        r.quoted_text == row.quoted_text,
-                        r.value == row.value,
-                    ),
-                )
-                if match.quoted_text == row.quoted_text or match.value == row.value:
-                    candidates.remove(match)
-        research_rows = held + [r for group in missing.values() for r in group]
+        if candidates:
+            # A quote can survive a rate correction, and vice versa.
+            match = max(
+                candidates,
+                key=lambda r: (r.quoted_text == row.quoted_text, r.value == row.value),
+            )
+            group.remove(match)
+        else:
+            exact = [
+                r
+                for r in group
+                if (row.segment is None or r.segment is None)
+                and r.quoted_text == row.quoted_text
+                and r.value == row.value
+            ]
+            if len(exact) == 1:
+                group.remove(exact[0])
+    research_rows = held + [r for group in missing.values() for r in group]
 
     project_path = curated / SANCTIONED_CSV
     projects = read_sanctioned_csv(project_path) if project_path.exists() else []
     names = {p.project for p in projects}
     additions = [p for p in SANCTIONED_PROJECTS if p.project not in names]
 
-    observations = research_rows + reference_rows
-    for row in observations:
-        if row.value is not None and not math.isfinite(row.value):
-            raise ValueError(f"{row.component} value for {row.year} is not finite")
-    n = write_timeseries_csv(observations, series_path)
+    n = write_timeseries_csv(research_rows + reference_rows, series_path)
     print(f"wrote {n:,} rows -> {curated / TIMESERIES_CSV}")
 
     if additions:
