@@ -31,6 +31,7 @@ from pathlib import Path
 import pandas as pd
 
 from worldenergydata.bsee.analysis import war_activity_codes as _war_activity_codes
+from worldenergydata.bsee.data.production_duplicates import OGOR_RECORD_KEY
 from worldenergydata.common.data_resolver import get_module_data_safe
 from worldenergydata.lower_tertiary import v30_reproducer
 
@@ -230,6 +231,29 @@ def _refuse_undated_volume(frame: pd.DataFrame, periods: pd.Series, name: str) -
         )
 
 
+def _bin_record_keys(frame: pd.DataFrame) -> pd.MultiIndex:
+    """Match the header row's text labels to the body's inferred values."""
+
+    def code(value):
+        if pd.isna(value):
+            return ""
+        if isinstance(value, float) and value.is_integer():
+            return str(int(value))
+        return str(value).strip().strip('"').strip()
+
+    keys = frame.loc[:, list(OGOR_RECORD_KEY)].copy()
+    for col in OGOR_RECORD_KEY:
+        if col == "PRODUCTION_DATE":  # Already parsed as YYYYMM.
+            continue
+        # read_csv names empty header fields "Unnamed: <position>".
+        keys[col] = (
+            keys[col].map(code).replace(f"Unnamed: {OGOR_COLUMNS.index(col)}", "")
+        )
+    keys["LEASE_NUMBER"] = keys["LEASE_NUMBER"].str.replace(" ", "").str.upper()
+    keys["PRODUCT_CODE"] = keys["PRODUCT_CODE"].str.upper()
+    return pd.MultiIndex.from_frame(keys)
+
+
 def _load_ogor_from_bin_uncached(
     start_year: int = 2000, end_year: int = 2026
 ) -> pd.DataFrame:
@@ -260,15 +284,25 @@ def _load_ogor_from_bin_uncached(
         frame["PRODUCTION_DATE"] = periods
         _refuse_undated_volume(frame, periods, bin_path.name)
         if bin_path == current:
-            # The rolling file can span a year boundary. Keep new months only.
+            # A yearly bin may cover only part of a month. Prefer it only
+            # for matching records, leaving other wells and intervals intact.
             in_range = (periods // 100).between(start_year, end_year)
             overlap = in_range & periods.isin(historical_months)
             if overlap.any():
-                logger.warning(
-                    "Using yearly OGOR-A rows instead of %s for months %s",
-                    current.name,
-                    sorted(set(periods[overlap])),
+                months = periods[overlap].unique()
+                yearly = pd.concat(
+                    [f.loc[f["PRODUCTION_DATE"].isin(months)] for f in frames]
                 )
+                matches = _bin_record_keys(frame.loc[overlap]).isin(
+                    _bin_record_keys(yearly)
+                )
+                overlap.loc[overlap] = matches
+                if matches.any():
+                    logger.warning(
+                        "Using yearly OGOR-A rows instead of %s for matching records in %s",
+                        current.name,
+                        sorted(set(periods[overlap])),
+                    )
             frame = frame.loc[in_range & ~overlap]
             if frame.empty:
                 continue

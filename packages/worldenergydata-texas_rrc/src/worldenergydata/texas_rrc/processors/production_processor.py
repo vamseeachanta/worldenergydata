@@ -38,7 +38,9 @@ def strict_volume_values(values: pd.Series, column: str) -> pd.Series:
     blank = text.isna() | text.map(
         lambda v: isinstance(v, str) and v.lower() in _BLANK_TOKENS
     ).astype(bool)
-    parsed = pd.to_numeric(text.mask(blank), errors="coerce")
+    # Box dates and durations so pandas cannot read their nanoseconds
+    # (including the NaT sentinel) as production volumes.
+    parsed = pd.to_numeric(text.mask(blank).astype(object), errors="coerce")
     unparsed = parsed.isna() & ~blank
     if unparsed.any():
         examples = ", ".join(repr(v) for v in values[unparsed].head(3))

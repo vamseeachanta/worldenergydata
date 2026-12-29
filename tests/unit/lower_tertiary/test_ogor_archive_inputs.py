@@ -1,5 +1,6 @@
 """Small, headerless OGOR-A examples for the canonical production path (#875)."""
 
+from io import StringIO
 from zipfile import ZipFile
 
 import numpy as np
@@ -112,6 +113,39 @@ def test_current_bin_only_adds_uncovered_months(tmp_path, monkeypatch, caplog):
     result = ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
     assert list(result.MON_O_PROD_VOL) == [10, 4]
     assert "202401" in caplog.text
+
+
+def test_partial_month_retains_other_well(tmp_path, monkeypatch):
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    other = row(202401, 20)
+    other[0], other[8] = "G00002", "123456789013"
+    pd.DataFrame([row(202402, 2)], columns=row(202401, 10)).to_pickle(
+        tmp_path / "ogora2024delimit.bin"
+    )
+    pd.DataFrame([row(202403, 4)], columns=other).to_pickle(
+        tmp_path / "ogoradelimit.bin"
+    )
+    result = ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
+    assert result.groupby("LEASE_NUMBER").MON_O_PROD_VOL.sum().to_dict() == {
+        "G00001": 16,
+        "G00002": 20,
+    }
+
+
+def test_yearly_precedence_matches_only_the_same_interval(tmp_path, monkeypatch):
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    # As in the refresh script, the first row becomes text column labels,
+    # while later rows have inferred numeric APIs and missing unit codes.
+    yearly = [row(202401, 11)]
+    rolling = [row(202401, 7, interval="S02"), row(202401, 99, product=" o ")]
+    # A blank in the same column makes the agreement number a float.
+    yearly[0][17] = rolling[0][17] = rolling[1][17] = "1234"
+    rolling.append(row(202403, 4))
+    for name, rows in [("ogora2024delimit.bin", yearly), ("ogoradelimit.bin", rolling)]:
+        text = "".join(",".join(map(str, r)) + "\n" for r in rows)
+        pd.read_csv(StringIO(text)).to_pickle(tmp_path / name)
+    result = ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
+    assert list(result.MON_O_PROD_VOL) == [11, 7, 4]
 
 
 def test_bin_days_on_prod_are_numeric(tmp_path, monkeypatch):

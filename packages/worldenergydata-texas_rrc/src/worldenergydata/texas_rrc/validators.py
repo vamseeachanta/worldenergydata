@@ -474,6 +474,7 @@ class TexasDataValidator:
             "gas_production",
             "water_production",
             "condensate",
+            "casinghead_gas",
         ]:
             value = production_data.get(field)
             if value is not None:
