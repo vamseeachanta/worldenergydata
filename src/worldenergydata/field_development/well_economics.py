@@ -34,7 +34,7 @@ from worldenergydata.bsee.analysis.cost.models import (
     WaterDepthBand,
     classify_water_depth_band,
 )
-from worldenergydata.field_development.phase_norms import BASIS_DAYS
+from worldenergydata.field_development.phase_norms import BASIS_DAYS, load_config
 
 SCHEMA_VERSION = "1.0"
 FT_TO_M = 0.3048
@@ -246,7 +246,8 @@ def norms_comparison(well: dict, field_id: str, norms_path: str | Path) -> dict:
     The medians are always reported (``state`` ``ok``). A ``well_vs_*_pct``
     is added only when that median declares ``duration_source`` equal to
     :data:`NORM_DURATION_SOURCE`, the well's spud and TD dates are text that
-    ``date.fromisoformat`` reads as a calendar date, and TD is after spud. A median without that
+    ``date.fromisoformat`` reads as a calendar date, and the positive span
+    is at most the phase norm's ``max_days``. A median without that
     declaration (every median the current V30 build writes, see #1062) gets
     ``comparison_state`` ``suppressed`` and a reason instead of a percentage.
 
@@ -271,7 +272,18 @@ def norms_comparison(well: dict, field_id: str, norms_path: str | Path) -> dict:
         metrics = {"field": entry["field"]}
         if play.get("status") == "ok":
             metrics["play"] = play["metric"]
-    except (ValueError, KeyError, StopIteration, TypeError, AttributeError):
+        max_days = load_config()["max_days"]
+        if not _finite_number(max_days) or max_days <= 0:
+            return {"state": "pending"}
+    except (
+        ValueError,
+        KeyError,
+        StopIteration,
+        TypeError,
+        AttributeError,
+        OSError,
+        yaml.YAMLError,
+    ):
         return {"state": "pending"}
     try:
         spud = date.fromisoformat(well.get("spud_date"))
@@ -280,7 +292,7 @@ def norms_comparison(well: dict, field_id: str, norms_path: str | Path) -> dict:
         days = None
 
     out = {"state": "ok"}
-    suppressed = False
+    reason = None
     for side, metric in metrics.items():
         if not isinstance(metric, dict) or metric.get("basis") != BASIS_DAYS:
             return {"state": "pending"}
@@ -289,13 +301,15 @@ def norms_comparison(well: dict, field_id: str, norms_path: str | Path) -> dict:
             return {"state": "pending"}
         out[f"{side}_median"] = median
         out[f"{side}_n"] = n
-        if metric.get("duration_source") != NORM_DURATION_SOURCE:
-            suppressed = True
+        if days is not None and days > max_days:
+            reason = f"well span exceeds the {max_days}-day phase norm limit"
+        elif metric.get("duration_source") != NORM_DURATION_SOURCE:
+            reason = NORM_SUPPRESSED_REASON
         elif days is not None and days > 0:
             out[f"well_vs_{side}_pct"] = round((days - median) / median * 100, 1)
-    if suppressed:
+    if reason:
         out["comparison_state"] = "suppressed"
-        out["comparison_reason"] = NORM_SUPPRESSED_REASON
+        out["comparison_reason"] = reason
     return out
 
 

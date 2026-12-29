@@ -194,18 +194,50 @@ def norms(tmp_path):
     return path
 
 
-def test_norms_use_elapsed_calendar_days(norms):
+@pytest.fixture
+def calendar_norms(norms):
     doc = json.loads(norms.read_text())
     entry = doc["entries"][0]
     for metric in (entry["field"], entry["play"]["metric"]):
         metric["duration_source"] = "td_minus_spud"
     norms.write_text(json.dumps(doc))
-    result = we.norms_comparison(BASELINE, "big_foot", norms)
+    return norms
+
+
+def test_norms_use_elapsed_calendar_days(calendar_norms):
+    result = we.norms_comparison(BASELINE, "big_foot", calendar_norms)
     assert "comparison_state" not in result
     assert result["well_vs_field_pct"] == 64.4
     assert result["well_vs_play_pct"] == 50
     undated = dict(BASELINE, td_date=None)
-    assert "well_vs_field_pct" not in we.norms_comparison(undated, "big_foot", norms)
+    assert "well_vs_field_pct" not in we.norms_comparison(
+        undated, "big_foot", calendar_norms
+    )
+
+
+@pytest.mark.parametrize(
+    "spud,td",
+    [
+        ("2020-01-01", "2022-09-28"),  # 1001 days
+        ("2013-01-22", "2021-12-02"),  # A008
+        ("2011-11-22", "2015-07-07"),  # PN002
+        ("2011-12-05", "2015-09-21"),  # PS004-5800
+    ],
+)
+def test_norms_suppress_spans_above_ceiling(calendar_norms, spud, td):
+    well = {"spud_date": spud, "td_date": td}
+    result = we.norms_comparison(well, "big_foot", calendar_norms)
+    assert not any(key.startswith("well_vs_") for key in result)
+    assert result["comparison_state"] == "suppressed"
+    assert "1000-day" in result["comparison_reason"]
+    assert result["field_median"] == 36.5
+    assert result["play_median"] == 40
+
+
+def test_norms_include_ceiling(calendar_norms):
+    well = {"spud_date": "2020-01-01", "td_date": "2022-09-27"}  # 1000 days
+    result = we.norms_comparison(well, "big_foot", calendar_norms)
+    assert result["well_vs_play_pct"] == 2400
 
 
 def test_mixed_basis_norms_suppress_percentages(norms):

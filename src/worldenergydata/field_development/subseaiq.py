@@ -142,7 +142,8 @@ def bsee_block_key(block: str) -> Optional[tuple[str, int]]:
     s = str(block).upper().split(",")[0].strip()
     # Full area name + number. Drop stray "BLOCK"/"AREA"/"LEASE" filler words
     # ("Main Pass Block 123", "Galveston Area 255").
-    m = re.fullmatch(r"([A-Z][A-Z ]+?)\s+0*(\d+)", s)
+    # Accept numeric lists and ranges without accepting a fractional block.
+    m = re.fullmatch(r"([A-Z][A-Z ]+?)\s+(\d+)(?:\s*[/&-]\s*\d+)*", s)
     if m:
         area = re.sub(r"\b(BLOCK|AREA|LEASE)\b", " ", m.group(1)).strip()
         area = re.sub(r"\s+", " ", area)
