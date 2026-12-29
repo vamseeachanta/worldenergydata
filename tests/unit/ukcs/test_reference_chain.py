@@ -521,7 +521,7 @@ def test_source_label_alone_does_not_establish_publication(chain_inputs):
     assert result["field_metadata"]["recommendation_ready"] is False
 
 
-@pytest.mark.parametrize("text", ["N/A", "TBC", "11:23"])
+@pytest.mark.parametrize("text", ["N/A", "TBC", "-", "11:23"])
 def test_undated_consent_text_is_not_reported_published(chain_inputs, text):
     from io import BytesIO
 
@@ -545,7 +545,6 @@ def test_undated_consent_text_is_not_reported_published(chain_inputs, text):
         field_column="Field",
         date_column="Consent",
     )
-    assert consents["raw_values"] == [text]
     raw = b'{"features":[{"attributes":{"OBJECTID":7,"FIELDNAME":"FORTIES","CURR_OPER":"Op"}}]}'
     fields = read_fields_theme_metadata(
         raw,
@@ -555,6 +554,7 @@ def test_undated_consent_text_is_not_reported_published(chain_inputs, text):
         fdp_consents=consents,
     )
     assert fields["fdp_consent"] == "UNKNOWN"
+    assert consents["raw_values"] == [text]
     chain_inputs.update(fields_metadata=fields)
     result = run_ukcs_reference_chain(**chain_inputs)
     assert result["metadata_coverage"]["fdp_consent"] == "unknown"
