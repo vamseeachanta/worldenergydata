@@ -460,26 +460,20 @@ def analyze(
 
                 results = {}
 
-                if analysis_type == AnalysisType.field and field:
+                if field:
                     try:
                         results["field"] = analysis.analyze_field(field)
                     except KeyError as e:
                         console.print(f"[yellow]Warning:[/yellow] {e}")
                         raise typer.Exit(1)
 
-                elif analysis_type == AnalysisType.portfolio:
+                if analysis_type in (
+                    AnalysisType.portfolio,
+                    AnalysisType.comprehensive,
+                ):
                     results["portfolio"] = analysis.analyze_portfolio()
 
-                elif analysis_type == AnalysisType.temporal:
-                    results["temporal"] = analysis.analyze_temporal_trends()
-
-                elif analysis_type == AnalysisType.comprehensive:
-                    if field:
-                        try:
-                            results["field"] = analysis.analyze_field(field)
-                        except KeyError as e:
-                            console.print(f"[dim]Note: {e}[/dim]")
-                    results["portfolio"] = analysis.analyze_portfolio()
+                if analysis_type in (AnalysisType.temporal, AnalysisType.comprehensive):
                     results["temporal"] = analysis.analyze_temporal_trends()
 
                 summary_rows = (

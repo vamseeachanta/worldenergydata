@@ -142,6 +142,14 @@ class SodirDataLoader:
         return data
 
 
+def _validate_recovery_factors(fields: pd.DataFrame) -> None:
+    """Check measured fractions before reporting or averaging them."""
+    if "recovery_factor" in fields:
+        factors = fields["recovery_factor"].dropna()
+        if not factors.between(0, 1).all():
+            raise ValueError("Field recovery factor must be between 0 and 1")
+
+
 class SodirAnalysis:
     """Main SODIR analysis orchestrator"""
 
@@ -215,6 +223,8 @@ class SodirAnalysis:
         if field_data.empty:
             raise KeyError(f"Field not found: {field_name}")
 
+        _validate_recovery_factors(field_data)
+
         # Calculate field metrics
         metrics = self.processors["metrics_calculator"].calculate_field_metrics(
             field_data,
@@ -258,6 +268,7 @@ class SodirAnalysis:
             raise ValueError("No field data loaded")
 
         fields_df = self.data["fields"]
+        _validate_recovery_factors(fields_df)
 
         # Calculate portfolio metrics
         portfolio_metrics = {

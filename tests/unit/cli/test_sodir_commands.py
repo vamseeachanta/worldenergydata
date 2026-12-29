@@ -8,7 +8,7 @@ import pytest
 from typer.testing import CliRunner
 
 from worldenergydata.cli.commands import sodir
-from worldenergydata.sodir import Sodir
+from worldenergydata.sodir.data import SodirData
 
 
 @pytest.fixture
@@ -65,8 +65,11 @@ def test_same_second_reports_survive(analyze, tmp_path, monkeypatch):
     assert sorted(names) == ["Ekofisk", "Troll"]
 
 
-def test_missing_field_fails_before_saving(analyze, tmp_path):
-    result = analyze("-t", "field", "-f", "NonExistent")
+@pytest.mark.parametrize(
+    "options", [[], ["-t", "field"], ["-t", "portfolio"], ["-t", "temporal"]]
+)
+def test_missing_field_fails_before_saving(analyze, tmp_path, options):
+    result = analyze(*options, "--field", "NonExistent")
     assert result.exit_code == 1
     assert "Field not found" in result.output
     assert not list(tmp_path.glob("*.json"))
@@ -78,15 +81,50 @@ def test_missing_field_fails_before_saving(analyze, tmp_path):
 def test_collect_requires_all_requested_datasets(
     monkeypatch, tmp_path, collected, code
 ):
-    monkeypatch.setattr(
-        Sodir, "router", lambda self, cfg: {"sodir": {"data_collected": collected}}
-    )
+    records = {"fields": [{"fldName": "Troll"}], "wellbores": [{"wlbName": "31/2-1"}]}
+
+    def fetch(self, dataset_type, since, filters):
+        return records[dataset_type] if dataset_type in collected else []
+
+    monkeypatch.setattr(SodirData, "_fetch_data", fetch)
     result = CliRunner().invoke(
         sodir.app, ["collect", "-t", "fields", "-t", "wellbores", "-o", str(tmp_path)]
     )
     assert result.exit_code == code, result.output
     assert ("Data saved to" in result.output) == bool(collected)
     assert ("Pending" in result.output) == bool(code)
+    assert result.output.count("Collected") == len(collected)
+    for dataset, name in [("fields", "Troll"), ("wellbores", "31/2-1")]:
+        path = tmp_path / f"sodir_{dataset}.parquet"
+        assert path.exists() == (dataset in collected)
+        if path.exists():
+            column = f"{dataset[:-1]}_name"
+            assert pd.read_parquet(path)[column].tolist() == [name]
+
+
+@pytest.mark.parametrize("fmt", ["csv", "json", "excel"])
+def test_collect_uses_requested_format(monkeypatch, tmp_path, fmt):
+    monkeypatch.setattr(SodirData, "_fetch_data", lambda *args: [{"fldName": "Troll"}])
+    result = CliRunner().invoke(
+        sodir.app, ["collect", "-t", "fields", "-f", fmt, "-o", str(tmp_path)]
+    )
+    assert result.exit_code == 0, result.output
+    extension = "xlsx" if fmt == "excel" else fmt
+    read = {"csv": pd.read_csv, "json": pd.read_json, "excel": pd.read_excel}[fmt]
+    assert read(tmp_path / f"sodir_fields.{extension}")["field_name"].tolist() == [
+        "Troll"
+    ]
+
+
+def test_collect_write_failure_is_not_a_save(monkeypatch, tmp_path):
+    monkeypatch.setattr(SodirData, "_fetch_data", lambda *args: [{"fldName": "Troll"}])
+    (tmp_path / "sodir_fields.parquet").mkdir()
+    result = CliRunner().invoke(
+        sodir.app, ["collect", "-t", "fields", "-o", str(tmp_path)]
+    )
+    assert result.exit_code == 1
+    assert "Data saved to" not in result.output
+    assert "Collected" not in result.output
 
 
 def test_missing_measurements_are_json_null(analyze, tmp_path):
@@ -144,10 +182,23 @@ def test_nested_nonfinite_values_become_null():
     }
 
 
-def test_invalid_recovery_fails_before_writing_report(analyze, tmp_path):
+@pytest.mark.parametrize(
+    "options,factors",
+    [
+        (["-t", "portfolio"], [45, 45]),
+        (["-t", "portfolio"], [1.5, 0.2]),
+        (["-t", "field", "-f", "Troll"], [45, 0.2]),
+        (["-f", "Troll"], [0.2, -0.1]),
+    ],
+)
+def test_invalid_recovery_fails_before_writing_report(
+    analyze, tmp_path, options, factors
+):
     path = tmp_path / "sodir_fields.csv"
-    path.write_text(path.read_text().replace(",,", ",45,"))
-    result = analyze("-t", "portfolio")
+    fields = pd.read_csv(path)
+    fields["recovery_factor"] = factors
+    fields.to_csv(path, index=False)
+    result = analyze(*options)
     assert result.exit_code == 1
     assert "recovery" in result.output
     assert not list(tmp_path.glob("*.json"))

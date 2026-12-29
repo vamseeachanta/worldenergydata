@@ -9,6 +9,7 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, Dict, List, Union
 
 import pandas as pd
@@ -110,6 +111,7 @@ class DataStorage:
         data: Union[pd.DataFrame, List[Dict[str, Any]], Dict[str, Any]],
         dataset_type: str,
         format: str = "parquet",
+        output_dir: Path | None = None,
     ) -> str:
         """
         Save processed data.
@@ -117,7 +119,8 @@ class DataStorage:
         Args:
             data: Data to save (DataFrame, list of dicts, or dict)
             dataset_type: Type of dataset
-            format: Output format ('parquet', 'csv', 'json')
+            format: Output format ('parquet', 'csv', 'json', 'excel')
+            output_dir: Write a stable CLI filename here instead of a dated archive
 
         Returns:
             Path to saved file
@@ -131,25 +134,29 @@ class DataStorage:
         else:
             df = data
 
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-
-        if format == "parquet":
-            filename = f"{dataset_type}_processed_{timestamp}.parquet"
+        extension = "xlsx" if format == "excel" else format
+        if output_dir is None:
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            filename = f"{dataset_type}_processed_{timestamp}.{extension}"
             filepath = self.base_path / "processed" / filename
-            df.to_parquet(filepath, engine="pyarrow", compression="snappy")
-
-        elif format == "csv":
-            filename = f"{dataset_type}_processed_{timestamp}.csv"
-            filepath = self.base_path / "processed" / filename
-            df.to_csv(filepath, index=False)
-
-        elif format == "json":
-            filename = f"{dataset_type}_processed_{timestamp}.json"
-            filepath = self.base_path / "processed" / filename
-            df.to_json(filepath, orient="records", date_format="iso")
-
         else:
-            raise ValueError(f"Unsupported format: {format}")
+            output_dir.mkdir(parents=True, exist_ok=True)
+            filepath = output_dir / f"sodir_{dataset_type}.{extension}"
+
+        # Publish only a complete file, preserving the last good collection on error.
+        with TemporaryDirectory(dir=filepath.parent) as staging:
+            pending = Path(staging) / filepath.name
+            if format == "parquet":
+                df.to_parquet(pending, engine="pyarrow", compression="snappy")
+            elif format == "csv":
+                df.to_csv(pending, index=False)
+            elif format == "json":
+                df.to_json(pending, orient="records", date_format="iso")
+            elif format == "excel":
+                df.to_excel(pending, index=False, engine="openpyxl")
+            else:
+                raise ValueError(f"Unsupported format: {format}")
+            pending.replace(filepath)
 
         logger.info(f"Saved processed {dataset_type} data to {filepath}")
         return str(filepath)
