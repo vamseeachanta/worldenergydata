@@ -4,8 +4,9 @@ Issue: [#1897](https://github.com/vamseeachanta/worldenergydata/issues/1897).
 
 This register lists offshore field developments sanctioned from 2016 to 2026,
 one staging file per region tranche. Each row gives the cost as announced and
-the physical quantities that drive cost. A later job merges the tranches into
-the curated `sanctioned_projects.csv`.
+the physical quantities that drive cost. The generated world projects table
+([WORLD_PROJECTS.md](WORLD_PROJECTS.md)) merges the tranches with the curated
+`sanctioned_projects.csv`, which itself is left unchanged.
 
 | Tranche key | File | Rows | Rows with CAPEX |
 |---|---|---:|---:|

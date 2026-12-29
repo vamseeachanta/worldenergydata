@@ -22,6 +22,13 @@ CURATED = ROOT / "data/modules/cost/curated"
 
 # --- fixtures -----------------------------------------------------------------
 
+
+@pytest.fixture(scope="module")
+def built() -> wp.Tables:
+    """One build of the real tables for every test in this module."""
+    return wp.build(ROOT)
+
+
 _FX_ROWS = [
     ("NOK", 2022, "9.6138", "UNITS_PER_USD"),
     ("AUD", 2017, "0.7671", "USD_PER_UNIT"),
@@ -70,7 +77,9 @@ def test_phases_of_one_field_stay_separate_projects():
     tables = _merge(
         [
             _source("register", "Liza Phase 1", country="Guyana", fid_year=2019),
-            _source("staging:americas", "Liza Phase 2", country="Guyana", fid_year=2019),
+            _source(
+                "staging:americas", "Liza Phase 2", country="Guyana", fid_year=2019
+            ),
             _source("staging:europe", "Troll Phase 3 (stage 1)", fid_year=2024),
             _source("staging:europe", "Troll Phase 3 (stage 2)", fid_year=2024),
             _source("staging:americas", "Mero 3", country="Brazil", fid_year=2021),
@@ -83,8 +92,8 @@ def test_phases_of_one_field_stay_separate_projects():
     assert ("register:Liza Phase 1", "staging:americas:Liza Phase 2") in apart
 
 
-def test_real_phases_stay_apart():
-    projects = {row["PROJECT"] for row in wp.build(ROOT).projects}
+def test_real_phases_stay_apart(built):
+    projects = {row["PROJECT"] for row in built.projects}
     for name in ("Liza Phase 1", "Liza Phase 2", "Mero 3", "Mero 4", "Baleine Phase 3"):
         assert name in projects
 
@@ -129,12 +138,8 @@ def test_update_row_joins_the_register_row_and_fills_only_blanks():
     assert "4600 USD 2024" in join["OTHER_COST"]
 
 
-def test_real_duplicates_joined_are_exactly_the_update_rows():
-    joined = {
-        (j["KEPT"], j["OTHER"])
-        for j in wp.build(ROOT).joins
-        if j["DECISION"] == "joined"
-    }
+def test_real_duplicates_joined_are_exactly_the_update_rows(built):
+    joined = {(j["KEPT"], j["OTHER"]) for j in built.joins if j["DECISION"] == "joined"}
     assert joined == {
         ("register:Barossa", "staging:asia-pacific-caspian:Barossa (cost update 2024)"),
         (
@@ -263,16 +268,20 @@ def test_gross_or_net_is_read_from_the_scope(text, expected):
 
 
 def test_lng_plant_marked_only_when_included():
-    assert wp.includes_lng_plant("INCLUDES onshore 2-train 13.1 mtpa liquefaction plant")
-    assert wp.includes_lng_plant("gross 100% Scarborough + Pluto Train 2 + Train 1 mods")
+    assert wp.includes_lng_plant(
+        "INCLUDES onshore 2-train 13.1 mtpa liquefaction plant"
+    )
+    assert wp.includes_lng_plant(
+        "gross 100% Scarborough + Pluto Train 2 + Train 1 mods"
+    )
     assert not wp.includes_lng_plant(
         "EXCLUDES the separate US$600m Darwin LNG life-extension"
     )
     assert not wp.includes_lng_plant("gross, full field PDO")
 
 
-def test_real_rows_never_mix_gross_and_net():
-    for row in wp.build(ROOT).projects:
+def test_real_rows_never_mix_gross_and_net(built):
+    for row in built.projects:
         assert row["COST_GROSS_NET"] in {"gross", "net", ""}
         if not row["COST_PUBLISHED_MM"]:
             assert row["COST_GROSS_NET"] == ""
@@ -282,8 +291,8 @@ def test_real_rows_never_mix_gross_and_net():
 # --- no row lost, permanent ids ----------------------------------------------------
 
 
-def test_no_source_row_is_lost():
-    tables = wp.build(ROOT)
+def test_no_source_row_is_lost(built):
+    tables = built
     with (CURATED / "sanctioned_projects.csv").open(encoding="utf-8") as handle:
         register = [r["PROJECT"] for r in csv.DictReader(handle)]
     staging = load_register(ROOT, TRANCHES)
@@ -292,7 +301,7 @@ def test_no_source_row_is_lost():
     }
     assert len(keys) == len(register) + len(staging)
     mapped = [key for key in tables.ledger]
-    assert set(mapped) == keys
+    assert keys <= set(mapped)  # old keys stay in the ledger so ids are never reused
     joined = sum(j["DECISION"] == "joined" for j in tables.joins)
     assert len(tables.projects) == len(keys) - joined
     ids = [row["PROJECT_ID"] for row in tables.projects]
@@ -316,9 +325,7 @@ def test_ids_are_kept_across_rebuilds_and_new_rows_get_new_ids():
 
 
 def test_blank_stays_blank():
-    tables = _merge(
-        [_source("staging:europe", "Empty", values={"WATER_DEPTH_M": ""})]
-    )
+    tables = _merge([_source("staging:europe", "Empty", values={"WATER_DEPTH_M": ""})])
     row = tables.projects[0]
     for column in (
         "WATER_DEPTH_M",
@@ -331,8 +338,8 @@ def test_blank_stays_blank():
         assert row[column] == "", column
 
 
-def test_real_blank_sources_stay_blank():
-    rows = {row["PROJECT"]: row for row in wp.build(ROOT).projects}
+def test_real_blank_sources_stay_blank(built):
+    rows = {row["PROJECT"]: row for row in built.projects}
     clov = rows["CLOV Phase 2"]  # staging row: no cost, depth given as a range only
     assert clov["COST_PUBLISHED_MM"] == ""
     assert clov["COST_USD_MM"] == ""
@@ -342,15 +349,17 @@ def test_real_blank_sources_stay_blank():
 # --- current readers and the committed table ---------------------------------------------
 
 
-def test_register_usd_2026_matches_the_existing_escalated_table():
+def test_register_usd_2026_matches_the_existing_escalated_table(built):
     with (CURATED / "sanctioned_projects_2026.csv").open(encoding="utf-8") as handle:
         held = {
             r["PROJECT"]: r["CAPEX_USD_MM_2026"]
             for r in csv.DictReader(handle)
             if r["NOMINAL_COST_COLUMN"] == "SANCTIONED_CAPEX_USD_MM"
         }
-    for row in wp.build(ROOT).projects:
-        if row["SOURCE_TABLE"] == "register" and row["COST_SOURCE"].startswith("register:"):
+    for row in built.projects:
+        if row["SOURCE_TABLE"] == "register" and row["COST_SOURCE"].startswith(
+            "register:"
+        ):
             expected = held[row["PROJECT"]]
             if expected:
                 assert float(row["COST_USD_MM_2026"]) == pytest.approx(float(expected))
@@ -358,3 +367,8 @@ def test_register_usd_2026_matches_the_existing_escalated_table():
 
 def test_committed_tables_are_fresh():
     assert wp.main(["--root", str(ROOT), "--check"]) == 0
+
+
+def test_document_coverage_table_matches_the_table(built):
+    doc = (ROOT / "docs/modules/cost/WORLD_PROJECTS.md").read_text(encoding="utf-8")
+    assert wp.coverage_markdown(built.projects) in doc
