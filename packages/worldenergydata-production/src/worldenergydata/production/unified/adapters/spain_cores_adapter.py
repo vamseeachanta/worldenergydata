@@ -87,10 +87,11 @@ class SpainCoresAdapter(AbstractProductionAdapter):
             has_key = names.notna() & (names != "")
             has_key &= frame["year"].notna() & frame["month"].notna()
             has_key = has_key.fillna(False).astype(bool)
-            # Check and join on the stripped names, the ones the output shows:
-            # "Ayoluengo " is the same field as "Ayoluengo".
+            # Check and join on the stripped names and integer periods the output shows.
             frame_keyed = frame.loc[has_key].copy()
             frame_keyed["field_name"] = names.loc[has_key].astype(object)
+            frame_keyed["year"] = frame_keyed["year"].astype(int)
+            frame_keyed["month"] = frame_keyed["month"].astype(int)
             keyed.append(frame_keyed)
             unkeyed.append(frame.loc[~has_key])
             repeated = frame_keyed.duplicated(keys, keep=False)

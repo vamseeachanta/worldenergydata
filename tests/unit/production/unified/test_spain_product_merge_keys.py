@@ -87,6 +87,25 @@ def test_repeated_key_is_refused_not_multiplied():
         _fetch(oil, gas)
 
 
+def test_repeated_calendar_month_is_refused():
+    oil = [
+        {"field_name": "Ayoluengo", "year": 2024, "month": "01", "oil_bbl": 100.0},
+        {"field_name": "Ayoluengo", "year": 2024, "month": "1", "oil_bbl": 100.0},
+    ]
+    gas = [{"field_name": "Ayoluengo", "year": 2024, "month": "1", "gas_mcf": 500.0}]
+    with pytest.raises(ValueError, match="more than one row"):
+        _fetch(oil, gas)
+
+
+def test_text_period_joins_integer_period():
+    oil = [{"field_name": "Ayoluengo", "year": "2024", "month": "01", "oil_bbl": 100.0}]
+    gas = [{"field_name": "Ayoluengo", "year": 2024, "month": 1, "gas_mcf": 500.0}]
+    out = _fetch(oil, gas)
+    assert len(out) == 1
+    assert out["oil_bbl"].iloc[0] == 100.0
+    assert out["gas_mcf"].iloc[0] == 500.0
+
+
 def test_missing_name_column_values_with_all_nan_volume_column():
     oil = [{"field_name": None, "year": 2024, "month": 2, "oil_bbl": np.nan}]
     gas = [{"field_name": "Ayoluengo", "year": 2024, "month": 2, "gas_mcf": 1.0}]
