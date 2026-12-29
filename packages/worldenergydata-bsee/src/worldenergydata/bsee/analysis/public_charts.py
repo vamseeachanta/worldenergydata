@@ -4,7 +4,7 @@ import csv
 import hashlib
 import io
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from worldenergydata.hse.public_refresh import _public_origin
@@ -44,14 +44,27 @@ def read_tables(folder: Path, *names: str):
             or hashlib.sha256(data).hexdigest() != entry["sha256"]
         ):
             raise ValueError(f"Input integrity failure for {name}")
-        reader = csv.DictReader(io.StringIO(data.decode("utf-8-sig"), newline=""))
-        rows = list(reader)
+        stream = io.StringIO(data.decode("utf-8-sig"), newline="")
+        reader = csv.DictReader(stream, strict=True)
+        try:
+            rows = list(reader)
+        except csv.Error as exc:
+            raise ValueError(f"Empty or malformed table {name}") from exc
         if (
             not rows
             or len(reader.fieldnames) != len(set(reader.fieldnames))
             or any(None in row or None in row.values() for row in rows)
         ):
             raise ValueError(f"Empty or malformed table {name}")
+        date_field = {
+            "completions.csv": "completion_date",
+            "incs.csv": "incident_date",
+            "penalties.csv": "incident_date",
+        }.get(name)
+        if date_field and any(
+            date.fromisoformat(row[date_field]) > stamp.date() for row in rows
+        ):
+            raise ValueError(f"{date_field} after retrieval of {name}")
         tables[name] = (entry, rows)
     return kind, tables
 

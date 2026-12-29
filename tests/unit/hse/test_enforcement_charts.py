@@ -9,7 +9,7 @@ from worldenergydata.hse.enforcement_charts import export_enforcement
 from worldenergydata.reporting.chart_bundle import validate_chart_bundle
 
 
-def inputs(folder, amounts):
+def inputs(folder, amounts, *, change=None):
     entries = []
     for name, body in {
         "incs.csv": (
@@ -26,6 +26,8 @@ def inputs(folder, amounts):
             )
         ),
     }.items():
+        if change and change[0] == name:
+            body = body.replace(change[1], change[2], 1)
         data = body.encode()
         (folder / name).write_bytes(data)
         entries.append(
@@ -72,6 +74,22 @@ def test_invalid_dollars_block_both_releases(tmp_path, bad):
     with pytest.raises(ValueError, match="penalty_amount"):
         export_enforcement(tmp_path, tmp_path / "out")
     assert not (tmp_path / "out/incs.csv").exists()
+
+
+@pytest.mark.parametrize("table", ["incs.csv", "penalties.csv"])
+def test_unclosed_quote_blocks_release(tmp_path, table):
+    inputs(tmp_path, ["1"] * 5, change=(table, "Hidden Co", '"Hidden Co'))
+    with pytest.raises(ValueError, match="malformed"):
+        export_enforcement(tmp_path, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("table", ["incs.csv", "penalties.csv"])
+def test_incident_after_download_blocks_release(tmp_path, table):
+    inputs(tmp_path, ["1"] * 5, change=(table, "2022-", "2032-"))
+    with pytest.raises(ValueError, match="after retrieval"):
+        export_enforcement(tmp_path, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
 
 
 def test_tampered_table_is_not_used(tmp_path):

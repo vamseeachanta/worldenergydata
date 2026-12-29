@@ -72,6 +72,24 @@ def render_lifecycle_register(bundle_dir: Path, field: str) -> str:
         name = "_".join(_text(record.get("field_name")).casefold().split())
         if not name or name != field:
             raise FieldPackageError("Bundle field name does not match asset overview")
+    summary = bundle["summary"]
+    code = bundle["context"].get("field_code")
+    if (
+        not isinstance(code, str)
+        or not code.strip()
+        or code != summary.get("field_code")
+    ):
+        raise FieldPackageError("Bundle field_code mismatch")
+    segments = bundle["pipeline_segments"]
+    if "segment_number" not in segments:
+        raise FieldPackageError("Missing segment_number in pipeline inventory")
+    counts = {
+        "pipeline_segment_count": segments["segment_number"].nunique(),
+        "appurtenance_count": len(bundle["appurtenances"]),
+    }
+    for key, count in counts.items():
+        if type(summary.get(key)) is not int or summary[key] != count:
+            raise FieldPackageError(f"Bundle {key} does not match inventory")
     return render_field_package_html(bundle, overview_href=f"{field}_assets.html")
 
 

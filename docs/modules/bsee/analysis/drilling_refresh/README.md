@@ -226,9 +226,10 @@ mismatches, resume behaviour and immutable output directories.
 
 Run `tests/unit/bsee/analysis/test_drilling_refresh.py` with the existing
 `test_war_rig_days*.py` regression files using pytest. These tests download no
-data, start no browser and use no licensed solver. The historical receipt keeps
-its original workflow digest; the current retained receipt is checked against
-the normalized source digest and names the rebuild command on mismatch.
+data, start no browser and use no licensed solver. The retained December 2026
+receipt identifies the workflow at commit `35fcd3d3`. The offline checks pin
+that digest separately from the current workflow and verify the source and
+product digests on a fresh synthetic run.
 
 ## Annual well charts
 
@@ -236,6 +237,11 @@ Call `worldenergydata.bsee.analysis.annual_well_charts.export_well_charts(
 folder, extra, output, min_cell_size=...)` with paths to a passing refresh,
 the supplemental public tables and a fresh destination. Choose a positive
 reporting threshold. The WAR export alone cannot identify completion events.
+
+New refreshes record SHA-256 digests for `calendar.csv` and `rig_day_basis.csv`
+in `qa.json` under `product_sha256`. Rerun the refresh before building charts
+from older products, including those from the retained December 2026 run.
+Each event must fall on or before its source's UTC retrieval date.
 
 Use the [normalized manifest convention](../../../../hse/public-refresh.md#annual-enforcement-charts)
 in `extra` for these two CSVs, restricted to the same selected API12 population.

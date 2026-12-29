@@ -7,6 +7,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import zipfile
 from datetime import date, datetime
 from pathlib import Path
 
@@ -141,6 +142,33 @@ def test_workbook_recount_skips_notes_blanks_and_the_totals_row():
     note = ["Synthetic note that is long enough to be read as a sentence."]
     rows = [note, ROWS[0], [], ROWS[1], [], TOTALS]
     assert stats.count_workbook(_workbook(rows), YEAR) == EXPECTED
+
+
+def test_equivalent_numeric_event_keys_block_recount():
+    rows = [[85, *row] for row in ROWS]
+    original = _workbook(rows, ["SN_EV_MASTERS", *HEADER])
+    # openpyxl writes integral floats as integers. Preserve both spellings.
+    output = io.BytesIO()
+    with (
+        zipfile.ZipFile(io.BytesIO(original)) as src,
+        zipfile.ZipFile(output, "w") as dst,
+    ):
+        for name in src.namelist():
+            data = src.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                assert data.count(b"<v>85</v>") == 2
+                data = data.replace(b"<v>85</v>", b"<v>85.0</v>", 1)
+            dst.writestr(name, data)
+
+    review = stats.inspect_workbook(output.getvalue(), YEAR)
+    assert review.counts is None
+    assert [(d["defect"], d["count"]) for d in review.defects] == [("duplicate_key", 2)]
+
+
+def test_stale_totals_block_recount():
+    late = _row("20-Dec-2024", (1, 0, 0, 0, 0, 0), "c")
+    with pytest.raises(ValueError, match="totals row differs"):
+        stats.count_workbook(_workbook([*ROWS, TOTALS, late]), YEAR)
 
 
 def test_web_page_served_in_place_of_a_workbook_is_refused():

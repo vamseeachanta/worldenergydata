@@ -107,7 +107,8 @@ def test_asset_templates_are_not_published(lifecycle_builder):
     assert (published / "fixture_assets.html").read_bytes() == ASSET_HTML
 
 
-def test_stones_overview_links_to_verified_component_inventory(lifecycle_builder):
+@pytest.fixture
+def stones_bundle(lifecycle_builder):
     builder, lifecycle = lifecycle_builder
     assets = lifecycle / "assets"
     assets.mkdir()
@@ -118,15 +119,43 @@ def test_stones_overview_links_to_verified_component_inventory(lifecycle_builder
     (assets / name).write_bytes(original)
     bundle = builder.REPORTS / "bsee/field_infrastructure/stones"
     bundle.mkdir(parents=True)
-    for stem in ("field_context", "engineering_summary"):
-        (bundle / f"{stem}.json").write_text('{"field_name":"Stones"}')
+    field = {"field_name": "Stones", "field_code": "A1"}
+    (bundle / "field_context.json").write_text(json.dumps(field))
+    summary = dict(field, pipeline_segment_count=1, appurtenance_count=2)
+    (bundle / "engineering_summary.json").write_text(json.dumps(summary))
     (bundle / "structures.csv").write_text("asset_type,structure_name\nhost,Demo\n")
     (bundle / "documents.csv").write_text("document_id\n")
-    (bundle / "pipeline_segments.csv").write_text("segment_number\n123\n")
+    (bundle / "pipeline_segments.csv").write_text("segment_number\n123\n123\n")
     (bundle / "appurtenances.csv").write_text(
         "segment_number,appurtenance_type\n123,RISER\n404,WELL\n"
     )
 
+    return bundle, assets, name, original
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [("field_code", "B2"), ("pipeline_segment_count", 2), ("appurtenance_count", 3)],
+)
+def test_stones_rejects_conflicting_inventory(
+    lifecycle_builder, stones_bundle, key, value
+):
+    builder, _ = lifecycle_builder
+    bundle, _, _, _ = stones_bundle
+    path = bundle / "engineering_summary.json"
+    summary = json.loads(path.read_text())
+    summary[key] = value
+    path.write_text(json.dumps(summary))
+    with pytest.raises(ValueError, match=key):
+        builder.build_lower_tertiary({})
+    assert not (builder.PUBLIC / "lifecycle/assets/stones_register.html").exists()
+
+
+def test_stones_overview_links_to_verified_component_inventory(
+    lifecycle_builder, stones_bundle
+):
+    builder, _ = lifecycle_builder
+    bundle, assets, name, original = stones_bundle
     builder.build_lower_tertiary({})
 
     published = builder.PUBLIC / "lifecycle/assets"
