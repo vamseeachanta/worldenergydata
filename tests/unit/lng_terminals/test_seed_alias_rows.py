@@ -99,6 +99,42 @@ def test_whitespace_alias_id_is_still_dropped(tmp_path, order):
     assert CapacityAnalysis(terminals).by_country()["QAT"]["capacity_mtpa"] == 77.1
 
 
+@pytest.mark.parametrize("order", [RAS_LAFFAN, RAS_LAFFAN[::-1]])
+@pytest.mark.parametrize(
+    "verified", ["latitude;longitude", "capacity_mtpa;latitude;longitude"]
+)
+def test_missing_capacity_keeps_alias_value_and_citation(tmp_path, order, verified):
+    _, target = RAS_LAFFAN
+    path = _seed_rows(
+        tmp_path,
+        order,
+        **{target: {"capacity_mtpa": None, "verified_fields": verified}},
+    )
+    terminals = TerminalLoader(path).load()
+    assert CapacityAnalysis(terminals).by_country()["QAT"]["capacity_mtpa"] == 77.0
+    (plant,) = terminals
+    assert plant.terminal_id == target
+    (source,) = [s for s in plant.sources if "capacity_mtpa" in s.fields_sourced]
+    assert str(source.source_url) == (
+        "https://www.qatarenergylng.qa/english/About-Us/Pages/HISTORY"
+    )
+    assert "terminal_name" not in source.fields_sourced
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("capacity", [77.0, None])
+def test_repeated_target_id_reports_conflict(tmp_path, reverse, capacity):
+    alias, target = RAS_LAFFAN
+    path = _seed_rows(tmp_path, [target, alias, target])
+    rows = pd.read_csv(path)
+    rows.loc[2, "terminal_id"] = f" {target} "
+    rows.loc[2, "capacity_mtpa"] = capacity
+    (rows.iloc[::-1] if reverse else rows).to_csv(path, index=False)
+
+    with pytest.raises(ValueError, match=f"Duplicate terminal_id: {target}"):
+        TerminalLoader(path).load()
+
+
 def test_kribi_keeps_its_verified_decommissioned_status():
     by_id = {t.terminal_id: t for t in TerminalLoader(SEED).load()}
     kribi = by_id[PLANT_ALIASES["kribi_flng_cmr"]]
