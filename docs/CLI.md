@@ -628,19 +628,30 @@ U.S. mineral ownership, lease records, and BLM claims.
 | Command | Safety | Description |
 |---------|--------|-------------|
 | `worldenergydata landman --help` | `bounded-safe` | Show available commands |
-| `worldenergydata landman search` | `data-required` | Search mineral records. No record provider is implemented yet, so it fails with that message |
+| `worldenergydata landman search` | `data-required` | Live searches are unavailable. Use `--provider fixture` to search synthetic ownership or lease records offline. |
+| `worldenergydata landman status` | `bounded-safe` | Show provider availability and cache size in decimal MB. An explicit `--data-path` must name an existing, readable directory. |
 | `worldenergydata landman county-info` | `fixture-only` | Show a county clerk's contact and search details |
 
 ```bash
 # Safety: bounded-safe
 worldenergydata landman --help
 
-# Safety: data-required
-worldenergydata landman search --county "Midland" --state TX
+# Safety: fixture-only
+worldenergydata landman search -s TX -c MIDLAND -p fixture --type leases --township T-1-S
 
 # Safety: fixture-only — uses bundled reference data
 worldenergydata landman county-info --county "Midland" --state TX
 ```
+
+Omit the location filters for a county search. The fixture accepts a section
+number or a description such as `--section "12, Block 42, T-1-S"`. Township and
+range accept one to three digits followed by N or S and E or W, respectively.
+The prefixes and hyphens are optional, so `--township " 1S "` matches the same
+lease as `--township T-1-S`. All supplied components must match.
+
+Use `--format json --output results.json` to save a search. A valid search
+with no matches saves an empty result. Invalid location filters fail before
+the search and leave the previous file intact. CSV is unsupported.
 
 ---
 

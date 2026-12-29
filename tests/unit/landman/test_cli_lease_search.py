@@ -136,6 +136,54 @@ def test_lease_location_components(tmp_path, filters, matches):
     assert [row["lease_id"] for row in leases] == expected
 
 
+@pytest.mark.parametrize("township", [" 1S ", "T-1-S", " t-1-s "])
+def test_township_spelling_preserves_matching_acres(tmp_path, township):
+    out = tmp_path / "saved.json"
+    result = _run("--township", township, "-f", "json", "--output", str(out))
+    assert result.exit_code == 0, result.output
+    leases = json.loads(out.read_text())["lease_records"]
+    assert [(row["lease_id"], row["gross_acres"]) for row in leases] == [
+        ("SYN-TX-MIDLAND-L001", 160)
+    ]
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [
+        ["--township", "NaN"],
+        ["--range", "nan"],
+        ["--township", "11:07"],
+        ["--section", "NaN"],
+        ["--section", "12, Block 42, garbage"],
+        ["--section", "12", "--township", "NaN"],
+        ["--section", "12", "--range", "2026-01-01"],
+        ["--section", "12", "--township", "1E"],
+        ["--township", "T-1-S", "--range", "36N"],
+        ["--township", "T1S extra"],
+        ["--township", "1S", "--range", "nan"],
+        ["--township=-1S"],
+        ["--range=-36E"],
+    ],
+)
+def test_invalid_component_preserves_export(tmp_path, monkeypatch, filters):
+    from worldenergydata.landman.landman import Landman
+
+    out = tmp_path / "saved.json"
+    export = ["-f", "json", "--output", str(out)]
+    assert _run(*export).exit_code == 0
+    saved = out.read_bytes()
+    assert json.loads(saved)["lease_records"][0]["gross_acres"] == 160
+
+    def unexpected_search(*args, **kwargs):
+        pytest.fail("Invalid location reached the provider")
+
+    monkeypatch.setattr(Landman, "get_lease_records", unexpected_search)
+    result = _run(*filters, *export)
+    assert result.exit_code == 1, result.output
+    assert out.read_bytes() == saved
+    assert "Results saved" not in result.output
+
+
 @pytest.mark.parametrize("option", ["--section", "--township", "--range"])
 @pytest.mark.parametrize("value", ["", "  "])
 def test_blank_location_is_refused(option, value):

@@ -81,3 +81,20 @@ def test_status_requires_an_existing_directory_for_explicit_path(
     result = CliRunner().invoke(app, ["status", "--data-path", str(path)])
     assert result.exit_code == 2, result.output
     assert "No data files found" not in result.output
+
+
+@pytest.mark.parametrize("value", ["", "  "])
+def test_status_refuses_blank_path_without_scanning_cwd(tmp_path, monkeypatch, value):
+    monkeypatch.chdir(tmp_path)
+    with (tmp_path / "unrelated").open("wb") as data:
+        data.truncate(10_000_000)
+    if value:
+        (tmp_path / value).mkdir(exist_ok=True)
+    result = CliRunner().invoke(app, ["status", "--data-path", value])
+    assert result.exit_code == 2, result.output
+    assert "Data Directory" not in result.output
+    assert "10.00 MB" not in result.output
+
+    default = CliRunner().invoke(app, ["status"])
+    assert default.exit_code == 0, default.output
+    assert "No data files found" in default.output

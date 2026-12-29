@@ -12,7 +12,7 @@ Usage:
     worldenergydata landman <command> [options]
 
 Examples:
-    worldenergydata landman search --state TX --county MIDLAND
+    worldenergydata landman search -s TX -c MIDLAND -p fixture
     worldenergydata landman lookup --state TX --county MIDLAND --document-number 12345
     worldenergydata landman county-info --state TX --county MIDLAND
     worldenergydata landman providers
@@ -72,6 +72,13 @@ _PROVIDER_STATUS_TEXT = {
 }
 
 
+_TOWNSHIP = r"[0-9]{1,3}-?[NS]"
+_RANGE = r"[0-9]{1,3}-?[EW]"
+_SECTION = (
+    r"[0-9]+(?:,\s*BLOCK\s+[0-9]+)?" rf"(?:,\s*T-?{_TOWNSHIP})?(?:,\s*R-?{_RANGE})?"
+)
+
+
 @app.command()
 def search(
     state: str = typer.Option(
@@ -114,28 +121,25 @@ def search(
     """
     Search for mineral/lease records by location.
 
-    No record provider is implemented yet, so this command reports that and
-    fails. Use county-info to find the county clerk's own search. The
-    "fixture" provider searches packaged synthetic records offline, for
-    ownership and (with --type leases) leases; they are examples, not county
-    records. "all" means ownership; title and deeds are refused.
+    Use --provider fixture for offline synthetic ownership and lease records.
+    "all" means ownership. Live records, title and deeds are unavailable.
 
-    Searches county records for mineral ownership, leases, and title documents
-    based on location criteria (state, county, section-township-range).
+    Fixture sections accept digits, optionally followed by a block, township
+    and range as in "12, Block 42, T-1-S". Township and range take one to
+    three digits and N/S or E/W respectively. Prefixes and hyphens are
+    optional on separate options. Omit all three to search the county.
 
     Examples:
-        worldenergydata landman search --state TX --county MIDLAND
-        worldenergydata landman search --state TX --county REEVES --owner "SMITH"
-        worldenergydata landman search --state NM --county LEA --section 12 --township 24S --range 36E  # noqa: E501
-        worldenergydata landman search --state TX --county MIDLAND --format json --output results.json  # noqa: E501
+        worldenergydata landman search -s TX -c MIDLAND -p fixture --type leases --township 1S
+        worldenergydata landman search -s NM -c LEA -p fixture --section 12 --township 24S --range 36E  # noqa: E501
     """
     for option, value in (
         ("--section", section),
         ("--township", township),
         ("--range", range_),
     ):
-        if value is not None and not value.strip():
-            raise typer.BadParameter("Must not be blank", param_hint=option)
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            raise typer.BadParameter("Expected nonblank text", param_hint=option)
 
     try:
         # Display search parameters
@@ -205,38 +209,43 @@ def search(
 
                 landman = Landman()
 
-                # Build legal description if components provided
-                legal_description = None
-                if section or township or range_:
-                    parts = []
-                    if section:
-                        parts.append(f"Section {section}")
-                    for prefix, value in (("T", township), ("R", range_)):
-                        if value:
-                            suffix = value.strip().upper().removeprefix(prefix)
-                            parts.append(prefix + suffix)
-                    legal_description = ", ".join(parts)
-
-                progress.update(
-                    task, advance=20, description="[cyan]Querying provider..."
-                )
+                parts = []
+                if section:
+                    parts.append(f"Section {section.strip()}")
+                # A full description can pass validation on the word "Section"
+                # alone. Check each fixture code before combining the options.
+                for prefix, value, pattern, option in (
+                    ("T", township, _TOWNSHIP, "--township"),
+                    ("R", range_, _RANGE, "--range"),
+                ):
+                    if value is None:
+                        continue
+                    code = value.strip().upper()
+                    if provider == "fixture" and not re.fullmatch(
+                        rf"(?:{prefix}-?)?{pattern}", code
+                    ):
+                        raise typer.BadParameter(f"Invalid {option} designation")
+                    parts.append(prefix + code.removeprefix(prefix))
+                legal_description = ", ".join(parts) or None
 
                 # Only the fixture returns a complete county result. Its API
                 # matches whole descriptions, so filter components here.
                 fixture_location = None
                 if provider == "fixture" and legal_description:
-                    ok, why = landman.validator.validate_legal_description(
-                        legal_description
-                    )
-                    # Standalone township/range codes can be shorter than
-                    # the validator's five-character minimum for full descriptions.
-                    if not ok and not re.fullmatch(
-                        r"T-?\d{1,3}-?[NS]|R-?\d{1,3}-?[EW]", legal_description
-                    ):
-                        raise typer.BadParameter(why)
+                    if section:
+                        ok, why = landman.validator.validate_legal_description(
+                            legal_description
+                        )
+                        if not ok:
+                            raise typer.BadParameter(why)
+                        if not re.fullmatch(_SECTION, section.strip().upper()):
+                            raise typer.BadParameter("Invalid --section description")
                     fixture_location = legal_description
                     legal_description = None
 
+                progress.update(
+                    task, advance=20, description="[cyan]Querying provider..."
+                )
                 if record_type == RecordType.leases:
                     result = _search_leases(
                         landman,
@@ -732,12 +741,13 @@ def providers(
 
 @app.command()
 def status(
-    data_path: Optional[Path] = typer.Option(
+    data_path: Optional[str] = typer.Option(
         None,
         "--data-path",
         "-d",
         exists=True,
         file_okay=False,
+        path_type=str,
         help="Path to Landman data directory (default: ./data/landman)",
     ),
     verbose: bool = typer.Option(
@@ -748,13 +758,25 @@ def status(
     Show module status, cache info, and provider availability.
 
     Displays information about the Landman module status including
-    cached data, provider availability, and system health.
+    cached data, provider availability, and system health. An explicit
+    data path must name an existing, readable directory.
 
     Examples:
         worldenergydata landman status
         worldenergydata landman status --verbose
         worldenergydata landman status --data-path ./custom/path
     """
+    # Keep the raw option until blank text has been ruled out. Path("") is ".".
+    if data_path is None:
+        directory = Path("./data/landman")
+    else:
+        if not isinstance(data_path, str) or not data_path.strip():
+            raise typer.BadParameter("Expected a directory", param_hint="--data-path")
+        directory = Path(data_path)
+    has_directory = directory.is_dir()
+    if data_path is not None and not has_directory:
+        raise typer.BadParameter("Expected a directory", param_hint="--data-path")
+
     try:
         with Progress(
             SpinnerColumn(),
@@ -808,13 +830,11 @@ def status(
             )
 
             # A fresh install may not have a default cache yet.
-            if data_path is None:
-                data_path = Path("./data/landman")
-            if data_path.exists():
+            if has_directory:
                 total_files = 0
                 total_size = 0
 
-                for f in data_path.rglob("*"):
+                for f in directory.rglob("*"):
                     if f.is_file():
                         total_files += 1
                         total_size += f.stat().st_size
@@ -910,7 +930,7 @@ def status(
         else:
             table.add_row("Data Files", "[yellow]No data files found[/yellow]", "")
 
-        table.add_row("Data Directory", str(data_path), "")
+        table.add_row("Data Directory", str(directory), "")
 
         console.print(table)
 
