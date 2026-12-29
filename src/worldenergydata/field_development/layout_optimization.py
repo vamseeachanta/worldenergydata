@@ -28,6 +28,7 @@ well cap are noted but not enforced in this first cut.
 from __future__ import annotations
 
 import math
+from collections import Counter
 from dataclasses import dataclass, field
 from numbers import Integral, Real
 
@@ -64,58 +65,88 @@ def _centroid(points: list[tuple[float, float]]) -> tuple[float, float]:
 
 
 def _geometric_median(points: list[tuple[float, float]]) -> tuple[float, float]:
-    """Minimize summed distances for a nonempty list of finite Python (x, y) pairs.
+    """Minimize total distance for a nonempty list of (x, y) tuples in km.
 
-    Coordinates are normalized to Python numbers by the layout caller. Repeated
-    points represent separate connections and each contributes one unit of weight.
+    Accept finite Python or NumPy integer and floating scalars. Reject booleans,
+    masked entries, dates, durations, complex values, missing values and text.
+    Each repeated point represents a separate connection.
     """
     if not isinstance(points, list) or not points:
         raise ValueError("expected a nonempty list of points")
     for point in points:
-        if (
-            not isinstance(point, tuple)
-            or len(point) != 2
-            or not all(_finite_number(v) for v in point)
-        ):
+        if not isinstance(point, tuple) or len(point) != 2:
             raise ValueError("each point must have two finite coordinates")
-    x, y = _centroid(points)
+        for v in point:
+            if isinstance(v, Real) and hasattr(v, "dtype") and v.dtype.kind in "iuf":
+                v = float(v)
+            if not _finite_number(v):
+                raise ValueError("each point must have two finite coordinates")
+    points = [(float(x), float(y)) for x, y in points]
     if len(points) <= 2:
-        return x, y
-    radius = max(_dist(p, (x, y)) for p in points)
-    proximity = max(math.ulp(x), math.ulp(y), 1e-10 * radius)
-    last_checked = None
-    for _ in range(256):
-        nearest = None
-        closest = proximity
-        dx = dy = weight = 0.0
-        coincident = 0
+        return _centroid(points)
+
+    xs, ys = zip(*points)
+    left, right = min(xs), max(xs)
+    bottom, top = min(ys), max(ys)
+    swap = top - bottom > right - left
+    if swap:
+        points = [(y, x) for x, y in points]
+        left, right, bottom, top = bottom, top, left, right
+
+    # At a connection each coincident point can cancel one unit of the
+    # remaining gradient. Check this directly, even far from the centroid.
+    counts = Counter(points)
+    for (x, y), count in counts.items():
+        directions = []
         for px, py in points:
-            distance = math.hypot(px - x, py - y)
-            if distance == 0:
-                coincident += 1
+            dx, dy = px - x, py - y
+            distance = math.hypot(dx, dy)
+            if distance:
+                directions.append((dx / distance, dy / distance))
+        gx = math.fsum(u for u, _ in directions)
+        gy = math.fsum(v for _, v in directions)
+        # Allow one rounding step at equality for opposing unit vectors.
+        if math.hypot(gx, gy) <= math.nextafter(count, math.inf):
+            return (y, x) if swap else (x, y)
+
+    # Minimize along each vertical line. The resulting minimum is convex
+    # in x, with slope given by the horizontal component of the gradient.
+    # Both brackets shrink until the slope vanishes or no float lies between.
+    while True:
+        x = left / 2 + right / 2
+        low, high = bottom, top
+        while True:
+            y = low / 2 + high / 2
+            slope = math.fsum(
+                (y - py) / math.hypot(x - px, y - py) for px, py in points if py != y
+            )
+            if y in (low, high) or abs(slope) <= counts[x, y]:
+                break
+            if slope < 0:
+                low = y
+            else:
+                high = y
+
+        # Along the longer axis, opposite directions can round to +/-1.
+        # Sum their small corrections separately using 1-|u| = v²/(1+|u|).
+        terms = []
+        for px, py in points:
+            if px == x:
                 continue
-            if distance <= closest:
-                nearest = (px, py)
-                closest = distance
-            dx += (px - x) / distance
-            dy += (py - y) / distance
-            weight += 1 / distance
-        # A large inverse distance can make a nonzero residual look like a
-        # tiny step. Check the observation itself, then let the iterate leave
-        # it even if the next step remains within the proximity tolerance.
-        if not coincident and nearest is not None and nearest != last_checked:
-            x, y = nearest
-            last_checked = nearest
-            continue
-        # At a sample point each coincident observation can cancel one
-        # unit of the remaining gradient. Only move by the excess.
-        norm = math.hypot(dx, dy)
-        if norm <= coincident + 1e-12:
-            break
-        step = (1 - coincident / norm) / weight
-        x += step * dx
-        y += step * dy
-    return x, y
+            distance = math.hypot(x - px, y - py)
+            u, v = (x - px) / distance, (y - py) / distance
+            if abs(u) > abs(v):
+                sign = math.copysign(1.0, u)
+                terms.extend((sign, -sign * v * v / (1 + abs(u))))
+            else:
+                terms.append(u)
+        slope = math.fsum(terms)
+        if x in (left, right) or slope == 0:
+            return (y, x) if swap else (x, y)
+        if slope < 0:
+            left = x
+        else:
+            right = x
 
 
 def _seed_centroids(wells: list[Well], k: int) -> list[tuple[float, float]]:
