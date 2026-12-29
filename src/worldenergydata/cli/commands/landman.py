@@ -20,6 +20,7 @@ Examples:
 """
 
 import json
+import os
 import re
 import stat
 from dataclasses import replace
@@ -27,7 +28,7 @@ from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Optional
+from typing import Annotated, Optional
 
 import typer
 from rich.console import Console
@@ -741,18 +742,17 @@ def providers(
 
 @app.command()
 def status(
-    data_path: Optional[str] = typer.Option(
-        None,
-        "--data-path",
-        "-d",
-        exists=True,
-        file_okay=False,
-        path_type=str,
-        help="Path to Landman data directory (default: ./data/landman)",
-    ),
-    verbose: bool = typer.Option(
-        False, "--verbose", "-v", help="Show detailed status information"
-    ),
+    data_path: Annotated[
+        Optional[str],
+        typer.Option(
+            "--data-path",
+            "-d",
+            help="Readable Landman data directory (default: ./data/landman)",
+        ),
+    ] = None,
+    verbose: Annotated[
+        bool, typer.Option("--verbose", "-v", help="Show detailed status information")
+    ] = False,
 ) -> None:
     """
     Show module status, cache info, and provider availability.
@@ -766,16 +766,14 @@ def status(
         worldenergydata landman status --verbose
         worldenergydata landman status --data-path ./custom/path
     """
-    # Keep the raw option until blank text has been ruled out. Path("") is ".".
-    if data_path is None:
-        directory = Path("./data/landman")
-    else:
-        if not isinstance(data_path, str) or not data_path.strip():
-            raise typer.BadParameter("Expected a directory", param_hint="--data-path")
-        directory = Path(data_path)
-    has_directory = directory.is_dir()
-    if data_path is not None and not has_directory:
+    if not isinstance(verbose, bool):
+        raise typer.BadParameter("Expected a flag", param_hint="--verbose")
+    # Preserve the raw option until after validation. Path("") is ".".
+    if data_path is not None and (
+        not isinstance(data_path, str) or not data_path.strip()
+    ):
         raise typer.BadParameter("Expected a directory", param_hint="--data-path")
+    directory = Path(data_path or "./data/landman")
 
     try:
         with Progress(
@@ -829,29 +827,31 @@ def status(
                 task, advance=30, description="[cyan]Checking data directories..."
             )
 
-            # A fresh install may not have a default cache yet.
-            if has_directory:
-                total_files = 0
-                total_size = 0
+            # Only an omitted, absent cache is empty by default. rglob hides
+            # scan errors, so enumerate each directory once and surface failures.
+            pending = [directory] if data_path is not None or directory.exists() else []
+            total_size = 0
+            latest = None
+            try:
+                while pending:
+                    with os.scandir(pending.pop()) as entries:
+                        for entry in entries:
+                            if entry.is_dir(follow_symlinks=False):
+                                pending.append(Path(entry.path))
+                            elif entry.is_file():
+                                info = entry.stat()
+                                status_data["data_files"] += 1
+                                total_size += info.st_size
+                                if latest is None or info.st_mtime > latest:
+                                    latest = info.st_mtime
+            except (OSError, ValueError) as exc:
+                raise typer.BadParameter(
+                    f"Cannot read directory: {exc}", param_hint="--data-path"
+                ) from exc
 
-                for f in directory.rglob("*"):
-                    if f.is_file():
-                        total_files += 1
-                        total_size += f.stat().st_size
-
-                        # Get most recent modification time
-                        mtime = datetime.fromtimestamp(f.stat().st_mtime)
-                        if status_data["last_updated"] == "Unknown":
-                            status_data["last_updated"] = mtime.isoformat()
-                        else:
-                            existing = datetime.fromisoformat(
-                                status_data["last_updated"]
-                            )
-                            if mtime > existing:
-                                status_data["last_updated"] = mtime.isoformat()
-
-                status_data["data_files"] = total_files
-                status_data["data_size_mb"] = total_size / 1_000_000
+            status_data["data_size_mb"] = total_size / 1_000_000
+            if latest is not None:
+                status_data["last_updated"] = datetime.fromtimestamp(latest).isoformat()
 
             progress.update(task, advance=40, description="[cyan]Formatting results...")
 
@@ -966,6 +966,8 @@ def status(
             "[/dim]"
         )
 
+    except typer.BadParameter:
+        raise
     except Exception as e:
         console.print(f"[red]Error:[/red] {str(e)}")
         if verbose:
@@ -1008,9 +1010,25 @@ def _save_json(destination: Path, data: dict) -> None:
 
 
 def _location_components(description: str) -> set[str]:
-    """Compare whole fixture components, treating T-1-S and T1S alike."""
-    parts = (" ".join(part.upper().split()) for part in description.split(","))
-    return {re.sub(r"^([TR])-?(\d+)-?([NSEW])$", r"\1\2\3", part) for part in parts}
+    """Match comma-separated fixture section, block, township and range text."""
+    from worldenergydata.landman.validators import is_valid_legal_description
+
+    if not isinstance(description, str):
+        raise typer.BadParameter("Expected fixture location text")
+    text = description.strip().upper()
+    if text.startswith(("SECTION", "BLOCK")) and not is_valid_legal_description(text):
+        raise typer.BadParameter("Invalid fixture legal description")
+
+    components = set()
+    for raw in text.split(","):
+        part = " ".join(raw.split())
+        if not re.fullmatch(
+            rf"(?:SECTION|BLOCK) [0-9]+|T-?{_TOWNSHIP}|R-?{_RANGE}", part
+        ):
+            raise typer.BadParameter("Invalid fixture location component")
+        # Keep one digit for zero, and leave internal and trailing zeros intact.
+        components.add(re.sub(r"^([^0-9]+)0+([0-9])", r"\1\2", part.replace("-", "")))
+    return components
 
 
 def _filter_location(result, description):

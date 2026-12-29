@@ -266,6 +266,12 @@ def test_failed_provider_preserves_previous_export(monkeypatch, tmp_path):
         (["--section", "12"], "Section 12", True),
         (["--section", "1"], "Section 1", False),
         (["--township", "T1S"], "T1S", True),
+        (["--type", "all", "--township", "01S"], "T01S", True),
+        (
+            ["--type", "ownership", "--section", "012, Block 042, T-001-S"],
+            "Section 012, Block 042, T-001-S",
+            True,
+        ),
         (
             ["--type", "ownership", "--section", "12", "-t", "2S"],
             "Section 12, T2S",

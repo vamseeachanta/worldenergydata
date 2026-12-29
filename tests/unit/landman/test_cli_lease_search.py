@@ -9,11 +9,14 @@ import json
 import os
 import socket
 import stat
+from datetime import datetime, timedelta
 
+import numpy as np
 import pytest
+from typer import BadParameter
 from typer.testing import CliRunner
 
-from worldenergydata.cli.commands.landman import app
+from worldenergydata.cli.commands.landman import _location_components, app
 
 _BASE = ["search", "-s", "TX", "-c", "MIDLAND", "-p", "fixture", "--type", "leases"]
 
@@ -134,6 +137,63 @@ def test_lease_location_components(tmp_path, filters, matches):
     leases = json.loads(out.read_text())["lease_records"]
     expected = ["SYN-TX-MIDLAND-L001"] if matches else []
     assert [row["lease_id"] for row in leases] == expected
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [
+        ["--township", "01S"],
+        ["--township", "001S"],
+        ["--township", "T-01-S"],
+        ["--section", "012"],
+        ["--section", "12, Block 042"],
+    ],
+)
+def test_padded_location_keeps_matching_lease(tmp_path, filters):
+    out = tmp_path / "saved.json"
+    export = ["-f", "json", "--output", str(out)]
+    assert _run("--township", "1S", *export).exit_code == 0
+    original = json.loads(out.read_text())["lease_records"]
+    assert [row["gross_acres"] for row in original] == [160]
+    result = _run(*filters, *export)
+    assert result.exit_code == 0, result.output
+    assert json.loads(out.read_text())["lease_records"] == original
+
+
+def test_padded_record_components_match_unpadded_query():
+    assert _location_components("Section 010, Block 0020, T-001-S, R-036-E") == {
+        "SECTION 10",
+        "BLOCK 20",
+        "T1S",
+        "R36E",
+    }
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        None,
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        float("nan"),
+        np.int32(12),
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2026, 1, 1),
+        np.datetime64("2026-01-01"),
+        1j,
+        "",
+        " ",
+        "NaN",
+        "Section 12, garbage",
+        "T--01-S",
+        "R001N",
+    ],
+)
+def test_location_components_require_fixture_text(description):
+    with pytest.raises(BadParameter):
+        _location_components(description)
 
 
 @pytest.mark.parametrize("township", [" 1S ", "T-1-S", " t-1-s "])
