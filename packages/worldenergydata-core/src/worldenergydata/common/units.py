@@ -23,7 +23,7 @@ class OilUnits:
     SM3_TO_BBL: float = 6.2898  # 1 standard m³ crude → barrels (API MPMS Ch.11)
     TONNE_TO_BBL: float = 7.33  # 1 metric tonne crude → barrels (API ~35°API)
     BBL_TO_SM3: float = 0.158987  # exact inverse of SM3_TO_BBL
-    BBL_TO_TONNE: float = 0.136428  # exact inverse of TONNE_TO_BBL
+    BBL_TO_TONNE: float = 1.0 / TONNE_TO_BBL  # exact inverse, 0.13642565 t/bbl
     M3_TO_BBL: float = 6.2898  # m³ == Sm³ at standard conditions
 
 
