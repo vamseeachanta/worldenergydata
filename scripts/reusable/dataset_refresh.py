@@ -27,6 +27,7 @@ import re
 import socket
 import sys
 import urllib.request
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from http.client import HTTPException, HTTPSConnection
@@ -241,14 +242,22 @@ def table(text, spec, *, previous=False):
     return rows
 
 
-def baseline(path, identity, spec):
+def snapshot_bytes(path):
     if path.is_symlink() or (path.exists() and not path.is_file()):
         raise ValueError("snapshot must be a regular file")
     if not path.parent.is_dir():
         raise ValueError("snapshot directory does not exist")
-    if not path.exists():
+    return path.read_bytes() if path.exists() else None
+
+
+def baseline(path, identity, spec):
+    return parse_baseline(snapshot_bytes(path), identity, spec)
+
+
+def parse_baseline(original, identity, spec):
+    if original is None:
         return {}, {}
-    saved = json.loads(path.read_text(encoding="utf-8"))
+    saved = json.loads(original.decode("utf-8"))
     if not isinstance(saved, dict) or not isinstance(saved.get("csv"), str):
         raise ValueError("invalid snapshot")
     if any(saved.get(k) != v for k, v in identity.items()):
@@ -263,7 +272,8 @@ def baseline(path, identity, spec):
 def refresh(config: Path, output: Path, dry: bool, show_keys: bool = False):
     spec = contract(config)
     identity = {k: spec[k] for k in ("source", "key_columns", "units", "unit_columns")}
-    old, previous = baseline(output, identity, spec)
+    original = snapshot_bytes(output)
+    old, previous = parse_baseline(original, identity, spec)
     content = download(spec["source"], spec["allowed_host"])
     today = datetime.now(timezone.utc).date().isoformat()
     text = content.decode("utf-8")
@@ -278,13 +288,25 @@ def refresh(config: Path, output: Path, dry: bool, show_keys: bool = False):
     report["diff"] = {action: len(group) for action, group in keys.items()}
     if show_keys:
         report["keys"] = {action: sorted(group) for action, group in keys.items()}
-    if not dry and record != previous:
-        with TemporaryDirectory(dir=output.parent) as directory:
+    with ExitStack() as cleanup:
+        staged = None
+        if not dry and record != previous:
+            directory = cleanup.enter_context(TemporaryDirectory(dir=output.parent))
             staged = Path(directory) / "snapshot.json"
             staged.write_text(
                 json.dumps({**record, "csv": text}, sort_keys=True), encoding="utf-8"
             )
-            staged.replace(output)
+            # Serialize commits per destination, leaving downloads independent.
+            lock = output.with_name(f".{output.name}.lock")
+            lock.mkdir()
+            cleanup.callback(lock.rmdir)
+        if snapshot_bytes(output) != original:
+            raise ValueError("snapshot changed during refresh; retry")
+        if staged is not None:
+            if original is None:
+                output.hardlink_to(staged)  # Never replace a concurrent creation.
+            else:
+                staged.replace(output)
     return report
 
 

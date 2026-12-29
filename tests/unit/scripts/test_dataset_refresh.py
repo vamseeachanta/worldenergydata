@@ -142,6 +142,65 @@ def test_wti_monthly(tmp_path, monkeypatch, capsys):
     assert run(path, monkeypatch, capsys, data)["diff"]["added"] == 0
 
 
+@pytest.mark.parametrize(
+    "dry, change_price", [(False, True), (False, False), (True, True)]
+)
+def test_overlapping_wti_downloads(tmp_path, monkeypatch, dry, change_price):
+    output = tmp_path / "wti.json"
+    data = (ROOT / "data/wti-monthly.csv").read_bytes()
+    first = data.replace(b"22.93", b"23.93", 1)
+    second = data.replace(b"89.38", b"91.38")
+    monkeypatch.setattr(refresh, "download", lambda *_: data)
+    refresh.refresh(EXAMPLE, output, dry=False)
+
+    def finish_second_download(*args):
+        monkeypatch.setattr(refresh, "download", lambda *_: second)
+        assert refresh.refresh(EXAMPLE, output, dry=False)["diff"]["changed"] == 1
+        return first if change_price else data
+
+    monkeypatch.setattr(refresh, "download", finish_second_download)
+    with pytest.raises(ValueError, match="changed"):
+        refresh.refresh(EXAMPLE, output, dry=dry)
+    assert json.loads(output.read_bytes())["csv"].encode() == second
+    monkeypatch.setattr(refresh, "download", lambda *_: first)
+    retry = refresh.refresh(EXAMPLE, output, dry=False)
+    assert retry["previous_sha256"] == hashlib.sha256(second).hexdigest()
+    assert retry["diff"]["changed"] == 2
+
+
+def test_file_created_during_download(config, monkeypatch):
+    output = config.with_suffix(".snapshot.json")
+
+    def download(*args):
+        output.write_bytes(b"unrelated data")
+        return CSV
+
+    monkeypatch.setattr(refresh, "download", download)
+    with pytest.raises(ValueError, match="changed"):
+        refresh.refresh(config, output, dry=False)
+    assert output.read_bytes() == b"unrelated data"
+
+
+def test_concurrent_refresh_before_replace(config, monkeypatch):
+    output = config.with_suffix(".snapshot.json")
+    monkeypatch.setattr(refresh, "download", lambda *_: CSV)
+    refresh.refresh(config, output, dry=False)
+    first = CSV.replace(b"Q1", b"Q3")
+    monkeypatch.setattr(refresh, "download", lambda *_: first)
+    replace = Path.replace
+
+    def interleave(staged, target):
+        monkeypatch.setattr(Path, "replace", replace)
+        monkeypatch.setattr(refresh, "download", lambda *_: CSV.replace(b"Q2", b"Q4"))
+        with pytest.raises(FileExistsError):
+            refresh.refresh(config, output, dry=False)
+        return replace(staged, target)
+
+    monkeypatch.setattr(Path, "replace", interleave)
+    refresh.refresh(config, output, dry=False)
+    assert json.loads(output.read_bytes())["csv"].encode() == first
+
+
 def test_bsee_fatalities_by_period(config, monkeypatch, capsys):
     data = (ROOT / "data/modules/hse/incident_statistics/fatalities.csv").read_bytes()
     spec = yaml.safe_load(config.read_text())

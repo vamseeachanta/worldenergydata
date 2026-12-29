@@ -352,6 +352,65 @@ def test_overlapping_builds_keep_every_addition(tmp_path, capsys):
     }
 
 
+def test_concurrent_write_before_first_replace(tmp_path, monkeypatch):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    first = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    second = data_batches.build(tmp_path, riser_batch(tmp_path, "second", "X-TWO"))
+    replace = Path.replace
+
+    def interleave(temp, target):
+        monkeypatch.setattr(Path, "replace", replace)
+        with pytest.raises(FileExistsError):
+            data_batches.write(tmp_path, second, dry=False)
+        return replace(temp, target)
+
+    monkeypatch.setattr(Path, "replace", interleave)
+    data_batches.write(tmp_path, first, dry=False)
+    assert "X-ONE" in read(tmp_path / RISER)
+    assert not (tmp_path / CHECKS / "test_data_batch_second.py").exists()
+    run_twice(tmp_path, "build", str(tmp_path / "second.yml"))
+    assert "X-ONE" in read(tmp_path / RISER) and "X-TWO" in read(tmp_path / RISER)
+
+
+def test_manual_test_created_after_absence_check(tmp_path, monkeypatch):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    exists = Path.exists
+
+    def create_after_check(path):
+        present = exists(path)
+        if path == test and not present:
+            put(test, "def test_manual(): pass\n")
+        return present
+
+    monkeypatch.setattr(Path, "exists", create_after_check)
+    outputs = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    with pytest.raises(ValueError, match="changed since"):
+        data_batches.write(tmp_path, outputs, dry=False)
+    assert read(test) == "def test_manual(): pass\n"
+    assert "X-ONE" not in read(tmp_path / RISER)
+
+
+def test_help_describes_yaml_cell_conversions(capsys):
+    data = yaml.load(
+        """riser_components:
+  - common: {CASING_SHEAR_RAM: true}
+    variants: [{COMPONENT_ID: 2026-12-27}]
+""",
+        Loader=data_batches.ReviewedLoader,
+    )
+    row = next(data_batches.components(data))
+    assert row["COMPONENT_ID"] == "2026-12-27"
+    assert row["CASING_SHEAR_RAM"] == "True"
+    with pytest.raises(SystemExit):
+        data_batches.main(["--help"])
+    help_text = capsys.readouterr().out
+    assert "dates as text" in help_text
+    assert "CASING_SHEAR_RAM booleans" in help_text
+
+
 @pytest.mark.parametrize("marker", [".nan", "'#N/A'", "NA", "'<NA>'", "-nan", "None"])
 def test_reject_missing_observation_provenance(tmp_path, capsys, marker):
     """Point 2: a pandas or YAML missing-value marker is not a source document."""

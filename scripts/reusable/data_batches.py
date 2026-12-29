@@ -24,9 +24,11 @@ Inventory uses the recorded decisions directly and dates the summary by the
 latest check or pull. Review the diff before writing.
 
 Accepted input: every cell is printable text without surrounding spaces and
-is not a pandas or YAML missing-value marker (MISSING). YAML null, booleans,
-dates and any non-text value are refused. A ft_in value is "F ft I in" with
-I below 12 and a positive total. A write refuses outputs built from a file
+is not a pandas or YAML missing-value marker (MISSING). The YAML loader keeps
+numbers and dates as text. The expander converts CASING_SHEAR_RAM booleans
+to "True" or "False". Other boolean cells and nulls are refused. A ft_in
+value is "F ft I in" with I below 12 and a positive total.
+A write refuses outputs built from a file
 that has changed since, so overlapping builds cannot drop each other's rows.
 """
 
@@ -437,10 +439,9 @@ def build(root, data):
 
     test = root / CHECKS / f"test_data_batch_{slug}.py"
     checks = regression_test(path.name, batch, riser)
-    require(
-        not test.exists() or read(test) == checks, f"existing test differs: {test.name}"
-    )
-    outputs = {test: (read(test) if test.exists() else None, checks)}
+    base = current(test)
+    require(base in (None, checks), f"existing test differs: {test.name}")
+    outputs = {test: (base, checks)}
     if additions.tell():
         outputs[path] = (
             original,
@@ -632,7 +633,11 @@ def write(root, outputs, dry):
             if path.exists():
                 temp.chmod(path.stat().st_mode & 0o777)
             staged[path] = temp
-        # Check again just before replacing, after the slow staging step.
+        # Claim the checkout atomically for the final check and all replacements.
+        if staged:
+            lock = root / ".data_batches.lock"
+            lock.mkdir()
+            cleanup.callback(lock.rmdir)
         stale(outputs)
         for path, temp in staged.items():
             temp.replace(path)
