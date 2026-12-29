@@ -114,3 +114,26 @@ def test_int32_negative_drilling_days_caught():
     df = pd.DataFrame({"DRILL_DAYS": np.array([30, -2], dtype=np.int32)})
     is_valid, errors = validate_drilling_data(df)
     assert is_valid is False
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        np.timedelta64(1, "D"),
+        np.datetime64("2024-01-01"),
+        1 + 2j,
+    ],
+)
+def test_non_volume_scalars_are_not_converted_to_barrels(bad):
+    df = pd.DataFrame({"YearMonth": MONTHS, "OIL": [bad, bad]})
+    valid, errors = validate_production_data(df)
+    assert not valid
+    assert any("OIL" in error for error in errors)
+
+
+def test_non_dataframe_production_is_invalid():
+    valid, errors = validate_production_data(None)
+    assert not valid
+    assert any("DataFrame" in error for error in errors)

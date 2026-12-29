@@ -6,12 +6,14 @@ with no development name had its rows dropped by the groupby. Separately, an
 oil volume that could not be read (for example "1,234") became 0 bbl.
 """
 
+from datetime import date
 from zipfile import ZipFile
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from worldenergydata.lower_tertiary import v30_financial_reproducer as financial
 from worldenergydata.lower_tertiary import v30_reproducer as v30
 
 
@@ -70,6 +72,166 @@ def test_padded_development_keeps_first_oil_cutoff(monkeypatch, override):
     assert result["total_oil_bbl"] == 10
     assert result["months"] == 1
     assert result["first_date"] == pd.Timestamp(cutoff)
+
+
+@pytest.fixture
+def field(monkeypatch):
+    project = {"display_name": "A", "first_oil": "2024-01-01", "producers": 1}
+    baseline = {"projects": {"a": project}}
+    leases = pd.DataFrame(
+        {"LEASE_NUM": ["G00001"], "LEASE_NAME": ["Test"], "DEV_NAME": ["A "]}
+    )
+    data = pd.concat([ogor("G00001", 300_000, 202301), ogor("G00001", 5_000)])
+    data["API_WELL_NUMBER"] = "123456789012"
+    data["AREA_CODE_BLOCK_NUM"] = "A1"
+    for module in (v30, financial):
+        monkeypatch.setattr(module, "load_golden_baseline", lambda: baseline)
+        monkeypatch.setattr(module, "load_v30_leases", lambda: leases)
+        monkeypatch.setattr(module, "load_ogor_production", lambda **kwargs: data)
+    drilling = pd.DataFrame(
+        columns=[
+            "LEASE_NAME",
+            "SURF_LEASE_NUM",
+            "WELL_SPUD_DATE",
+            "DRILLING_DAYS",
+            "COMPLETION_DAYS",
+        ]
+    )
+    prices = pd.DataFrame({"Month": data["date"], "WTI_USD": 60.0})
+    assumptions = pd.DataFrame({"DEV_SYSTEM": ["default"], "SURF_PER_WELL_MM": [10]})
+    monkeypatch.setattr(financial, "load_v30_drilling", lambda: drilling)
+    monkeypatch.setattr(financial, "load_v30_wti_prices", lambda: prices)
+    monkeypatch.setattr(financial, "_load_assumptions_wide", lambda: assumptions)
+    return baseline
+
+
+@pytest.mark.parametrize("padded", ["override", "baseline", "request"])
+def test_first_oil_matches_across_financials(field, padded):
+    if padded == "baseline":
+        field["projects"]["a"]["display_name"] = " A "
+    name = " A " if padded == "request" else "A"
+    overrides = {"A " if padded == "override" else "A": "2023-01-01"}
+    margin = 60 * (1 - 0.1875) - 4
+    expected = 300_000 * margin - 10_000_000 + 5_000 * margin / 1.10
+    timeline = financial.build_field_npv_timeline(
+        name, first_oil_overrides=overrides, wti_price_multiplier=np.int32(1)
+    )
+    unpadded = financial.build_field_npv_timeline(
+        "A", first_oil_overrides={"A": "2023-01-01"}
+    )
+    assert timeline["terminal_npv_usd"] == pytest.approx(expected, abs=0.005)
+    pd.testing.assert_frame_equal(timeline["timeline"], unpadded["timeline"])
+    assert timeline["first_oil"] == pd.Timestamp("2023-01-01")
+    assert timeline["oil_bbl_total"] == 305_000
+    summary = financial.reproduce_v30_financials(first_oil_overrides=overrides)["A"]
+    assert summary["npv_usd"] == pytest.approx(expected, abs=0.005)
+    stack = financial.build_well_npv_stackup(name, first_oil_overrides=overrides)
+    assert stack["sum_well_npv_usd"] == pytest.approx(expected, abs=0.005)
+    assert stack["field_oil_bbl"] == 305_000
+
+
+@pytest.mark.parametrize("source", ["baseline", "override"])
+@pytest.mark.parametrize("reverse", [True, False])
+def test_conflicting_first_oil_is_order_independent(field, source, reverse):
+    items = [("A", "2024-02-01"), ("A ", "2024-01-01")]
+    if reverse:
+        items.reverse()
+    overrides = dict(items)
+    if source == "baseline":
+        field["projects"] = {
+            str(i): {"display_name": name, "first_oil": date}
+            for i, (name, date) in enumerate(items)
+        }
+        overrides = {"A": "2023-01-01"}
+    with pytest.raises(ValueError, match="conflicting first_oil.*A"):
+        v30.reproduce_v30_production(first_oil_overrides=overrides)
+
+
+NON_NUMBERS = [
+    "",
+    "  ",
+    True,
+    np.bool_(False),
+    np.ma.masked,
+    np.nan,
+    pd.NA,
+    pd.NaT,
+    np.timedelta64(1, "D"),
+    np.datetime64("2024-01-01"),
+    pd.Timestamp("2024-01-01"),
+    1 + 2j,
+]
+INVALID_SCALARS = [*NON_NUMBERS, np.int32(1)]
+
+
+@pytest.mark.parametrize(
+    "bad", [None, *INVALID_SCALARS, "NaT", "12:00", "2024-02-30", "bad"]
+)
+def test_invalid_first_oil_override_raises(field, bad):
+    with pytest.raises(ValueError, match="first_oil"):
+        v30.reproduce_v30_production(first_oil_overrides={"A ": bad})
+
+
+@pytest.mark.parametrize("bad", [*INVALID_SCALARS, "NaT", "12:00", "bad"])
+def test_invalid_baseline_first_oil_raises(field, bad):
+    field["projects"]["a"]["first_oil"] = bad
+    with pytest.raises(ValueError, match="first_oil"):
+        v30.reproduce_v30_production()
+
+
+@pytest.mark.parametrize("bad", [None, *INVALID_SCALARS])
+def test_invalid_baseline_display_name_raises(field, bad):
+    field["projects"]["a"]["display_name"] = bad
+    with pytest.raises(ValueError, match="display_name"):
+        v30.reproduce_v30_production()
+
+
+@pytest.mark.parametrize(
+    "bad", [None, np.nan, True, np.bool_(False), " ", np.timedelta64(1, "D")]
+)
+def test_invalid_override_name_raises(field, bad):
+    with pytest.raises(ValueError, match="display_name"):
+        v30.reproduce_v30_production(first_oil_overrides={bad: "2023-01-01"})
+
+
+@pytest.mark.parametrize("bad", [*INVALID_SCALARS, "2024-01", "2024-02-30"])
+def test_invalid_end_date_raises(field, bad):
+    with pytest.raises(ValueError, match="end_date"):
+        v30.reproduce_v30_production(end_date=bad)
+
+
+@pytest.mark.parametrize("bad", [None, *NON_NUMBERS, "1.0", np.inf])
+def test_invalid_price_multiplier_raises(field, bad):
+    with pytest.raises(ValueError, match="wti_price_multiplier"):
+        financial.build_field_npv_timeline("A", wti_price_multiplier=bad)
+
+
+def test_equal_cutoffs_and_optional_baseline_dates(field):
+    field["projects"].update(
+        {
+            "b": {"display_name": "B", "first_oil": None},
+            "c": {"display_name": "C"},
+            "alias": {"display_name": " A ", "first_oil": date(2024, 1, 1)},
+        }
+    )
+    overrides = {"A": "2023-01-01", " A ": "2023-01-01"}
+    assert v30._build_first_oil_map(field, overrides) == {
+        "A": pd.Timestamp("2023-01-01")
+    }
+    assert v30._build_first_oil_map(field) == {"A": pd.Timestamp("2024-01-01")}
+
+
+@pytest.mark.parametrize("param", ["first_oil_overrides", "baseline", "leases_df"])
+def test_invalid_production_input_container_raises(field, param):
+    with pytest.raises(ValueError, match=param):
+        v30.reproduce_v30_production(**{param: False})
+
+
+@pytest.mark.parametrize("param", ["dev_name", "input_set"])
+def test_invalid_financial_name_raises(field, param):
+    args = {"dev_name": "A", param: pd.NA}
+    with pytest.raises(ValueError, match=param):
+        financial.build_field_npv_timeline(**args)
 
 
 def test_missing_development_column_raises():
@@ -150,3 +312,12 @@ def test_padded_blank_and_integer_oil_volumes(tmp_path, monkeypatch):
     assert data.MON_O_PROD_VOL.dtype == np.int64
     _archive(tmp_path, ["10", "   "])
     assert v30.load_ogor_production(2024, 2024).MON_O_PROD_VOL.tolist() == [10.0, 0.0]
+
+
+@pytest.mark.parametrize("column", ["DEV_NAME", "LEASE_NUM"])
+@pytest.mark.parametrize("bad", [True, np.bool_(False), np.timedelta64(1, "D"), 1 + 2j])
+def test_invalid_lease_identifiers_are_not_coerced_to_names(column, bad):
+    leases = pd.DataFrame({"LEASE_NUM": ["G00001"], "DEV_NAME": ["A"]})
+    leases[column] = [bad]
+    with pytest.raises(ValueError, match=column):
+        v30.aggregate_production_by_development(two_leases(), leases)
