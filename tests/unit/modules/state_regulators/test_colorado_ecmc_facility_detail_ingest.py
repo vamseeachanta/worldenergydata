@@ -1,8 +1,10 @@
 """Tests for production Colorado ECMC FacilityDetail/Form 5A ingest (#751)."""
 
+from datetime import datetime, time, timedelta
 from types import SimpleNamespace
 from urllib.error import HTTPError
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -381,8 +383,11 @@ def _pressure(**values):
 
 def test_matched_api_fragments_keep_earliest_pressures_separate():
     rows = [
-        _pressure(identity_status="matched", requested_api_fragment=fragment)
+        _pressure(
+            identity_status="matched", requested_api_fragment=fragment, test_date=date
+        )
         for fragment in ("12339345", "12332498")
+        for date in ("12:30:00", "2017-05-19")
     ]
     candidates, _ = facility_detail_ingest.build_form5a_pressure_candidates(
         pd.DataFrame(rows), {}
@@ -392,6 +397,8 @@ def test_matched_api_fragments_keep_earliest_pressures_separate():
         "CO_ECMC_API10:0512332498",
     }
     assert candidates.is_earliest_observation.sum() == 2
+    assert candidates.test_date.isna().sum() == 2
+    assert candidates.is_earliest_observation.equals(candidates.test_date.notna())
 
 
 @pytest.mark.parametrize("atmosphere", [-14.7, float("nan"), True, float("inf"), 0])
@@ -401,6 +408,43 @@ def test_invalid_atmosphere_refused(atmosphere):
             pd.DataFrame([_pressure()]),
             {"pressure_observations": {"atmospheric_psi": atmosphere}},
         )
+
+
+def test_invalid_scalar_types_cannot_supply_pressure_depth_or_atmosphere():
+    invalid = [
+        np.timedelta64(1, "ns"),
+        np.datetime64(1, "ns"),
+        np.complex128(10 + 5j),
+        10 + 0j,
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        None,
+        float("nan"),
+        timedelta(days=1),
+        datetime(2024, 1, 1),
+        "1_2",
+    ]
+    rows = pd.DataFrame([_pressure() for _ in invalid])
+    rows["measure_value"] = pd.Series(invalid, dtype=object)
+    excluded, quality = facility_detail_ingest.build_form5a_pressure_candidates(
+        rows, {}
+    )
+    assert excluded.empty
+    assert quality["excluded_missing_pressure"] == len(invalid)
+
+    rows["interval_bottom_ft"] = rows["measure_value"]
+    rows["measure_value"] = np.int32(100)
+    config = {"pressure_observations": {"atmospheric_psi": "14.7"}}
+    candidates, _ = facility_detail_ingest.build_form5a_pressure_candidates(
+        rows, config
+    )
+    assert candidates.reference_depth_ft.tolist() == [7900] * len(invalid)
+    assert candidates.pressure_psia.tolist() == [114.7] * len(invalid)
+    for value in invalid:
+        config["pressure_observations"]["atmospheric_psi"] = value
+        with pytest.raises(ValueError, match="atmospheric_psi"):
+            facility_detail_ingest.build_form5a_pressure_candidates(rows, config)
 
 
 def test_invalid_pressure_excluded_and_depth_falls_back():
@@ -417,16 +461,61 @@ def test_invalid_pressure_excluded_and_depth_falls_back():
     assert candidates.reference_depth_ft.tolist() == [7900]
 
 
+def test_only_complete_calendar_dates_can_rank_first():
+    invalid = [
+        "13/01/2024",
+        "12:30:00",
+        "2024-02",
+        "May 19",
+        "today",
+        "2024-02-30",
+        "2024-02-29 garbage",
+        20240230,
+        20240228.5,
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        float("nan"),
+        None,
+        time(12, 30),
+        timedelta(days=1),
+        np.timedelta64(20240229, "ns"),
+        datetime(2024, 2, 29),
+        np.datetime64("2024-02-29"),
+        20240229 + 0j,
+    ]
+    frame = pd.DataFrame([_pressure() for _ in invalid])
+    frame["test_date"] = pd.Series(invalid, dtype=object)
+    candidates, _ = facility_detail_ingest.build_form5a_pressure_candidates(frame, {})
+    assert len(candidates) == len(invalid)
+    assert candidates.test_date.isna().all()
+    assert candidates.test_year.isna().all()
+    assert not candidates.is_earliest_observation.any()
+
+    frame["test_date"] = pd.NA
+    missing, _ = facility_detail_ingest.build_form5a_pressure_candidates(frame, {})
+    assert missing.test_date.isna().all()
+    assert missing.test_year.isna().all()
+    assert not missing.is_earliest_observation.any()
+
+
 def test_integer_dates_rank_as_calendar_days():
-    rows = [_pressure(test_date=20240228), _pressure(test_date="2020-02-01")]
+    rows = [
+        _pressure(test_date=20240228),
+        _pressure(test_date="2020-02-01"),
+        _pressure(test_date=np.int32(20240229)),
+        _pressure(test_date=np.float32(20240302)),
+    ]
     candidates, _ = facility_detail_ingest.build_form5a_pressure_candidates(
         pd.DataFrame(rows), {}
     )
     assert candidates.test_date.tolist() == [
         pd.Timestamp("2020-02-01"),
         pd.Timestamp("2024-02-28"),
+        pd.Timestamp("2024-02-29"),
+        pd.Timestamp("2024-03-02"),
     ]
-    assert candidates.is_earliest_observation.tolist() == [True, False]
+    assert candidates.is_earliest_observation.tolist() == [True, False, False, False]
 
 
 @pytest.mark.parametrize(

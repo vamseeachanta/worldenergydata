@@ -54,7 +54,7 @@ fields, including identical or escaped-equivalent keys, before constructing rows
 | `format` | Nonempty dataset-format description, or the literal `unknown`; HTML landing-page access does not establish a dataset format. |
 | `rights_status` | `unknown` or `restricted`; this first slice does not qualify affirmative permission. Unknown rights never authorize redistribution. |
 | `verification_status` | `unverified` or `landing_page_verified`; neither asserts verified dataset availability. |
-| `verification_time` | Timezone-aware ISO timestamp of the metadata check, including an unsuccessful attempt for an unverified row; not the dataset vintage. |
+| `verification_time` | Time of the metadata check, including an unsuccessful attempt for an unverified row. Use YYYY-MM-DD and HH:MM separated by T or a space. Clock seconds and fractional seconds are optional. The [RFC 3339 offset](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.6) must be Z or ±HH:MM with hours 00–23 and minutes 00–59. |
 
 The following regulator entries are **discovery targets**, not assertions that
 these datasets exist at the recorded URL. They share an inaccessible agency
