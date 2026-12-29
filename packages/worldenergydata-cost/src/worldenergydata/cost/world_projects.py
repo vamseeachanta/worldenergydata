@@ -124,7 +124,6 @@ PROJECT_COLUMNS: tuple[str, ...] = (
     "CONFIDENCE",
     "SOURCE_PRIORITY",
     "FILLED_FROM",
-    "NOTES",
 )
 JOIN_COLUMNS: tuple[str, ...] = (
     "PROJECT_ID",
@@ -714,7 +713,6 @@ def merge(
             ACCESSED_DATE=primary.accessed_date,
             CONFIDENCE=primary.confidence,
             SOURCE_PRIORITY=primary.source_priority,
-            NOTES=primary.notes,
             ACTUAL_COST_USD_MM=primary.actual_cost_usd_mm,
         )
         filled: list[str] = []
