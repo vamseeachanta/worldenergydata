@@ -263,7 +263,7 @@ The following paths were discovered and read as text by the inventory; a listed 
 - [docs/data-sources/README.md:L9-L9]
 - [docs/data-sources/bsee/_legacy/data_for_analysis_legacy.md:L10-L10]
 - [docs/data-sources/bsee/analysis/economics/NPV/NPV_REFACTORING_SUMMARY.md:L61-L61]
-- [docs/data-sources/bsee/analysis/rig_days/day_basis_comparison.md:L15-L15]
+- [docs/data-sources/bsee/analysis/rig_days/day_basis_comparison.md:L15-L15] (moved to a private repository, 2026-12-25)
 - [docs/data-sources/bsee/analysis/well-identifier-grain.md:L6-L6]
 - [docs/data-sources/bsee/data/WELL_ACTIVITY_CD/publication_status.md:L12-L12]
 - [docs/data-sources/bsee/data/WELL_ACTIVITY_CD/well_activity_cd_description.md:L4-L4]
@@ -417,7 +417,7 @@ The following paths were discovered and read as text by the inventory; a listed 
 - [docs/plans/2026-07-06-issue-847-boem-reserves-discovery-ingest.md:L17-L17]
 - [docs/plans/2026-07-11-issue-927-bsee-hf-pilot.md:L1-L1]
 - [docs/plans/2026-07-16-issue-1038-cost-map-program.md:L16-L16]
-- [docs/plans/2026-07-18-issue-1039-manifest-lineage-hotfix.md:L220-L220]
+- [docs/plans/2026-07-18-issue-1039-manifest-lineage-hotfix.md:L220-L220] (moved to a private repository, 2026-12-25)
 - [docs/plans/README.md:L11-L11]
 - [docs/reference/index.md:L81-L81]
 - [docs/reference/petrophysics_MERGED_INTO_normalization_for_laterals.txt:L1-L1]

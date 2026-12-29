@@ -241,7 +241,7 @@ Markdown documentation mentioning FDAS was indexed across `docs/`; broader histo
 | [docs/COMMANDS.md:L5-L7] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/MIGRATION_GUIDE.md:L58-L60] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/adr/0001-domain-package-split.md:L40-L42] | INDEXED; broader review deferred, issue pending (3) |
-| [docs/data-sources/bsee/analysis/rig_days/day_basis_comparison.md:L19-L21] | INDEXED; broader review deferred, issue pending (3) |
+| [docs/data-sources/bsee/analysis/rig_days/day_basis_comparison.md:L19-L21] | INDEXED; broader review deferred, issue pending (3) (moved to a private repository, 2026-12-25) |
 | [docs/data-sources/bsee/analysis/well-identifier-grain.md:L31-L33] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/data-sources/bsee/data/WELL_ACTIVITY_CD/publication_status.md:L12-L14] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/domains/field-development/gas-revenue.md:L3-L5] | READ |
@@ -284,7 +284,7 @@ Markdown documentation mentioning FDAS was indexed across `docs/`; broader histo
 | [docs/plans/2026-07-06-issue-807-spain-cores-crude-density-api-table.md:L149-L151] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/plans/2026-07-16-issue-1038-cost-map-program.md:L16-L18] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/plans/2026-07-16-issue-1044-fdas-workbook-reconciliation.md:L1-L3] | INDEXED; broader review deferred, issue pending (3) |
-| [docs/plans/2026-07-18-issue-1039-manifest-lineage-hotfix.md:L46-L48] | INDEXED; broader review deferred, issue pending (3) |
+| [docs/plans/2026-07-18-issue-1039-manifest-lineage-hotfix.md:L46-L48] | INDEXED; broader review deferred, issue pending (3) (moved to a private repository, 2026-12-25) |
 | [docs/plans/README.md:L107-L109] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/plans/execution-packs/2026-04-22-approved-cost-wave/future-issues-and-exit-handoff.md:L15-L17] | INDEXED; broader review deferred, issue pending (3) |
 | [docs/plans/execution-packs/2026-04-22-approved-cost-wave/master-plan.md:L9-L11] | INDEXED; broader review deferred, issue pending (3) |

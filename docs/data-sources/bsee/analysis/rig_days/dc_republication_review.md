@@ -21,11 +21,15 @@ population, labels coverage, records input digests and keeps all methods:
 - **Milestone:** drilling is TD minus spud; completion is the inclusive union of
   reported intervals clipped at TD. Unreported gaps add no completion days.
   Source: issue #1064, revised decision of 2026-10-12, and
-  [day basis comparison, Rule and conventions](day_basis_comparison.md#rule-and-conventions).
+  the module docstring of
+  `worldenergydata.bsee.analysis.ratified_day_basis_comparison`.
 - **Activity code:** separate DRL and COM interval unions. Other codes remain in
   the granular breakdown; PND is not assigned an inferred meaning.
-  Source: the same comparison, Rule and conventions, and
-  [WAR interval method](rig_days_by_WAR.md).
+  Source: the same module docstring and its `count_ratified_days`
+  (basis `BASIS_DRL_COM`, `pnd_days` kept separate), and the code register
+  `packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/data/war_activity_codes.yml`
+  (DRL, COM and PND entries; rule: never attach a meaning to a row whose
+  provenance is `unknown`).
 - **Interim:** inclusive spud-to-TD and inclusive TD-to-last-reported-end calendar
   spans. TD appears in both phases and calendar gaps remain included.
   Source: [summary, preferred completion method 3](rig_days_summary.md), dated
@@ -116,8 +120,15 @@ and production assumptions, and disclose the NPV delta per development. Update
 exact fidelity pins only with the corresponding confirmed output and rationale.
 The existing reference-well regression still checks DRL 151 and total 308 from
 the committed interval rows; that is reproducibility evidence, not independent
-validation of a default basis. Source: the comparison's Test well section and
-the hand calculation in the audit test docstring.
+validation of a default basis. Source: the hand counts in the docstrings of
+`tests/unit/bsee/analysis/test_ratified_day_basis_comparison.py`
+(`test_note_breakdown_is_reconciled_without_relabelling_pnd`) and
+`tests/unit/lower_tertiary/test_dc_republication_audit.py`
+(`test_committed_reference_and_population_are_audited_without_republishing`).
+Both count rows 2-46 of
+`docs/modules/bsee/analysis/rig_days/war_data_608124009500.csv` as
+DRL 4 + 21×7 = 151, COM 13×7 = 91, PND 7×7 = 49 and TA 7 + 7 + 3 = 17,
+total 308.
 
 The publication steps for the external dataset and website are separate from
 this read-only audit. Until they have been inspected after regeneration, no

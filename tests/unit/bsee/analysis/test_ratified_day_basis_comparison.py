@@ -110,11 +110,12 @@ def test_interim_preferred_formula_and_missing_dates():
 
 
 def test_committed_csv_recomputes_row_for_row():
+    table = NOTES / "day_basis_comparison.csv"
+    if not table.is_file():
+        pytest.skip("the committed comparison table is kept in a private repository")
     module = comparison_module()
     generated = module.build_comparison(REPO)
-    with (NOTES / "day_basis_comparison.csv").open(
-        newline="", encoding="utf-8"
-    ) as stream:
+    with table.open(newline="", encoding="utf-8") as stream:
         committed = list(csv.DictReader(stream))
     assert committed == module.csv_rows(generated)
     assert any(
@@ -309,3 +310,61 @@ def test_new_csv_columns_append_and_statistics_keep_three_bases_paired():
         ]
         assert {s["rule"] for s in paired} == {"ratified", "interim", "milestone"}
         assert len({s["wells"] for s in paired}) == 1
+
+
+def test_review_page_cites_sources_that_state_the_activity_code_rule():
+    """dc_republication_review.md cites the module docstring and the code
+    register for the activity-code rule; both must actually state it."""
+    module = comparison_module()
+    doc = " ".join(module.__doc__.split())
+    assert "clipped at TD" in doc
+    for token in (
+        "DRL and COM are separate interval unions",
+        "PND",
+        "no inferred meaning",
+    ):
+        assert token in doc, token
+    register = (
+        REPO
+        / "packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis"
+        / "data/war_activity_codes.yml"
+    ).read_text(encoding="utf-8")
+    assert "never attach a meaning to a row whose provenance is `unknown`" in register
+    for code in ("DRL", "COM", "PND"):
+        assert f"- code: {code}\n" in register, code
+    page = (NOTES / "dc_republication_review.md").read_text(encoding="utf-8")
+    assert "war_activity_codes.yml" in page
+    assert "rig_days_by_WAR.md" not in page
+
+
+def test_review_page_cites_reference_well_hand_counts_that_exist():
+    """dc_republication_review.md cites the reference-well hand counts.
+
+    DRL 4 + 21*7 = 151, COM 13*7 = 91, PND 7*7 = 49, TA 7 + 7 + 3 = 17;
+    151 + 91 + 49 + 17 = 308. The cited docstrings must exist and state
+    these counts, and the deleted comparison's "Test well" section must
+    not be cited.
+    """
+    import ast
+
+    page = (NOTES / "dc_republication_review.md").read_text(encoding="utf-8")
+    assert "Test well" not in page
+    flat = " ".join(page.split())
+    for token in ("DRL 4 + 21×7 = 151", "COM 13×7 = 91", "PND 7×7 = 49",
+                  "TA 7 + 7 + 3 = 17", "total 308"):
+        assert token in flat, token
+    cited = {
+        "tests/unit/bsee/analysis/test_ratified_day_basis_comparison.py":
+            "test_note_breakdown_is_reconciled_without_relabelling_pnd",
+        "tests/unit/lower_tertiary/test_dc_republication_audit.py":
+            "test_committed_reference_and_population_are_audited_without_republishing",
+    }
+    for rel, name in cited.items():
+        assert f"`{rel}`" in page and f"`{name}`" in page, rel
+        tree = ast.parse((REPO / rel).read_text(encoding="utf-8"))
+        funcs = {f.name: f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)}
+        doc = "".join((ast.get_docstring(funcs[name]) or "").split())
+        for token in ("DRL4+21*7=151", "COM13*7=91", "TA7+7+3=17", "308"):
+            assert token in doc, (rel, token)
+    csv_rel = "docs/modules/bsee/analysis/rig_days/war_data_608124009500.csv"
+    assert f"`{csv_rel}`" in page and (REPO / csv_rel).is_file()

@@ -1,7 +1,11 @@
 """Compare committed day tables and weekly records; no data fetching.
 Milestone drilling is published TD minus spud; completion unions all records
-on or after TD with union_days inclusive endpoints, excluding unreported gaps.
+on or after TD, each clipped at TD, with union_days inclusive endpoints,
+excluding unreported gaps.
 Missing published dates leave both milestone figures unavailable.
+Activity-code basis: DRL and COM are separate interval unions; every other
+code stays in its own granular count, and PND is reported on its own with no
+inferred meaning (see data/war_activity_codes.yml).
 """
 
 from __future__ import annotations

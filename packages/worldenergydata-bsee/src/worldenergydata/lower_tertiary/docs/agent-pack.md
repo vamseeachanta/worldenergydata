@@ -135,7 +135,7 @@ The 137 absent-data cases are SKIPPED; not exercised, not successful production 
 | Cases | Classification and named data | Evidence |
 | --- | --- | --- |
 | 117: 22 extended-production, 10 repeatability, 85 financial-benchmark cases | SKIPPED; not exercised: BSEE OGOR-A yearly archives `ogora<year>delimit.zip` absent under the BSEE data root `zip/historical_production_yearly` | [packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/v30_reproducer.py:L144-L154] [tests/unit/lower_tertiary/test_extended_production.py:L72-L84] [tests/unit/lower_tertiary/test_repeatability_v30.py:L44-L54] [tests/unit/lower_tertiary/test_v30_benchmarks.py:L75-L85] |
-| 8: later-baseline cases | SKIPPED; not exercised: BSEE OGOR-A `.bin` production files absent under `bin/historical_production_yearly` | [tests/unit/lower_tertiary/test_v50_baseline.py:L98-L133] |
+| 8: later-baseline cases | SKIPPED; not exercised: BSEE OGOR-A `.bin` production files absent under `bin/historical_production_yearly` | [tests/unit/lower_tertiary/test_v50_baseline.py:L98-L133] (moved to a private repository, 2026-12-25) |
 | 12: 6 well-benchmark and 6 well-NPV cases | SKIPPED; not exercised: BSEE OGOR-A yearly ZIP archives and `.bin` fallback absent; `WED_DATA_ROOT` selects the BSEE data root | [tests/unit/lower_tertiary/test_well_benchmark.py:L32-L43] [tests/unit/lower_tertiary/test_well_npv_stackup.py:L20-L37] |
 | 0: V30 workbook cases | No absent-workbook skips: `leases.xlsx`, `lease_assumptions.xlsx`, `wti_monthly.xlsx` and `drilling_and_completion_days.xlsx` are present in `docs/modules/bsee/analysis/production/FDAS_V30/` | [packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/v30_reproducer.py:L23-L24] [packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/v30_reproducer.py:L32-L49] [packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/v30_reproducer.py:L81-L112] |
 | 0: report-generator import failures | Counted separately from absent data: the broad exception guard could hide a broken import, but no skip with this reason occurred | [tests/unit/lower_tertiary/test_well_npv_stackup.py:L25-L29] |
@@ -265,7 +265,7 @@ The first six read documents in the list below were read as main-path context; t
 - `docs/adr/0001-domain-package-split.md`
 - `docs/ci/flake8-inventory-2026-04-23.md`
 - `docs/data-outputs-site.md`
-- `docs/data-sources/bsee/analysis/rig_days/day_basis_comparison.md`
+- `docs/data-sources/bsee/analysis/rig_days/day_basis_comparison.md` (moved to a private repository, 2026-12-25)
 - `docs/data-sources/bsee/data/WELL_ACTIVITY_CD/publication_status.md`
 - `docs/domains/bsee/paleowells-readme.md`
 - `docs/guides/QUICK_START.md`

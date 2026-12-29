@@ -8,6 +8,10 @@ through an end_date, compares against the frozen V30 golden baseline, and
 serialises the per-development result into ``latest_baseline.yml`` using the
 exact schema of the prior file.
 
+The committed latest_baseline.yml moved to a private repository on
+2026-12-25. Pass ``--out`` with a path outside this public tree; the default
+path below would put derived economics back into the public repository.
+
 The frozen V30 golden baseline (``golden_baseline_v30.yml``) is NEVER touched.
 
 Because the OGOR-A ``.zip`` archives are absent in slimmed checkouts (only the

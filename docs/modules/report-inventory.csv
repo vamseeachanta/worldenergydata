@@ -32,7 +32,6 @@ reports/capabilities/pdf/well-path.html,current,scripts/build_pages.py::build_ca
 reports/completion/index.html,current,scripts/build_pages.py::build_completion
 reports/completion/verification.html,current,scripts/build_pages.py::build_completion
 reports/cost/a1_evidence_pack.html,undetermined,no decisive publication or replacement evidence under these rules
-reports/cost/big_foot_cost_map.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/cost/cost_basis_timeseries.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/cost/cost_timeseries_presentation.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/cost/unit_cost_benchmarks.html,undetermined,no decisive publication or replacement evidence under these rules

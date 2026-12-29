@@ -184,7 +184,7 @@ The following discovery files require separate canonical review; discovery does 
 - `docs/plans/2026-05-04-issue-367-api12-npv-migration.md`
 - `docs/plans/2026-05-04-issue-325-xfail-bugs.md`
 - `docs/plans/2026-05-18-issue-426-drilling-hse-patterns.md`
-- `docs/plans/2026-07-18-issue-1039-manifest-lineage-hotfix.md`
+- `docs/plans/2026-07-18-issue-1039-manifest-lineage-hotfix.md` (moved to a private repository, 2026-12-25)
 - `docs/plans/2026-05-18-issue-416-intervention-hse-patterns.md`
 - `docs/plans/2026-05-04-issue-341-npv-suite-drift.md`
 - `docs/modules/bsee/chunk_refresh_mechanism.md`
@@ -199,7 +199,7 @@ The following discovery files require separate canonical review; discovery does 
 - `docs/modules/bsee/data-refresh-architecture/README.md`
 - `docs/modules/bsee/analysis/production/FDAS_V30/README_PRODUCTION_RETRIEVAL.md`
 - `docs/modules/bsee/analysis/production/FDAS_V30/QUICKSTART.md`
-- `docs/data-sources/bsee/analysis/rig_days/day_basis_comparison.md`
+- `docs/data-sources/bsee/analysis/rig_days/day_basis_comparison.md` (moved to a private repository, 2026-12-25)
 - `docs/modules/fdas/USER-GUIDE.md`
 - `docs/data-sources/bsee/data/WELL_ACTIVITY_CD/publication_status.md`
 - `docs/ci/flake8-inventory-2026-04-23.md`

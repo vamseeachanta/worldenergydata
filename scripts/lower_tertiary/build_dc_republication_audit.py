@@ -9,8 +9,8 @@ Example: python scripts/lower_tertiary/build_dc_republication_audit.py
 --output "$TMPDIR/dc-republication-audit.json"
 
 Basis source: issue #1064, milestone-default decision of 2026-10-12;
-docs/data-sources/bsee/analysis/rig_days/day_basis_comparison.md,
-"Rule and conventions".
+the module docstring of
+worldenergydata.bsee.analysis.ratified_day_basis_comparison.
 Day arithmetic is delegated to the existing comparison module. No rates,
 financial assumptions, acceptance tolerances or new interval rules are added.
 """
@@ -453,7 +453,7 @@ def render_markdown(result: dict, *, revision_date: str) -> str:
             "",
             (
                 "Basis: issue #1064, milestone-default decision (2026-10-12); "
-                "docs/data-sources/bsee/analysis/rig_days/day_basis_comparison.md, Rule and conventions. "
+                "worldenergydata.bsee.analysis.ratified_day_basis_comparison, module docstring. "
                 "Interim: rig_days_summary.md (2025-06-02), preferred method 3. "
                 "Change and surface scope: issue #1079 (2026)."
             ),
