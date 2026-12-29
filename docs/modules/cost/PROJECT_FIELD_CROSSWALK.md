@@ -152,9 +152,11 @@ domain decodes UTF-8 with an optional BOM, normalizes CRLF and lone CR to LF,
 then hashes UTF-8 bytes. Checkout line endings therefore do not cause platform
 drift. Input additions, removals or content changes require review and refresh;
 updating a digest alone does not establish a valid identity interpretation.
-`build_manifest` and `validate_repository` read every input once through
-`freeze_inputs`: parsing and digests use that frozen copy, and an input changed
-before the call ends raises `InputIntegrityError`.
+`build_manifest` and `validate_repository` parse and hash the frozen copies
+captured by `freeze_inputs`. On normal exit, the helper rehashes each live
+file separately. A different digest or an unreadable file raises
+`InputIntegrityError`. The check can miss an edit restored before that file's
+closing read or made after its closing read, even if the call is still running.
 
 The package source route covers cost code changes. A cost-data prefix route runs
 the full cost suite for curated or staging changes, including crosswalk/manifest-only

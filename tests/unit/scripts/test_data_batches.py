@@ -310,3 +310,179 @@ riser_components:
     with (tmp_path / RISER).open(encoding="utf-8") as result:
         row = list(csv.DictReader(result))[-1]
     assert (row["COMPONENT_ID"], row["OD_IN"], row["ID_IN"]) == ("001", "21.00", "")
+
+
+# Follow-up to #2867 (after-merge read).
+
+
+def riser_batch(root, slug, identifier):
+    source = root / f"{slug}.yml"
+    put(
+        source,
+        f"""reviewed: true
+batch: {slug}
+riser_components:
+  - common: {{COMPONENT_TYPE: riser_joint, DATA_SOURCE: API Spec 16F}}
+    variants:
+      - {{COMPONENT_ID: {identifier}, OD_IN: 21.00, NOTES: Reviewed}}
+""",
+    )
+    return yaml.load(read(source), Loader=data_batches.ReviewedLoader)
+
+
+def test_overlapping_builds_keep_every_addition(tmp_path, capsys):
+    """Point 1: a build made before another write must not replace it."""
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    first = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    second = data_batches.build(tmp_path, riser_batch(tmp_path, "second", "X-TWO"))
+    data_batches.write(tmp_path, first, dry=False)
+    after_first = snapshot(tmp_path)
+    with pytest.raises(ValueError, match="changed since"):
+        data_batches.write(tmp_path, second, dry=False)
+    assert snapshot(tmp_path) == after_first
+    # Rebuilding from the current catalog keeps both additions.
+    run_twice(tmp_path, "build", str(tmp_path / "second.yml"))
+    with (tmp_path / RISER).open(encoding="utf-8", newline="") as stream:
+        ids = [row["COMPONENT_ID"] for row in csv.DictReader(stream)]
+    assert ids[-2:] == ["X-ONE", "X-TWO"]
+    assert {p.name for p in (tmp_path / CHECKS).glob("test_*.py")} == {
+        "test_data_batch_first.py",
+        "test_data_batch_second.py",
+    }
+
+
+@pytest.mark.parametrize("marker", [".nan", "'#N/A'", "NA", "'<NA>'", "-nan", "None"])
+def test_reject_missing_observation_provenance(tmp_path, capsys, marker):
+    """Point 2: a pandas or YAML missing-value marker is not a source document."""
+    expected = remove_batch(tmp_path, OBS, "MODULAR-HEIGHT")
+    doc = OBS.with_suffix(".md")
+    put(tmp_path / doc, read(ROOT / doc))
+    payload = observation_payload(expected)
+    payload["observations"][0]["source"]["source_document"] = "SENTINEL"
+    text = yaml.safe_dump(dict(reviewed=True, batch="replay", **payload))
+    source = tmp_path / "observations.yml"
+    put(source, text.replace("SENTINEL", marker))
+    rejected(tmp_path, ["build", str(source)], capsys)
+
+
+@pytest.mark.parametrize("field", ["DATA_SOURCE", "NOTES", "MANUFACTURER"])
+@pytest.mark.parametrize("marker", ["'#N/A'", "'#NA'", "'<NA>'", "NULL", ".NaN"])
+def test_reject_missing_riser_provenance(tmp_path, capsys, field, marker):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    cells = dict(COMPONENT_ID="X-NEW", OD_IN="21.00", NOTES="Reviewed")
+    cells = {"DATA_SOURCE": "API Spec 16F", **cells, field: marker}
+    variant = ", ".join(f"{k}: {v}" for k, v in cells.items())
+    source = tmp_path / "riser.yml"
+    put(
+        source,
+        f"""reviewed: true
+batch: missing
+riser_components:
+  - common: {{COMPONENT_TYPE: riser_joint}}
+    variants:
+      - {{{variant}}}
+""",
+    )
+    rejected(tmp_path, ["build", str(source)], capsys)
+
+
+def test_missing_markers_cover_pandas_defaults():
+    """The refused text includes every default pandas missing-value marker."""
+    from pandas._libs.parsers import STR_NA_VALUES
+
+    assert set(STR_NA_VALUES) - {""} <= data_batches.MISSING
+
+
+@pytest.mark.parametrize("value", ["0 ft 0 in", "00 ft 00 in", "1 ft 12 in"])
+def test_reject_zero_or_malformed_feet_and_inches(tmp_path, capsys, value):
+    """Point 3: 0 ft 0 in is not a reported dimension; inches stay below 12."""
+    expected = remove_batch(tmp_path, OBS, "MODULAR-HEIGHT")
+    doc = OBS.with_suffix(".md")
+    put(tmp_path / doc, read(ROOT / doc))
+    payload = observation_payload(expected)
+    (reading,) = payload["observations"][0]["configurations"][0]["readings"]
+    assert (reading["value"], reading["unit"]) == ("15 ft 9 in", "ft_in")
+    reading["observation_id"] = "MODULAR-HEIGHT-ZERO"
+    reading["value"] = value
+    source = tmp_path / "observations.yml"
+    put(source, yaml.safe_dump(dict(reviewed=True, batch="zero", **payload)))
+    rejected(tmp_path, ["build", str(source)], capsys)
+
+
+def valid_observation():
+    with (ROOT / OBS).open(encoding="utf-8", newline="") as stream:
+        return next(r for r in csv.DictReader(stream) if r["unit"] == "ft_in")
+
+
+def valid_component():
+    with (ROOT / RISER).open(encoding="utf-8", newline="") as stream:
+        return next(r for r in csv.DictReader(stream) if r["COMPONENT_ID"])
+
+
+@pytest.mark.parametrize(
+    "value", ["0 ft 1 in", "1 ft 0 in", "15 ft 9 in", "10 ft 11 in"]
+)
+def test_accept_positive_feet_and_inches(value):
+    data_batches.check_observation(dict(valid_observation(), value=value))
+
+
+def unusual():
+    import datetime
+
+    import numpy as np
+
+    return [
+        None,
+        True,
+        np.bool_(True),
+        np.int64(1),
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        np.ma.masked,
+        float("nan"),
+        np.float64("nan"),
+        1,
+        1.5,
+        1 + 2j,
+        datetime.timedelta(days=1),
+        datetime.date(2026, 1, 1),
+        b"bytes",
+        " padded",
+        "line\nbreak",
+        "nan",
+        "#N/A",
+    ]
+
+
+@pytest.mark.parametrize("value", unusual(), ids=repr)
+@pytest.mark.parametrize("key", ["source_document", "value", "observation_id", "unit"])
+def test_check_observation_refuses_unusual_values(key, value):
+    with pytest.raises(ValueError):
+        data_batches.check_observation(dict(valid_observation(), **{key: value}))
+
+
+@pytest.mark.parametrize("value", unusual(), ids=repr)
+@pytest.mark.parametrize("key", ["DATA_SOURCE", "NOTES", "COMPONENT_ID", "OD_IN"])
+def test_check_component_refuses_unusual_values(key, value):
+    with pytest.raises(ValueError):
+        data_batches.check_component(dict(valid_component(), **{key: value}))
+
+
+@pytest.mark.parametrize("check", ["observation", "component"])
+def test_checks_refuse_a_missing_column(check):
+    if check == "observation":
+        row, func, column = valid_observation(), data_batches.check_observation, "unit"
+    else:
+        row, func, column = valid_component(), data_batches.check_component, "GRADE"
+    func(dict(row))
+    del row[column]
+    with pytest.raises(ValueError, match="missing fields"):
+        func(row)
+
+
+@pytest.mark.parametrize("value", unusual(), ids=repr)
+def test_cell_refuses_unusual_values(value):
+    with pytest.raises(ValueError):
+        data_batches.cell(value, "field")

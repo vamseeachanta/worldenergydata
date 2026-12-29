@@ -1,7 +1,10 @@
 # ABOUTME: URL-based BSEE statistics importer using public incident statistics data
-# ABOUTME: Downloads from BSEE public API and processes aggregated safety statistics in memory
+# ABOUTME: Keep published period totals separate from operator-level ZIP records.
 
+from datetime import datetime, timezone
 from typing import Any, Dict, List
+
+import httpx
 
 from worldenergydata.bsee.data.processors.in_memory import MemoryProcessor
 from worldenergydata.bsee.data.scrapers.bsee_web import BSEEWebScraper
@@ -9,36 +12,20 @@ from worldenergydata.common.logging import get_logger
 from worldenergydata.hse.importers.bsee_statistics_importer import (
     BSEEStatisticsImporter,
 )
+from worldenergydata.hse.incident_statistics import LISTING_URL, parse_listing
+from worldenergydata.hse.monthly_refresh_fetch import CitizenFetcher
 
 logger = get_logger(__name__)
 
 
 class BSEEStatisticsImporterURL(BSEEStatisticsImporter):
-    """
-    URL-based variant of BSEEStatisticsImporter.
+    """Import operator-level ZIP records or read BSEE public totals separately.
 
-    Downloads HSE safety statistics from the BSEE public data portal instead
-    of using local CSV files. All normalization, validation, and persistence
-    logic is inherited from parent class.
-
-    Public Data Source:
-        https://www.data.bsee.gov/Other/DataTables/IncidentInvestigations.aspx
-        - Aggregated safety statistics and incident counts
-        - Updated regularly by BSEE
-
-    The download address below served a web page, not a zip, on 2026-11-12 and
-    2026-12-18, so this importer has no working source. BSEE publishes yearly
-    totals instead, without the operator and facility fields this importer needs:
-    see ``worldenergydata.hse.incident_statistics`` and
-    ``data/modules/hse/incident_statistics/annual_counts.csv``.
-
-    Usage:
-        importer = BSEEStatisticsImporterURL(db_session)
-        stats = importer.import_data()
-        logger.info(f"Imported: {stats['imported_count']}, Skipped: {stats['skipped_count']}")
+    The old ZIP address served HTML on 2026-11-12 and 2026-12-18. There is
+    no verified live operator feed. Use fetch_public_totals() for the annual
+    listing. Its totals have no operator and cannot populate SafetyStatistic.
     """
 
-    # Incident statistics raw data (not ProductionRawData.zip which is production data)
     BSEE_INCIDENT_STATS_URL = (
         "https://www.data.bsee.gov/Other/Files/IncidentStatisticsRawData.zip"
     )
@@ -56,20 +43,29 @@ class BSEEStatisticsImporterURL(BSEEStatisticsImporter):
         self.scraper = BSEEWebScraper()
         self.processor = MemoryProcessor(use_optimized=use_optimized)
 
+    @staticmethod
+    def fetch_public_totals() -> list[dict]:
+        """Validate all published categories without summing overlapping counts."""
+        with httpx.Client(timeout=30) as client:
+            fetcher = CitizenFetcher(client, "worldenergydata-hse-refresh/1")
+            response = fetcher.fetch(LISTING_URL)
+        retrieved = datetime.now(timezone.utc).isoformat()
+        return [
+            {
+                "source_url": LISTING_URL,
+                "retrieved_at_utc": retrieved,
+                "period_type": item.period.kind,
+                "period_start": item.period.start.isoformat(),
+                "report_date": item.period.end.isoformat(),
+                "fatality_count": item.counts["fatalities"],
+                **item.counts,
+                "notes": item.notes,
+            }
+            for item in parse_listing(response.text)
+        ]
+
     def fetch_data(self) -> List[Dict[str, Any]]:
-        """
-        Fetch raw safety statistics data from BSEE public API.
-
-        Downloads incident statistics raw data from BSEE, extracts contents
-        in memory, and returns records as list of dictionaries.
-
-        Returns:
-            List of dictionaries containing raw safety statistics from BSEE API
-
-        Raises:
-            ValueError: If download fails after all retries
-            RuntimeError: If ZIP extraction or processing fails
-        """
+        """Read the historical operator ZIP format and check its columns."""
         # Download ZIP file to memory
         zip_data = self.scraper.download_zip_to_memory(
             self.BSEE_INCIDENT_STATS_URL, data_type="default"
@@ -91,6 +87,11 @@ class BSEEStatisticsImporterURL(BSEEStatisticsImporter):
                 df = file_data["data"]
             else:
                 df = file_data
+
+            if not {"report_date", "operator_name"}.issubset(df.columns) or not (
+                set(self._COUNT_FIELDS) - {"operational_period"}
+            ).intersection(df.columns):
+                raise ValueError("Expected operator-level incident statistics")
 
             file_records = df.to_dict("records")
             records.extend(file_records)

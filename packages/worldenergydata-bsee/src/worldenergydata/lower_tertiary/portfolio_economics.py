@@ -32,6 +32,7 @@ import pandas as pd
 import yaml
 
 from worldenergydata.fdas.api import EconomicsQuery
+from worldenergydata.fdas.core.financial import excel_like_mirr
 from worldenergydata.lower_tertiary.portfolio import (
     LT_FIELDS_2026,
     fields_config_dir,
@@ -45,12 +46,12 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_DISCOUNT_RATE = 0.10  # FDAS evaluation default
 DEFAULT_REINVESTMENT_RATE = 0.06  # FDAS MIRR default
-DEFAULT_OIL_PRICE_USD_PER_BBL = 70.0  # EIA STEO Q1 2026 reference
+DEFAULT_OIL_PRICE_USD_PER_BBL = 70.0  # scenario assumption
 DEFAULT_ANNUAL_DECLINE = 0.08  # typical deepwater decline
 DEFAULT_PLATEAU_YEARS = 3  # plateau duration before decline begins
 DEFAULT_PROJECT_YEARS = 20
 DEFAULT_OPEX_PER_BOE = 15.0
-DEFAULT_FEDERAL_ROYALTY = 0.125  # 30 CFR § 250
+DEFAULT_FEDERAL_ROYALTY = 0.125  # model assumption
 DEFAULT_OIL_PRICE_SENSITIVITY = (50.0, 60.0, 70.0, 80.0, 100.0)
 
 
@@ -265,12 +266,8 @@ def analyze_field(
 
     econ = EconomicsQuery()
     metrics = econ.all_metrics(cashflows, discount_rate=discount_rate, period="annual")
-    # mirr returns (period_mirr, annual_mirr); for annual cashflows the period
-    # value IS the annual rate, but we follow the API's stated tuple order.
-    _, mirr_annual = econ.mirr(
-        cashflows,
-        discount_rate=discount_rate,
-        reinvestment_rate=reinvestment_rate,
+    _, mirr_annual = excel_like_mirr(
+        cashflows, discount_rate, reinvestment_rate, period="annual"
     )
 
     # Sensitivity sweep at varying oil prices.
@@ -322,16 +319,16 @@ def analyze_field(
                 "revision": "embedded",
             },
             {
-                "input": f"Royalty {royalty_rate:.1%}",
-                "publisher": "BSEE / Department of the Interior",
-                "code_id": "30 CFR § 250 (federal offshore royalty)",
-                "revision": "current",
+                "input": f"Royalty {royalty_rate:.1%} (model assumption)",
+                "publisher": "worldenergydata",
+                "code_id": "analyze_field.royalty_rate",
+                "revision": "scenario",
             },
             {
-                "input": f"Oil price ${oil_price_usd_per_bbl:.0f}/bbl",
-                "publisher": "EIA",
-                "code_id": "STEO Q1 2026 reference",
-                "revision": "2026-01",
+                "input": f"Oil price ${oil_price_usd_per_bbl:.0f}/bbl (scenario assumption)",
+                "publisher": "worldenergydata",
+                "code_id": "analyze_field.oil_price_usd_per_bbl",
+                "revision": "scenario",
             },
             {
                 "input": f"Annual decline {annual_decline:.1%}",
