@@ -6,6 +6,9 @@ ABOUTME: Uses V30 assumptions and methodology for WRK-009 repeatability verifica
 
 from __future__ import annotations
 
+import csv
+import io
+import re
 import zipfile
 from pathlib import Path
 
@@ -135,6 +138,147 @@ def _parse_oil_volume(raw: pd.Series) -> pd.Series:
     return oil.fillna(0.0)
 
 
+# BSEE OGOR-A layout ("Item Length" on the data.bsee.gov "ogorA" field
+# definitions page): the widest value each of the 19 fields can hold. A record
+# whose separators are off by one in both directions keeps 19 fields, so the
+# shift shows only as a value too wide for the field it lands in. Checking
+# every field, not a chosen few, closes the cases found one at a time in
+# review (API number in status, 13-digit API, operator name in field code,
+# block in operator number, three oil digits joined to gas). Keys are raw
+# field indexes. The order only decides which message a record gets when
+# several fields are too wide: the five code fields first, then the API
+# number and field code, then the rest in file order.
+_OGOR_CODE_WIDTHS = {
+    2: ("PRODUCTION_DATE", 6),
+    3: ("DAYS_ON_PROD", 2),
+    4: ("PRODUCT_CODE", 1),
+    9: ("WELL_STAT_CD", 2),
+    15: ("PROD_INTERVAL_CD", 3),
+    8: ("API_WELL_NUMBER", 12),
+    13: ("BOEM_FIELD", 8),
+    0: ("LEASE_NUMBER", 7),
+    1: ("COMPLETION_NAME", 6),
+    5: ("MON_O_PROD_VOL", 9),
+    6: ("MON_G_PROD_VOL", 9),
+    7: ("MON_WTR_PROD_VOL", 9),
+    10: ("AREA_CODE_BLOCK_NUM", 8),
+    11: ("OPERATOR_NUM", 5),
+    12: ("SORT_NAME", 45),
+    14: ("INJECTION_VOLUME", 9),
+    16: ("FIRST_PROD_DATE", 8),
+    17: ("UNIT_AGT_NUMBER", 10),
+    18: ("UNIT_ALOC_SUFFIX", 2),
+}
+
+# Fields whose quotes _normalise_ogor_codes strips. The CSV reader already
+# removes valid quoting ("G00001" is G00001), so a quote left in one of these
+# came from malformed text (RFC 4180 section 2, item 5) and is refused rather
+# than silently removed.
+_OGOR_QUOTE_FREE_FIELDS = {
+    0: "LEASE_NUMBER",
+    4: "PRODUCT_CODE",
+    9: "WELL_STAT_CD",
+}
+
+# Volume fields, numeric in the BSEE OGOR-A layout, checked here for a number
+# or a blank. A shifted record can keep every width (block MC807 fits
+# OPERATOR_NUM) and still put text where BSEE expects a volume (field code
+# AA001 in INJECTION_VOLUME). Oil has its own check in _parse_oil_volume.
+_OGOR_NUMERIC_FIELDS = {
+    6: "MON_G_PROD_VOL",
+    7: "MON_WTR_PROD_VOL",
+    14: "INJECTION_VOLUME",
+}
+_NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)")
+
+
+def _check_ogor_records(handle, source: str, n_fields: int) -> int:
+    """Check every OGOR-A record before pandas reads it; return the record count.
+
+    pandas pads a short row with missing values (a row cut before the oil
+    field became 0 bbl), turns a surplus field into an index (``1,234``
+    unquoted moved every column one place and lost the lease), joins text
+    after a closing quote (``"1"2`` became 12) and stops a field at a NUL
+    byte (``1\\x002`` became 1). Python's strict CSV reader keeps all of these
+    visible, so each one is refused here. Blank lines are skipped, as pandas
+    skips them. A UTF-8 byte order mark at the start is dropped, as pandas
+    drops it, so it cannot hide a malformed first field (``\ufeff"G0000"1``).
+    A field wider than the BSEE layout allows, or text in a numeric field,
+    means the fields have shifted. A quote left inside a key field after CSV
+    parsing means the record is malformed.
+    """
+    text = io.TextIOWrapper(handle, encoding="utf-8-sig", newline="")
+    reader = csv.reader(text, strict=True)
+    count = 0
+    try:
+        for record in reader:
+            if not record:
+                continue
+            if len(record) != n_fields:
+                raise ValueError(
+                    f"{source} line {reader.line_num}: OGOR-A record has "
+                    f"{len(record)} fields, expected {n_fields}"
+                )
+            if any("\x00" in field for field in record):
+                raise ValueError(
+                    f"{source} line {reader.line_num}: OGOR-A record has a NUL byte"
+                )
+            for index, (name, width) in _OGOR_CODE_WIDTHS.items():
+                value = record[index].strip()
+                if len(value) > width:
+                    raise ValueError(
+                        f"{source} line {reader.line_num}: {name} {value!r} is "
+                        f"{len(value)} characters, BSEE OGOR-A allows {width}; "
+                        "fields are misaligned"
+                    )
+            for index, name in _OGOR_QUOTE_FREE_FIELDS.items():
+                if '"' in record[index]:
+                    raise ValueError(
+                        f"{source} line {reader.line_num}: {name} "
+                        f"{record[index]!r} has a quote inside the field; "
+                        "the record is malformed"
+                    )
+            for index, name in _OGOR_NUMERIC_FIELDS.items():
+                value = record[index].strip()
+                if value and not _NUMBER.fullmatch(value):
+                    raise ValueError(
+                        f"{source} line {reader.line_num}: {name} {value!r} "
+                        "is not a number; fields are misaligned"
+                    )
+            count += 1
+    except csv.Error as exc:
+        raise ValueError(
+            f"{source} line {reader.line_num}: malformed OGOR-A record ({exc})"
+        ) from exc
+    return count
+
+
+def _normalise_ogor_codes(frame: pd.DataFrame) -> pd.DataFrame:
+    """Strip and uppercase the lease, product and well status codes.
+
+    This runs on each archive before the duplicate check, so two records that
+    differ only in padding or case (`` G00001``, ``g00001``, ``o``) are seen as
+    the same record and one is dropped, not summed twice.
+    """
+    frame["LEASE_NUMBER"] = (
+        frame["LEASE_NUMBER"]
+        .astype(str)
+        .str.strip()
+        .str.replace('"', "", regex=False)
+        .str.replace(" ", "", regex=False)
+        .str.upper()
+    )
+    for col in ("PRODUCT_CODE", "WELL_STAT_CD"):
+        frame[col] = (
+            frame[col]
+            .astype(str)
+            .str.strip()
+            .str.replace('"', "", regex=False)
+            .str.upper()
+        )
+    return frame
+
+
 def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.DataFrame:
     """Load production from BSEE OGOR delimited zip files.
 
@@ -173,6 +317,9 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
             for member in archive.infolist():
                 if member.is_dir() or not member.filename.lower().endswith(".txt"):
                     continue
+                source = f"{zip_path.name} / {member.filename}"
+                with archive.open(member) as handle:
+                    records = _check_ogor_records(handle, source, len(column_names))
                 with archive.open(member) as handle:
                     frame = pd.read_csv(
                         handle,
@@ -187,7 +334,13 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
                         # NaN or <NA> into a missing value and so into 0 bbl.
                         converters={"MON_O_PROD_VOL": str},
                     )
+                if len(frame) != records:
+                    raise ValueError(
+                        f"{source}: pandas read {len(frame)} rows from "
+                        f"{records} OGOR-A records"
+                    )
                 frame["MON_O_PROD_VOL"] = _parse_oil_volume(frame["MON_O_PROD_VOL"])
+                frame = _normalise_ogor_codes(frame)
                 logger.info(
                     "%s / %s: %d rows", zip_path.name, member.filename, len(frame)
                 )
@@ -207,26 +360,6 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
     df.attrs["duplicate_rows_dropped"] = sum(
         frame.attrs["duplicate_rows_dropped"] for frame in frames
     )
-
-    # Normalise lease numbers: strip whitespace, remove quotes, uppercase
-    df["LEASE_NUMBER"] = (
-        df["LEASE_NUMBER"]
-        .astype(str)
-        .str.strip()
-        .str.replace('"', "", regex=False)
-        .str.replace(" ", "", regex=False)
-        .str.upper()
-    )
-
-    # Clean OGOR code columns for downstream classification
-    for col in ("PRODUCT_CODE", "WELL_STAT_CD"):
-        df[col] = (
-            df[col]
-            .astype(str)
-            .str.strip()
-            .str.replace('"', "", regex=False)
-            .str.upper()
-        )
 
     # Parse production date to datetime
     df["PRODUCTION_DATE"] = pd.to_numeric(df["PRODUCTION_DATE"], errors="coerce")
