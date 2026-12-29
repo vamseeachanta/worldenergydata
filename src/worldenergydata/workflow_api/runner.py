@@ -223,10 +223,17 @@ def _build_wed_cfg(row: dict, params: dict | None) -> dict:
             example_cfg = yaml.safe_load(fh) or {}
         cfg = update_deep_dictionary(cfg, example_cfg)
         cfg = _absolutize_input_paths(cfg, example_path.parent)
+    return _apply_params(cfg, params)
+
+
+def _apply_params(cfg: dict, params: dict | None) -> dict:
+    from assetutilities.common.update_deep import update_deep_dictionary
+
+    if params is not None and not isinstance(params, dict):
+        raise TypeError("params must be a dictionary or None")
     if params:
         cfg = update_deep_dictionary(cfg, copy.deepcopy(params))
-    cfg = _ensure_default_block(cfg)
-    return cfg
+    return _ensure_default_block(cfg)
 
 
 def run_workflow(
@@ -236,6 +243,9 @@ def run_workflow(
     verify_reproducible: bool = False,
 ):
     """Run a wed registry workflow in-process and return a typed ResultEnvelope.
+
+    Parameters override the example or inline configuration before dispatch.
+    A supplied workflow ID must match the resulting configuration's basename.
 
     Fail-closed: an unknown id or a router exception returns a
     ``status="error"`` envelope, never raised.
@@ -258,13 +268,18 @@ def run_workflow(
         if cfg is None:
             row = _resolve_wed_registry_row(workflow_id)
             cfg = _build_wed_cfg(row, params)
-            locator = ResultLocator.from_row(row)
         else:
-            cfg = _ensure_default_block(copy.deepcopy(cfg))
-            row = _lookup_row_for_cfg(cfg)
-            locator = (
-                ResultLocator.from_row(row) if row else ResultLocator.default_for(cfg)
+            cfg = _apply_params(copy.deepcopy(cfg), params)
+            row = (
+                _resolve_wed_registry_row(workflow_id)
+                if workflow_id is not None
+                else _lookup_row_for_cfg(cfg)
             )
+        if workflow_id is not None and cfg.get("basename") != row["basename"]:
+            raise ValueError(
+                f"Configuration basename does not match workflow_id '{workflow_id}'"
+            )
+        locator = ResultLocator.from_row(row) if row else ResultLocator.default_for(cfg)
 
         ihash = input_hash(cfg)
 

@@ -57,7 +57,7 @@ schema.add_field(FieldSchema(
 accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <p>The displayed bound symbols are supplied from the public example. The complete calculation is identified in the reference register [3].</p>
 <h3>4.2 Other output interface</h3>
-<p>Direct rule and predefined data-frame validators return a result object with errors, warnings, information and metadata. That interface differs from the record validator's tuple and exception interface. Its generic schema validate method returns an empty result; adding fields alone does not execute field checks through that method [3].</p>
+<p>Direct rules and data-frame schemas return a result object with errors, warnings, information and metadata. The generic schema validates declared fields and applies registered cross-field rules to records that pass the field checks [3].</p>
 </section>
 <section class="report-section" id="method"><h2>5 Theory and method</h2>
 <p>Range validation is performed by testing an inequality after field type checking. The finite numeric input is denoted x, the lower bound L and the upper bound U; all have the same units [2].</p>
@@ -102,7 +102,7 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <p>For the differing case, an explicit exclusive-boundary check is required before acceptance under the public example's contract [2]. The module result is left unchanged in this analysis.</p>
 </section>
 <section class="report-section" id="validation"><h2>7 Validation evidence</h2>
-<p>The repository's existing tests are used as evidence of checked software behaviour. The recorded focused execution passed 398 tests with 0 failures; the file-level counts and fingerprints are listed in the appendix [3].</p>
+<p>The repository's existing tests are used as evidence of checked software behaviour. The recorded focused execution passed 428 tests with 0 failures; the file-level counts and fingerprints are listed in the appendix [3].</p>
 <p>Existing tests cover schema construction, exception context, result aggregation, required fields, type and range checks, text and date checks, cross-field relationships, file inputs and schema management. The public demonstration contains illustrative energy records; it is not a measured benchmark. No field-measurement acceptance benchmark is established by the inspected validation package, its focused tests or its demonstration [3].</p>
 <p>Report tests compare every tagged worked-example number and the embedded chart data with fresh module calls. Separate literal anchors check the lower boundary, upper-bound discrepancy and total accepted and rejected counts. The headline accepted count is recomputed from the displayed inputs. Integer comparisons are exact; displayed percentages use a half-unit tolerance in the last displayed digit.</p>
 <p>The generated report is compared with a fresh build using displayed precision. Calculation-source fingerprints detect a change requiring regeneration. These tests establish calculation consistency and the stated boundary cases; they do not establish general conformance or engineering acceptance.</p>
@@ -111,7 +111,6 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <section class="report-section" id="recommendations"><h2>8 Limits and recommendations</h2>
 <p>Use is limited to contracts whose checks have been exercised explicitly. The following controls are derived from the implementation and the public range criteria [2, 3].</p>
 <h3>8.1 Limits of use</h3>
-<p>The following limits are observations from code inspection. The alternate-enumeration and generic-schema defects are also characterized by strict expected-failure tests; correcting either defect requires its expected-failure marker to be removed and the report to be updated.</p>
 <p>Numeric range dispatch keys on the data-type value, so both schema enumerations reach the range check, and the generic schema validate method runs the field checks (#1093). Numeric strings and booleans can pass its numeric type checks; nulls and non-finite values require caller checks. Range checks do not perform unit conversion. A missing required key can contribute multiple issues, and unknown cross-field rule types are silently ignored. Precision, scale, default values and named custom-validator declarations are stored without enforcement in the demonstrated record workflow.</p>
 <p>Object-style cross-field rules in predefined data-frame schemas differ from the dictionary rules expected by the record validator. Several predefined column names and metadata field names also differ. File extension support does not establish data-contract compatibility; file workflows are not qualified by this example. Dataset values are logged by the existing validator, so logging configuration is part of application data handling.</p>
 <h3>8.2 Recommendations</h3>
@@ -134,15 +133,15 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <li>[3] Report calculation: <code>scripts/build_validation_module_report.py</code>. Layout and inlined stylesheet exemplar: <code>docs/data-sources/metocean-open-observations.html</code>; the requested document body class is applied.</li></ul>
 <pre>PYTHONPATH=src uv run --no-project --with pandas --with PyYAML python scripts/build_validation_module_report.py</pre>
 <p>The source receipts record the responses used to transcribe the public example; network access is not required to rebuild this report.</p>
-<details><summary>Existing-test source locators</summary><ul><li>Framework workflow: <code>tests/test_validation_framework.py</code>.</li><li>Framework unit workflow: <code>tests/unit/test_validation_framework.py</code>.</li><li>Result containers and base interfaces: <code>tests/unit/validation/test_base.py</code>.</li><li>Exception interface: <code>tests/unit/validation/test_exceptions.py</code>.</li><li>Static and wrapper rules: <code>tests/unit/validation/test_rules.py</code>.</li><li>Dataclass schemas: <code>tests/unit/validation/test_schema.py</code>.</li><li>Object schemas: <code>tests/unit/validation/test_schemas.py</code>.</li><li>Record validators: <code>tests/unit/validation/test_validators.py</code>.</li></ul></details>
+<details><summary>Existing-test source locators</summary><ul><li>Framework workflow: <code>tests/test_validation_framework.py</code>.</li><li>Framework unit workflow: <code>tests/unit/test_validation_framework.py</code>.</li><li>Result containers and base interfaces: <code>tests/unit/validation/test_base.py</code>.</li><li>Exception interface: <code>tests/unit/validation/test_exceptions.py</code>.</li><li>Hand-calculated boundaries: <code>tests/unit/validation/test_hand_calculated_values.py</code>.</li><li>Static and wrapper rules: <code>tests/unit/validation/test_rules.py</code>.</li><li>Dataclass schemas: <code>tests/unit/validation/test_schema.py</code>.</li><li>Field and cross-field constraints: <code>tests/unit/validation/test_schema_contracts.py</code>.</li><li>Object schemas: <code>tests/unit/validation/test_schemas.py</code>.</li><li>Record validators: <code>tests/unit/validation/test_validators.py</code>.</li></ul></details>
 <details><summary>Recorded existing-test command</summary><pre>PYTHONPATH=src uv run --no-project --with pytest --with &#x27;pandas&lt;3&#x27; --with PyYAML --with pytest-asyncio python -m pytest --noconftest tests/unit/validation tests/unit/test_validation_framework.py tests/test_validation_framework.py -q -rA -p no:cacheprovider -o addopts=&#x27;&#x27; --basetemp=$TMPDIR/validation-tests</pre></details>
 <details><summary>Calculation-source fingerprints</summary><ul><li><code>src/worldenergydata/validation/__init__.py</code>: <code>85eaf3547d4e485c23279a9991f19a634c3be3b7b743aee1a894f3fe2eb50908</code>.</li>
 <li><code>src/worldenergydata/validation/base.py</code>: <code>be8a103839022bae28f4da432b9d2b132f5fa7d0ff24ca837b10fe574cfcb681</code>.</li>
 <li><code>src/worldenergydata/validation/exceptions.py</code>: <code>9676536386c4d0fe6026c2785f62b63921cc64997c67b9a377c5f0215e0be621</code>.</li>
 <li><code>src/worldenergydata/validation/rules.py</code>: <code>002310f00beaf73d9d9c8bd906609e1862b3fbc740fb7cca897eabff6437d132</code>.</li>
 <li><code>src/worldenergydata/validation/schema.py</code>: <code>61aade825d7c8a2f4103bd79c67f70089a7e415183f46bc67d967149efa42dea</code>.</li>
-<li><code>src/worldenergydata/validation/schemas.py</code>: <code>24d370b47bc021849f1816d8902a10b6c046cba0f5630744809c2b5b1922b86d</code>.</li>
-<li><code>src/worldenergydata/validation/validators.py</code>: <code>2192409f6859f93f8e009367f42803e074c2e6a83e379bebd8ceeaef1d247bde</code>.</li></ul></details>
+<li><code>src/worldenergydata/validation/schemas.py</code>: <code>43559de515a0309cae73131754036e26cca0d39e6f617edcfe1149c2f789bfb0</code>.</li>
+<li><code>src/worldenergydata/validation/validators.py</code>: <code>a6040f58c5ce686aebd11e208b165421ecb46b506031cc57015bab5f33421098</code>.</li></ul></details>
 </section>
 <section class="report-section" id="appendix"><h2>10 Appendix</h2>
 <p>The data register and quality evidence are recorded here to bound the conclusions. Counts describe the recorded focused execution, rather than an estimate of repository-wide test coverage.</p>
@@ -160,10 +159,12 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <tr><td>Framework unit workflow</td><td>18</td><td><code>a1a2e58f6a23d85df2d3f568539e478ead96cfc8760756bc65e2cd0cb1af82f9</code></td></tr>
 <tr><td>Result containers and base interfaces</td><td>65</td><td><code>56543e439ce85510a37c8bdfaee66d1dbdaafab81e7ef1d604cc6fdc74949e7d</code></td></tr>
 <tr><td>Exception interface</td><td>21</td><td><code>56528f45094b6c2a7e367d7825fe06f81dbe493e16aa6232478add1865275374</code></td></tr>
+<tr><td>Hand-calculated boundaries</td><td>3</td><td><code>9f2bbbd2307092a9787dee4c2962cd78f5a09300023419220bec92a1b7e5e980</code></td></tr>
 <tr><td>Static and wrapper rules</td><td>123</td><td><code>651acc4554b1355bd061bca08cd9e60a93de31eb9054ed6eace0ec8cc9cbf42f</code></td></tr>
 <tr><td>Dataclass schemas</td><td>31</td><td><code>1f7b51df21e29ca172803edd4bdcaea0a263a99c526bd4ef3292562b241299e9</code></td></tr>
+<tr><td>Field and cross-field constraints</td><td>23</td><td><code>34896e90a133419c7f1ed1d7ee2c9ea9778c206113317a421b43e9e5d9555342</code></td></tr>
 <tr><td>Object schemas</td><td>65</td><td><code>86482cc95ea2015b242f8c5b036c6644219549a6c78ff7440d2f2b1664ef0e47</code></td></tr>
-<tr><td>Record validators</td><td>57</td><td><code>dd0ccdf6fcb9c693a4d70e716f4b76f8bc5c80258606f11f62e58d17eb6a29e1</code></td></tr></tbody></table>
+<tr><td>Record validators</td><td>61</td><td><code>1f1abf919234f6d4a894b258bc465817d919e378138c955ee6a2b4913dd636c7</code></td></tr></tbody></table>
 <p>Table 10.1. Existing validation tests; every listed test passed.</p>
 <p>The module import, public-example calculation, literal anchors, number consistency, report rebuild, section links, inlined stylesheet and text checks are exercised by the report tests. Embedded controls are exercised without a browser: chart details, revision filtering, comment saving, loading and invalid-file handling are checked. The complete repository suite is outside the focused module scope. Browser rendering and native file-picker behaviour require manual review. Field-data acceptance remains NOT_EVALUATED because measured reference data are absent.</p>
 </section>
