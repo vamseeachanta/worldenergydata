@@ -1,5 +1,6 @@
 """Independent synthetic well checks for #1604. See eia_us/docs/decline-review.md."""
 
+from datetime import datetime, timedelta
 from math import exp, fsum, log, sqrt
 from pathlib import Path
 
@@ -158,6 +159,44 @@ def test_review_scores_historical_fit_on_both_month_sets():
 def test_invalid_rate_is_neither_gap_nor_shut_in(invalid):
     with pytest.raises(ValueError, match="production"):
         ShaleDeclineAnalyzer().fit(np.array([10, 9, 8, invalid, 7, 6, 5]))
+
+
+@pytest.mark.parametrize("field", ["production", "b_min", "b_max", "basin"])
+def test_fit_rejects_invalid_types_before_conversion(field):
+    analyzer = ShaleDeclineAnalyzer()
+    history = np.arange(8, 1, -1, dtype=np.int32)
+    assert analyzer.fit(history, b_min=np.int32(0), b_max=np.int32(2)).model.qi > 0
+    if field == "basin":
+        with pytest.raises(ValueError, match=field):
+            analyzer.fit(history, basin="A\0B")
+    for value in (
+        True,
+        np.bool_(True),
+        None,
+        np.ma.masked,
+        np.ma.array(1, mask=True),
+        datetime(2020, 1, 1),
+        timedelta(days=1),
+        np.timedelta64(1, "ns"),
+        np.datetime64("2020-01-01"),
+        1 + 0j,
+        np.complex128(1),
+        " ",
+        "1" if field != "basin" else np.nan,
+    ):
+        args = {"production": history, field: value}
+        if field == "production":
+            args[field] = [*history, value]
+        with pytest.raises(ValueError, match=field):
+            analyzer.fit(**args)
+
+
+def test_fit_refuses_masked_or_fully_missing_rates():
+    analyzer = ShaleDeclineAnalyzer()
+    with pytest.raises(ValueError, match="production"):
+        analyzer.fit(np.ma.array(np.arange(8), mask=[True] + [False] * 7))
+    with pytest.raises(ValueError, match="Insufficient"):
+        analyzer.fit(np.full(8, np.nan))
 
 
 def test_minimum_counts_only_producing_months():

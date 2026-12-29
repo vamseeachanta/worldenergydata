@@ -44,7 +44,10 @@ from dataclasses import dataclass
 from typing import Optional
 
 import numpy as np
+from pandas.api.types import is_float, is_integer
 from scipy.optimize import curve_fit
+
+from worldenergydata.eia_us.production._inputs import parse_label
 
 # Deprecated compatibility constant; not a physical transition criterion.
 TERMINAL_B_FACTOR: float = 0.5
@@ -225,13 +228,14 @@ class ShaleDeclineAnalyzer:
         """Fit hyperbolic decline to observed production data.
 
         Args:
-            production: One rate (bopd or Mcfd) per month from month zero.
+            production: A vector of nonnegative Python or NumPy integer or
+                floating-point rates (bopd or Mcfd) per month from month zero.
                 Use NaN for missing months and zero for shut-ins. Both take
                 calendar time but contribute no residual to fit or diagnostics.
                 Forecasts describe producing rates and assume no future downtime.
-            basin: Basin name for labelling the result.
-            b_min: Minimum b-factor for fitting.
-            b_max: Maximum b-factor for fitting.
+            basin: Nonblank, printable text label for the result.
+            b_min: Finite nonnegative integer or float lower bound.
+            b_max: Finite integer or float upper bound greater than b_min.
 
         Returns:
             ShaleDeclineResult with fitted parameters.
@@ -242,8 +246,23 @@ class ShaleDeclineAnalyzer:
             DeclineFitError: If curve_fit raises RuntimeError or ValueError;
                 initial guesses are never returned as a fitted result.
         """
-        production = np.asarray(production, dtype=float)
-        if production.ndim != 1 or np.any(np.isinf(production) | (production < 0)):
+        basin = parse_label({"basin": basin}, "basin")
+        if not basin.isprintable():
+            raise ValueError("basin must be printable text.")
+        # Inspect mixed sequences before NumPy promotes booleans to numbers
+        # or discards a mask, an imaginary component or a time unit.
+        if np.ma.is_masked(production):
+            raise ValueError("Masked production rates are invalid. Use NaN for gaps.")
+        rates = np.asarray(
+            production, dtype=object if isinstance(production, (list, tuple)) else None
+        )
+        if rates.ndim != 1 or (
+            rates.dtype.kind not in "iuf"
+            and any(not (is_integer(rate) or is_float(rate)) for rate in rates)
+        ):
+            raise ValueError("production must be a vector of real rates or NaN.")
+        production = rates.astype(float, copy=False)
+        if np.any(np.isinf(production) | (production < 0)):
             raise ValueError("production must be a vector of nonnegative rates or NaN.")
 
         # Keep the original month indices, including any lead-in to first flow.
@@ -256,6 +275,10 @@ class ShaleDeclineAnalyzer:
                 f"got {len(production)}."
             )
 
+        for name, bound in (("b_min", b_min), ("b_max", b_max)):
+            if not (is_integer(bound) or is_float(bound)):
+                raise ValueError(f"{name} must be a real number.")
+        b_min, b_max = float(b_min), float(b_max)
         if not (np.isfinite(b_min) and np.isfinite(b_max) and 0 <= b_min < b_max):
             raise ValueError("b_min and b_max must be finite with 0 <= b_min < b_max.")
 
