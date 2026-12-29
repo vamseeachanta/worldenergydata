@@ -202,6 +202,7 @@ flag. No pressure or temperature screening threshold is applied.
 | `tieback_distance_km` | float | km | Required > 0 for `subsea_tieback`. |
 | `topology` | enum | — | `satellite`, `cluster`, `daisy_chain`, `pigging_loop`. |
 | `flowline_diameter_in` | float | in | Nominal flowline diameter. |
+| `flowline_internal_diameter_in` | float | in | Actual positive, finite bore required for liquid erosion screening. |
 | `flowline_material` | enum | — | `rigid`, `flexible`, `pipe_in_pipe`. |
 | `riser_type` | enum | — | `scr`, `slwr`, `flexible`, `hybrid_tower`, `ttr`. |
 

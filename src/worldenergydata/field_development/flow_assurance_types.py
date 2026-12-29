@@ -80,8 +80,8 @@ class FlowAssuranceThresholds:
         }
         for item in fields(self):
             value = getattr(self, item.name)
-            if not math.isfinite(value):
-                raise ValueError(f"{item.name} must be finite, got {value}")
+            if isinstance(value, bool) or not math.isfinite(value):
+                raise ValueError(f"{item.name} must be a finite number, got {value}")
             if item.name not in signed and value < 0:
                 raise ValueError(f"{item.name} must not be negative, got {value}")
         if (

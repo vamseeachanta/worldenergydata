@@ -11,6 +11,8 @@ into a calibration that scores concept prediction).
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from worldenergydata.field_development.enums import ConceptType
 from worldenergydata.field_development.host_enrichment import (
     GOM_TYPICAL_TIEBACK_KM,
@@ -162,3 +164,49 @@ def test_default_enrichment_cannot_silently_skip_withheld_registry(
 
     with pytest.raises(PrivateDataMissing):
         enrich_concepts([FieldConcept(name="Synthetic satellite", water_depth_m=1200)])
+
+
+def test_exact_host_precedes_prefix_in_either_order(tmp_path):
+    path = tmp_path / "hosts.csv"
+    path.write_text(
+        "host_name,host_concept,total_wells,reserves_mmboe\n"
+        "Alpha East,fpso,15,300\nAL-PHA,fpso,4,60\n"
+    )
+    rows = load_host_registry(path)
+    for registry in (rows, rows[::-1]):
+        (result,) = enrich_concepts([FieldConcept(name="Alpha")], registry)
+        assert (result.num_wells, result.recoverable_reserves_mmboe) == (4, 60)
+
+
+def test_invalid_registry_quantities_stay_unknown(tmp_path):
+    path = tmp_path / "hosts.csv"
+    path.write_text(
+        "host_name,host_concept,total_wells,reserves_mmboe\n"
+        "Alpha,fpso,-1,-999\nBeta,fpso,2.9,NaN\nGamma,fpso,inf,inf\n"
+    )
+    rows = load_host_registry(path)
+    for row in rows:
+        (result,) = enrich_concepts([FieldConcept(name=row.host_name)], rows)
+        assert result.num_wells is None
+        assert result.recoverable_reserves_mmboe is None
+
+
+def test_invalid_supplied_host_quantities_stay_unknown():
+    host = replace(_registry()[0], total_wells=-1, reserves_mmboe=float("nan"))
+    (result,) = enrich_concepts([FieldConcept(name=host.host_name)], [host])
+    assert result.num_wells is None
+    assert result.recoverable_reserves_mmboe is None
+
+
+def test_satellite_breakdown_requires_recognized_counts():
+    registry = _registry()
+    registry[0].tieback_fields.extend(
+        [
+            "Beta (2 producers + 3 injectors)",
+            "Gamma (2 to 4)",
+            "Delta (1 producer + 1 injector)",
+        ]
+    )
+    assert match_tieback("Beta", registry).wells == 5
+    assert match_tieback("Gamma", registry).wells is None
+    assert match_tieback("Delta", registry).wells == 2

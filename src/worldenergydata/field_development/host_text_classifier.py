@@ -9,7 +9,8 @@ Tension-Leg Platform (eTLP)" or "Semisubmersible FPU") onto a
 :class:`ConceptType` and, from that, the authoritative dry-vs-wet tree split
 (:data:`recommendation._DRY_TREE`).
 
-Dry-tree keywords are matched **before** wet-tree keywords so a host like
+Explicit tree descriptions override hull defaults. Otherwise dry-tree
+keywords are matched **before** wet-tree keywords so a host like
 "Extended Tension-Leg Platform (eTLP)" resolves *dry* (TLP) even though its
 downstream description mentions an "FPU". Within the wet group, "FPSO" is
 matched before "tieback" so "FPSO ... with subsea tieback" reads as an FPSO
@@ -17,6 +18,8 @@ host rather than a bare tieback.
 """
 
 from __future__ import annotations
+
+import re
 
 from worldenergydata.field_development.enums import ConceptType
 from worldenergydata.field_development.recommendation import _DRY_TREE
@@ -26,7 +29,7 @@ from worldenergydata.field_development.recommendation import _DRY_TREE
 _KEYWORD_RULES: tuple[tuple[tuple[str, ...], ConceptType], ...] = (
     # --- dry trees (surface / vertical well access) ---
     (("tension-leg", "tension leg", "tlp"), ConceptType.TLP),
-    (("spar",), ConceptType.SPAR),
+    ((r"\bspar\b",), ConceptType.SPAR),
     (("compliant tower",), ConceptType.COMPLIANT_TOWER),
     (("fixed", "jacket"), ConceptType.FIXED_JACKET),
     # --- wet trees (subsea completions) ---
@@ -70,8 +73,13 @@ def classify_tree_type(host_type_text: str) -> tuple[str | None, str]:
     if not host_type_text:
         return (None, "")
     low = host_type_text.lower()
+    explicit = None
+    for match in re.finditer(r"\b(?:(no|not|without)\s+)?(wet|dry)[\s-]+trees?\b", low):
+        if not match.group(1):
+            explicit = match.group(2)
+            break
     for keywords, concept in _KEYWORD_RULES:
-        if any(k in low for k in keywords):
-            tree = "dry" if concept in _DRY_TREE else "wet"
+        if any(re.search(k, low) for k in keywords):
+            tree = explicit or ("dry" if concept in _DRY_TREE else "wet")
             return (tree, _label_for(concept, low))
-    return (None, "")
+    return (explicit, "")

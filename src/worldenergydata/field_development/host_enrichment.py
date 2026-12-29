@@ -36,6 +36,7 @@ reads use the configured offshore asset catalog.
 from __future__ import annotations
 
 import csv
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -95,16 +96,17 @@ def _curated_path() -> Path:
     return offshore_assets_dir() / "curated" / "subseaiq_hosts.csv"
 
 
-def _int(text: str) -> Optional[int]:
-    try:
-        return int(float(text))
-    except (TypeError, ValueError):
+def _int(text: str | float | None) -> Optional[int]:
+    value = _float(text)
+    return int(value) if value is not None and value.is_integer() else None
+
+
+def _float(text: str | float | None) -> Optional[float]:
+    if text is None or isinstance(text, bool):
         return None
-
-
-def _float(text: str) -> Optional[float]:
     try:
-        return float(text)
+        value = float(text)
+        return value if math.isfinite(value) and value >= 0 else None
     except (TypeError, ValueError):
         return None
 
@@ -120,11 +122,20 @@ def _split_tiebacks(cell: str) -> list[str]:
 
 def _parse_satellite(entry: str) -> tuple[str, Optional[int]]:
     """Parse one satellite entry ("Great White (30)" → ("Great White", 30))."""
-    m = re.match(r"\s*(.*?)\s*(?:\((\d+)[^)]*\))?\s*$", entry)
+    m = re.fullmatch(r"(.*?)\s*\(([^()]*)\)", entry.strip())
     if not m:
         return entry.strip(), None
-    name = m.group(1).strip()
-    return name, _int(m.group(2)) if m.group(2) else None
+    name, counts = m.groups()
+    total = re.fullmatch(r"(\d+)(?:\s+wells?)?", counts.strip(), re.I)
+    if total:
+        return name, int(total[1])
+    wells = 0
+    for part in counts.split("+"):
+        count = re.fullmatch(r"(\d+)\s+(?:producers?|injectors?)", part.strip(), re.I)
+        if not count:
+            return name, None
+        wells += int(count[1])
+    return name, wells
 
 
 def load_host_registry(csv_path: Optional[Path] = None) -> list[HostRecord]:
@@ -182,7 +193,7 @@ def match_tieback(field_name: str, registry: list[HostRecord]) -> Optional[Tieba
 
 
 def match_host(field_name: str, registry: list[HostRecord]) -> Optional[HostRecord]:
-    """Resolve a field name to its host record by normalized prefix, or None.
+    """Prefer an exact normalized host name, then the first matching prefix.
 
     Host names carry the vessel suffix ("BOOMVANG Global Producer VI"), so a
     field matches when its normalized name prefixes the host's (with a minimum
@@ -191,10 +202,14 @@ def match_host(field_name: str, registry: list[HostRecord]) -> Optional[HostReco
     key = _norm(field_name)
     if len(key) < _MIN_HOST_MATCH_LEN:
         return None
+    prefix = None
     for host in registry:
-        if _norm(host.host_name).startswith(key):
+        host_key = _norm(host.host_name)
+        if host_key == key:
             return host
-    return None
+        if prefix is None and host_key.startswith(key):
+            prefix = host
+    return prefix
 
 
 def enrich_concept(concept: FieldConcept, registry: list[HostRecord]) -> FieldConcept:
@@ -216,10 +231,13 @@ def enrich_concept(concept: FieldConcept, registry: list[HostRecord]) -> FieldCo
     else:
         host = match_host(concept.name, registry)
         if host is not None:
-            if concept.recoverable_reserves_mmboe is None and host.reserves_mmboe:
-                updates["recoverable_reserves_mmboe"] = host.reserves_mmboe
-            if concept.num_wells is None and host.total_wells is not None:
-                updates["num_wells"] = host.total_wells
+            # Callers may supply HostRecords directly. model_copy skips validation.
+            reserves = _float(host.reserves_mmboe)
+            wells = _int(host.total_wells)
+            if concept.recoverable_reserves_mmboe is None and reserves is not None:
+                updates["recoverable_reserves_mmboe"] = reserves
+            if concept.num_wells is None and wells is not None:
+                updates["num_wells"] = wells
     return concept.model_copy(update=updates) if updates else concept
 
 

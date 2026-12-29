@@ -29,6 +29,7 @@ loader (issue #569) maps straight onto this model.
 
 from __future__ import annotations
 
+from math import isfinite
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -154,6 +155,14 @@ class FieldConcept(BaseModel):
     tieback_distance_km: Optional[float] = None
     topology: Optional[Topology] = None
     flowline_diameter_in: Optional[float] = None
+    flowline_internal_diameter_in: Optional[float] = Field(
+        None,
+        gt=0,
+        strict=True,
+        allow_inf_nan=False,
+        exclude_if=lambda value: value is None,
+        description="Actual flowline internal diameter in inches for liquid velocity.",
+    )
     flowline_material: Optional[FlowlineMaterial] = None
     riser_type: Optional[RiserType] = None
 
@@ -173,6 +182,14 @@ class FieldConcept(BaseModel):
 
     # --- Provenance ---
     data_source: Optional[str] = None
+
+    @property
+    def flowline_length_km(self) -> Optional[float]:
+        """Prefer the selected tieback, falling back to a finite host distance."""
+        for distance in (self.tieback_distance_km, self.distance_to_host_km):
+            if distance is not None and isfinite(distance):
+                return distance
+        return None
 
     # ------------------------------------------------------------------ #
     # Per-field validators (raise at construction)

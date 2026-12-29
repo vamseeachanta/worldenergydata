@@ -65,17 +65,23 @@ def seabed_temperature_c(
     return max(th.seabed_temp_floor_c, temp)
 
 
+def _known_gor(concept: FieldConcept) -> Optional[float]:
+    gor = concept.gor_scf_stb
+    return gor if gor is not None and math.isfinite(gor) else None
+
+
 def _is_gassy(concept: FieldConcept, gor_cutoff: float) -> bool:
     """True if the fluid carries enough gas to drive gas-phase hazards."""
     ft = concept.fluid_type.value if concept.fluid_type is not None else None
     if ft in ("gas", "gas_condensate", "condensate"):
         return True
-    return concept.gor_scf_stb is not None and concept.gor_scf_stb >= gor_cutoff
+    gor = _known_gor(concept)
+    return gor is not None and gor >= gor_cutoff
 
 
 def _unknown_fluid(concept: FieldConcept) -> bool:
     """Unknown GOR cannot establish gas-free oil or an unspecified fluid."""
-    return concept.gor_scf_stb is None and (
+    return _known_gor(concept) is None and (
         concept.fluid_type is None or concept.fluid_type.value == "oil"
     )
 
@@ -120,12 +126,12 @@ def screen_hydrate_risk(
     # mirrors the ``margin > 0`` gating in :func:`screen_wax_risk`.
     if subcooling > 0:
         if (
-            concept.distance_to_host_km is not None
-            and concept.distance_to_host_km >= th.hydrate_long_offset_km
+            concept.flowline_length_km is not None
+            and concept.flowline_length_km >= th.hydrate_long_offset_km
         ):
             points += 1
             risk.drivers.append(
-                f"long offset ({concept.distance_to_host_km:g} km) prolongs cooldown"
+                f"long offset ({concept.flowline_length_km:g} km) prolongs cooldown"
             )
         if concept.sour:
             points += 1
@@ -157,20 +163,21 @@ def screen_wax_risk(
         risk.severity = RiskSeverity.NOT_EVALUATED
         risk.note = "water depth unknown — cannot estimate seabed temperature"
         return risk
-    if concept.wax_appearance_temp_c is None:
+    wat = concept.wax_appearance_temp_c
+    if wat is None or not math.isfinite(wat):
         risk.severity = RiskSeverity.NOT_EVALUATED
         risk.note = "wax appearance temperature unknown — cannot screen wax risk"
         return risk
     risk.metrics["seabed_temp_c"] = round(seabed, 2)
 
-    margin = concept.wax_appearance_temp_c - seabed  # >0 => fluid cools into WAT region
+    margin = wat - seabed  # >0 => fluid cools into WAT region
     risk.metrics["wat_margin_c"] = round(margin, 2)
     points = 0
     if margin > 0:
         points += 1
         risk.drivers.append(
             f"seabed {seabed:.1f} C is below the WAT "
-            f"({concept.wax_appearance_temp_c:g} C) — fluid cools into deposition"
+            f"({wat:g} C) — fluid cools into deposition"
         )
     if margin >= th.wax_margin_warn_c:
         points += 1
@@ -187,13 +194,13 @@ def screen_wax_risk(
             f"heavier crude ({concept.api_gravity:g} API) deposits more readily"
         )
     if (
-        concept.distance_to_host_km is not None
-        and concept.distance_to_host_km >= th.wax_long_offset_km
+        concept.flowline_length_km is not None
+        and concept.flowline_length_km >= th.wax_long_offset_km
         and margin > 0
     ):
         points += 1
         risk.drivers.append(
-            f"long offset ({concept.distance_to_host_km:g} km) gives more cool-down "
+            f"long offset ({concept.flowline_length_km:g} km) gives more cool-down "
             "for deposition"
         )
 
@@ -227,26 +234,23 @@ def screen_slugging_risk(
         return risk
 
     points = 0
-    if (
-        concept.gor_scf_stb is not None
-        and concept.gor_scf_stb >= th.slugging_gor_scf_stb
-    ):
+    gor = _known_gor(concept)
+    if gor is not None and gor >= th.slugging_gor_scf_stb:
         points += 1
         risk.drivers.append(
-            f"high GOR ({concept.gor_scf_stb:g} scf/stb) gives strong gas-liquid "
-            "interaction"
+            f"high GOR ({gor:g} scf/stb) gives strong gas-liquid interaction"
         )
-    elif concept.gor_scf_stb is None:
+    elif gor is None:
         # Gassy by fluid type but GOR unknown — still a multiphase candidate.
         risk.drivers.append("gas-bearing fluid — two-phase flow expected")
         points += 1
     if (
-        concept.distance_to_host_km is not None
-        and concept.distance_to_host_km >= th.slugging_long_km
+        concept.flowline_length_km is not None
+        and concept.flowline_length_km >= th.slugging_long_km
     ):
         points += 1
         risk.drivers.append(
-            f"long flowline ({concept.distance_to_host_km:g} km) promotes "
+            f"long flowline ({concept.flowline_length_km:g} km) promotes "
             "terrain/severe slugging"
         )
     if (
@@ -305,13 +309,15 @@ def screen_erosion_risk(
             "gas/multiphase service not evaluated"
         )
         return risk
-    if concept.flowline_liquid_rate_bpd is None or concept.flowline_diameter_in is None:
-        risk.note = "flowline_liquid_rate_bpd or flowline diameter unknown — cannot screen erosion"
+    bore = concept.flowline_internal_diameter_in
+    if concept.flowline_liquid_rate_bpd is None or bore is None:
+        risk.note = (
+            "flowline_liquid_rate_bpd or flowline_internal_diameter_in unknown "
+            "— cannot screen erosion"
+        )
         return risk
 
-    velocity = _bulk_velocity_fts(
-        concept.flowline_liquid_rate_bpd, concept.flowline_diameter_in
-    )
+    velocity = _bulk_velocity_fts(concept.flowline_liquid_rate_bpd, bore)
     if velocity is None:
         risk.note = "invalid flowline geometry — cannot screen erosion"
         return risk

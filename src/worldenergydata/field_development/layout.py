@@ -65,7 +65,7 @@ class Point:
 
 def layout_caption(concept: FieldConcept) -> str:
     """Disclose assumed geometry on both the SVG and its report caption."""
-    if concept.tieback_distance_km is None and concept.distance_to_host_km is None:
+    if concept.flowline_length_km is None:
         return "Plan-view field layout (schematic; assumed host offset 1.5 km)"
     return "Plan-view field layout (host offset to scale; schematic well positions)"
 
@@ -112,13 +112,12 @@ def compute_positions(
             owners[owner.id].append(tree.id)
         for mf in manifolds:
             _ring_around(pos, pos[mf.id], owners[mf.id])
+    elif trees:
+        # Direct satellites surround the field centre without a manifold.
+        _ring_around(pos, Point(0.0, 0.0), [tree.id for tree in trees])
 
     # Pack section 3, E5: explicit tieback, then host distance, then schematic.
-    host_offset = (
-        concept.tieback_distance_km
-        if concept.tieback_distance_km is not None
-        else concept.distance_to_host_km
-    )
+    host_offset = concept.flowline_length_km
     if host_offset is None:
         host_offset = DEFAULT_HOST_OFFSET_KM
     pos["host"] = Point(0.0, host_offset)
