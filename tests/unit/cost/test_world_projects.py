@@ -94,8 +94,10 @@ def test_phases_of_one_field_stay_separate_projects():
 
 def test_real_phases_stay_apart(built):
     projects = {row["PROJECT"] for row in built.projects}
+    others = " ; ".join(row["OTHER_NAMES"] for row in built.projects)
     for name in ("Liza Phase 1", "Liza Phase 2", "Mero 3", "Mero 4", "Baleine Phase 3"):
         assert name in projects
+        assert name not in others
 
 
 # --- true duplicates joined ----------------------------------------------------
@@ -261,6 +263,7 @@ def test_real_fx_table_matches_publisher_direction():
         ("gross 100% (Cooper 100%), upstream only", "gross"),
         ("net 50% BHP share", "net"),
         ("development budget at FID", ""),
+        ("total cost $3.0bn gross, $1.1bn net to Noble", ""),
     ],
 )
 def test_gross_or_net_is_read_from_the_scope(text, expected):
@@ -277,6 +280,7 @@ def test_lng_plant_marked_only_when_included():
     assert not wp.includes_lng_plant(
         "EXCLUDES the separate US$600m Darwin LNG life-extension"
     )
+    assert not wp.includes_lng_plant("upstream only; excludes the LNG plant")
     assert not wp.includes_lng_plant("gross, full field PDO")
 
 
