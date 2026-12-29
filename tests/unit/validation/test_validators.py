@@ -936,3 +936,20 @@ def test_month_constraint_survives_schema_round_trip(tmp_path):
     assert manager.validate_with_schema("Monthly", {"month": "202512"}) == (True, [])
     with pytest.raises(DateFormatError):
         manager.validate_with_schema("Monthly", {"month": "202513"})
+
+
+def test_date_consistency_uses_format_from_yaml(tmp_path):
+    path = tmp_path / "dates.yaml"
+    path.write_text(
+        """name: Dates
+fields:
+  - {name: start, data_type: date, date_format: MM/DD/YYYY}
+  - {name: end, data_type: date, date_format: MM/DD/YYYY}
+cross_field_rules:
+  - {type: date_consistency, fields: [start, end]}
+"""
+    )
+    manager = ValidationManager()
+    manager.load_schema_from_file(path)
+    record = {"start": "01/02/2024", "end": "03/04/2025"}
+    assert manager.validate_with_schema("Dates", record) == (True, [])

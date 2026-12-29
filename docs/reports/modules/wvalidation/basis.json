@@ -53,7 +53,7 @@
     }
   ],
   "existing_tests": {
-    "passed": 398,
+    "passed": 445,
     "failed": 0,
     "command": "PYTHONPATH=src uv run --no-project --with pytest --with 'pandas<3' --with PyYAML --with pytest-asyncio python -m pytest --noconftest tests/unit/validation tests/unit/test_validation_framework.py tests/test_validation_framework.py -q -rA -p no:cacheprovider -o addopts='' --basetemp=$TMPDIR/validation-tests",
     "files": [
@@ -78,9 +78,14 @@
         "sha256": "56528f45094b6c2a7e367d7825fe06f81dbe493e16aa6232478add1865275374"
       },
       {
+        "path": "tests/unit/validation/test_hand_calculated_values.py",
+        "passed": 3,
+        "sha256": "9f2bbbd2307092a9787dee4c2962cd78f5a09300023419220bec92a1b7e5e980"
+      },
+      {
         "path": "tests/unit/validation/test_rules.py",
-        "passed": 123,
-        "sha256": "651acc4554b1355bd061bca08cd9e60a93de31eb9054ed6eace0ec8cc9cbf42f"
+        "passed": 162,
+        "sha256": "c09bd217d3202233a01c97593208f30822e83e8e128fb72cfb26a78c1200ade6"
       },
       {
         "path": "tests/unit/validation/test_schema.py",
@@ -94,8 +99,8 @@
       },
       {
         "path": "tests/unit/validation/test_validators.py",
-        "passed": 57,
-        "sha256": "dd0ccdf6fcb9c693a4d70e716f4b76f8bc5c80258606f11f62e58d17eb6a29e1"
+        "passed": 62,
+        "sha256": "7d84425ef9ff09b1f8ef5da6b446fe1c8a976002a0c9fc67643696205dad026f"
       }
     ]
   }

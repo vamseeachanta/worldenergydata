@@ -161,6 +161,12 @@ class DataValidator:
             logger.debug("Skipping validation for %s - null and nullable", field_name)
             return
 
+        # Report the declared format error before the generic date type error.
+        if field_schema.date_format:
+            ValidationRules.validate_date_format(
+                value, field_name, field_schema.date_format
+            )
+
         # Core validation: data type
         self._validate_field_type(value, field_name, field_schema.data_type)
 
@@ -224,12 +230,7 @@ class DataValidator:
     def _validate_field_constraints(
         self, value: Any, field_name: str, field_schema: FieldSchema
     ) -> None:
-        """Validate optional field constraints (pattern, allowed values, date format)."""
-        if field_schema.date_format:
-            ValidationRules.validate_date_format(
-                value, field_name, field_schema.date_format
-            )
-
+        """Validate optional field constraints (pattern, allowed values)."""
         if field_schema.pattern:
             ValidationRules.validate_pattern(value, field_name, field_schema.pattern)
 
