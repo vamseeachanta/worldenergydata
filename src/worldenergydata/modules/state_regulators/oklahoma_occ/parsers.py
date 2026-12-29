@@ -90,18 +90,39 @@ OUTPUT_COLUMNS = [
 
 
 def _measurement(value: object) -> object:
-    if isinstance(value, (bool, np.bool_)):
-        return np.nan
-    if isinstance(value, str) and re.fullmatch(
-        r"\s*[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?\s*", value
+    """Return one measurement for ``pd.to_numeric``; NaN when out of domain.
+
+    Accepted: a real number, Python or NumPy (integer or float), and text
+    holding a number, thousands grouped by commas (``"1,500"``) or not.
+    Refused (NaN, so the row counts as missing that measurement): booleans
+    (NumPy included), ``np.timedelta64`` (a NumPy integer), timedelta,
+    datetime, date, time and complex values, masked entries and any other
+    type. Text that is not a number (``"15,00"``, ``"1500+0j"``) is refused
+    by ``pd.to_numeric``; None, NaN, NA and infinity by ``_measurements``.
+    """
+    if isinstance(value, str):
+        if re.fullmatch(r"\s*[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?\s*", value):
+            return value.replace(",", "")
+        return value
+    if isinstance(value, Real) and not isinstance(
+        value, (bool, np.bool_, np.timedelta64)
     ):
-        return value.replace(",", "")
-    return value
+        return value
+    return np.nan
 
 
 def _measurements(values: pd.Series) -> pd.Series:
-    if not pd.api.types.is_numeric_dtype(values) or pd.api.types.is_bool_dtype(values):
-        values = values.map(_measurement)
+    """Return finite float measurements; see ``_measurement`` for the domain.
+
+    Only an integer or float column skips the element check; a boolean,
+    timedelta, datetime, complex or object column is checked element by
+    element, so a date or duration cell never becomes nanoseconds.
+    """
+    numeric = pd.api.types.is_integer_dtype(values) or pd.api.types.is_float_dtype(
+        values
+    )
+    if not numeric or pd.api.types.is_bool_dtype(values):
+        values = values.astype(object).map(_measurement)
     numbers = pd.to_numeric(values, errors="coerce").astype(float)
     return numbers.where(np.isfinite(numbers))
 
@@ -112,13 +133,13 @@ def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series
     Accepted, element by element: a datetime, date, pandas or NumPy timestamp;
     a finite real workbook serial day count from ``epoch`` (Python or NumPy
     integer or float); and text stating a full calendar date, with or without
-    a time and offset. A stated offset is dropped and the reported wall-clock
+    a time and an offset of less than a day. A stated offset is dropped and the reported wall-clock
     date kept, so every value is compared on one naive scale.
     Refused (NaT, so the row counts as missing its test date): None, NaN, NA,
     NaT, masked entries, booleans (NumPy included), timedelta values
     (``np.timedelta64`` included, although NumPy makes it an integer), time
     values, complex numbers, infinite serials, time-only or partial-date text,
-    and malformed text.
+    text with an offset of a day or more, and malformed text.
     """
     if pd.api.types.is_datetime64_any_dtype(values):
         return values.dt.tz_localize(None) if values.dt.tz is not None else values
@@ -138,6 +159,9 @@ def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series
                         parse_date(text, default=default)
                         for default in (datetime(2000, 1, 1), datetime(2001, 2, 2))
                     )
+                    # utcoffset() raises ValueError for an offset of a day or
+                    # more (``+99:00``), which Python's datetime cannot hold.
+                    first.utcoffset()
                     parsed_text[text] = (
                         pd.Timestamp(first.replace(tzinfo=None))
                         if first.date() == second.date()
