@@ -2,12 +2,14 @@
 
 import os
 import re
+import time
 from collections.abc import Iterable
+from contextlib import ExitStack
 from datetime import date
 from html import escape
 from pathlib import Path
-from shutil import copy2
-from tempfile import TemporaryDirectory
+from shutil import copy2, rmtree
+from tempfile import mkdtemp
 
 from .models import AcreageEvidenceResult, SourcedValue
 
@@ -161,6 +163,20 @@ Lots, irregular surveys and multi-section tracts are not evaluated.</p>
 def write_outputs(
     result: AcreageEvidenceResult, result_folder: str | Path, label: str
 ) -> dict[str, Path]:
+    """Publish a validated acreage result to a nonblank directory path.
+
+    Labels contain only ASCII letters, digits, underscores and hyphens.
+    Writers for the same pair wait up to 30 seconds for the previous export.
+    If rollback fails, the exception identifies the saved JSON for recovery.
+    """
+    if not isinstance(result, AcreageEvidenceResult):
+        raise TypeError("Expected an AcreageEvidenceResult")
+    if not isinstance(result_folder, (str, Path)):
+        raise TypeError("Output folder must be a string or Path")
+    if not str(result_folder).strip() or "\x00" in str(result_folder):
+        raise ValueError("Output folder must be a nonblank directory path")
+    if not isinstance(label, str):
+        raise TypeError("Output label must be a string")
     if not re.fullmatch(r"[A-Za-z0-9_-]+", label):
         raise ValueError("Output label must be a simple filename slug")
     folder = Path(result_folder)
@@ -170,8 +186,22 @@ def write_outputs(
         "report_html": folder / f"{label}_report.html",
     }
     data, html = outputs["result_json"], outputs["report_html"]
-    with TemporaryDirectory(dir=folder) as staging:
-        stage = Path(staging)
+    # Atomic directory creation coordinates threads and processes, including
+    # on Windows. Hold it from the first destination check through rollback.
+    lock = folder / f".{label}.lock"
+    deadline = time.monotonic() + 30
+    with ExitStack() as release, ExitStack() as cleanup:
+        while True:
+            try:
+                lock.mkdir()
+                break
+            except FileExistsError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"Export lock still held: {lock}")
+                time.sleep(0.05)
+        release.callback(lock.rmdir)
+        stage = Path(mkdtemp(dir=folder))
+        cleanup.callback(rmtree, stage)
         for target, content in (
             (data, result.model_dump_json(indent=2) + "\n"),
             (html, render_html(result)),
@@ -187,14 +217,22 @@ def write_outputs(
 
         # Only the first replacement needs undoing if the second fails.
         backup = stage / "previous.json"
-        if data.exists():
+        had_data = data.exists()
+        if had_data:
             copy2(data, backup)
         (stage / data.name).replace(data)
         try:
             (stage / html.name).replace(html)
         except OSError:
-            if backup.exists():
-                backup.replace(data)
+            if had_data:
+                try:
+                    backup.replace(data)
+                except OSError as error:
+                    # Keep this writer's private staging directory intact.
+                    cleanup.pop_all()
+                    raise OSError(
+                        f"Could not restore {data}. Previous JSON saved at {backup}"
+                    ) from error
             else:
                 data.unlink()
             raise

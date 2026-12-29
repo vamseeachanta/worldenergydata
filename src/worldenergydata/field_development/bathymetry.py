@@ -19,6 +19,7 @@ from urllib.parse import urljoin, urlsplit
 
 import requests
 
+from .catalog_inputs import strict_json
 from .terrain import TerrainFetchError
 
 MANIFEST_PATH = Path(__file__).with_name("bathymetry_manifest.json")
@@ -32,10 +33,18 @@ def load_manifest(path: Path = MANIFEST_PATH) -> list[dict[str, Any]]:
 
 
 def _size(entry: dict[str, Any]) -> int:
+    """Require a JSON manifest object with a positive integer size and HTTP 200."""
+    if not isinstance(entry, dict):
+        raise TerrainFetchError("expected a manifest file object")
     size = entry.get("size_bytes")
-    if not isinstance(size, int) or size <= 0:
+    if type(size) is not int or size <= 0:
         raise TerrainFetchError("server HEAD size is not established")
-    if entry["head"]["status"] != 200:
+    head = entry.get("head")
+    if (
+        not isinstance(head, dict)
+        or type(head.get("status")) is not int
+        or head["status"] != 200
+    ):
         raise TerrainFetchError("source HEAD was refused or unverified")
     return size
 
@@ -134,15 +143,34 @@ def _head(http: Any, entry: dict[str, Any]) -> str | None:
 def _transfer(
     http: Any, entry: dict[str, Any], part: Path, state: Path, etag: str | None
 ) -> None:
+    """Download with a GET client, a verified manifest entry and distinct file paths.
+
+    Only a matching strong quoted HEAD ETag permits resume. None means the
+    server supplied no usable validator, so unpinned bytes must be fetched.
+    """
     size = _size(entry)
+    if not callable(getattr(http, "get", None)):
+        raise TypeError("expected an HTTP client with get()")
+    if not isinstance(part, Path) or not isinstance(state, Path) or part == state:
+        raise ValueError("expected distinct partial and resume file paths")
+    if etag is not None and (
+        not isinstance(etag, str)
+        or not re.fullmatch(r'"[\x21\x23-\x7e\x80-\xff]*"', etag)
+    ):
+        raise TerrainFetchError("invalid strong validator")
     offset = part.stat().st_size if part.exists() else 0
     if offset == size and entry.get("sha256"):
         return  # The caller verifies the pinned digest before promotion.
     if offset > size:
         raise TerrainFetchError("partial file exceeds manifest size")
-    old = json.loads(state.read_text()) if state.exists() else {}
-    if offset and (not etag or old.get("etag") != etag):
-        offset = 0
+    if offset:
+        try:
+            old = strict_json(state.read_bytes())
+        except (OSError, ValueError, RecursionError):
+            # An interrupted state write leaves no evidence for reuse.
+            old = None
+        if not etag or not isinstance(old, dict) or old.get("etag") != etag:
+            offset = 0
     if offset == size:
         return
     headers = {"User-Agent": _USER_AGENT, "Accept-Encoding": "identity"}

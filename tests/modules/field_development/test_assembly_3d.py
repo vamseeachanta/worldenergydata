@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 # Skip the whole module (incl. the cadquery-importing modules under test) if the
@@ -203,3 +204,28 @@ def test_mooring_four_500_m_lines():
 def test_invalid_mooring_diameter(diameter):
     with pytest.raises(ValueError, match="diameter"):
         build_mooring_spread(4, 10, -10, 310, 410, diameter)
+
+
+def test_mooring_distinguishes_numpy_counts_from_durations():
+    args = [np.int32(x) for x in (4, 10, -10, 310, 410)]
+    assert mooring_total_length_m(*args) == 2000
+    assert mooring_total_length_m(*args[:-1], np.uint32(410)) == 2000
+    for invalid in (
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        True,
+        np.bool_(True),
+        np.nan,
+        np.ma.masked,
+        None,
+        1j,
+        "1",
+    ):
+        for index in range(len(args)):
+            bad = args.copy()
+            bad[index] = invalid
+            for operation in (mooring_total_length_m, build_mooring_spread):
+                with pytest.raises(ValueError):
+                    operation(*bad)
+        with pytest.raises(ValueError, match="diameter"):
+            build_mooring_spread(*args, line_diameter_m=invalid)

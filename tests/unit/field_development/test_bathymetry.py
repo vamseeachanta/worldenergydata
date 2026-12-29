@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from worldenergydata.field_development.bathymetry import (
+    _transfer,
     fetch_bathymetry,
     verify_file,
 )
@@ -355,3 +356,91 @@ def test_curation_refetches_unvalidated_complete_partial(tmp_path, saved_etag):
     assert path.read_bytes() == b"fixture"
     assert len(session.calls) == 1
     assert "Range" not in session.calls[0]["headers"]
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [b"", b"null", b"[]", b'{"etag":', b"\xff", b'{"etag":null,"etag":"\\"v1\\""}'],
+)
+def test_curation_restarts_with_broken_resume_metadata(tmp_path, metadata):
+    entry = record()
+    entry["sha256"] = None
+    (tmp_path / "fixture.zip.part").write_bytes(b"olddata")
+    state = tmp_path / "fixture.zip.resume.json"
+    state.write_bytes(metadata)
+    session = Session(Response())
+    path = fetch_bathymetry(
+        entry["source_id"],
+        entry["filename"],
+        tmp_path,
+        manifest_path=manifest(tmp_path, entry),
+        session=session,
+        curate=True,
+    )
+    assert path.read_bytes() == b"fixture"
+    assert len(session.calls) == 1
+    assert "Range" not in session.calls[0]["headers"]
+    assert json.loads(state.read_bytes()) == {"etag": '"v1"'}
+
+
+def test_unreadable_resume_cannot_authorize_range(tmp_path, monkeypatch):
+    entry = record()
+    entry["sha256"] = None
+    (tmp_path / "fixture.zip.part").write_bytes(b"old")
+    state = tmp_path / "fixture.zip.resume.json"
+    state.write_text(json.dumps({"etag": '"v1"'}))
+    original = Path.open
+
+    def deny_read(path, mode="r", *args, **kwargs):
+        if path == state and "r" in mode:
+            raise PermissionError("resume state unavailable")
+        return original(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", deny_read)
+    session = Session(Response())
+    path = fetch_bathymetry(
+        entry["source_id"],
+        entry["filename"],
+        tmp_path,
+        manifest_path=manifest(tmp_path, entry),
+        session=session,
+        curate=True,
+    )
+    assert path.read_bytes() == b"fixture"
+    assert len(session.calls) == 1
+    assert "Range" not in session.calls[0]["headers"]
+
+
+def test_transfer_refuses_invalid_inputs_before_reusing_bytes(tmp_path):
+    part = tmp_path / "fixture.zip.part"
+    part.write_bytes(b"fixture")
+    state = tmp_path / "fixture.zip.resume.json"
+    session = Session(None)
+    for invalid in (
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        np.timedelta64(7, "D"),
+        np.datetime64("2026-01-01"),
+        7j,
+        "7",
+        None,
+    ):
+        entry = record()
+        for key in ("size_bytes", "head"):
+            with pytest.raises(TerrainFetchError):
+                _transfer(session, {**entry, key: invalid}, part, state, '"v1"')
+        for args in (
+            (invalid, entry, part, state),
+            (session, invalid, part, state),
+            (session, entry, invalid, state),
+            (session, entry, part, invalid),
+        ):
+            with pytest.raises((ValueError, TypeError, TerrainFetchError)):
+                _transfer(*args, '"v1"')
+        if invalid is not None:  # A missing HEAD validator disables resuming.
+            with pytest.raises((ValueError, TypeError, TerrainFetchError)):
+                _transfer(session, entry, part, state, invalid)
+    _transfer(session, record(), part, state, None)
+    assert not session.calls
