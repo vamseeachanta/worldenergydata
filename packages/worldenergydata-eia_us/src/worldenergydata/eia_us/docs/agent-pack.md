@@ -5,7 +5,7 @@
 | Module | `eia_us` |
 | Repository | `worldenergydata` |
 | Package path | `packages/worldenergydata-eia_us/src/worldenergydata/eia_us` |
-| Pack revision | 7, 2026-12-20 |
+| Pack revision | 8, 2026-12-21 |
 | Code revision | Historical evidence: `fb376e12260fc276927a5aa106719d20b5aaa50c`; fit-contract amendment: main at `84afbf3dbb88cf05d73280ef7aa927e725081c2e` (#1809); state-loader repair: #1808, merged with main at `e4325230739c8fcddc98a1917a6e8aa4081250b8`; basin, regional and country input repair: revision 5, described in section 2 and section 6 |
 | Analysis family | EC; data pipeline, using AQG r0 Python calculations |
 | Quality manager role | Calculations quality manager; deputy: maintainer |
@@ -37,6 +37,7 @@ Use supplied records and synthetic test fixtures as computational inputs; neithe
 | 5 | 2026-12-18 | Record the basin, regional and country repairs: missing numbers stay unknown, impossible values and labels are rejected, and regional annual output is a volume |
 | 6 | 2026-12-20 | Review the local registry at `fcf774de`, refresh section 9 and check synthetic adapter provenance for #1608 |
 | 7 | 2026-12-20 | [Review #1604](decline-review.md) against main at `fcf774de`, record parameter and forecast errors and update the monthly fit contract |
+| 8 | 2026-12-21 | Record unit labels on basin, regional and country frames and mark the built-in country estimates' provenance unknown (#1605); no value changed |
 
 ## 2. Inputs and outputs
 
@@ -93,7 +94,9 @@ The [independent decline review](decline-review.md) covers #1604 against main at
 
 UNVERIFIED: current legal applicability, editions and effective dates of the fiscal rates were not checked; output fields contain no citation sidecar; #361 tracks provenance adoption. [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py:L9-L30] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/analysis/us_fiscal.py:L39-L50]
 
-UNVERIFIED: the production-series units and revision-qualified provenance of built-in country estimates have not been independently established; #1605 and #462. [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/state_production.py:L1-L4] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/international/country_production.py:L22-L74]
+Revision 8: basin, regional and country frames carry `attrs["units"]` (`BASIN_UNITS`, `ALASKA_UNITS`, `ALASKA_ANNUAL_UNITS`, `COUNTRY_UNITS`), and each module docstring cites the EIA publication of that unit. Every built-in country estimate carries `unit`, `source`, `source_revision`, `retrieved`, `value_status` and a footnote; all are `unknown`, because no source table, revision or retrieval date was ever recorded, and the loader reports the supplied statuses in `attrs["value_status"]`. Checked by `tests/unit/eia_us/test_production_units_provenance.py`.
+
+UNVERIFIED: the EIA pages cited for the basin, regional and country units were not retrieved in revision 8; the built-in country estimates remain unconfirmed against a published EIA release; no independent published annual total is held in the repository to compare with; #1605 and #462. [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/production/state_production.py:L1-L4] [packages/worldenergydata-eia_us/src/worldenergydata/eia_us/international/country_production.py:L22-L74]
 
 ## 4. Validated worked examples
 
