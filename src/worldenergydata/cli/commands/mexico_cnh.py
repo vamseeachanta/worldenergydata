@@ -22,9 +22,10 @@ import re
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
 import typer
+from pydantic import validate_call
 from rich.console import Console
 from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
@@ -478,28 +479,27 @@ def download_open_data(
 
 
 @app.command("validate-clave")
+@validate_call(config={"strict": True})
 def validate_clave(
-    clave: str = typer.Argument(
-        ...,
-        help="Mexican well key (Clave del Pozo) to validate (e.g., '01-58-030-036-00006-00')",
-    ),
-    verbose: bool = typer.Option(
-        False,
-        "--verbose",
-        "-v",
-        help="Show detailed validation information",
-    ),
+    clave: Annotated[str, typer.Argument(help="Mexican well key (Clave del Pozo)")],
+    verbose: Annotated[
+        bool,
+        typer.Option("--verbose", "-v", help="Show detailed validation information"),
+    ] = False,
 ) -> None:
     """
     Validate and parse a Mexican well key (Clave del Pozo).
 
-    Check the numeric field layout, with an optional two-digit extension.
+    Pass 17 ASCII digits plus an optional two-digit extension, either compact
+    or in groups separated by hyphens or spaces. Well type 00 is invalid.
+    The well code contains the operator registration and consecutive well number.
+    The verbose flag also shows the compact key.
 
     Examples:
         worldenergydata mexico-cnh validate-clave 01-58-030-036-00006-00
         worldenergydata mexico-cnh validate-clave 0158030036000060001 --verbose
     """
-    # CNH Annex I, section 4. The eight-digit field may be displayed as 3+5.
+    # CNH Annex I, section 4.III(d). Preserve leading zeros in both parts.
     # https://sidof.segob.gob.mx/notas/docFuente/5709565
     key = clave.strip().replace(" ", "-")
     if "-" in key and not re.fullmatch(
@@ -523,7 +523,9 @@ def validate_clave(
     table.add_row("Well Type", digits[:2])
     table.add_row("Field 2", digits[2:4])
     table.add_row("Field 3", digits[4:7])
-    table.add_row("Well Number", digits[7:15])
+    table.add_row("Well Code", digits[7:15])
+    table.add_row("Operator Registration", digits[7:10])
+    table.add_row("Well Number", digits[10:15])
     table.add_row("Field 5", digits[15:17])
     if digits[17:]:
         table.add_row("Extension", digits[17:])
@@ -534,36 +536,38 @@ def validate_clave(
 
 
 @app.command()
+@validate_call(config={"strict": True})
 def status(
-    data_path: Path = typer.Option(
-        Path("./data/mexico_cnh"),
-        "--data-path",
-        "-d",
-        help="Path to Mexico CNH data directory",
-    ),
-    check_selenium: bool = typer.Option(
-        False,
-        "--check-selenium",
-        help="Check if Selenium and ChromeDriver are available",
-    ),
-    verbose: bool = typer.Option(
-        False,
-        "--verbose",
-        "-v",
-        help="Show detailed status information",
-    ),
+    data_path: Annotated[
+        Path,
+        typer.Option("--data-path", "-d", help="Path to Mexico CNH data directory"),
+    ] = Path("./data/mexico_cnh"),
+    check_selenium: Annotated[
+        bool,
+        typer.Option(
+            "--check-selenium", help="Check if Selenium and ChromeDriver are available"
+        ),
+    ] = False,
+    verbose: Annotated[
+        bool, typer.Option("--verbose", "-v", help="Show detailed status information")
+    ] = False,
 ) -> None:
     """
     Show Mexico CNH data status.
 
-    Displays information about available Mexican oil and gas data
-    including file counts, data freshness, and Selenium availability.
+    Scan a directory for nonempty data files. A missing directory has no
+    coverage. The verbose flag shows sources and types. An explicit filename
+    takes precedence over the nearest matching directory, up to and including
+    the selected directory. The Selenium check is optional.
 
     Examples:
         worldenergydata mexico-cnh status
         worldenergydata mexico-cnh status --check-selenium
         worldenergydata mexico-cnh status --verbose
     """
+    if data_path.exists() and not data_path.is_dir():
+        raise typer.BadParameter("Expected a directory.", param_hint="--data-path")
+
     try:
         with Progress(
             SpinnerColumn(),
@@ -588,6 +592,7 @@ def status(
                 task, advance=30, description="[cyan]Checking data directories..."
             )
 
+            all_types = [item.value for item in DataType if item != DataType.all]
             if data_path.exists():
                 total_files = 0
                 total_size = 0
@@ -595,7 +600,14 @@ def status(
                 sources_found = set()
 
                 supported = {".csv", ".json", ".parquet", ".xls", ".xlsx"}
-                for f in data_path.rglob("*"):
+                # Give "." and ".." their directory names, keeping named symlinks.
+                root = (
+                    data_path.resolve() if data_path.name in ("", "..") else data_path
+                )
+                # Filenames can combine tags, e.g. open_data_wells_2025.csv.
+                tags = "|".join([*all_types, *DATA_SOURCES])
+                file_tag = re.compile(rf"(?<![a-z0-9])({tags})(?![a-z0-9])")
+                for f in root.rglob("*"):
                     if f.suffix.lower() not in supported or not f.is_file():
                         continue
                     stat = f.stat()
@@ -604,25 +616,15 @@ def status(
                         continue
                     total_files += 1
                     total_size += stat.st_size
-                    relative_name = f.relative_to(data_path).as_posix().lower()
-
-                    # Check for data types
-                    for dtype in [
-                        "production",
-                        "wells",
-                        "fields",
-                        "contracts",
-                        "reserves",
-                    ]:
-                        if dtype in relative_name:
+                    # Only whole directory names count, from the file up to root.
+                    names = file_tag.findall(f.stem.lower())
+                    folders = f.parent.relative_to(root.parent).parts
+                    names.extend(part.lower() for part in reversed(folders))
+                    sources_found.update(DATA_SOURCES.keys() & names)
+                    for dtype in names:
+                        if dtype in all_types:
                             data_types_found[dtype] = data_types_found.get(dtype, 0) + 1
                             break
-
-                    # Check for sources
-                    if "sih" in relative_name:
-                        sources_found.add("sih")
-                    if "open_data" in relative_name:
-                        sources_found.add("open_data")
 
                     # Track last modified
                     mtime = datetime.fromtimestamp(stat.st_mtime)
@@ -732,7 +734,6 @@ def status(
             types_table.add_column("Files", justify="right")
             types_table.add_column("Status")
 
-            all_types = ["production", "wells", "fields", "contracts", "reserves"]
             for dtype in all_types:
                 count = status_data["data_types"].get(dtype, 0)
                 if count > 0:
