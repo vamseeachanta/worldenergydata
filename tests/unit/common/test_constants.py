@@ -528,6 +528,14 @@ class TestGigajoule:
 class TestTonneOfOilEquivalent:
     """1 toe is 41.868 GJ (10 Gcal, IEA); every TOE entry must agree (#2502)."""
 
+    def test_crude_barrels_per_tonne_documented_as_specific_volume(self):
+        import inspect
+
+        from worldenergydata.common import constants
+
+        notes = inspect.getsource(constants).splitlines()
+        assert any("7.33" in line and "specific volume" in line for line in notes)
+
     def test_toe_to_boe_follows_from_energy(self):
         # Hand check: 41.868 GJ / (5.8 MMBtu x 1.055056 GJ/MMBtu) = 6.8420 boe.
         from worldenergydata.common.constants import convert_units

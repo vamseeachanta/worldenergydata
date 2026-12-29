@@ -152,6 +152,16 @@ def test_all_names_resolve_to_module_attributes():
     assert set(QUERY_NAMES) <= set(api.__all__)
 
 
+def test_non_text_rejection_is_local_to_the_hook():
+    import worldenergydata.bsee.api as api
+
+    with pytest.raises(AttributeError):
+        api.__getattr__(None)
+    with pytest.raises(TypeError):
+        getattr(api, None)
+    assert "as PEP 562 requires" not in api.__getattr__.__doc__
+
+
 def _unusual_names():
     import datetime as dt
 

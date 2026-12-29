@@ -234,8 +234,8 @@ UNIT_CONVERSIONS: Dict[EnergyUnits, Dict[EnergyUnits, float]] = {
     # TOE (Tonne of Oil Equivalent) conversions
     EnergyUnits.TOE: {
         EnergyUnits.TOE: 1.0,
-        # 7.33 is barrels per tonne of crude (a density), not boe per toe; on the
-        # 5.8 MMBtu boe the energy route gives 6.842 (#2502).
+        # 7.33 barrels per tonne of crude is a specific volume.
+        # At 5.8 MMBtu per boe, 1 toe gives 6.842 boe (#2502).
         EnergyUnits.BOE: _TOE_GJ / _GJ_PER_MMBTU / (BOE_BTU / 1e6),
         EnergyUnits.GJ: _TOE_GJ,
         EnergyUnits.MMBTU: _TOE_GJ / _GJ_PER_MMBTU,
