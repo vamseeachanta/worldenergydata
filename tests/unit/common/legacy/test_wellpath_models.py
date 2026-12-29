@@ -333,6 +333,62 @@ class TestNewWellCreate:
                     NewWell("A", 29, -93, 10).create(invalid)
         assert load_all_wells() == []
 
+    @pytest.mark.slow
+    @pytest.mark.parametrize("legacy", ["", "A/1", "wellnames", "geocolors"])
+    def test_legacy_registration_does_not_block_creation(
+        self, tmp_path, monkeypatch, legacy
+    ):
+        monkeypatch.chdir(tmp_path)
+        first_start()
+        with sqlite3.connect("wellnames.db") as con:
+            con.execute("INSERT INTO wells VALUES (?, 29, -93, 10)", (legacy,))
+        NewWell("B", 30, -93, 11).create(first_start())
+        assert load_all_wells() == [(legacy, 29, -93, 10), ("B", 30, -93, 11)]
+        assert get_well_surface_data("B") == (11, 30, -93)
+        with pytest.raises(ValueError):
+            NewWell(legacy, 30, -93, 11).create(first_start())
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("legacy", ["", "A/1", "geocolors", "wellnames"])
+    def test_legacy_delete_only_removes_exact_row(self, tmp_path, monkeypatch, legacy):
+        monkeypatch.chdir(tmp_path)
+        NewWell("B", 30, -93, 11).create(first_start())
+        with sqlite3.connect("wellnames.db") as con:
+            con.execute("INSERT INTO wells VALUES (?, 29, -93, 10)", (legacy,))
+        path = tmp_path / (legacy + ".db")
+        if legacy != "wellnames":
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"keep this file")
+        delete_well(legacy)
+        assert load_all_wells() == [("B", 30, -93, 11)]
+        if legacy != "wellnames":
+            assert path.read_bytes() == b"keep this file"
+        with pytest.raises(ValueError):
+            delete_well(legacy)
+
+    @pytest.mark.slow
+    def test_duplicate_legacy_rows_survive_ambiguous_delete(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.chdir(tmp_path)
+        first_start()
+        with sqlite3.connect("wellnames.db") as con:
+            con.execute("INSERT INTO wells VALUES ('', 29, -93, 10), ('', 30, -93, 11)")
+        with pytest.raises(ValueError, match="ambiguous"):
+            delete_well("")
+        assert load_all_wells() == [("", 29, -93, 10), ("", 30, -93, 11)]
+
+    @pytest.mark.slow
+    def test_legacy_surface_requires_exact_registration(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        first_start()
+        with sqlite3.connect("wellnames.db") as con:
+            con.execute("INSERT INTO wells VALUES ('A/1', 29, -93, 10)")
+        assert get_well_surface_data("A/1") == (10, 29, -93)
+        with pytest.raises(ValueError):
+            get_well_surface_data("a/1")
+        assert not (tmp_path / "A").exists()
+
     def test_numeric_delete_cannot_choose_either_text_name(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
         names = first_start()
@@ -451,6 +507,46 @@ class TestWellGui:
         app.infoLabel = {}
         app.statusActive = {}
         return wellpath3D, app
+
+    @pytest.mark.slow
+    def test_legacy_rows_remain_selectable_for_cleanup(self, gui):
+        module, app = gui
+        first_start()
+        with sqlite3.connect("wellnames.db") as con:
+            con.executemany(
+                "INSERT INTO wells VALUES (?, 29, -93, 10)", [("",), ("A/1",)]
+            )
+        module.firstStart()
+        entries = [Mock() for _ in range(4)]
+        module.tk.Entry.side_effect = entries
+        app.createWin()
+        submit = module.tk.Button.call_args.kwargs["command"]
+        for entry, text in zip(entries, ["B", "30", "-93", "11"]):
+            entry.get.return_value = text
+        submit()
+        assert app.infoLabel["text"] == "New borehole created"
+
+        tree = module.ttk.Treeview.return_value
+        tree.insert.side_effect = ["blank", "slash", "B", "slash", "B"]
+        tree.get_children.return_value = ()
+        app.wellsWin()
+        buttons = {
+            call.kwargs["text"]: call.kwargs["command"]
+            for call in module.tk.Button.call_args_list
+        }
+        tree.focus.return_value = "blank"
+        buttons["Delete Well"]()
+        assert module.wellnames_given == ["B"]
+        tree.focus.return_value = "slash"
+        buttons["Load Well"]()
+        assert module.wellactual == []
+        entries[0].get.return_value = "C"
+        submit()
+        assert load_all_wells() == [
+            ("A/1", 29, -93, 10),
+            ("B", 30, -93, 11),
+            ("C", 30, -93, 11),
+        ]
 
     def test_numeric_selection_keeps_leading_zeros(self, gui):
         module, app = gui

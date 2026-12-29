@@ -41,7 +41,8 @@ def first_start(wellnames_given: list[str] | None = None) -> list[str]:
         wellnames_given: Optional list of nonblank well filename stems to extend.
 
     Returns:
-        List of existing well names from the database.
+        Creation cache of valid filename stems. Legacy rows with unusable
+        names remain available through load_all_wells for registry cleanup.
     """
     if wellnames_given is None:
         wellnames_given = []
@@ -68,10 +69,11 @@ def first_start(wellnames_given: list[str] | None = None) -> list[str]:
         logger.info("Loading wells from wellnames.db")
         con = sqlite3.connect("wellnames.db")
         cursor = con.cursor()
-        sql = "SELECT * FROM wells"
+        sql = "SELECT name FROM wells"
         cursor.execute(sql)
-        for dsatz in cursor:
-            wellnames_given.append(dsatz[0])
+        for (name,) in cursor:
+            if isinstance(name, str) and WELL_NAME.validate(name).is_valid:
+                wellnames_given.append(name)
         con.close()
 
     return wellnames_given
@@ -110,16 +112,30 @@ def load_well_names() -> list[tuple[str, ...]]:
 
 
 def delete_well(well_name: str) -> None:
-    """Delete an exact nonblank string identifier that is a well filename stem.
+    """Delete by exact string name. A missing valid filename stem is a no-op.
 
+    Other strings must match a single legacy row. Remove only that row,
+    leaving any corresponding file for manual recovery.
     When names could refer to the same legacy file, require a separate survey
     with matching ownership for each. Leave ambiguous files for manual recovery.
     """
-    if not isinstance(well_name, str) or not WELL_NAME.validate(well_name).is_valid:
+    if not isinstance(well_name, str):
         raise ValueError("Expected a valid well name")
-    path = Path(well_name + BASE_EXT)
+    safe_stem = WELL_NAME.validate(well_name).is_valid
+    if not safe_stem and not Path("wellnames.db").is_file():
+        raise ValueError("Expected a valid well name")
     with closing(sqlite3.connect("wellnames.db")) as con, con:
         con.execute("BEGIN IMMEDIATE")
+        if not safe_stem:
+            # No filesystem lookup for legacy names. Raising rolls back even
+            # when multiple registrations have the same text.
+            removed = con.execute("DELETE FROM wells WHERE name = ?", (well_name,))
+            if removed.rowcount == 0:
+                raise ValueError("Expected a valid well name")
+            if removed.rowcount > 1:
+                raise ValueError("Cannot delete ambiguous legacy registration")
+            return
+
         # Legacy creation stripped apostrophes and replaced periods. Compare
         # case-insensitively even when inspecting a registry moved from Windows.
         key = well_name.translate(_LEGACY_STEM).casefold()
@@ -135,6 +151,8 @@ def delete_well(well_name: str) -> None:
             if len(set(aliases)) != len(aliases):
                 raise ValueError(error)
             for name in aliases:
+                if not WELL_NAME.validate(name).is_valid:
+                    raise ValueError(error)
                 # Read-only mode also prevents probing a missing file from
                 # creating an empty database next to the only survey.
                 uri = Path(name + BASE_EXT).absolute().as_uri() + "?mode=ro"
@@ -148,19 +166,23 @@ def delete_well(well_name: str) -> None:
                 if owners != [(name,)]:
                     raise ValueError(error)
         con.execute("DELETE FROM wells WHERE name = ?", (well_name,))
-        path.unlink(missing_ok=True)
+        Path(well_name + BASE_EXT).unlink(missing_ok=True)
 
 
 def get_well_surface_data(well_name: str) -> tuple[float, float, float]:
     """Get surface location data for a well.
 
     Args:
-        well_name: Exact, nonblank string identifier usable as a well filename stem.
+        well_name: Exact string identifier. A name that is not a valid filename
+            stem must already be registered. This lookup uses only the registry.
 
     Returns:
         Tuple of (altitude, latitude, longitude).
     """
-    if not isinstance(well_name, str) or not WELL_NAME.validate(well_name).is_valid:
+    if not isinstance(well_name, str):
+        raise ValueError("Expected a valid well name")
+    safe_stem = WELL_NAME.validate(well_name).is_valid
+    if not safe_stem and not Path("wellnames.db").is_file():
         raise ValueError("Expected a valid well name")
     gcon: sqlite3.Connection = sqlite3.connect("wellnames.db")
     cursor: sqlite3.Cursor = gcon.cursor()
@@ -169,6 +191,8 @@ def get_well_surface_data(well_name: str) -> tuple[float, float, float]:
     )
     surface = cursor.fetchone()
     gcon.close()
+    if surface is None and not safe_stem:
+        raise ValueError("Expected a valid well name")
     return surface or (0.0, 0.0, 0.0)
 
 

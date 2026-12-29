@@ -39,6 +39,7 @@ from worldenergydata.common.legacy.wellpath_coordinates import (
 
 # Re-export database functions
 from worldenergydata.common.legacy.wellpath_database import (
+    WELL_NAME,
     delete_stratigraphy_point,
     delete_survey_point,
     delete_well,
@@ -286,7 +287,7 @@ class myApplication:
         tab0Button.grid(row=7, column=0, columnspan=2)
 
     def wellsWin(self) -> None:
-        """Create the 'Wells' tab interface."""
+        """List all registry rows, allowing only valid filename stems to load."""
 
         # ttk can turn a displayed value such as "00123" into the integer
         # 123. Keep the registry text keyed by the tree's own item ID.
@@ -309,6 +310,9 @@ class myApplication:
             if name is None:
                 self.infoLabel["text"] = "choose well from list"
                 return
+            if not isinstance(name, str) or not WELL_NAME.validate(name).is_valid:
+                self.infoLabel["text"] = "Legacy name cannot be used as a survey file"
+                return
             wellactual.append(name)
             self.infoLabel["text"] = "Well loaded from database"
             self.statusActive["text"] = name
@@ -324,7 +328,7 @@ class myApplication:
                 self.infoLabel["text"] = str(exc)
                 return
             fileload()
-            wellnames_given[:] = names.values()
+            wellnames_given[:] = first_start()
             self.infoLabel["text"] = "Well removed from database"
 
         wellsWinFrame: tk.Frame = tk.Frame(self.tab1)
