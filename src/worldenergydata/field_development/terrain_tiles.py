@@ -55,10 +55,12 @@ _METRE_UNIT_NAMES = {"meters", "metres", "meter", "metre"}
 # These signatures identify TIFF transport; they do not validate GeoTIFF tags.
 _TIFF_SIGNATURES = (b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")
 _SOURCE_ID = "usgs_3dep_staged_tiles"
-# S3 ETag as listed: MD5 hex, or MD5-of-MD5s with "-<part count>" for a
-# multipart upload. AWS S3 User Guide, "Checking object integrity" (2026):
+# Accepted staged-tile ETags and multipart limits:
 # https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity-upload.html
-_S3_ETAG = re.compile(r"[0-9a-f]{32}(?:-[1-9][0-9]*)?", re.ASCII)
+# https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html
+_S3_ETAG = re.compile(r"[0-9a-f]{32}(?:-([1-9][0-9]{0,4}))?", re.ASCII)
+_S3_MIN_PART_BYTES = 5 * 1024**2
+_S3_MAX_PARTS = 10_000
 
 
 @dataclass(frozen=True)
@@ -303,7 +305,8 @@ def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
     - ``source_id`` is ``str`` with no whitespace, as nonblank as
       :func:`_validate_product` requires of ``sourceId``.
     - ``server.etag`` is an S3 ETag as listed, unquoted: 32 lowercase hex
-      digits and an optional ``-<part count>`` with a positive ASCII count.
+      digits and an optional ``-<part count>`` consistent with S3 limits
+      and the recorded size.
       Each HEAD ETag must equal it inside one pair of HTTP quotes (RFC 9110
       section 8.8.3 ``entity-tag``); weak (``W/``) validators are refused.
     - ``title``, ``publication_date``, ``download_url`` and ``meta_url`` may
@@ -342,8 +345,12 @@ def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
         if type(value) is not int or value != size:
             raise TerrainFetchError(f"{name} size does not match the row")
     etag = server.get("etag")
-    if not isinstance(etag, str) or _S3_ETAG.fullmatch(etag) is None:
+    tag = _S3_ETAG.fullmatch(etag) if isinstance(etag, str) else None
+    if tag is None:
         raise TerrainFetchError("pinned server ETag is not established")
+    parts = int(tag.group(1) or 1)
+    if parts > _S3_MAX_PARTS or (parts - 1) * _S3_MIN_PART_BYTES > size:
+        raise TerrainFetchError("impossible multipart count for the pinned tile")
     for side in ("current", "historical"):
         head = match.get(f"{side}_etag")
         if not isinstance(head, str) or head != f'"{etag}"':
@@ -360,7 +367,7 @@ def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
     published = fields["publication_date"]
     if published is not None:
         try:
-            if len(published) != 10:
+            if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", published):
                 raise ValueError(published)
             datetime.strptime(published, "%Y-%m-%d")
         except ValueError as exc:
@@ -381,13 +388,17 @@ def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
             raise TerrainFetchError("TNM download URL is not a staged TIFF") from exc
     meta_url = fields["meta_url"]
     if meta_url is not None:
-        parsed = urlsplit(meta_url)
-        if (
-            parsed.scheme != "https"
-            or not parsed.netloc
-            or any(char.isspace() or ord(char) < ord(" ") for char in meta_url)
-        ):
-            raise TerrainFetchError("TNM metadata URL is not an https URL")
+        try:
+            parsed = urlsplit(meta_url)
+            _ = parsed.port  # urlsplit validates the port only on access.
+            if (
+                parsed.scheme != "https"
+                or not parsed.hostname
+                or any(char.isspace() or ord(char) < ord(" ") for char in meta_url)
+            ):
+                raise ValueError
+        except ValueError as exc:
+            raise TerrainFetchError("TNM metadata URL is not an https URL") from exc
     return {
         "source_id": source_id,
         **fields,
