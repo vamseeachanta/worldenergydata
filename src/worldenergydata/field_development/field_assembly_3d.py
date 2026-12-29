@@ -57,7 +57,7 @@ class FieldDimensions:
 
 def _finite(value: float, name: str, *, positive: bool = False) -> None:
     # Zero is the geometric degeneracy boundary, not an engineering limit.
-    if not math.isfinite(value) or (positive and value <= 0):
+    if isinstance(value, bool) or not math.isfinite(value) or (positive and value <= 0):
         raise ValueError(
             f"{name} must be finite" + (" and positive" if positive else "")
         )

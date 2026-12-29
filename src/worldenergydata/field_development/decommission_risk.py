@@ -18,6 +18,10 @@ HONESTY (per the #949 review):
 
 from __future__ import annotations
 
+import math
+
+from worldenergydata.decommissioning.facility_liability import classify_asset_type
+
 BASIS = "facility removal (not well P&A)"
 
 
@@ -28,22 +32,32 @@ def classify_decommissioning(
 
     ``rows`` are the parsed ``regional_liability.csv`` records (dicts with
     ``facility_name``, ``cost_musd``, ``host_type``). Matching is exact on the
-    curated facility name.
+    curated facility name and requires a unique match.
     """
     if not facility_name:
         return None
-    match = next((r for r in rows if r.get("facility_name") == facility_name), None)
-    if match is None:
+    matches = [r for r in rows if r.get("facility_name") == facility_name]
+    if len(matches) != 1:
         return None
-    host = (match.get("host_type") or "").upper()
-    low = "FPSO" in host or "FPU" in host or "FPS" in host
+    match = matches[0]
+    host = match.get("host_type")
+    asset = classify_asset_type(host) if isinstance(host, str) else None
+    if asset is None:
+        return None
+    low = asset == "fpso"
+    raw_cost = match.get("cost_musd")
+    if isinstance(raw_cost, bool):
+        return None
     try:
-        cost = round(float(match["cost_musd"]), 1)
-    except (TypeError, ValueError, KeyError):
+        cost = float(raw_cost)
+    except (TypeError, ValueError, OverflowError):
         return None
+    if not math.isfinite(cost) or cost < 0:
+        return None
+    cost = round(cost, 1)
     return {
         "cost_musd": cost,
-        "host_type": match.get("host_type"),
+        "host_type": host,
         "confidence": "low" if low else "modeled",
         "basis": BASIS,
         "label": f"Decommission ~${cost:g}M" + (" (FPSO base)" if low else ""),

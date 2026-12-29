@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from xml.etree import ElementTree as ET
 
+import pytest
+
 from worldenergydata.field_development import (
     ConceptType,
     FieldConcept,
@@ -114,3 +116,67 @@ def test_to_dict_graph_also_roundtrips_via_dexpi():
     g = _graph()
     back = dexpi_to_graph(graph_to_dexpi(g))
     assert back.to_dict() == g.to_dict()
+
+
+def test_one_well_exports_five_connections():
+    graph = _graph(
+        FieldConcept(name="Test", concept_type=ConceptType.SUBSEA_TIEBACK, num_wells=1)
+    )
+    root = ET.fromstring(graph_to_dexpi(graph))
+    connections = root.findall("./PipingNetworkSystem/PipingNetworkSegment/Connection")
+    assert len(connections) == 5
+    assert [(c.get("FromID"), c.get("ToID")) for c in connections] == [
+        (edge.source, edge.target) for edge in graph.edges
+    ]
+
+
+def test_nozzle_references_resolve_to_their_equipment():
+    xml = """<PlantModel>
+      <Equipment ID="T" ComponentClass="SubseaTree"><Nozzle ID="N1"/></Equipment>
+      <Equipment ID="M" ComponentClass="SubseaManifold"><Nozzle ID="N2"/></Equipment>
+      <PipingNetworkSystem><PipingNetworkSegment FieldDevKind="control">
+        <Connection FromID="N1" ToID="N2"/>
+      </PipingNetworkSegment></PipingNetworkSystem>
+    </PlantModel>"""
+    (edge,) = dexpi_to_graph(xml).edges
+    assert (edge.source, edge.target, edge.kind) == ("T", "M", EdgeKind.CONTROL)
+
+
+def test_unclassified_equipment_is_not_a_host():
+    with pytest.raises(ValueError):
+        dexpi_to_graph(
+            '<PlantModel><Equipment ID="P" ComponentClass="CentrifugalPump"/></PlantModel>'
+        )
+
+
+def test_missing_control_kind_is_not_production():
+    root = ET.fromstring(graph_to_dexpi(_graph()))
+    segment = root.find(".//PipingNetworkSegment[@FieldDevKind='control']")
+    del segment.attrib["FieldDevKind"]
+    with pytest.raises(ValueError):
+        dexpi_to_graph(ET.tostring(root, encoding="unicode"))
+
+
+@pytest.mark.parametrize("bad_id", [None, " ", "tree-1"])
+def test_equipment_requires_unique_nonblank_id(bad_id):
+    root = ET.fromstring(graph_to_dexpi(_graph()))
+    tree = root.find("./Equipment[@ID='tree-2']")
+    if bad_id is None:
+        del tree.attrib["ID"]
+    else:
+        tree.set("ID", bad_id)
+    with pytest.raises(ValueError):
+        dexpi_to_graph(ET.tostring(root, encoding="unicode"))
+
+
+@pytest.mark.parametrize("target", ["mf-2", " "])
+def test_control_endpoint_must_resolve(target):
+    xml = f"""<PlantModel>
+      <Equipment ID="host" ComponentClass="ProductionHost"/>
+      <Equipment ID="mf-1" ComponentClass="SubseaManifold"/>
+      <PipingNetworkSystem><PipingNetworkSegment FieldDevKind="control">
+        <Connection FromID="host" ToID="{target}"/>
+      </PipingNetworkSegment></PipingNetworkSystem>
+    </PlantModel>"""
+    with pytest.raises(ValueError):
+        dexpi_to_graph(xml)

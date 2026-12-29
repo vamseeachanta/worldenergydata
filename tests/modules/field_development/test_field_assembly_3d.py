@@ -283,7 +283,7 @@ def test_step_export_missing_parent_raises(inputs, tmp_path, as_string):
     assert not path.exists()
 
 
-@pytest.mark.parametrize("value", [0, -1, float("nan"), float("inf")])
+@pytest.mark.parametrize("value", [True, 0, -1, float("nan"), float("inf")])
 @pytest.mark.parametrize(
     "field",
     ["tree_diameter_m", "tree_height_m", "flowline_diameter_m", "umbilical_diameter_m"],

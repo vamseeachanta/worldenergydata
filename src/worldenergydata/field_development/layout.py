@@ -8,7 +8,9 @@ Renders a **plan-view (map) field layout** to SVG from a :class:`FieldConcept`.
 Unlike the block-diagram renderer (which uses arbitrary auto-layout), this view
 uses *real coordinates*: the manifold sits at the origin, subsea trees are
 placed on a ring around it, and the host is offset north by the actual
-``tieback_distance_km`` or ``distance_to_host_km``. Without either distance,
+``tieback_distance_km`` or ``distance_to_host_km``. Shore terminals use
+``distance_to_shore_km``, then ``tieback_distance_km``; a nonfinite
+offset is refused. Without an applicable distance,
 the 1.5 km default is labelled schematic. A north arrow and scale bar show the
 drawing convention; well locations remain synthetic.
 
@@ -34,7 +36,10 @@ from worldenergydata.field_development.graph import (
     NodeType,
     concept_to_graph,
 )
-from worldenergydata.field_development.models import FieldConcept
+from worldenergydata.field_development.models import (
+    FieldConcept,
+    applicable_offset_km,
+)
 from worldenergydata.field_development.symbols import render_symbol
 
 # Marker size (px) per node type for the plan-view symbols.
@@ -65,7 +70,7 @@ class Point:
 
 def layout_caption(concept: FieldConcept) -> str:
     """Disclose assumed geometry on both the SVG and its report caption."""
-    if concept.tieback_distance_km is None and concept.distance_to_host_km is None:
+    if applicable_offset_km(concept) is None:
         return "Plan-view field layout (schematic; assumed host offset 1.5 km)"
     return "Plan-view field layout (host offset to scale; schematic well positions)"
 
@@ -80,8 +85,8 @@ def compute_positions(
       * subsea trees: on a ring of radius ``TREE_RING_RADIUS_KM`` around their
         owning manifold, angle = ``index * 2π / trees_on_that_manifold``;
       * dry-tree wellheads: ringed directly around the host;
-      * host: north of the field by ``tieback_distance_km``, then ``distance_to_host_km``,
-        then the labelled schematic default;
+      * host or terminal: north of the field by the applicable offset or
+        the labelled schematic default;
       * export: ``EXPORT_BEYOND_HOST_KM`` north of the host.
 
     Args:
@@ -113,12 +118,7 @@ def compute_positions(
         for mf in manifolds:
             _ring_around(pos, pos[mf.id], owners[mf.id])
 
-    # Pack section 3, E5: explicit tieback, then host distance, then schematic.
-    host_offset = (
-        concept.tieback_distance_km
-        if concept.tieback_distance_km is not None
-        else concept.distance_to_host_km
-    )
+    host_offset = applicable_offset_km(concept)
     if host_offset is None:
         host_offset = DEFAULT_HOST_OFFSET_KM
     pos["host"] = Point(0.0, host_offset)

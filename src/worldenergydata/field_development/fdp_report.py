@@ -29,6 +29,7 @@ from worldenergydata.field_development.cost_estimator import (
     estimate_field_cost_portfolio,
 )
 from worldenergydata.field_development.enums import ConceptType
+from worldenergydata.field_development.graph import _uses_wet_trees
 from worldenergydata.field_development.integrations import enrich
 from worldenergydata.field_development.layout import layout_caption, render_layout
 from worldenergydata.field_development.models import FieldConcept
@@ -102,7 +103,7 @@ def _shortlist_table(ranked, actual: Optional[ConceptType]) -> str:
         cls = ' class="pick"' if is_actual else ""
         rationale = "; ".join(sc.rationale[:2]) or "—"
         warn = (
-            f'<span class="warn">{_esc("; ".join(sc.warnings[:1]))}</span>'
+            f'<span class="warn">{_esc("; ".join(sc.warnings))}</span>'
             if sc.warnings
             else ""
         )
@@ -202,6 +203,27 @@ def _cost_comparison_table(concept: FieldConcept, ranked) -> str:
     )
 
 
+def _drawings(arch: FieldConcept) -> str:
+    count = arch.num_wells
+    if count is None and _uses_wet_trees(arch):
+        count = arch.num_trees
+    if count == 0:
+        return '<p class="sub">No schematic drawn for zero wells.</p>'
+    note = ""
+    if count is None:
+        count = 4
+        note = (
+            '<p class="sub">Schematic: well count not stated; '
+            "4 wells drawn for illustration.</p>"
+        )
+    arch = arch.model_copy(update={"num_wells": count})
+    return f"""{note}<div class="viz">
+<figure>{render_block_diagram(arch)}
+<figcaption>Subsea architecture block diagram</figcaption></figure>
+<figure>{render_layout(arch)}<figcaption>{_esc(layout_caption(arch))}</figcaption></figure>
+</div>"""
+
+
 def build_fdp_html(
     concept: FieldConcept,
     top_n: int = 5,
@@ -233,17 +255,6 @@ def build_fdp_html(
                 "tree_type": ranked[0].tree_type,
             }
         )
-    assumed_wells = ""
-    if not arch.num_wells:
-        arch = arch.model_copy(update={"num_wells": concept.num_wells or 4})
-        if not concept.num_wells:
-            # The drawing needs a count; say it is not the field's (PRO-123).
-            assumed_wells = (
-                '<p class="sub">Schematic: well count not stated; '
-                "4 wells drawn for illustration.</p>"
-            )
-    block_svg = render_block_diagram(arch)
-    layout_svg = render_layout(arch)
 
     narrative_html = (
         f'<h2>Engineering rationale</h2><p class="narr">{_esc(narrative)}</p>'
@@ -268,10 +279,7 @@ this field (where known).</p></div>
 {_economics_block(economics, enriched, actuals)}
 {_cost_comparison_table(concept, ranked)}
 <h2>Architecture &amp; layout ({_esc(arch.concept_type.value if arch.concept_type else "—")})</h2>
-{assumed_wells}<div class="viz">
-<figure>{block_svg}<figcaption>Subsea architecture block diagram</figcaption></figure>
-<figure>{layout_svg}<figcaption>{_esc(layout_caption(arch))}</figcaption></figure>
-</div>
+{_drawings(arch)}
 <p class="foot">Source basis: {_esc(concept.data_source or "Not established")}.
 Schematics are deterministic, generated from the field concept.
 </p></div></body></html>"""

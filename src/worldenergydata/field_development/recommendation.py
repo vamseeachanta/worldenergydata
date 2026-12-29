@@ -311,9 +311,12 @@ def _score_concept(
     # --- Tieback feasibility / flow assurance ---
     if is_tieback:
         if tieback_pref:
-            rationale.append(
-                f"host within {th.tieback_max_km:g} km with spare capacity"
+            capacity = (
+                "with spare capacity"
+                if c.host_spare_capacity is True
+                else "(spare capacity unknown)"
             )
+            rationale.append(f"host within {th.tieback_max_km:g} km {capacity}")
         else:
             scores["risk"] = max(0.0, scores["risk"] - 0.25)
             warnings.append("tieback not clearly attractive (distance/capacity/size)")

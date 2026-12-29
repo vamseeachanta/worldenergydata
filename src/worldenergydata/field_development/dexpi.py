@@ -11,7 +11,7 @@ commercial P&ID tooling (which reads DEXPI / Proteus).
 This is an *interop layer*, not a rewrite: the graph stays the source of truth,
 and this module translates it to/from DEXPI's structural conventions —
 ``PlantModel`` → ``Equipment`` (with ``GenericAttribute``s) and
-``PipingNetworkSystem`` → ``PipingNetworkSegment``.
+``PipingNetworkSystem`` → ``PipingNetworkSegment`` → ``Connection``.
 
 **Subsea hardware is not native to DEXPI's process-plant class library**
 (there is no standard ``SubseaTree`` / ``SubseaManifold`` / ``Spar`` class), so
@@ -89,17 +89,16 @@ def graph_to_dexpi(graph: GraphSpec) -> str:
     # Piping (one segment per edge), grouped in a single network system.
     pns = ET.SubElement(root, "PipingNetworkSystem", {"ID": "PNS-1"})
     for i, e in enumerate(graph.edges):
-        ET.SubElement(
+        segment = ET.SubElement(
             pns,
             "PipingNetworkSegment",
             {
                 "ID": f"SEG-{i + 1}",
-                "FromID": e.source,
-                "ToID": e.target,
                 "FieldDevKind": e.kind.value,
                 "ComponentName": e.label,
             },
         )
+        ET.SubElement(segment, "Connection", {"FromID": e.source, "ToID": e.target})
 
     ET.indent(root)
     return ET.tostring(root, encoding="unicode", xml_declaration=True)
@@ -122,7 +121,15 @@ def dexpi_to_graph(xml: str) -> GraphSpec:
     field_name = info.get("Project", "") if info is not None else ""
     graph = GraphSpec(field_name=field_name)
 
+    # Graph nodes represent equipment, including connections via its nozzles.
+    endpoints: dict[str, str] = {}
     for eq in root.findall("Equipment"):
+        node_id = eq.get("ID", "").strip()
+        for item in [eq, *eq.findall("Nozzle")]:
+            ref = item.get("ID", "").strip()
+            if not ref or ref in endpoints:
+                raise ValueError(f"Blank or duplicate endpoint ID: {ref!r}")
+            endpoints[ref] = node_id
         ga = {
             a.get("Name"): a.get("Value")
             for a in eq.findall("./GenericAttributes/GenericAttribute")
@@ -131,11 +138,13 @@ def dexpi_to_graph(xml: str) -> GraphSpec:
         ntype = (
             NodeType(ntype_raw)
             if ntype_raw
-            else _COMPONENT_TO_NODE.get(eq.get("ComponentClass", ""), NodeType.HOST)
+            else _COMPONENT_TO_NODE.get(eq.get("ComponentClass", ""))
         )
+        if ntype is None:
+            raise ValueError(f"Unknown equipment type for {node_id}")
         graph.nodes.append(
             Node(
-                id=eq.get("ID", ""),
+                id=node_id,
                 type=ntype,
                 label=eq.get("ComponentName", ""),
                 symbol=ga.get("FieldDevSymbol", ""),
@@ -143,12 +152,19 @@ def dexpi_to_graph(xml: str) -> GraphSpec:
         )
 
     for seg in root.findall("./PipingNetworkSystem/PipingNetworkSegment"):
-        graph.edges.append(
-            Edge(
-                source=seg.get("FromID", ""),
-                target=seg.get("ToID", ""),
-                kind=EdgeKind(seg.get("FieldDevKind", "production")),
-                label=seg.get("ComponentName", ""),
+        kind = EdgeKind(seg.get("FieldDevKind", ""))
+        # Earlier exports stored both references directly on the segment.
+        for connection in seg.findall("Connection") or [seg]:
+            source = connection.get("FromID", "").strip()
+            target = connection.get("ToID", "").strip()
+            if source not in endpoints or target not in endpoints:
+                raise ValueError(f"Unresolved connection: {source!r} to {target!r}")
+            graph.edges.append(
+                Edge(
+                    source=endpoints[source],
+                    target=endpoints[target],
+                    kind=kind,
+                    label=seg.get("ComponentName", ""),
+                )
             )
-        )
     return graph

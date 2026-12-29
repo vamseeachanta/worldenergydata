@@ -21,6 +21,8 @@ spec (OD, wall thickness, length); multi-bend M/U spool geometry is a follow-on.
 
 from __future__ import annotations
 
+import math
+from itertools import pairwise
 from pathlib import Path
 from typing import Optional, Sequence, Tuple
 
@@ -121,16 +123,20 @@ def _waypoints_mm(waypoints: Sequence[Waypoint]) -> list[Vector]:
             "build_multibend_jumper needs at least 2 waypoints (got "
             f"{0 if waypoints is None else len(waypoints)})"
         )
+    for point in waypoints:
+        if len(point) != 3 or not all(math.isfinite(x) for x in point):
+            raise ValueError("each waypoint needs three finite coordinates")
     return [
         Vector(p[0] * _M_TO_MM, p[1] * _M_TO_MM, p[2] * _M_TO_MM) for p in waypoints
     ]
 
 
 def multibend_jumper_bends(waypoints: Sequence[Waypoint]) -> int:
-    """Number of bends = interior vertices of the polyline (``len - 2``)."""
-    if waypoints is None or len(waypoints) < 2:
-        raise ValueError("need at least 2 waypoints to count bends")
-    return len(waypoints) - 2
+    """Count changes in direction along the centreline."""
+    segments = [b - a for a, b in pairwise(_waypoints_mm(waypoints))]
+    if any(segment.Length == 0 for segment in segments):
+        raise ValueError("adjacent waypoints must be distinct")
+    return sum(a.getAngle(b) > 1e-12 for a, b in pairwise(segments))
 
 
 def multibend_jumper_length_mm(waypoints: Sequence[Waypoint]) -> float:

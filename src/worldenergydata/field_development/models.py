@@ -29,8 +29,11 @@ loader (issue #569) maps straight onto this model.
 
 from __future__ import annotations
 
+import math
+from datetime import timedelta
 from typing import Optional
 
+import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from worldenergydata.field_development.enums import (
@@ -143,15 +146,15 @@ class FieldConcept(BaseModel):
     water_depth_m: Optional[float] = Field(
         None, description="Water depth at the field (m) — dominant concept gate."
     )
-    distance_to_host_km: Optional[float] = None
+    distance_to_host_km: Optional[float] = Field(None, allow_inf_nan=False)
     host_spare_capacity: Optional[bool] = None
-    distance_to_shore_km: Optional[float] = None
+    distance_to_shore_km: Optional[float] = Field(None, allow_inf_nan=False)
     seabed_terrain: Optional[str] = None
 
     # --- Concept / architecture (the recommended / selected concept) ---
     concept_type: Optional[ConceptType] = None
     tree_type: Optional[TreeType] = None
-    tieback_distance_km: Optional[float] = None
+    tieback_distance_km: Optional[float] = Field(None, allow_inf_nan=False)
     topology: Optional[Topology] = None
     flowline_diameter_in: Optional[float] = None
     flowline_material: Optional[FlowlineMaterial] = None
@@ -205,6 +208,24 @@ class FieldConcept(BaseModel):
             raise ValueError("value must be >= 0")
         return v
 
+    @field_validator(
+        "distance_to_host_km",
+        "distance_to_shore_km",
+        "tieback_distance_km",
+        mode="before",
+    )
+    @classmethod
+    def offset_is_a_distance(cls, v: object) -> object:
+        """Refuse values that coerce to a float but are not distances.
+
+        Pydantic turns ``True``, ``np.bool_`` and ``np.timedelta64`` (a NumPy
+        integer) into floats; ``allow_inf_nan=False`` then refuses NaN,
+        infinity, masked entries and text such as ``"nan"``.
+        """
+        if isinstance(v, (bool, np.bool_, np.timedelta64, timedelta)):
+            raise ValueError("an offset must be a distance in km")
+        return v
+
     @field_validator("api_gravity")
     @classmethod
     def api_in_range(cls, v: Optional[float]) -> Optional[float]:
@@ -236,3 +257,34 @@ class FieldConcept(BaseModel):
         if v is not None and v < 0:
             raise ValueError("value must be >= 0")
         return v
+
+
+def applicable_offset_km(concept: FieldConcept) -> Optional[float]:
+    """Return the host or shore offset that both the plan view and pricing use.
+
+    Subsea-to-shore concepts use ``distance_to_shore_km``, then the explicit
+    ``tieback_distance_km``. Every other concept uses ``tieback_distance_km``,
+    then ``distance_to_host_km``. ``None`` means no applicable offset.
+
+    Accepted domain: a :class:`FieldConcept`, whose distance fields are
+    ``None`` or nonnegative floats after model validation. The selected offset
+    must also be finite, so NaN and infinity raise ``ValueError`` instead of
+    producing a fictitious penalty or invalid drawing coordinates.
+    """
+    if concept.concept_type == ConceptType.SUBSEA_TO_SHORE:
+        candidates = (
+            ("distance_to_shore_km", concept.distance_to_shore_km),
+            ("tieback_distance_km", concept.tieback_distance_km),
+        )
+    else:
+        candidates = (
+            ("tieback_distance_km", concept.tieback_distance_km),
+            ("distance_to_host_km", concept.distance_to_host_km),
+        )
+    for field_name, value in candidates:
+        if value is None:
+            continue
+        if not math.isfinite(value):
+            raise ValueError(f"{field_name} must be finite when used as the offset")
+        return value
+    return None

@@ -110,7 +110,9 @@ def test_export_independent_xml_consumer():
     segments = root.findall("./PipingNetworkSystem/PipingNetworkSegment")
     assert len(segments) == 4
     assert {
-        (e.get("FromID"), e.get("ToID"), e.get("FieldDevKind")) for e in segments
+        (c.get("FromID"), c.get("ToID"), segment.get("FieldDevKind"))
+        for segment in segments
+        for c in segment.findall("Connection")
     } == {
         ("mf-1", "host", "production"),
         ("host", "mf-1", "control"),

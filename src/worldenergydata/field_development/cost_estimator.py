@@ -43,7 +43,10 @@ from worldenergydata.field_development.integrations import (
     dev_system_for,
     estimate_economics,
 )
-from worldenergydata.field_development.models import FieldConcept
+from worldenergydata.field_development.models import (
+    FieldConcept,
+    applicable_offset_km,
+)
 from worldenergydata.field_development.recommendation import (
     _CONCEPT_PROFILES,
     ScoredConcept,
@@ -174,7 +177,7 @@ def capex_adjustment_for(
     Args:
         concept: The development concept being priced.
         depth_fit: Depth-fit score in [0, 1] from ``recommendation._depth_fit``.
-        tieback_km: Host offset for tieback concepts; ``None`` to skip.
+        tieback_km: Host or shore offset for tieback concepts; ``None`` to skip.
     """
     mult = _concept_capex_mult(concept)
     mult *= 1.0 + _depth_capex_penalty(depth_fit)
@@ -238,9 +241,9 @@ def estimate_per_concept_costs(
     eco = estimate_economics(concept)
 
     depth_fit = _depth_fit(ct, concept.water_depth_m)
-    tieback_km = concept.distance_to_host_km if ct in _TIEBACK_CONCEPTS else None
-    if ct == ConceptType.SUBSEA_TIEBACK and concept.tieback_distance_km is not None:
-        tieback_km = concept.tieback_distance_km
+    # Price the same offset the plan view draws (shore, then explicit tieback,
+    # then host); a nonfinite applicable offset is refused there.
+    tieback_km = applicable_offset_km(concept) if ct in _TIEBACK_CONCEPTS else None
     capex_adj = capex_adjustment_for(ct, depth_fit, tieback_km)
     opex_factor = opex_factor_for(ct, concept.recoverable_reserves_mmboe)
 

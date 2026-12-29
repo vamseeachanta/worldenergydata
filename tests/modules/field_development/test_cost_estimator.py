@@ -281,3 +281,105 @@ def test_portfolio_refuses_nonfinite_life(life):
     )
     with pytest.raises(ValueError, match="field_life_years"):
         estimate_field_cost_portfolio(field, [_scored(ConceptType.FPSO)])
+
+
+@pytest.mark.parametrize(
+    "shore,explicit,host,offset,expected,penalty",
+    [
+        # Review round 2, point 1: explicit tieback is the only shore offset.
+        # 0.99 x (1 + min(0.25, (90 - 32) x 0.005)) = 0.99 x 1.25 = 1.2375.
+        (None, 90, 90, 90, 1.2375, 25),
+        (None, 90, 10, 90, 1.2375, 25),
+        # Supplied shore distance wins over the explicit tieback.
+        (90, 10, 10, 90, 1.2375, 25),
+        # No shore offset: labelled schematic, no penalty.
+        (None, None, 90, 1.5, 0.99, 0),
+    ],
+)
+def test_shore_pricing_uses_the_drawn_offset(
+    shore, explicit, host, offset, expected, penalty
+):
+    from worldenergydata.field_development.layout import compute_positions
+
+    field = FieldConcept(
+        name="X",
+        concept_type=ConceptType.SUBSEA_TO_SHORE,
+        water_depth_m=2500,
+        num_wells=3,
+        distance_to_host_km=host,
+        distance_to_shore_km=shore,
+        tieback_distance_km=explicit,
+    )
+    estimate = estimate_per_concept_costs(field, _scored(ConceptType.SUBSEA_TO_SHORE))
+    assert compute_positions(field)["host"].y_km == offset
+    assert estimate.capex_adjustment == expected
+    assert estimate.tieback_penalty_pct == penalty
+
+
+@pytest.mark.parametrize(
+    "field_name",
+    [
+        "distance_to_shore_km",
+        "tieback_distance_km",
+        "distance_to_host_km",
+    ],
+)
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), "nan", "-inf"])
+def test_nonfinite_offsets_are_refused(field_name, value):
+    # Review round 2, point 2: NaN gave a fictitious 25% penalty and y2="nan".
+    with pytest.raises(ValueError, match=field_name):
+        FieldConcept(
+            name="X",
+            concept_type=ConceptType.SUBSEA_TO_SHORE,
+            water_depth_m=2500,
+            num_wells=3,
+            **{field_name: value},
+        )
+
+
+@pytest.mark.parametrize(
+    "field_name",
+    [
+        "distance_to_shore_km",
+        "tieback_distance_km",
+        "distance_to_host_km",
+    ],
+)
+def test_offset_domain(field_name):
+    import datetime as dt
+
+    import numpy as np
+
+    for bad in [
+        True,
+        np.bool_(False),
+        np.timedelta64(5),
+        dt.timedelta(1),
+        dt.datetime(2026, 1, 1),
+        1 + 2j,
+        "abc",
+        " ",
+        np.ma.masked,
+        -1.0,
+    ]:
+        with pytest.raises(ValueError, match=field_name):
+            FieldConcept(name="X", **{field_name: bad})
+    for good, expected in [(np.int32(90), 90.0), (np.float32(90), 90.0), (0, 0.0)]:
+        assert (
+            getattr(FieldConcept(name="X", **{field_name: good}), field_name)
+            == expected
+        )
+
+
+def test_applicable_offset_refuses_nonfinite_built_without_validation():
+    from worldenergydata.field_development.models import applicable_offset_km
+
+    field = FieldConcept.model_construct(
+        name="X",
+        concept_type=ConceptType.SUBSEA_TO_SHORE,
+        distance_to_shore_km=float("nan"),
+        tieback_distance_km=90.0,
+        distance_to_host_km=None,
+    )
+    with pytest.raises(ValueError, match="distance_to_shore_km"):
+        applicable_offset_km(field)
