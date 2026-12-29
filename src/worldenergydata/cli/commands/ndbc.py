@@ -15,7 +15,11 @@ Usage examples::
 
 from __future__ import annotations
 
+import math
+import os
 import pathlib
+import re
+from decimal import Decimal
 from typing import Optional
 
 import typer
@@ -33,11 +37,22 @@ console = Console()
 
 def _parse_years(years_str: str) -> tuple[int, int]:
     """Parse a 'YYYY-YYYY' or 'YYYY' years string into (start, end) ints."""
-    if "-" in years_str:
-        parts = years_str.split("-", 1)
-        return int(parts[0]), int(parts[1])
-    year = int(years_str)
-    return year, year
+    if not re.fullmatch(r"[0-9]{4}(?:-[0-9]{4})?", years_str):
+        raise ValueError("Expected YYYY or YYYY-YYYY")
+    first, _, last = years_str.partition("-")
+    start, end = int(first), int(last or first)
+    if not 1 <= start <= end:
+        raise ValueError("Expected ordered calendar years")
+    return start, end
+
+
+def _scatter_axis(width: float, minimum_stop: int, peak: float):
+    """Keep the default range and include the peak in a half-open bin."""
+    step = Decimal(str(width))
+    count = max(math.ceil(minimum_stop / step), int(Decimal(str(peak)) // step) + 1)
+    edges = [step * i for i in range(count + 1)]
+    labels = [f"{lo:f}-{hi:f}" for lo, hi in zip(edges, edges[1:])]
+    return [float(edge) for edge in edges], labels
 
 
 @app.callback(invoke_without_command=True)
@@ -111,6 +126,24 @@ def ndbc_main(
         )
         raise typer.Exit(1)
 
+    for option, width in [
+        ("--hs-bin-size", hs_bin_size),
+        ("--tp-bin-size", tp_bin_size),
+    ]:
+        if not math.isfinite(width) or width <= 0:
+            console.print(f"[red]{option} must be finite and positive.[/red]")
+            raise typer.Exit(1)
+    if weibull_params not in (2, 3):
+        console.print("[red]--weibull-params must be 2 or 3.[/red]")
+        raise typer.Exit(1)
+    if sample_file is not None and (
+        not sample_file.is_file() or not os.access(sample_file, os.R_OK)
+    ):
+        console.print(
+            f"[red]--sample-file must be a readable file: {sample_file}[/red]"
+        )
+        raise typer.Exit(1)
+
     out_dir = output or pathlib.Path.cwd()
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -158,6 +191,11 @@ def ndbc_main(
             )
             raise typer.Exit(1)
 
+    all_records = [
+        rec
+        for rec in all_records
+        if year_start <= rec["observation_time"].year <= year_end
+    ]
     if not all_records:
         console.print("[yellow]No records to analyse.[/yellow]")
         raise typer.Exit(0)
@@ -167,15 +205,18 @@ def ndbc_main(
     # ---------------------------------------------------------------
     # Scatter matrix
     # ---------------------------------------------------------------
-    hs_max = 20.0
-    tp_max = 26.0
-    hs_bins = list(np.arange(0, hs_max + hs_bin_size, hs_bin_size))
-    tp_bins = list(np.arange(0, tp_max + tp_bin_size, tp_bin_size))
-
-    # Ensure 'tp' key: prefer 'dpd' (dominant period) if available
+    # DataFrame missing values become NaN. The analysis helpers skip None.
     for rec in all_records:
-        if "tp" not in rec or rec.get("tp") is None:
+        if rec.get("tp") is None:
             rec["tp"] = rec.get("dpd")
+        for key in ("hs", "tp", "mwd"):
+            if rec.get(key) is not None and not math.isfinite(rec[key]):
+                rec[key] = None
+
+    hs_values = [r["hs"] for r in all_records if r.get("hs") is not None]
+    tp_max = max((r["tp"] for r in all_records if r["tp"] is not None), default=0)
+    hs_bins, hs_labels = _scatter_axis(hs_bin_size, 20, max(hs_values, default=0))
+    tp_bins, tp_labels = _scatter_axis(tp_bin_size, 26, tp_max)
 
     matrix = build_scatter_matrix(
         all_records, hs_bins=hs_bins, tp_bins=tp_bins, normalize=False
@@ -186,12 +227,6 @@ def ndbc_main(
 
     import pandas as pd
 
-    hs_labels = [
-        f"{hs_bins[i]:.1f}-{hs_bins[i+1]:.1f}" for i in range(len(hs_bins) - 1)
-    ]
-    tp_labels = [
-        f"{tp_bins[j]:.1f}-{tp_bins[j+1]:.1f}" for j in range(len(tp_bins) - 1)
-    ]
     scatter_df = pd.DataFrame(matrix, index=hs_labels, columns=tp_labels)
     scatter_pct_df = pd.DataFrame(
         matrix_pct * 100.0, index=hs_labels, columns=tp_labels
@@ -207,7 +242,6 @@ def ndbc_main(
     # ---------------------------------------------------------------
     # Weibull fit
     # ---------------------------------------------------------------
-    hs_values = [r["hs"] for r in all_records if r.get("hs") is not None]
     weibull_result: dict = {}
     if len(hs_values) >= 3:
         try:
