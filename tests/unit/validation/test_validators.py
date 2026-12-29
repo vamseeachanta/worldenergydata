@@ -12,8 +12,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from worldenergydata.validation import schema
 from worldenergydata.validation.base import BaseValidator, ValidationResult
-from worldenergydata.validation.exceptions import ValidationError
+from worldenergydata.validation.exceptions import (
+    ConsistencyError,
+    DateFormatError,
+    RangeValidationError,
+    ValidationError,
+)
 from worldenergydata.validation.schema import DateFormat
 from worldenergydata.validation.schemas import (
     DataType,
@@ -879,3 +885,54 @@ class TestPerformanceScenarios:
         is_valid, errors = validator.validate(records)
         assert is_valid is False
         assert len(errors) == 5  # Should have 5 errors (500 / 100)
+
+
+@pytest.fixture
+def monthly_row():
+    return dict(
+        PRODUCTION_DATE="202502",
+        API_WELL_NUMBER="170000000001",
+        MON_O_PROD_VOL=100,
+        MON_G_PROD_VOL=0,
+        DAYS_ON_PROD=1,
+        LEASE_NUMBER="A1",
+    )
+
+
+def test_duplicate_volume_column_is_rejected_before_conversion(monthly_row):
+    frame = pd.DataFrame([monthly_row])
+    frame.insert(0, "MON_O_PROD_VOL", -10, allow_duplicates=True)
+    validator = DataValidator(schema.BSEESchemas.production_schema(), strict=False)
+    valid, errors = validator.validate(frame)
+    assert not valid and len(errors) == 1
+    assert errors[0].field == "MON_O_PROD_VOL"
+    assert "duplicate" in errors[0].message.lower()
+    validator.strict = True
+    with pytest.raises(ValidationError, match="Duplicate"):
+        validator.validate(frame)
+
+
+@pytest.mark.parametrize(
+    "oil, days, error", [(-1, 1, RangeValidationError), (100, 0, ConsistencyError)]
+)
+def test_strict_failure_is_reported_once(monthly_row, oil, days, error):
+    validator = DataValidator(schema.BSEESchemas.production_schema())
+    row = dict(monthly_row, MON_O_PROD_VOL=oil, DAYS_ON_PROD=days)
+    with pytest.raises(error) as caught:
+        validator.validate(row)
+    assert validator.errors == [caught.value]
+    assert caught.value.format_message() in validator.get_validation_report()
+
+
+def test_month_constraint_survives_schema_round_trip(tmp_path):
+    original = schema.ValidationSchema(name="Monthly")
+    original.add_field(
+        schema.FieldSchema("month", schema.DataType.DATE, date_format=DateFormat.YYYYMM)
+    )
+    path = tmp_path / "monthly.json"
+    path.write_text(json.dumps(original.to_dict()))
+    manager = ValidationManager()
+    manager.load_schema_from_file(path)
+    assert manager.validate_with_schema("Monthly", {"month": "202512"}) == (True, [])
+    with pytest.raises(DateFormatError):
+        manager.validate_with_schema("Monthly", {"month": "202513"})

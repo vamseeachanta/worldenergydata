@@ -95,7 +95,7 @@ def compare_depth_grids(
     cell = np.where(
         (iy[:, None] >= 0) & (ix[None, :] >= 0), iy[:, None] * nx + ix[None, :], -1
     ).ravel()
-    depth = np.asarray(reference.depth_m, dtype=float).ravel()
+    depth = np.ma.asarray(reference.depth_m, dtype=float).filled(np.nan).ravel()
     keep = cell >= 0
     cell, depth = cell[keep], depth[keep]
     finite = np.isfinite(depth)
@@ -108,7 +108,7 @@ def compare_depth_grids(
         _inside(candidate.latitude, y_step, reference.latitude)[:, None]
         & _inside(candidate.longitude, x_step, reference.longitude)[None, :]
     ).ravel()
-    cand = np.asarray(candidate.depth_m, dtype=float).ravel()
+    cand = np.ma.asarray(candidate.depth_m, dtype=float).filled(np.nan).ravel()
     present = np.isfinite(cand)
     with np.errstate(invalid="ignore", divide="ignore"):
         covered = np.where(total > 0, count / total, 0.0) >= min_valid_fraction

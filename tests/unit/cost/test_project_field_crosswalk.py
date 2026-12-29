@@ -635,6 +635,32 @@ def test_validation_parses_the_bytes_the_manifest_attests(api, tmp_path, monkeyp
         api.validate_repository(root)
 
 
+def test_documented_limit_of_each_files_closing_read(api, tmp_path, monkeypatch):
+    root = _checkout(tmp_path)
+    table = root / api.CURATED / "contract_awards.csv"
+    expected = len(api.load_cost_projects(root))
+    original_open = Path.open
+    reads = 0
+
+    def edit_after_table_check(path, *args, **kwargs):
+        nonlocal reads
+        if path == root / api.FIELD_IDENTITIES:
+            reads += 1
+            if reads == 2:  # Closing pass has already rehashed the CSV.
+                data = table.read_bytes().replace(b"PROJECT", b"PROJECT_NAME", 1)
+                table.write_bytes(data)
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", edit_after_table_check)
+    assert api.validate_repository(root)["accounted_for"] == expected
+    with pytest.raises(ValueError, match="invalid CSV PROJECT header"):
+        api.validate_repository(root)
+
+    guide = (ROOT / "docs/modules/cost/PROJECT_FIELD_CROSSWALK.md").read_text("utf-8")
+    for text in (guide, api._frozen_root.__doc__):
+        assert "after its closing read" in " ".join(text.split())
+
+
 def test_manifest_fails_when_an_input_changes_mid_build(api, tmp_path, monkeypatch):
     root = _checkout(tmp_path)
     table = root / api.CURATED / "contract_awards.csv"
