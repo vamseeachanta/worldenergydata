@@ -1,15 +1,16 @@
 # ABOUTME: Seeds the curated cost-basis CSVs from researched, individually-cited records.
-# ABOUTME: Issue #844 — every record here was read off a fetched page and carries its verbatim quote.
+# ABOUTME: Issue #844 — sourced observations carry a citation and a verbatim quote.
 """
 seed_cost_timeseries
 ====================
 
 Writes ``data/modules/cost/curated/cost_component_timeseries.csv`` and
-``sanctioned_projects.csv`` from the research records below, then appends the
+``sanctioned_projects.csv`` from the imported research records, then appends the
 FRED reference series (CPI / PPI / Brent / WTI) pulled live.
 On reruns, keep hand-curated records and add only missing seed entries.
 Within a series, source and segment, a sourced row can match one seed by
-quote or value. If only one segment is blank, both must match a unique seed.
+quote or value. When only one record has a segment, its quote and value
+must both match a unique seed.
 Only real prices distinguish basis years. Unsourced rows never replace seeds.
 Only fetched FRED series-years replace existing observations.
 
@@ -101,8 +102,9 @@ ACCESSED = date(2026, 7, 14)
 def _observation_key(row: CostObservation) -> tuple:
     """Group cost observations by series and source, before matching segments.
 
-    Accept schema-valid records with integer years and finite real values
-    (including NumPy scalars). Only TODO values and optional fields may be blank.
+    Accept CostObservation records with integer years from 1970 through 2040
+    and finite real values, including NumPy scalars. Only TODO values and
+    optional fields may be blank. Real prices always require a basis year.
     """
     if not isinstance(row, CostObservation):
         raise TypeError("expected a CostObservation")
@@ -135,7 +137,11 @@ def _observation_key(row: CostObservation) -> tuple:
 
 
 def main() -> int:
-    """Reseed from schema-valid CSVs and cost records. Takes no arguments."""
+    """Reseed from validated cost records and CSVs with the required headers.
+
+    Takes no arguments. Existing files may have no rows, and the segment
+    column may be entirely blank. A missing file is seeded from scratch.
+    """
     curated = curated_dir(PROJECT_ROOT)
 
     research_rows = (
