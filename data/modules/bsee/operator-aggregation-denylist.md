@@ -23,24 +23,28 @@ shortened public names from those rows, spacing variants of Exxon Mobil, and
 BP America, WPX, EOG and OXY explicitly requested in issue 420. The latter are
 policy additions, not assertions of ranking, ownership or corporate succession.
 
-Nine aliases are former names of listed operators. Each comes from a name-change
-remark (`TERM_REMARK`) in BSEE's
+Nine aliases come from eight name changes and one merger recorded in
+`TERM_REMARK` in BSEE's
 [Company Detail raw data](https://www.data.bsee.gov/Company/Files/CompanyRawData.zip),
 file `mv_companies_all.txt`, retrieved 24-Dec-2026.
+The [BSEE company directory, p. 582](https://www.data.bsee.gov/Company/Files/1070.pdf#page=582)
+gives the full name for 03362. The
+[1965 ownership filing, p. 23](https://ocdimage.emnrd.nm.gov/Imaging/FileStore/santafeadmin/AO/19969/PSEM0505547691_6_AO.pdf#page=23)
+records The Pure Oil Company's merger into Union Oil Company of California.
 
-| Listed operator | BSEE company no. | Former name in BSEE remark | Alias |
+| Listed operator | BSEE company no. | Predecessor name in BSEE remark | Alias |
 | --- | --- | --- | --- |
 | Talos ERT LLC | 02899 | Energy Resource Technology GOM, LLC (2018) | Energy Resource Technology |
 | Talos QN Exploration LLC | 03672 | QuarterNorth Energy LLC (2024) | QuarterNorth |
 | Talos Petroleum LLC | 01834 | Stone Energy Corporation (2018) | Stone Energy |
 | Talos Energy Ventures, LLC | 03026 | EnVen Energy Ventures, LLC (2023) | EnVen |
-| Kosmos Energy Gulf of Mexico Operating, LLC | 03362 | Deep Gulf Energy III, LLC (2018) | Deep Gulf Energy |
+| Kosmos Energy Gulf of Mexico Operations, LLC | 03362 | Deep Gulf Energy III, LLC (2018) | Deep Gulf Energy |
 | Woodside Energy (GOM) Inc. | 02010 | BHP Billiton Petroleum (GOM) Inc. (2022) | BHP Billiton |
 | Union Oil Company of California | 00058 (merged into 00003) | The Pure Oil Company (1965) | Pure Oil Company |
 | Hess Corporation | 00059 | Amerada Petroleum Corporation (date blank) | Amerada |
 | Chevron U.S.A. Inc. | 00078 | California Oil Company (1965) | California Oil Company |
 
-Table 1. Former names from BSEE name-change remarks.
+Table 1. Predecessor names from BSEE name-change and merger remarks.
 
 `BHP` by itself is not listed, because in well reports it usually means
 bottom-hole pressure. The remaining remarks for the listed company numbers

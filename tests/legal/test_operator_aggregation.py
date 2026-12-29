@@ -50,7 +50,7 @@ EXPECTED_ALIASES = [
 ]
 # Predecessor names of listed operators, transcribed independently from the
 # TERM_REMARK field of BSEE CompanyRawData.zip (mv_companies_all.txt), retrieved
-# 24-Dec-2026: (current listed name, BSEE company number, former name, alias).
+# 24-Dec-2026: (current listed name, BSEE company number, predecessor name, alias).
 PREDECESSORS = [
     (
         "Talos ERT LLC",
@@ -62,7 +62,7 @@ PREDECESSORS = [
     ("Talos Petroleum LLC", "01834", "Stone Energy Corporation", "Stone Energy"),
     ("Talos Energy Ventures, LLC", "03026", "EnVen Energy Ventures, LLC", "EnVen"),
     (
-        "Kosmos Energy Gulf of Mexico Operating, LLC",
+        "Kosmos Energy Gulf of Mexico Operations, LLC",
         "03362",
         "Deep Gulf Energy III, LLC",
         "Deep Gulf Energy",
@@ -199,7 +199,7 @@ def test_routine_narratives_do_not_block(tmp_path, text, warning):
 
 @pytest.mark.parametrize("current,number,former,alias", PREDECESSORS)
 def test_bsee_predecessor_names_block(tmp_path, current, number, former, alias):
-    """Each former name in a BSEE name-change remark blocks, in full and short."""
+    """Each predecessor name blocks in full and short form, including the merger."""
     assert current.split()[0] in {
         "Talos",
         "Kosmos",
@@ -226,10 +226,22 @@ def test_predecessor_aliases_leave_routine_words(tmp_path, text):
     assert "BLOCK" not in result.stdout
 
 
+def test_bsee_company_03362_name():
+    # BSEE company directory, p. 582.
+    name = "Kosmos Energy Gulf of Mexico Operations, LLC"
+    assert (name, "03362") in [(op, num) for op, num, *_ in PREDECESSORS]
+    notes = POLICY.with_suffix(".md").read_text(encoding="utf-8")
+    assert f"| {name} | 03362 |" in notes
+
+
 def test_predecessor_source_is_cited():
     policy = yaml.safe_load(POLICY.read_text(encoding="utf-8"))
-    urls = [entry["url"] for entry in policy["sources"]]
-    assert "https://www.data.bsee.gov/Company/Files/CompanyRawData.zip" in urls
+    sources = {entry["url"]: entry["title"] for entry in policy["sources"]}
+    title = sources["https://www.data.bsee.gov/Company/Files/CompanyRawData.zip"]
+    notes = POLICY.with_suffix(".md").read_text(encoding="utf-8")
+    for text in (title, notes):
+        assert "eight name changes and one merger" in " ".join(text.lower().split())
+    assert "00058 (merged into 00003) | The Pure Oil Company (1965)" in notes
 
 
 @pytest.mark.slow
