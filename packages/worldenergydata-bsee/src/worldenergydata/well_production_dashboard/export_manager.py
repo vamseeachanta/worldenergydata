@@ -13,7 +13,7 @@ from datetime import datetime
 from decimal import Decimal
 from numbers import Real
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import TemporaryDirectory
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -442,17 +442,15 @@ class WellDashboardExportManager:
             output_path = Path(output_path)
             output_path.parent.mkdir(parents=True, exist_ok=True)
 
-            stream = NamedTemporaryFile(
-                mode="w", encoding="utf-8", dir=output_path.parent, delete=False
-            )
-            temporary = Path(stream.name)
-            try:
-                with stream:
+            # Stage privately while letting normal file creation honor the umask.
+            with TemporaryDirectory(dir=output_path.parent) as directory:
+                temporary = Path(directory) / "report.json"
+                with temporary.open("w", encoding="utf-8") as stream:
                     json.dump(json_data, stream, indent=2, default=str, allow_nan=False)
+                if output_path.is_file():
+                    temporary.chmod(output_path.stat().st_mode & 0o777)
                 file_size = temporary.stat().st_size
                 temporary.replace(output_path)
-            finally:
-                temporary.unlink(missing_ok=True)
 
             return ExportResult(
                 success=True,
@@ -477,7 +475,7 @@ class WellDashboardExportManager:
 
     @classmethod
     def _well_key(cls, frame) -> Optional[str]:
-        """The one identifier column used to both select and count wells.
+        """The primary identifier column used to count wells.
 
         ``well_id`` when every row has a usable ID, else ``well_name`` when
         every row has a usable name, else None (wells cannot be attributed).
@@ -506,12 +504,21 @@ class WellDashboardExportManager:
             ):
                 raise ValueError("Wells filter must list non-blank identifiers")
             key = WellDashboardExportManager._well_key(selected)
-            if key is None and len(selected):
+            if key is None and (len(selected) or wells):
                 raise ValueError(
                     "A wells filter needs a well_id or well_name in every row"
                 )
             if key is not None:
-                selected = selected[selected[key].isin(wells)]
+                mask = selected[key].isin(wells)
+                missing = set(wells).difference(selected[key])
+                # Resolve names only for requests that did not match an ID.
+                if missing and key == "well_id" and "well_name" in selected:
+                    names = selected["well_name"].isin(missing)
+                    mask |= names
+                    missing.difference_update(selected.loc[names, "well_name"])
+                if missing:
+                    raise ValueError(f"Unknown wells: {missing}")
+                selected = selected[mask]
         if config.date_range is not None:
             if isinstance(config.date_range, str) or len(config.date_range) != 2:
                 raise ValueError("date_range must be a (start, end) pair")
@@ -894,7 +901,6 @@ class WellDashboardExportManager:
             dashboard_data["well_data"], pd.DataFrame
         ):
             df = dashboard_data["well_data"]
-            # Same identifier rule as the wells filter (_well_key).
             key = self._well_key(df)
             if key is not None:
                 summary["total_wells"] = df[key].nunique()

@@ -165,21 +165,26 @@ class DateRangeSelector:
         )
 
     def filter_by_date_range(
-        self, data: pd.DataFrame, start_date: date | str | None, end_date: date | str
+        self,
+        data: pd.DataFrame,
+        start_date: date | str | None,
+        end_date: date | str | None,
     ) -> pd.DataFrame:
         """Select observations from ``start_date`` through ``end_date``.
 
         Bounds are ``date``, ``datetime``/``pd.Timestamp`` or text that
-        ``pd.Timestamp`` parses; ``start_date`` may be ``None`` (no lower
-        bound). A calendar date (a ``date`` that is not a ``datetime``, or
+        ``pd.Timestamp`` parses. Either bound may be ``None`` to leave it open.
+        A calendar date (a ``date`` that is not a ``datetime``, or
         ISO date-only text such as ``"2024-01-02"``) includes that whole final
         day. A ``datetime``, ``pd.Timestamp`` or text with a time is an exact
-        cutoff, midnight included. Booleans, numbers, NaN/NaT, None as the end,
+        cutoff, midnight included. Booleans, numbers, NaN/NaT,
         timedelta, complex and malformed text raise ValueError.
 
-        The ``date`` column may mix ISO dates and timestamps. Missing dates are
-        never selected; numbers, booleans and other non-date values raise.
+        The ``date`` column may mix ISO dates and timestamps. With an active
+        bound, missing dates are excluded and other non-date values raise.
         """
+        if start_date is None and end_date is None:
+            return data.copy()
         if "date" not in data.columns:
             return data.iloc[:0].copy()
 
@@ -206,6 +211,9 @@ class DateRangeSelector:
             if stamp.tzinfo is None and dates.dt.tz is not None:
                 stamp = stamp.tz_localize(dates.dt.tz)
             return stamp
+
+        if end_date is None:
+            return data[dates >= bound(start_date)].copy()
 
         end = bound(end_date)
         whole_day = not isinstance(end_date, datetime)

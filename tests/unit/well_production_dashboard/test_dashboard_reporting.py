@@ -1,6 +1,8 @@
 """Regression cases for well production reports and interactive selections."""
 
 import json
+import os
+import stat
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -26,6 +28,19 @@ from worldenergydata.well_production_dashboard.interactive_components import (
 @pytest.fixture
 def manager():
     return WellDashboardExportManager()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file permissions")
+def test_json_report_permissions(manager, tmp_path):
+    path = tmp_path / "report.json"
+    reference = tmp_path / "normal.json"
+    reference.write_text("{}")
+    assert manager.export_to_json({}, path, ExportConfiguration()).success
+    assert stat.S_IMODE(path.stat().st_mode) == stat.S_IMODE(reference.stat().st_mode)
+
+    path.chmod(0o640)
+    assert manager.export_to_json({}, path, ExportConfiguration()).success
+    assert stat.S_IMODE(path.stat().st_mode) == 0o640
 
 
 def test_failed_json_overwrite_preserves_report(manager, tmp_path):
@@ -78,6 +93,7 @@ def test_invalid_verification_fraction(manager, field, value):
 def test_filtered_sections(manager, selection, tmp_path):
     frame = pd.DataFrame(
         {
+            "well_id": ["W1", "W2"],
             "well_name": ["A", "B"],
             "date": ["2024-01-31 12:00", "2024-02-01 12:00"],
             "oil_production": [100, 300],
@@ -105,6 +121,28 @@ def test_filtered_sections(manager, selection, tmp_path):
     pdf = manager._prepare_pdf_data(data, config)
     assert pdf["sections"][0]["content"]["total_production_oil"] == 100
     assert len(frame) == 2
+
+
+@pytest.mark.parametrize("wells", [["missing"], ["W1", "missing"]])
+def test_unmatched_well_fails_export(manager, tmp_path, wells):
+    frame = pd.DataFrame({"well_id": ["W1", "W2"], "well_name": ["A", "B"]})
+    data = {"well_data": frame}
+    config = ExportConfiguration(wells_filter=wells, formats=["json", "excel", "pdf"])
+    for fmt in config.formats:
+        export = getattr(manager, f"export_to_{fmt}")
+        result = export(data, tmp_path / f"report.{fmt}", config)
+        assert not result.success
+        assert "missing" in result.error_message
+    with pytest.raises(ValueError, match="missing"):
+        manager.export_batch(data, str(tmp_path / "batch"), config)
+    assert not list(tmp_path.iterdir())
+
+
+def test_mixed_well_ids_and_names(manager):
+    frame = pd.DataFrame({"well_id": [1, 2, 3], "well_name": ["A", "B", "C"]})
+    config = ExportConfiguration(wells_filter=[1, "B"])
+    report = manager.prepare_export_data({"well_data": frame}, config)
+    assert report["production_data"]["Well Name"] == ["A", "B"]
 
 
 def test_missing_quantities_are_unknown(manager):
@@ -183,6 +221,14 @@ def test_mixed_scores():
         frame, {"quality_min": 70}
     )
     assert selected["quality_score"].tolist() == [95]
+
+
+def test_default_quality_filter():
+    frame = pd.DataFrame({"quality_score": [95, None, 30]})
+    selected = InteractiveDashboardComponents().apply_all_filters(
+        frame, {"quality_min": "all"}
+    )
+    pd.testing.assert_frame_equal(selected, frame)
 
 
 def test_failed_filter_propagates():
@@ -276,12 +322,17 @@ def test_explicit_midnight_cutoff(end, expected):
     assert selected["oil"].sum() == expected
 
 
+@pytest.mark.parametrize("start, expected", [(None, 210), ("2024-01-02", 110)])
+def test_cleared_end_date(start, expected):
+    selected = DateRangeSelector().filter_by_date_range(_noon_frame(), start, None)
+    assert selected["oil"].sum() == expected
+
+
 @pytest.mark.parametrize(
     "bad",
     [
         True,
         np.bool_(True),
-        None,
         np.nan,
         pd.NaT,
         20240102,
@@ -298,9 +349,8 @@ def test_invalid_date_bounds(bad):
     selector = DateRangeSelector()
     with pytest.raises(ValueError):
         selector.filter_by_date_range(_noon_frame(), "2024-01-01", bad)
-    if bad is not None:
-        with pytest.raises(ValueError):
-            selector.filter_by_date_range(_noon_frame(), bad, "2024-01-02")
+    with pytest.raises(ValueError):
+        selector.filter_by_date_range(_noon_frame(), bad, "2024-01-02")
 
 
 @pytest.mark.parametrize(

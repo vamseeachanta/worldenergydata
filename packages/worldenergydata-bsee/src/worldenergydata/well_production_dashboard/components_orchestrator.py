@@ -80,7 +80,7 @@ class InteractiveDashboardComponents:
         filter_chain.clear()
 
         # Add quality filter
-        if filters.get("quality_min") is not None:
+        if filters.get("quality_min") not in (None, "all"):
             filter_chain.add_filter(
                 "quality",
                 lambda df: self.components["quality_filter"].filter_by_quality(
