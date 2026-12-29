@@ -14,7 +14,7 @@ Examples:
 """
 
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from enum import Enum
 from pathlib import Path
 from typing import Optional
@@ -688,10 +688,10 @@ def export(
         DataSource.all, "--source", "-s", help="Data source to export"
     ),
     start_date: Optional[str] = typer.Option(
-        None, "--start-date", help="Start date filter (YYYY-MM-DD)"
+        None, "--start-date", help="First calendar day to include (YYYY-MM-DD)"
     ),
     end_date: Optional[str] = typer.Option(
-        None, "--end-date", help="End date filter (YYYY-MM-DD)"
+        None, "--end-date", help="Last calendar day to include (YYYY-MM-DD)"
     ),
     limit: Optional[int] = typer.Option(
         None, "--limit", min=1, help="Limit number of records to export"
@@ -701,23 +701,47 @@ def export(
     ),
 ) -> None:
     """
-    Export marine safety incident data to various formats.
+    Export incidents to CSV or JSON, newest first.
+
+    Both dates include the full day as recorded. Omit either bound to leave
+    that side open. A positive integer limit applies after filtering. An empty
+    result replaces the output with a CSV header or an empty JSON array.
 
     Examples:
         worldenergydata marine-safety export csv --output incidents.csv
         worldenergydata marine-safety export json --output incidents.json --source uscg
     """
-    for value in (start_date, end_date):
-        if value is not None:
-            try:
-                if date.fromisoformat(value).isoformat() != value:
-                    raise ValueError
-            except ValueError:
-                raise typer.BadParameter(
-                    "Expected a calendar date in YYYY-MM-DD format"
-                )
-    if start_date and end_date and start_date > end_date:
-        raise typer.BadParameter("--start-date must not be later than --end-date")
+    from pandas.api.types import is_integer
+
+    from worldenergydata.common.validation import DateRangeSchema
+
+    # Direct callers bypass Typer's argument conversion.
+    for name, value, expected in (
+        ("format", export_format, ExportFormat),
+        ("output", output, Path),
+        ("source", source, DataSource),
+        ("verbose", verbose, bool),
+    ):
+        if not isinstance(value, expected):
+            raise typer.BadParameter(f"Expected {expected.__name__} for {name}")
+    if limit is not None:
+        if not is_integer(limit) or limit < 1:
+            raise typer.BadParameter("--limit must be a positive integer")
+        limit = int(limit)
+
+    first = date.min.isoformat() if start_date is None else start_date
+    last = date.max.isoformat() if end_date is None else end_date
+    try:
+        dates = DateRangeSchema.model_validate_strings(
+            {"start_date": first, "end_date": last}, strict=True
+        )
+        # The schema also parses numeric timestamps. Require literal ISO dates.
+        if (dates.start_date.isoformat(), dates.end_date.isoformat()) != (first, last):
+            raise ValueError
+    except ValueError as exc:
+        raise typer.BadParameter(
+            "Expected ordered calendar dates in YYYY-MM-DD format"
+        ) from exc
 
     try:
         console.print(
@@ -727,7 +751,7 @@ def export(
                 f"Output: {output}\n"
                 f"Source: {source.value}\n"
                 f"Start Date: {start_date or 'All'}\n"
-                f"End Date: {end_date or 'Current'}\n"
+                f"End Date: {end_date or 'All'}\n"
                 f"Limit: {limit or 'None'}",
                 border_style="cyan",
             )
@@ -775,9 +799,14 @@ def export(
                             query += " AND incident_date >= ?"
                             params.append(start_date)
 
-                        if end_date:
-                            query += " AND incident_date <= ?"
-                            params.append(end_date)
+                        # Seeded ISO timestamps sort after their date prefix.
+                        # Stop at the next midnight unless the range is open
+                        # or already ends on the last representable date.
+                        if dates.end_date < date.max:
+                            query += " AND incident_date < ?"
+                            params.append(
+                                (dates.end_date + timedelta(days=1)).isoformat()
+                            )
 
                         query += " ORDER BY incident_date DESC"
 

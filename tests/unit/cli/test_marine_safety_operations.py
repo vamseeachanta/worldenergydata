@@ -5,12 +5,21 @@ import json
 import sqlite3
 import sys
 from contextlib import closing
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
+import typer
+from click.testing import CliRunner as ClickRunner
 from typer.testing import CliRunner
 
-from worldenergydata.cli.commands.marine_safety import app
+from worldenergydata.cli.commands.marine_safety import (
+    DataSource,
+    ExportFormat,
+    app,
+    export,
+)
 from worldenergydata.marine_safety import cli_db
 
 
@@ -83,6 +92,80 @@ def test_empty_export_replaces_previous_rows(incidents, fmt):
             assert list(reader) == []
     else:
         assert json.loads(path.read_text()) == []
+
+
+@pytest.mark.parametrize("fmt", ["csv", "json"])
+def test_export_includes_entire_end_day_from_seed(fmt):
+    assert invoke("db", "init").exit_code == 0
+    Path("uscg.csv").write_text(
+        "incident_id,date,description\n"
+        "1,2024-02-29T00:00:00,Midnight\n"
+        "2,2024-02-29T12:30:00,Midday\n"
+        "3,2024-02-29T23:59:59.999999,Last instant\n"
+        "4,2024-03-01T00:00:00,Following midnight\n"
+    )
+    seed = ClickRunner().invoke(cli_db.db, ["seed", "--data-dir", "."])
+    assert seed.exit_code == 0, seed.output
+    path = Path(f"incidents.{fmt}")
+    args = ("export", fmt, "-o", str(path))
+    assert invoke(*args).exit_code == 0
+    assert "2024-03-01T00:00:00" in path.read_text()
+
+    result = invoke(*args, "--start-date", "2024-02-29", "--end-date", "2024-02-29")
+    assert result.exit_code == 0, result.output
+    with path.open() as stream:
+        rows = list(csv.DictReader(stream)) if fmt == "csv" else json.load(stream)
+    assert [row["incident_date"] for row in rows] == [
+        "2024-02-29T23:59:59.999999",
+        "2024-02-29T12:30:00",
+        "2024-02-29T00:00:00",
+    ]
+    assert "Records: 3" in result.output
+
+
+def test_export_accepts_numpy_integer_limit(incidents):
+    path = Path("out.json")
+    export(ExportFormat.json, path, DataSource.all, None, None, np.int32(1), False)
+    assert [row["incident_date"] for row in json.loads(path.read_text())] == [
+        "2024-03-01"
+    ]
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["export_format", "output", "source", "start_date", "end_date", "limit", "verbose"],
+)
+def test_export_rejects_invalid_callback_inputs_before_writing(incidents, field):
+    path = Path("out.json")
+    path.write_text("previous report")
+    options = dict(
+        export_format=ExportFormat.json,
+        output=path,
+        source=DataSource.all,
+        start_date=None,
+        end_date=None,
+        limit=None,
+        verbose=False,
+    )
+    invalid = [
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2024, 2, 29),
+        np.datetime64("2024-02-29"),
+        1j,
+        "invalid",
+    ]
+    if field != "verbose":
+        invalid.append(True)
+    if field not in {"start_date", "end_date", "limit"}:
+        invalid.append(None)
+    for value in invalid:
+        with pytest.raises(typer.BadParameter):
+            export(**{**options, field: value})
+        assert path.read_text() == "previous report"
 
 
 def test_export_needs_database():
