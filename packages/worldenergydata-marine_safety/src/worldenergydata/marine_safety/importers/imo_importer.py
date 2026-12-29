@@ -17,6 +17,8 @@ from the split sub-modules for backward compatibility.
 """
 
 import csv
+import hashlib
+import json
 import logging
 import re
 from decimal import Decimal
@@ -252,12 +254,14 @@ class IMOGISISImporter(BaseImporter):
 
             # Generate source_incident_id if not present
             if "source_incident_id" not in parsed:
-                # Create ID from date + IMO number or vessel name
+                # Date and vessel can describe several different casualties.
                 date_part = str(parsed.get("incident_date", "")).replace("-", "")[:8]
                 vessel_part = parsed.get("imo_number") or parsed.get(
                     "vessel_name", "UNKNOWN"
                 )
-                parsed["source_incident_id"] = f"IMO-{date_part}-{vessel_part}"
+                parsed["legacy_id"] = f"IMO-{date_part}-{vessel_part}"
+                row = json.dumps(raw_record, sort_keys=True, default=str).encode()
+                parsed["source_incident_id"] = f"IMO-{hashlib.sha256(row).hexdigest()}"
 
             # Set source agency
             parsed["source_agency"] = DataSource.IMO.value
@@ -495,8 +499,16 @@ class IMOGISISImporter(BaseImporter):
         self._vessel_cache[cache_key] = vessel.vessel_id
         return vessel.vessel_id
 
-    # is_duplicate comes from BaseImporter: it also rejects an incident ID
-    # repeated within one file, which the database cannot see before commit.
+    def is_duplicate_parsed(self, parsed_record: Dict[str, Any]) -> bool:
+        if super().is_duplicate_parsed(parsed_record):
+            return True
+        # An older import may already contain this row under its date/vessel ID.
+        legacy_id = parsed_record.get("legacy_id")
+        if legacy_id and super().is_duplicate_parsed(
+            {**parsed_record, "source_incident_id": legacy_id}
+        ):
+            raise ValueError(f"Cannot reconcile ambiguous IMO identifier {legacy_id}")
+        return False
 
     def create_incident_causes(
         self,

@@ -12,8 +12,6 @@ from loguru import logger
 
 from worldenergydata.bsee.analysis.well_rig_days import WellRigDays
 from worldenergydata.bsee.data.utils.api_well_normalizer import (
-    api_matches,
-    normalize_api_well_number,
     select_by_api,
 )
 
@@ -815,11 +813,8 @@ class WellAPI12:
 
         Sidetracks and bypasses share an API10, so the row is matched on the
         full API12, comparing int, float and string spellings alike (#493:
-        every Julia sidetrack was labelled ST00BP00). A borehole without a
-        row of its own takes only the well name from an API10 sibling and
-        keeps its own API12 in place of the unknown suffix, for example
-        "JU102-608124003301"; a sibling's suffix is never borrowed. Without
-        a metadata table or any matching well, the bare API12 is returned.
+        every Julia sidetrack was labelled ST00BP00). Names can also vary
+        within an API10. Without an exact match, use the bare API12.
         """
         fallback = str(api12)
         df = getattr(self, "output_data_api12_df", None)
@@ -837,12 +832,7 @@ class WellAPI12:
                 if name and suffix:
                     return f"{name}-{suffix}"
                 return f"{name}-{fallback}" if name else fallback
-            key = normalize_api_well_number(pd.Series([api12])).iloc[0]
-            if pd.isna(key) or len(key) != 12 or "API10" not in df.columns:
-                return fallback
-            siblings = df[api_matches(df["API10"], key[:10])]
-            names = [n for n in siblings["Well Name"].map(text) if n]
-            return f"{names[0]}-{fallback}" if names else fallback
+            return fallback
         except Exception:
             return fallback
 

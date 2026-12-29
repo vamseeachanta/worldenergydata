@@ -32,14 +32,14 @@
       "rig_identity": {
         "status": "absent",
         "native_fields": [],
-        "evidence": "No field or definition containing RIG or CONTRACTOR in the 108-page layout. The organisation fields are DA-OPERATOR-NUMBER and DA-OPERATOR-NAME, defined as the operator reported on Form W-1."
+        "evidence": "No field or definition containing RIG or CONTRACTOR in the 108-page layout. In OGA049M (PDF page 29), DA-OPERATOR-NUMBER is reported on Form W-1 alongside DA-OPERATOR-NAME. DA-PERMIT-OPERATOR-NUMBER is approved by the RRC for the permit. The two numbers can differ."
       },
       "contractor": {
         "status": "absent",
         "native_fields": [],
         "evidence": "Only the operator (P-5 organisation) is named; an operator is not a drilling contractor."
       },
-      "operator_fields": ["DA-OPERATOR-NUMBER", "DA-OPERATOR-NAME"],
+      "operator_fields": ["DA-OPERATOR-NUMBER", "DA-OPERATOR-NAME", "DA-PERMIT-OPERATOR-NUMBER"],
       "rights": "Public RRC data set; reuse terms not recorded in this assessment. No raw bytes are committed.",
       "freshness": "Data refreshed nightly per the RRC page; layout guide dated 2004.",
       "disposition": "unqualified"

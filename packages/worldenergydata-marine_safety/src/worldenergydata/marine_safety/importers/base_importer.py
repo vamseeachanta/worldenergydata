@@ -11,6 +11,7 @@ from typing import Any, Dict, Generator, List, Optional, Set, Tuple
 from sqlalchemy.orm import Session
 
 from worldenergydata.common import get_logger
+from worldenergydata.marine_safety.database.models import Incident
 
 logger = get_logger(__name__)
 
@@ -126,6 +127,7 @@ class BaseImporter(ABC):
         """
         logger.info(f"Starting import from {self.source_path}")
 
+        self.stats = dict.fromkeys(self.stats, 0)
         batch = []
         records_processed = 0
 
@@ -152,13 +154,21 @@ class BaseImporter(ABC):
                     self.stats["errors"] += 1
                     continue
 
-                # Check for duplicates
-                if skip_duplicates and self.is_duplicate(model_instance):
+                # Only check again if mapping supplied or changed the key.
+                key = self._record_key(model_instance)
+                parsed_key = (
+                    parsed.get("source_agency"),
+                    parsed.get("source_incident_id"),
+                )
+                if (
+                    skip_duplicates
+                    and key != parsed_key
+                    and self.is_duplicate(model_instance)
+                ):
                     self.stats["duplicates"] += 1
                     continue
 
                 # Add to batch
-                key = self._record_key(model_instance)
                 if key is not None:
                     self._seen_keys.add(key)
                 batch.append(model_instance)
@@ -184,7 +194,14 @@ class BaseImporter(ABC):
         except Exception as e:
             logger.error(f"Import failed: {e}")
             self.session.rollback()
+            # Flushed related rows may have been rolled back with the batch.
+            for name in ("_location_cache", "_vessel_cache", "_company_cache"):
+                cache = getattr(self, name, None)
+                if cache is not None:
+                    cache.clear()
             raise
+        finally:
+            self._seen_keys.clear()
 
         logger.info(f"Import complete: {self.stats}")
         return self.stats
@@ -263,13 +280,14 @@ class BaseImporter(ABC):
         return existing is not None
 
     def is_duplicate_parsed(self, parsed_record: Dict[str, Any]) -> bool:
-        """Check a parsed record for a repeat before it is mapped.
-
-        The default returns False and leaves the check to ``is_duplicate``
-        after mapping. Importers whose ``map_to_model`` creates related rows
-        override this so a rejected repeat creates nothing.
-        """
-        return False
+        """Check the incident key before mapping can create related rows."""
+        agency = parsed_record.get("source_agency")
+        incident_id = parsed_record.get("source_incident_id")
+        if not agency or not incident_id:
+            return False
+        return self.is_duplicate(
+            Incident(source_agency=agency, source_incident_id=incident_id)
+        )
 
     def get_stats(self) -> Dict[str, int]:
         """
