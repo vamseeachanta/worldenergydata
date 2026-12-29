@@ -24,6 +24,8 @@ Nothing is fetched.
 
 import sys
 import zipfile
+from math import isfinite
+from numbers import Real
 from pathlib import Path
 
 import pandas as pd
@@ -145,19 +147,37 @@ def wind_units(path: Path) -> pd.DataFrame:
     )
 
 
+def _valid_capacity(value, *, allow_zero=False):
+    return (
+        isinstance(value, Real)
+        and not isinstance(value, bool)
+        and isfinite(value)
+        and (value >= 0 if allow_zero else value > 0)
+    )
+
+
 def late_projects(
     units: pd.DataFrame, turbines: pd.DataFrame, year: int
 ) -> pd.DataFrame:
     """Projects that USWTDB dates by ``year`` and EIA dates later (rule in the module text)."""
     standing = turbines[(turbines["p_year"] <= year) & turbines["eia_id"].notna()]
-    uswtdb = standing.groupby(standing["eia_id"].astype(int))["t_cap"].sum() / 1000
+    capacities = standing.astype({"eia_id": int}).groupby("eia_id")["t_cap"]
     rows = []
     for plant, group in units.groupby("plant"):
-        if plant not in uswtdb.index or group["retired"].notna().any():
+        if plant not in capacities.groups or group["retired"].notna().any():
             continue
+        if group[["year", "month"]].isna().to_numpy().any():
+            raise ValueError(f"Incomplete operating date for plant {plant}")
         if (group["year"] <= year).any():
             continue
-        counted = min(uswtdb[plant], group["mw"].sum())
+        kw = capacities.get_group(plant)
+        if not all(map(_valid_capacity, kw)) or not all(
+            map(_valid_capacity, group["mw"])
+        ):
+            raise ValueError(f"Invalid capacity for plant {plant}")
+        uswtdb_mw = kw.sum() / 1000
+        eia_mw = group["mw"].sum()
+        counted = min(uswtdb_mw, eia_mw)
         if counted < MIN_MW:
             continue
         first = group.sort_values(["year", "month"]).iloc[0]
@@ -167,10 +187,10 @@ def late_projects(
                 "eia_plant_code": plant,
                 "project": first["name"],
                 "state": first["state"],
-                "uswtdb_mw_by_year_end": round(uswtdb[plant], 1),
+                "uswtdb_mw_by_year_end": uswtdb_mw,
                 "eia_in_service": f"{int(first['year'])}-{int(first['month']):02d}",
-                "eia_mw": round(group["mw"].sum(), 1),
-                "counted_mw": round(counted, 1),
+                "eia_mw": eia_mw,
+                "counted_mw": counted,
             }
         )
     return pd.DataFrame(rows, columns=PROJECT_COLUMNS[:-1])
@@ -203,10 +223,18 @@ def status_at_the_time(path: Path, year: int) -> dict[int, str]:
 
 def gap_by_year(series: pd.DataFrame, projects: pd.DataFrame) -> pd.DataFrame:
     """Gap, capacity of the projects EIA dates later, and what is left, per year."""
+    if projects.duplicated(["year", "eia_plant_code"]).any():
+        raise ValueError("Duplicate year and EIA plant code")
+    if not all(map(_valid_capacity, projects["counted_mw"])):
+        raise ValueError("Invalid counted project MW")
     counted = projects.groupby("year")["counted_mw"].agg(["sum", "count"])
     rows = []
     for year in GAP_YEARS:
         s = series.loc[year]
+        if not _valid_capacity(s["doe_total_mw"]) or not _valid_capacity(
+            s["eia_total_mw"], allow_zero=True
+        ):
+            raise ValueError(f"Invalid total MW for {year}")
         gap = s["doe_total_mw"] - s["eia_total_mw"]
         later, n = counted.loc[year] if year in counted.index else (0.0, 0)
         left = gap - later

@@ -6,7 +6,9 @@ values are worked by hand in each docstring.
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -66,6 +68,30 @@ def test_block_mean_differences_and_counts() -> None:
     assert result["max_abs_difference_m"] == pytest.approx(10.0)
     assert result["median_abs_relative_difference"] == pytest.approx(0.01)
     assert result["reference_cells_per_candidate_cell"] == 4
+
+
+def test_report_identifies_the_interior_cell_count_as_a_median() -> None:
+    terrain = Path(__file__).resolve().parents[3] / "docs/data-sources/terrain"
+    report = (terrain / "gebco-boem-comparison.md").read_text(encoding="utf-8")
+    record = terrain / "gebco-boem-comparison-2026-12-26.json"
+    boxes = json.loads(record.read_text(encoding="utf-8"))["boxes"]
+    for box in boxes:
+        count = box["reference_cells_per_candidate_cell"]
+        assert f"median of {count:,} BOEM cells per interior GEBCO cell" in " ".join(
+            report.split()
+        )
+
+
+@pytest.mark.parametrize("missing", ["reference_incomplete", "candidate_missing"])
+def test_masked_depths_cannot_give_perfect_agreement(missing: str) -> None:
+    axis = _reference().longitude
+    ref = np.ma.array(np.full((4, 4), 100), mask=missing == "reference_incomplete")
+    cand = np.ma.array(np.full((2, 2), 100), mask=missing == "candidate_missing")
+    result = compare_depth_grids(DepthGrid(axis, axis, ref), _candidate(cand))
+    assert result["paired_cells"] == 0
+    assert result["paired_fraction"] == 0
+    assert result["excluded"][missing] == 4
+    assert result["rms_difference_m"] is None
 
 
 def test_partial_reference_coverage_is_counted_when_allowed() -> None:

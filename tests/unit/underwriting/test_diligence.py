@@ -431,3 +431,26 @@ def test_committed_worked_answer_matches_generator(tmp_path, line_ending):
         assert (checkout / name).read_bytes().replace(b"\r\n", b"\n") == (
             tmp_path / "pack" / name
         ).read_bytes()
+
+
+def test_duplicate_observation_uses_calendar_date(payload):
+    production = payload["observations"][-1]
+    production.update(observed_on="2026-03-10", locator="meter-row-7")
+    payload["observations"] = [production, dict(production, observed_on="20260310")]
+    with pytest.raises(ValueError, match="Duplicate observation"):
+        build_pack(payload)
+
+
+def test_measurement_cannot_postdate_source_retrieval(payload):
+    payload["as_of"] = "2026-03-31"
+    payload["sources"][0].update(
+        status="downloaded", retrieved_at="2026-03-13T00:30:00+01:00"
+    )
+    production = payload["observations"][-1]
+    payload["observations"] = [production]
+    production["observed_on"] = "2026-03-12"
+    assert build_pack(payload)["observation_count"] == 1
+    for day in ("2026-03-13", "2026-03-16"):
+        production["observed_on"] = day
+        with pytest.raises(ValueError, match="retrieval"):
+            build_pack(payload)
