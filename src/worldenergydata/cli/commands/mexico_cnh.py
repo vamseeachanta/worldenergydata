@@ -15,15 +15,17 @@ Examples:
     worldenergydata mexico-cnh scrape --types production wells
     worldenergydata mexico-cnh download-open-data --output ./data/mexico_cnh
     worldenergydata mexico-cnh status --verbose
-    worldenergydata mexico-cnh validate-clave 01-01-01-00001
+    worldenergydata mexico-cnh validate-clave 01-58-030-036-00006-00
 """
 
+import re
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
 import typer
+from pydantic import validate_call
 from rich.console import Console
 from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
@@ -477,230 +479,96 @@ def download_open_data(
 
 
 @app.command("validate-clave")
+@validate_call(config={"strict": True})
 def validate_clave(
-    clave: str = typer.Argument(
-        ...,
-        help="Mexican well key (Clave del Pozo) to validate (e.g., '01-01-01-00001')",
-    ),
-    verbose: bool = typer.Option(
-        False,
-        "--verbose",
-        "-v",
-        help="Show detailed validation information",
-    ),
+    clave: Annotated[str, typer.Argument(help="Mexican well key (Clave del Pozo)")],
+    verbose: Annotated[
+        bool,
+        typer.Option("--verbose", "-v", help="Show detailed validation information"),
+    ] = False,
 ) -> None:
     """
     Validate and parse a Mexican well key (Clave del Pozo).
 
-    Checks if the provided well key follows CNH format standards
-    and displays parsed components including region, basin, and well number.
+    Pass 17 ASCII digits plus an optional two-digit extension, either compact
+    or in groups separated by hyphens or spaces. Well type 00 is invalid.
+    The well code contains the operator registration and consecutive well number.
+    The verbose flag also shows the compact key.
 
     Examples:
-        worldenergydata mexico-cnh validate-clave 01-01-01-00001
-        worldenergydata mexico-cnh validate-clave 02-03-05-00123 --verbose
+        worldenergydata mexico-cnh validate-clave 01-58-030-036-00006-00
+        worldenergydata mexico-cnh validate-clave 0158030036000060001 --verbose
     """
-    try:
-        # Mexican well key format: RR-CC-AA-NNNNN
-        # RR = Region code (01-07)
-        # CC = Basin/Cuenca code
-        # AA = Area/Activo code
-        # NNNNN = Well number (5 digits)
-
-        validation_result = {
-            "valid": False,
-            "format": None,
-            "region_code": None,
-            "region_name": None,
-            "basin_code": None,
-            "area_code": None,
-            "well_number": None,
-            "errors": [],
-        }
-
-        # Region names mapping
-        regions = {
-            "01": "Noroeste",
-            "02": "Norte",
-            "03": "Sur",
-            "04": "Golfo de Mexico Norte",
-            "05": "Golfo de Mexico Sur",
-            "06": "Sureste Terrestre",
-            "07": "Aguas Profundas",
-        }
-
-        # Remove common separators for parsing
-        cleaned = clave.replace("-", "").replace(" ", "").upper()
-
-        # Check length
-        if len(cleaned) < 11:
-            validation_result["errors"].append(
-                f"Clave too short: {len(cleaned)} characters (expected 11+)"
-            )
-        elif len(cleaned) > 14:
-            validation_result["errors"].append(
-                f"Clave too long: {len(cleaned)} characters (expected 11-14)"
-            )
-        else:
-            try:
-                # Parse clave components
-                # Standard format: RRCCAANNNNN
-                idx = 0
-
-                validation_result["region_code"] = cleaned[idx : idx + 2]
-                idx += 2
-
-                validation_result["basin_code"] = cleaned[idx : idx + 2]
-                idx += 2
-
-                validation_result["area_code"] = cleaned[idx : idx + 2]
-                idx += 2
-
-                validation_result["well_number"] = cleaned[idx:]
-
-                # Validate region code
-                region = validation_result["region_code"]
-                if region in regions:
-                    validation_result["region_name"] = regions[region]
-                else:
-                    validation_result["errors"].append(
-                        f"Invalid region code: {region} (expected 01-07)"
-                    )
-
-                # Validate numeric fields
-                for field_name, value in [
-                    ("basin_code", validation_result["basin_code"]),
-                    ("area_code", validation_result["area_code"]),
-                    ("well_number", validation_result["well_number"]),
-                ]:
-                    if value and not value.isdigit():
-                        validation_result["errors"].append(
-                            f"Invalid {field_name}: '{value}' (must be numeric)"
-                        )
-
-                # Validate well number length
-                well_num = validation_result["well_number"]
-                if well_num and len(well_num) < 5:
-                    validation_result["errors"].append(
-                        f"Well number too short: {len(well_num)} digits (expected 5+)"
-                    )
-
-                if not validation_result["errors"]:
-                    validation_result["valid"] = True
-                    validation_result["format"] = "CNH Standard"
-
-            except (IndexError, ValueError) as e:
-                validation_result["errors"].append(f"Parse error: {str(e)}")
-
-        # Display results
-        if validation_result["valid"]:
-            console.print(
-                Panel(
-                    f"[bold green]Valid Mexican Well Key (Clave del Pozo)[/bold green]\n\n"
-                    f"Input: {clave}\n"
-                    f"Format: {validation_result['format']}",
-                    border_style="green",
-                )
-            )
-        else:
-            console.print(
-                Panel(
-                    f"[bold red]Invalid Clave del Pozo[/bold red]\n\n"
-                    f"Input: {clave}\n"
-                    f"Errors: {'; '.join(validation_result['errors'])}",
-                    border_style="red",
-                )
-            )
-
-        # Show parsed components
-        components_table = Table(
-            title="Clave Components", show_header=True, header_style="bold cyan"
-        )
-        components_table.add_column("Component")
-        components_table.add_column("Value")
-        components_table.add_column("Description")
-
-        if validation_result["region_code"]:
-            components_table.add_row(
-                "Region Code",
-                validation_result["region_code"],
-                validation_result.get("region_name", "Unknown region"),
-            )
-        if validation_result["basin_code"]:
-            components_table.add_row(
-                "Basin Code",
-                validation_result["basin_code"],
-                "Cuenca (Basin) identifier",
-            )
-        if validation_result["area_code"]:
-            components_table.add_row(
-                "Area Code",
-                validation_result["area_code"],
-                "Activo (Area/Asset) identifier",
-            )
-        if validation_result["well_number"]:
-            components_table.add_row(
-                "Well Number",
-                validation_result["well_number"],
-                "Unique well sequence number",
-            )
-
-        console.print(components_table)
-
-        # Format examples
-        if verbose or not validation_result["valid"]:
-            console.print("\n[dim]Valid Mexican Clave del Pozo formats:[/dim]")
-            console.print("[dim]  01-01-01-00001  (standard format with dashes)[/dim]")
-            console.print("[dim]  0101010001      (compact format)[/dim]")
-            console.print("\n[dim]Components: RR-CC-AA-NNNNN[/dim]")
-            console.print("[dim]  RR = Region code (01-07)[/dim]")
-            console.print("[dim]  CC = Basin/Cuenca code[/dim]")
-            console.print("[dim]  AA = Area/Activo code[/dim]")
-            console.print("[dim]  NNNNN = Well sequence number[/dim]")
-            console.print("\n[dim]Regions:[/dim]")
-            for code, name in regions.items():
-                console.print(f"[dim]  {code} = {name}[/dim]")
-
-        if not validation_result["valid"]:
-            raise typer.Exit(1)
-
-    except typer.Exit:
-        raise
-    except Exception as e:
-        console.print(f"[red]Error:[/red] {str(e)}")
+    # CNH Annex I, section 4.III(d). Preserve leading zeros in both parts.
+    # https://sidof.segob.gob.mx/notas/docFuente/5709565
+    key = clave.strip().replace(" ", "-")
+    if "-" in key and not re.fullmatch(
+        r"[0-9]{2}-[0-9]{2}-[0-9]{3}-[0-9]{3}-?[0-9]{5}-[0-9]{2}(-[0-9]{2})?", key
+    ):
+        console.print("[red]Invalid Clave del Pozo. Check field boundaries.[/red]")
         raise typer.Exit(1)
+    digits = key.replace("-", "")
+    if not re.fullmatch(r"(?!00)[0-9]{17}([0-9]{2})?", digits):
+        console.print(
+            "[red]Invalid Clave del Pozo. Expected 17 or 19 digits and a well type.[/red]"
+        )
+        raise typer.Exit(1)
+
+    console.print(
+        "[green]Valid Clave del Pozo format[/green] (code assignments unchecked)"
+    )
+    table = Table(title="Clave Components")
+    table.add_column("Component")
+    table.add_column("Value")
+    table.add_row("Well Type", digits[:2])
+    table.add_row("Field 2", digits[2:4])
+    table.add_row("Field 3", digits[4:7])
+    table.add_row("Well Code", digits[7:15])
+    table.add_row("Operator Registration", digits[7:10])
+    table.add_row("Well Number", digits[10:15])
+    table.add_row("Field 5", digits[15:17])
+    if digits[17:]:
+        table.add_row("Extension", digits[17:])
+    console.print(table)
+    if verbose:
+        console.print(f"Compact key: {digits}")
+        console.print("Example with extension: 01-58-030-036-00006-00-01")
 
 
 @app.command()
+@validate_call(config={"strict": True})
 def status(
-    data_path: Path = typer.Option(
-        Path("./data/mexico_cnh"),
-        "--data-path",
-        "-d",
-        help="Path to Mexico CNH data directory",
-    ),
-    check_selenium: bool = typer.Option(
-        False,
-        "--check-selenium",
-        help="Check if Selenium and ChromeDriver are available",
-    ),
-    verbose: bool = typer.Option(
-        False,
-        "--verbose",
-        "-v",
-        help="Show detailed status information",
-    ),
+    data_path: Annotated[
+        Path,
+        typer.Option("--data-path", "-d", help="Path to Mexico CNH data directory"),
+    ] = Path("./data/mexico_cnh"),
+    check_selenium: Annotated[
+        bool,
+        typer.Option(
+            "--check-selenium", help="Check if Selenium and ChromeDriver are available"
+        ),
+    ] = False,
+    verbose: Annotated[
+        bool, typer.Option("--verbose", "-v", help="Show detailed status information")
+    ] = False,
 ) -> None:
     """
     Show Mexico CNH data status.
 
-    Displays information about available Mexican oil and gas data
-    including file counts, data freshness, and Selenium availability.
+    Supply a directory path. A missing directory has no coverage. Count
+    nonempty data files, including gzip-compressed files, and ignore bulk
+    download receipts. The verbose flag shows sources and types. A filename
+    tag takes precedence over the nearest matching directory, up to and
+    including the selected directory. The Selenium check is optional.
 
     Examples:
         worldenergydata mexico-cnh status
         worldenergydata mexico-cnh status --check-selenium
         worldenergydata mexico-cnh status --verbose
     """
+    if data_path.exists() and not data_path.is_dir():
+        raise typer.BadParameter("Expected a directory.", param_hint="--data-path")
+
     try:
         with Progress(
             SpinnerColumn(),
@@ -713,6 +581,7 @@ def status(
 
             status_data = {
                 "data_files": 0,
+                "empty_files": 0,
                 "data_size_mb": 0,
                 "data_types": {},
                 "sources": [],
@@ -724,53 +593,58 @@ def status(
                 task, advance=30, description="[cyan]Checking data directories..."
             )
 
+            all_types = [item.value for item in DataType if item != DataType.all]
             if data_path.exists():
                 total_files = 0
                 total_size = 0
                 data_types_found = {}
                 sources_found = set()
 
-                for f in data_path.rglob("*"):
-                    if f.is_file():
-                        total_files += 1
-                        total_size += f.stat().st_size
+                supported = {".csv", ".json", ".parquet", ".xls", ".xlsx"}
+                # BulkProductionClient writes <sha256>.<uuid hex>.json per download.
+                receipt = re.compile(r"[0-9a-f]{64}\.[0-9a-f]{32}\.json", re.I)
+                # Give "." and ".." their directory names, keeping named symlinks.
+                root = (
+                    data_path.resolve() if data_path.name in ("", "..") else data_path
+                )
+                # Filenames can combine tags, e.g. open_data_wells_2025.csv.
+                tags = "|".join([*all_types, *DATA_SOURCES])
+                file_tag = re.compile(rf"(?<![a-z0-9])({tags})(?![a-z0-9])")
+                for f in root.rglob("*"):
+                    data_file = f.with_suffix("") if f.suffix.lower() == ".gz" else f
+                    if (
+                        data_file.suffix.lower() not in supported
+                        or receipt.fullmatch(data_file.name)
+                        or not f.is_file()
+                    ):
+                        continue
+                    stat = f.stat()
+                    if stat.st_size == 0:
+                        status_data["empty_files"] += 1
+                        continue
+                    total_files += 1
+                    total_size += stat.st_size
+                    # Only whole directory names count, from the file up to root.
+                    names = file_tag.findall(data_file.stem.lower())
+                    folders = f.parent.relative_to(root.parent).parts
+                    names.extend(part.lower() for part in reversed(folders))
+                    sources_found.update(DATA_SOURCES.keys() & names)
+                    for dtype in names:
+                        if dtype in all_types:
+                            data_types_found[dtype] = data_types_found.get(dtype, 0) + 1
+                            break
 
-                        stem = f.stem.lower()
-                        parent = f.parent.name.lower()
-
-                        # Check for data types
-                        for dtype in [
-                            "production",
-                            "wells",
-                            "fields",
-                            "contracts",
-                            "reserves",
-                        ]:
-                            if dtype in stem or dtype in parent:
-                                data_types_found[dtype] = (
-                                    data_types_found.get(dtype, 0) + 1
-                                )
-                                break
-
-                        # Check for sources
-                        if "sih" in stem or "sih" in parent:
-                            sources_found.add("sih")
-                        if "open_data" in stem or "open_data" in parent:
-                            sources_found.add("open_data")
-
-                        # Track last modified
-                        mtime = datetime.fromtimestamp(f.stat().st_mtime)
-                        if status_data["last_updated"] == "Unknown":
+                    # Track last modified
+                    mtime = datetime.fromtimestamp(stat.st_mtime)
+                    if status_data["last_updated"] == "Unknown":
+                        status_data["last_updated"] = mtime.isoformat()
+                    else:
+                        existing = datetime.fromisoformat(status_data["last_updated"])
+                        if mtime > existing:
                             status_data["last_updated"] = mtime.isoformat()
-                        else:
-                            existing = datetime.fromisoformat(
-                                status_data["last_updated"]
-                            )
-                            if mtime > existing:
-                                status_data["last_updated"] = mtime.isoformat()
 
                 status_data["data_files"] = total_files
-                status_data["data_size_mb"] = total_size / (1024 * 1024)
+                status_data["data_size_mb"] = total_size / 1_000_000
                 status_data["data_types"] = data_types_found
                 status_data["sources"] = sorted(list(sources_found))
 
@@ -817,6 +691,8 @@ def status(
         else:
             table.add_row("Data Files", "[yellow]No data files found[/yellow]")
 
+        if status_data["empty_files"]:
+            table.add_row("Empty Files", str(status_data["empty_files"]))
         table.add_row("", "")
         table.add_row("Data Directory", str(data_path))
 
@@ -856,7 +732,7 @@ def status(
             console.print(sources_table)
 
         # Show data types breakdown
-        if status_data["data_types"] and verbose:
+        if verbose:
             types_table = Table(
                 title="Data Types Breakdown",
                 show_header=True,
@@ -866,7 +742,6 @@ def status(
             types_table.add_column("Files", justify="right")
             types_table.add_column("Status")
 
-            all_types = ["production", "wells", "fields", "contracts", "reserves"]
             for dtype in all_types:
                 count = status_data["data_types"].get(dtype, 0)
                 if count > 0:

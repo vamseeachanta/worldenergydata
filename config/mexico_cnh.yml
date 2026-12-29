@@ -201,20 +201,11 @@ data_types:
 # Clave del Pozo (Well Key) Validation Configuration
 validation:
   clave_pozo:
-    format: "RR-CC-AA-NNNNN"
-    description: "Region-Basin-Area-WellNumber format"
-    regex: "^[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{5,}$"
-    compact_regex: "^[0-9]{11,14}$"
-
-  # Region codes
-  regions:
-    "01": "Noroeste"
-    "02": "Norte"
-    "03": "Sur"
-    "04": "Golfo de Mexico Norte"
-    "05": "Golfo de Mexico Sur"
-    "06": "Sureste Terrestre"
-    "07": "Aguas Profundas"
+    source: "https://sidof.segob.gob.mx/notas/docFuente/5709565"
+    format: "TT-NN-NNN-NNNNNNNN-NN[-NN]"
+    description: "Numeric key beginning with well type, optional two-digit extension"
+    regex: "^(?!00)[0-9]{2}-[0-9]{2}-[0-9]{3}-[0-9]{3}-?[0-9]{5}-[0-9]{2}(-[0-9]{2})?$"
+    compact_regex: "^(?!00)[0-9]{17}([0-9]{2})?$"
 
   # Mexico coordinate bounds
   mexico_bounds:

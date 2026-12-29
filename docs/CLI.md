@@ -552,15 +552,26 @@ NOAA National Data Buoy Center buoy data.
 | Command | Safety | Description |
 |---------|--------|-------------|
 | `worldenergydata ndbc --help` | `bounded-safe` | Show available commands |
-| `worldenergydata ndbc fetch` | `network-required` | Fetch buoy observations |
+| `worldenergydata ndbc --station ID --years YYYY` | `network-required` | Analyse historical buoy observations |
+| `worldenergydata ndbc --station ID --years YYYY --sample-file FILE` | `data-required` | Analyse local standard meteorological observations |
 
 ```bash
 # Safety: bounded-safe
 worldenergydata ndbc --help
 
 # Safety: network-required
-worldenergydata ndbc fetch --buoy 42001
+worldenergydata ndbc --station 42001 --years 2023 --output ./wave-results
+
+# Safety: fixture-only
+worldenergydata ndbc --station 42001 --years 2023 --sample-file tests/fixtures/ndbc/42001h2023.txt --output ./sample-results
 ```
+
+Supply one four-digit calendar year or an inclusive range such as `2022-2023`.
+The year filter also applies to sample files. Scatter CSVs count paired wave
+heights and dominant periods in bins that include the lower edge and exclude
+the upper edge. Both bin widths must be finite and positive. Height statistics
+use all finite heights, even when the period is missing. With at least three
+heights, the command attempts a Weibull fit (`--weibull-params 2` or `3`).
 
 ---
 
@@ -609,15 +620,34 @@ Mexico National Hydrocarbons Commission data.
 | Command | Safety | Description |
 |---------|--------|-------------|
 | `worldenergydata mexico-cnh --help` | `bounded-safe` | Show available commands |
-| `worldenergydata mexico-cnh fetch` | `network-required` | Download CNH data |
+| `worldenergydata mexico-cnh validate-clave KEY` | `bounded-safe` | Check the numeric layout of a well key |
+| `worldenergydata mexico-cnh status --data-path DIR --verbose` | `data-required` | Show file counts, sources and freshness |
 
 ```bash
 # Safety: bounded-safe
 worldenergydata mexico-cnh --help
+worldenergydata mexico-cnh validate-clave 01-58-030-036-00006-00
 
-# Safety: network-required
-worldenergydata mexico-cnh fetch
+# Safety: data-required
+worldenergydata mexico-cnh status --data-path ./data/mexico_cnh/open_data --verbose
 ```
+
+Use 17 ASCII digits, optionally followed by a two-digit extension. The CLI
+accepts a compact key or fields separated by hyphens or spaces. It rejects
+well type `00` and checks the format only. Under [CNH Annex I, section
+4.III(d)](https://sidof.segob.gob.mx/notas/docFuente/5709565), the example's
+well code `03600006` combines operator registration `036` with well number
+`00006`. The code can also be entered without the internal hyphen.
+
+`status` counts CSV, JSON, Parquet, XLS and XLSX files, including those with
+an outer `.gz` suffix. It uses the size on disk in decimal MB and reports
+zero-byte files separately. It skips bulk download receipts named
+`<sha256>.<uuid-hex>.json` even if the workbook is missing. Receipts do
+not affect file counts, size, coverage or freshness. Filename tags such as
+`wells` in `sih_wells_2025.csv` determine the type first. Otherwise the
+nearest matching directory name determines it. The scan includes the selected
+directory and stops there. For example, `open_data/production/01.csv` shows
+Datos Abiertos and production when the scan starts at `open_data`.
 
 ---
 
@@ -737,3 +767,8 @@ Most commands support multiple output formats:
 - [README.md](../README.md) - Project overview
 - [MIGRATION_GUIDE.md](MIGRATION_GUIDE.md) - Migration from old structure
 - [src/worldenergydata/README.md](../src/worldenergydata/README.md) - Package structure
+
+## Continual improvement
+
+Check the documented examples against the registered commands and options
+whenever the CLI changes.
