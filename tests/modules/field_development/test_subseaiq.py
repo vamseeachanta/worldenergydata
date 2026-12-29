@@ -1,5 +1,8 @@
 """Parser and crosswalk contracts use independently constructed synthetic rows."""
 
+from datetime import datetime, timedelta
+
+import numpy as np
 import pytest
 
 from worldenergydata.field_development import (
@@ -26,12 +29,38 @@ from worldenergydata.private_data import PrivateDataMissing
         ("East Breaks 602", ("EB", 602)),
         ("Main Pass Block 123", ("MP", 123)),
         ("Galveston Area 255", ("GA", 255)),
+        ("Alaminos Canyon 903?", None),
+        (np.array("AC903"), None),
+        ("ß903", None),
+        pytest.param("AC" + "9" * 5000, None, id="oversized-number"),
         ("PL 218 - 6706/12", None),
         ("", None),
     ],
 )
 def test_public_area_code_parser(text, key):
     assert bsee_block_key(text) == key
+
+
+@pytest.mark.parametrize(
+    "argument", ["csv_path", "facilities_csv", "enrich_facilities"]
+)
+def test_invalid_catalog_arguments_are_refused_before_loading(argument, sources):
+    for invalid in (
+        np.bool_(True),
+        np.int32(1),
+        np.ma.masked,
+        np.nan,
+        np.timedelta64(1, "ns"),
+        np.datetime64("2020-01-01"),
+        timedelta(days=1),
+        datetime(2020, 1, 1),
+        1j,
+        "  ",
+        None if argument == "enrich_facilities" else False,
+    ):
+        args = {"csv_path": sources[0], "facilities_csv": sources[1], argument: invalid}
+        with pytest.raises(ValueError, match="CSV path|enrich_facilities"):
+            load_subseaiq_fields(**args)
 
 
 def test_key_to_code_roundtrip():

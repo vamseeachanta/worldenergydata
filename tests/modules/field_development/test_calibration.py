@@ -92,6 +92,47 @@ def test_comparison_holds_truth_fixed_without_satellite_features(monkeypatch):
     assert comparison["enriched"].top1 == 1
 
 
+@pytest.mark.parametrize(
+    "country,block,actual,prediction",
+    [
+        ("US", "AC903", "subsea_tieback", "tlp"),
+        (" us ", "Alaminos Canyon 0903", "subsea_tieback", "tlp"),
+        ("US", None, "tlp", "tlp"),  # Missing BLOCK column despite a Y flag.
+        ("US", "", "tlp", "tlp"),
+        ("US", "NaN", "tlp", "tlp"),
+        ("US", "XX903", "tlp", "tlp"),
+        ("US", "Alaminos Canyon 903?", "tlp", "tlp"),
+        ("Angola", "AC903", "tlp", "fpso"),
+    ],
+)
+def test_default_calibration_uses_catalog_block(
+    tmp_path, monkeypatch, country, block, actual, prediction
+):
+    from tests.modules.field_development.test_host_enrichment import _registry
+    from worldenergydata.field_development import host_enrichment, load_subseaiq_fields
+
+    curated = tmp_path / "curated"
+    curated.mkdir()
+    header = "FIELD_ID,FIELD_NAME,COUNTRY,WATER_DEPTH_M,RESERVE_TYPE,US_GOM_FLAG"
+    row = f"1,Synthetic Satellite,{country},1000,Oil,Y"
+    if block is not None:
+        header += ",BLOCK"
+        row += f",{block}"
+    (curated / "fields.csv").write_text(f"{header}\n{row}\n")
+    (curated / "production_facilities.csv").write_text("FACILITY_ID,HOST_TYPE\n1,TLP\n")
+    monkeypatch.setenv("WORLDENERGYDATA_OFFSHORE_ASSETS_DIR", str(tmp_path))
+    monkeypatch.setattr(host_enrichment, "load_host_registry", _registry)
+
+    # The matched portfolio reads the raw country and uses its own matched code.
+    assert load_subseaiq_fields()[0].region == country
+    comparison = compare_enrichment()
+    for report in (backtest_fields(), comparison["baseline"], comparison["enriched"]):
+        assert report.confusion == {(actual, prediction): 1}
+        assert report.n == 1 and report.top1 == int(actual == prediction)
+        if actual == "subsea_tieback":
+            assert report.topk == 0
+
+
 @pytest.mark.parametrize("entry", ["compare", "default", "explicit"])
 def test_same_name_in_another_basin_preserves_fpso(monkeypatch, entry):
     from tests.modules.field_development.test_host_enrichment import _registry

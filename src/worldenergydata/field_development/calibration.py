@@ -18,8 +18,10 @@ established by those tests.
 
 The default catalog supplies water depth, fluid and region. Regional affinity
 can change the ranking. Satellite label correction requires a matching name
-and the same recognized catalog location. An unknown location or a shared
-regional scoring preference is insufficient.
+and the same recognized catalog location. For US rows the facility-enriched
+catalog resolves Gulf geography from a recognized area and number in BLOCK.
+The US_GOM_FLAG alone cannot establish a match with a Gulf host. An unknown
+location or a shared regional scoring preference is insufficient.
 Without an independently established host distance, a tieback is infeasible.
 """
 

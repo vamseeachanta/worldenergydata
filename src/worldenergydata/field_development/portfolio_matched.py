@@ -31,9 +31,8 @@ from worldenergydata.field_development.models import FieldConcept
 from worldenergydata.field_development.recommendation import recommend
 from worldenergydata.field_development.site_environment import _has_text
 from worldenergydata.field_development.subseaiq import (
-    AREA_ABBR,
-    bsee_block_key,
     load_subseaiq_fields,
+    region_from_block,
 )
 from worldenergydata.private_data import offshore_assets_dir
 
@@ -149,7 +148,7 @@ def build_portfolio(
 ) -> list[PortfolioRow]:
     """Build the matched-field portfolio rows from the curated data.
 
-    Each input is a CSV path (None selects the configured catalog). Only a
+    Each input is a Path or nonblank path string (None selects the catalog). A
     recognized Gulf area in the matched BSEE code refines a US country label.
     Correct satellite labels before scoring without the concept or operator.
     """
@@ -165,10 +164,7 @@ def build_portfolio(
         concept = to_concept_from_crosswalk(
             match, base=catalog.get(match.og_field_name)
         )
-        if _has_text(concept.region) and concept.region.strip().casefold() == "us":
-            block = bsee_block_key(match.bsee_block_code)
-            if block is not None and block[0] in AREA_ABBR.values():
-                concept.region = "Gulf of Mexico"
+        concept.region = region_from_block(concept.region, match.bsee_block_code)
         concepts.append(concept)
     corrected = correct_satellite_labels(concepts)
     return [

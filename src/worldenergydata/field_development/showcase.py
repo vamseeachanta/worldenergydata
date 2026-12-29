@@ -27,11 +27,11 @@ from worldenergydata.field_development.layout import render_layout
 from worldenergydata.field_development.models import FieldConcept
 from worldenergydata.field_development.recommendation import recommend
 
-# Client-meaningful area → the SubseaIQ ``COUNTRY`` values it groups. Anything
+# Client-meaningful area → raw countries and block-resolved regions. Anything
 # unmapped falls into "Rest of world". (US is overwhelmingly Gulf of Mexico; a
 # handful of Pacific/Alaska US fields are folded in — see basin.py.)
 AREA_COUNTRIES: dict[str, list[str]] = {
-    "Gulf of Mexico": ["us"],
+    "Gulf of Mexico": ["us", "gulf of mexico"],
     "North Sea & NW Europe": [
         "uk",
         "norway",

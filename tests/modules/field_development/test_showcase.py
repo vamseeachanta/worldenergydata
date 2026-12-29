@@ -18,6 +18,7 @@ from worldenergydata.field_development.showcase import (
 
 def test_area_for_region_maps_known_and_unknown():
     assert area_for_region("US") == "Gulf of Mexico"
+    assert area_for_region("Gulf of Mexico") == "Gulf of Mexico"
     assert area_for_region("Brazil") == "Brazil"
     assert area_for_region("Norway") == "North Sea & NW Europe"
     assert area_for_region("Angola") == "West Africa"
