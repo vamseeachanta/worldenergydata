@@ -150,8 +150,9 @@ FAMILIES = [
                 CROSS,
                 "_calc_severity",
                 "implements",
-                "Labels fatal / very_serious / serious / moderate from fatalities and injuries; "
-                "an unknown count gives None. Used by the DataFrame query route.",
+                "The DataFrame query labels incidents fatal, very_serious, serious or moderate. "
+                "A known positive fatality count gives fatal even when injuries are unknown. "
+                "Otherwise both counts must be known or the result is None.",
                 ["_casualty_count"],
             ),
             (

@@ -96,9 +96,10 @@ equivalent, and the generic tools are best added beside our code, not swapped in
 
 ## 4. Pilot: DuckDB on two BSEE well pipelines
 
-Script: `scripts/oss_pilots/duckdb_bsee_wells.py`. Test: `tests/unit/oss_pilots/test_duckdb_bsee_wells_pilot.py`,
-which skips when duckdb is absent. Command: `uv run --with duckdb python scripts/oss_pilots/duckdb_bsee_wells.py --repeat 5`.
-Input: `data/modules/bsee/current/wells/well_data.csv` (BSEE Borehole dataset, public domain).
+Run `uv run --with duckdb python scripts/oss_pilots/duckdb_bsee_wells.py --repeat 5`.
+In `tests/unit/oss_pilots/test_duckdb_bsee_wells_pilot.py`, only SQL comparisons require DuckDB.
+Input: `data/modules/bsee/current/wells/well_data.csv` from the public-domain
+[BSEE Borehole dataset](https://www.data.bsee.gov/Main/Well.aspx). The pilot includes all regions.
 Setup: DuckDB 2.0.1, Python 3.12, a 4-vCPU sandbox, best of 5 runs.
 
 | Pipeline | Metric | Ours | DuckDB | Match | Time, ours (s) | Time, DuckDB (s) |
@@ -108,8 +109,8 @@ Setup: DuckDB 2.0.1, Python 3.12, a 4-vCPU sandbox, best of 5 runs.
 | same | PA/TA boreholes | 34,378 | 34,378 | yes | | |
 | Status-code counts (pandas `read_csv` + `value_counts`) | 10 codes, 57,533 rows | identical dict | identical dict | yes | 0.258 | 0.071 |
 
-The published abandon page (`reports/lower_tertiary/lifecycle/norms/abandon.html`) says 58.8 % of 57,278
-(33,688). That page was built from an earlier snapshot of the borehole file. Both engines agree on the
+The published abandon page (`reports/lower_tertiary/lifecycle/norms/abandon.html`) labels its result
+as Gulf-only (33,688 of 57,278, or 58.8 %). It uses an earlier snapshot. Both engines agree on the
 current file, and the pilot does not rebuild the page. Whether to refresh the page is a separate decision.
 
 Pandera smoke check (scratch, not committed): a schema with a 12-digit unique API number, water depth from
@@ -135,5 +136,6 @@ the real schema needs region-conditional checks. That is the kind of rule the pe
   scope. Revisit polars and narwhals if a pipeline outgrows pandas. Revisit frictionless when the published-dataset
   cards need a machine-readable licence and source block.
 
-Sources: the PyPI JSON API for each package (read 22 Dec 2026); the project repositories linked above;
-the BSEE Data Center OGOR-A page (https://www.data.bsee.gov/Main/OGOR-A.aspx), which describes the source files.
+Sources include the PyPI JSON API for each package (read 22 Dec 2026), the project repositories linked above
+and the BSEE Borehole dataset linked in section 4. Production ingestion uses BSEE
+[OGOR-A](https://www.data.bsee.gov/Main/OGOR-A.aspx).
