@@ -35,8 +35,7 @@ def module_dir(tmp_path, monkeypatch):
 def test_refresh_converts_local_archive(module_dir, kind, folder, columns):
     source = module_dir / "zip" / folder
     source.mkdir(parents=True)
-    row = ",".join(map(str, range(columns)))
-    text = f"{row}\n{row}\n"
+    text = f"API_WELL_NUMBER,WELL_NAME\n{API},A\n"
     if kind == "production":
         text = _production([API]).to_csv(index=False)
     with ZipFile(source / "sample.zip", "w") as archive:
@@ -50,12 +49,22 @@ def test_refresh_converts_local_archive(module_dir, kind, folder, columns):
 
 
 @pytest.mark.parametrize(
-    "kind,folder", [("well", "apd"), ("production", "production_raw")]
+    "kind,folder,empty_member",
+    [
+        ("well", "apd", False),
+        ("production", "production_raw", False),
+        ("well", "apd", True),
+    ],
 )
-def test_refresh_without_archives_fails(module_dir, kind, folder):
-    (module_dir / "zip" / folder).mkdir(parents=True)
+def test_refresh_without_output_fails(module_dir, kind, folder, empty_member):
+    source = module_dir / "zip" / folder
+    source.mkdir(parents=True)
+    if empty_member:
+        with ZipFile(source / "sample.zip", "w") as archive:
+            archive.writestr("sample.txt", b"")
     result = runner.invoke(bsee.app, ["refresh", "--type", kind])
     assert result.exit_code == 1, result.output
+    assert not list((module_dir / "bin").rglob("*.bin"))
     assert "wrote no binary files" in result.output
     assert "completed successfully" not in result.output
 
@@ -326,13 +335,13 @@ def test_headerless_production_round_trip(module_dir, monkeypatch, tmp_path):
     refresh = runner.invoke(bsee.app, ["refresh", "--type", "production"])
     assert refresh.exit_code == 0, refresh.output
     frame = pd.read_pickle(binary / "production_raw/ogora2020delimit.bin")
+    assert frame["PRODUCTION_DATE"].astype(int).tolist() == list(range(202001, 202013))
     output = tmp_path / "q.json"
     result = runner.invoke(
         bsee.app, ["data", "--api", str(API), "--type", "production", "-o", str(output)]
     )
     assert result.exit_code == 0, result.output
     assert json.loads(output.read_text())["production_data_count"] == 12
-    assert frame["PRODUCTION_DATE"].astype(int).tolist() == list(range(202001, 202013))
 
 
 @pytest.mark.parametrize(
