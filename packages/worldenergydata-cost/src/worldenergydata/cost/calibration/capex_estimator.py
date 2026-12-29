@@ -79,6 +79,11 @@ def _fit(rows, names, degree, minimum):
     if len(rows) < minimum:
         raise ValueError("insufficient training projects")
     x = _features([r.snapshot for r in rows], names)
+    return fit_log_cost(x, [r.amount for r in rows], degree)
+
+
+def fit_log_cost(x, amounts, degree=1):
+    """Fit a full-rank design to log costs, scaling on training rows only."""
     mean, scale = x.mean(axis=0), x.std(axis=0)
     if (scale == 0).any():
         raise ValueError("no feature variation")
@@ -86,13 +91,24 @@ def _fit(rows, names, degree, minimum):
     # Full column rank is algebraically required to identify the parameters.
     if np.linalg.matrix_rank(design) < design.shape[1]:
         raise ValueError("unidentifiable model")
-    beta = np.linalg.lstsq(design, np.log([r.amount for r in rows]), rcond=None)[0]
+    beta = np.linalg.lstsq(design, np.log(amounts), rcond=None)[0]
     return mean, scale, beta, degree
 
 
 def _predict_log(model, snapshots, names):
+    return predict_log_cost(model, _features(snapshots, names))
+
+
+def predict_log_cost(model, x):
+    """Use the same feature order and scaling as the fitted design."""
     mean, scale, beta, degree = model
-    return _design((_features(snapshots, names) - mean) / scale, degree) @ beta
+    return _design((x - mean) / scale, degree) @ beta
+
+
+def project_folds(rows):
+    """Leave one project out, after enforcing one row per independent project."""
+    for i, row in enumerate(rows):
+        yield row, rows[:i] + rows[i + 1 :]
 
 
 def _select(rows, names, policy):
@@ -179,7 +195,7 @@ def _procedure(rows, target, names, policy, *, retrospective=False):
     )
 
 
-def _metrics(backtests):
+def validation_metrics(backtests):
     successes = [b for b in backtests if b["status"] == "modeled"]
     if not successes:
         return dict(
@@ -248,7 +264,7 @@ class CapexEstimator:
     def _evaluate(self, result, target, rows, names):
         if not names or not rows:
             raise ValueError("insufficient comparable evidence or available features")
-        for i, row in enumerate(rows):
+        for row, training in project_folds(rows):
             fold = dict(
                 held_out=row.snapshot.validation_group_id,
                 project_id=row.snapshot.project_id,
@@ -259,7 +275,7 @@ class CapexEstimator:
             try:
                 fold.update(
                     _procedure(
-                        rows[:i] + rows[i + 1 :],
+                        training,
                         row.snapshot,
                         names,
                         self.policy,
@@ -276,7 +292,9 @@ class CapexEstimator:
                 groups[f"{key}:{value}"] = [
                     b for b in result.backtests if b[key] == value
                 ]
-        result.validation = {name: _metrics(folds) for name, folds in groups.items()}
+        result.validation = {
+            name: validation_metrics(folds) for name, folds in groups.items()
+        }
         overall = result.validation["overall"]
         if overall["failures"]:
             reason = next(
