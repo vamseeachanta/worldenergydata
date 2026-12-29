@@ -73,11 +73,31 @@ BSEE_PROTRACTION_CODES = (
 ).split()
 
 
-def test_lease_area_codes_match_bsee_enumerations():
+# Additional BOTM_AREA_CODE values by REGION_CODE in the tracked BSEE
+# data/modules/bsee/current/wells/well_data.csv snapshot.
+REGIONAL_CODES = {
+    "P": "LA LB SL SR NP SC SF UK SI CB",
+    "Y": "BP IB FI AN HB U3 V4 BI KR V7 V5 AF 0G MK NS NO U4 V6 YA 3A KO IL DI 0F",
+    "A": "WI LC JV HY BW BR",
+}
+
+
+def test_lease_area_codes_match_bsee_sources():
     assert (len(BSEE_LEASE_LIST_CODES), len(BSEE_PROTRACTION_CODES)) == (68, 69)
     allowed = BSEESchemas.lease_schema().get_field("AREA_CODE").allowed_values
-    assert len(allowed) == len(set(allowed)) == 75
-    assert set(allowed) == set(BSEE_LEASE_LIST_CODES) | set(BSEE_PROTRACTION_CODES)
+    gulf = set(BSEE_LEASE_LIST_CODES) | set(BSEE_PROTRACTION_CODES)
+    regional = set(" ".join(REGIONAL_CODES.values()).split())
+    assert len(gulf) == 75
+    assert len(allowed) == len(set(allowed)) == 115
+    assert set(allowed) == gulf | regional
+
+
+def test_regional_well_area_codes_pass():
+    validator = DataValidator(BSEESchemas.lease_schema(), strict=False)
+    lease = dict(LEASE_NUMBER="G35967", BLOCK_NUMBER="388", LEASE_EFF_DATE="2017-07-01")
+    for codes in REGIONAL_CODES.values():
+        for code in codes.split():
+            assert validator.validate(dict(lease, AREA_CODE=code)) == (True, []), code
 
 
 @pytest.mark.parametrize("code", ["HE", "AP", "FM", "AB", "WP", "TV", "MC"])

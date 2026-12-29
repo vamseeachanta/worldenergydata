@@ -393,7 +393,7 @@ class BSEESchemas:
 
     @staticmethod
     def lease_schema() -> ValidationSchema:
-        """Build a lease schema requiring an exact published Gulf area code."""
+        """Build a lease schema requiring an exact BSEE area code."""
         schema = ValidationSchema(
             name="BSEE_Lease",
             version="1.0.0",
@@ -422,15 +422,17 @@ class BSEESchemas:
                 # protraction metadata (69) share 62 codes, giving 75 in all.
                 # https://www.data.bsee.gov/Main/HtmlPage.aspx?page=leaseListFields
                 # https://www.data.bsee.gov/Mapping/Files/protclip_meta.html
-                # Other OCS regions are not listed: no official enumeration has
-                # been verified for them.
+                # The last 40 codes are inferred for lease use from BOTM_AREA_CODE
+                # in data/modules/bsee/current/wells/well_data.csv (57,533 wells).
                 allowed_values=(
                     "AB AC AM AP AT BA BM BS CA CC CD CE CH CP CS DC DD DT EB EC EF EI "
                     "EL EW FM FP GA GB GC GH GI GV HC HE HH HI KC KW LL LP LS LU MA MC "
                     "MI MO MP MQ MU PA PB PE PI PL PN PR PS RK SA SE SM SP SS ST SX TP "
-                    "TS TV VK VN VR WC WD WP WR"
+                    "TS TV VK VN VR WC WD WP WR "
+                    "0F 0G 3A AF AN BI BP BR BW CB DI FI HB HY IB IL JV KO KR LA "
+                    "LB LC MK NO NP NS SC SF SI SL SR U3 U4 UK V4 V5 V6 V7 WI YA"
                 ).split(),
-                description="Exact uppercase two-letter BSEE Gulf area code",
+                description="Exact uppercase two-character BSEE area code",
             )
         )
 
