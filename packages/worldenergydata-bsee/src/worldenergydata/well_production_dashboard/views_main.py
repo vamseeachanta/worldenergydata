@@ -41,7 +41,7 @@ _VERIFICATION_DATE = PatternRule(
     r"(?:[T ]\d{2}(?::?\d{2}(?::?\d{2}(?:[.,]\d{1,9})?)?)?"
     r"(?:Z|[+-]\d{2}(?::?\d{2})?)?)?$",
 )
-_STATUS_RANK = {"failed": 0, "indeterminate": 1, "pending": 2, "verified": 3}
+_STATUSES = {"failed", "indeterminate", "pending", "verified"}
 
 
 def _verification_times(dates: pd.Series | pd.DatetimeIndex) -> pd.DatetimeIndex:
@@ -80,23 +80,6 @@ def _verification_times(dates: pd.Series | pd.DatetimeIndex) -> pd.DatetimeIndex
                 f"Verification date must be a date or date text, got {value!r}"
             )
     return pd.DatetimeIndex(pd.to_datetime(pd.Series(times, dtype=object), utc=True))
-
-
-def _worst_record(latest: pd.DataFrame) -> tuple[str, Optional[float]]:
-    """Status and score of records sharing the latest instant, read conservatively.
-
-    The least favourable status wins (failed, indeterminate, pending, then
-    verified) and the score is the lowest recorded score among records
-    with that status. The caller normalizes unknown statuses to pending.
-    """
-    statuses = latest.get("status", pd.Series("pending", index=latest.index))
-    worst = min(statuses, key=_STATUS_RANK.__getitem__)
-    scores = latest.get("quality_score")
-    score = None
-    if scores is not None:
-        worst_scores = scores[(statuses == worst).to_numpy()].dropna()
-        score = worst_scores.min() if len(worst_scores) else None
-    return worst, score
 
 
 def _period_irr_text(irr: float, period: str = "month") -> str:
@@ -332,7 +315,8 @@ class WellDetailView:
     ) -> Dict[str, Any]:
         """Summarize a verification DataFrame with optional dates and scores.
 
-        Dates follow _verification_times. Missing and unknown status labels
+        Dates follow _verification_times. At the latest UTC instant, the last
+        input row supplies both status and score. Missing and unknown labels
         count as pending. Recorded quality scores must be real fractions.
         """
         if (
@@ -349,7 +333,7 @@ class WellDetailView:
             # once for both the badge and the summary without changing it.
             statuses = verification_data["status"].astype(object)
             verification_data = verification_data.assign(
-                status=statuses.where(statuses.isin(_STATUS_RANK), "pending")
+                status=statuses.where(statuses.isin(_STATUSES), "pending")
             )
         if "quality_score" in verification_data:
             scores = verification_data["quality_score"].dropna()
@@ -373,9 +357,11 @@ class WellDetailView:
                 # An undated record may be the latest one: say so, never pass.
                 status = "indeterminate"
             else:
-                latest = verification_data[np.asarray(times == times.max())]
-                status, quality_score = _worst_record(latest)
                 timestamp = times.max()
+                latest = verification_data.loc[times == timestamp].iloc[-1]
+                status = latest.get("status", "pending")
+                score = latest.get("quality_score")
+                quality_score = None if is_missing(score) else score
 
         section["current_status"] = self.status_badge.create(
             status, quality_score, timestamp

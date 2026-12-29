@@ -124,21 +124,37 @@ def _status(views, dates, statuses=("verified", "failed"), scores=(0.98, 0.2)):
     ],
     ids=["same-day", "same-instant-two-zones", "datetime"],
 )
-def test_tied_latest_records_read_conservatively(views, dates):
-    """A failure at the latest instant is not hidden by a pass at that instant."""
+def test_tied_latest_failure_supersedes_pass(views, dates):
+    """The last row wins even when the two timestamps have different offsets."""
     current = _status(views, dates)
     assert current["status"] == "failed"
     assert current["quality_score"] == 0.2
 
 
-def test_tied_scores_take_lowest_of_worst_status(views):
+@pytest.mark.parametrize("indexed", [False, True])
+def test_last_tied_verification_supplies_status_and_score(views, indexed):
+    rows = pd.DataFrame(
+        {
+            "date": pd.to_datetime(["2025-02-28"] * 3 + ["2025-01-31"]),
+            "status": ["failed", "verified", "verified", "pending"],
+            "quality_score": [0.2, 0.8, 0.98, 0.5],
+        }
+    )
+    if indexed:
+        rows = rows.set_index("date")
+    current = views.WellDetailView().create_verification_section(rows)["current_status"]
+    assert (current["status"], current["quality_score"]) == ("verified", 0.98)
+
+
+@pytest.mark.parametrize("last_score", [0.3, 0.5, None])
+def test_tied_failures_use_the_last_score(views, last_score):
     current = _status(
         views,
         ["2025-02-28"] * 3,
         ("failed", "verified", "failed"),
-        (0.4, 0.99, 0.3),
+        (0.4, 0.99, last_score),
     )
-    assert (current["status"], current["quality_score"]) == ("failed", 0.3)
+    assert (current["status"], current["quality_score"]) == ("failed", last_score)
 
 
 @pytest.mark.parametrize("missing", [None, np.nan, pd.NaT])
