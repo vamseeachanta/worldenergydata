@@ -234,23 +234,23 @@ class TestCleaner:
         self.archive_dir = self.test_dir / "archived_tests"
         self.cleanup_log = []
 
-    def archive_tests(self, test_list: List[str]):
-        """
-        Archive tests to a separate directory.
+    def archive_tests(self, test_list: list[str] | tuple[str, ...]) -> None:
+        """Archive a list or tuple of exact, eligible file::test_name strings.
 
-        Args:
-            test_list: List of test identifiers (file::method)
+        Validate the entire selection against the current suite before writing.
+        A duplicate report can include linked files that are unsafe to edit.
         """
-        # Create archive directory
-        self.archive_dir.mkdir(exist_ok=True)
+        analysis = TestAnalyzer(self.test_dir).analyze(obsolete_tests=test_list)
+        selected = analysis["details"]["obsolete"]
+        if not selected:
+            return
 
-        # Group by file
         tests_by_file = defaultdict(list)
-        for test_id in test_list:
-            if "::" in test_id:
-                file_path, method = test_id.split("::", 1)
-                tests_by_file[file_path].append(method)
+        for test_id in selected:
+            file_path, method = test_id.split("::", 1)
+            tests_by_file[file_path].append(method)
 
+        self.archive_dir.mkdir(exist_ok=True)
         for file_path, methods in tests_by_file.items():
             self._archive_from_file(Path(file_path), methods)
 

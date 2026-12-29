@@ -10,6 +10,8 @@ import pytest
 from worldenergydata.testing.cleanup.consolidate_tests import (
     TestConsolidator as Consolidator,
 )
+from worldenergydata.testing.cleanup.test_analyzer import TestAnalyzer as Analyzer
+from worldenergydata.testing.cleanup.test_analyzer import TestCleaner as Cleaner
 from worldenergydata.testing.cleanup.test_analyzer import analyze_and_cleanup
 
 
@@ -67,19 +69,40 @@ def test_archive_keeps_active_tests_and_helpers(tmp_path):
     assert archive.read_text() == original
 
 
+def test_direct_archive_only_writes_for_selected_tests(tmp_path):
+    source = tmp_path / "test_rate.py"
+    original = b"def test_old(): pass\ndef test_active(): assert False\n"
+    source.write_bytes(original)
+    cleaner = Cleaner(tmp_path)
+    cleaner.archive_tests([])
+    assert not cleaner.archive_dir.exists()
+
+    selected = f"{source}::test_old"
+    cleaner.archive_tests((selected, selected))
+    assert source.read_bytes() == b"def test_active(): assert False\n"
+    assert (cleaner.archive_dir / "archived_test_rate.py").read_bytes() == original
+    assert cleaner.cleanup_log == [f"Archived: {selected}"]
+
+
 def test_archive_rejects_hard_links_before_any_writes(tmp_path):
     selected = tmp_path / "test_old.py"
     active = tmp_path / "test_active.py"
     original = b"def test_depth(): assert 1200 <= 500\ndef test_ok(): assert True\n"
     selected.write_bytes(original)
     active.hardlink_to(selected)
+    duplicates = Analyzer(tmp_path).analyze()["details"]["duplicates"]
+    drop = next(drop for _, drop in duplicates if drop.endswith("::test_depth"))
     other = tmp_path / "test_other.py"
     other.write_bytes(original)
-    ids = [f"{other}::test_depth", f"{selected}::test_depth"]
+    ids = [f"{other}::test_depth", drop]
 
     with pytest.raises(ValueError, match="^obsolete_tests"):
         analyze_and_cleanup(tmp_path, False, obsolete_tests=ids)
+    cleaner = Cleaner(tmp_path)
+    with pytest.raises(ValueError, match="^obsolete_tests"):
+        cleaner.archive_tests(ids)
 
+    assert cleaner.cleanup_log == []
     assert active.read_bytes() == original
     assert selected.read_bytes() == original
     assert other.read_bytes() == original
@@ -90,9 +113,8 @@ def test_archive_rejects_hard_links_before_any_writes(tmp_path):
         namespace["test_depth"]()
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="requires a Windows junction")
 @pytest.mark.parametrize("outside_suite", [False, True])
-def test_archive_rejects_windows_junction(tmp_path, outside_suite):
+def test_archive_rejects_directory_alias(tmp_path, outside_suite):
     suite = tmp_path / "tests"
     suite.mkdir()
     real = (tmp_path if outside_suite else suite) / "deep"
@@ -101,12 +123,19 @@ def test_archive_rejects_windows_junction(tmp_path, outside_suite):
     original = b"def test_depth(): assert 1200 <= 500\ndef test_ok(): assert True\n"
     source.write_bytes(original)
     alias = suite / "deep_alias"
-    subprocess.run(["cmd", "/c", "mklink", "/J", alias, real], check=True)
+    if sys.platform == "win32":
+        subprocess.run(["cmd", "/c", "mklink", "/J", alias, real], check=True)
+    else:
+        alias.symlink_to(real, target_is_directory=True)
     try:
         selected = f"{alias / source.name}::test_depth"
         with pytest.raises(ValueError, match="^obsolete_tests"):
             analyze_and_cleanup(suite, False, obsolete_tests=[selected])
+        cleaner = Cleaner(suite)
+        with pytest.raises(ValueError, match="^obsolete_tests"):
+            cleaner.archive_tests([selected])
 
+        assert cleaner.cleanup_log == []
         assert source.read_bytes() == original
         assert not (suite / "archived_tests").exists()
         namespace = {}
@@ -114,7 +143,8 @@ def test_archive_rejects_windows_junction(tmp_path, outside_suite):
         with pytest.raises(AssertionError):
             namespace["test_depth"]()
     finally:
-        subprocess.run(["cmd", "/c", "rmdir", alias], check=True)
+        if sys.platform == "win32":
+            subprocess.run(["cmd", "/c", "rmdir", alias], check=True)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="symlinks may require privileges")
@@ -200,6 +230,9 @@ def test_cleanup_refuses_invalid_inputs(tmp_path, invalid):
     for selection in (invalid, [invalid]):
         with pytest.raises((TypeError, ValueError), match="^obsolete_tests"):
             analyze_and_cleanup(tmp_path, False, obsolete_tests=selection)
+        with pytest.raises((TypeError, ValueError), match="^obsolete_tests"):
+            Cleaner(tmp_path).archive_tests(selection)
+    assert not (tmp_path / "archived_tests").exists()
 
 
 def test_preserve_helper_and_remove_empty_file(tmp_path):
