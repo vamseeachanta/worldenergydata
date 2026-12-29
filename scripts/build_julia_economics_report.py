@@ -119,6 +119,13 @@ import math as _math
 import datetime as _dd
 WELLS = json.loads((Path(__file__).resolve().parents[1] / "reports/lower_tertiary/data/julia_wells.json").read_text())
 _wsum, _wells = WELLS["summary"], WELLS["wells"]
+_geometry_wells = [w for w in _wells if w["tvd_ft"]]
+
+def _md_label(w, with_units=False):
+    if w["md_ft"] is None:
+        return "unknown"
+    return f'{w["md_ft"]:,.0f} ft' if with_units else f'{w["md_ft"]:.0f}'
+
 def _pd(s): return _dd.datetime.strptime(s, "%Y-%m-%d")
 
 def _timeline_svg():
@@ -162,13 +169,15 @@ def _rigdays_svg():
                  % (y + 15, w["well_name"], "★" if w["producing"] else "", w["spud"][:7]))
         o.append('<rect x="%d" y="%.0f" width="%.0f" height="15" fill="#0D47A1"><title>drilling %.0fd</title></rect>' % (Lx, y + 4, dw, w["drilling_days"]))
         o.append('<rect x="%.0f" y="%.0f" width="%.0f" height="15" fill="#64B5F6"><title>completion %.0fd</title></rect>' % (Lx + dw, y + 4, cw, w["completion_days"]))
-        o.append('<text x="%.0f" y="%.0f" fill="#546E7A">%.0fd · %s/10k ft · MD %s ft</text>'
-                 % (Lx + dw + cw + 6, y + 16, w["rig_days"], w["days_per_10k_ft"], format(int(w["md_ft"] or 0), ",")))
+        o.append('<text x="%.0f" y="%.0f" fill="#546E7A">%.0fd · %s/10k ft · MD %s</text>'
+                 % (Lx + dw + cw + 6, y + 16, w["rig_days"], w["days_per_10k_ft"], _md_label(w, with_units=True)))
     o.append('</svg>')
     return "".join(o)
 
 def _xsection_svg():
-    rows = _wells
+    rows = _geometry_wells
+    if not rows:
+        return "<div class='lead2'>No TVD available</div>"
     wd = _wsum["water_depth_ft"]
     maxd = max(w["tvd_ft"] for w in rows) * 1.03
     maxh = max((w["horiz_disp_ft"] or 0) for w in rows) or 1
@@ -188,8 +197,8 @@ def _xsection_svg():
         sign = 1 if i % 2 == 0 else -1
         xb = Xh(w["horiz_disp_ft"] or 0, sign)
         col = "#1565C0" if w["producing"] else "#B0BEC5"
-        o.append('<line x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f" stroke="%s" stroke-width="2"><title>%s MD %.0f TVD %.0f</title></line>'
-                 % (cx, Y(wd), xb, Y(w["tvd_ft"]), col, w["well_name"], w["md_ft"] or 0, w["tvd_ft"]))
+        o.append('<line x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f" stroke="%s" stroke-width="2"><title>%s MD %s TVD %.0f</title></line>'
+                 % (cx, Y(wd), xb, Y(w["tvd_ft"]), col, w["well_name"], _md_label(w), w["tvd_ft"]))
         o.append('<circle cx="%.0f" cy="%.0f" r="3" fill="%s"/>' % (xb, Y(w["tvd_ft"]), col))
         o.append('<text x="%.0f" y="%.0f" fill="#455A64" text-anchor="%s">%s%s</text>'
                  % (xb + sign * 5, Y(w["tvd_ft"]) + 3, "start" if sign > 0 else "end", w["well_name"], "★" if w["producing"] else ""))
@@ -197,7 +206,7 @@ def _xsection_svg():
     return "".join(o)
 
 def _traj3d_json():
-    rows, wd, n = _wells, _wsum["water_depth_ft"], len(_wells)
+    rows, wd, n = _geometry_wells, _wsum["water_depth_ft"], len(_geometry_wells)
     traces = []
     for i, w in enumerate(rows):
         ang = 2 * _math.pi * i / n
@@ -209,7 +218,7 @@ def _traj3d_json():
         traces.append({"x": [xh, xh, xb], "y": [yh, yh, yb], "z": [0, -wd, -w["tvd_ft"]],
                        "mode": "lines", "type": "scatter3d", "line": {"color": col, "width": 4},
                        "name": w["well_name"] + ("★" if w["producing"] else ""),
-                       "hovertemplate": "%s MD %.0f / TVD %.0f ft<extra></extra>" % (w["well_name"], w["md_ft"] or 0, w["tvd_ft"])})
+                       "hovertemplate": "%s MD %s / TVD %.0f ft<extra></extra>" % (w["well_name"], _md_label(w), w["tvd_ft"])})
         traces.append({"x": [xb], "y": [yb], "z": [-w["tvd_ft"]], "mode": "markers", "type": "scatter3d",
                        "marker": {"size": 3, "color": col}, "showlegend": False, "hoverinfo": "skip"})
     return json.dumps(traces)

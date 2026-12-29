@@ -120,7 +120,7 @@ Interactive 3D well-path views — minimum-curvature trajectories from BSEE dire
 
 _They are intentionally **not linked yet**: the geometry render must first be confirmed to cover the same lease-resolved producers shown in the NPV stackup above (same APIs, same field), so the economics and the well paths never describe different wells._
 
-_Julia status: the demo render (`scripts/bsee/demo_well_path_julia.py`) now selects the nine boreholes on lease G20351, the same set as the stackup above (worldenergydata#493). API `608124009400` is DC101 in both sources since the well catalog was rebuilt from BSEE's borehole file. The paths are not rendered yet: that needs the BSEE survey archive and a reviewed SHA-256 pin._
+_Julia status — The demo selects boreholes by surface lease (`scripts/bsee/demo_well_path_julia.py`). The nine boreholes match the G20351 lease inventory and include all four producing wells in the NPV stackup above (worldenergydata#493). API `608124009400` is DC101 in both sources since the well catalog was rebuilt from BSEE's borehole file. The paths are not rendered yet: that needs the BSEE survey archive and a reviewed SHA-256 pin._
 
 ---
 

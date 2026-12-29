@@ -87,12 +87,14 @@ def xsection_svg(wells, wd):
     for i,w in enumerate(rows):
         sign=1 if i%2==0 else -1; xb=cx+sign*((w["horiz_disp_ft"] or 0)/maxh)*halfw
         col="#1565C0" if w["producing"] else "#B0BEC5"
-        o.append('<line x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f" stroke="%s" stroke-width="1.6"><title>%s MD %.0f TVD %.0f</title></line>'%(cx,Y(wd),xb,Y(w["tvd_ft"]),col,w["well_name"],w["md_ft"] or 0,w["tvd_ft"]))
+        md = "unknown" if w["md_ft"] is None else format(w["md_ft"], ".0f")
+        o.append('<line x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f" stroke="%s" stroke-width="1.6"><title>%s MD %s TVD %.0f</title></line>'%(cx,Y(wd),xb,Y(w["tvd_ft"]),col,w["well_name"],md,w["tvd_ft"]))
         o.append('<circle cx="%.0f" cy="%.0f" r="2.5" fill="%s"/>'%(xb,Y(w["tvd_ft"]),col))
     o.append('</svg>'); return "".join(o)
 
 def traj_traces(wells, wd):
-    rows=wells; n=len(rows) or 1; tr=[]
+    rows = [w for w in wells if w["tvd_ft"]]
+    n=len(rows); tr=[]
     for i,w in enumerate(rows):
         ang=2*math.pi*i/n; xh,yh=520*math.cos(ang),520*math.sin(ang)
         horiz=w["horiz_disp_ft"] or 0; baz=ang+0.7

@@ -8,6 +8,7 @@ wells. Offline: reads only committed files and a synthetic CSV.
 
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -114,3 +115,16 @@ def test_committed_catalog_matches_the_economics_well_set(demo):
     assert len(got) == economics["summary"]["wellbores"] == 9
     # The #493 API collision: 608124009400 is DC101 in both sources.
     assert got["608124009400"] == "DC101"
+
+
+def test_julia_reports_distinguish_lease_inventory_from_stackup(demo):
+    inventory = set(demo.julia_well_metadata(str(WELL_DATA))["API_WELL_NUMBER"])
+    reports = ECONOMICS_WELLS.parents[1]
+    field = (reports / "field_economics_julia.md").read_text(encoding="utf-8")
+    producers = set(re.findall(r"^\| \d+ \| (\d{12}) \|", field, re.MULTILINE))
+    assert len(producers) == 4 and producers < inventory
+    portfolio = (reports / "portfolio_economics.html").read_text(encoding="utf-8")
+    status = "nine boreholes match the G20351 lease inventory and include all four"
+    assert status in field
+    assert portfolio.count(status) == 2
+    assert "same set as the stackup" not in field + portfolio
