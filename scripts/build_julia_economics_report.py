@@ -7,6 +7,10 @@ full-cycle NPV. By-field / by-block / by-well + V30/Latest vintage toggles.
 import json
 from pathlib import Path
 
+from worldenergydata.bsee.analysis.drilling_intensity import _valid_number
+from worldenergydata.validation import ValidationRules
+from worldenergydata.validation.schema import DataType
+
 DATA = json.loads((Path(__file__).resolve().parents[1] / "reports/lower_tertiary/data/julia_granular_economics.json").read_text())
 
 # Authoritative FDAS V30 golden baseline (config/analysis/lower_tertiary/golden_baseline_v30.yml)
@@ -119,10 +123,30 @@ import math as _math
 import datetime as _dd
 WELLS = json.loads((Path(__file__).resolve().parents[1] / "reports/lower_tertiary/data/julia_wells.json").read_text())
 _wsum, _wells = WELLS["summary"], WELLS["wells"]
-_geometry_wells = [w for w in _wells if w["tvd_ft"]]
+if not _valid_number(_wsum.get("water_depth_ft")):
+    raise ValueError("water_depth_ft must be finite and nonnegative")
+_water_depth = float(_wsum["water_depth_ft"])
+# Keep the drilling inventory intact. Both drawings use the same geometry in feet.
+_geometry_wells = [
+    dict(
+        w,
+        tvd_ft=float(w["tvd_ft"]),
+        horiz_disp_ft=float(w["horiz_disp_ft"]) if _valid_number(w.get("horiz_disp_ft")) else 0,
+    )
+    for w in _wells
+    if _valid_number(w.get("tvd_ft"), depth=True)
+]
 
 def _md_label(w, with_units=False):
-    if w["md_ft"] is None:
+    """Format a bore dict's finite nonnegative real MD, or mark it unknown.
+
+    The boolean with_units flag adds grouping and a feet suffix.
+    """
+    ValidationRules.validate_data_type(w, "well", DataType.OBJECT)
+    ValidationRules.validate_required(w, "well", True)
+    if not isinstance(with_units, bool):
+        raise TypeError("with_units must be a boolean")
+    if not _valid_number(w.get("md_ft")):
         return "unknown"
     return f'{w["md_ft"]:,.0f} ft' if with_units else f'{w["md_ft"]:.0f}'
 
@@ -175,12 +199,13 @@ def _rigdays_svg():
     return "".join(o)
 
 def _xsection_svg():
+    """Draw the bores with positive finite TVD and nonnegative offsets in feet."""
     rows = _geometry_wells
     if not rows:
         return "<div class='lead2'>No TVD available</div>"
-    wd = _wsum["water_depth_ft"]
+    wd = _water_depth
     maxd = max(w["tvd_ft"] for w in rows) * 1.03
-    maxh = max((w["horiz_disp_ft"] or 0) for w in rows) or 1
+    maxh = max(w["horiz_disp_ft"] for w in rows) or 1
     W, H, top, cx = 1080, 430, 14, 540
     ploth, halfw = H - top - 26, 470
     def Y(d): return top + d / maxd * ploth
@@ -195,7 +220,7 @@ def _xsection_svg():
         o.append('<text x="6" y="%.0f" fill="#B0BEC5">%dk</text>' % (Y(d) + 3, d // 1000))
     for i, w in enumerate(rows):
         sign = 1 if i % 2 == 0 else -1
-        xb = Xh(w["horiz_disp_ft"] or 0, sign)
+        xb = Xh(w["horiz_disp_ft"], sign)
         col = "#1565C0" if w["producing"] else "#B0BEC5"
         o.append('<line x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f" stroke="%s" stroke-width="2"><title>%s MD %s TVD %.0f</title></line>'
                  % (cx, Y(wd), xb, Y(w["tvd_ft"]), col, w["well_name"], _md_label(w), w["tvd_ft"]))
@@ -206,12 +231,13 @@ def _xsection_svg():
     return "".join(o)
 
 def _traj3d_json():
-    rows, wd, n = _geometry_wells, _wsum["water_depth_ft"], len(_geometry_wells)
+    """Serialize the same finite coordinates in feet as the cross-section."""
+    rows, wd, n = _geometry_wells, _water_depth, len(_geometry_wells)
     traces = []
     for i, w in enumerate(rows):
         ang = 2 * _math.pi * i / n
         xh, yh = 520 * _math.cos(ang), 520 * _math.sin(ang)
-        horiz = w["horiz_disp_ft"] or 0.0
+        horiz = w["horiz_disp_ft"]
         baz = ang + 0.7
         xb, yb = xh + horiz * _math.cos(baz), yh + horiz * _math.sin(baz)
         col = "#1565C0" if w["producing"] else "#B0BEC5"
@@ -221,7 +247,7 @@ def _traj3d_json():
                        "hovertemplate": "%s MD %s / TVD %.0f ft<extra></extra>" % (w["well_name"], _md_label(w), w["tvd_ft"])})
         traces.append({"x": [xb], "y": [yb], "z": [-w["tvd_ft"]], "mode": "markers", "type": "scatter3d",
                        "marker": {"size": 3, "color": col}, "showlegend": False, "hoverinfo": "skip"})
-    return json.dumps(traces)
+    return json.dumps(traces, allow_nan=False)
 
 _n, _prod = _wsum["wellbores"], _wsum["producers"]
 WELL_SECTIONS = """

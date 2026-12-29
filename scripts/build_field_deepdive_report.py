@@ -6,6 +6,10 @@ from __future__ import annotations
 import json, math, datetime as dt
 from pathlib import Path
 
+from worldenergydata.bsee.analysis.drilling_intensity import _valid_number
+from worldenergydata.validation import ValidationRules
+from worldenergydata.validation.schema import DataType
+
 REPO = Path(__file__).resolve().parents[1]
 E = json.loads((REPO / "reports/lower_tertiary/data/all_fields_economics.json").read_text())
 W = json.loads((REPO / "reports/lower_tertiary/data/all_fields_wells.json").read_text())
@@ -72,9 +76,25 @@ def rigdays_svg(wells):
     o.append('</svg>'); return "".join(o)
 
 def xsection_svg(wells, wd):
-    rows=[w for w in wells if w["tvd_ft"]]
+    """Plot a list or tuple of bore dicts under a finite nonnegative water depth.
+
+    All distances are real scalars in feet. TVD must be positive and finite.
+    MD must be finite and nonnegative or the label shows unknown.
+    Displacement must be finite and nonnegative or the schematic stays vertical.
+    """
+    ValidationRules.validate_data_type(wells, "wells", DataType.ARRAY)
+    ValidationRules.validate_required(wells, "wells", True)
+    if not _valid_number(wd):
+        raise ValueError("water_depth_ft must be finite and nonnegative")
+    wd = float(wd)
+    rows = [w for w in wells if _valid_number(w.get("tvd_ft"), depth=True)]
     if not rows: return ""
-    maxd=max(w["tvd_ft"] for w in rows)*1.03; maxh=max((w["horiz_disp_ft"] or 0) for w in rows) or 1
+    offsets = [
+        float(w["horiz_disp_ft"]) if _valid_number(w.get("horiz_disp_ft")) else 0
+        for w in rows
+    ]
+    maxd = max(float(w["tvd_ft"]) for w in rows) * 1.03
+    maxh = max(offsets) or 1
     W_,H,top,cx=1080,420,14,540; ploth,halfw=H-top-26,470
     def Y(d): return top+d/maxd*ploth
     o=['<svg viewBox="0 0 %d %d" width="100%%" style="font:10px system-ui">'%(W_,H)]
@@ -85,22 +105,29 @@ def xsection_svg(wells, wd):
         o.append('<line x1="40" y1="%.0f" x2="%d" y2="%.0f" stroke="#ECEFF1"/>'%(Y(d),W_-10,Y(d)))
         o.append('<text x="6" y="%.0f" fill="#B0BEC5">%dk</text>'%(Y(d)+3,d//1000))
     for i,w in enumerate(rows):
-        sign=1 if i%2==0 else -1; xb=cx+sign*((w["horiz_disp_ft"] or 0)/maxh)*halfw
+        sign=1 if i%2==0 else -1; xb=cx+sign*(offsets[i]/maxh)*halfw
         col="#1565C0" if w["producing"] else "#B0BEC5"
-        md = "unknown" if w["md_ft"] is None else format(w["md_ft"], ".0f")
+        md = format(w["md_ft"], ".0f") if _valid_number(w.get("md_ft")) else "unknown"
         o.append('<line x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f" stroke="%s" stroke-width="1.6"><title>%s MD %s TVD %.0f</title></line>'%(cx,Y(wd),xb,Y(w["tvd_ft"]),col,w["well_name"],md,w["tvd_ft"]))
         o.append('<circle cx="%.0f" cy="%.0f" r="2.5" fill="%s"/>'%(xb,Y(w["tvd_ft"]),col))
     o.append('</svg>'); return "".join(o)
 
 def traj_traces(wells, wd):
-    rows = [w for w in wells if w["tvd_ft"]]
+    """Use the same bore records and real depths in feet as xsection_svg."""
+    ValidationRules.validate_data_type(wells, "wells", DataType.ARRAY)
+    ValidationRules.validate_required(wells, "wells", True)
+    if not _valid_number(wd):
+        raise ValueError("water_depth_ft must be finite and nonnegative")
+    wd = float(wd)
+    rows = [w for w in wells if _valid_number(w.get("tvd_ft"), depth=True)]
     n=len(rows); tr=[]
     for i,w in enumerate(rows):
         ang=2*math.pi*i/n; xh,yh=520*math.cos(ang),520*math.sin(ang)
-        horiz=w["horiz_disp_ft"] or 0; baz=ang+0.7
+        horiz = float(w["horiz_disp_ft"]) if _valid_number(w.get("horiz_disp_ft")) else 0
+        baz=ang+0.7
         xb,yb=xh+horiz*math.cos(baz),yh+horiz*math.sin(baz)
         col="#1565C0" if w["producing"] else "#B0BEC5"
-        tr.append({"x":[xh,xh,xb],"y":[yh,yh,yb],"z":[0,-wd,-w["tvd_ft"]],"mode":"lines","type":"scatter3d",
+        tr.append({"x":[xh,xh,xb],"y":[yh,yh,yb],"z":[0,-wd,-float(w["tvd_ft"])],"mode":"lines","type":"scatter3d",
                    "line":{"color":col,"width":3},"name":w["well_name"][:8]+("★" if w["producing"] else "")})
     return tr
 
@@ -142,7 +169,7 @@ def panel(fid, active):
     if wells:
         drill = (f'<h3>Drilling campaign timeline</h3><div class="lead2">spud→TD (solid) + completion (faded); ★ = producing bore.</div>{timeline_svg(wells)}'
                  f'<h3>Rig days by bore</h3>{rigdays_svg(wells)}'
-                 f'<h3>Depth cross-section (indicative)</h3>{xsection_svg(wells, wsum.get("water_depth_ft",0))}'
+                 f'<h3>Depth cross-section (indicative)</h3>{xsection_svg(wells, wsum.get("water_depth_ft"))}'
                  f'<h3>3D schematic (WebGL)</h3><div class="traj" data-field="{fid}" style="height:460px"></div>')
     econ_note = ("" if has_prod else '<div class="lead2">No production yet — economics reflect sunk D&amp;C only.</div>')
     return (f'<div class="fieldpanel" data-field="{fid}" {"" if active else "hidden"}>'
@@ -154,7 +181,10 @@ def panel(fid, active):
 
 PANELS = "".join(panel(fid, i == 0) for i, fid in enumerate(ORDER))
 OPTIONS = "".join(f'<option value="{fid}">{PORT[fid]["field"]} ({"producing" if (PORT[fid].get("oil_bbl") or 0)>0 else PORT[fid].get("status","")})</option>' for fid in ORDER)
-TRACES = {fid: traj_traces(W.get(fid, {}).get("wells", []), W.get(fid, {}).get("water_depth_ft", 0)) for fid in ORDER}
+TRACES = {
+    fid: traj_traces(W[fid].get("wells", []), W[fid].get("water_depth_ft")) if fid in W else []
+    for fid in ORDER
+}
 
 html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
@@ -211,10 +241,14 @@ code{{background:#ECEFF1;padding:1px 6px;border-radius:4px;font-size:12px}}
   Field economics = sanctioned golden baseline (independently reproduced from local OGOR <code>.bin</code>). Per-well/block =
   indicative decomposition (real production/revenue; shared CAPEX + fixed OPEX allocated by production share). Drilling: real
   FDAS V30 per-bore record; 3D is indicative (real MD/TVD + water depth; schematic wellhead/azimuth — no public deviation survey).
+  The cross-section and 3D view omit bores without positive, finite TVD.
+  Missing MD is labelled unknown. A vertical line represents missing displacement.
   Vintage OGOR+WTI through 2025-05. Input files: <code>config/ong_field_development/</code>. ACE Engineer · worldenergydata.
+  <h3>Continual improvement</h3>
+  Use published deviation surveys to replace schematic paths when coverage permits.
 </div>
 <script>
-const TR={json.dumps(TRACES)};
+const TR={json.dumps(TRACES, allow_nan=False)};
 const plotted={{}};
 function draw3d(fid){{
   const host=document.querySelector('.fieldpanel[data-field="'+fid+'"] .traj');
