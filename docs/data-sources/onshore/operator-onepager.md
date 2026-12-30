@@ -36,6 +36,13 @@ Refs #1128; screen and OGOR-A input #1127; parent #1125.
 | What this data cannot tell you | Fixed statements plus the screen's own limitations | Always printed |
 | Data sources and dates | Dataset and URL, retrieval date, each extract file with rows, month range and SHA-256, cutoff and lookback, policy source, digest of all inputs | Files as supplied |
 
+The extract total and BOEM field counts include every well assigned to the
+operator, including wells with production reported by lease. Wells without
+a field share the `not captured` entry. Only production attributed to individual
+wells contributes to rates, volumes, idle status and the peer trend. A field
+represented only by lease records therefore appears in the summary and stays
+out of the trend comparison.
+
 Rates are calendar-day oil rates in barrels of oil per day (bopd), the monthly
 volume divided by the days in the month. Volumes are stock-tank barrels (bbl)
 as reported. Fractions (deficit, decline, step change, CV) are unitless. A
@@ -46,7 +53,7 @@ well's whole history is assigned to its operator of record at the cutoff.
 A value that is not in the data prints as `not captured`, never as a dash or a
 zero. A month without a report for a well is unknown, not zero; wells without
 a report for the cutoff month are listed by API number. The retrieval date
-prints as `not captured` unless `--retrieved` is given.
+prints as `not captured` unless `--retrieved` is given in YYYY-MM-DD format.
 
 ### The limitations section cannot be removed
 

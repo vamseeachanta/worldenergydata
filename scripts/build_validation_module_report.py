@@ -294,6 +294,7 @@ def render(result: dict) -> str:
         "tests/unit/test_validation_framework.py": "Framework unit workflow",
         "tests/unit/validation/test_base.py": "Result containers and base interfaces",
         "tests/unit/validation/test_exceptions.py": "Exception interface",
+        "tests/unit/validation/test_hand_calculated_values.py": "Hand-calculated boundaries",
         "tests/unit/validation/test_rules.py": "Static and wrapper rules",
         "tests/unit/validation/test_schema.py": "Dataclass schemas",
         "tests/unit/validation/test_schemas.py": "Object schemas",

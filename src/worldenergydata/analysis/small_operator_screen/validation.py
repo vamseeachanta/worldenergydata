@@ -18,6 +18,19 @@ def unique_object(pairs: list[tuple[str, object]]) -> dict:
     return result
 
 
+def check_limits(policy: dict) -> None:
+    if not isinstance(policy, dict):
+        raise ValueError("validation limits must be a mapping")
+    for name in ("min_recall", "max_false_positive_rate"):
+        value = policy.get(name)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not 0 <= value <= 1
+        ):
+            raise ValueError(f"{name} must be a proportion in [0, 1]")
+
+
 def validate_cases(rows: list[dict], cases: list[dict], policy: dict) -> dict:
     """Missing cases, citations, scored wells or controls cannot pass the gate.
 
@@ -25,7 +38,13 @@ def validate_cases(rows: list[dict], cases: list[dict], policy: dict) -> dict:
     unlabeled well. Source veracity and representativeness need human review.
     Synthetic cases test arithmetic only and establish no field accuracy.
     """
-    indexed = {row["well_key"]: row for row in rows}
+    check_limits(policy)
+    indexed = {}
+    for row in rows:
+        key = row["well_key"]
+        if key in indexed:
+            raise ValueError("duplicate scored well")
+        indexed[key] = row
     counts = dict.fromkeys(("tp", "fn", "fp", "tn"), 0)
     missing = []
     seen = set()
@@ -42,6 +61,7 @@ def validate_cases(rows: list[dict], cases: list[dict], policy: dict) -> dict:
             or not isinstance(case.get("known_good"), bool)
             or row is None
             or row["status"] != "EVALUATED"
+            or not isinstance(row.get("candidate"), bool)
         ):
             missing.append(key)
             continue
