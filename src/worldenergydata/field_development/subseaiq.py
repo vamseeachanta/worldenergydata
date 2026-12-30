@@ -226,9 +226,20 @@ def load_subseaiq_fields(
     Returns:
         One :class:`FieldConcept` per field (rows with an empty name are skipped).
     """
+    return [
+        field
+        for _, field in iter_field_blocks(csv_path, enrich_facilities, facilities_csv)
+    ]
+
+
+def iter_field_blocks(
+    csv_path: Optional[Path] = None,
+    enrich_facilities: bool = False,
+    facilities_csv: Optional[Path] = None,
+) -> Iterable[tuple[str, FieldConcept]]:
+    """Keep the source block alongside each field for block-specific joins."""
     path = _curated_fields_path(csv_path)
     picks = _load_facility_picks(facilities_csv) if enrich_facilities else {}
-    out: list[FieldConcept] = []
     with open(path, newline="", encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
             name = (row.get("FIELD_NAME") or "").strip()
@@ -236,19 +247,16 @@ def load_subseaiq_fields(
                 continue
             fid = (row.get("FIELD_ID") or "").strip()
             concept_type, operator = picks.get(fid, (None, None))
-            out.append(
-                FieldConcept(
-                    name=name,
-                    operator=operator,
-                    region=(row.get("COUNTRY") or None),
-                    water_depth_m=_float(row.get("WATER_DEPTH_M")),
-                    fluid_type=_fluid_from_reserve_type(row.get("RESERVE_TYPE", "")),
-                    concept_type=concept_type,
-                    year_first_oil=_year(row.get("PRODUCTION_START")),
-                    data_source="SubseaIQ (og-website-db, ~2014)",
-                )
+            yield (row.get("BLOCK") or "").strip(), FieldConcept(
+                name=name,
+                operator=operator,
+                region=(row.get("COUNTRY") or None),
+                water_depth_m=_float(row.get("WATER_DEPTH_M")),
+                fluid_type=_fluid_from_reserve_type(row.get("RESERVE_TYPE", "")),
+                concept_type=concept_type,
+                year_first_oil=_year(row.get("PRODUCTION_START")),
+                data_source="SubseaIQ (og-website-db, ~2014)",
             )
-    return out
 
 
 def build_bsee_crosswalk(
