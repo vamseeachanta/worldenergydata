@@ -418,10 +418,15 @@ def iter_pdq_rows(
             header = next(reader, None)
             if not header:
                 return
+            _refuse_duplicate_columns(header, member)
             required = set(columns or ())
             if lease:
                 required.update(PDQLoader.DSV_LEASE_FIELD_MAPPING)
-                required.update(("CYCLE_YEAR", "CYCLE_MONTH"))
+            # PDQ manual PDF pp. 11-12: CYCLE_YEAR and CYCLE_MONTH are
+            # required; CYCLE_YEAR_MONTH is nullable and is derived from them.
+            dated = "CYCLE_YEAR_MONTH" in header or "CYCLE_YEAR_MONTH" in required
+            if dated:
+                required.update(_MONTH_PARTS)
             missing = required.difference(header)
             if missing:
                 raise SnapshotFormatError(
@@ -442,7 +447,6 @@ def iter_pdq_rows(
                     # distinct from the alphanumeric DISTRICT_NAME.
                     number = row[index["LEASE_NO"]].strip()
                     district = row[index["DISTRICT_NO"]].strip()
-                    month = row[index["CYCLE_YEAR_MONTH"]].strip()
                     code = row[index["OIL_GAS_CODE"]].strip()
                     if code not in ("O", "G"):
                         raise SnapshotFormatError(
@@ -462,27 +466,64 @@ def iter_pdq_rows(
                         raise SnapshotFormatError(
                             f"{member} line {line_no}: invalid LEASE_NO"
                         )
-                    if not YYYYMM_PATTERN.fullmatch(month):
-                        raise SnapshotFormatError(
-                            f"{member} line {line_no}: invalid CYCLE_YEAR_MONTH"
-                        )
-                    if (
-                        row[index["CYCLE_YEAR"]].strip() != month[:4]
-                        or row[index["CYCLE_MONTH"]].strip() != month[4:]
-                    ):
-                        raise SnapshotFormatError(
-                            f"{member} line {line_no}: CYCLE_YEAR or CYCLE_MONTH "
-                            "disagrees with CYCLE_YEAR_MONTH"
-                        )
-                yield {name: row[index[name]] for name in wanted}
+                record = {name: row[index[name]] for name in wanted}
+                if dated:
+                    month = _row_month(row, index, f"{member} line {line_no}")
+                    if "CYCLE_YEAR_MONTH" in record:
+                        record["CYCLE_YEAR_MONTH"] = month
+                yield record
+
+
+_MONTH_PARTS = ("CYCLE_YEAR", "CYCLE_MONTH")
+_CYCLE_YEAR = re.compile(r"[0-9]{4}")
+_CYCLE_MONTH = re.compile(r"[0-9]{1,2}")
+
+
+def _refuse_duplicate_columns(header: Sequence[str], member: str) -> None:
+    """A repeated column name would be read once but summed twice."""
+    seen: set[str] = set()
+    repeated = sorted({name for name in header if name in seen or seen.add(name)})
+    if repeated:
+        raise SnapshotFormatError(f"{member} repeats columns: {', '.join(repeated)}")
+
+
+def _row_month(row: Sequence[str], index: Mapping[str, int], where: str) -> str:
+    """Return a row's YYYYMM from the required CYCLE_YEAR and CYCLE_MONTH.
+
+    A blank CYCLE_YEAR_MONTH (nullable, PDQ manual pp. 11-12) takes the
+    derived month; a filled one must agree with it.
+    """
+    year = row[index["CYCLE_YEAR"]].strip()
+    number = row[index["CYCLE_MONTH"]].strip()
+    month = f"{year}{number.zfill(2)}"
+    if not (
+        _CYCLE_YEAR.fullmatch(year)
+        and _CYCLE_MONTH.fullmatch(number)
+        and YYYYMM_PATTERN.fullmatch(month)
+    ):
+        raise SnapshotFormatError(f"{where}: invalid CYCLE_YEAR or CYCLE_MONTH")
+    combined = (
+        row[index["CYCLE_YEAR_MONTH"]].strip() if "CYCLE_YEAR_MONTH" in index else ""
+    )
+    if combined and combined != month:
+        raise SnapshotFormatError(
+            f"{where}: CYCLE_YEAR or CYCLE_MONTH disagrees with CYCLE_YEAR_MONTH"
+        )
+    return month
 
 
 def pdq_header(archive_path: Path | str, table: str) -> list[str]:
-    """Read the header from a ZIP path and PDQ table name (optional .dsv)."""
+    """Read the header from a ZIP path and PDQ table name (optional .dsv).
+
+    A header that repeats a column name raises ``SnapshotFormatError``.
+    """
     with zipfile.ZipFile(Path(archive_path)) as archive:
-        with archive.open(_table_member(archive, table)) as raw:
+        member = _table_member(archive, table)
+        with archive.open(member) as raw:
             first = io.TextIOWrapper(raw, encoding="latin-1").readline()
-    return first.rstrip("\r\n").split(PDQ_DELIMITER)
+    header = first.rstrip("\r\n").split(PDQ_DELIMITER)
+    _refuse_duplicate_columns(header, member)
+    return header
 
 
 def pdq_date_range(archive_path: Path | str) -> dict[str, str]:
@@ -617,12 +658,17 @@ def _pdq_inventory(
         for info in sorted(archive.infolist(), key=lambda item: item.filename):
             with archive.open(info) as raw:
                 header = raw.readline().decode("latin-1").rstrip("\r\n")
+                try:
+                    member_date = datetime(*info.date_time)
+                except ValueError as exc:
+                    # A damaged central directory can hold an impossible date.
+                    raise zipfile.BadZipFile(
+                        f"{info.filename}: invalid member date ({exc})"
+                    ) from exc
                 entry: dict[str, Any] = {
                     "table": Path(info.filename).stem,
                     "uncompressed_bytes": info.file_size,
-                    "member_date": datetime(*info.date_time).strftime(
-                        "%Y-%m-%dT%H:%M:%S"
-                    ),
+                    "member_date": member_date.strftime("%Y-%m-%dT%H:%M:%S"),
                     "columns": header.split(PDQ_DELIMITER),
                 }
                 if count_rows and entry["table"] not in checked:
@@ -737,7 +783,10 @@ def _manifest_summary(root: Path) -> dict[str, dict[str, Any]]:
     """Read manifests under a snapshot directory Path, matching PDQ to the local ZIP.
 
     Prefer SHA-256, then byte size. Only use legacy downloads without either
-    field when no production download records an identity.
+    field when no production download records an identity. A manifest that
+    is not a JSON object (empty, cut short by an interrupted refresh, null,
+    not UTF-8) could be the production download, so it is listed under
+    ``unreadable`` and production identity is not established.
     """
     production = []
     newest: dict[str, dict[str, Any]] = {}
@@ -746,8 +795,15 @@ def _manifest_summary(root: Path) -> dict[str, dict[str, Any]]:
     manifest_dir = root / "manifests"
     if not manifest_dir.is_dir():
         return newest
+    unreadable = []
     for path in sorted(manifest_dir.glob("*.json")):
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError):
+            payload = None
+        if not isinstance(payload, dict):
+            unreadable.append(path.name)
+            continue
         source_id = payload.get("source_id")
         if not source_id:
             continue
@@ -774,6 +830,10 @@ def _manifest_summary(root: Path) -> dict[str, dict[str, Any]]:
         ):
             newest[source_id] = record
 
+    if unreadable:
+        newest["unreadable"] = {"manifests": unreadable}
+        newest.pop("production_pdq", None)
+        return newest
     archive = root / PDQ_ARCHIVE_RELATIVE
     if not production or not archive.is_file():
         return newest
@@ -1143,6 +1203,11 @@ def module_status(inventory: Mapping[str, Any], as_of: str) -> dict[str, Any]:
     ``as_of`` ISO 8601 text (checked by ``snapshot_freshness``).
     """
     lease_problem = _lease_table_problem(inventory)
+    unreadable = inventory.get("manifests", {}).get("unreadable")
+    if unreadable and lease_problem is None:
+        lease_problem = "unreadable download manifests: " + ", ".join(
+            unreadable["manifests"]
+        )
     pdq_source = inventory["sources"]["production_pdq"]
     pdq_manifest = inventory.get("manifests", {}).get("production_pdq", {})
     archive_present = "pdq" in pdq_source and lease_problem is None

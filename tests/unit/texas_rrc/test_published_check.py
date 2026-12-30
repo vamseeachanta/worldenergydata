@@ -6,6 +6,7 @@ import zipfile
 
 import pytest
 
+from worldenergydata.texas_rrc.local_snapshot import SnapshotFormatError
 from worldenergydata.texas_rrc.published_check import (
     compare_fields,
     compare_statewide,
@@ -45,16 +46,16 @@ def _archive(tmp_path):
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr(
             "OG_FIELD_CYCLE_DATA_TABLE.dsv",
-            "DISTRICT_NO}FIELD_NO}CYCLE_YEAR_MONTH}FIELD_NAME}FIELD_OIL_PROD_VOL}"
+            "DISTRICT_NO}FIELD_NO}CYCLE_YEAR}CYCLE_MONTH}CYCLE_YEAR_MONTH}FIELD_NAME}FIELD_OIL_PROD_VOL}"
             "FIELD_GAS_PROD_VOL}FIELD_COND_PROD_VOL}FIELD_CSGD_PROD_VOL\n"
-            "08}85280300}202601}SPRABERRY (TREND AREA)}56195894}168560}1416}197576611\n",
+            "08}85280300}2026}01}202601}SPRABERRY (TREND AREA)}56195894}168560}1416}197576611\n",
         )
         zf.writestr(
             "OG_DISTRICT_CYCLE_DATA_TABLE.dsv",
-            "DISTRICT_NO}CYCLE_YEAR_MONTH}DIST_OIL_PROD_VOL}DIST_GAS_PROD_VOL}"
+            "DISTRICT_NO}CYCLE_YEAR}CYCLE_MONTH}CYCLE_YEAR_MONTH}DIST_OIL_PROD_VOL}DIST_GAS_PROD_VOL}"
             "DIST_COND_PROD_VOL}DIST_CSGD_PROD_VOL\n"
-            "08}202601}100}1000}10}200\n"
-            "09}202601}50}0}5}100\n",
+            "08}2026}01}202601}100}1000}10}200\n"
+            "09}2026}01}202601}50}0}5}100\n",
         )
     return path
 
@@ -138,10 +139,10 @@ def test_a_blank_district_volume_leaves_the_state_total_unknown(tmp_path):
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr(
             "OG_DISTRICT_CYCLE_DATA_TABLE.dsv",
-            "DISTRICT_NO}CYCLE_YEAR_MONTH}DIST_OIL_PROD_VOL}DIST_GAS_PROD_VOL}"
+            "DISTRICT_NO}CYCLE_YEAR}CYCLE_MONTH}CYCLE_YEAR_MONTH}DIST_OIL_PROD_VOL}DIST_GAS_PROD_VOL}"
             "DIST_COND_PROD_VOL}DIST_CSGD_PROD_VOL\n"
-            "08}202601}}1000}10}200\n"
-            "09}202601}50}0}5}100\n",
+            "08}2026}01}202601}}1000}10}200\n"
+            "09}2026}01}202601}50}0}5}100\n",
         )
     published = {"oil_bbl": {"202601": 165}, "gas_mcf": {"202601": 1300}}
     row = compare_statewide(path, published, ["202601"])[0]
@@ -216,3 +217,74 @@ def test_a_page_without_the_tables_is_refused():
 def test_month_windows_refuse_bad_months(start, end, error):
     with pytest.raises(error):
         month_windows(start, end)
+
+
+# --- second-reader round 6 -------------------------------------------------
+# PDQ manual PDF pp. 11-12: CYCLE_YEAR_MONTH is nullable, CYCLE_YEAR and
+# CYCLE_MONTH are required. A blank combined month is derived, not dropped.
+R6_FIELD_HEADER = (
+    "DISTRICT_NO}FIELD_NO}CYCLE_YEAR}CYCLE_MONTH}CYCLE_YEAR_MONTH}DISTRICT_NAME}"
+    "FIELD_NAME}FIELD_OIL_PROD_VOL}FIELD_GAS_PROD_VOL}FIELD_COND_PROD_VOL}"
+    "FIELD_CSGD_PROD_VOL"
+)
+R6_DISTRICT_HEADER = (
+    "DISTRICT_NO}CYCLE_YEAR}CYCLE_MONTH}CYCLE_YEAR_MONTH}DIST_OIL_PROD_VOL}"
+    "DIST_GAS_PROD_VOL}DIST_COND_PROD_VOL}DIST_CSGD_PROD_VOL"
+)
+
+
+def _blank_month_archive(tmp_path, second_month=""):
+    path = tmp_path / "PDQ_DSV.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr(
+            "OG_FIELD_CYCLE_DATA_TABLE.dsv",
+            R6_FIELD_HEADER + "\n"
+            "10}85280300}2026}01}202601}08}SPRABERRY}100}1000}10}200\n"
+            f"09}}85280300}}2026}}01}}{second_month}}}7C}}SPRABERRY}}50}}0}}5}}100\n",
+        )
+        zf.writestr(
+            "OG_DISTRICT_CYCLE_DATA_TABLE.dsv",
+            R6_DISTRICT_HEADER + "\n"
+            "08}2026}01}202601}100}1000}10}200\n"
+            f"09}}2026}}01}}{second_month}}}50}}0}}5}}100\n",
+        )
+    return path
+
+
+def test_a_blank_combined_month_is_derived_from_year_and_month(tmp_path):
+    path = _blank_month_archive(tmp_path)
+    page = {
+        "field_no": "85280300",
+        "field_name": "SPRABERRY",
+        "months": {
+            "202601": {
+                "oil_bbl": 150,
+                "casinghead_mcf": 300,
+                "gas_well_gas_mcf": 1000,
+                "condensate_bbl": 15,
+            }
+        },
+    }
+    (row,) = compare_fields(path, [page])
+    # 100 + 50 = 150 BBL oil; 200 + 100 = 300 MCF casinghead gas.
+    assert row["oil_bbl"]["local"] == 150
+    assert row["oil_bbl"]["difference"] == 0
+    assert row["casinghead_mcf"]["local"] == 300
+    published = {"oil_bbl": {"202601": 165}, "gas_mcf": {"202601": 1300}}
+    (state,) = compare_statewide(path, published, ["202601"])
+    # Oil and condensate: 100 + 10 + 50 + 5 = 165 BBL.
+    # Gas-well and casinghead gas: 1000 + 200 + 0 + 100 = 1300 MCF.
+    assert state["oil_bbl"]["local"] == 165
+    assert state["gas_mcf"]["local"] == 1300
+
+
+@pytest.mark.parametrize("second_month", ["202602", "202501", "2026-01", "x"])
+def test_a_contradictory_combined_month_is_refused(tmp_path, second_month):
+    path = _blank_month_archive(tmp_path, second_month)
+    published = {"oil_bbl": {"202601": 165}, "gas_mcf": {"202601": 1300}}
+    with pytest.raises(SnapshotFormatError, match="CYCLE_YEAR_MONTH"):
+        compare_statewide(path, published, ["202601"])
+    with pytest.raises(SnapshotFormatError, match="CYCLE_YEAR_MONTH"):
+        compare_fields(
+            path, [{"field_no": "85280300", "field_name": "S", "months": {}}]
+        )

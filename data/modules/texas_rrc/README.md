@@ -107,8 +107,11 @@ By default, `snapshot-status` reads every row of `OG_LEASE_CYCLE_DATA_TABLE`
 to count records and check the four volumes. The loader and inventory require
 the loader columns, at least one lease row, and a consistent row width. Each
 row needs an oil or gas code (`O` or `G`), a two-digit internal district number,
-a lease number of one to six digits and a calendar month (`YYYYMM`) matching
-the year and month columns. Internal district numbers run from `01` to `14`.
+a lease number of one to six digits and a valid `CYCLE_YEAR` and
+`CYCLE_MONTH`. The manual makes those two required and `CYCLE_YEAR_MONTH`
+nullable (PDF pages 11-12), so a blank combined month is taken from them in
+every table that has it, and a filled one that disagrees is refused. A table
+that repeats a column name is refused rather than read once and summed twice. Internal district numbers run from `01` to `14`.
 The Commission marks `12` unused and `07` oil-only. The single `GP_DATE_RANGE_CYCLE_DATA_TABLE` row
 must give the oldest and newest production months in order and a valid
 schedule month. See the PDQ manual, PDF pages 8, 14 and 28.
@@ -116,7 +119,8 @@ schedule month. See the PDQ manual, PDF pages 8, 14 and 28.
 `--check-tables` adds field and district volume checks and completion API
 checks. With neither counting nor extra checks, `--no-count-rows` probes only
 the first lease record. It cannot be combined with `--output`. A damaged
-ZIP, invalid lease record or unusable date range gives `error` and `missing`.
+ZIP (including an impossible member date), invalid lease record or unusable
+date range gives `error` and `missing`.
 The written manifest explains the failure in `production_table_problem`.
 
 The inventory uses the newest dated production download matching the archive.
@@ -125,7 +129,10 @@ digest, even with row counting off. Any recorded byte size must also match.
 If no download records a digest, the command checks size alone when available.
 Only legacy histories with neither identifier rely on dates alone. An identity
 mismatch with no matching download gives `error` and `missing`, with no
-retrieval date. Copying a file cannot refresh it through its modification time.
+retrieval date. Copying a file cannot refresh it through its modification time. A download
+manifest that is not a JSON object (empty, cut short by an interrupted
+refresh, or `null`) may be the production record, so it also gives `error`
+and `missing`, naming the manifest.
 
 The Commission's current PDQ file is 3.43 GB (listed 12/27/26), above the
 2 GiB download limit, so no small download brings production up to date.

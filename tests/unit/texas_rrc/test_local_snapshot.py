@@ -1087,7 +1087,6 @@ def test_an_archive_without_date_range_reports_an_error(tmp_path, members, probl
         ("LEASE_NO", ""),
         ("LEASE_NO", "NaN"),
         ("LEASE_NO", "1234567"),
-        ("CYCLE_YEAR_MONTH", ""),
         ("CYCLE_YEAR_MONTH", "202600"),
         ("CYCLE_YEAR_MONTH", "202613"),
         ("CYCLE_YEAR_MONTH", "000001"),
@@ -1295,3 +1294,152 @@ def test_internal_district_07_is_oil_only(tmp_path):
         module_status(build_inventory(root), "2026-07-01")["manifest"]["status"]
         == "error"
     )
+
+
+# --- second-reader round 6 -------------------------------------------------
+# Finding 1. PDQ manual PDF pp. 11-12: CYCLE_YEAR_MONTH is nullable;
+# CYCLE_YEAR and CYCLE_MONTH are required and give the month.
+def test_a_blank_combined_month_keeps_the_field_row(tmp_path):
+    field = (
+        FIELD_HEADER + "\n"
+        "10}85280300}2026}01}202601}08}SPRABERRY}100}1000}10}200\n"
+        "09}85280300}2026}01}}7C}SPRABERRY}50}0}5}100\n"
+    )
+    root = _snapshot(tmp_path, {"OG_FIELD_CYCLE_DATA_TABLE.dsv": field})
+    volumes = field_month_volumes(
+        root / "raw/production/pdq/PDQ_DSV.zip", ["85280300"], ["202601"]
+    )
+    # 100 + 50 = 150 BBL oil, 200 + 100 = 300 MCF casinghead gas.
+    assert volumes[("85280300", "202601")]["FIELD_OIL_PROD_VOL"] == 150
+    assert volumes[("85280300", "202601")]["FIELD_CSGD_PROD_VOL"] == 300
+
+
+def test_a_blank_combined_month_keeps_the_lease_month(tmp_path):
+    row = GOOD_LEASE_ROW.replace("}202601}", "}}")
+    root = _snapshot(
+        tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": LEASE_HEADER + "\n" + row}
+    )
+    (record,) = list(PDQLoader().iter_local_snapshot(root))
+    assert record["production_month"] == "202601"
+    _matching_manifest(root)
+    manifest = module_status(build_inventory(root), "2026-07-01")["manifest"]
+    assert manifest["status"] == "success", manifest["production_table_problem"]
+
+
+@pytest.mark.parametrize(
+    "year, month, combined",
+    [
+        ("2026", "01", "202602"),
+        ("2026", "", ""),
+        ("", "01", ""),
+        ("2026", "13", ""),
+        ("2026", "00", ""),
+        ("NaN", "01", ""),
+        ("2026", "1.0", ""),
+        ("2026", "001", ""),
+    ],
+)
+def test_contradictory_or_missing_months_are_refused(tmp_path, year, month, combined):
+    field = (
+        FIELD_HEADER + "\n"
+        f"09}}85280300}}{year}}}{month}}}{combined}}}7C}}SPRABERRY}}50}}0}}5}}100\n"
+    )
+    root = _snapshot(tmp_path, {"OG_FIELD_CYCLE_DATA_TABLE.dsv": field})
+    with pytest.raises(SnapshotFormatError, match="CYCLE_"):
+        field_month_volumes(
+            root / "raw/production/pdq/PDQ_DSV.zip", ["85280300"], ["202601"]
+        )
+    checks = build_inventory(root, check_tables=True)["checks"]
+    field_check = next(c for c in checks if c["table"] == "OG_FIELD_CYCLE_DATA_TABLE")
+    assert "CYCLE_" in field_check["problem"]
+
+
+def test_a_month_column_needs_its_year_and_month_parts(tmp_path):
+    field = "FIELD_NO}CYCLE_YEAR_MONTH}FIELD_OIL_PROD_VOL\n85280300}202601}1\n"
+    root = _snapshot(tmp_path, {"OG_FIELD_CYCLE_DATA_TABLE.dsv": field})
+    with pytest.raises(SnapshotFormatError, match="CYCLE_MONTH, CYCLE_YEAR"):
+        check_pdq_table(
+            root / "raw/production/pdq/PDQ_DSV.zip", "OG_FIELD_CYCLE_DATA_TABLE"
+        )
+
+
+# Finding 2: a repeated column would be read once and summed twice.
+@pytest.mark.parametrize("count_rows", [True, False])
+def test_a_repeated_volume_column_is_refused(tmp_path, count_rows):
+    lease = (
+        LEASE_HEADER + "}LEASE_OIL_PROD_VOL\n" + GOOD_LEASE_ROW.rstrip("\n") + "}1000\n"
+    )
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": lease})
+    _matching_manifest(root)
+    archive = root / "raw/production/pdq/PDQ_DSV.zip"
+    with pytest.raises(SnapshotFormatError, match="repeats columns: LEASE_OIL"):
+        check_pdq_table(archive, "OG_LEASE_CYCLE_DATA_TABLE")
+    with pytest.raises(SnapshotFormatError, match="repeats columns"):
+        list(PDQLoader().iter_local_snapshot(root))
+    manifest = module_status(build_inventory(root, count_rows), "2026-07-01")[
+        "manifest"
+    ]
+    assert manifest["status"] == "error"
+    assert "repeats columns" in manifest["production_table_problem"]
+
+
+def test_a_repeated_field_volume_column_is_refused(tmp_path):
+    field = (
+        FIELD_HEADER + "}FIELD_OIL_PROD_VOL\n"
+        "08}85280300}2026}01}202601}08}SPRABERRY}1000}700}45}2500}1000\n"
+    )
+    root = _snapshot(tmp_path, {"OG_FIELD_CYCLE_DATA_TABLE.dsv": field})
+    with pytest.raises(SnapshotFormatError, match="repeats columns"):
+        field_month_volumes(
+            root / "raw/production/pdq/PDQ_DSV.zip", ["85280300"], ["202601"]
+        )
+
+
+# Finding 3: an interrupted download manifest gives a written error status.
+@pytest.mark.parametrize(
+    "content",
+    [b"", b'{"source_id":"production_pdq",', b"null", b"[]", b'"x"', b"\xff\xfe"],
+)
+def test_an_unreadable_manifest_replaces_a_fresh_status(tmp_path, content):
+    root = _snapshot(tmp_path)
+    _matching_manifest(root)
+    out = tmp_path / "out"
+    result, manifest = _cli_status(root, out)
+    assert manifest["status"] == "success"
+    (root / "manifests/production_pdq-20260630T155507Z.json").write_bytes(content)
+    result, manifest = _cli_status(root, out)
+    assert result.exit_code == 0, result.exception
+    assert manifest["status"] == "error"
+    assert manifest["freshness_status"] == "missing"
+    assert manifest["raw_files_date"] is None
+    assert "unreadable download manifests" in manifest["production_table_problem"]
+
+
+def test_an_unreadable_other_manifest_also_blocks_success(tmp_path):
+    """Its source cannot be read, so it may be the production download."""
+    root = _snapshot(tmp_path)
+    _matching_manifest(root)
+    (root / "manifests/partial.json").write_text("")
+    manifest = module_status(build_inventory(root), "2026-07-01")["manifest"]
+    assert manifest["status"] == "error"
+    assert "partial.json" in manifest["production_table_problem"]
+
+
+# Finding 4: an impossible ZIP member date is archive damage, not a crash.
+@pytest.mark.parametrize("options", [(), ("--check-tables",)])
+def test_an_invalid_member_date_overwrites_previous_success(tmp_path, options):
+    root = _snapshot(tmp_path)
+    archive = root / "raw/production/pdq/PDQ_DSV.zip"
+    data = bytearray(archive.read_bytes())
+    pos = data.index(b"PK\x01\x02")
+    data[pos + 14 : pos + 16] = b"\0\0"
+    archive.write_bytes(data)
+    _matching_manifest(root)
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "manifest.json").write_text('{"status": "success"}')
+    result, manifest = _cli_status(root, out, *options)
+    assert result.exit_code == 0, result.exception
+    assert manifest["status"] == "error"
+    assert manifest["freshness_status"] == "missing"
+    assert "invalid member date" in manifest["production_table_problem"]
