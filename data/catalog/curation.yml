@@ -1,6 +1,6 @@
 # Module defaults apply unless overridden by a dataset. See CURATION.md.
 version: 1.0.0
-report_date: '2026-12-29'
+report_date: '2026-12-30'
 total_modules: 20
 total_datasets: 230
 modules:
@@ -923,7 +923,7 @@ modules:
       description: Large announced campuses since 2020
       row_count: 108
       source: curated/megaprojects_data_center_campuses_sources.csv
-      last_refreshed: '2026-12-29'
+      last_refreshed: '2026-12-30'
       status: draft
       availability: tracked
       known_gaps: Power bases vary. Check the evidence for each campus before adding capacities.
@@ -932,9 +932,9 @@ modules:
       path: data/modules/cost/curated/megaprojects_data_center_campuses_sources.csv
       format: csv
       description: Evidence for large announced campuses since 2020
-      row_count: 384
+      row_count: 388
       source: URL and ACCESSED_DATE
-      last_refreshed: '2026-12-29'
+      last_refreshed: '2026-12-30'
       status: draft
       availability: tracked
       known_gaps: Power bases vary. Check the evidence for each campus before adding capacities.

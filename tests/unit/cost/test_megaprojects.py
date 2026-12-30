@@ -56,7 +56,8 @@ def test_cost_coverage_after_the_gap_search():
     assert sum(bool(r["ANNOUNCED_COST_MM"] or r["LATEST_COST_MM"]) for r in lng) >= 52
     assert sum(bool(r["LATEST_COST_MM"]) for r in lng) >= 26
     assert sum(bool(r["ANNOUNCED_CAPEX_MM"]) for r in campuses) >= 58
-    assert sum(bool(r["CAPEX_INCLUDES_IT"]) for r in campuses) >= 5
+    assert sum(r["CAPEX_INCLUDES_IT"] == "true" for r in campuses) >= 4
+    assert sum(r["CAPEX_INCLUDES_IT"] == "false" for r in campuses) >= 2
 
 
 def test_energy_industry_breadth():
@@ -840,6 +841,12 @@ def test_energy_industry_every_figure_has_a_field_level_source():
         "Loans for the project",
         "Equity interest of the owner",
         "Stake of the state utility",
+        "Project cost net of the partner stake",
+        "Total cost net of the 50% share of the partner",
+        "Total cost without the partner's stake",
+        "Cost excluding a partner share",
+        "30% equity",
+        "Operator 30% of cost",
     ],
 )
 def test_energy_industry_scope_refuses_shares_and_financing(scope):
@@ -919,11 +926,41 @@ def test_capex_covers_capacity_domain(overrides):
         CAPEX_CURRENCY="USD",
         CAPEX_MONEY_YEAR="2025",
         CAPEX_IS_ESTIMATE="true",
-        **overrides,
     )
-    row.update(mp.derive_data_center(row))
+    row.update(overrides)
     errors = mp._row_errors(mp.DATA_CENTERS, row)
     assert any("CAPEX_COVERS_CAPACITY" in e for e in errors), errors
+    with pytest.raises(ValueError, match="CAPEX_COVERS_CAPACITY"):
+        mp.derive_data_center(row)
+
+
+def test_tomakomai_server_cost_has_field_level_evidence():
+    rows = {r["CAMPUS_ID"]: r for r in mp.load_data_center_campuses(ROOT)}
+    site = rows["softbank_tomakomai"]
+    assert site["CAPEX_INCLUDES_IT"] == "true"
+    assert site["PLANNED_CAPACITY_MW"] == "300"
+    assert "FY2026" in site["CAPEX_SCOPE"]
+    assert any(
+        s["CAMPUS_ID"] == site["CAMPUS_ID"]
+        and "CAPEX_INCLUDES_IT" in s["SUPPORTS"].split(";")
+        and "サーバー" in s["QUOTE"]
+        and s["ACCESS_RESULT"] == "opened"
+        for s in mp.load_sources(mp.DATA_CENTERS, ROOT)
+    )
+
+
+def test_cheyenne_partner_exit_did_not_pause_the_project():
+    rows = {r["CAMPUS_ID"]: r for r in mp.load_data_center_campuses(ROOT)}
+    site = rows["crusoe_tallgrass_cheyenne"]
+    assert "separate" not in site["CAPEX_SCOPE"]
+    assert site["STATUS"] == "pre_fid"
+    assert any(
+        s["CAMPUS_ID"] == site["CAMPUS_ID"]
+        and s["PUBLISHER"] == "Cowboy State Daily"
+        and "NOTES" in s["SUPPORTS"].split(";")
+        and s["ACCESS_RESULT"] == "opened"
+        for s in mp.load_sources(mp.DATA_CENTERS, ROOT)
+    )
 
 
 def test_round_2_rows():
@@ -995,6 +1032,64 @@ def test_data_center_flag_refuses_non_text(value):
     row["CAPEX_COVERS_CAPACITY"] = value
     with pytest.raises((AttributeError, TypeError)):
         mp._row_errors(mp.DATA_CENTERS, row)
+
+
+@pytest.mark.parametrize("value", NOT_TEXT, ids=repr)
+def test_campus_derivation_requires_text_for_each_input(value):
+    row = dict(
+        CAPEX_COVERS_CAPACITY="true",
+        ANNOUNCED_CAPEX_MM="3000",
+        PLANNED_CAPACITY_MW="200",
+        CAPACITY_BASIS="IT",
+    )
+    for column in row:
+        with pytest.raises(TypeError, match=column):
+            mp.derive_data_center({**row, column: value})
+
+
+@pytest.mark.parametrize(
+    "column, text",
+    [
+        ("CAPEX_COVERS_CAPACITY", "nan"),
+        ("CAPACITY_BASIS", "unknown"),
+        ("ANNOUNCED_CAPEX_MM", "nan"),
+        ("ANNOUNCED_CAPEX_MM", "1_000"),
+        ("ANNOUNCED_CAPEX_MM", "0"),
+        ("PLANNED_CAPACITY_MW", "inf"),
+        ("PLANNED_CAPACITY_MW", "2j"),
+        ("PLANNED_CAPACITY_MW", "0"),
+        ("PLANNED_CAPACITY_MW", "20001"),
+    ],
+)
+def test_campus_derivation_refuses_malformed_text(column, text):
+    row = dc_row(ANNOUNCED_CAPEX_MM="1000")
+    row[column] = text
+    with pytest.raises(ValueError, match=column):
+        mp.derive_data_center(row)
+
+
+def test_missing_scope_column_is_identified():
+    row = ei_row()
+    del row["COST_SCOPE"]
+    assert any("COST_SCOPE" in e for e in mp._row_errors(mp.ENERGY_INDUSTRY, row))
+
+
+@pytest.mark.parametrize("value", NOT_TEXT, ids=repr)
+def test_energy_scope_check_requires_csv_inputs(value):
+    row = ei_row()
+    rid = row["MEGAPROJECT_ID"]
+    with pytest.raises(TypeError):
+        mp._energy_industry_errors([], value, row)
+    with pytest.raises(TypeError):
+        mp._energy_industry_errors(value, rid, row)
+    with pytest.raises(TypeError):
+        mp._energy_industry_errors([], rid, dict(row, COST_SCOPE=value))
+
+
+@pytest.mark.parametrize("scope", ["NaN", "None", "???", "123"])
+def test_energy_industry_refuses_invalid_scope_text(scope):
+    row = ei_row(COST_SCOPE=scope)
+    assert any("COST_SCOPE" in e for e in mp._row_errors(mp.ENERGY_INDUSTRY, row))
 
 
 @pytest.mark.parametrize(

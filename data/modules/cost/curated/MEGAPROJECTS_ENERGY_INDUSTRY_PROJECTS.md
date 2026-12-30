@@ -32,7 +32,7 @@ The table is a public sample, not a census. It favours projects whose owners, re
 | `STARTUP_PLANNED`, `STARTUP_ACTUAL`, `STARTUP_EXPECTED` | Start planned at approval, actual first power or operation, and the latest expected start for unfinished projects. One of actual or expected is required. Planned and actual name the same milestone: when the plan gives completion and only first power has happened, the plan goes in `NOTES` (Coastal Virginia). An actual start may not lie after today, and none may lie before approval. |
 | `ANNOUNCED_COST_*` | Cost at approval: millions of the stated currency, ISO currency code, money year and whether the figure is approximate. |
 | `LATEST_COST_*`, `LATEST_COST_DATE`, `LATEST_COST_IS_FINAL` | Latest published or final cost, with the date it was published. Final is allowed only for an operating project whose source states a final, actual or completion cost. The cost date may not lie before the approval date (compared at the shorter precision) or after today. |
-| `COST_SCOPE`, `COST_SCOPE_CLASS` | What both figures cover. `whole_project` or `construction_only`. A partner's share, a loan or a financing package is never a cost. The validator rejects scope text with share or stake wording ("30% share", "partner's 30 percent interest", "share of"), or loan and financing wording ("loan", "loans", "credit facility", "financing package", "project financing", "financing for"). A clause that names what is left out ("excluding the federal loan guarantee", "excluding financing") is ignored. The check reads wording only, so a cost must still be read against its source. |
+| `COST_SCOPE`, `COST_SCOPE_CLASS` | What both figures cover. `whole_project` or `construction_only`. The validator checks the entire scope for shares, stakes, equity interests and wording such as "30% equity" or "Operator 30% of cost". Deducting a partner's stake still leaves a partial cost. Only the loan and financing package check ignores exclusions such as "excluding the federal loan guarantee". Read each source to confirm the scope. Only wording is checked. |
 | `FINANCING_COSTS` | Whether the pair includes interest during construction: `included`, `excluded` or `not_stated`. |
 | `STATUS`, `NOTES` | `operating`, `partially_operating`, `under_construction`, `suspended` or `cancelled`, and qualifications such as differing price bases. |
 
@@ -49,3 +49,7 @@ The table is a public sample, not a census. It favours projects whose owners, re
 ## 4. Validation
 
 Run `python -m worldenergydata.cost.megaprojects` to validate all three tables, or add `--write` to recompute the derived columns after editing. `tests/unit/cost/test_megaprojects.py` checks the schema, the required fields, the field-level citations and the derived values. It also checks that the table has at least 60 projects across six kinds and 20 countries.
+
+## Continual improvement
+
+Check revised budgets against the original scope and replace provisional figures when final accounts become public. Track first power and completion separately as more owners publish both dates.

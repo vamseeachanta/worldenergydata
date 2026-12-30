@@ -74,9 +74,9 @@ def test_campus_counts(campuses):
 
 def test_source_line_counts():
     lines = _read("megaprojects_data_center_campuses_sources.csv")
-    assert len(lines) == 384
+    assert len(lines) == 388
     assert sum(s["ACCESS_RESULT"] == "unavailable" for s in lines) == 5
-    assert sum(s["ACCESS_RESULT"] == "opened" for s in lines) == 379
+    assert sum(s["ACCESS_RESULT"] == "opened" for s in lines) == 383
 
 
 def test_usd_cost_rows_without_a_basis(campuses):

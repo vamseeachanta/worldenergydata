@@ -1,19 +1,19 @@
 # AI and large data center campuses
 
-The [campus table](megaprojects_data_center_campuses.csv) contains 104 site records in 21 countries and four multi-site programmes. Of the 85 campuses with a capacity, 27 state IT load, 23 give facility demand or supply, and nine give generation capacity. The basis of the other 26 is not established. The [source register](megaprojects_data_center_campuses_sources.csv) holds 372 source lines from public releases, filings, county and utility records, and secondary reporting.
+The [campus table](megaprojects_data_center_campuses.csv) contains 104 site records in 21 countries and four multi-site programmes. Of the 85 campuses with a capacity, 27 state IT load, 23 give facility demand or supply, and nine give generation capacity. The basis of the other 26 is not established. The [source register](megaprojects_data_center_campuses_sources.csv) holds 388 source lines (383 opened and five unavailable) from public releases, filings, county and utility records, and secondary reporting.
 
-## 1. Coverage on 20 December 2026
+## 1. Coverage on 30 December 2026
 
 **Table 1. Stage at the latest cited milestone**
 
 | Stage | Campus records | Programmes | Stated capacity, MW (records with a figure) |
 |---|---:|---:|---:|
-| pre_fid | 38 | 4 | 86,750 (29) |
+| pre_fid | 39 | 4 | 88,550 (30) |
 | sanctioned | 8 | 0 | 20,517 (6) |
 | under_construction | 40 | 0 | 30,979 (34) |
 | partially_operating | 9 | 0 | 8,228 (8) |
 | operating | 3 | 0 | 1,768 (3) |
-| paused | 5 | 0 | 2,032 (4) |
+| paused | 4 | 0 | 232 (3) |
 | cancelled | 1 | 0 | 1,000 (1) |
 
 The export rounds stage totals to whole MW. They mix IT load, facility supply, generation and capacity of unknown basis. The IT column alone sums to 32,816 MW across several stages, including proposals.
@@ -62,12 +62,12 @@ The review separated the Microsoft and Stargate sites in Abilene and recovered t
 
 Recheck the operator release, utility agreement and relevant annual filing at groundbreaking, first service, expansion or cancellation. Preserve the stable ID and update status and evidence together. Leave undisclosed fields blank. In the source register, give publisher, URL, publication date if known, access date, supported input names separated by semicolons, optional quotation and `ACCESS_RESULT`. For the 20 December review, a source supports `CAPACITY_BASIS` only where it identifies the kind of power at the recorded scope. Public pages and filings remain subject to the publishers’ terms. A reuse licence for the new source material is not established.
 
-The [loader and schema](../../../../packages/worldenergydata-cost/src/worldenergydata/cost/megaprojects.py) validate both tables. Run from the repository root with the cost package available.
+The [loader and schema](../../../../packages/worldenergydata-cost/src/worldenergydata/cost/megaprojects.py) validate all three megaproject tables. Run from the repository root with the cost package available.
 
 ```sh
 python -m worldenergydata.cost.megaprojects --root . --write
 python -m pytest --noconftest tests/unit/cost/test_megaprojects.py
-python scripts/cost/export_megaprojects.py /tmp/megaprojects
+python scripts/cost/export_megaprojects.py "$TMPDIR/megaprojects"
 ```
 
 Use `data_center_campuses.csv` for site figures, `data_center_map.csv` for the map points (largest first), `data_center_stages.csv` for the stage totals and `source_review.csv` to locate inaccessible citations by record and field. See the [LNG table](MEGAPROJECTS_LNG_EXPORT_TERMINALS.md) for the other exports.
@@ -123,7 +123,7 @@ The [source register](megaprojects_data_center_campuses_sources.csv) gives the p
 | Nexus Hubbard | The Texas filing gives 30 × 20.431 = 612.93 MW of gas generation. The building registration is for HB1 only. Campus cost and IT load are not established. |
 | Firmus Batam | The operator reports 360 MW of critical IT load and construction of building 2. The site moves from pre-FID to under construction. |
 
-Of 25 inaccessible lines on 17 December, eight opened on 19 December and 13 more on 20 December. Four remain unavailable at the recorded URLs (Vantage Lighthouse, Northumberland council, Fluidstack France and Crusoe Wyoming). The register now has 368 opened lines and four unavailable. A landing page alone does not count as opened.
+Of 25 inaccessible lines on 17 December, eight opened on 19 December and 13 more on 20 December. Four remain unavailable at the recorded URLs (Vantage Lighthouse, Northumberland council, Fluidstack France and Crusoe Wyoming). On 20 December the register had 368 opened lines and four unavailable. A landing page alone does not count as opened.
 
 ### Numbers to check before an article update
 
@@ -156,13 +156,28 @@ Of all 23 USD rows with cost per MW, six now lack a basis, down from eight in th
 
 The stage changes from the draft are −360 MW before commitment, +612.93 MW sanctioned, +1,360 MW under construction and +100 MW paused. The net change across mixed bases is +1,712.93 MW. Batam accounts for the transfer of one site between stages.
 
-## 3c. Cost gap search, 29 December 2026
+## 3c. Cost gap search, 29 and 30 December 2026
 
-Campuses with a published investment rose from 50 to 58 of 108. New figures: Polaris Forge 2 (USD 3.0 bn, owner), Delta Forge 1 (USD 3.6 bn, Louisiana Economic Development), Delta Forge 2 (USD 3,286.5 m, county development authority fact sheet), Google Armstrong County (USD 29 bn, developer page), the Cheyenne campus (more than USD 50 bn, Tallgrass project director, January 2026), Nebius Schuylkill County (low end of the USD 13 to 15 bn range stated by Nebius), Project Sail in Coweta County (USD 17 bn build-out value in the developer's regional impact filing) and SoftBank Tomakomai (more than JPY 65 bn, reported with the government subsidy award).
+Of 108 records, 58 now have an investment figure, up from 50. These include 54 individual campuses and four programmes. Cost per MW is available for 38 records, up from 34. The number in USD rose from 23 to 27. Sections 3a and 3b describe earlier snapshots.
 
-`CAPEX_INCLUDES_IT` is now set for five campuses: three include the computers, and two exclude them. The new one is Start Campus Sines: the chief executive says EUR 8.5 bn is construction alone. None of the eight new figures says whether it includes the computers, so their flags stay blank. The other 44 existing figures were also checked, and none of their sources says.
+Six campuses have a `CAPEX_INCLUDES_IT` flag. Four include IT equipment and two exclude it. The two new flags cover SoftBank Tomakomai, where the subsidy covers servers, and Start Campus Sines, where the chief executive described more than EUR 8.5 billion in construction alone. Of the eight new investment figures, only Tomakomai has a flag. A blank leaves the scope unknown.
 
-Three of the eight new figures cover a different or unstated capacity, so `CAPEX_COVERS_CAPACITY` is `false` and no cost per MW is derived (second reader, round 2, 30 December 2026). Polaris Forge 2's USD 3 bn is for the 280 MW in the owner release, whose basis is not stated; the row records the 200 MW critical IT load from the 10-K (3,000 / 200 = 15.00 would overstate by 40 %). The Cheyenne campus's more than USD 50 bn is for the campus at January 2026, whose size is not stated; the row's 1,800 MW is the 2025 generation proposal, and the 2.7 GW gas hub is a separate USD 7 bn investment. SoftBank Tomakomai's JPY 65 bn is a 2023 subsidy-award figure for an unstated phase, set against more than 300 MW at full build-out. With the other five, 58 campuses have an investment and 38 a cost per MW, up from 50 and 34 on main; USD rows with a cost per MW go from 23 to 27 (Delta Forge 1 and 2, Nebius and Project Sail). The comparison tables in sections 3a and 3b predate this search.
+**Table 3. New investments with a matching capacity**
+
+| Campus | Investment, USD million | MW | USD million per MW |
+|---|---:|---:|---:|
+| Delta Forge 1 | 3,600 | 300 | 12.00 |
+| Delta Forge 2 | 3,286.5 | 210 | 15.65 |
+| Nebius Schuylkill County | 13,000 (low end of 13,000 to 15,000) | 1,200 | 10.83 |
+| Project Sail | 17,000 | 900 | 18.89 |
+
+Google Armstrong County has a USD 29 billion investment but no reported MW in the table. Three other new figures have `CAPEX_COVERS_CAPACITY=false`. All four leave cost per MW blank.
+
+- **SoftBank Tomakomai.** Dempa Shimbun reported more than JPY 65 billion for the build planned for completion in FY2026. Eligible costs included land development, buildings and servers. Dempa gave 10 MW of initial receiving capacity. SoftBank's FY2026 target of 50 MW refers to the building maximum. In November 2026 SoftBank forecast initial revenue from 10 MW in FY2027. Neither figure represents the eventual expansion beyond 300 MW recorded in the table.
+- **Polaris Forge 2.** Applied Digital announced USD 3 billion for a 280 MW design without defining the power basis. Its annual filing gives 200 MW of contracted critical IT load. The figures cannot be compared on a common basis from these disclosures.
+- **Cheyenne.** POWER reported likely campus spending above USD 50 billion and USD 7 billion for energy infrastructure including the 2.7 GW gas hub. It did not specify whether the campus estimate includes that infrastructure or tie it to the original 1,800 MW generation proposal.
+
+Crusoe said it paused its own work. Black Hills said the project continued, and Cowboy State Daily reported Crusoe's exit. We classify Cheyenne as `pre_fid` under Section 1 because the June evidence covers site work and power procurement without establishing a binding data hall commitment or construction. This moves one campus and 1,800 MW from paused to pre-FID in Table 1.
 
 Figures found but not used: a first-phase-only figure for Narvik, an unattributed figure for Indosat Batang, and a county figure for CloudBurst whose link to the San Marcos campus rests only on trackers. Also left out are lease and GPU contract values, lifetime ceilings (Project Jupiter), per-building permits and company-wide or statewide totals.
 
@@ -172,3 +187,7 @@ Figures found but not used: a first-phase-only figure for Narvik, an unattribute
 2. [Meta, El Paso joint venture](https://about.fb.com/news/2026/07/meta-announces-new-venture-with-blackrock-to-develop-data-center-in-el-paso/amp/), accessed 16 December 2026.
 3. [Talen Energy, first quarter 2026 filing](https://ir.talenenergy.com/static-files/bf394f2d-59cb-4396-9d59-f3cc6215eb8f#page=40), accessed 16 December 2026.
 4. [OpenAI, SB Energy partnership](https://openai.com/index/stargate-sb-energy-partnership/), accessed 16 December 2026.
+
+## Continual improvement
+
+Recheck the cost and capacity of each phase together when owners publish revised budgets or commissioning figures. Record whether each budget includes servers and on-site power.

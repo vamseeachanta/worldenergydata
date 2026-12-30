@@ -280,13 +280,14 @@ PERIOD = re.compile(r"^(\d{4})(?:-(\d{2}))?$")
 DAY = re.compile(r"^\d{4}-\d{2}(?:-\d{2})?$")
 PUBLISHED = re.compile(r"^\d{4}(?:-\d{2}(?:-\d{2})?)?$")
 CURRENCY = re.compile(r"^[A-Z]{3}$")
-# Scope text that signals a partner's share, never a whole-project cost. Used
-# with LOAN_OR_PACKAGE on the energy table after EXCLUDED_CLAUSE is removed, so
-# "excluding financing costs" or "excluding the federal loan guarantee" pass.
-SHARE_OR_LOAN = re.compile(
-    r"\b(?:share of|shares?|stakes?|equity (?:portion|interest)"
+# A cost net of a partner's stake still describes only part of the project.
+# Check the entire scope for shares. Exclusions apply only to the loan check.
+PARTNER_SHARE = re.compile(
+    r"\b(?:shares?|stakes?|equity (?:portion|interest)"
     r"|(?:working|ownership|participating|partner'?s?|sponsor'?s?) interest"
-    r"|\d+(?:\.\d+)? ?(?:%|percent|per cent) (?:interest|share|stake))(?!\w)",
+    r"|\d+(?:\.\d+)?\s*(?:%|percent|per cent)\s+(?:interest|equity)"
+    r"|(?:operator|partner|sponsor)(?:'s)?\s+\d+(?:\.\d+)?\s*(?:%|percent|per cent)"
+    r"\s+of (?:the )?(?:project )?costs?)\b",
     re.I,
 )
 # A clause that names what a cost leaves out, up to the next separator.
@@ -455,17 +456,39 @@ def figure_1_point(row: dict[str, str]) -> dict[str, str]:
 def derive_data_center(row: dict[str, str]) -> dict[str, str]:
     """Cost per MW in millions of the capex currency, on the stated capacity basis.
 
+    CSV strings only. Capex and MW must be blank or positive decimals (1 to
+    20000 for MW). Basis and coverage may be omitted or blank. Otherwise use
+    a CAPACITY_BASIS value and a lowercase boolean with both amounts present.
     No value when ``CAPEX_COVERS_CAPACITY`` is ``false``: the capex is for a
     different or unstated capacity than the one recorded.
     """
+    if not isinstance(row, dict):
+        raise TypeError("expected a campus CSV row")
+    for column, value in row.items():
+        if not isinstance(value, str):
+            raise TypeError(f"{column} must be CSV text")
+    for column in ("ANNOUNCED_CAPEX_MM", "PLANNED_CAPACITY_MW"):
+        value = row[column]
+        if value and not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", value):
+            raise ValueError(f"{column} must be a decimal or blank")
     capex = _num(row["ANNOUNCED_CAPEX_MM"])
     mw = _num(row["PLANNED_CAPACITY_MW"])
-    matched = row.get("CAPEX_COVERS_CAPACITY", "") != "false"
-    per_mw = capex / mw if capex is not None and mw and matched else None
+    if capex is not None and not 0 < capex < math.inf:
+        raise ValueError("ANNOUNCED_CAPEX_MM must be positive and finite")
+    if mw is not None and not 1 <= mw <= 20000:
+        raise ValueError("PLANNED_CAPACITY_MW must be 1 to 20000")
+    basis = row.get("CAPACITY_BASIS", "")
+    flag = row.get("CAPEX_COVERS_CAPACITY", "")
+    if basis and (basis not in ENUMS["CAPACITY_BASIS"] or mw is None):
+        raise ValueError("bad CAPACITY_BASIS or missing capacity")
+    if flag and (flag not in ENUMS["BOOL"] or capex is None or mw is None):
+        raise ValueError(
+            "CAPEX_COVERS_CAPACITY must be true, false or blank, "
+            "with a capex and a capacity"
+        )
+    per_mw = capex / mw if capex is not None and mw and flag != "false" else None
     return {
-        "IT_MW": (
-            row["PLANNED_CAPACITY_MW"] if row.get("CAPACITY_BASIS") == "IT" else ""
-        ),
+        "IT_MW": row["PLANNED_CAPACITY_MW"] if basis == "IT" else "",
         "COST_PER_MW_MM": _fmt(per_mw, 2),
     }
 
@@ -605,9 +628,19 @@ def _check_cost(errors, rid, row, amount, currency, year, estimate):
 
 
 def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
+    """Validate a complete CSV input row of strings for one of the three tables."""
+    if not any(spec is table for table in SPECS):
+        raise ValueError("unknown megaproject table")
+    if not isinstance(row, dict):
+        raise TypeError("expected a megaproject CSV row")
+    missing = [c for c in spec.input_columns if c not in row]
+    if missing:
+        return [f"{spec.csv}: missing input column {c}" for c in missing]
     rid = row[spec.key]
     errors: list[str] = []
     for column, value in row.items():
+        if not isinstance(value, str):
+            raise TypeError(f"{column} must be CSV text")
         if value != value.strip():
             errors.append(f"{rid}: {column} has surrounding whitespace")
         if any(ch in value for ch in FORBIDDEN_TEXT):
@@ -732,19 +765,9 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
     else:
         if row["RECORD_TYPE"] not in {"campus", "programme"}:
             errors.append(f"{rid}: invalid RECORD_TYPE")
-        if (
-            row["CAPACITY_BASIS"]
-            and row["CAPACITY_BASIS"] not in ENUMS["CAPACITY_BASIS"]
-        ):
-            errors.append(f"{rid}: bad CAPACITY_BASIS")
         if row["STATUS"] not in ENUMS["DC_STATUS"]:
             errors.append(f"{rid}: bad STATUS")
-        mw = _num(row["PLANNED_CAPACITY_MW"])
-        if mw is not None and not 1 <= mw <= 20000:
-            errors.append(f"{rid}: PLANNED_CAPACITY_MW must be 1 to 20000")
-        if mw is None and row["CAPACITY_BASIS"]:
-            errors.append(f"{rid}: CAPACITY_BASIS set without capacity")
-        if mw is not None and not row["CAPACITY_BASIS"]:
+        if row["PLANNED_CAPACITY_MW"] and not row["CAPACITY_BASIS"]:
             errors.append(f"{rid}: capacity set without CAPACITY_BASIS")
         _check_cost(
             errors,
@@ -773,15 +796,6 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
             errors.append(
                 f"{rid}: CAPEX_INCLUDES_IT must be true, false or blank, with a capex"
             )
-        if row["CAPEX_COVERS_CAPACITY"] and (
-            row["CAPEX_COVERS_CAPACITY"] not in ENUMS["BOOL"]
-            or not row["ANNOUNCED_CAPEX_MM"]
-            or not row["PLANNED_CAPACITY_MW"]
-        ):
-            errors.append(
-                f"{rid}: CAPEX_COVERS_CAPACITY must be true, false or blank, "
-                "with a capex and a capacity"
-            )
         lat, lon = _num(row["LATITUDE"]), _num(row["LONGITUDE"])
         if (lat is None) != (lon is None):
             errors.append(f"{rid}: LATITUDE and LONGITUDE go together")
@@ -796,7 +810,11 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
                 errors.append(f"{rid}: a programme has no single location")
         elif lat is None and (row["LOCATION_PRECISION"] or row["COORD_SOURCE"]):
             errors.append(f"{rid}: coordinate fields without coordinates")
-    derived = DERIVE[spec.name](row)
+    try:
+        derived = DERIVE[spec.name](row)
+    except ValueError as exc:
+        errors.append(f"{rid}: {exc}")
+        return errors
     for column, value in derived.items():
         if row.get(column, "") != value:
             errors.append(
@@ -831,7 +849,13 @@ def _lng_financing_errors(errors: list[str], rid: str, row: dict[str, str]) -> N
 
 
 def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) -> None:
-    """Rules for the third table: every row carries both costs and both dates."""
+    """Append to a list for a text project ID and its complete CSV row of strings."""
+    if not isinstance(errors, list) or not isinstance(rid, str):
+        raise TypeError("expected an error list and a project ID string")
+    if not isinstance(row, dict) or not all(isinstance(v, str) for v in row.values()):
+        raise TypeError("expected an energy and industry CSV row of strings")
+    if rid != row[ENERGY_INDUSTRY.key]:
+        raise ValueError("project ID disagrees with the row")
     required = (
         "KIND",
         "OWNER",
@@ -869,8 +893,14 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
         errors.append(
             f"{rid}: bad COST_SCOPE_CLASS (whole project or construction only)"
         )
-    scope = EXCLUDED_CLAUSE.sub("", row["COST_SCOPE"])
-    if SHARE_OR_LOAN.search(scope) or LOAN_OR_PACKAGE.search(scope):
+    scope = row["COST_SCOPE"]
+    if scope.casefold() in {"nan", "none", "null"} or not any(
+        c.isalpha() for c in scope
+    ):
+        errors.append(f"{rid}: COST_SCOPE must describe the project cost")
+    if PARTNER_SHARE.search(scope) or LOAN_OR_PACKAGE.search(
+        EXCLUDED_CLAUSE.sub("", scope)
+    ):
         errors.append(
             f"{rid}: COST_SCOPE describes a partner share or a loan, not a project cost"
         )
