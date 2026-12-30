@@ -87,6 +87,7 @@ Historical counts come from earlier inventories.
 | `cost/curated/cost_revision_trails.csv` | 49 | draft | current 2026-11-12 |
 | `cost/curated/data_center_load_statements.csv` | 10 | draft | current 2026-12-19 |
 | `cost/curated/field_opex_observations.csv` | 8 | draft | unknown |
+| `cost/curated/fx_annual_rates.csv` | 50 | draft | current 2026-12-29 |
 | `cost/curated/lng_operating_plants.csv` | 54 | draft | current 2026-12-17 |
 | `cost/curated/lng_pre_fid_projects.csv` | 20 | draft | current 2026-12-17 |
 | `cost/curated/lng_trade_observations.csv` | 126 | draft | current 2026-12-17 |

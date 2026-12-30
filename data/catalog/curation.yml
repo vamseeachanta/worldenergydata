@@ -2,7 +2,7 @@
 version: 1.0.0
 report_date: '2026-12-30'
 total_modules: 20
-total_datasets: 229
+total_datasets: 230
 modules:
   bsee:
     module: bsee
@@ -888,6 +888,18 @@ modules:
       status: draft
       availability: tracked
       known_gaps: Staging only. May overlap sanctions.
+    - name: fx_annual_rates
+      path: data/modules/cost/curated/fx_annual_rates.csv
+      format: csv
+      description: Federal Reserve G.5A annual average exchange rates, AUD EUR GBP INR NOK, 2016-2025
+      row_count: 50
+      source: SOURCE_URL
+      license: Federal Reserve Board data via FRED, public domain with citation requested
+      update_frequency: annual
+      last_refreshed: '2026-12-29'
+      status: draft
+      availability: tracked
+      known_gaps: Annual averages only. No 2026 rate until the Board publishes it.
     - name: europe-2016-2026
       path: data/modules/cost/staging/europe-2016-2026.csv
       format: csv
