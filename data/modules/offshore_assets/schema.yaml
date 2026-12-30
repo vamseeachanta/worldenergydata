@@ -1,6 +1,7 @@
 module: offshore_assets
-description: Offshore asset schemas; historical scrape payloads are withheld pending
-  redistribution-terms review.
+description: Offshore asset schemas. The 2014 world field and facility tables are
+  public; the other historical scrape payloads (hosts, rigs, jackups, centroids, coverage,
+  crosswalks) are withheld pending redistribution-terms review.
 datasets:
 - name: entity_registry.csv
   path: <output-dir>/entity_registry.csv
@@ -901,6 +902,300 @@ datasets:
     description: Basis, vintage or calculation
     unit: ''
     required: false
+- name: world_fields_2014.csv
+  path: data/modules/offshore_assets/curated/world_fields_2014.csv
+  format: csv
+  description: 'World offshore field list of 2014. Compiled by AceEngineer from public
+    web pages; every row cites its subseaiq.com page, snapshot 7 August 2014. Basis
+    for publication: owner statement of 30 December 2026 ("We have abstracted the
+    data. We have full rights. This has been obtained from public websites over
+    time."). No licence from the website is claimed. Every value is of 2014; no value
+    is a regulator''s value.'
+  status: curated
+  as_of: '2014-08-07'
+  schema_version: 1
+  columns:
+  - name: FIELD_KEY
+    type: string
+    description: AceEngineer key, OGF-NNNN, unique
+    unit: ''
+    required: true
+  - name: SOURCE_PROJECT_ID
+    type: integer
+    description: Project id in the cited page address; several fields may share one
+    unit: ''
+    required: true
+  - name: FIELD_NAME
+    type: string
+    description: Field name as of 2014
+    unit: ''
+    required: true
+  - name: OTHER_NAMES
+    type: string
+    description: Other names, semicolon separated
+    unit: ''
+    required: false
+  - name: COUNTRY
+    type: string
+    description: Country as written in 2014
+    unit: ''
+    required: true
+  - name: COUNTRY_CODE
+    type: string
+    description: ISO 3166-1 alpha-2
+    unit: ''
+    required: false
+  - name: BLOCK
+    type: string
+    description: Licence or block as written in 2014
+    unit: ''
+    required: false
+  - name: WATER_DEPTH_M
+    type: number
+    description: Water depth as of 2014
+    unit: m
+    required: false
+  - name: FLUID
+    type: string
+    description: Main fluid
+    unit: ''
+    required: false
+    enum:
+    - oil
+    - gas
+    - oil_gas
+  - name: STATUS
+    type: string
+    description: Status as of STATUS_AS_OF
+    unit: ''
+    required: false
+  - name: STATUS_AS_OF
+    type: date
+    description: Date the cited page gave for its data (YYYY-MM-DD)
+    unit: ''
+    required: false
+  - name: DISCOVERY_YEAR
+    type: integer
+    description: Discovery year
+    unit: year
+    required: false
+  - name: FIRST_PRODUCTION_YEAR
+    type: integer
+    description: First production year, actual or planned as of 2014
+    unit: year
+    required: false
+  - name: HOST_TYPE
+    type: string
+    description: Host types of facility rows on the same project, semicolon separated
+    unit: ''
+    required: false
+  - name: CONFIRMATION
+    type: string
+    description: 'Check against public lists by name within the country (and BOEM
+      block for the US): confirmed, matched to Sodir, BOEM or the world projects table;
+      later_phase_only, linked only to a later phase of a project; doubtful, a candidate
+      that was not accepted; not_confirmed, no candidate'
+    unit: ''
+    required: true
+    enum:
+    - confirmed
+    - later_phase_only
+    - doubtful
+    - not_confirmed
+  - name: CONFIRMED_BY
+    type: string
+    description: Public lists that matched, semicolon separated
+    unit: ''
+    required: false
+  - name: SODIR_FIELD_ID
+    type: string
+    description: Matched Sodir field npdid, semicolon separated
+    unit: ''
+    required: false
+  - name: SODIR_DISCOVERY_ID
+    type: string
+    description: Matched Sodir discovery npdid, semicolon separated
+    unit: ''
+    required: false
+  - name: BOEM_FIELD_CODE
+    type: string
+    description: Matched BOEM field name code, semicolon separated
+    unit: ''
+    required: false
+  - name: SOURCE_URL
+    type: string
+    description: Cited subseaiq.com page
+    unit: ''
+    required: true
+  - name: SNAPSHOT_DATE
+    type: date
+    description: Snapshot date, 2014-08-07 on every row
+    unit: ''
+    required: true
+- name: world_facilities_2014.csv
+  path: data/modules/offshore_assets/curated/world_facilities_2014.csv
+  format: csv
+  description: Production facilities of 2014 on the projects of world_fields_2014.csv;
+    same origin, basis and snapshot. Join on SOURCE_PROJECT_ID.
+  status: curated
+  as_of: '2014-08-07'
+  schema_version: 1
+  columns:
+  - name: FACILITY_KEY
+    type: string
+    description: AceEngineer key, OGP-NNNN, unique
+    unit: ''
+    required: true
+  - name: SOURCE_PROJECT_ID
+    type: integer
+    description: Project id in the cited page address
+    unit: ''
+    required: true
+  - name: FACILITY_NAME
+    type: string
+    description: Facility name as of 2014
+    unit: ''
+    required: true
+  - name: HOST_TYPE
+    type: string
+    description: Host type, for example FPSO, SPAR, TLP, FIXED PLATFORM
+    unit: ''
+    required: false
+  - name: OPERATOR
+    type: string
+    description: Operating company as of 2014
+    unit: ''
+    required: false
+  - name: COUNTRY
+    type: string
+    description: Country as written in 2014
+    unit: ''
+    required: true
+  - name: COUNTRY_CODE
+    type: string
+    description: ISO 3166-1 alpha-2
+    unit: ''
+    required: false
+  - name: BLOCK
+    type: string
+    description: Licence or block as written in 2014
+    unit: ''
+    required: false
+  - name: WATER_DEPTH_M
+    type: number
+    description: Water depth as of 2014
+    unit: m
+    required: false
+  - name: FLUID
+    type: string
+    description: Main fluid
+    unit: ''
+    required: false
+  - name: STATUS
+    type: string
+    description: Status as of STATUS_AS_OF
+    unit: ''
+    required: false
+  - name: STATUS_SINCE_YEAR
+    type: integer
+    description: Year the status began
+    unit: year
+    required: false
+  - name: STATUS_AS_OF
+    type: date
+    description: Date the cited page gave for its data (YYYY-MM-DD)
+    unit: ''
+    required: false
+  - name: SOURCE_URL
+    type: string
+    description: Cited subseaiq.com page
+    unit: ''
+    required: true
+  - name: SNAPSHOT_DATE
+    type: date
+    description: Snapshot date, 2014-08-07 on every row
+    unit: ''
+    required: true
+- name: world_fields_2014_depth_check.csv
+  path: data/modules/offshore_assets/curated/world_fields_2014_depth_check.csv
+  format: csv
+  description: Water depth of confirmed fields in world_fields_2014.csv against the
+    regulator's value (Sodir for Norway, BOEM for the US Gulf). The quality measure
+    of the catalogue.
+  status: curated
+  schema_version: 1
+  columns:
+  - name: FIELD_KEY
+    type: string
+    description: Key in world_fields_2014.csv
+    unit: ''
+    required: true
+  - name: FIELD_NAME
+    type: string
+    description: Field name as of 2014
+    unit: ''
+    required: true
+  - name: COUNTRY_CODE
+    type: string
+    description: ISO 3166-1 alpha-2
+    unit: ''
+    required: true
+  - name: REGULATOR
+    type: string
+    description: Sodir or BOEM
+    unit: ''
+    required: true
+    enum:
+    - Sodir
+    - BOEM
+  - name: REGULATOR_IDS
+    type: string
+    description: Regulator ids used, semicolon separated
+    unit: ''
+    required: true
+  - name: REGULATOR_BASIS
+    type: string
+    description: How the regulator depth was read
+    unit: ''
+    required: true
+  - name: CATALOGUE_DEPTH_M
+    type: number
+    description: WATER_DEPTH_M of 2014
+    unit: m
+    required: true
+  - name: REGULATOR_DEPTH_M
+    type: number
+    description: Regulator depth; BOEM WDEP converted from feet at 0.3048 m/ft
+    unit: m
+    required: true
+  - name: DIFFERENCE_M
+    type: number
+    description: CATALOGUE_DEPTH_M minus REGULATOR_DEPTH_M
+    unit: m
+    required: true
+  - name: DIFFERENCE_PCT
+    type: number
+    description: DIFFERENCE_M over REGULATOR_DEPTH_M
+    unit: percent
+    required: true
+  - name: WITHIN_5_PCT
+    type: string
+    description: Y when the absolute difference is at most 5 % of the regulator depth
+    unit: ''
+    required: true
+    enum:
+    - Y
+    - N
+  - name: REGULATOR_SOURCE_URL
+    type: string
+    description: Regulator table or download
+    unit: ''
+    required: true
+  - name: REGULATOR_RETRIEVED
+    type: date
+    description: Retrieval date of the regulator file (YYYY-MM-DD)
+    unit: ''
+    required: true
 binary_stores: []
 withheld_datasets:
 - name: country_centroids.csv
@@ -915,10 +1210,6 @@ withheld_datasets:
   status: withheld
   notice: curated/drilling_rigs.csv.md
   loader: worldenergydata.field_development.data_availability.load_withheld_dataset
-- name: fields.csv
-  status: withheld
-  notice: curated/fields.csv.md
-  loader: worldenergydata.field_development.data_availability.load_withheld_dataset
 - name: host_facilities.csv
   status: withheld
   notice: curated/host_facilities.csv.md
@@ -926,10 +1217,6 @@ withheld_datasets:
 - name: jackups.csv
   status: withheld
   notice: curated/jackups.csv.md
-  loader: worldenergydata.field_development.data_availability.load_withheld_dataset
-- name: production_facilities.csv
-  status: withheld
-  notice: curated/production_facilities.csv.md
   loader: worldenergydata.field_development.data_availability.load_withheld_dataset
 - name: bsee_field_crosswalk.csv
   status: withheld

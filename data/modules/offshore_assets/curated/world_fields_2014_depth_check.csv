@@ -1,0 +1,245 @@
+FIELD_KEY,FIELD_NAME,COUNTRY_CODE,REGULATOR,REGULATOR_IDS,REGULATOR_BASIS,CATALOGUE_DEPTH_M,REGULATOR_DEPTH_M,DIFFERENCE_M,DIFFERENCE_PCT,WITHIN_5_PCT,REGULATOR_SOURCE_URL,REGULATOR_RETRIEVED
+OGF-0001,Aasta Hansteen (Luva),NO,Sodir,23395946,median water depth of the field's fixed facilities,1300,1289.0,11.0,0.9,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0014,Aconcagua,US,BOEM,MC305,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2346,2146.4,199.6,9.3,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0041,Albert,NO,Sodir,22492626,water depth of the discovery wellbore,383,382.0,1.0,0.3,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0048,Allegheny,US,BOEM,GC254,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",989,990.0,-1.0,-0.1,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0057,Alve,NO,Sodir,4444332,median water depth of the field's fixed facilities,369,390.0,-21.0,-5.4,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0058,Alvheim,NO,Sodir,2845712,median water depth of the field's fixed facilities,410,124.0,286.0,230.6,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0061,Amberjack,US,BOEM,MC109,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",319,318.2,0.8,0.2,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0085,Angus,US,BOEM,GC112,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",557,562.4,-5.4,-1.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0095,Appaloosa,US,BOEM,MC503,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",853,885.1,-32.1,-3.6,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0109,Ariel,US,BOEM,MC429,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1870,1866.3,3.7,0.2,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0114,Arnold,US,BOEM,EW963,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",513,517.2,-4.2,-0.8,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0120,Asgard,NO,Sodir,43765,median water depth of the field's fixed facilities,300,296.0,4.0,1.4,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0126,Askja East,NO,Sodir,24216071,water depth of the discovery wellbore,110,110.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0128,Aspen,US,BOEM,GC243,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",926,939.7,-13.7,-1.5,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0134,Atla (David),NO,Sodir,21106284,median water depth of the field's fixed facilities,119,119.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0136,Atlantis,US,BOEM,GC743,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1869,1939.1,-70.1,-3.6,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0139,Atlas NW,US,BOEM,LL005,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2685,2684.4,0.6,0.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0142,Auger,US,BOEM,GB426,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",872,866.5,5.5,0.6,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0162,Baccarat,US,BOEM,GC178,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",434,427.9,6.1,1.4,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0169,Balboa,US,BOEM,EB597,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1124,1021.7,102.3,10.0,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0170,Balder,NO,Sodir,43562,median water depth of the field's fixed facilities,125,127.0,-2.0,-1.6,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0171,Baldpate,US,BOEM,GB260,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",502,483.1,18.9,3.9,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0212,Bass Lite,US,BOEM,AT426,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2028,2018.7,9.3,0.5,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0249,Big Foot,US,BOEM,WR029,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1524,1636.2,-112.2,-6.9,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0254,Biotitt,NO,Sodir,4445817,water depth of the discovery wellbore,90,91.0,-1.0,-1.1,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0272,Blind Faith,US,BOEM,MC696,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2134,2118.4,15.6,0.7,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0293,Boris,US,BOEM,GC282,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",727,722.1,4.9,0.7,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0299,Boyla (Marihone),NO,Sodir,22492497,median water depth of the field's fixed facilities,120,120.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0302,Brage,NO,Sodir,43651,median water depth of the field's fixed facilities,140,136.0,4.0,2.9,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0325,Brutus,US,BOEM,GC158,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",910,893.7,16.3,1.8,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0326,Brynhild,NO,Sodir,21123063,median water depth of the field's fixed facilities,108,82.0,26.0,31.7,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0332,Bue,NO,Sodir,24689696,water depth of the discovery wellbore,324,324.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0337,Bullwinkle,US,BOEM,GC065,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",412,407.5,4.5,1.1,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0343,Bushwood (Geauxpher),US,BOEM,GB462,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",823,850.1,-27.1,-3.2,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0367,Callisto,US,BOEM,MC876,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2406,2373.5,32.5,1.4,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0373,Camden Hills,US,BOEM,MC348,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2404,2196.4,207.6,9.5,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0401,Cascade,US,BOEM,WR206,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2500,2483.5,16.5,0.7,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0409,Caterpillar,NO,Sodir,20415286,water depth of the discovery wellbore,120,118.0,2.0,1.7,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0432,Cheyenne,US,BOEM,LL399,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2739,2738.9,0.1,0.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0456,Clipper,US,BOEM,GC299,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1052,1044.9,7.1,0.7,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0465,Cognac,US,BOEM,MC194,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",312,311.5,0.5,0.2,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0472,Conger,US,BOEM,GB171,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",483,405.4,77.6,19.1,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0475,Constitution,US,BOEM,GC680,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1554,1522.8,31.2,2.1,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0491,Corvus,NO,Sodir,5490430,water depth of the discovery wellbore,114,113.0,1.0,0.9,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0495,Cottonwood,US,BOEM,GB244,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",670,636.7,33.3,5.2,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0496,Coulomb,US,BOEM,MC657,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2362,2298.2,63.8,2.8,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0510,Crosby,US,BOEM,MC899,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1234,1270.1,-36.1,-2.8,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0519,"Cyclops, 35/3-7 S",NO,Sodir,17221700,water depth of the discovery wellbore,257,257.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0538,Dalmatian North,US,BOEM,DC004,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1793,1777.9,15.1,0.8,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0546,Daniel Boone,US,BOEM,GC646,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1311,1289.3,21.7,1.7,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0554,Davy Jones,US,BOEM,SM243,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",6,6.4,-0.4,-6.3,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0567,Delta,NO,Sodir,44576,water depth of the discovery wellbore,156,153.0,3.0,2.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0571,Devils Tower,US,BOEM,MC773,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1710,1629.2,80.8,5.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0574,Diamond,US,BOEM,MC445,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",3042,638.6,2403.4,376.4,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0575,Diana,US,BOEM,EB945,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1420,1416.1,3.9,0.3,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0576,Diana South,US,BOEM,AC065,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1463,1478.9,-15.9,-1.1,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0603,Draugen,NO,Sodir,43758,median water depth of the field's fixed facilities,250,265.0,-15.0,-5.7,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0604,Drivis,NO,Sodir,24624378,water depth of the discovery wellbore,345,345.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0611,Dulcimer,US,BOEM,GB367,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",329,342.3,-13.3,-3.9,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0630,East Anstey,US,BOEM,MC607,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2027,1984.6,42.4,2.1,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0643,Edvard Grieg (Luno),NO,Sodir,21675433,median water depth of the field's fixed facilities,108,109.0,-1.0,-0.9,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0648,Einset,US,BOEM,VK873,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1067,1092.4,-25.4,-2.3,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0649,Eirin,NO,Sodir,42002492,median water depth of the field's fixed facilities,120,120.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0650,Ekofisk,NO,Sodir,43506,median water depth of the field's fixed facilities,75,76.5,-1.5,-2.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0654,Eldfisk,NO,Sodir,43527,median water depth of the field's fixed facilities,75,71.0,4.0,5.6,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0663,Embla,NO,Sodir,43534,median water depth of the field's fixed facilities,75,70.0,5.0,7.1,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0691,Europa,US,BOEM,MC935,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1189,1176.8,12.2,1.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0699,Falcon,US,BOEM,EB579,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1052,1052.8,-0.8,-0.1,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0700,Falk,NO,Sodir,1340747,water depth of the discovery wellbore,353,351.0,2.0,0.6,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0722,Flyndretind,NO,Sodir,18104628,water depth of the discovery wellbore,250,252.0,-2.0,-0.8,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0723,Fogelberg,NO,Sodir,18086230,water depth of the discovery wellbore,250,281.0,-31.0,-11.0,N,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0735,Fram H Nord,NO,Sodir,23410947,median water depth of the field's fixed facilities,350,360.0,-10.0,-2.8,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0741,Freke,NO,Sodir,5490439,water depth of the discovery wellbore,112,111.3,0.7,0.6,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0745,Friesian,US,BOEM,GC599,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1158,1175.6,-17.6,-1.5,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0749,Front Runner,US,BOEM,GC339,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1006,1014.1,-8.1,-0.8,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0752,Froy,NO,Sodir,44264,water depth of the discovery wellbore,118,118.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0757,Fulla,NO,Sodir,42002479,median water depth of the field's fixed facilities,111,111.5,-0.5,-0.4,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0770,Galtvort,NO,Sodir,5010066,water depth of the discovery wellbore,266,266.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0774,Garantiana,NO,Sodir,22506411,water depth of the discovery wellbore,380,385.5,-5.5,-1.4,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0789,Genesis,US,BOEM,GC205,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",792,852.8,-60.8,-7.1,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0799,Gina Krog (Dagny),NO,Sodir,23384544,median water depth of the field's fixed facilities,119,116.0,3.0,2.6,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0805,Gjoa,NO,Sodir,4467574,median water depth of the field's fixed facilities,370,355.0,15.0,4.2,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0807,Gladden,US,BOEM,MC800,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",950,949.8,0.2,0.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0814,Glitne,NO,Sodir,1272071,median water depth of the field's fixed facilities,110,112.0,-2.0,-1.8,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0817,Gohta,NO,Sodir,23761885,water depth of the discovery wellbore,342,342.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0822,Goliat,NO,Sodir,5774394,median water depth of the field's fixed facilities,400,371.0,29.0,7.8,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0823,Gomez,US,BOEM,MC755,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",914,896.4,17.6,2.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0829,Grane,NO,Sodir,1035937,median water depth of the field's fixed facilities,127,127.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0831,Great White,US,BOEM,AC857,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2438,2413.7,24.3,1.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0832,Grevling,NO,Sodir,5490719,water depth of the discovery wellbore,95,86.0,9.0,10.5,N,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0833,Gro,NO,Sodir,5798448,water depth of the discovery wellbore,1376,1376.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0834,Grosbeak,NO,Sodir,5818175,water depth of the discovery wellbore,351,359.0,-8.0,-2.2,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0841,Gudrun,NO,Sodir,18116481,median water depth of the field's fixed facilities,109,109.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0845,Gullfaks,NO,Sodir,43686,median water depth of the field's fixed facilities,138,138.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0846,Gullfaks South,NO,Sodir,43699,median water depth of the field's fixed facilities,220,135.0,85.0,63.0,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0851,Gunflint (Freedom),US,BOEM,MC948,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1860,1854.1,5.9,0.3,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0852,Gungne,NO,Sodir,43922,water depth of the discovery wellbore,83,83.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0853,Gunnison,US,BOEM,GB668,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",960,933.9,26.1,2.8,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0858,Gyda,NO,Sodir,43492,median water depth of the field's fixed facilities,66,71.0,-5.0,-7.0,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0859,Gyda Sor,NO,Sodir,44018,water depth of the discovery wellbore,69,66.0,3.0,4.5,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0866,Hadrian South,US,BOEM,KC964,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2419,2309.5,109.5,4.7,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0881,Hanssen (Wisting NW),NO,Sodir,24700556,water depth of the discovery wellbore,418,417.5,0.5,0.1,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0886,Harepus,NO,Sodir,5506872,water depth of the discovery wellbore,247,247.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0888,Harrier,US,BOEM,EB759,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1269,1253.9,15.1,1.2,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0894,Hassel (Wisting East N),NO,Sodir,42002499,water depth of the discovery wellbore,400,400.8,-0.8,-0.2,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0896,Havis,NO,Sodir,21334480,water depth of the discovery wellbore,365,365.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0903,Heidrun,NO,Sodir,43771,median water depth of the field's fixed facilities,351,345.0,6.0,1.7,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0905,Heimdal,NO,Sodir,43590,median water depth of the field's fixed facilities,120,120.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0927,Holstein,US,BOEM,GC644,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1311,1323.4,-12.4,-0.9,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-0941,Huldra,NO,Sodir,97002,median water depth of the field's fixed facilities,125,125.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0948,Hyme (Gygrid),NO,Sodir,20474183,median water depth of the field's fixed facilities,247,256.0,-9.0,-3.5,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0955,Idun,NO,Sodir,105867,water depth of the discovery wellbore,450,391.0,59.0,15.1,N,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0956,Idun North,NO,Sodir,42002477,median water depth of the field's fixed facilities,377,377.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0964,Ipswich,NO,Sodir,4999216,water depth of the discovery wellbore,72,72.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0969,Iskrystall,NO,Sodir,23762803,water depth of the discovery wellbore,344,344.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-0976,Ivar Aasen (Draupne),NO,Sodir,23384520,median water depth of the field's fixed facilities,111,113.0,-2.0,-1.8,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-0980,Jack,US,BOEM,WR759,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2134,2123.2,10.8,0.5,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1005,Johan Castberg (Skrugard),NO,Sodir,32017325,median water depth of the field's fixed facilities,370,369.0,1.0,0.3,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1010,Jotun,NO,Sodir,43604,median water depth of the field's fixed facilities,126,126.5,-0.5,-0.4,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1013,Jubilee,US,BOEM,AT349,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2682,2675.5,6.5,0.2,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1015,Julia,US,BOEM,WR627,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2000,2174.7,-174.7,-8.0,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1022,K2,US,BOEM,GC562,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1189,1231.1,-42.1,-3.4,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1063,Kepler,US,BOEM,MC383,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1768,1711.1,56.9,3.3,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1097,Klara,NO,Sodir,23465884,water depth of the discovery wellbore,374,374.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1098,Knarr (Jordbaer),NO,Sodir,20460988,median water depth of the field's fixed facilities,410,406.5,3.5,0.9,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1113,Kramsno,NO,Sodir,24567434,water depth of the discovery wellbore,403,403.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1115,Kristin,NO,Sodir,1854729,median water depth of the field's fixed facilities,370,358.0,12.0,3.4,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1131,Kvitebjorn,NO,Sodir,1036101,median water depth of the field's fixed facilities,190,190.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1155,Langlitinden,NO,Sodir,24612286,water depth of the discovery wellbore,338,338.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1203,Llano,US,BOEM,GB387,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",792,717.5,74.5,10.4,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1213,Longhorn (aka Leo),US,BOEM,MC546,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",740,775.1,-35.1,-4.5,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1219,Lost Ark,US,BOEM,EB421,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",823,839.4,-16.4,-2.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1227,Lucius,US,BOEM,KC875,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2172,2160.4,11.6,0.5,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1247,Macaroni,US,BOEM,GB602,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1128,1124.1,3.9,0.3,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1253,Mad Dog,US,BOEM,GC826,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2073,1478.3,594.7,40.2,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1256,Madison,US,BOEM,AC024,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1618,1480.1,137.9,9.3,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1262,Magnolia,US,BOEM,GB783,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1433,1420.1,12.9,0.9,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1265,Mahogany,US,BOEM,SS349,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",109,113.7,-4.7,-4.1,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1293,Marco Polo,US,BOEM,GC608,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1311,1306.4,4.6,0.4,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1296,Maria (Wintershall),NO,Sodir,26465170,median water depth of the field's fixed facilities,300,303.0,-3.0,-1.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1307,Marshall,US,BOEM,EB949,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1334,1333.8,0.2,0.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1311,Martin Linge (Hild),NO,Sodir,21675447,median water depth of the field's fixed facilities,120,114.0,6.0,5.3,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1313,Marulk,NO,Sodir,18212090,median water depth of the field's fixed facilities,381,368.0,13.0,3.5,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1320,Matterhorn,US,BOEM,MC243,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",850,837.9,12.1,1.4,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1332,Medusa,US,BOEM,MC582,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",671,659.3,11.7,1.8,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1338,Merganser,US,BOEM,AT037,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2408,2419.5,-11.5,-0.5,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1342,Mica,US,BOEM,MC211,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1326,1302.7,23.3,1.8,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1344,Midgard,NO,Sodir,44912,water depth of the discovery wellbore,298,298.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1346,Mikkel,NO,Sodir,1630514,median water depth of the field's fixed facilities,220,220.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1353,Mjosa,NO,Sodir,23411075,water depth of the discovery wellbore,243,243.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1365,Mondo NW,US,BOEM,LL001,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2549,2545.4,3.6,0.1,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1375,Morvin,NO,Sodir,4966234,median water depth of the field's fixed facilities,380,360.0,20.0,5.6,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1401,Nansen,US,BOEM,EB602,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1122,1125.3,-3.3,-0.3,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1405,Natalia,NO,Sodir,4972689,water depth of the discovery wellbore,299,281.0,18.0,6.4,N,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1422,Nile,US,BOEM,VK914,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1077,1077.5,-0.5,-0.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1430,Njord,NO,Sodir,43751,median water depth of the field's fixed facilities,330,330.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1433,Noatun,NO,Sodir,5071896,water depth of the discovery wellbore,293,293.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1437,Nona,NO,Sodir,17115700,water depth of the discovery wellbore,250,250.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1443,Norne,NO,Sodir,43778,median water depth of the field's fixed facilities,380,377.0,3.0,0.8,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1467,Norvarg,NO,Sodir,20499790,water depth of the discovery wellbore,377,377.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1470,Novus,NO,Sodir,24218006,water depth of the discovery wellbore,298,297.0,1.0,0.3,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1502,Oregano,US,BOEM,GB559,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1036,1034.8,1.2,0.1,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1505,Ormen Lange,NO,Sodir,2762452,median water depth of the field's fixed facilities,1100,850.0,250.0,29.4,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1512,Oseberg,NO,Sodir,43625,median water depth of the field's fixed facilities,100,108.0,-8.0,-7.4,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1515,Oseberg East,NO,Sodir,43639,median water depth of the field's fixed facilities,160,157.0,3.0,1.9,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1516,Oseberg South,NO,Sodir,43645,median water depth of the field's fixed facilities,100,102.0,-2.0,-2.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1518,Oselvar,NO,Sodir,5506919,median water depth of the field's fixed facilities,72,72.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1558,Pegasus,US,BOEM,GC385,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1063,1074.1,-11.1,-1.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1569,Peon,NO,Sodir,3465397,water depth of the discovery wellbore,384,384.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1586,Phoenix,US,BOEM,GC236,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",640,672.1,-32.1,-4.8,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1611,Pompano,US,BOEM,VK990,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",396,441.0,-45.0,-10.2,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1617,Power Play,US,BOEM,GB302,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",706,715.1,-9.1,-1.3,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1619,Prince,US,BOEM,EW958,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",454,462.1,-8.1,-1.7,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1631,Q,US,BOEM,MC961,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2416,2415.8,0.2,0.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1640,Ram Powell,US,BOEM,VK956,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",980,978.1,1.9,0.2,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1644,Raptor,US,BOEM,EB668,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1131,1130.8,0.2,0.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1653,Red Hawk,US,BOEM,GB877,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1615,1624.3,-9.3,-0.6,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1669,Rodriguez,NO,Sodir,23137754,water depth of the discovery wellbore,291,291.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1695,Salina,NO,Sodir,22468264,water depth of the discovery wellbore,341,341.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1702,San Jacinto,US,BOEM,DC618,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2392,2379.0,13.0,0.5,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1741,Serrano,US,BOEM,GB516,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1036,1018.0,18.0,1.8,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1758,Shenzi,US,BOEM,GC654,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1341,1310.3,30.7,2.3,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1767,Sigyn,NO,Sodir,1630100,median water depth of the field's fixed facilities,70,70.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1776,Skalle,NO,Sodir,20485020,water depth of the discovery wellbore,327,312.0,15.0,4.8,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1779,Skarv,NO,Sodir,4704482,median water depth of the field's fixed facilities,450,369.0,81.0,22.0,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1780,"Skaugumsasen, 6508/1-2",NO,Sodir,21077280,water depth of the discovery wellbore,390,395.0,-5.0,-1.3,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1781,Skavl,NO,Sodir,23873319,water depth of the discovery wellbore,349,349.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1784,Skirne,NO,Sodir,2138816,median water depth of the field's fixed facilities,120,119.0,1.0,0.8,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1787,Sleipner East,NO,Sodir,43478,median water depth of the field's fixed facilities,82,83.0,-1.0,-1.2,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1788,Sleipner West,NO,Sodir,43457,median water depth of the field's fixed facilities,110,108.0,2.0,1.9,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1789,Smorbukk North,NO,Sodir,23465876,water depth of the discovery wellbore,302,302.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1790,Smorbukk North East,NO,Sodir,18104901,water depth of the discovery wellbore,300,301.0,-1.0,-0.3,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1791,Smorbukk South,NO,Sodir,45846,water depth of the discovery wellbore,301,301.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1796,Snohvit,NO,Sodir,2053062,median water depth of the field's fixed facilities,340,325.0,15.0,4.6,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1797,Snorre,NO,Sodir,43718,median water depth of the field's fixed facilities,350,340.0,10.0,2.9,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1800,Solberg,NO,Sodir,24670839,water depth of the discovery wellbore,300,281.0,19.0,6.8,N,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1810,South East Tor,NO,Sodir,44090,water depth of the discovery wellbore,67,67.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1833,Spinell Sor,NO,Sodir,44864,water depth of the discovery wellbore,221,225.0,-4.0,-1.8,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1839,Statfjord,NO,Sodir,43658,median water depth of the field's fixed facilities,150,145.0,5.0,3.4,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1840,Statfjord East,NO,Sodir,43672,median water depth of the field's fixed facilities,190,156.0,34.0,21.8,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1841,Statfjord North,NO,Sodir,43679,median water depth of the field's fixed facilities,290,268.5,21.5,8.0,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1849,Stjerne (Katla),NO,Sodir,5490404,water depth of the discovery wellbore,95,95.3,-0.3,-0.3,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1850,Stones,US,BOEM,WR508,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2896,2839.8,56.2,2.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1871,Svale Nord,NO,Sodir,23761901,water depth of the discovery wellbore,375,375.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1872,Svalin,NO,Sodir,22507971,median water depth of the field's fixed facilities,120,125.0,-5.0,-4.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1878,Sygna,NO,Sodir,104718,median water depth of the field's fixed facilities,300,299.0,1.0,0.3,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1880,"T-Rex, 6406/3-9",NO,Sodir,21636940,water depth of the discovery wellbore,290,315.0,-25.0,-7.9,N,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1913,Telemark,US,BOEM,AT063,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1337,1344.8,-7.8,-0.6,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1927,"Theta North-East, 16/7-10",NO,Sodir,21060729,water depth of the discovery wellbore,85,85.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1930,Thunder Horse,US,BOEM,MC778,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1829,1872.4,-43.4,-2.3,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1934,Ticonderoga,US,BOEM,GC768,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1600,1602.6,-2.6,-0.2,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1942,Tobago,US,BOEM,AC859,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2926,2840.4,85.6,3.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1957,Tor,NO,Sodir,43520,median water depth of the field's fixed facilities,70,69.0,1.0,1.4,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1958,Tordis,NO,Sodir,43725,median water depth of the field's fixed facilities,200,200.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1967,Trell,NO,Sodir,24567425,water depth of the discovery wellbore,121,122.0,-1.0,-0.8,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1972,Troll,NO,Sodir,46437,median water depth of the field's fixed facilities,340,330.0,10.0,3.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1976,Trym,NO,Sodir,18081500,median water depth of the field's fixed facilities,65,65.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-1977,Trym South,NO,Sodir,23286464,water depth of the discovery wellbore,65,65.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-1983,Tubular Bells,US,BOEM,MC682,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1311,1369.8,-58.8,-4.3,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-1990,Tune,NO,Sodir,853376,median water depth of the field's fixed facilities,95,96.5,-1.5,-1.6,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2005,Tyrihans,NO,Sodir,3960848,median water depth of the field's fixed facilities,270,273.0,-3.0,-1.1,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2011,Urd,NO,Sodir,2834734,median water depth of the field's fixed facilities,380,390.0,-10.0,-2.6,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2014,Valemon,NO,Sodir,20460969,median water depth of the field's fixed facilities,140,133.0,7.0,5.3,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2015,Valemon Nord,NO,Sodir,24617878,water depth of the discovery wellbore,140,140.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-2016,Valhall,NO,Sodir,43548,median water depth of the field's fixed facilities,70,74.0,-4.0,-5.4,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2024,Varg,NO,Sodir,43451,median water depth of the field's fixed facilities,84,84.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2025,Vega,NO,Sodir,4467595,median water depth of the field's fixed facilities,380,377.0,3.0,0.8,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2027,Vega South,NO,Sodir,44744,water depth of the discovery wellbore,380,372.0,8.0,2.2,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-2031,Verdande,NO,Sodir,42002481,median water depth of the field's fixed facilities,371,373.0,-2.0,-0.5,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2032,Ververis,NO,Sodir,5010034,water depth of the discovery wellbore,341,347.0,-6.0,-1.7,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-2033,Veslefrikk,NO,Sodir,43618,median water depth of the field's fixed facilities,185,175.0,10.0,5.7,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2035,Vigdis,NO,Sodir,43732,median water depth of the field's fixed facilities,280,281.5,-1.5,-0.5,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2038,Vilje,NO,Sodir,3392471,median water depth of the field's fixed facilities,120,122.0,-2.0,-1.6,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2045,Virgo,US,BOEM,VK823,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",345,347.2,-2.2,-0.6,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-2046,Visund,NO,Sodir,43745,median water depth of the field's fixed facilities,335,335.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2048,Visund South,NO,Sodir,20461008,median water depth of the field's fixed facilities,292,292.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2049,Vito,US,BOEM,MC940,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1282,1221.0,61.0,5.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-2052,Volund,NO,Sodir,4380167,median water depth of the field's fixed facilities,122,123.5,-1.5,-1.2,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2053,Volve,NO,Sodir,3420717,median water depth of the field's fixed facilities,80,90.0,-10.0,-11.1,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2054,Vortex,US,BOEM,AT261,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2543,2543.3,-0.3,-0.0,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-2105,Wisting,NO,Sodir,23761893,water depth of the discovery wellbore,413,398.0,15.0,3.8,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
+OGF-2107,Wrigley,US,BOEM,MC506,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1128,1122.3,5.7,0.5,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
+OGF-2118,Yme,NO,Sodir,43807,median water depth of the field's fixed facilities,93,90.0,3.0,3.3,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
+OGF-2123,Yttergryta,NO,Sodir,4973114,median water depth of the field's fixed facilities,297,297.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
