@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from worldenergydata.texas_rrc.local_snapshot import (
+    YYYYMM_PATTERN,
     field_month_volumes,
     iter_pdq_rows,
     parse_volume,
@@ -87,35 +88,83 @@ def parse_ewa_field_monthly(page: str) -> dict[str, Any]:
     return {"field_name": head.group(1), "field_no": head.group(2), "months": rows}
 
 
+_ROW = re.compile(r"<tr\b[^>]*>(.*?)</tr>", re.S | re.I)
+_CELL = re.compile(r"<t[dh]\b[^>]*>(.*?)</t[dh]>", re.S | re.I)
+_PUBLISHED_NUMBER = re.compile(r"\d{1,3}(?:,\d{3})*|\d+")
+
+
+def _cells(row_html: str) -> list[str]:
+    return [_text(cell).strip() for cell in _CELL.findall(row_html)]
+
+
 def parse_statewide_monthly(page: str) -> dict[str, dict[str, int]]:
     """Read total oil (BBL) and total gas (MCF) by month from the monthly page.
 
-    Returns ``{"oil_bbl": {"YYYYMM": n}, "gas_mcf": {...}}``. A ``*`` before a
-    value (a month still being reported) is dropped; the value is kept.
+    Returns ``{"oil_bbl": {"YYYYMM": n}, "gas_mcf": {...}}``. Values are read
+    by table cell, so a month's value belongs to the year heading its own
+    column; an empty cell is a missing month and is left out, never filled
+    from the next column. A ``*`` before a value (a month still being
+    reported) is dropped; the value is kept.
+
+    Accepted input: the page's HTML as text. Not text raises ``TypeError``;
+    a page without both tables, or a cell that is neither empty nor a whole
+    number, raises ``ValueError``.
     """
-    text = _text(page)
+    if not isinstance(page, str):
+        raise TypeError("monthly page must be HTML text")
     sections = {
-        "oil_bbl": r"TOTAL OIL PRODUCTION \(Barrels; includes Crude Oil and Condensate\)",
-        "gas_mcf": r"TOTAL NATURAL GAS PRODUCTION \(MCF, includes Gas Well Gas and "
-        r"Casinghead Gas\)",
+        "TOTAL OIL PRODUCTION (Barrels; includes Crude Oil and Condensate)": "oil_bbl",
+        "TOTAL NATURAL GAS PRODUCTION (MCF, includes Gas Well Gas and "
+        "Casinghead Gas)": "gas_mcf",
     }
-    result: dict[str, dict[str, int]] = {}
-    for key, title in sections.items():
-        match = re.search(title + r" MONTH ((?:\d{4} )+)(.*?)ANNUAL TOTAL", text)
-        if not match:
-            raise ValueError(f"monthly page has no {key} table")
-        years = match.group(1).split()
-        body = match.group(2).replace("*", " ")
-        values: dict[str, int] = {}
-        for index, name in enumerate(_FULL_MONTHS):
-            following = _FULL_MONTHS[index + 1] if index + 1 < 12 else "$"
-            row = re.search(rf"\b{name}\b(.*?)(?=\b{following}\b|$)", body)
-            if not row:
+    # A title may head the table in its own row or sit above it (``<h2>``);
+    # each row belongs to the nearest title before it.
+    starts = sorted(
+        (match.start(), key)
+        for title, key in sections.items()
+        for match in re.finditer(
+            r"\s+".join(re.escape(word) for word in title.split()), page
+        )
+    )
+    result: dict[str, dict[str, int]] = {key: {} for _, key in starts}
+    current: str | None = None
+    years: list[str] = []
+    next_title = 0
+    for row in _ROW.finditer(page):
+        while next_title < len(starts) and starts[next_title][0] < row.start(1):
+            current, years = starts[next_title][1], []
+            next_title += 1
+        cells = _cells(row.group(1))
+        if not cells or current is None:
+            continue
+        name = cells[0].upper()
+        if name == "MONTH":
+            years = cells[1:]
+            if not all(re.fullmatch(r"\d{4}", year) for year in years):
+                raise ValueError(f"monthly page year heading is malformed: {years}")
+            continue
+        if name == "ANNUAL TOTAL":
+            current = None
+            continue
+        if name not in _FULL_MONTHS:
+            continue
+        if not years:
+            raise ValueError(f"monthly page row {name} comes before its years")
+        if len(cells) - 1 > len(years):
+            raise ValueError(f"monthly page row {name} has more cells than years")
+        month = _FULL_MONTHS.index(name) + 1
+        for year, cell in zip(years, cells[1:]):
+            value = cell.replace("*", "").strip()
+            if not value:
                 continue
-            numbers = re.findall(r"\d[\d,]*", row.group(1))
-            for year, number in zip(years, numbers):
-                values[f"{year}{index + 1:02d}"] = int(number.replace(",", ""))
-        result[key] = values
+            if not _PUBLISHED_NUMBER.fullmatch(value):
+                raise ValueError(
+                    f"monthly page {name} {year} is not a number: {cell!r}"
+                )
+            result[current][f"{year}{month:02d}"] = int(value.replace(",", ""))
+    for key in sections.values():
+        if key not in result:
+            raise ValueError(f"monthly page has no {key} table")
     return result
 
 
@@ -175,7 +224,19 @@ EWA_PAGE_ROWS = 10
 def month_windows(
     start: str, end: str, size: int = EWA_PAGE_ROWS
 ) -> list[tuple[str, str]]:
-    """Split ``start``..``end`` (YYYYMM) into windows of at most ``size`` months."""
+    """Split ``start``..``end`` (YYYYMM) into windows of at most ``size`` months.
+
+    Accepted input: ``YYYYMM`` text with month 01-12 (``202613`` and
+    ``202600`` are refused, not rolled into another year) and ``size`` a
+    positive ``int``.
+    """
+    for value in (start, end):
+        if not isinstance(value, str):
+            raise TypeError("months must be YYYYMM text")
+        if not YYYYMM_PATTERN.fullmatch(value):
+            raise ValueError(f"month is not YYYYMM with month 01-12: {value!r}")
+    if not isinstance(size, int) or isinstance(size, bool) or size < 1:
+        raise ValueError("size must be a positive whole number")
     first = int(start[:4]) * 12 + int(start[4:]) - 1
     last = int(end[:4]) * 12 + int(end[4:]) - 1
     if last < first:
@@ -207,7 +268,19 @@ def fetch_monthly_page() -> str:
     return _curl([MONTHLY_PAGE_URL])
 
 
-def _difference(local: int, published: int) -> dict[str, Any]:
+def _difference(local: int | None, published: int) -> dict[str, Any]:
+    """Both numbers and their gap; no gap when the local value is unknown.
+
+    ``local`` is ``None`` when the snapshot has no row or a blank volume; it
+    is never read as zero.
+    """
+    if local is None:
+        return {
+            "local": None,
+            "published": published,
+            "difference": None,
+            "difference_pct": None,
+        }
     gap = local - published
     return {
         "local": local,
@@ -238,7 +311,7 @@ def compare_fields(
                 "in_local_snapshot": mine is not None,
             }
             for key, column in EWA_FIELD_COLUMNS.items():
-                row[key] = _difference(mine[column] if mine else 0, values[key])
+                row[key] = _difference(mine[column] if mine else None, values[key])
             rows.append(row)
     return rows
 
@@ -246,10 +319,15 @@ def compare_fields(
 def statewide_local(
     archive_path: Path | str, months: Iterable[str]
 ) -> dict[str, dict[str, int]]:
-    """Sum the district table into the monthly page's two totals."""
+    """Sum the district table into the monthly page's two totals.
+
+    A month whose district rows leave any summed volume blank has no total
+    (``None``): a blank district oil volume plus 10 BBL condensate is not a
+    10 BBL state total.
+    """
     wanted = set(months)
-    oil: dict[str, int] = {}
-    gas: dict[str, int] = {}
+    oil: dict[str, int | None] = {}
+    gas: dict[str, int | None] = {}
     columns = (
         "CYCLE_YEAR_MONTH",
         "DIST_OIL_PROD_VOL",
@@ -261,12 +339,14 @@ def statewide_local(
         month = row["CYCLE_YEAR_MONTH"]
         if month not in wanted:
             continue
-        oil[month] = oil.get(month, 0) + sum(
-            parse_volume(c, row[c]) or 0 for c in columns[1:3]
-        )
-        gas[month] = gas.get(month, 0) + sum(
-            parse_volume(c, row[c]) or 0 for c in columns[3:]
-        )
+        for totals, part in ((oil, columns[1:3]), (gas, columns[3:])):
+            values = [parse_volume(c, row[c]) for c in part]
+            previous = totals.get(month, 0)
+            totals[month] = (
+                None
+                if previous is None or any(v is None for v in values)
+                else previous + sum(values)
+            )
     return {"oil_bbl": oil, "gas_mcf": gas}
 
 

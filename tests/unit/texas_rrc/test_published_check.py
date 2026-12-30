@@ -115,3 +115,104 @@ def test_statewide_sums_oil_with_condensate_and_both_gases(tmp_path):
     assert rows[0]["oil_bbl"]["local"] == 165
     assert rows[0]["gas_mcf"]["local"] == 1300
     assert rows[0]["gas_mcf"]["difference"] == 0
+
+
+# --- second-reader round 2 -------------------------------------------------
+
+
+def test_a_month_missing_locally_has_no_difference(tmp_path):
+    """Point 2: February has no local row; it is unknown, not 0 BBL (-100 %)."""
+    rows = compare_fields(_archive(tmp_path), [parse_ewa_field_monthly(EWA_PAGE)])
+    february = next(r for r in rows if r["month"] == "202602")
+    assert february["oil_bbl"] == {
+        "local": None,
+        "published": 55852544,
+        "difference": None,
+        "difference_pct": None,
+    }
+
+
+def test_a_blank_district_volume_leaves_the_state_total_unknown(tmp_path):
+    """Point 2: blank oil + 10 BBL condensate is not a 10 BBL state total."""
+    path = tmp_path / "PDQ_DSV.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr(
+            "OG_DISTRICT_CYCLE_DATA_TABLE.dsv",
+            "DISTRICT_NO}CYCLE_YEAR_MONTH}DIST_OIL_PROD_VOL}DIST_GAS_PROD_VOL}"
+            "DIST_COND_PROD_VOL}DIST_CSGD_PROD_VOL\n"
+            "08}202601}}1000}10}200\n"
+            "09}202601}50}0}5}100\n",
+        )
+    published = {"oil_bbl": {"202601": 165}, "gas_mcf": {"202601": 1300}}
+    row = compare_statewide(path, published, ["202601"])[0]
+    assert row["oil_bbl"]["local"] is None
+    assert row["oil_bbl"]["difference"] is None
+    assert row["gas_mcf"]["local"] == 1300
+
+
+def test_an_empty_cell_keeps_every_value_in_its_own_year():
+    """Point 6: an empty January 2025 cell must not take January 2026's value."""
+    page = MONTHLY_PAGE.replace("<td>172,777,515</td>", "<td></td>")
+    totals = parse_statewide_monthly(page)
+    assert "202501" not in totals["oil_bbl"]
+    assert totals["oil_bbl"]["202601"] == 170_899_987
+    assert totals["oil_bbl"]["202502"] == 158_276_274
+
+
+def test_live_page_layout_one_row_per_month():
+    """The live page (2026-12-29) heads each table with the years in cells."""
+    page = (
+        "<table><tr><td colspan='8'><strong>TOTAL OIL PRODUCTION (Barrels; "
+        "includes Crude Oil and Condensate)</strong></td></tr>"
+        "<tr><td><strong>MONTH</strong></td><td><strong>2025</strong></td>"
+        "<td><strong>2026</strong></td></tr>"
+        "<tr><td>JANUARY</td><td align='right'>172,777,515</td>"
+        "<td align='right'>170,899,987</td></tr>"
+        "<tr><td>OCTOBER</td><td align='right'>180,000,001</td><td></td></tr>"
+        "<tr><td>ANNUAL TOTAL</td><td>1</td><td>2</td></tr>"
+        "<tr><td colspan='8'><strong>TOTAL NATURAL GAS PRODUCTION (MCF, includes "
+        "Gas Well Gas and Casinghead Gas)</strong></td></tr>"
+        "<tr><td>MONTH</td><td>2026</td></tr>"
+        "<tr><td>JANUARY</td><td>1,152,113,361</td></tr>"
+        "<tr><td>ANNUAL TOTAL</td><td>1</td></tr></table>"
+    )
+    totals = parse_statewide_monthly(page)
+    assert totals["oil_bbl"] == {
+        "202501": 172_777_515,
+        "202601": 170_899_987,
+        "202510": 180_000_001,
+    }
+    assert totals["gas_mcf"] == {"202601": 1_152_113_361}
+
+
+@pytest.mark.parametrize("cell", ["NaN", "1.5", "abc", "-5"])
+def test_a_malformed_published_cell_is_refused(cell):
+    page = MONTHLY_PAGE.replace("<td>172,777,515</td>", f"<td>{cell}</td>")
+    with pytest.raises(ValueError):
+        parse_statewide_monthly(page)
+
+
+@pytest.mark.parametrize("page", [None, b"<html/>", 1, float("nan")])
+def test_monthly_page_must_be_text(page):
+    with pytest.raises(TypeError):
+        parse_statewide_monthly(page)
+
+
+def test_a_page_without_the_tables_is_refused():
+    with pytest.raises(ValueError, match="no oil_bbl"):
+        parse_statewide_monthly("<html><table></table></html>")
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "error"),
+    [
+        ("202600", "202601", ValueError),
+        ("202601", "202613", ValueError),
+        (202601, "202602", TypeError),
+        ("202601", None, TypeError),
+        ("2026-01", "202602", ValueError),
+    ],
+)
+def test_month_windows_refuse_bad_months(start, end, error):
+    with pytest.raises(error):
+        month_windows(start, end)

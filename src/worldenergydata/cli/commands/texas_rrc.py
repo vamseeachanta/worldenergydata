@@ -2202,10 +2202,18 @@ def snapshot_status(
         f"{status['newest_production_month']}; refresh interval: "
         f"{status['refresh_interval_days']} days"
     )
-    console.print(
-        f"Freshness on {day}: {status['freshness_status']} "
-        f"({status['age_days']} days old)"
-    )
+    freshness = status["freshness_status"]
+    if freshness == "unavailable":
+        detail = f"snapshot retrieved {status['raw_files_date']}, after {day}"
+    elif freshness == "missing":
+        detail = (
+            "no downloaded production manifest with PDQ_DSV.zip on disk"
+            if status["status"] == "error"
+            else "no retrieval date"
+        )
+    else:
+        detail = f"{status['age_days']} days old"
+    console.print(f"Freshness on {day}: {freshness} ({detail})")
     if output is not None:
         paths = write_module_status(inventory, output, day)
         for path in paths.values():
@@ -2320,9 +2328,9 @@ def check_published(
         table.add_row(
             row["field_name"],
             row["month"],
-            f"{oil['local']:,}",
+            "-" if oil["local"] is None else f"{oil['local']:,}",
             f"{oil['published']:,}",
-            str(oil["difference_pct"]),
+            "-" if oil["difference_pct"] is None else str(oil["difference_pct"]),
         )
     console.print(table)
     if output is not None:

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import zipfile
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from worldenergydata.texas_rrc.data.loaders import PDQLoader
@@ -232,3 +234,275 @@ def test_module_status_uses_file_dates_not_run_time(tmp_path):
     assert status["newest_production_month"] == "2026-04"
     paths = write_module_status(inventory, tmp_path / "out", "2099-01-01")
     assert json.loads(paths["metadata"].read_text())["record_count"] == 2
+
+
+# --- second-reader round 2 -------------------------------------------------
+
+
+def _manifest_only_root(tmp_path: Path, status: str = "downloaded") -> Path:
+    root = tmp_path / "texas_rrc"
+    (root / "manifests").mkdir(parents=True)
+    (root / "manifests" / "production_pdq-20261228T120000Z.json").write_text(
+        json.dumps(
+            {
+                "source_id": "production_pdq",
+                "status": status,
+                "retrieved_at": "2026-12-28T12:00:00Z",
+                "error": None if status == "downloaded" else "HTTP 500",
+            }
+        )
+    )
+    return root
+
+
+def test_a_manifest_without_the_archive_is_not_success(tmp_path):
+    """Point 1: a downloaded manifest alone must not read as fresh."""
+    status = module_status(build_inventory(_manifest_only_root(tmp_path)), "2026-12-29")
+    manifest = status["manifest"]
+    assert manifest["status"] == "error"
+    assert manifest["freshness_status"] == "missing"
+    assert manifest["age_days"] is None
+    assert manifest["production_archive_present"] is False
+
+
+def test_an_error_manifest_is_not_fresh_even_with_the_archive(tmp_path):
+    """Point 1: a failed retrieval beside an old archive is not success."""
+    root = _snapshot(tmp_path)
+    (root / "manifests" / "production_pdq-20260630T155507Z.json").unlink()
+    (root / "manifests" / "production_pdq-20261228T120000Z.json").write_text(
+        json.dumps(
+            {
+                "source_id": "production_pdq",
+                "status": "error",
+                "retrieved_at": "2026-12-28T12:00:00Z",
+                "error": "HTTP 500",
+            }
+        )
+    )
+    manifest = module_status(build_inventory(root), "2026-12-29")["manifest"]
+    assert manifest["status"] == "error"
+    assert manifest["freshness_status"] == "missing"
+    assert manifest["last_success_ts"] is None
+
+
+def test_scorecard_does_not_call_a_missing_archive_fresh(tmp_path):
+    """Point 1: the scorecard reads the written manifest; it must not be fresh."""
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts" / "audit"))
+    from data_freshness_scorecard import _freshness_status
+
+    out = tmp_path / "out"
+    paths = write_module_status(
+        build_inventory(_manifest_only_root(tmp_path)), out, "2026-12-29"
+    )
+    manifest = json.loads(paths["manifest"].read_text())
+    assert _freshness_status("available", 1, {}, manifest, "2026-12-29") != "fresh"
+
+
+def test_a_snapshot_retrieved_after_the_report_day_is_unavailable(tmp_path):
+    """Point 3: June files cannot describe 31 March."""
+    assert snapshot_freshness("2026-06-30T15:55:07Z", "2026-03-31") == (
+        "unavailable",
+        -92,
+    )
+    manifest = module_status(build_inventory(_snapshot(tmp_path)), "2026-03-31")[
+        "manifest"
+    ]
+    assert manifest["freshness_status"] == "unavailable"
+    assert manifest["status"] == "error"
+    # The same day as the retrieval is still fresh (age 0).
+    assert snapshot_freshness("2026-06-30T15:55:07Z", "2026-06-30T15:55:07Z") == (
+        "fresh",
+        0,
+    )
+
+
+@pytest.mark.parametrize("ending", ["\n\n", "\r\n\r\n", "\n\n\n"])
+def test_blank_lines_are_not_production_records(tmp_path, ending):
+    """Point 4: inventory and loader count the same rows."""
+    body = (
+        LEASE_HEADER
+        + "\n"
+        + (
+            "O}08}012345}2026}01}202601}111111}85280300}1000}0}5}2500}08}A}OPR}SPRABERRY"
+        )
+    )
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": body + ending})
+    inventory = build_inventory(root)
+    tables = {
+        t["table"]: t for t in inventory["sources"]["production_pdq"]["pdq"]["tables"]
+    }
+    assert tables["OG_LEASE_CYCLE_DATA_TABLE"]["data_rows"] == 1
+    assert tables["GP_DATE_RANGE_CYCLE_DATA_TABLE"]["data_rows"] == 1
+    assert len(list(PDQLoader().iter_local_snapshot(root))) == 1
+    assert module_status(inventory, "2026-07-01")["manifest"]["record_count"] == 1
+
+
+def test_header_only_table_counts_zero(tmp_path):
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": LEASE_HEADER})
+    tables = {
+        t["table"]: t
+        for t in build_inventory(root)["sources"]["production_pdq"]["pdq"]["tables"]
+    }
+    assert tables["OG_LEASE_CYCLE_DATA_TABLE"]["data_rows"] == 0
+
+
+def test_stray_files_are_not_opened(tmp_path):
+    """Point 5: .DS_Store sorts before PDQ_DSV.zip and must be ignored."""
+    root = _snapshot(tmp_path)
+    (root / "raw/production/pdq/.DS_Store").write_bytes(b"\x00\x00\x00\x01Bud1")
+    (root / "raw/wellbore/query/.DS_Store").write_bytes(b"\x00\x00\x00\x01Bud1")
+    (root / "raw/wellbore/query/A_notes.csv").write_text("a,b\n")
+    inventory = build_inventory(root)
+    pdq = inventory["sources"]["production_pdq"]
+    assert pdq["file_count"] == 2
+    assert pdq["pdq"]["date_range"]["NEWEST_PROD_CYCLE_YEAR_MONTH"] == "202604"
+    assert (
+        inventory["sources"]["wellbore_query"]["wellbore"]["rows_with_59_fields"] == 1
+    )
+
+
+def test_blank_field_volume_is_unknown_not_zero(tmp_path):
+    """Point 2: one blank district volume makes the field sum unknown."""
+    root = _snapshot(
+        tmp_path,
+        {
+            "OG_FIELD_CYCLE_DATA_TABLE.dsv": (
+                FIELD_HEADER + "\n"
+                "08}85280300}2026}01}202601}08}SPRABERRY}}700}45}2500\n"
+                "7C}85280300}2026}01}202601}7C}SPRABERRY}10}0}0}20\n"
+            )
+        },
+    )
+    volumes = field_month_volumes(
+        root / "raw/production/pdq/PDQ_DSV.zip", ["85280300"], ["202601"]
+    )
+    assert volumes[("85280300", "202601")]["FIELD_OIL_PROD_VOL"] is None
+    assert volumes[("85280300", "202601")]["FIELD_CSGD_PROD_VOL"] == 2520
+
+
+def test_api_42_cites_the_well_records_page():
+    """Point 7: 42 is the well-records page's, not the wellbore manual's."""
+    import worldenergydata.texas_rrc.local_snapshot as snapshot
+
+    assert "oil-and-gas-well-records-online" in snapshot.__doc__
+    assert "well-records page" in api10_from_rrc.__doc__
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.bool_(True),
+        1,
+        np.int32(1),
+        1.0,
+        float("nan"),
+        np.timedelta64(1, "D"),
+        datetime(2026, 1, 1),
+        timedelta(days=1),
+        1 + 0j,
+        np.ma.masked,
+        b"1",
+    ],
+)
+def test_parse_volume_refuses_non_text(value):
+    with pytest.raises(TypeError):
+        parse_volume("LEASE_OIL_PROD_VOL", value)
+
+
+@pytest.mark.parametrize("text", ["NaN", "1e3", "1,000", "--1", "0x10", "1 000"])
+def test_parse_volume_refuses_malformed_text(text):
+    with pytest.raises(SnapshotFormatError):
+        parse_volume("LEASE_OIL_PROD_VOL", text)
+
+
+def test_freshness_accepts_numpy_integer_interval():
+    assert snapshot_freshness("2026-11-24", "2026-12-29", np.int32(35)) == ("fresh", 35)
+
+
+@pytest.mark.parametrize(
+    "interval",
+    [True, np.bool_(True), np.timedelta64(35, "D"), 35.0, float("nan"), None, 35 + 0j],
+)
+def test_freshness_refuses_non_integer_interval(interval):
+    with pytest.raises(TypeError):
+        snapshot_freshness("2026-11-24", "2026-12-29", interval)
+
+
+@pytest.mark.parametrize(
+    ("files_date", "as_of", "error"),
+    [
+        ("2026-11-24", None, TypeError),
+        ("2026-11-24", datetime(2026, 12, 29), TypeError),
+        ("2026-11-24", np.datetime64("2026-12-29"), TypeError),
+        (datetime(2026, 11, 24), "2026-12-29", TypeError),
+        (float("nan"), "2026-12-29", TypeError),
+        ("2026-11-24", "29/12/2026", ValueError),
+        ("not a date", "2026-12-29", ValueError),
+        ("2026-11-24", "NaN", ValueError),
+    ],
+)
+def test_freshness_refuses_bad_dates(files_date, as_of, error):
+    with pytest.raises(error):
+        snapshot_freshness(files_date, as_of)
+
+
+def test_freshness_refuses_negative_interval():
+    with pytest.raises(ValueError):
+        snapshot_freshness("2026-11-24", "2026-12-29", -1)
+
+
+@pytest.mark.parametrize(
+    ("fields", "months", "error"),
+    [
+        (["85280300"], ["202613"], ValueError),
+        (["85280300"], ["202600"], ValueError),
+        (["85280300"], [202601], TypeError),
+        (["85280300"], [np.int32(202601)], TypeError),
+        ([85280300], ["202601"], TypeError),
+        ([True], ["202601"], TypeError),
+        (["8528030"], ["202601"], ValueError),
+        ("85280300", ["202601"], TypeError),
+    ],
+)
+def test_field_volumes_refuse_bad_keys(tmp_path, fields, months, error):
+    archive = _snapshot(tmp_path) / "raw/production/pdq/PDQ_DSV.zip"
+    with pytest.raises(error):
+        field_month_volumes(archive, fields, months)
+
+
+def test_cli_reports_missing_and_unavailable_snapshots(tmp_path):
+    """Points 1 and 3 as the snapshot-status command prints them."""
+    from typer.testing import CliRunner
+
+    from worldenergydata.cli.commands.texas_rrc import app
+
+    runner = CliRunner()
+    missing = runner.invoke(
+        app,
+        [
+            "snapshot-status",
+            "--root",
+            str(_manifest_only_root(tmp_path / "a")),
+            "--as-of",
+            "2026-12-29",
+        ],
+    )
+    assert missing.exit_code == 0, missing.output
+    assert "missing" in missing.output
+    assert "missing (no downloaded" in " ".join(missing.output.split())
+    future = runner.invoke(
+        app,
+        [
+            "snapshot-status",
+            "--root",
+            str(_snapshot(tmp_path / "b")),
+            "--as-of",
+            "2026-03-31",
+        ],
+    )
+    assert future.exit_code == 0, future.output
+    assert "unavailable" in future.output
+    assert "-92 days old" not in future.output

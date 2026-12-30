@@ -16,7 +16,10 @@ Field definitions come from the Commission's own manuals, opened on 2026-12-29:
   https://www.rrc.texas.gov/media/di1mm5or/og_wellbore_ewadefinitionmanual2013-10-30_subscription.pdf
   (SHA-256 ``b6ad3c85...08655264``).
 
-Page numbers below are PDF pages.
+Page numbers below are PDF pages. The Texas state code 42 comes from the
+Commission's "Oil & Gas Well Records Online" page,
+https://www.rrc.texas.gov/oil-and-gas/research-and-statistics/obtaining-commission-records/oil-and-gas-well-records-online/
+(opened 2026-12-29), not from either manual.
 """
 
 from __future__ import annotations
@@ -31,6 +34,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping, Sequence
+
+import numpy as np
 
 PDQ_MANUAL_URL = "https://www.rrc.texas.gov/media/50ypu2cg/pdq-dump-user-manual.pdf"
 PDQ_MANUAL_SHA256 = "a24a6b5e5daf9863b82b579924b485de573b94e0d2da439695b72e8b04fbf4d2"
@@ -49,6 +54,8 @@ DATA_SETS_PAGE_URL = (
 # PDQ manual page 4: "Export Format  Delimited Text with } as the delimiter".
 PDQ_DELIMITER = "}"
 PDQ_ARCHIVE_RELATIVE = Path("raw") / "production" / "pdq" / "PDQ_DSV.zip"
+# ``snapshot_filename`` of ``wellbore_query`` in data/source_catalog.yml.
+WELLBORE_CSV_NAME = "OG_WELLBORE_EWA_Report.csv"
 ROOT_ENV_VAR = "WED_TEXAS_RRC_ROOT"
 
 
@@ -193,8 +200,10 @@ PDQ_IDENTIFIER_FIELDS: dict[str, FieldDefinition] = {
     )
 }
 
-# Wellbore manual pages 3-5, "File Definitions": the CSV has no header row;
-# these are data fields 1 to 59 in order.
+# Wellbore manual PDF pages 5-7, "File Definitions": data fields 1 to 59 in
+# order. The manual does not say whether the file has a header row; that it
+# has none is our observation of the file downloaded on 2026-07-01 (its first
+# row is a data row of 59 fields).
 WELLBORE_COLUMNS: tuple[str, ...] = (
     "DISTRICT",
     "COUNTY_CODE",
@@ -277,8 +286,12 @@ WELLBORE_FIELD_NOTES: dict[str, FieldDefinition] = {
     ),
 }
 
+# Well-records page (module docstring): "The state code for Texas is 42 and is
+# not generally displayed on Railroad Commission documents."
 TEXAS_STATE_API_CODE = "42"
 _API8 = re.compile(r"\d{8}")
+_FIELD_NO = re.compile(r"\d{8}")
+YYYYMM_PATTERN = re.compile(r"\d{4}(?:0[1-9]|1[0-2])")
 
 
 class SnapshotFormatError(ValueError):
@@ -316,7 +329,11 @@ def rrc_api_number(county_code: str, unique_no: str) -> str:
 
 
 def api10_from_rrc(api8: str) -> str:
-    """Prefix the Texas state code 42 to an 8-digit RRC API (wellbore manual p. 8)."""
+    """Prefix the Texas state code 42 to an 8-digit RRC API.
+
+    Wellbore manual PDF page 8: the RRC API omits the 2 state digits. The
+    value 42 is from the Commission's well-records page (module docstring).
+    """
     value = (api8 or "").strip()
     if not _API8.fullmatch(value):
         raise SnapshotFormatError(f"RRC API number must be 8 digits: {value!r}")
@@ -328,9 +345,17 @@ def parse_volume(column: str, value: str | None) -> int | None:
 
     The manual types every volume column as ``NUMBER (9)``; anything that is
     not a whole number is a format error, not a value to coerce.
+
+    Accepted input: ``column`` a key of ``PDQ_VOLUME_FIELDS``; ``value`` text
+    of an optionally signed whole number of 1-9 digits, blank text or
+    ``None``. Any other type (bool, int, float, NaN, masked, datetime,
+    timedelta, complex) raises ``TypeError``; other text raises
+    ``SnapshotFormatError``.
     """
-    if column not in PDQ_VOLUME_FIELDS:
-        raise KeyError(f"{column} is not a PDQ volume column with a known unit")
+    if not isinstance(column, str) or column not in PDQ_VOLUME_FIELDS:
+        raise KeyError(f"{column!r} is not a PDQ volume column with a known unit")
+    if value is not None and not isinstance(value, str):
+        raise TypeError(f"{column} must be text or None, not {type(value).__name__}")
     if value is None or not value.strip():
         return None
     text = value.strip()
@@ -417,17 +442,24 @@ def field_month_volumes(
     """Return field-level volumes from ``OG_FIELD_CYCLE_DATA_TABLE``.
 
     Keys are ``(FIELD_NO, CYCLE_YEAR_MONTH)``; values hold oil and condensate
-    in BBL and casinghead and gas-well gas in MCF, as published.
+    in BBL and casinghead and gas-well gas in MCF, as published. A field is
+    reported by district, so one month can have several rows; if any of
+    them leaves a volume blank (the manual allows null volumes) that
+    volume's sum is unknown and is ``None``, never a partial sum.
+
+    Accepted input: ``field_numbers`` 8-digit text; ``months`` ``YYYYMM``
+    text with month 01-12. Anything else raises ``TypeError`` (not text) or
+    ``ValueError`` (malformed text).
     """
-    fields = {str(item) for item in field_numbers}
-    wanted_months = {str(item) for item in months}
+    fields = set(_checked_texts(field_numbers, _FIELD_NO, "field number"))
+    wanted_months = set(_checked_texts(months, YYYYMM_PATTERN, "month (YYYYMM)"))
     volume_columns = (
         "FIELD_OIL_PROD_VOL",
         "FIELD_CSGD_PROD_VOL",
         "FIELD_GAS_PROD_VOL",
         "FIELD_COND_PROD_VOL",
     )
-    result: dict[tuple[str, str], dict[str, int]] = {}
+    result: dict[tuple[str, str], dict[str, int | None]] = {}
     rows = iter_pdq_rows(
         archive_path,
         "OG_FIELD_CYCLE_DATA_TABLE",
@@ -442,8 +474,25 @@ def field_month_volumes(
         key = (row["FIELD_NO"], row["CYCLE_YEAR_MONTH"])
         totals = result.setdefault(key, {column: 0 for column in volume_columns})
         for column in volume_columns:
-            totals[column] += parse_volume(column, row[column]) or 0
+            value = parse_volume(column, row[column])
+            previous = totals[column]
+            totals[column] = (
+                None if value is None or previous is None else previous + value
+            )
     return result
+
+
+def _checked_texts(values: Iterable[str], pattern: re.Pattern[str], label: str):
+    if isinstance(values, (str, bytes)):
+        raise TypeError(f"{label}s must be a collection of text, not one text")
+    checked = []
+    for item in values:
+        if not isinstance(item, str):
+            raise TypeError(f"{label} must be text, not {type(item).__name__}")
+        if not pattern.fullmatch(item):
+            raise ValueError(f"{label} is malformed: {item!r}")
+        checked.append(item)
+    return checked
 
 
 def _iso_mtime(path: Path) -> str:
@@ -462,6 +511,21 @@ def _count_lines(stream: io.BufferedIOBase) -> int:
     return count
 
 
+def _count_data_rows(stream: io.BufferedIOBase) -> int:
+    """Count non-blank lines, the rows ``iter_pdq_rows`` yields.
+
+    ``iter_pdq_rows`` skips a blank line (an empty CSV row); a header-only
+    table, a trailing blank line or a CR-LF blank line adds nothing here.
+    """
+    count = 0
+    carry = b""
+    while chunk := stream.read(16 * 1024 * 1024):
+        parts = (carry + chunk.replace(b"\r", b"")).split(b"\n")
+        carry = parts.pop()
+        count += len(parts) - parts.count(b"")
+    return count + (1 if carry else 0)
+
+
 def _pdq_inventory(path: Path, count_rows: bool) -> dict[str, Any]:
     tables = []
     with zipfile.ZipFile(path) as archive:
@@ -477,7 +541,7 @@ def _pdq_inventory(path: Path, count_rows: bool) -> dict[str, Any]:
                     "columns": header.split(PDQ_DELIMITER),
                 }
                 if count_rows:
-                    entry["data_rows"] = _count_lines(raw)
+                    entry["data_rows"] = _count_data_rows(raw)
             entry["volume_units"] = {
                 column: PDQ_VOLUME_FIELDS[column].unit
                 for column in entry["columns"]
@@ -499,7 +563,7 @@ def _record_day(value: str) -> str | None:
 
 
 def _wellbore_inventory(path: Path, count_rows: bool) -> dict[str, Any]:
-    """Rows of the header-less wellbore CSV, checked against its 59 fields.
+    """Rows of the wellbore CSV (observed: no header), checked against 59 fields.
 
     ``newest_modified_dt`` is the newest record date inside the file: a
     file fetched today can still hold an old extract.
@@ -626,10 +690,14 @@ def build_inventory(
         }
         if len(files) <= 5:
             entry["files"] = [_plain_file(p, base, count_rows) for p in files]
-        if source_id == "production_pdq" and files:
-            entry["pdq"] = _pdq_inventory(files[0], count_rows)
-        if source_id == "wellbore_query" and files:
-            entry["wellbore"] = _wellbore_inventory(files[0], count_rows)
+        # Open only the file each source is saved as, never "the first file":
+        # a stray file (``.DS_Store``, a partial download) must not be read.
+        pdq_archive = base / PDQ_ARCHIVE_RELATIVE
+        wellbore_csv = base / relative / WELLBORE_CSV_NAME
+        if source_id == "production_pdq" and pdq_archive.is_file():
+            entry["pdq"] = _pdq_inventory(pdq_archive, count_rows)
+        if source_id == "wellbore_query" and wellbore_csv.is_file():
+            entry["wellbore"] = _wellbore_inventory(wellbore_csv, count_rows)
         sources[source_id] = entry
     return {
         "schema": "texas_rrc_raw_inventory/1",
@@ -737,14 +805,35 @@ def snapshot_freshness(
     as_of: str,
     interval_days: int = PDQ_REFRESH_INTERVAL_DAYS,
 ) -> tuple[str, int | None]:
-    """Return (``fresh``/``stale``/``missing``, age in days) on ``as_of``.
+    """Return (``fresh``/``stale``/``missing``/``unavailable``, age in days).
 
-    Never ``fresh`` when the raw files are older than the interval.
+    Never ``fresh`` when the raw files are older than the interval. A
+    snapshot retrieved after ``as_of`` cannot describe that day: the result
+    is ``unavailable`` with the (negative) age.
+
+    Accepted input: ``raw_files_date`` ISO 8601 text or ``None``; ``as_of``
+    ISO 8601 text; ``interval_days`` a whole number >= 0 (``int`` or a NumPy
+    integer). Booleans, ``np.timedelta64``, floats, NaN, None for ``as_of``,
+    datetime and complex values raise ``TypeError``; malformed text raises
+    ``ValueError``.
     """
+    if raw_files_date is not None and not isinstance(raw_files_date, str):
+        raise TypeError("raw_files_date must be ISO 8601 text or None")
+    if not isinstance(as_of, str):
+        raise TypeError("as_of must be ISO 8601 text")
+    if not isinstance(interval_days, (int, np.integer)) or isinstance(
+        interval_days, (bool, np.bool_, np.timedelta64)
+    ):
+        raise TypeError("interval_days must be a whole number of days")
+    if interval_days < 0:
+        raise ValueError("interval_days must not be negative")
+    report_day = _day(as_of)
     files_day = _day(raw_files_date)
     if files_day is None:
         return "missing", None
-    age = (_day(as_of) - files_day).days
+    age = (report_day - files_day).days
+    if report_day < files_day:
+        return "unavailable", age
     return ("fresh" if age <= interval_days else "stale"), age
 
 
@@ -752,12 +841,25 @@ def module_status(inventory: Mapping[str, Any], as_of: str) -> dict[str, Any]:
     """Return ``_metadata.json`` and ``manifest.json`` payloads for the scorecard.
 
     The dates are the raw files' own dates, never the time this ran.
+    ``success`` needs both a ``downloaded`` production manifest and the
+    ``PDQ_DSV.zip`` archive on disk; otherwise the status is ``error`` and
+    freshness is ``missing``. A snapshot retrieved after ``as_of`` is
+    ``unavailable`` and also ``error``.
+
+    Accepted input: ``inventory`` as ``build_inventory`` returns it;
+    ``as_of`` ISO 8601 text (checked by ``snapshot_freshness``).
     """
     pdq_source = inventory["sources"]["production_pdq"]
     pdq_manifest = inventory.get("manifests", {}).get("production_pdq", {})
-    retrieved = pdq_manifest.get("retrieved_at")
+    archive_present = "pdq" in pdq_source
+    downloaded = pdq_manifest.get("status") == "downloaded"
+    retrieved = pdq_manifest.get("retrieved_at") if downloaded else None
     # The manifest's retrieval time survives a copy; a file time may not.
-    raw_files_date = retrieved or pdq_source.get("newest_file_utc")
+    raw_files_date = (
+        (retrieved or pdq_source.get("newest_file_utc"))
+        if downloaded and archive_present
+        else None
+    )
     date_range = pdq_source.get("pdq", {}).get("date_range", {})
     newest_month = date_range.get("NEWEST_PROD_CYCLE_YEAR_MONTH")
     status, age = snapshot_freshness(raw_files_date, as_of)
@@ -775,7 +877,7 @@ def module_status(inventory: Mapping[str, Any], as_of: str) -> dict[str, Any]:
     }
     manifest = {
         "module": "texas_rrc",
-        "status": "success" if pdq_manifest.get("status") == "downloaded" else "error",
+        "status": "success" if status in ("fresh", "stale") else "error",
         "last_success_ts": retrieved,
         "raw_files_date": raw_files_date,
         "refresh_interval_days": PDQ_REFRESH_INTERVAL_DAYS,
@@ -784,6 +886,7 @@ def module_status(inventory: Mapping[str, Any], as_of: str) -> dict[str, Any]:
             f"{newest_month[:4]}-{newest_month[4:]}" if newest_month else None
         ),
         "source_extract_date": date_range.get("OIL_EXTRACT_DATE"),
+        "production_archive_present": archive_present,
         "freshness_status": status,
         "age_days": age,
         "as_of": as_of,

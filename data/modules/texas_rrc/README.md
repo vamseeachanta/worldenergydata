@@ -23,18 +23,27 @@ The snapshot folder is found from `--root`, then `WED_TEXAS_RRC_ROOT`, then
   <https://www.rrc.texas.gov/media/50ypu2cg/pdq-dump-user-manual.pdf>
   (SHA-256 `a24a6b5e…04fbf4d2`), and Wellbore Query Data manual (revised 11/01/2013),
   <https://www.rrc.texas.gov/media/di1mm5or/og_wellbore_ewadefinitionmanual2013-10-30_subscription.pdf>
-  (SHA-256 `b6ad3c85…08655264`). Both were opened on 2026-12-29.
+  (SHA-256 `b6ad3c85…08655264`). Both were opened on 2026-12-29. The wellbore
+  manual lists the 59 fields on PDF pages 5-7 and, on PDF page 8, says the RRC
+  API omits the 2 state digits.
+- Texas state code 42: Commission, "Oil & Gas Well Records Online",
+  <https://www.rrc.texas.gov/oil-and-gas/research-and-statistics/obtaining-commission-records/oil-and-gas-well-records-online/>
+  (opened 2026-12-29): "The state code for Texas is 42 and is not generally
+  displayed on Railroad Commission documents."
 
 ## What the snapshot holds (measured 2026-12-29)
 
 | Source | Files | Fetched (UTC) | Content date | Records |
 |---|---:|---|---|---|
 | Production Data Query dump `PDQ_DSV.zip` (3,679,665,630 bytes, 16 tables) | 1 | 2026-06-30 | production 1993-01 to 2026-04; extract 18 Jun 2026 | 78,399,639 lease-month rows |
-| Wellbore query CSV (no header row, 59 fields) | 1 | 2026-07-01 | newest record modified 2020-12-01 | 1,310,371 rows of 59 fields; 21 other lines |
+| Wellbore query CSV (59 fields; no header row, observed) | 1 | 2026-07-01 | newest record modified 2020-12-01 | 1,310,371 rows of 59 fields; 21 other lines |
 | Drilling permits daily `daf420.dat` | 1 | 2026-07-01 | permits of late June 2026 | 32,154 lines |
 | Completions daily zip `06-29-2026.zip` | 1 | 2026-07-01 | 29 Jun 2026 | not parsed; its manifest records an error |
 | Well GIS layers by county | 255 | 2026-07-01 | 1 Jul 2026 | not parsed |
 | Pipeline GIS layers by county | 255 | 2026-07-01 | 1 Jul 2026 | not parsed |
+
+The manual does not say whether the wellbore CSV has a header row. That it has
+none is our observation: the file's first row is a data row of 59 fields.
 
 The wellbore file is the undated `OG_WELLBORE_EWA_Report.csv` the Commission
 last changed in December 2020, not a monthly file. Its newest `MODIFIED_DT` is
@@ -59,11 +68,25 @@ PDQ tables (data rows): `OG_LEASE_CYCLE_DATA_TABLE` 78,399,639;
   district sums agree exactly: 26,305,637,221 BBL oil, 4,638,543,828 BBL
   condensate, 197,729,631,931 MCF gas-well gas, 64,842,891,943 MCF casinghead gas.
 - API numbers: `API_COUNTY_CODE` (3 digits) plus `API_UNIQUE_NO` (5 digits) form
-  the 8-digit RRC API (PDQ manual p. 22); `42` in front gives the 10-digit API
-  (wellbore manual p. 8). All 819,469 well-completion rows pass, with 681,481
-  distinct APIs. All wellbore rows carry an 8-digit `API_NO`.
+  the 8-digit RRC API (PDQ manual p. 22). The wellbore manual (PDF page 8) says
+  the RRC API leaves out the 2 state digits; the Commission's well-records page
+  gives Texas's state code as 42, so `42` in front gives the 10-digit API. All
+  819,469 well-completion rows pass, with 681,481 distinct APIs. All 1,310,371
+  wellbore rows of 59 fields carry an 8-digit `API_NO`; the 21 other lines were
+  not checked.
 - `API_DEPTH` has no unit in the wellbore manual. Its unit is unknown here;
   feet is likely but is an inference.
+
+Row counts are of non-blank lines after the header, the rows the loader yields.
+For the four checked tables (lease, field, district, well completion) a full
+parse of every row gives the same counts. The other 12 tables were counted
+before blank lines were excluded and have not been recounted since; the raw
+files were not available for this change.
+
+Missing values: the PDQ manual allows blank volumes. A blank volume, or a field
+month with no local row, is kept as unknown (`null`): it is never read as zero,
+and no difference is computed against it. None of the 84 field months or 28
+state months in `published_check.json` has a blank or missing local value.
 
 ## Freshness
 
@@ -71,6 +94,10 @@ The PDQ dump is updated on the "last Saturday each month" (data-sets page).
 Two last Saturdays are 28 or 35 days apart, so the refresh interval is 35 days.
 The scorecard ages the source from the raw files' retrieval date, never from
 the time a command ran. On 2026-12-29 the files are 181 days old: **stale**.
+`success` needs both a downloaded production manifest and `PDQ_DSV.zip` on
+disk; without either, the status is `error` and freshness `missing`. A report
+day before the retrieval (for example `--as-of 2026-03-31` on the June files)
+gives `unavailable`, not fresh.
 The Commission's current PDQ file is 3.43 GB (listed 12/27/26), above the
 2 GiB download limit, so no small download brings production up to date.
 `texas-rrc refresh-capped` brings the wellbore file (474.45 MB, 2 Dec 2026) and
