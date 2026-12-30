@@ -83,12 +83,12 @@ def report():
 
 def test_offshore_hand_run_keeps_gross_phases_and_excludes_net_and_revisions(report):
     result = report["groups"]["offshore"]
-    assert result["count"] == 73
+    assert result["count"] == 72
     curve = result["usd_2026"]
-    assert [round(curve[k], 1) for k in ("p10", "p50", "p90")] == [8.0, 16.1, 26.2]
-    assert curve["validation"]["covered"] == 57
+    assert [round(curve[k], 1) for k in ("p10", "p50", "p90")] == [8.6, 16.1, 26.3]
+    assert curve["validation"]["covered"] == 56
     assert curve["validation"]["median_absolute_error_pct"] == pytest.approx(
-        30.145, abs=0.001
+        25.734, abs=0.001
     )
     names = [r["project"] for r in result["projects"]]
     assert names.count("Kraken") == 1
@@ -97,6 +97,98 @@ def test_offshore_hand_run_keeps_gross_phases_and_excludes_net_and_revisions(rep
     oda = next(r for r in result["projects"] if r["project"] == "Oda")
     assert oda["nominal"] == pytest.approx(5400 / 8.3936)
     assert any("AEXNOUS" in s["url"] for s in oda["sources"])
+
+
+@pytest.fixture(params=["registers", "world"])
+def offshore_estimate(request, tmp_path):
+    if request.param == "registers":
+        return cc.estimate(500, "offshore", root=ROOT)
+
+    # The world join has the later Oda volume and credits only the Kraken
+    # cost. Exercise that input without relying on local staging files.
+    path = tmp_path / "data/modules/cost/world/world_projects.csv"
+    path.parent.mkdir(parents=True)
+    rows = []
+    for name, volume, cost, year, url in (
+        (
+            "Oda",
+            32.7,
+            5400 / 8.3936,
+            2016,
+            "https://www.lse.co.uk/rns/FPM/oda-field-development-plan-submission-"
+            "ocf2oq94t2nbbul.html",
+        ),
+        (
+            "Kraken",
+            137,
+            3200,
+            2013,
+            "https://www.enquest.com/media/press-releases/article/kraken-first-oil",
+        ),
+        (
+            "Wassana field redevelopment (Licence G10/48)",
+            20.5,
+            120,
+            2025,
+            "https://example.org/facilities",
+        ),
+        ("Other field", 500, 5000, 2026, "https://example.org/field"),
+    ):
+        rows.append(
+            dict(
+                PROJECT=name,
+                COST_GROSS_NET="gross",
+                COST_INCLUDES_LNG_PLANT="False",
+                RECOVERABLE_RESOURCE_MMBOE=volume,
+                COST_USD_MM=cost,
+                COST_USD_MM_2026=cost,
+                COST_STATEMENT_YEAR=year,
+                COST_BASIS="gross",
+                ESCALATION_INDEX="identity",
+                ESCALATION_FACTOR=1,
+                SOURCE_TITLE=name,
+                SOURCE_URL=url,
+                COST_SOURCE_URL=url,
+                ACCESSED_DATE="2026-12-01",
+            )
+        )
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=rows[0])
+        writer.writeheader()
+        writer.writerows(rows)
+    return cc.estimate(500, "offshore", root=tmp_path)
+
+
+def test_wassana_facilities_only_budget_is_excluded(offshore_estimate):
+    assert not any(
+        p["project"].startswith("Wassana") for p in offshore_estimate["projects"]
+    )
+    (entry,) = [
+        p for p in offshore_estimate["excluded"] if p["project"].startswith("Wassana")
+    ]
+    assert "facilities" in entry["reason"] and "drilling" in entry["reason"]
+    assert any("valeuraenergy.com/" in s["url"] for s in entry["sources"])
+
+
+def test_oda_uses_the_resource_from_the_budget_announcement(offshore_estimate):
+    (oda,) = [p for p in offshore_estimate["projects"] if p["project"] == "Oda"]
+    assert (oda["money_year"], oda["size"]) == (2016, 42)
+    assert oda["nominal"] == pytest.approx(5400 / 8.3936)
+    assert any(
+        "oda-field-development-plan-submission" in s["url"] for s in oda["sources"]
+    )
+
+
+def test_kraken_credits_both_sanction_reserves_and_restatement(offshore_estimate):
+    (kraken,) = [p for p in offshore_estimate["projects"] if p["project"] == "Kraken"]
+    assert (kraken["nominal"], kraken["money_year"], kraken["size"]) == (
+        3200,
+        2013,
+        137,
+    )
+    sources = kraken["sources"]
+    assert any(s["url"].endswith("kraken-first-oil") for s in sources)
+    assert any("c9498808" in s["url"] and "137 MMboe" in s["title"] for s in sources)
 
 
 def test_balder_uses_the_budget_and_volume_from_the_same_plan(report):
@@ -247,7 +339,7 @@ def test_estimates_scale_both_curves_and_show_failure_per_basis():
 def test_size_guard_includes_endpoints_and_names_the_range():
     for size in (10, 2200):
         result = cc.estimate(size, "offshore", root=ROOT)
-        assert result["usd_2026"]["total"]["middle"] == pytest.approx(16.115784 * size)
+        assert result["usd_2026"]["total"]["middle"] == pytest.approx(16.118330 * size)
     for size in (9.9, 2201, float("nan"), float("inf"), True):
         with pytest.raises(ValueError, match=r"size.*10.*2200.*MMboe"):
             cc.estimate(size, "offshore", root=ROOT)
@@ -295,19 +387,23 @@ def test_non_sanction_offshore_costs_are_listed_but_not_forecast():
     result = cc.estimate(500, "offshore", root=ROOT)
     names = {r["project"] for r in result["projects"]}
     assert {"Atlantis (Phase 1)", "Tahiti (Phase 1)"}.isdisjoint(names)
-    assert result["count"] == 73
+    assert result["count"] == 72
     assert {e["project"] for e in result["excluded"]} == {
         "Atlantis (Phase 1)",
         "Tahiti (Phase 1)",
         "Oseberg Vestflanken 2",
+        "Wassana field redevelopment (Licence G10/48)",
     }
     assert all(e["reason"] and e["sources"] for e in result["excluded"])
     curve = result["usd_2026"]
     assert [round(curve[k], 3) for k in ("p10", "p50", "p90")] == [
-        8.045,
-        16.116,
-        26.222,
+        8.591,
+        16.118,
+        26.290,
     ]
+    assert curve["total"] == pytest.approx(
+        {"low": 4295.49, "middle": 8059.17, "high": 13145.07}, abs=0.005
+    )
     assert "pre-sanction" in result["note"].lower() and "first-oil" in result["note"]
 
 
@@ -347,7 +443,7 @@ def test_fallback_money_years_are_marked_as_inferred():
     oda = next(r for r in rows if r["project"] == "Oda")
     assert oda["money_year_basis"] == "cost statement year"
     note = cc.estimate(500, "offshore", root=ROOT)["note"]
-    assert "For 32 of 73 the money year is the FID year" in note
+    assert "For 32 of 72 the money year is the FID year" in note
 
 
 @pytest.mark.parametrize(

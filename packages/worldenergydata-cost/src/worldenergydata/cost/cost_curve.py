@@ -50,6 +50,11 @@ NOT_COMPARABLE = {
         "The register uses the 2018 budget restatement. Equinor's approved"
         " development plan gives NOK 8.2 billion in 2015 money."
     ),
+    "Wassana field redevelopment (Licence G10/48)": (
+        "The USD 120 million covers facilities only. Valeura prices drilling"
+        " separately and distinguishes 20.5 million barrels of total reserves"
+        " from about 18 million incremental barrels."
+    ),
     "AWS New Carlisle (Project Rainier)": (
         "Indiana's 2024 announcement of 11 billion USD gives no capacity."
         " It is unclear whether it covers Epoch AI's projected 1925 MW of"
@@ -67,10 +72,36 @@ _YEAR_BASIS = {
     "held_decision": "cost statement year selected by the register",
 }
 
-_BALDER_PLAN = (
-    "https://varenergi.no/news/plan-to-extend-production-from-the-"
-    "balder-area-in-the-north-sea-to-2045/"
-)
+# The registers can carry a later volume. Only pair the plan's MMboe with
+# the specific announcement that supplies its budget.
+_PLAN_RESOURCES = {
+    (
+        "Balder X / Balder Future",
+        "https://varenergi.no/news/plan-to-extend-production-from-the-"
+        "balder-area-in-the-north-sea-to-2045/",
+    ): (136.0, "Vår Energi, Balder Future development plan, 17 December 2019"),
+    (
+        "Oda",
+        "https://www.lse.co.uk/rns/FPM/oda-field-development-plan-submission-"
+        "ocf2oq94t2nbbul.html",
+    ): (42.0, "Faroe Petroleum, Oda development plan, 30 November 2016"),
+}
+
+_SUPPLEMENTARY_SOURCES = {
+    "Kraken": (
+        "EnQuest, 137 MMboe of gross reserves at sanction, 15 November 2013",
+        "https://news.cision.com/enquest-plc/r/interim-management-statement,c9498808",
+    ),
+    "Oseberg Vestflanken 2": (
+        "Equinor, Oseberg Vestflanken 2 PDO approval, 14 June 2016",
+        "https://www.equinor.com/news/archive/pdo-oseberg-vestflanken2-sanctioned",
+    ),
+    "Wassana field redevelopment (Licence G10/48)": (
+        "Valeura Energy, Wassana redevelopment decision, 14 May 2025",
+        "https://www.valeuraenergy.com/news/"
+        "final-investment-decision-on-wassana-field-redevelopment",
+    ),
+}
 
 
 def _positive(value) -> bool:
@@ -230,17 +261,10 @@ def _world(path: Path, root: Path):
         size = float(row["RECOVERABLE_RESOURCE_MMBOE"])
         sources = [_source(row)]
         url = row["COST_SOURCE_URL"]
-        if row["PROJECT"] == "Balder X / Balder Future" and url == _BALDER_PLAN:
-            # The joined volume belongs to the later Ringhorne expansion.
-            # The original plan supplies both inputs even without local staging.
-            size = 136.0
-            sources = [
-                dict(
-                    title="Vår Energi, Balder Future development plan, 17 December 2019",
-                    url=url,
-                    accessed_date="2026-12-30",
-                )
-            ]
+        plan = _PLAN_RESOURCES.get((row["PROJECT"], url))
+        if plan:
+            size, title = plan
+            sources = [dict(title=title, url=url, accessed_date="2026-12-30")]
         elif url and url != row["SOURCE_URL"]:
             # A staging cost can fill a blank in a different primary source.
             if not staging_sources and (path.parent.parent / "staging").is_dir():
@@ -361,6 +385,10 @@ def _legacy_offshore(root: Path, directory: Path, escalator: CostEscalator):
         )
         if update:
             name = update[1]
+        plan = _PLAN_RESOURCES.get((name, r.source_url))
+        if plan:
+            size, title = plan
+            sources = [dict(title=title, url=r.source_url, accessed_date="2026-12-30")]
         amount = r.capex_announced
         if r.currency != "USD":
             if (r.currency, r.money_year) not in fx:
@@ -503,32 +531,23 @@ def _summary(root: Path, rows: list[dict], group: str):
         raise TypeError("expected a repository path and list of projects")
     if not isinstance(group, str) or group not in GROUPS:
         raise ValueError(f"unknown group {group!r}")
-    rows = [r for r in rows if r.get("group", "offshore") == group]
-    excluded = [
-        dict(
-            project=r["project"],
-            reason=NOT_COMPARABLE[r["project"]],
-            sources=r["sources"],
-        )
-        for r in rows
-        if r["project"] in NOT_COMPARABLE
-    ]
-    for entry in excluded:
-        if entry["project"] == "Oseberg Vestflanken 2":
-            entry["sources"] = [
-                *entry["sources"],
-                dict(
-                    title="Equinor, Oseberg Vestflanken 2 PDO approval, 14 June 2016",
-                    url="https://www.equinor.com/news/archive/pdo-oseberg-vestflanken2-sanctioned",
-                    accessed_date="2026-12-30",
-                ),
-            ]
-    curve = cost_curve(
-        rows,
-        "size",
-        lambda r: r["project"] not in NOT_COMPARABLE,
-        cost_column="usd_2026",
-    )
+    selected, excluded = [], []
+    for row in rows:
+        if row.get("group", "offshore") != group:
+            continue
+        name = row["project"]
+        supplement = _SUPPLEMENTARY_SOURCES.get(name)
+        if supplement:
+            title, url = supplement
+            source = dict(title=title, url=url, accessed_date="2026-12-30")
+            row = dict(row, sources=[*row["sources"], source])
+        if name in NOT_COMPARABLE:
+            excluded.append(
+                dict(project=name, reason=NOT_COMPARABLE[name], sources=row["sources"])
+            )
+        else:
+            selected.append(row)
+    curve = cost_curve(selected, "size", cost_column="usd_2026")
     if curve["count"] < 3:
         return dict(curve, excluded=excluded) if excluded else curve
     projects = curve.pop("projects")
@@ -538,8 +557,8 @@ def _summary(root: Path, rows: list[dict], group: str):
         units = "MMboe", "USD/boe"
         note = (
             "Sanction-time costs. See excluded for pre-sanction estimates,"
-            " first-oil statements and budget restatements. Some scopes include"
-            " onshore processing or omit the gross/net basis."
+            " first-oil statements, restatements and facilities-only budgets."
+            " Some scopes include onshore processing or omit the gross/net basis."
         )
         inferred = sum(
             p.get("money_year_basis", "").startswith("inferred") for p in projects

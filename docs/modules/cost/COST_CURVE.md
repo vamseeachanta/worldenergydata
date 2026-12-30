@@ -27,16 +27,25 @@ For each project, remove it, compute the other projects' unit costs and compare 
 
 ## Evidence and limits
 
+The calculations take project costs, volumes and historical index values from the registers as given. The source checks below cover specific budget and capacity matches. Other register inputs are assumed as recorded.
+
 ### Offshore
 
-The 73 eligible projects give **$8.045 / $16.116 / $26.222 per boe** in provisional 2026 dollars. The range covered 57 of 73 projects (78.1%) when each was left out in turn. The median absolute percentage error was 30.145%.
+The 72 eligible projects give **$8.591 / $16.118 / $26.290 per boe** in provisional 2026 dollars. At 500 MMboe the unrounded rates give low, middle and high estimates of **$4,295.49 million, $8,059.17 million and $13,145.07 million**. The range covered 56 of 72 projects (77.8%) when each was left out in turn. The median absolute percentage error was 25.734%.
 
 The calculation reads the world projects table when available. Otherwise it combines [the 2026 register](../../../data/modules/cost/curated/sanctioned_projects_2026.csv) and [regional filings](SANCTIONED_REGISTER_2016_2026.md). Regional acceptance counts new records meeting the register's evidence requirements. A row outside that count can still supply a development budget and resource estimate for the curve, including an update to an existing project.
 
-Use gross development budgets at the final investment decision (FID) or development plan. Some sources leave ownership unstated. Exclude net shares and budgets covering LNG plants. A gas processing plant alone does not establish liquefaction. Convert local currency at [annual Federal Reserve rates](../../../data/modules/cost/curated/fx_annual_rates.csv). Both readers disclose the conversion and escalation year in `money_year` and its basis in `money_year_basis`. For 32 of 73 projects the FID year substitutes for an unknown statement year.
+Use gross development budgets at the final investment decision (FID) or development plan. Some sources leave ownership unstated. Exclude net shares and budgets covering LNG plants. A gas processing plant alone does not establish liquefaction. Convert local currency at [annual Federal Reserve rates](../../../data/modules/cost/curated/fx_annual_rates.csv). Both readers disclose the conversion and escalation year in `money_year` and its basis in `money_year_basis`. For 32 of 72 projects the FID year substitutes for an unknown statement year.
 
 - Both readers pair the [2019 Balder Future plan](https://varenergi.no/news/plan-to-extend-production-from-the-balder-area-in-the-north-sea-to-2045/) budget of NOK 19.6 billion with 136 MMboe. The [later 143 million barrel estimate](https://varenergi.no/news/update-on-balder-x-project/) includes Ringhorne Phase IV. The original plan gives 19,600 ÷ 8.8001 × 1.184340446 ÷ 136 = $19.396 per boe.
-- The output lists three projects under `excluded` with sources. Atlantis Phase 1 is a pre-sanction floor and Tahiti Phase 1 reports investment at first oil. For Oseberg Vestflanken 2 the register uses a [2018 restatement](https://www.equinor.com/news/archive/26feb2018-first-well-spud-oseberg-vestflanken2). [Equinor's approval announcement](https://www.equinor.com/news/archive/pdo-oseberg-vestflanken2-sanctioned) puts the original budget at NOK 8.2 billion in 2015 money. The exchange-rate table starts in 2016.
+- [Faroe's 2016 Oda plan](https://www.lse.co.uk/rns/FPM/oda-field-development-plan-submission-ocf2oq94t2nbbul.html) pairs NOK 5.4 billion with 42 MMboe. Both readers use that pair, giving 5,400 ÷ 8.3936 × 1.268747883 ÷ 42 = $19.434 per boe. The register's 32.7 MMboe belongs to a [2019 estimate](https://www.offshore-mag.com/field-development/article/16790621/spirit-authorized-to-start-up-oda-offshore-norway) with an investment of NOK 5.5 billion.
+- For Kraken, [EnQuest's sanction announcement](https://news.cision.com/enquest-plc/r/interim-management-statement,c9498808) gives 137 MMboe. Its [first-oil announcement](https://www.enquest.com/media/press-releases/article/kraken-first-oil) confirms the original $3.2 billion budget. The curve uses the original figures and cites both releases. The later $2.5 billion forecast and 128 MMboe estimate stay out.
+
+The output lists four offshore projects under `excluded` with sources.
+
+- [Valeura's Wassana decision](https://www.valeuraenergy.com/news/final-investment-decision-on-wassana-field-redevelopment) assigns $120 million to facilities. Drilling is separate. The 20.5 million barrels of total reserves include about 18 million incremental barrels. A comparable development budget and volume are still needed.
+- Atlantis Phase 1 is a pre-sanction floor and Tahiti Phase 1 reports investment at first oil.
+- For Oseberg Vestflanken 2 the register uses a [2018 restatement](https://www.equinor.com/news/archive/26feb2018-first-well-spud-oseberg-vestflanken2). [Equinor's approval announcement](https://www.equinor.com/news/archive/pdo-oseberg-vestflanken2-sanctioned) puts the original budget at NOK 8.2 billion in 2015 money. The exchange-rate table starts in 2016.
 
 ### LNG and data centers
 
@@ -55,7 +64,7 @@ curve = cost_curve(result["projects"], "size", lambda row: row["size"] <= 500,
                    cost_column="usd_2026")
 ```
 
-The example retains 60 offshore projects.
+The example retains 59 offshore projects.
 
 Supply one dictionary per project with a unique `project`, a `source_url` or a list of `sources` containing URLs, a total cost and a size. Use consistent units, scope and money year. Column names must be nonblank strings. The default cost column is `cost`. An optional callable filters rows first. Rows with missing values, text, booleans, masked entries, dates, durations, complex values or nonpositive or nonfinite numbers in either numeric field are omitted. An entirely missing set of values gives a count of zero. An absent key raises `KeyError`.
 
