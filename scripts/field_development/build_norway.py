@@ -60,41 +60,46 @@ def _folder(folder: str | os.PathLike) -> Path:
 def refresh(folder: str | os.PathLike) -> None:
     """Refresh a directory given as a nonblank, NUL-free str or PathLike[str].
 
-    Require all five sources and at least one finite investment amount.
-    Individual blanks, signed amounts and reported zeros are valid.
+    Require a positive, finite CPI series and at least one finite integer or
+    float in each FactPages measure. Individual blanks, signed amounts and
+    zeros are valid, but history needs a nonzero investment in a past year.
     """
     folder = _folder(folder)
     read_on = datetime.now(timezone.utc).date()
     with urlopen(CPI, timeout=60) as response:
         cpi = parse_cpi(json.load(response))
-    tables = {
-        name: _export(name)
-        for name in (
-            "field_investment_yearly",
-            "field_reserves",
-            "facility_fixed",
-            "field_production_yearly",
-        )
+    measures = {
+        "field_investment_yearly": "prfInvestmentsMillNOK",
+        "field_reserves": "fldRecoverableOE",
+        "facility_fixed": "fclWaterDepth",
+        "field_production_yearly": "prfPrdOeNetMillSm3",
     }
+    tables = {name: _export(name) for name in measures}
     # An outage or a changed query can return a header without records. Stop
     # before writing, so the saved snapshot is never replaced by empty tables.
     empty = [name for name, table in tables.items() if table.empty]
     if empty or not cpi:
         raise ValueError(f"no records in {empty or ['CPI']}; snapshot kept")
-    amounts = tables["field_investment_yearly"].get("prfInvestmentsMillNOK")
-    if (
-        amounts is None
-        or amounts.isna().all()
-        or not (
-            pd.api.types.is_integer_dtype(amounts)
-            or pd.api.types.is_float_dtype(amounts)
-        )
-        or not np.isfinite(amounts.dropna()).all()
+    kinds = pd.api.types
+    if any(
+        not (kinds.is_integer(value) or kinds.is_float(value)) or not np.isfinite(value)
+        for value in cpi.values()
     ):
-        raise ValueError("missing or invalid prfInvestmentsMillNOK; snapshot kept")
+        raise ValueError("invalid annual CPI; snapshot kept")
+    for name, column in measures.items():
+        values = tables[name].get(column)
+        if (
+            values is None
+            or values.isna().all()
+            or not (kinds.is_integer_dtype(values) or kinds.is_float_dtype(values))
+            or not np.isfinite(values.dropna()).all()
+        ):
+            raise ValueError(f"missing or invalid {column}; snapshot kept")
     fields, annual = build_tables(*tables.values(), cpi, read_on=read_on)
     if fields.empty or annual.empty:
         raise ValueError("no investment fields built; snapshot kept")
+    if not annual.in_history.any():
+        raise ValueError("no past nonzero prfInvestmentsMillNOK; snapshot kept")
     folder.mkdir(parents=True, exist_ok=True)
     fields_path = folder / "fields.csv"
     annual_path = folder / "investment_yearly.csv"

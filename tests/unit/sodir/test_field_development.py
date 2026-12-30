@@ -388,30 +388,70 @@ def test_refresh_rolls_back_if_second_replace_fails(
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
 
 
-@pytest.mark.parametrize("amount", [None, np.nan, True, np.inf, "bad", 1j])
-def test_refresh_keeps_snapshot_without_valid_investments(
-    tmp_path, monkeypatch, inputs, amount
+MEASUREMENTS = (
+    ("investment", "prfInvestmentsMillNOK"),
+    ("reserves", "fldRecoverableOE"),
+    ("facilities", "fclWaterDepth"),
+    ("production", "prfPrdOeNetMillSm3"),
+)
+
+
+@pytest.mark.parametrize("table,column", MEASUREMENTS)
+@pytest.mark.parametrize("value", [None, np.nan, True, np.inf, "bad", 1j])
+def test_refresh_keeps_snapshot_without_valid_measurements(
+    tmp_path, monkeypatch, inputs, table, column, value
+):
+    saved = {
+        name: (FOLDER / name).read_bytes()
+        for name in ("fields.csv", "investment_yearly.csv")
+    }
+    for name, content in saved.items():
+        (tmp_path / name).write_bytes(content)
+    inputs[table][column] = value
+    _offline_sources(monkeypatch, inputs)
+    with pytest.raises(ValueError, match=f"{column}.*snapshot kept"):
+        refresh(tmp_path)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == saved
+
+
+@pytest.mark.parametrize("table,column", MEASUREMENTS)
+def test_refresh_refuses_absent_column(tmp_path, monkeypatch, inputs, table, column):
+    inputs[table] = inputs[table].drop(columns=column)
+    _offline_sources(monkeypatch, inputs)
+    with pytest.raises(ValueError, match=f"{column}.*snapshot kept"):
+        refresh(tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
+def test_refresh_keeps_snapshot_when_investment_is_all_zero(
+    tmp_path, monkeypatch, inputs
 ):
     for name in ("fields.csv", "investment_yearly.csv"):
-        (tmp_path / name).write_bytes((FOLDER / name).read_bytes())
-    inputs["investment"]["prfInvestmentsMillNOK"] = amount
+        (tmp_path / name).write_bytes(b"saved")
+    inputs["investment"]["prfInvestmentsMillNOK"] = 0
     _offline_sources(monkeypatch, inputs)
     with pytest.raises(ValueError, match="prfInvestmentsMillNOK.*snapshot kept"):
         refresh(tmp_path)
     for name in ("fields.csv", "investment_yearly.csv"):
-        assert (tmp_path / name).read_bytes() == (FOLDER / name).read_bytes()
+        assert (tmp_path / name).read_bytes() == b"saved"
 
 
-def test_refresh_refuses_absent_investment_column(tmp_path, monkeypatch, inputs):
-    inputs["investment"] = inputs["investment"].drop(columns="prfInvestmentsMillNOK")
+@pytest.mark.parametrize("value", [np.nan, np.inf, True, "bad"])
+def test_refresh_refuses_invalid_cpi_before_writing(
+    tmp_path, monkeypatch, inputs, value
+):
+    inputs["cpi"][2025] = value
     _offline_sources(monkeypatch, inputs)
-    with pytest.raises(ValueError, match="prfInvestmentsMillNOK.*snapshot kept"):
+    with pytest.raises(ValueError, match="CPI.*snapshot kept"):
         refresh(tmp_path)
     assert not list(tmp_path.iterdir())
 
 
 def test_refresh_replaces_both_tables_from_full_sources(tmp_path, monkeypatch, inputs):
     inputs["investment"].loc[1, "prfInvestmentsMillNOK"] = np.nan
+    inputs["reserves"].loc[1, "fldRecoverableOE"] = np.nan
+    inputs["facilities"].loc[0, "fclWaterDepth"] = np.nan
+    inputs["production"].loc[0, "prfPrdOeNetMillSm3"] = np.nan
     (tmp_path / "fields.csv").write_text("saved\n")
     _offline_sources(monkeypatch, inputs)
     refresh(tmp_path)
@@ -419,7 +459,11 @@ def test_refresh_replaces_both_tables_from_full_sources(tmp_path, monkeypatch, i
         "fields.csv",
         "investment_yearly.csv",
     ]
-    assert pd.read_csv(tmp_path / "fields.csv").field_id.tolist() == [7, 8]
+    fields = pd.read_csv(tmp_path / "fields.csv")
+    assert fields.field_id.tolist() == [7, 8]
+    assert fields.loc[0, "recoverable_million_sm3_oe_hindsight"] == 2
+    assert fields.loc[0, "water_depth_m"] == 150
+    assert fields.loc[0, "first_production_year"] == 2019
     annual = pd.read_csv(tmp_path / "investment_yearly.csv")
     assert len(annual) == 10
     assert annual.nominal_mnok.iloc[0] == 0
