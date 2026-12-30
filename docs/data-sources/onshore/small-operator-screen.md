@@ -187,10 +187,18 @@ columns in the order of `OGOR_COLUMN_NAMES` from the existing loader
 | `production[].oil_bbl` | `MON_O_PROD_VOL` (stock-tank barrels per month). A blank value means missing and an unreported month is absent. Rows after `as_of` are dropped. |
 | well selection | A row through `as_of` must have a `PRODUCT_CODE` in `products` (default `O`). The screen keeps that well's other rows, including reported zeros. The [BSEE field reference](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorAFields) lists codes `G`, `O`, `S`, `T` and `U`. |
 | `operator_no`, `operator_name` | The latest month through `as_of` must have one `OPERATOR_NUM` (00001–99999). The name comes from `SORT_NAME`. |
-| `field_key` | `BSEE:` + `BOEM_FIELD`. A well reported under two field codes gets no field and is excluded. |
+| `field_key` | `BSEE:` + `BOEM_FIELD`. A well needs exactly one distinct field code through the cutoff to enter the peer pool. |
 | `first_production_year` | A missing well date, a date after the cutoff month or a date contradicted by earlier production gives `missing_field_or_vintage`. The well still contributes to production totals. |
 | `depth_ft` | Absent; OGOR-A has no depth. Use `depth_band_ft: null` in both peer policies. |
 | registry `well_count_total` | Number of product-selected wells in the extract before field and vintage exclusions. It is not the company's full portfolio. |
+
+The converter trims field codes and ignores blanks, nulls, `NaT` and the
+[pandas CSV missing markers](https://pandas.pydata.org/pandas-docs/version/2.3/reference/api/pandas.read_csv.html)
+such as `<NA>`, `NULL` and `nan`, regardless of case. Field codes can be
+text or integers. The cleaned code must be printable, no longer than eight
+characters and free of double quotes. A well without a field code still
+contributes to the registry and production totals.
+If all fields are missing, no wells qualify and validation is `NOT_EVALUATED`.
 
 Both commands read independent well dates from `data.well_first_production_dates`
 in the policy JSON and include that file in the input digest. Use 12-digit
@@ -255,7 +263,7 @@ Sensitivity: 5-year bucket. Operator size band: 1–50 supplied wells.
 
 The example policy supplies five **inferred** well vintages. In the
 [BSEE extract](../../../data/economics/julia_life_to_date/sources.json)
-retrieved 2026-10-14, each API has one distinct nonblank lease date and
+retrieved 2026-10-14, each producing API has one distinct nonblank lease date and
 its month matches that API's first observed oil and gas. The example uses
 those dates for grouping only. Monthly volumes cannot verify the exact day.
 

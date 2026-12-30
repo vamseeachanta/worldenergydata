@@ -37,6 +37,29 @@ OGOR_SOURCE = "BSEE OGOR-A monthly production by completion (public)"
 # https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorAFields
 PRODUCT_CODES = frozenset({"G", "O", "S", "T", "U"})
 
+# pandas read_csv defaults, case-folded, plus the pandas missing date marker.
+# Apply only to field identity. Other OGOR columns retain their own validation.
+MISSING_FIELDS = frozenset(
+    (
+        "",
+        "na",
+        "n/a",
+        "<na>",
+        "null",
+        "none",
+        "nan",
+        "-nan",
+        "nat",
+        "#na",
+        "#n/a",
+        "#n/a n/a",
+        "1.#ind",
+        "-1.#ind",
+        "1.#qnan",
+        "-1.#qnan",
+    )
+)
+
 
 def read_ogor_csv(paths: list[Path] | Path) -> pd.DataFrame:
     """Read headerless OGOR-A delimited extracts as text, keeping leading zeros.
@@ -133,6 +156,10 @@ def screen_data_from_ogor(
       text. Blank or null dates and volumes supply no production evidence.
     * ``well_key`` is the 12-digit API well number (text or integer).
       Completions are summed per month.
+    * BOEM field codes are text or integers. After trimming, codes must be
+      printable, at most eight characters and free of double quotes.
+      Nulls, blanks and serialized missing markers supply no field evidence.
+      Exactly one distinct code is needed per well.
     * Wells are kept when any row at or before ``as_of`` carries a product code
       in ``products``; that well's other rows (e.g. shut-in zeros) are kept so
       idle months stay observable.
@@ -221,8 +248,13 @@ def screen_data_from_ogor(
             latest[api] = (month, {})
         if month == latest[api][0]:
             latest[api][1][operator] = _clean(record["SORT_NAME"])
-        field = _clean(record["BOEM_FIELD"])
-        if field:
+        raw_field = record["BOEM_FIELD"]
+        field = _clean(raw_field)
+        if field.casefold() not in MISSING_FIELDS:
+            if not is_integer(raw_field):
+                _text(raw_field, "BOEM_FIELD")
+            if len(field) > 8 or not field.isprintable() or '"' in field:
+                raise ValueError(f"invalid OGOR BOEM_FIELD: {field!r}")
             fields[api].add(field)
         product = _clean(record["PRODUCT_CODE"])
         if product not in PRODUCT_CODES:

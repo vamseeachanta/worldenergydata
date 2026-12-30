@@ -292,6 +292,25 @@ def test_missing_fields_do_not_create_peers():
     assert run_screen(data, config())["coverage"]["peer_pool_wells"] == 1
 
 
+def test_field_markers_supply_no_evidence_alongside_real_codes(data):
+    frame = read_ogor_csv(FIXTURE)
+    frame.loc[:4, "BOEM_FIELD"] = [None, np.nan, " NaT ", '"<NA>"', "null"]
+    assert (
+        screen_data_from_ogor(frame, "2024-03", well_first_production_dates=WELL_DATES)
+        == data
+    )
+
+
+def test_field_code_requires_an_identifier_within_the_layout_width():
+    frame = read_ogor_csv(FIXTURE)
+    for invalid in (np.inf, 1.5, "XX0012345", "XX\x0001"):
+        with pytest.raises(ValueError, match="BOEM_FIELD"):
+            screen_data_from_ogor(frame.assign(BOEM_FIELD=invalid), "2024-03")
+    for code in ("XX001234", np.int32(123)):
+        data = screen_data_from_ogor(frame.assign(BOEM_FIELD=code), "2024-03")
+        assert data["wells"][0]["field_key"] == f"BSEE:{code}"
+
+
 @pytest.mark.parametrize("reverse", [False, True])
 def test_conflicting_latest_operators_are_rejected_in_either_order(reverse):
     frame = read_ogor_csv(FIXTURE)
@@ -484,6 +503,7 @@ def test_ogor_rejects_malformed_screen_inputs():
             "FIRST_PROD_DATE",
             "OPERATOR_NUM",
             "PRODUCT_CODE",
+            "BOEM_FIELD",
         ):
             invalid = frame.copy()
             invalid.at[4, column] = value

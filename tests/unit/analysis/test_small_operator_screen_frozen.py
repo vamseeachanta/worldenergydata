@@ -12,6 +12,7 @@ import json
 import sys
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 import worldenergydata.analysis.small_operator_screen.__main__ as cli
@@ -114,6 +115,32 @@ def test_digest_is_of_concatenated_bytes_and_outputs_unchanged(tmp_path, monkeyp
     assert result["input_sha256"] == expected.hexdigest()
     assert output.read_bytes().endswith(b"}\n")
     assert "608000000004" in report.read_text()
+
+
+@pytest.mark.parametrize("marker", ["<NA>", "NULL", "nan", " N/A "])
+def test_serialized_missing_fields_cannot_pass_validation(
+    tmp_path, monkeypatch, marker
+):
+    policy = _policy(tmp_path)
+    payload = json.loads(policy.read_text())
+    payload["data"]["validation_cases"] = [
+        {"well_key": "608000000001", "known_good": True, "source": "synthetic"},
+        {"well_key": "608000000002", "known_good": False, "source": "synthetic"},
+    ]
+    policy.write_text(json.dumps(payload))
+    frame = cli.read_ogor_csv(OGOR)
+    frame["FIRST_PROD_DATE"] = ""
+    frame["BOEM_FIELD"] = pd.NA
+    ogor, output = tmp_path / "extract.csv", tmp_path / "out.json"
+    frame.to_csv(ogor, header=False, index=False, na_rep=marker)
+
+    code = _run(monkeypatch, "--input", policy, "--ogor-csv", ogor, "--output", output)
+    result = json.loads(output.read_text())
+    assert result["validation"]["status"] == "NOT_EVALUATED"
+    assert code == 2
+    assert result["coverage"]["peer_pool_wells"] == 0
+    assert result["wells"] == []
+    assert all(row["rank"] is None for row in result["operators"])
 
 
 def test_report_path_equal_to_output_is_refused(tmp_path, monkeypatch):
