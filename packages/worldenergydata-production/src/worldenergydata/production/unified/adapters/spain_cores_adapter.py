@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, List, Tuple
 
 import numpy as np
 import pandas as pd
 
-from worldenergydata.production.unified.adapters.base import AbstractProductionAdapter
+from worldenergydata.production.unified.adapters.base import (
+    AbstractProductionAdapter,
+    _whole_number,
+)
 from worldenergydata.production.unified.query import STANDARD_COLUMNS, ProductionQuery
 
 
@@ -68,6 +72,13 @@ class SpainCoresAdapter(AbstractProductionAdapter):
         )
 
     def _merge_product_frames(self) -> pd.DataFrame:
+        """Join nonempty oil and gas frames on field name, year and month.
+
+        Years must fit int64 and months must be between 1 and 12, even without
+        date bounds. Accept exact whole numbers and decimal integer text with
+        optional sign, surrounding whitespace and leading zeros.
+        Missing or blank field names stay unjoined. Missing volumes are allowed.
+        """
         frames = []
         keys = ["field_name", "year", "month"]
         if hasattr(self.loader, "load_oil_production"):
@@ -77,18 +88,35 @@ class SpainCoresAdapter(AbstractProductionAdapter):
         frames = [frame for frame in frames if frame is not None and len(frame) > 0]
         if not frames:
             return pd.DataFrame()
-        # pandas joins a missing key to another missing key, so a row with no
-        # field name (or period) took the other product's unnamed volume as
-        # its own. Such rows are kept apart, unjoined (#1164). A repeated key
-        # copied the other product's volume onto each repeat; it is refused.
+        # pandas joins missing names together. Keep unnamed readings separate
+        # and refuse repeated keys that would copy the other volume (#1164).
         keyed, unkeyed = [], []
+        limits = np.iinfo(np.int64)
         for frame in frames:
+            frame = frame.copy(deep=False)
+            for column in ("year", "month"):
+                periods = []
+                for cell in frame[column].astype(object):
+                    if isinstance(cell, str) and re.fullmatch(
+                        r"[+-]?[0-9]+", cell.strip()
+                    ):
+                        cell = int(cell)
+                    whole = _whole_number(cell)
+                    # The shared filter tolerates roundoff. Join keys must be exact.
+                    if (
+                        whole is None
+                        or cell != whole
+                        or not limits.min <= whole <= limits.max
+                        or (column == "month" and not 1 <= whole <= 12)
+                    ):
+                        raise ValueError(f"Invalid CORES {column} key: {cell!r}")
+                    periods.append(whole)
+                frame[column] = periods
+
             names = frame["field_name"].astype("string").str.strip()
             has_key = names.notna() & (names != "")
-            has_key &= frame["year"].notna() & frame["month"].notna()
             has_key = has_key.fillna(False).astype(bool)
-            # Check and join on the stripped names, the ones the output shows:
-            # "Ayoluengo " is the same field as "Ayoluengo".
+            # Check and join on the stripped names and integer periods the output shows.
             frame_keyed = frame.loc[has_key].copy()
             frame_keyed["field_name"] = names.loc[has_key].astype(object)
             keyed.append(frame_keyed)

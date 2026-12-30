@@ -378,7 +378,7 @@ def weight_by_year(events, standing, window):
                     weight=weight,
                     approvals=n,
                     standing_wells=int(stock.loc[year]),
-                    per_100_standing_wells=n / stock.loc[year] * 100,
+                    per_100_standing_wells=ci.rate_per_100(n, stock.loc[year]),
                 )
             )
     return pd.DataFrame(rows)
@@ -403,6 +403,8 @@ def run(data_dir, out):
     missing = consumed - ci.verified_archives(data_dir, manifest, consumed)
     if missing:
         raise ValueError(f"raw archive not verified: {', '.join(sorted(missing))}")
+    if summary.get("status") == "insufficient inputs":
+        return summary
     file_date = pd.Timestamp(summary["file_date"])
     first, last = int(summary["first_full_year"]), int(summary["last_full_year"])
     window = list(ci.report_years(summary))

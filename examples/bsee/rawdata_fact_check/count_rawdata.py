@@ -195,9 +195,9 @@ def count_permits(permits: list[dict], first_year: int, last_year: int) -> dict:
         if label == "Other":
             other_codes[r["RIG_TYPE_CODE"].strip().upper() or "(blank)"] += 1
         if r["WATER_DEPTH"].strip():
-            value = float(r["WATER_DEPTH"])
-            if math.isfinite(value):
-                depth[label].append(value)
+            feet = float(r["WATER_DEPTH"])
+            if math.isfinite(feet):
+                depth[label].append(feet)
             else:
                 nonfinite_water_depth += 1
     rows = [
