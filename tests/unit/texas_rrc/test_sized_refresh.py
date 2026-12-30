@@ -137,3 +137,33 @@ def test_download_within_limit_is_written(tmp_path):
     )
     assert artifact.byte_size == 10
     assert (tmp_path / "f").read_bytes() == b"x" * 10
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "field_lease_operator",
+        "rrc_ewa_lease_query_validation",
+        "patchops_rrc_validation",
+        "completion_data",
+    ],
+)
+def test_capped_cli_refuses_unsupported_sources_before_listing(
+    tmp_path, monkeypatch, source
+):
+    from typer.testing import CliRunner
+
+    from worldenergydata.cli.commands.texas_rrc import app
+
+    def no_listing(*args):
+        pytest.fail("unsupported source requested a listing")
+
+    monkeypatch.setattr(CappedTransport, "get", no_listing)
+    result = CliRunner().invoke(
+        app,
+        ["refresh-capped", "-s", source, "--output-root", str(tmp_path), "--dry-run"],
+    )
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert "refused" in result.output
+    assert "single-file" in result.output

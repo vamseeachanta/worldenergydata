@@ -853,8 +853,11 @@ def test_archive_mismatch_cannot_fall_back_to_an_unverified_date(tmp_path, bad):
     ],
 )
 def test_inventory_needs_an_explicit_boolean_flag(tmp_path, flag):
+    root = _snapshot(tmp_path)
     with pytest.raises(TypeError):
-        build_inventory(_snapshot(tmp_path), count_rows=flag)
+        build_inventory(root, count_rows=flag)
+    with pytest.raises(TypeError, match="must be bools"):
+        build_inventory(root, check_tables=flag)
 
 
 @pytest.mark.parametrize("bad_date", [None, "", True, float("nan"), "not a date"])
@@ -960,15 +963,16 @@ def test_check_tables_failure_reaches_the_written_status(tmp_path):
     assert manifest["production_table_problem"]
 
 
-def test_a_malformed_later_volume_fails_only_the_full_check(tmp_path):
-    """Counting does not parse volumes; --check-tables does and must fail."""
+def test_a_malformed_later_volume_fails_default_output(tmp_path):
     lease = (
         LEASE_HEADER + "\n" + GOOD_LEASE_ROW + GOOD_LEASE_ROW.replace("}1000}", "}NaN}")
     )
     root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": lease})
-    result, manifest = _cli_status(root, tmp_path / "out", "--check-tables")
+    _matching_manifest(root)
+    result, manifest = _cli_status(root, tmp_path / "out")
     assert result.exit_code == 0, result.output
     assert manifest["status"] == "error"
+    assert manifest["freshness_status"] == "missing"
     assert (
         "malformed volumes in LEASE_OIL_PROD_VOL"
         in manifest["production_table_problem"]
@@ -988,15 +992,16 @@ def test_a_ragged_later_line_fails_counting(tmp_path):
     assert written["status"] == "error"
 
 
-def test_count_data_rows_refuses_a_non_int_width():
-    import io
-
-    from worldenergydata.texas_rrc.local_snapshot import _count_data_rows
-
-    for bad in (True, np.int32(3), 3.0, float("nan"), np.timedelta64(3), "3", 0):
-        with pytest.raises(TypeError):
-            _count_data_rows(io.BytesIO(b"a}b}c\n"), bad)
-    assert _count_data_rows(io.BytesIO(b"a}b}c\n\r\nd}e}f"), 3) == 2
+def test_default_count_includes_the_lease_check(tmp_path):
+    inventory = build_inventory(_snapshot(tmp_path))
+    (check,) = inventory["checks"]
+    assert check["table"] == "OG_LEASE_CYCLE_DATA_TABLE"
+    assert check["rows"] == 2
+    assert check["volumes"]["LEASE_OIL_PROD_VOL"]["sum"] == 1000
+    check["volumes"].pop("LEASE_OIL_PROD_VOL")
+    assert module_status(inventory, "2026-07-01")["manifest"]["status"] == "error"
+    inventory.pop("checks")
+    assert module_status(inventory, "2026-07-01")["manifest"]["status"] == "error"
 
 
 # Point 2: a blank or malformed volume makes the table's total unknown.
@@ -1067,3 +1072,208 @@ def test_an_archive_without_date_range_reports_an_error(tmp_path, members, probl
     assert manifest["freshness_status"] == "missing"
     assert problem in manifest["production_table_problem"]
     assert manifest["newest_production_month"] is None
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("OIL_GAS_CODE", ""),
+        ("OIL_GAS_CODE", "X"),
+        ("DISTRICT_NO", "  "),
+        ("DISTRICT_NO", "7C"),
+        ("LEASE_NO", ""),
+        ("LEASE_NO", "NaN"),
+        ("LEASE_NO", "1234567"),
+        ("CYCLE_YEAR_MONTH", ""),
+        ("CYCLE_YEAR_MONTH", "202600"),
+        ("CYCLE_YEAR_MONTH", "202613"),
+        ("CYCLE_YEAR_MONTH", "000001"),
+        ("CYCLE_YEAR", "2025"),
+        ("CYCLE_MONTH", "02"),
+    ],
+)
+def test_bad_lease_keys_fail_loader_and_status(tmp_path, field, value):
+    cells = GOOD_LEASE_ROW.split("}")
+    cells[LEASE_HEADER.split("}").index(field)] = value
+    lease = LEASE_HEADER + "\n" + GOOD_LEASE_ROW + "}".join(cells)
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": lease})
+    _matching_manifest(root)
+    manifest = module_status(build_inventory(root), "2026-07-01")["manifest"]
+    assert manifest["status"] == "error"
+    assert field in manifest["production_table_problem"]
+    with pytest.raises(SnapshotFormatError, match=field):
+        list(PDQLoader().iter_local_snapshot(root))
+
+
+def test_empty_lease_record_fails_even_with_checks(tmp_path):
+    lease = LEASE_HEADER + "\n" + "}" * 15 + "\n"
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": lease})
+    _matching_manifest(root)
+    result, manifest = _cli_status(root, tmp_path / "out", "--check-tables")
+    assert result.exit_code == 0, result.output
+    assert manifest["freshness_status"] == "missing"
+    assert manifest["production_table_problem"]
+    assert (
+        module_status(build_inventory(root, False), "2026-07-01")["manifest"]["status"]
+        == "error"
+    )
+    with pytest.raises(SnapshotFormatError):
+        next(PDQLoader().iter_local_snapshot(root))
+
+
+def test_all_nullable_volumes_may_be_blank(tmp_path):
+    lease = LEASE_HEADER + "\n" + GOOD_LEASE_ROW.replace("}1000}0}5}2500}", "}}}}}")
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": lease})
+    inventory = build_inventory(root)
+    assert module_status(inventory, "2026-07-01")["manifest"]["status"] == "success"
+    assert next(PDQLoader().iter_local_snapshot(root))["oil_bbl"] is None
+    assert all(v["sum"] is None for v in inventory["checks"][0]["volumes"].values())
+
+
+@pytest.mark.parametrize(
+    "column",
+    [
+        "OLDEST_PROD_CYCLE_YEAR_MONTH",
+        "NEWEST_PROD_CYCLE_YEAR_MONTH",
+        "NEWEST_SCHED_CYCLE_YEAR_MONTH",
+    ],
+)
+@pytest.mark.parametrize("value", [None, "", "202613", "202600", "000001", "NaN"])
+def test_invalid_range_month_cannot_publish_fresh(tmp_path, column, value):
+    row = dict(
+        OLDEST_PROD_CYCLE_YEAR_MONTH="199301",
+        NEWEST_PROD_CYCLE_YEAR_MONTH="202604",
+        NEWEST_SCHED_CYCLE_YEAR_MONTH="202607",
+        GAS_EXTRACT_DATE="",
+        OIL_EXTRACT_DATE="",
+    )
+    if value is None:
+        row.pop(column)
+    else:
+        row[column] = value
+    contents = "}".join(row) + "\n" + "}".join(row.values()) + "\n"
+    root = _snapshot(tmp_path, {"GP_DATE_RANGE_CYCLE_DATA_TABLE.dsv": contents})
+    _matching_manifest(root)
+    inventory = build_inventory(root, check_tables=True)
+    paths = write_module_status(inventory, tmp_path / "out", "2026-07-01")
+    manifest = json.loads(paths["manifest"].read_text())
+    assert manifest["status"] == "error"
+    assert manifest["freshness_status"] == "missing"
+    assert column in manifest["production_table_problem"]
+    assert manifest["newest_production_month"] is None
+    with pytest.raises(SnapshotFormatError, match=column):
+        pdq_date_range(root / "raw/production/pdq/PDQ_DSV.zip")
+
+
+@pytest.mark.parametrize("options", [(), ("--check-tables",)])
+@pytest.mark.parametrize("damage", ["zero", "truncated", "crc"])
+def test_corrupt_zip_overwrites_previous_success(tmp_path, options, damage):
+    root = _snapshot(tmp_path)
+    archive = root / "raw/production/pdq/PDQ_DSV.zip"
+    data = archive.read_bytes()
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "manifest.json").write_text('{"status": "success"}')
+    if damage == "crc":
+        data = data.replace(b"}1000}", b"}1001}", 1)
+    else:
+        data = data[:-22] if damage == "truncated" else b""
+    archive.write_bytes(data)
+    _matching_manifest(root)
+    result, manifest = _cli_status(root, out, *options)
+    assert result.exit_code == 0, result.exception
+    assert manifest["status"] == "error"
+    assert manifest["freshness_status"] == "missing"
+    assert manifest["raw_files_date"] is None
+    assert "PDQ_DSV.zip" in manifest["production_table_problem"]
+    if damage == "crc":
+        assert "CRC" in manifest["production_table_problem"]
+
+
+@pytest.mark.parametrize(
+    "name,header",
+    [
+        ("OG_LEASE_CYCLE_DATA_TABLE", LEASE_HEADER),
+        ("OG_FIELD_CYCLE_DATA_TABLE", FIELD_HEADER),
+    ],
+)
+def test_header_only_volumes_have_no_sum(tmp_path, name, header):
+    root = _snapshot(tmp_path, {name + ".dsv": header + "\n"})
+    out = tmp_path / "out"
+    result, _ = _cli_status(root, out, "--check-tables")
+    assert result.exit_code == 0, result.output
+    checks = json.loads((out / "raw_inventory.json").read_text())["checks"]
+    check = next(c for c in checks if c["table"] == name)
+    assert check["rows"] == 0
+    assert len(check["volumes"]) == 4
+    assert all(v["sum"] is None for v in check["volumes"].values())
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        float("nan"),
+        1j,
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        timedelta(days=1),
+        datetime(2026, 1, 1),
+        "bad",
+        -1,
+    ],
+)
+def test_invalid_loader_limits_are_refused(tmp_path, bad):
+    root = _snapshot(tmp_path)
+    with pytest.raises((TypeError, ValueError), match="limit"):
+        list(PDQLoader().iter_local_snapshot(root, limit=bad))
+
+
+def test_loader_limit_does_not_read_the_next_row(tmp_path):
+    lease = LEASE_HEADER + "\n" + GOOD_LEASE_ROW + "G}08\n"
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": lease})
+    assert len(list(PDQLoader().iter_local_snapshot(root, limit=np.int32(1)))) == 1
+    assert not list(PDQLoader().iter_local_snapshot(root, limit=0))
+
+
+@pytest.mark.parametrize(
+    "records", ["202603}202602}202604\n", "199301}202601}202604\n" * 2]
+)
+def test_ambiguous_or_reversed_production_range_is_refused(tmp_path, records):
+    header = (
+        "OLDEST_PROD_CYCLE_YEAR_MONTH}NEWEST_PROD_CYCLE_YEAR_MONTH}"
+        "NEWEST_SCHED_CYCLE_YEAR_MONTH\n"
+    )
+    root = _snapshot(tmp_path, {"GP_DATE_RANGE_CYCLE_DATA_TABLE.dsv": header + records})
+    with pytest.raises(SnapshotFormatError):
+        pdq_date_range(root / "raw/production/pdq/PDQ_DSV.zip")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        True,
+        np.bool_(True),
+        np.int32(202604),
+        np.ma.masked,
+        float("nan"),
+        datetime(2026, 4, 1),
+        timedelta(days=1),
+        np.datetime64("2026-04-01"),
+        np.timedelta64(1, "D"),
+        1j,
+        "",
+        "202613",
+    ],
+)
+def test_cached_inventory_cannot_bypass_month_checks(tmp_path, value):
+    inventory = build_inventory(_snapshot(tmp_path))
+    date_range = inventory["sources"]["production_pdq"]["pdq"]["date_range"]
+    date_range["NEWEST_PROD_CYCLE_YEAR_MONTH"] = value
+    manifest = module_status(inventory, "2026-07-01")["manifest"]
+    assert manifest["freshness_status"] == "missing"
+    assert manifest["newest_production_month"] is None
+    assert "NEWEST_PROD_CYCLE_YEAR_MONTH" in manifest["production_table_problem"]

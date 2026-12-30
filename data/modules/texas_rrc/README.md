@@ -84,12 +84,12 @@ parse of every row gives the same counts. The other 12 tables were counted
 before blank lines were excluded and have not been recounted since; the raw
 files were not available for this change.
 
-Missing values: the PDQ manual allows blank volumes. A blank volume, or a field
-month with no local row, is kept as unknown (`null`): it is never read as zero,
-and no difference is computed against it. In a `--check-tables` result a
-column's `sum` is `null` when any of its values is blank or not a whole number;
-the published sums have no such value (every `blank` and `not_whole` is 0). None of the 84 field months or 28
-state months in `published_check.json` has a blank or missing local value.
+The PDQ manual allows blank volumes. A blank volume or a missing field
+month gives an unknown value (`null`) and no difference. A table column's
+`sum` is `null` when the table has no data rows or any value is blank or
+malformed. A measured zero remains zero. The saved checks contain no blank
+or malformed volumes. All 84 field months and 28 state months in
+`published_check.json` have local values.
 
 ## Freshness
 
@@ -103,18 +103,20 @@ a snapshot retrieved that day is fresh with age 0, and the default report day
 is today's UTC date. A report day before retrieval (for example
 `--as-of 2026-03-31` on the June files) gives `unavailable`.
 
-A successful check requires `PDQ_DSV.zip` with the lease table
-`OG_LEASE_CYCLE_DATA_TABLE`, all columns required by `PDQLoader` and at least
-one data row, and a date-range table `GP_DATE_RANGE_CYCLE_DATA_TABLE` with a
-row. Both modes check the first lease record's width and parse its four volumes
-as the loader does. Counting also refuses any lease line whose field count
-differs from the header. `--no-count-rows` leaves the count unknown and cannot
-be used with `--output`. With `--check-tables`, a lease check that finds a
-malformed volume, reads a different row count or cannot read the table makes
-the status an error. A volume that is malformed after the first record is
-found only by `--check-tables`. A missing or unusable table gives `error` and
-`missing`. The manifest records
-the reason in `production_table_problem`.
+By default, `snapshot-status` reads every row of `OG_LEASE_CYCLE_DATA_TABLE`
+to count records and check the four volumes. The loader and inventory require
+the loader columns, at least one lease row, and a consistent row width. Each
+row needs an oil or gas code (`O` or `G`), a two-digit internal district number,
+a lease number of one to six digits and a calendar month (`YYYYMM`) matching
+the year and month columns. The single `GP_DATE_RANGE_CYCLE_DATA_TABLE` row
+must give the oldest and newest production months in order and a valid
+schedule month. See the PDQ manual, PDF pages 8 and 14.
+
+`--check-tables` adds field and district volume checks and completion API
+checks. With neither counting nor extra checks, `--no-count-rows` probes only
+the first lease record. It cannot be combined with `--output`. A damaged
+ZIP, invalid lease record or unusable date range gives `error` and `missing`.
+The written manifest explains the failure in `production_table_problem`.
 
 The inventory uses the newest dated production download matching the archive.
 When a download records SHA-256, the command streams the ZIP once to check its
@@ -128,6 +130,8 @@ The Commission's current PDQ file is 3.43 GB (listed 12/27/26), above the
 2 GiB download limit, so no small download brings production up to date.
 `texas-rrc refresh-capped` brings the wellbore file (474.45 MB, 2 Dec 2026) and
 the daily permits file (about 2 MB) up to date, and refuses the PDQ file.
+It refuses catalogue entries other than single-file GoDrive sources before
+requesting a listing.
 
 ## Published-figure check (2026-12-29)
 

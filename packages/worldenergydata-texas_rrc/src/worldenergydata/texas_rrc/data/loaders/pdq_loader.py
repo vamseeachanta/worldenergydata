@@ -11,8 +11,11 @@ Texas RRC, handling ZIP extraction and production-specific parsing.
 import logging
 import zipfile
 from io import BytesIO
+from itertools import islice
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Union
+
+import numpy as np
 
 from .csv_loader import CSVLoader
 
@@ -336,24 +339,39 @@ class PDQLoader:
 
         ``raw_root`` is the Texas RRC snapshot folder (see
         ``local_snapshot.resolve_raw_root``). Volumes are whole numbers in the
-        manual's units; identifiers stay text so leading zeros survive.
+        manual's units. Identifiers stay text so leading zeros survive.
+        Accept a root path or configured default, a lease table name and
+        a nonnegative Python or NumPy integer limit (None means all rows).
         """
         from worldenergydata.texas_rrc.local_snapshot import (
+            LEASE_TABLE,
             PDQ_ARCHIVE_RELATIVE,
             iter_pdq_rows,
             parse_volume,
             resolve_raw_root,
         )
 
+        if limit is not None:
+            if not isinstance(limit, (int, np.integer)) or isinstance(
+                limit, (bool, np.timedelta64)
+            ):
+                raise TypeError("limit must be a whole number or None")
+            if limit < 0:
+                raise ValueError("limit must not be negative")
+        if (
+            not isinstance(table, str)
+            or table.upper().removesuffix(".DSV") != LEASE_TABLE
+        ):
+            raise ValueError("expected the PDQ lease table")
+        if isinstance(raw_root, str) and not raw_root.strip():
+            raise ValueError("raw_root must not be blank")
         archive = resolve_raw_root(raw_root) / PDQ_ARCHIVE_RELATIVE
         if not archive.is_file():
             raise FileNotFoundError(f"PDQ archive not found: {archive}")
         mapping = self.DSV_LEASE_FIELD_MAPPING
         self._files_processed = 1
         self._total_records = 0
-        for row in iter_pdq_rows(archive, table, tuple(mapping)):
-            if limit is not None and self._total_records >= limit:
-                return
+        for row in islice(iter_pdq_rows(archive, table, tuple(mapping)), limit):
             record: Dict[str, Any] = {}
             for source, target in mapping.items():
                 value = row[source]

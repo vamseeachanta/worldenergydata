@@ -2139,6 +2139,7 @@ def _today() -> str:
 
 
 @app.command("snapshot-status")
+@validate_call(config={"strict": True})
 def snapshot_status(
     root: Optional[Path] = typer.Option(
         None,
@@ -2153,12 +2154,14 @@ def snapshot_status(
     ),
     as_of: Optional[str] = typer.Option(None, "--as-of", help="YYYY-MM-DD"),
     count_rows: bool = typer.Option(
-        True, "--count-rows/--no-count-rows", help="Count rows (about 2 minutes)"
+        True,
+        "--count-rows/--no-count-rows",
+        help="Count rows and validate every lease record",
     ),
     check_tables: bool = typer.Option(
         False,
         "--check-tables",
-        help="Parse every volume and API number in four PDQ tables (about 11 minutes)",
+        help="Also check field and district volumes and completion API numbers",
     ),
 ) -> None:
     """Report what the local snapshot holds and whether it is fresh, offline."""
@@ -2174,27 +2177,9 @@ def snapshot_status(
             "written record_count would be null. Drop --no-count-rows."
         )
         raise typer.Exit(2)
-    day = as_of or _today()
-    inventory = build_inventory(root, count_rows=count_rows)
-    if check_tables:
-        from worldenergydata.texas_rrc.local_snapshot import (
-            CHECKED_TABLES,
-            PDQ_ARCHIVE_RELATIVE,
-            SnapshotFormatError,
-            check_pdq_table,
-            resolve_raw_root,
-        )
-
-        archive = resolve_raw_root(root) / PDQ_ARCHIVE_RELATIVE
-        inventory["checks"] = []
-        for name in CHECKED_TABLES if archive.is_file() else ():
-            # A missing table or a ragged line is recorded; module_status
-            # turns a failed lease-table check into an error status.
-            try:
-                inventory["checks"].append(check_pdq_table(archive, name))
-            except (KeyError, SnapshotFormatError) as exc:
-                problem = str(exc.args[0] if exc.args else exc)
-                inventory["checks"].append({"table": name, "problem": problem})
+    report_date = _parse_refresh_date(as_of, "--as-of")
+    day = report_date.isoformat() if report_date else _today()
+    inventory = build_inventory(root, count_rows=count_rows, check_tables=check_tables)
     status = module_status(inventory, day)["manifest"]
     table = Table(title="Texas RRC local snapshot", header_style="bold cyan")
     for column in ("Source", "Files", "Bytes", "Newest file (UTC)"):
@@ -2239,6 +2224,7 @@ def snapshot_status(
 
 
 @app.command("refresh-capped")
+@validate_call(config={"strict": True})
 def refresh_capped(
     source: List[str] = typer.Option(
         ..., "--source", "-s", help="Single-file source ID; repeat for several"
@@ -2266,6 +2252,7 @@ def refresh_capped(
         plan_sized_refresh,
     )
 
+    _validate_refresh_selection(source, False)
     transport = CappedTransport(max_bytes)
     refresher = RawSnapshotRefresher(output_root=output_root, transport=transport)
     refused = 0
@@ -2274,9 +2261,11 @@ def refresh_capped(
             console.print(f"[red]Unknown source:[/red] {source_id}")
             raise typer.Exit(2)
         entry = refresher.catalog[source_id]
-        listing = transport.get(entry["download_url"]).content.decode(
-            "utf-8", errors="replace"
-        )
+        listing = ""
+        if entry["download_strategy"] == "official_godrive_file":
+            listing = transport.get(entry["download_url"]).content.decode(
+                "utf-8", errors="replace"
+            )
         plan = plan_sized_refresh(source_id, entry, listing, max_bytes)
         console.print(
             f"{source_id}: {plan.filename or '-'} {plan.size_label or '-'} "

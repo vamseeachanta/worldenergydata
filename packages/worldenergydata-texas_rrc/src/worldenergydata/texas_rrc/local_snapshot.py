@@ -31,6 +31,7 @@ import json
 import os
 import re
 import zipfile
+import zlib
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -296,7 +297,12 @@ WELLBORE_FIELD_NOTES: dict[str, FieldDefinition] = {
 TEXAS_STATE_API_CODE = "42"
 _API8 = re.compile(r"\d{8}")
 _FIELD_NO = re.compile(r"\d{8}")
-YYYYMM_PATTERN = re.compile(r"\d{4}(?:0[1-9]|1[0-2])")
+YYYYMM_PATTERN = re.compile(r"(?!0000)[0-9]{4}(?:0[1-9]|1[0-2])")
+_RANGE_MONTHS = (
+    "OLDEST_PROD_CYCLE_YEAR_MONTH",
+    "NEWEST_PROD_CYCLE_YEAR_MONTH",
+    "NEWEST_SCHED_CYCLE_YEAR_MONTH",
+)
 
 
 class SnapshotFormatError(ValueError):
@@ -375,7 +381,12 @@ def volume_unit(column: str) -> str:
 
 
 def _table_member(archive: zipfile.ZipFile, table: str) -> str:
+    """Find a PDQ table name (optional .dsv) in an open ZipFile."""
+    if not isinstance(archive, zipfile.ZipFile) or not isinstance(table, str):
+        raise TypeError("expected an open ZIP and a PDQ table name")
     wanted = table.upper().removesuffix(".DSV")
+    if not re.fullmatch(r"[A-Z0-9_]+", wanted):
+        raise ValueError("invalid PDQ table name")
     for name in archive.namelist():
         if Path(name).stem.upper() == wanted:
             return name
@@ -390,22 +401,30 @@ def iter_pdq_rows(
     """Stream rows of one PDQ table as text dicts, one row at a time.
 
     The members are up to 12.8 GB uncompressed, so nothing is read whole.
-    A row with a different number of fields from the header is refused.
+    Accept a ZIP path, table name (optional .dsv) and optional sequence of
+    column names. Check row widths and lease keys before selecting columns.
     """
-    with zipfile.ZipFile(archive_path) as archive:
+    with zipfile.ZipFile(Path(archive_path)) as archive:
         member = _table_member(archive, table)
+        lease = Path(member).stem.upper() == LEASE_TABLE
+        validator = TexasDataValidator()
+        if columns is not None:
+            columns = _checked_texts(columns, re.compile(r"[A-Za-z0-9_]+"), "column")
         with archive.open(member) as raw:
             text = io.TextIOWrapper(raw, encoding="latin-1", newline="")
             reader = csv.reader(text, delimiter=PDQ_DELIMITER, quoting=csv.QUOTE_NONE)
             header = next(reader, None)
             if not header:
                 return
-            if columns:
-                missing = [c for c in columns if c not in header]
-                if missing:
-                    raise SnapshotFormatError(
-                        f"{member} lacks columns: {', '.join(missing)}"
-                    )
+            required = set(columns or ())
+            if lease:
+                required.update(PDQLoader.DSV_LEASE_FIELD_MAPPING)
+                required.update(("CYCLE_YEAR", "CYCLE_MONTH"))
+            missing = required.difference(header)
+            if missing:
+                raise SnapshotFormatError(
+                    f"{member} lacks columns: {', '.join(sorted(missing))}"
+                )
             index = {name: position for position, name in enumerate(header)}
             wanted = list(columns) if columns else header
             for line_no, row in enumerate(reader, start=2):
@@ -416,12 +435,48 @@ def iter_pdq_rows(
                         f"{member} line {line_no}: {len(row)} fields, "
                         f"header has {len(header)}"
                     )
+                if lease:
+                    # PDQ manual p. 14. DISTRICT_NO is the internal numeric ID,
+                    # distinct from the alphanumeric DISTRICT_NAME.
+                    number = row[index["LEASE_NO"]].strip()
+                    district = row[index["DISTRICT_NO"]].strip()
+                    month = row[index["CYCLE_YEAR_MONTH"]].strip()
+                    if row[index["OIL_GAS_CODE"]].strip() not in ("O", "G"):
+                        raise SnapshotFormatError(
+                            f"{member} line {line_no}: invalid OIL_GAS_CODE"
+                        )
+                    if not (
+                        len(district) == 2 and district.isascii() and district.isdigit()
+                    ):
+                        raise SnapshotFormatError(
+                            f"{member} line {line_no}: invalid DISTRICT_NO"
+                        )
+                    if not (
+                        number.isascii()
+                        and len(number) <= 6
+                        and validator.validate_lease_number(number)[0]
+                    ):
+                        raise SnapshotFormatError(
+                            f"{member} line {line_no}: invalid LEASE_NO"
+                        )
+                    if not YYYYMM_PATTERN.fullmatch(month):
+                        raise SnapshotFormatError(
+                            f"{member} line {line_no}: invalid CYCLE_YEAR_MONTH"
+                        )
+                    if (
+                        row[index["CYCLE_YEAR"]].strip() != month[:4]
+                        or row[index["CYCLE_MONTH"]].strip() != month[4:]
+                    ):
+                        raise SnapshotFormatError(
+                            f"{member} line {line_no}: CYCLE_YEAR or CYCLE_MONTH "
+                            "disagrees with CYCLE_YEAR_MONTH"
+                        )
                 yield {name: row[index[name]] for name in wanted}
 
 
 def pdq_header(archive_path: Path | str, table: str) -> list[str]:
-    """Return the header row of one PDQ table."""
-    with zipfile.ZipFile(archive_path) as archive:
+    """Read the header from a ZIP path and PDQ table name (optional .dsv)."""
+    with zipfile.ZipFile(Path(archive_path)) as archive:
         with archive.open(_table_member(archive, table)) as raw:
             first = io.TextIOWrapper(raw, encoding="latin-1").readline()
     return first.rstrip("\r\n").split(PDQ_DELIMITER)
@@ -430,13 +485,26 @@ def pdq_header(archive_path: Path | str, table: str) -> list[str]:
 def pdq_date_range(archive_path: Path | str) -> dict[str, str]:
     """Return the single row of ``GP_DATE_RANGE_CYCLE_DATA_TABLE``.
 
-    It names the oldest and newest production month and the extract dates.
+    Accept a ZIP path. The three required months must be valid YYYYMM
+    values (PDQ manual p. 8). Extract dates are nullable.
     """
     rows = iter_pdq_rows(archive_path, "GP_DATE_RANGE_CYCLE_DATA_TABLE")
-    for row in rows:
-        if any(value.strip() for value in row.values()):
-            return {key: value.strip() for key, value in row.items()}
-    raise SnapshotFormatError("PDQ archive has an empty date-range table")
+    row = next(rows, None)
+    if row is None:
+        raise SnapshotFormatError("PDQ archive has an empty date-range table")
+    if next(rows, None) is not None:
+        raise SnapshotFormatError("PDQ archive has multiple date-range records")
+    record = {key: value.strip() for key, value in row.items()}
+    for column in _RANGE_MONTHS:
+        if not YYYYMM_PATTERN.fullmatch(record.get(column, "")):
+            raise SnapshotFormatError(
+                f"invalid or missing {column} in date-range table"
+            )
+    if record[_RANGE_MONTHS[0]] > record[_RANGE_MONTHS[1]]:
+        raise SnapshotFormatError(
+            "oldest production month exceeds newest production month"
+        )
+    return record
 
 
 def field_month_volumes(
@@ -516,48 +584,29 @@ def _count_lines(stream: io.BufferedIOBase) -> int:
     return count
 
 
-def _count_data_rows(stream: io.BufferedIOBase, fields: int | None = None) -> int:
-    """Count non-blank lines, the rows ``iter_pdq_rows`` yields.
-
-    ``iter_pdq_rows`` skips a blank line (an empty CSV row); a header-only
-    table, a trailing blank line or a CR-LF blank line adds nothing here.
-    With ``fields`` (a Python int, the header's width) a non-blank line with
-    a different number of ``}``-separated fields raises
-    ``SnapshotFormatError``, as ``iter_pdq_rows`` would.
-    """
-    if fields is not None and (type(fields) is not int or fields < 1):
-        raise TypeError("fields must be a positive Python int or None")
+def _count_data_rows(stream: io.BufferedIOBase) -> int:
+    """Count non-blank lines after the header in an unchecked binary member."""
+    if not isinstance(stream, io.BufferedIOBase):
+        raise TypeError("expected a binary PDQ member stream")
     count = 0
-    line_no = 1  # the header was read already
     carry = b""
-    delimiter = PDQ_DELIMITER.encode("latin-1")
-
-    def check(lines: list[bytes]) -> None:
-        nonlocal line_no
-        if fields is None:
-            return
-        for line in lines:
-            line_no += 1
-            if line and line.count(delimiter) != fields - 1:
-                raise SnapshotFormatError(
-                    f"line {line_no}: {line.count(delimiter) + 1} fields, "
-                    f"header has {fields}"
-                )
-
     while chunk := stream.read(16 * 1024 * 1024):
         parts = (carry + chunk.replace(b"\r", b"")).split(b"\n")
         carry = parts.pop()
-        check(parts)
         count += len(parts) - parts.count(b"")
-    if carry:
-        check([carry])
     return count + (1 if carry else 0)
 
 
-def _pdq_inventory(path: Path, count_rows: bool) -> dict[str, Any]:
-    """Inspect a PDQ ZIP path. A Python bool selects full counts or a lease probe."""
-    if not isinstance(count_rows, bool):
-        raise TypeError("count_rows must be a bool")
+def _pdq_inventory(
+    path: Path, count_rows: bool, check_tables: bool = False
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Inspect a ZIP Path. Python bool flags select counts and extra checks."""
+    if not isinstance(count_rows, bool) or not isinstance(check_tables, bool):
+        raise TypeError("count_rows and check_tables must be bools")
+    checked = (LEASE_TABLE,) if count_rows else ()
+    if check_tables:
+        checked = CHECKED_TABLES
+    checks = []
     tables = []
     if not isinstance(path, Path):
         raise TypeError("path must be a PDQ archive Path")
@@ -573,32 +622,37 @@ def _pdq_inventory(path: Path, count_rows: bool) -> dict[str, Any]:
                     ),
                     "columns": header.split(PDQ_DELIMITER),
                 }
-                is_lease = entry["table"] == LEASE_TABLE
-                if count_rows:
-                    width = len(entry["columns"]) if is_lease else None
-                    try:
-                        entry["data_rows"] = _count_data_rows(raw, width)
-                    except SnapshotFormatError as exc:
-                        entry["row_problem"] = f"{info.filename} {exc}"
-            if is_lease and "row_problem" not in entry:
-                # The loader's blank-line and width checks, and its volume
-                # parse of the first record, in both modes.
+                if count_rows and entry["table"] not in checked:
+                    entry["data_rows"] = _count_data_rows(raw)
+            if entry["table"] == LEASE_TABLE and not checked:
                 try:
                     first = next(iter_pdq_rows(path, LEASE_TABLE), None)
-                    for column in PDQLoader.DSV_LEASE_FIELD_MAPPING:
-                        if first is not None and column in PDQ_VOLUME_FIELDS:
-                            parse_volume(column, first.get(column))
+                    entry["has_data_rows"] = first is not None
+                    if first is not None:
+                        for column in PDQLoader.DSV_LEASE_FIELD_MAPPING:
+                            if column in PDQ_VOLUME_FIELDS:
+                                parse_volume(column, first[column])
                 except SnapshotFormatError as exc:
-                    entry["row_problem"] = f"first record: {exc}"
-                else:
-                    if not count_rows:
-                        entry["has_data_rows"] = first is not None
+                    entry["row_problem"] = str(exc)
             entry["volume_units"] = {
                 column: PDQ_VOLUME_FIELDS[column].unit
                 for column in entry["columns"]
                 if column in PDQ_VOLUME_FIELDS
             }
             tables.append(entry)
+    # One pass per checked table supplies both the count and the measurements.
+    by_name = {entry["table"]: entry for entry in tables}
+    for name in checked:
+        try:
+            check = check_pdq_table(path, name)
+        except (KeyError, SnapshotFormatError) as exc:
+            check = {"table": name, "problem": str(exc.args[0])}
+        else:
+            if count_rows and name in by_name:
+                by_name[name]["data_rows"] = check["rows"]
+            elif name == LEASE_TABLE and name in by_name:
+                by_name[name]["has_data_rows"] = check["rows"] > 0
+        checks.append(check)
     result: dict[str, Any] = {"tables": tables, "date_range": {}}
     try:
         result["date_range"] = pdq_date_range(path)
@@ -606,7 +660,7 @@ def _pdq_inventory(path: Path, count_rows: bool) -> dict[str, Any]:
         # An empty archive or a missing/empty date-range table is reported
         # (module_status turns it into an error), not raised.
         result["date_range_problem"] = str(exc.args[0] if exc.args else exc)
-    return result
+    return result, checks
 
 
 _MODIFIED_DT = WELLBORE_COLUMNS.index("MODIFIED_DT")
@@ -773,16 +827,20 @@ SOURCE_FOLDERS: dict[str, Path] = {
 def build_inventory(
     root: Path | str | None = None,
     count_rows: bool = True,
+    *,
+    check_tables: bool = False,
 ) -> dict[str, Any]:
     """Describe a local snapshot: files, dates, record counts and tables.
 
     All paths in the result are relative to the snapshot folder, so the
     result can be published without naming a machine. Accept a directory
     path or nonempty path text (None uses the configured root) and a Python
-    bool for count_rows. False still checks for a lease row.
+    bool for each flag. Counting validates all leases. check_tables adds
+    district, field and completion checks. With both off, probe one lease.
     """
-    if not isinstance(count_rows, bool):
-        raise TypeError("count_rows must be a bool")
+    if not isinstance(count_rows, bool) or not isinstance(check_tables, bool):
+        raise TypeError("count_rows and check_tables must be bools")
+    checks = []
     if isinstance(root, str) and not root.strip():
         raise ValueError("root must not be blank")
     base = resolve_raw_root(root)
@@ -810,7 +868,23 @@ def build_inventory(
         pdq_archive = base / PDQ_ARCHIVE_RELATIVE
         wellbore_csv = base / relative / WELLBORE_CSV_NAME
         if source_id == "production_pdq" and pdq_archive.is_file():
-            entry["pdq"] = _pdq_inventory(pdq_archive, count_rows)
+            try:
+                entry["pdq"], checks = _pdq_inventory(
+                    pdq_archive, count_rows, check_tables
+                )
+            except (
+                zipfile.BadZipFile,
+                EOFError,
+                zlib.error,
+                csv.Error,
+                OSError,
+                RuntimeError,
+            ) as exc:
+                # Both the header scan and the streamed checks can detect damage.
+                detail = exc.strerror if isinstance(exc, OSError) else str(exc)
+                entry["pdq"] = {
+                    "archive_problem": f"PDQ_DSV.zip: {detail or type(exc).__name__}"
+                }
         if source_id == "wellbore_query" and wellbore_csv.is_file():
             entry["wellbore"] = _wellbore_inventory(wellbore_csv, count_rows)
         sources[source_id] = entry
@@ -825,6 +899,7 @@ def build_inventory(
         "sources": sources,
         "manifests": _manifest_summary(base),
         "rows_counted": count_rows,
+        "checks": checks,
     }
 
 
@@ -848,10 +923,12 @@ CHECKED_TABLES = (
 def check_pdq_table(archive_path: Path | str, table: str) -> dict[str, Any]:
     """Read every row of one table and check it against the manual.
 
-    Volumes must be whole numbers (``NUMBER (9)``); negatives and blanks are
-    counted, not dropped. A column's ``sum`` is ``None`` (unknown) when any
+    Accept a ZIP path and PDQ table name (optional .dsv). An empty table
+    has unknown totals. Count negative and blank volumes separately.
+    A column's ``sum`` is ``None`` (unknown) when any
     of its values is blank or not a whole number: never a partial sum. In
-    ``OG_WELL_COMPLETION_DATA_TABLE`` every ``API_COUNTY_CODE``/``API_UNIQUE_NO`` pair must form an 8-digit RRC API.
+    ``OG_WELL_COMPLETION_DATA_TABLE`` every county code and unique number
+    pair must form an 8-digit RRC API.
     """
     header = pdq_header(archive_path, table)
     volumes = [column for column in header if column in PDQ_VOLUME_FIELDS]
@@ -894,7 +971,9 @@ def check_pdq_table(archive_path: Path | str, table: str) -> dict[str, Any]:
                 **stats[column],
                 "sum": (
                     sums[column]
-                    if stats[column]["blank"] == 0 and stats[column]["not_whole"] == 0
+                    if rows
+                    and stats[column]["blank"] == 0
+                    and stats[column]["not_whole"] == 0
                     else None
                 ),
                 "unit": volume_unit(column),
@@ -981,15 +1060,16 @@ def _lease_table_problem(inventory: Mapping[str, Any]) -> str | None:
 
     A counted lease table needs a positive Python or NumPy integer. A quick
     inventory needs an explicit true result from its first-row probe. A
-    missing or empty date-range table, and a lease-table check (``checks``,
-    from ``--check-tables``) that failed, found a malformed volume or read a
-    different row count, are problems too.
+    counted inventory needs a complete lease volume check. A damaged ZIP,
+    invalid months or a failed check prevent publication as fresh.
     """
     if not isinstance(inventory, Mapping):
         raise TypeError("inventory must be a build_inventory mapping")
     pdq = inventory["sources"]["production_pdq"].get("pdq")
     if pdq is None:
         return None
+    if pdq.get("archive_problem"):
+        return pdq["archive_problem"]
     table = next(
         (t for t in pdq.get("tables", []) if t.get("table") == LEASE_TABLE), None
     )
@@ -1006,19 +1086,32 @@ def _lease_table_problem(inventory: Mapping[str, Any]) -> str | None:
         return table["row_problem"]
     if pdq.get("date_range_problem"):
         return pdq["date_range_problem"]
-    for check in inventory.get("checks") or []:
-        if check.get("table") != LEASE_TABLE:
-            continue
+    # Saved inventories may predate the checks made while reading the ZIP.
+    dates = pdq.get("date_range", {})
+    for column in _RANGE_MONTHS:
+        value = dates.get(column)
+        if not isinstance(value, str) or not YYYYMM_PATTERN.fullmatch(value):
+            return f"invalid or missing {column} in date-range table"
+    if dates[_RANGE_MONTHS[0]] > dates[_RANGE_MONTHS[1]]:
+        return "oldest production month exceeds newest production month"
+    check = next(
+        (c for c in inventory.get("checks", []) if c.get("table") == LEASE_TABLE),
+        None,
+    )
+    if check is not None:
         if check.get("problem"):
             return f"{LEASE_TABLE} check: {check['problem']}"
-        bad = sorted(c for c, v in check["volumes"].items() if v["not_whole"])
+        volumes = check.get("volumes", {})
+        required = PDQLoader.DSV_LEASE_FIELD_MAPPING.keys() & PDQ_VOLUME_FIELDS.keys()
+        if not required.issubset(volumes):
+            return f"{LEASE_TABLE} check lacks required volumes"
+        bad = sorted(c for c in required if volumes[c].get("not_whole") != 0)
         if bad:
             return f"{LEASE_TABLE} check: malformed volumes in {', '.join(bad)}"
-        if "data_rows" in table and check["rows"] != table["data_rows"]:
-            return (
-                f"{LEASE_TABLE} check read {check['rows']} rows, "
-                f"counted {table['data_rows']}"
-            )
+        if "data_rows" in table and check.get("rows") != table["data_rows"]:
+            return f"{LEASE_TABLE} check disagrees with the row count"
+    elif inventory.get("rows_counted"):
+        return f"{LEASE_TABLE} has no volume check"
     if "data_rows" in table:
         rows = table["data_rows"]
         if (
@@ -1038,8 +1131,8 @@ def module_status(inventory: Mapping[str, Any], as_of: str) -> dict[str, Any]:
     The dates are the raw files' own dates, never the time this ran.
     ``success`` needs a ``downloaded`` production manifest and the
     ``PDQ_DSV.zip`` archive on disk holding ``OG_LEASE_CYCLE_DATA_TABLE``
-    with the loader's required columns and at least one row, even in a
-    quick inventory. Missing production or an unmatched manifest gives
+    with a usable first row in a quick inventory and a complete lease
+    check in a counted inventory. Missing production or an unmatched manifest gives
     ``error`` and ``missing``. A snapshot retrieved after ``as_of`` is
     ``unavailable`` and also ``error``.
 
@@ -1055,7 +1148,9 @@ def module_status(inventory: Mapping[str, Any], as_of: str) -> dict[str, Any]:
     # The manifest's retrieval time survives a copy; a file time may not.
     raw_files_date = retrieved if archive_present else None
     date_range = pdq_source.get("pdq", {}).get("date_range", {})
-    newest_month = date_range.get("NEWEST_PROD_CYCLE_YEAR_MONTH")
+    newest_month = (
+        date_range.get("NEWEST_PROD_CYCLE_YEAR_MONTH") if archive_present else None
+    )
     status, age = snapshot_freshness(raw_files_date, as_of)
     records = production_record_count(inventory)
     total_bytes = sum(item["bytes"] for item in inventory["sources"].values())
