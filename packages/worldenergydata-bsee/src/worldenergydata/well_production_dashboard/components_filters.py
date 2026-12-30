@@ -31,20 +31,27 @@ _local_zone = tzwinlocal or gettz
 def _observation_time(value, *, local_zone: tzinfo | None = None) -> pd.Timestamp:
     """Parse one recorded date, returning wall time for selection or UTC for age.
 
-    Accept date, datetime, Timestamp, datetime64, complete ISO dates and
-    timestamps, or MM/DD/YYYY. Missing observations are NaT. Pass None for
-    wall time or a tzinfo for UTC conversion, preserving the local fold.
+    Accept date, datetime, Timestamp, datetime64, YYYY-MM (first day),
+    and ISO or US M/D/YYYY dates with optional times and offsets. Missing
+    observations are NaT. Pass None for wall time or a tzinfo for UTC
+    conversion, preserving the local fold.
     """
     if local_zone is not None and not isinstance(local_zone, tzinfo):
         raise ValueError("Expected a local time zone")
     if isinstance(value, str):
         value = value.strip()
-        # Require a recorded date even for text pandas treats as "today".
+        # Normalize only the calendar part. One strict parser handles the
+        # time and offset without inferring today's date for a bare clock.
         calendar = value.partition("T")[0].partition(" ")[0]
-        if not ValidationRules._is_date_string(calendar):
+        if "/" in calendar:
+            day = datetime.strptime(calendar, "%m/%d/%Y").date().isoformat()
+        elif len(value) == 7 and value[4] == "-":
+            day = value + "-01"
+        else:
+            day = calendar
+        if not ValidationRules._is_date_string(day):
             raise ValueError(f"Invalid observation date: {value!r}")
-        fmt = "%m/%d/%Y" if "/" in calendar else "ISO8601"
-        stamp = pd.to_datetime(value, format=fmt, errors="raise")
+        stamp = pd.to_datetime(day + value[len(calendar) :], format="ISO8601")
     elif isinstance(value, (date, np.datetime64)):
         stamp = pd.Timestamp(value)
     elif (
@@ -215,9 +222,10 @@ class DateRangeSelector:
     ) -> pd.DataFrame:
         """Select DataFrame rows from ``start_date`` through ``end_date``.
 
-        Bounds are ``date``, ``datetime``/``pd.Timestamp`` or complete ISO
-        dates or timestamps, or MM/DD/YYYY. Either bound may be ``None``
-        to leave it open. A calendar date includes that whole final day.
+        Bounds are ``date``, ``datetime``/``pd.Timestamp`` or text accepted
+        by _observation_time. YYYY-MM denotes the first day of that month.
+        Either bound may be ``None`` to leave it open. A calendar date
+        includes that whole final day.
         A ``datetime``, ``pd.Timestamp`` or text with a time is an exact
         cutoff, midnight included. Booleans, numbers, NaN/NaT,
         timedelta, complex and malformed text raise ValueError.
@@ -247,7 +255,7 @@ class DateRangeSelector:
 
         end = bound(end_date)
         whole_day = (
-            ValidationRules._is_date_string(end_date.strip())
+            "T" not in end_date and " " not in end_date.strip()
             if isinstance(end_date, str)
             else not isinstance(end_date, datetime)
         )

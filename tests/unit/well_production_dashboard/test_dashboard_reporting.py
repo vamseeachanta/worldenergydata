@@ -844,3 +844,95 @@ def test_observation_zone_requires_tzinfo():
         assert _observation_time(local, local_zone=zone) == pd.Timestamp(
             2026, 11, 1, hour, 15, tz="UTC"
         )
+
+
+@pytest.mark.parametrize("start,expected", [(None, 400), ("2024-02-01", 300)])
+def test_name_selects_complete_well_before_date_filter(tmp_path, start, expected):
+    from worldenergydata.well_production_dashboard.well_production import (
+        WellDashboardConfig,
+        WellProductionDashboard,
+    )
+
+    dashboard = WellProductionDashboard(
+        WellDashboardConfig(title="Production", enable_verification=False)
+    )
+    dashboard.load_well_data(
+        pd.DataFrame(
+            {
+                "well_id": ["W1", "W1", "W2"],
+                "well_name": ["Alpha", None, "Beta"],
+                "date": ["2024-01-01", "2024-02-01", "2024-01-01"],
+                "oil_production": [100, 300, 250],
+            }
+        )
+    )
+    config = ExportConfiguration(
+        formats=["json"],
+        include_verification=False,
+        wells_filter=["Alpha"],
+        date_range=(start, None) if start else None,
+    )
+    (result,) = dashboard.export_dashboard(str(tmp_path / "named"), config)
+    assert result.success, result.error_message
+    report = json.loads((tmp_path / "named.json").read_text())
+    assert report["summary"]["total_production_oil"] == expected
+    assert report["summary"]["total_wells"] == 1
+    rows = DateRangeSelector().filter_by_date_range(
+        dashboard.get_well_data("W1"), start, None
+    )
+    assert report["raw_data"] == rows.to_dict("records")
+
+
+def test_name_resolves_all_integer_ids_without_matching_invalid_aliases(manager):
+    frame = pd.DataFrame(
+        {
+            "well_id": np.array([7, 7, 8, 9], dtype="int32"),
+            "well_name": ["Alpha", np.nan, "Alpha", True],
+        }
+    )
+    data = {"well_data": frame}
+    config = ExportConfiguration(wells_filter=["Alpha", np.int32(7)])
+    report = manager.prepare_export_data(data, config)
+    assert report["raw_data"]["well_id"].tolist() == [7, 7, 8]
+    config.wells_filter = [np.int32(1)]
+    with pytest.raises(ValueError, match="Unknown wells"):
+        manager.prepare_export_data(data, config)
+
+
+@pytest.mark.parametrize(
+    "dates,hour",
+    [
+        (["2024-01", "2024-02"], 0),
+        (["1/1/2024", "2/1/2024"], 0),
+        (["01/01/2024 08:00:00", "02/01/2024 08:00:00"], 8),
+    ],
+)
+def test_production_date_formats(manager, tmp_path, dates, hour):
+    frame = pd.DataFrame(
+        {"well_id": ["W1", "W1"], "date": dates, "oil_production": [100, 300]}
+    )
+    bounds = (datetime(2023, 12, 1), datetime(2024, 3, 1))
+    selector = DateRangeSelector()
+    pd.testing.assert_frame_equal(selector.filter_by_date_range(frame, *bounds), frame)
+    latest = pd.DataFrame({"date": [datetime(2024, 2, 1, hour)]})
+    assert selector.calculate_freshness(frame) == selector.calculate_freshness(latest)
+    config = ExportConfiguration(
+        formats=["json"], date_range=bounds, include_verification=False
+    )
+    (result,) = manager.export_batch(
+        {"well_data": frame}, str(tmp_path / "dates"), config
+    )
+    assert result.success, result.error_message
+    report = json.loads((tmp_path / "dates.json").read_text())
+    assert report["summary"]["total_production_oil"] == 400
+    assert [row["date"] for row in report["raw_data"]] == dates
+
+
+def test_unpadded_us_bounds_distinguish_date_from_midnight():
+    selector = DateRangeSelector()
+    frame = pd.DataFrame({"date": ["2/29/2024 08:00:00", "2024-03"]})
+    assert selector.filter_by_date_range(frame, None, "2/29/2024").index.tolist() == [0]
+    assert selector.filter_by_date_range(frame, None, "2/29/2024 00:00:00").empty
+    for bad in ["2/29/2023", "2024-13", "2/1/2024 25:00:00", "08:00:00"]:
+        with pytest.raises(ValueError):
+            selector.filter_by_date_range(frame, bad, None)

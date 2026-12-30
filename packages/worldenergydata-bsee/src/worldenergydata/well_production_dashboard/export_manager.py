@@ -487,7 +487,18 @@ class WellDashboardExportManager:
 
     @staticmethod
     def _select_observations(dashboard_data, config):
-        """Select once before building any section, including direct JSON exports."""
+        """Filter a dashboard dict using an ExportConfiguration.
+
+        Raw filters need a well_data DataFrame. A prepared report with the
+        same configuration has already been selected. Optional filters are
+        a list or tuple of nonblank strings or integer IDs, a pair of date
+        bounds accepted by DateRangeSelector, and a finite fraction in [0, 1].
+        IDs take precedence over names. A name selects every matching well.
+        """
+        if not isinstance(dashboard_data, dict) or not isinstance(
+            config, ExportConfiguration
+        ):
+            raise ValueError("Expected dashboard data and an export configuration")
         if not config.has_filters:
             return dashboard_data
         if "well_data" not in dashboard_data:
@@ -496,10 +507,12 @@ class WellDashboardExportManager:
             raise ValueError("Dashboard filters require well_data")
 
         frame = dashboard_data["well_data"]
+        if not isinstance(frame, pd.DataFrame):
+            raise ValueError("Dashboard filters require a well_data DataFrame")
         selected = frame
         if config.wells_filter is not None:
             wells = config.wells_filter
-            if isinstance(wells, str) or not all(
+            if not isinstance(wells, (list, tuple)) or not all(
                 WellDashboardExportManager._usable_id(well) for well in wells
             ):
                 raise ValueError("Wells filter must list non-blank identifiers")
@@ -509,18 +522,24 @@ class WellDashboardExportManager:
                     "A wells filter needs a well_id or well_name in every row"
                 )
             if key is not None:
-                mask = selected[key].isin(wells)
-                missing = set(wells).difference(selected[key])
-                # Resolve names only for requests that did not match an ID.
-                if missing and key == "well_id" and "well_name" in selected:
-                    names = selected["well_name"].isin(missing)
-                    mask |= names
-                    missing.difference_update(selected.loc[names, "well_name"])
+                resolved = set(wells).intersection(frame[key])
+                missing = set(wells) - resolved
+                if missing and key == "well_id" and "well_name" in frame:
+                    # A name may be recorded on just one observation of a well.
+                    names = frame["well_name"]
+                    matches = names.isin(missing) & names.map(
+                        WellDashboardExportManager._usable_id
+                    )
+                    resolved.update(frame.loc[matches, key])
+                    missing.difference_update(names[matches])
                 if missing:
                     raise ValueError(f"Unknown wells: {missing}")
-                selected = selected[mask]
+                selected = frame[frame[key].isin(resolved)]
         if config.date_range is not None:
-            if isinstance(config.date_range, str) or len(config.date_range) != 2:
+            if (
+                not isinstance(config.date_range, (list, tuple))
+                or len(config.date_range) != 2
+            ):
                 raise ValueError("date_range must be a (start, end) pair")
             selected = DateRangeSelector().filter_by_date_range(
                 selected, *config.date_range
