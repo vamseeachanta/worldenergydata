@@ -15,10 +15,13 @@ See docs/ukcs-production-components.html for source coverage and limitations.
 """
 
 import logging
+from numbers import Real
 
+import numpy as np
 import pandas as pd
 
 from worldenergydata.common.units import GasUnits, OilUnits, WaterUnits
+from worldenergydata.common.validation import RangeRule, RequiredRule
 
 logger = logging.getLogger(__name__)
 
@@ -70,25 +73,33 @@ class UKCSFieldProductionLoader:
         Parameters
         ----------
         raw:
-            DataFrame with NSTA column names (as downloaded or mocked).
+            NSTA DataFrame with nonblank field and optional UNITNAME text,
+            positive year and month 1–12 as integers or digit strings.
+            Measurements may be numbers or numeric text. Missing or
+            unparseable measurements remain unknown.
 
         Returns
         -------
         pd.DataFrame
             Normalised production data with columns:
-            field, year, month, oil_bbl, gas_mcf, water_bbl and the separate
-            PPRS component columns. ngl_bbl remains unknown: no separate NGL
-            field is established by the inspected PPRS schema.
+            field, year, month, unit (when supplied), oil_bbl, gas_mcf,
+            water_bbl and separate PPRS components. Field and unit names
+            are trimmed and uppercased. ngl_bbl remains unknown.
         """
-        if raw.empty:
-            return pd.DataFrame(columns=["field", "year", "month", *_VOLUME_COLUMNS])
+        if not isinstance(raw, pd.DataFrame) or not raw.columns.is_unique:
+            raise ValueError("Expected a DataFrame with unique columns")
+        keys = ["field", "year", "month"]
+        if "UNITNAME" in raw:
+            keys.append("unit")
+        if not len(raw):
+            return pd.DataFrame(columns=[*keys, *_VOLUME_COLUMNS])
 
         result = pd.DataFrame()
-        result["field"] = (
-            _column(raw, _RAW_FIELD_COL, _PPRS_FIELD_COL).str.upper().str.strip()
-        )
-        result["year"] = _column(raw, _RAW_YEAR_COL, _PPRS_YEAR_COL).astype(int)
-        result["month"] = _column(raw, _RAW_MONTH_COL, _PPRS_MONTH_COL).astype(int)
+        result["field"] = _column(raw, _RAW_FIELD_COL, _PPRS_FIELD_COL)
+        result["year"] = _column(raw, _RAW_YEAR_COL, _PPRS_YEAR_COL)
+        result["month"] = _column(raw, _RAW_MONTH_COL, _PPRS_MONTH_COL)
+        if "UNITNAME" in raw:
+            result["unit"] = _column(raw, "UNITNAME")
 
         if _RAW_OIL_COL in raw.columns:
             # Legacy fixture: thousand tonnes → bbl
@@ -119,9 +130,7 @@ class UKCSFieldProductionLoader:
                 _numeric(raw, _PPRS_WATER_M3_COL) * WaterUnits.M3_TO_BBL
             )
 
-        return result[["field", "year", "month", *_VOLUME_COLUMNS]].reset_index(
-            drop=True
-        )
+        return result[[*keys, *_VOLUME_COLUMNS]].reset_index(drop=True)
 
     def filter_field(self, df: pd.DataFrame, field_name: str) -> pd.DataFrame:
         """Return rows for a specific field (case-insensitive)."""
@@ -134,7 +143,9 @@ class UKCSFieldProductionLoader:
     def annual_aggregate(self, df: pd.DataFrame) -> pd.DataFrame:
         """Sum observed monthly records, preserving incomplete components.
 
-        A null in any observed month makes that component's total unknown.
+        Accept a monthly DataFrame with the keys returned by load and real
+        or missing volumes. Sum distinct reporting units by field and year.
+        A null in any observed unit makes that component's total unknown.
         No absent months are imputed; calendar-year completeness is not asserted.
 
         Returns
@@ -145,30 +156,37 @@ class UKCSFieldProductionLoader:
         Raises
         ------
         ValueError
-            A row has no field name or year (the group-by would drop it), or
-            two rows share a field/year/month (the month would count twice).
+            Invalid keys or a repeated field/year/month for the same unit.
+            Without a unit column each field may report only once per month.
         """
-        if df.empty:
+        if not isinstance(df, pd.DataFrame) or not df.columns.is_unique:
+            raise ValueError("Expected a DataFrame with unique columns")
+        if not len(df):
             return pd.DataFrame(columns=["field", "year", *_VOLUME_COLUMNS])
 
-        missing_key = df[["field", "year"]].isna().any(axis=1)
+        missing_key = df.reindex(columns=["field", "year"]).isna().any(axis=1)
         if missing_key.any():
             raise ValueError(
                 f"{int(missing_key.sum())} UKCS production row(s) have no field "
                 "name or year; annual totals would omit them"
             )
-        duplicated = (
-            df.duplicated(["field", "year", "month"])
-            if "month" in df
-            else pd.Series(False, index=df.index)
-        )
+        keys = ["field", "year", "month"]
+        if "unit" in df:
+            keys.append("unit")
+        df = df.assign(**{key: _column(df, key) for key in keys})
+        duplicated = df.duplicated(keys)
         if duplicated.any():
             raise ValueError(
-                f"{int(duplicated.sum())} duplicate UKCS field/year/month row(s); "
-                "annual totals would count those months twice"
+                f"{int(duplicated.sum())} duplicate UKCS {'/'.join(keys)} row(s)"
             )
 
         numeric = [name for name in _VOLUME_COLUMNS if name in df]
+        for name in numeric:
+            if df[name].dtype.kind not in "iuf" and any(
+                not isinstance(v, Real) or isinstance(v, (bool, np.timedelta64))
+                for v in df[name].dropna()
+            ):
+                raise ValueError(f"{name} must contain real measurements")
         grouped = df.groupby(["field", "year"])[numeric]
         totals = grouped.sum(min_count=1)
         complete = grouped.count().eq(grouped.size(), axis="index")
@@ -176,11 +194,14 @@ class UKCSFieldProductionLoader:
 
 
 def _numeric(raw: pd.DataFrame, name: str) -> pd.Series:
-    """Read a numeric measurement without interpreting missing values as zero."""
+    """Read a named real or numeric-text column, preserving unknowns as NaN."""
     if name not in raw or raw[name].isna().all():
         return pd.Series(float("nan"), index=raw.index)
-    if raw[name].dtype.kind in "Mm":
-        raise ValueError(f"{name} cannot contain datetime or timedelta measurements")
+    if raw[name].dtype.kind not in "iuf" and any(
+        not isinstance(v, (Real, str)) or isinstance(v, (bool, np.timedelta64))
+        for v in raw[name].dropna()
+    ):
+        raise ValueError(f"{name} must contain real measurements or numeric text")
     return (
         pd.to_numeric(raw[name], errors="coerce")
         .astype(float)
@@ -189,7 +210,28 @@ def _numeric(raw: pd.DataFrame, name: str) -> pd.Series:
 
 
 def _column(raw: pd.DataFrame, *names: str) -> pd.Series:
-    for name in names:
-        if name in raw.columns:
-            return raw[name]
-    raise KeyError(names[0])
+    """Normalize a nonblank text key or integer calendar key from a DataFrame."""
+    name = next((key for key in names if key in raw), None)
+    if name is None:
+        raise ValueError(f"Missing {names[0]} column")
+    values = raw[name]
+    if name in {_RAW_FIELD_COL, _PPRS_FIELD_COL, "field", "UNITNAME", "unit"}:
+        required = RequiredRule(name)
+        if any(
+            not isinstance(v, str) or not required.validate(v).is_valid for v in values
+        ):
+            raise ValueError(f"{name} must be nonblank text")
+        return values.str.strip().str.upper()
+
+    month = name in {_RAW_MONTH_COL, _PPRS_MONTH_COL, "month"}
+    bounds = RangeRule(name, min_value=1, max_value=12 if month else None)
+    for value in values:
+        is_digits = (
+            isinstance(value, str) and value.isascii() and value.strip().isdigit()
+        )
+        if (
+            not (pd.api.types.is_integer(value) or is_digits)
+            or not bounds.validate(value).is_valid
+        ):
+            raise ValueError(f"Invalid UKCS {name}")
+    return values.map(int)

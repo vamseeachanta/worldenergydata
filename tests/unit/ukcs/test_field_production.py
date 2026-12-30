@@ -1,5 +1,6 @@
 """Tests for UKCS monthly/annual field production loader."""
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -171,3 +172,83 @@ class TestUKCSFieldProductionLoaderAnnual:
         annual = loader.annual_aggregate(df)
         assert "year" in annual.columns
         assert "field" in annual.columns
+
+    def test_sum_reporting_units(self, loader):
+        raw = pd.DataFrame(
+            {
+                "FIELDNAME": ["Example", "EXAMPLE", "Example"],
+                "UNITNAME": [" North ", "South", "North"],
+                "PERIODYR": np.int32(2026),
+                "PERIODMNTH": ["01", np.int32(1), 12],
+                "OILPRODMAS": [1, 2, 0],
+                "GCONDVOL": [1, np.nan, 2],
+            },
+            index=[2, 4, 7],
+        )
+        monthly = loader.load(raw)
+        annual = loader.annual_aggregate(monthly)
+        assert monthly["unit"].tolist() == ["NORTH", "SOUTH", "NORTH"]
+        assert "unit" in loader.load(raw.iloc[:0])
+        assert "unit" not in annual
+        assert annual["field"].tolist() == ["EXAMPLE"]
+        assert annual.loc[0, "oil_bbl"] == pytest.approx(21.99)
+        assert pd.isna(annual.loc[0, "condensate_bbl"])
+        assert pd.isna(annual.loc[0, "gas_mcf"])
+
+    def test_repeated_unit_after_normalization(self, loader):
+        monthly = pd.DataFrame(
+            {
+                "field": ["EXAMPLE", " Example "],
+                "unit": ["North", " NORTH "],
+                "year": [2026, "2026"],
+                "month": ["01", 1],
+                "oil_bbl": [1, 2],
+            }
+        )
+        with pytest.raises(ValueError, match="duplicate UKCS.*unit"):
+            loader.annual_aggregate(monthly)
+
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            True,
+            np.bool_(True),
+            np.ma.masked,
+            np.nan,
+            None,
+            1j,
+            np.int32(3),
+            np.timedelta64(1, "D"),
+            np.datetime64("2026-01-01"),
+            "   ",
+        ],
+    )
+    def test_invalid_reporting_unit(self, loader, bad):
+        raw = make_mock_df().iloc[:1].assign(UNITNAME=[bad])
+        with pytest.raises(ValueError, match="UNITNAME"):
+            loader.load(raw)
+        monthly = pd.DataFrame(
+            {"field": ["F"], "unit": [bad], "year": [2026], "month": [1]}
+        )
+        with pytest.raises(ValueError, match="unit"):
+            loader.annual_aggregate(monthly)
+
+    @pytest.mark.parametrize(
+        "key,bad",
+        [("year", True), ("month", 0), ("month", 13), ("month", 1.5), ("field", "  ")],
+    )
+    def test_invalid_unit_record_key(self, loader, key, bad):
+        monthly = pd.DataFrame(
+            {"field": ["F"], "unit": ["A"], "year": [2026], "month": [1]}
+        )
+        monthly[key] = bad
+        with pytest.raises(ValueError, match=key):
+            loader.annual_aggregate(monthly)
+
+    def test_unit_measurement_cannot_be_boolean(self, loader):
+        raw = make_mock_df().iloc[:1].assign(UNITNAME="A", GCONDVOL=True)
+        with pytest.raises(ValueError, match="GCONDVOL"):
+            loader.load(raw)
+        monthly = loader.load(raw.assign(GCONDVOL=1))
+        with pytest.raises(ValueError, match="oil_bbl"):
+            loader.annual_aggregate(monthly.assign(oil_bbl=True))

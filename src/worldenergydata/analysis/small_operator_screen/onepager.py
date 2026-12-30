@@ -214,6 +214,9 @@ def build_page(
     operator number, a list of :func:`file_source` records, an integer top
     count from 1 to 5 and an optional YYYY-MM-DD retrieval date. Each field
     key is nonblank text or missing. Missing keys share the gap label.
+    Coverage includes every month in the lookback for each operator well
+    with production_basis="well". Absent rows and None volumes are gaps.
+    Reported zeros count toward coverage.
     """
     if not isinstance(data, dict) or not isinstance(result, dict):
         raise TypeError("data and result must be screen dictionaries")
@@ -281,6 +284,8 @@ def build_page(
         "policy_source": config["policy_source"],
         "summary": {
             "wells_in_extract": len(inventory),
+            "well_basis_count": len(wells),
+            "well_months_missing": len(wells) * len(months) - len(window_bbl),
             "wells_screened": len(screened),
             "wells_excluded": len(excluded),
             "candidate_wells": sum(
@@ -369,7 +374,24 @@ def _signal_text(
 
 
 def _summary_rows(page: dict) -> list[tuple[str, str]]:
+    """Format totals and coverage from a page returned by build_page."""
     summary = page["summary"]
+    wells = summary["well_basis_count"]
+    reporting = summary["wells_reporting_at_cutoff"]
+    rate = _num(summary["oil_bopd_at_cutoff"], 1, "bopd")
+    if reporting:
+        rate += (
+            f" from {_count(reporting, 'reporting well')}, "
+            f"{summary['wells_producing_at_cutoff']} above zero"
+        )
+        if reporting < wells:
+            rate += f", {wells - reporting} missing"
+    elif wells:
+        rate += f" ({_count(wells, 'well')} without data)"
+    volume = _num(summary["oil_bbl_window"], 0, "bbl")
+    missing = summary["well_months_missing"]
+    if missing:
+        volume += f" ({missing} of {wells * len(page['months'])} well-months missing)"
     low, high = summary["size_band"]
     if summary["rank"] is not None:
         rank = (
@@ -397,16 +419,8 @@ def _summary_rows(page: dict) -> list[tuple[str, str]]:
         ),
         ("Wells at or over a threshold", str(summary["candidate_wells"])),
         ("BOEM fields", field_text or GAP),
-        (
-            f"Oil rate at {page['as_of']}",
-            f"{_num(summary['oil_bopd_at_cutoff'], 1, 'bopd')} from "
-            f"{summary['wells_reporting_at_cutoff']} reporting wells, "
-            f"{summary['wells_producing_at_cutoff']} above zero",
-        ),
-        (
-            f"Oil, {page['months'][0]} to {page['months'][-1]}",
-            _num(summary["oil_bbl_window"], 0, "bbl"),
-        ),
+        (f"Oil rate at {page['as_of']}", rate),
+        (f"Oil, {page['months'][0]} to {page['months'][-1]}", volume),
         ("Operator rank in screen", rank),
         ("Validation gate", page["validation_status"]),
     ]
@@ -525,17 +539,14 @@ def _trend_head(page: dict) -> list[str]:
 
 
 def _trend_rows(page: dict) -> list[list[str]]:
-    """One line per quantity, one column per month (fits a 12-month window).
-
-    A quantity missing in every month collapses to a single explanatory cell.
-    """
+    """Format each displayed month of a build_page result, including gaps."""
     rows = []
+    wells = page["summary"]["well_basis_count"]
     for key, label in TREND_ROWS:
         values = [row[key] for row in page["trend"]["rows"]]
-        if all(value is None for value in values):
-            rows.append([label, f"{GAP} in any month: no reported wells"])
-        else:
-            rows.append([label, *(_num(value, 1) for value in values)])
+        rows.append([label, *(_num(value, 1) for value in values)])
+        if key == "operator_wells" and any(count < wells for count in values):
+            rows.append(["Operator wells missing", *(str(wells - n) for n in values)])
     return rows
 
 
