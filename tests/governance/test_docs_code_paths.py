@@ -230,10 +230,18 @@ def _verify_commands(text):
     # Every backticked span on the page's 'to verify installation' lines.
     steps = [line for line in text.splitlines() if "to verify installation" in line]
     assert steps, "INSTALLATION_LLM.md has no 'verify installation' step"
+    for step in steps:
+        assert "pytest" not in step, step
     return [s for step in steps for s in CODE_SPAN.findall(step) if "python" in s]
 
 
 LLM_PAGE = "docs/INSTALLATION_LLM.md"
+
+
+def test_pytest_cannot_verify_installation_alongside_valid_imports():
+    text = (ROOT / LLM_PAGE).read_text(encoding="utf-8")
+    with pytest.raises(AssertionError, match="pytest"):
+        _verify_commands(text + "\nRun `pytest tests/unit` to verify installation")
 
 
 def test_llm_install_check_imports_every_llm_extra_package():
@@ -242,7 +250,6 @@ def test_llm_install_check_imports_every_llm_extra_package():
     commands = _verify_commands((ROOT / LLM_PAGE).read_text(encoding="utf-8"))
     assert commands, "no python command on the verify step"
     for command in commands:
-        assert "pytest" not in command, command
         assert set(_llm_extra()) <= _imported_modules(command), command
 
 

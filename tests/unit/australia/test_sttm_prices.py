@@ -6,11 +6,13 @@ conversions, acceptance tolerances or economic equations in this slice.
 """
 
 import hashlib
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
+import numpy as np
 import pytest
 
+from worldenergydata.australia.sttm_monthly import monthly_hub_prices
 from worldenergydata.australia.sttm_prices import (
     hub_series,
     inspect_sttm_ex_ante_csv,
@@ -116,6 +118,101 @@ def test_single_quoted_hub_shares_series_and_duplicate_key():
         _inspect(_raw(ROW_B, quoted))
 
 
+# AEMO STTM Reports Specifications v19.1 §§2.1, 2.3 and 5.4.1 (INT651).
+@pytest.mark.parametrize(
+    "hub", ["AAA\t", "A\x00AA", "AAA\x7f", "AA\u0410", '"AA\r\nA"']
+)
+def test_malformed_hub_cannot_split_a_two_day_series(hub):
+    clean = _inspect(_raw(ROW_A, ROW_B))
+    assert len(hub_series(clean, "AAA")) == 2
+    # (2.5000 + 1.2345) / 2 = 3.7345 / 2 = 1.86725
+    monthly = monthly_hub_prices(clean, "AAA", basis="daily_mean")
+    assert monthly.prices == {"2026-01": Decimal("1.86725")}
+    with pytest.raises(ValueError, match="hub_identifier"):
+        _inspect(_raw(ROW_A, ROW_B.replace("AAA", hub)))
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b"\xef\xbb\xbf" + _raw(ROW_A),
+        _raw(ROW_A.replace("Synthetic", "Syn\tthetic")),
+        _raw(ROW_A.replace("02 Jan", "\u0660\u0662 Jan")),
+        _raw(ROW_A.replace("N,,,,", "N,,\t,,")),
+    ],
+)
+def test_printable_ascii_is_required_throughout_the_report(raw):
+    with pytest.raises(ValueError):
+        _inspect(raw)
+
+
+def test_single_quoted_literals_are_decoded_before_record_checks():
+    plain = _inspect(_raw(ROW_A, ROW_C))
+    quoted = _inspect(
+        _raw(
+            ROW_A.replace(",N,", ",'N',"),
+            ROW_C.replace("Synthetic hub B", "'Synthetic hub B'").replace(
+                ",Y,Y,", ",'Y','Y',"
+            ),
+        )
+    )
+    assert quoted.records == plain.records
+    assert quoted.records[0].administered_price_period is False
+    assert quoted.records[1].cap_applied == "Y"
+
+
+@pytest.mark.parametrize("name", ["''", "'   '", "'unclosed", "unopened'"])
+def test_empty_or_unbalanced_single_quoted_name_is_refused(name):
+    with pytest.raises(ValueError):
+        _inspect(_raw(ROW_A.replace("Synthetic hub A", name)))
+
+
+def test_quoted_names_keep_internal_apostrophes_and_csv_commas():
+    first = ROW_A.replace("Synthetic hub A", "'O'Brien'")
+    second = ROW_B.replace("Synthetic hub A", '"O\'Brien, East"')
+    assert [r.hub_name for r in _inspect(_raw(first, second)).records] == [
+        "O'Brien",
+        "O'Brien, East",
+    ]
+
+
+@pytest.mark.parametrize("original,limit", [("AAA", 10), ("Synthetic hub A", 255)])
+@pytest.mark.parametrize("quote", ["", "'", '"'])
+def test_decoded_hub_field_length_limits(original, limit, quote):
+    exact = "X" * limit
+    row = ROW_A.replace(original, f"{quote}{exact}{quote}")
+    record = _inspect(_raw(row)).records[0]
+    assert (record.hub_identifier if original == "AAA" else record.hub_name) == exact
+    with pytest.raises(ValueError, match="hub"):
+        _inspect(_raw(ROW_A.replace(original, f"{quote}{exact}X{quote}")))
+
+
+@pytest.mark.parametrize("token", ["1.2345", "4.0000", "5.0000"])
+@pytest.mark.parametrize("prefix", ["+", "0", "-0"])
+def test_price_sign_and_leading_zeroes(token, prefix):
+    row = ROW_A if token == "1.2345" else ROW_C
+    with pytest.raises(ValueError, match="invalid"):
+        _inspect(_raw(row.replace(token, prefix + token)))
+
+
+def test_fractional_zeroes_and_quoted_numbers_keep_their_scale():
+    row = ROW_C.replace("3.0000,Y,Y,4.0000,5.0000", "'0.0001',Y,Y,-0.0001,0.0000")
+    record = _inspect(_raw(row)).records[0]
+    assert str(record.ex_ante_market_price) == "0.0001"
+    assert str(record.administered_price_cap) == "-0.0001"
+    assert str(record.schedule_price) == "0.0000"
+
+
+def test_schedule_cannot_be_padded_with_zeroes():
+    with pytest.raises(ValueError, match="schedule identifier"):
+        _inspect(_raw(ROW_A.replace(",101,", ",0101,")))
+
+
+def test_spaces_cannot_stand_in_for_empty_optional_prices():
+    with pytest.raises(ValueError, match="cap"):
+        _inspect(_raw(ROW_A.replace("N,,,,", "N,, , ,")))
+
+
 def test_digest_covers_exact_source_bytes_and_readiness_is_explicit():
     raw = _raw(ROW_A, ROW_B)
     report = _inspect(raw)
@@ -174,6 +271,47 @@ def test_header_drift_fails_closed():
     renamed = HEADER.replace("ex_ante_market_price", "price")
     with pytest.raises(ValueError, match="unrecognized source header"):
         _inspect(_raw(ROW_A, header=renamed))
+
+
+def test_entirely_missing_optional_column_is_refused():
+    header = HEADER.replace("cap_applied,", "")
+    with pytest.raises(ValueError, match="unrecognized source header"):
+        _inspect(_raw(ROW_A.replace("N,,,,", "N,,,"), header=header))
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.ma.array(500, mask=True),
+        float("nan"),
+        None,
+        timedelta(days=1),
+        np.timedelta64(500, "s"),
+        datetime(2026, 1, 1),
+        np.datetime64("2026-01-01"),
+        500 + 0j,
+        "500",
+    ],
+)
+def test_invalid_csv_and_budget_input_types_are_refused(bad):
+    raw = _raw(ROW_A)
+    with pytest.raises(ValueError):
+        inspect_sttm_ex_ante_csv(bad, max_bytes=len(raw), max_rows=1)
+    with pytest.raises(ValueError, match="byte budget must"):
+        inspect_sttm_ex_ante_csv(raw, max_bytes=bad, max_rows=1)
+    with pytest.raises(ValueError, match="row budget must"):
+        inspect_sttm_ex_ante_csv(raw, max_bytes=len(raw), max_rows=bad)
+
+
+def test_numpy_integer_budgets_accept_the_exact_limits():
+    raw = _raw(ROW_A)
+    report = inspect_sttm_ex_ante_csv(
+        raw, max_bytes=np.uint64(len(raw)), max_rows=np.int32(1)
+    )
+    assert report.records == _inspect(raw).records
 
 
 @pytest.mark.parametrize("budget", [0, -1, 1.5, True, None])

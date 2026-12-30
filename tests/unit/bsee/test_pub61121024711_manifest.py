@@ -113,3 +113,14 @@ def test_curation_catalog_restates_the_manifest(manifest):
     assert entry["source"] == manifest["source_portal"]
     assert str(entry["last_refreshed"]) == manifest["retrieved_date"]
     assert entry["availability"] == "external"
+
+
+def test_curation_review_matches_retrieval_date(manifest):
+    review = ROOT / "docs/data-quality/curation-review-2026-12-18.md"
+    (row,) = (
+        line
+        for line in review.read_text(encoding="utf-8").splitlines()
+        if f"`{manifest['request_id'].lower()}`" in line
+    )
+    retrieved = date.fromisoformat(manifest["retrieved_date"])
+    assert row.split("|")[3].strip() == retrieved.strftime("%d %b %Y")
