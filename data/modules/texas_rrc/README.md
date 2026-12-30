@@ -108,9 +108,10 @@ to count records and check the four volumes. The loader and inventory require
 the loader columns, at least one lease row, and a consistent row width. Each
 row needs an oil or gas code (`O` or `G`), a two-digit internal district number,
 a lease number of one to six digits and a calendar month (`YYYYMM`) matching
-the year and month columns. The single `GP_DATE_RANGE_CYCLE_DATA_TABLE` row
+the year and month columns. Internal district numbers run from `01` to `14`.
+The Commission marks `12` unused and `07` oil-only. The single `GP_DATE_RANGE_CYCLE_DATA_TABLE` row
 must give the oldest and newest production months in order and a valid
-schedule month. See the PDQ manual, PDF pages 8 and 14.
+schedule month. See the PDQ manual, PDF pages 8, 14 and 28.
 
 `--check-tables` adds field and district volume checks and completion API
 checks. With neither counting nor extra checks, `--no-count-rows` probes only

@@ -1081,6 +1081,9 @@ def test_an_archive_without_date_range_reports_an_error(tmp_path, members, probl
         ("OIL_GAS_CODE", "X"),
         ("DISTRICT_NO", "  "),
         ("DISTRICT_NO", "7C"),
+        ("DISTRICT_NO", "00"),
+        ("DISTRICT_NO", "12"),
+        ("DISTRICT_NO", "15"),
         ("LEASE_NO", ""),
         ("LEASE_NO", "NaN"),
         ("LEASE_NO", "1234567"),
@@ -1277,3 +1280,18 @@ def test_cached_inventory_cannot_bypass_month_checks(tmp_path, value):
     assert manifest["freshness_status"] == "missing"
     assert manifest["newest_production_month"] is None
     assert "NEWEST_PROD_CYCLE_YEAR_MONTH" in manifest["production_table_problem"]
+
+
+def test_internal_district_07_is_oil_only(tmp_path):
+    oil = GOOD_LEASE_ROW.replace("O}08}", "O}07}")
+    gas = GOOD_LEASE_ROW.replace("O}08}", "G}07}")
+    lease = LEASE_HEADER + "\n" + oil + gas
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": lease})
+    records = PDQLoader().iter_local_snapshot(root)
+    assert next(records)["district_no"] == "07"
+    with pytest.raises(SnapshotFormatError, match="DISTRICT_NO"):
+        next(records)
+    assert (
+        module_status(build_inventory(root), "2026-07-01")["manifest"]["status"]
+        == "error"
+    )

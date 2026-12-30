@@ -298,6 +298,8 @@ TEXAS_STATE_API_CODE = "42"
 _API8 = re.compile(r"\d{8}")
 _FIELD_NO = re.compile(r"\d{8}")
 YYYYMM_PATTERN = re.compile(r"(?!0000)[0-9]{4}(?:0[1-9]|1[0-2])")
+# PDQ manual PDF p. 28 uses internal numbers 01–14, with 12 unused.
+_DISTRICT_NUMBERS = frozenset(f"{n:02}" for n in range(1, 15) if n != 12)
 _RANGE_MONTHS = (
     "OLDEST_PROD_CYCLE_YEAR_MONTH",
     "NEWEST_PROD_CYCLE_YEAR_MONTH",
@@ -441,12 +443,13 @@ def iter_pdq_rows(
                     number = row[index["LEASE_NO"]].strip()
                     district = row[index["DISTRICT_NO"]].strip()
                     month = row[index["CYCLE_YEAR_MONTH"]].strip()
-                    if row[index["OIL_GAS_CODE"]].strip() not in ("O", "G"):
+                    code = row[index["OIL_GAS_CODE"]].strip()
+                    if code not in ("O", "G"):
                         raise SnapshotFormatError(
                             f"{member} line {line_no}: invalid OIL_GAS_CODE"
                         )
-                    if not (
-                        len(district) == 2 and district.isascii() and district.isdigit()
+                    if district not in _DISTRICT_NUMBERS or (
+                        district == "07" and code != "O"
                     ):
                         raise SnapshotFormatError(
                             f"{member} line {line_no}: invalid DISTRICT_NO"
