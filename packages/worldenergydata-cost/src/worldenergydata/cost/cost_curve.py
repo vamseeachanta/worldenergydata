@@ -46,11 +46,24 @@ NOT_COMPARABLE = {
     "Tahiti (Phase 1)": (
         "Investment reported by Total at first oil in May 2009, not at sanction."
     ),
+    "AWS New Carlisle (Project Rainier)": (
+        "Indiana's 2024 announcement of 11 billion USD gives no capacity."
+        " It is unclear whether it covers Epoch AI's projected 1925 MW of"
+        " IT power for Q1 2028."
+    ),
     "Microsoft Fairwater (Mount Pleasant)": (
         "The 7.3 billion USD covers two facilities, but the 2347 MW describes"
         " the projected full campus."
     ),
 }
+
+_YEAR_BASIS = {
+    "fid_year_fallback": "inferred from the FID year; cost statement year not established",
+    "stated": "cost statement year",
+    "held_decision": "cost statement year selected by the register",
+}
+# The original development budget was quoted again in a later release.
+_YEAR_PROXY = {"Oseberg Vestflanken 2": "budget restatement year used as a proxy"}
 
 
 def _positive(value) -> bool:
@@ -102,16 +115,32 @@ def cost_curve(
     """Filter project dictionaries, then summarize total cost divided by size.
 
     Each row needs a unique `project`, a `source_url` or list of `sources`
-    with URLs, and positive size and cost in consistent units. Blank and
-    nonpositive inputs are omitted. P10 is the lower tenth percentile.
+    with URLs. Column names are nonblank strings. The optional predicate
+    selects rows. Omit rows unless both size and cost are positive finite
+    Python or NumPy real numbers in consistent units. P10 is the lower
+    tenth percentile.
     """
+    if not isinstance(table, Iterable) or isinstance(table, (str, bytes, dict)):
+        raise TypeError("table must be an iterable of project dictionaries")
+    for column in (size_column, cost_column):
+        if not isinstance(column, str) or not column.strip():
+            raise ValueError("column names must be nonblank strings")
+    if predicate is not None and not callable(predicate):
+        raise TypeError("predicate must be callable or None")
     projects, sizes, rates = [], [], []
     seen = set()
     for row in table:
         if predicate is not None and not predicate(row):
             continue
-        size, cost = row[size_column], row[cost_column]
-        if not _positive(size) or not _positive(cost):
+        try:
+            size = float(_number(row[size_column], size_column))
+            cost = float(_number(row[cost_column], cost_column))
+        except ValueError:
+            continue
+        if not size:
+            continue
+        rate = cost / size
+        if not math.isfinite(rate) or rate <= 0:
             continue
         name = row["project"].strip()
         if not name or name in seen:
@@ -123,8 +152,8 @@ def cost_curve(
         for link in links:
             validate_url(link)
         projects.append(row)
-        sizes.append(float(size))
-        rates.append(float(cost) / float(size))
+        sizes.append(size)
+        rates.append(rate)
     n = len(projects)
     if n < 3:
         return {"count": n}
@@ -174,7 +203,10 @@ def _staging_source(row):
     )
 
 
-def _world(path, root):
+def _world(path: Path, root: Path):
+    """Read the joined project CSV at path, using the repository root for credits."""
+    if not isinstance(path, Path) or not isinstance(root, Path):
+        raise TypeError("path and root must be paths")
     # Never append the input registers to their joined view.
     staging_sources = {}
     for row in _read(path):
@@ -211,6 +243,10 @@ def _world(path, root):
             nominal=float(row["COST_USD_MM"]),
             usd_2026=float(row["COST_USD_MM_2026"]),
             money_year=int(row["COST_STATEMENT_YEAR"]),
+            money_year_basis=_YEAR_PROXY.get(
+                row["PROJECT"],
+                _YEAR_BASIS.get(row.get("COST_STATEMENT_YEAR_BASIS"), "unknown"),
+            ),
             scope=row["COST_BASIS"],
             index=row["ESCALATION_INDEX"],
             factor=float(row["ESCALATION_FACTOR"]),
@@ -240,7 +276,12 @@ def _eligible(scope, basis):
     )
 
 
-def _legacy_offshore(root, directory, escalator):
+def _legacy_offshore(root: Path, directory: Path, escalator: CostEscalator):
+    """Read repository and curated directory paths using their cost escalator."""
+    if not isinstance(root, Path) or not isinstance(directory, Path):
+        raise TypeError("root and directory must be paths")
+    if not isinstance(escalator, CostEscalator):
+        raise TypeError("escalator must be a CostEscalator")
     sanctioned = {
         r["PROJECT"]: r
         for r in _read(directory / "sanctioned_projects_2026.csv")
@@ -252,17 +293,18 @@ def _legacy_offshore(root, directory, escalator):
             and _positive(r["RECOVERABLE_RESOURCE_MMBOE"])
             and _eligible(name, r["CAPEX_BASIS"])
         ):
+            basis = "stated"
+            if r["ESCALATION_NOTE"].startswith("FID year fallback"):
+                basis = "fid_year_fallback"
+            elif r["ESCALATION_NOTE"].startswith("Held statement year decision"):
+                basis = "held_decision"
             yield dict(
                 project=name,
                 size=float(r["RECOVERABLE_RESOURCE_MMBOE"]),
                 nominal=float(r["SANCTIONED_CAPEX_USD_MM"]),
                 usd_2026=float(r["CAPEX_USD_MM_2026"]),
                 money_year=int(r["INDEX_BASE_YEAR"]),
-                money_year_basis=(
-                    "inferred from the FID year; cost statement year not established"
-                    if r["ESCALATION_NOTE"].startswith("FID year fallback")
-                    else "cost statement year"
-                ),
+                money_year_basis=_YEAR_BASIS[basis],
                 scope=r["CAPEX_BASIS"],
                 index=r["INDEX_USED"],
                 factor=float(r["ESCALATION_FACTOR"]),
@@ -313,11 +355,17 @@ def _legacy_offshore(root, directory, escalator):
             size=size,
             nominal=amount,
             money_year=r.money_year,
-            money_year_basis="cost statement year",
+            money_year_basis=_YEAR_PROXY.get(name, _YEAR_BASIS["stated"]),
             usd_2026=amount * adjustment.factor,
             factor=adjustment.factor,
             index=adjustment.index_used,
-            scope=r.capex_scope,
+            # Regional acceptance notes concern the staging register.
+            # Show the cost basis here, as the joined table does.
+            scope=(
+                r.capex_basis
+                if r.capex_scope.startswith("Excluded from acceptance")
+                else r.capex_scope
+            ),
             sources=sources,
         )
 

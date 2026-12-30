@@ -110,6 +110,7 @@ def test_world_table_takes_precedence_and_respects_explicit_scope(tmp_path):
         COST_USD_MM_2026="500",
         COST_USD_MM="500",
         COST_STATEMENT_YEAR="2026",
+        COST_STATEMENT_YEAR_BASIS="stated",
         COST_BASIS="whole field",
         ESCALATION_INDEX="identity",
         ESCALATION_FACTOR="1",
@@ -121,12 +122,23 @@ def test_world_table_takes_precedence_and_respects_explicit_scope(tmp_path):
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=base)
         writer.writeheader()
-        for i in range(3):
-            writer.writerow(dict(base, PROJECT=f"Phase {i}"))
+        writer.writerow(base)
+        writer.writerow(
+            dict(base, PROJECT="Phase 2", COST_STATEMENT_YEAR_BASIS="fid_year_fallback")
+        )
+        writer.writerow(
+            dict(base, PROJECT="Oseberg Vestflanken 2", COST_STATEMENT_YEAR="2018")
+        )
         writer.writerow(dict(base, PROJECT="Net", COST_GROSS_NET="net"))
         writer.writerow(dict(base, PROJECT="Plant", COST_INCLUDES_LNG_PLANT="True"))
     result = cc.estimate(50, "offshore", root=tmp_path)
     assert result["count"] == 3
+    assert "For 1 of 3 the money year is the FID year" in result["note"]
+    assert [p["money_year_basis"] for p in result["projects"]] == [
+        "cost statement year",
+        "inferred from the FID year; cost statement year not established",
+        "budget restatement year used as a proxy",
+    ]
     assert result["usd_2026"]["total"] == {"low": 500, "middle": 500, "high": 500}
     assert {s["url"] for s in result["projects"][0]["sources"]} == {
         base["COST_SOURCE_URL"],
@@ -150,7 +162,7 @@ def test_lng_and_campus_hand_checks_are_separate_from_estimate_groups(report):
         "lng_epc_only": 2,
         "campus_with_it": 1,
         "campus_without_it": 1,
-        "campus_unknown": 19,
+        "campus_unknown": 18,
     }
     for key in ("campus_with_it", "campus_without_it", "lng_epc_only"):
         assert groups[key] == {"count": groups[key]["count"]}
@@ -200,9 +212,9 @@ def test_estimates_scale_both_curves_and_show_failure_per_basis():
         assert curve["validation"]["coverage_pct"] == pytest.approx(900 / 13)
         assert "FAIL" in curve["validation"]["status"]
     campus = cc.estimate(100, "campus_unknown", root=ROOT)
-    assert campus["usd_2026"]["validation"]["coverage_pct"] == pytest.approx(1300 / 19)
+    assert campus["usd_2026"]["validation"]["coverage_pct"] == pytest.approx(1200 / 18)
     assert "FAIL" in campus["usd_2026"]["validation"]["status"]
-    assert campus["nominal"]["total"]["middle"] == pytest.approx(1111.111111)
+    assert campus["nominal"]["total"]["middle"] == pytest.approx(1134.008195)
 
 
 def test_size_guard_includes_endpoints_and_names_the_range():
@@ -273,17 +285,28 @@ def test_non_sanction_offshore_costs_are_listed_but_not_forecast():
 
 def test_campus_with_mismatched_cost_and_capacity_scope_is_not_forecast(report):
     result = cc.estimate(100, "campus_unknown", root=ROOT)
-    assert "Microsoft Fairwater (Mount Pleasant)" not in {
-        r["project"] for r in result["projects"]
+    excluded = {e["project"]: e for e in result["excluded"]}
+    assert set(excluded) == {
+        "Microsoft Fairwater (Mount Pleasant)",
+        "AWS New Carlisle (Project Rainier)",
     }
-    assert [e["project"] for e in result["excluded"]] == [
-        "Microsoft Fairwater (Mount Pleasant)"
-    ]
-    check = result["usd_2026"]["validation"]
-    assert (check["covered"], check["tested"]) == (13, 19)
-    assert "FAIL" in check["status"]
-    assert result["usd_2026"]["total"]["low"] == pytest.approx(620, abs=0.01)
-    assert "FAIL" in result["nominal"]["validation"]["status"]
+    assert set(excluded).isdisjoint(r["project"] for r in result["projects"])
+    aws = excluded["AWS New Carlisle (Project Rainier)"]
+    assert "2024" in aws["reason"] and "1925 MW" in aws["reason"]
+    assert {"Indiana Economic Development Corporation", "Epoch AI"} <= {
+        s["title"] for s in aws["sources"]
+    }
+    for basis, median, high, error in (
+        ("usd_2026", 11.432228, 42.275283, 29.240656),
+        ("nominal", 11.340082, 41.771429, 29.555556),
+    ):
+        curve = result[basis]
+        check = curve["validation"]
+        assert (check["covered"], check["tested"]) == (12, 18)
+        assert "FAIL" in check["status"]
+        assert check["median_absolute_error_pct"] == pytest.approx(error)
+        assert curve["total"]["low"] == pytest.approx(654.17, abs=0.005)
+        assert (curve["p50"], curve["p90"]) == pytest.approx((median, high))
     # The mixed hand check still reproduces the 22-campus calculation.
     assert report["checks"]["campuses"]["count"] == 22
 
@@ -339,3 +362,71 @@ def test_numpy_numbers_are_accepted_as_sizes():
     plain = cc.estimate(500, "offshore", root=ROOT)["usd_2026"]["total"]
     for size in (np.int32(500), np.int64(500), np.float32(500), np.float64(500)):
         assert cc.estimate(size, "offshore", root=ROOT)["usd_2026"]["total"] == plain
+
+
+def test_regional_scope_describes_the_cost_used_in_the_forecast(report):
+    rows = report["groups"]["offshore"]["projects"]
+    assert not any(r["scope"].startswith("Excluded from acceptance") for r in rows)
+    oseberg = next(r for r in rows if r["project"] == "Oseberg Vestflanken 2")
+    assert "NOK 8 billion" in oseberg["scope"]
+    assert oseberg["money_year"] == 2018
+    assert oseberg["money_year_basis"] == "budget restatement year used as a proxy"
+
+
+@pytest.mark.parametrize("column", ["mw", "cost"])
+def test_curve_omits_invalid_numeric_cells_in_either_column(column):
+    import datetime as dt
+
+    import numpy as np
+
+    invalid = [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        None,
+        np.nan,
+        np.inf,
+        dt.timedelta(days=1),
+        np.timedelta64(1, "ns"),
+        dt.datetime(2026, 1, 1),
+        np.datetime64("2026-01-01"),
+        complex(2, 0),
+        np.complex64(2),
+        "bad",
+        "2",
+    ]
+    rows = _sample(len(invalid))
+    for row, value in zip(rows, invalid):
+        row[column] = value
+    assert cc.cost_curve(rows, "mw") == {"count": 0}
+    for row in rows:
+        row[column] = None
+    assert cc.cost_curve(rows, "mw") == {"count": 0}
+    for row in rows:
+        row[column] = np.int32(2)
+    assert cc.cost_curve(rows, "mw")["count"] == len(rows)
+
+
+def test_curve_checks_table_columns_and_filter_even_when_empty():
+    import numpy as np
+
+    for invalid in (
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "D"),
+        np.datetime64("2026"),
+        1j,
+        "",
+    ):
+        with pytest.raises((TypeError, ValueError)):
+            cc.cost_curve(invalid, "mw")
+        with pytest.raises((TypeError, ValueError)):
+            cc.cost_curve([], invalid)
+        with pytest.raises((TypeError, ValueError)):
+            cc.cost_curve([], "mw", cost_column=invalid)
+        if invalid is not None:
+            with pytest.raises((TypeError, ValueError)):
+                cc.cost_curve([], "mw", invalid)
