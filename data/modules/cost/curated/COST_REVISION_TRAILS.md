@@ -10,15 +10,14 @@ estimate → revision(s) → spend-to-date → final outturn. `sanctioned_projec
 first point (the FID number); this table records the whole trail, because the *shape* of that
 trail is the proof the presentation needs: **did the project cost what its FID number said?**
 
-**47 trail points across 20 projects.** Twelve have a full sanction→final trail in a single
-currency, so an overrun is directly computable (E6/#1029 added the regulator-tier Norwegian NOK
-trails, which now bracket the whole distribution):
+The table compares same-currency statements. Bounds and unsupported final amounts
+limit which differences can be computed.
 
 | Project | Sanction | Final | Δ |
 |---|---:|---:|---:|
 | Martin Linge (NOK) | 31.5bn | 63.0bn | **+100%** |
 | Goliat (NOK) | 28.0bn | ~50.0bn | **+79%** |
-| Gorgon (USD) | $37.0bn | ~$54.0bn | +46% |
+| Gorgon (USD) | $37.0bn | Unconfirmed | $54bn reported at startup, final cost unknown |
 | Tyra (DKK) | 21.0bn | ~27.0bn | +29% |
 | Sangomar Ph1 (USD) | $4.2bn | $5.0bn | +19% |
 | Aasta Hansteen (NOK) | 32.0bn | 37.5bn | +17% |
@@ -34,7 +33,7 @@ outturn, and the direction is not uniform. The two poles are both Norwegian and 
 corroborated: **Johan Sverdrup Phase 1** cut ~NOK 40bn (a third) below its PDO through phased
 de-risking, while **Martin Linge** doubled after yard and hook-up failures. USD-reporting mid-caps
 (EnQuest Kraken −22%, Premier Catcher −30%) and re-scoped brownfields (Peregrino Ph2 −14%) also
-came in under; integrated-LNG megaprojects (Gorgon +46%) ran over. Mad Dog Phase 2 shows the
+came in under. Mad Dog Phase 2 shows the
 pre-sanction lever — a redesign that cut the concept 22 → 14 → 9 $bn *before* FID.
 
 ## Rules (mirroring the sanctioned-projects discipline)

@@ -278,7 +278,7 @@ ROWS = [
         "'now estimated to be US$9 billion on a 100 per cent basis (US$2.2 billion BHP Billiton share)'",
         "Exemplar of design-led cost reduction: 22->14->9 $bn. BP sanction 1 Dec 2016.",
     ),
-    # ---- Gorgon (Chevron) — the classic megaproject overrun ----
+    # ---- Gorgon (Chevron) — startup figure only ----
     t(
         "Gorgon (incl. Jansz-Io)",
         True,
@@ -300,13 +300,13 @@ ROWS = [
         "54000",
         "USD",
         "final_outturn",
-        "cost at first LNG, ~$54bn (~46% over the FID estimate)",
+        "reported project estimate at first LNG",
         "trade_press",
         "low",
         "IndustryWeek — Chevron's $54 billion Gorgon LNG project starts production",
         "https://www.industryweek.com/operations/energy-management/article/21971352/chevrons-54-billion-gorgon-lng-project-starts-production",
         "'$54 billion Gorgon LNG project'",
-        "Chevron announced a ~$15bn increase in Dec 2012 (AUD-denominated); the ~$54bn outturn is widely reported and Chevron-derived but flagged trade-tier here.",
+        "The startup article does not establish the recorded final outturn. Excluded from the comparison.",
     ),
     # ---- Wheatstone (Chevron) — sanction anchored, outturn unverified ----
     t(
@@ -449,7 +449,7 @@ ROWS = [
         "Equinor: Peregrino phase 2 on stream (13 Oct 2022)",
         "https://www.equinor.com/news/20221013-peregrino-phase-2-on-stream",
         "'Still, Peregrino phase 2 is delivered within the original USD 3 billion cost estimate.'",
-        "Upper bound, not an exact outturn. Onstream 13 Oct 2022. Source corrected 2026-11-12: the earlier citation pointed at a development-plan article.",
+        "Upper bound, not an exact outturn. Onstream 10 Oct 2022 at 20:00 local time. Source corrected 2026-11-12: the earlier citation pointed at a development-plan article.",
         accessed="2026-11-12",
     ),
     # ---- Frade (Chevron/Sojitz) ----
@@ -826,6 +826,36 @@ ROWS = [
         "'Investment costs for development of the field are expected to amount to around NOK 37.5 billion, "
         "which is within the range of uncertainty indicated in the plan for development and operation (PDO)'",
         "+17% vs PDO — a well-controlled outturn. Sokkeldirektoratet cumulative 36,798 MNOK corroborates.",
+    ),
+    t(
+        "Big Foot",
+        True,
+        "2010",
+        "4000",
+        "USD",
+        "sanction_estimate",
+        "gross project cost at Dec-2010 sanction",
+        "operator",
+        "medium",
+        "Chevron sanction (Offshore Technology profile)",
+        "https://www.offshore-technology.com/projects/bigfootoilfield/",
+        "'Project Cost: $4 billion'",
+        "Matches the sanctioned_projects figure; the final grew after the 2015 tendon failure.",
+    ),
+    t(
+        "Big Foot",
+        True,
+        "2018",
+        "5100",
+        "USD",
+        "final_outturn",
+        "final gross project cost at first oil (Nov 2018), +28% vs FID",
+        "trade_press",
+        "low",
+        "Drilling Contractor (quoting Chevron)",
+        "https://drillingcontractor.org/lonestar-energy-fabrication-completes-work-on-big-foot-extended-tension-leg-platform-35084",
+        "'The platform cost approximately $5.1 billion'",
+        "Chevron-attributed via trade press; a direct operator restatement would upgrade the tier.",
     ),
 ]
 

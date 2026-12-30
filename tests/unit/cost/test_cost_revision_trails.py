@@ -12,6 +12,7 @@ disclosed figure.
 from __future__ import annotations
 
 import csv
+import runpy
 from pathlib import Path
 
 CURATED = Path(__file__).resolve().parents[3] / "data" / "modules" / "cost" / "curated"
@@ -106,3 +107,16 @@ def test_currency_consistent_overruns_are_computable():
         ):
             pairs += 1
     assert pairs >= 5
+
+
+def test_peregrino_first_oil_precedes_announcement():
+    built = runpy.run_path("scripts/cost/build_cost_revision_trails.py")["ROWS"]
+    assert built == _rows()
+    row = next(
+        r
+        for r in built
+        if r["PROJECT"] == "Peregrino Phase 2" and r["KIND"] == "final_outturn"
+    )
+    assert row["STATEMENT_DATE"] == "2022-10"
+    assert "Onstream 10 Oct 2022 at 20:00 local time" in row["NOTES"]
+    assert "13 Oct 2022" in row["SOURCE_TITLE"]

@@ -20,10 +20,13 @@ curated file and the manifest untouched.
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
+import io
 import json
 import math
 import os
+import re
 import sys
 import tempfile
 from collections.abc import Callable, Sequence
@@ -43,7 +46,7 @@ from worldenergydata.cost.timeseries.reference_series import (
     build_reference_observations,
     fetch_fred_series,
 )
-from worldenergydata.cost.timeseries.schema import CostObservation
+from worldenergydata.cost.timeseries.schema import CostObservation, csv_header
 
 __all__ = [
     "MANIFEST_NAME",
@@ -158,7 +161,17 @@ def validate_reference_rows(
                 )
         for year in sorted(set(old) & set(new)):
             before, after = old[year], new[year]
-            if before.value is None or not _complete_year(before):
+            if (
+                before.value is None
+                or not math.isfinite(before.value)
+                or before.value <= 0
+            ):
+                problems.append(f"{name} {year}: non-finite or non-positive held value")
+                continue
+            if not _complete_year(before):
+                continue
+            if not _complete_year(after):
+                problems.append(f"{name} {year}: complete year became partial")
                 continue
             change = after.value / before.value - 1.0
             if abs(change) > MAX_COMPLETE_YEAR_REVISION:
@@ -201,6 +214,24 @@ def _validate_monthly(series_id: str, observations: list[tuple[date, float]]) ->
         )
 
 
+_MANIFEST_METADATA = {
+    "schema": "cost_reference_series_manifest.v1",
+    "start_year": START_YEAR,
+    "reduction": "calendar-year arithmetic mean of monthly observations",
+}
+
+
+def _series_metadata(spec: ReferenceSeriesSpec) -> dict:
+    return {
+        "series_id": spec.series_id,
+        "component": spec.component.value,
+        "title": spec.title,
+        "publisher": spec.publisher,
+        "source_url": FRED_PAGE.format(series_id=spec.series_id),
+        "unit": spec.unit,
+    }
+
+
 def _manifest(
     fetched: Sequence[CostObservation],
     monthly: dict[str, list[tuple[date, float]]],
@@ -216,12 +247,7 @@ def _manifest(
         url = FRED_PAGE.format(series_id=spec.series_id)
         series.append(
             {
-                "series_id": spec.series_id,
-                "component": spec.component.value,
-                "title": spec.title,
-                "publisher": spec.publisher,
-                "source_url": url,
-                "unit": spec.unit,
+                **_series_metadata(spec),
                 "first_observation": observations[0][0].isoformat(),
                 "last_observation": observations[-1][0].isoformat(),
                 "monthly_observations": len(observations),
@@ -233,10 +259,8 @@ def _manifest(
             }
         )
     return {
-        "schema": "cost_reference_series_manifest.v1",
+        **_MANIFEST_METADATA,
         "retrieved_date": accessed_date.isoformat(),
-        "start_year": START_YEAR,
-        "reduction": "calendar-year arithmetic mean of monthly observations",
         "series": series,
     }
 
@@ -252,10 +276,15 @@ def _stage_json(payload: dict, path: Path) -> Path:
 
 
 def _replace_pair(
-    staged_csv: Path, csv_path: Path, staged_manifest: Path, manifest_path: Path
+    staged_csv: Path,
+    csv_path: Path,
+    staged_manifest: Path,
+    manifest_path: Path,
+    previous: bytes,
 ) -> None:
     """Replace the CSV and its manifest together; restore the CSV on failure."""
-    previous = csv_path.read_bytes()
+    if csv_path.read_bytes() != previous:
+        raise RefreshError("source CSV changed during refresh")
     os.replace(staged_csv, csv_path)
     try:
         os.replace(staged_manifest, manifest_path)
@@ -280,6 +309,13 @@ def refresh(
         monthly[series_id] = observations
         return observations
 
+    previous = timeseries_path.read_bytes()
+    reader = csv.reader(io.StringIO(previous.decode("utf-8"), newline=""))
+    header = next(reader, [])
+    if sorted(header) != sorted(csv_header()) or any(
+        len(row) != len(header) for row in reader if row
+    ):
+        raise RefreshError("unexpected time-series columns")
     existing = read_timeseries_csv(timeseries_path)
     fetched = build_reference_observations(
         accessed_date=accessed_date,
@@ -294,18 +330,57 @@ def refresh(
     manifest = _manifest(fetched, monthly, accessed_date, specs)
 
     target_manifest = manifest_path or timeseries_path.with_name(MANIFEST_NAME)
-    staged = timeseries_path.with_name(f".{timeseries_path.name}.tmp")
+    with tempfile.NamedTemporaryFile(
+        dir=timeseries_path.parent, delete=False
+    ) as handle:
+        staged = Path(handle.name)
     staged_manifest: Path | None = None
     try:
         written = write_timeseries_csv(merged, staged)
         read_timeseries_csv(staged)  # the staged file must pass the row contract
         staged_manifest = _stage_json(manifest, target_manifest)
-        _replace_pair(staged, timeseries_path, staged_manifest, target_manifest)
+        _replace_pair(
+            staged, timeseries_path, staged_manifest, target_manifest, previous
+        )
     finally:
         staged.unlink(missing_ok=True)
         if staged_manifest is not None:
             staged_manifest.unlink(missing_ok=True)
     return RefreshResult(written, len(fetched), revisions, manifest)
+
+
+def _read_manifest(
+    path: Path, specs: Sequence[ReferenceSeriesSpec]
+) -> tuple[date, dict]:
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if (
+        not isinstance(manifest, dict)
+        or not _MANIFEST_METADATA.items() <= manifest.items()
+    ):
+        raise ValueError("unexpected schema, start year or reduction")
+    retrieved = date.fromisoformat(manifest["retrieved_date"])
+    entries = manifest["series"]
+    if not isinstance(entries, list):
+        raise ValueError("series must be a list")
+    recorded = {entry["series_id"]: entry for entry in entries}
+    if len(recorded) != len(entries) or set(recorded) != {s.series_id for s in specs}:
+        raise ValueError("expected each pinned series exactly once")
+    for spec in specs:
+        entry = recorded[spec.series_id]
+        for key, value in _series_metadata(spec).items():
+            if entry.get(key) != value:
+                raise ValueError(f"{spec.series_id}: incorrect {key}")
+        for key in ("annual_rows", "monthly_observations"):
+            if type(entry[key]) is not int or entry[key] <= 0:
+                raise ValueError(f"{spec.series_id}: invalid {key}")
+        for key in ("annual_rows_sha256", "observations_sha256"):
+            if not re.fullmatch("[0-9a-f]{64}", entry[key]):
+                raise ValueError(f"{spec.series_id}: invalid {key}")
+        first = date.fromisoformat(entry["first_observation"])
+        last = date.fromisoformat(entry["last_observation"])
+        if not first <= last <= retrieved:
+            raise ValueError(f"{spec.series_id}: inconsistent observation dates")
+    return retrieved, recorded
 
 
 def check_freshness(
@@ -319,9 +394,11 @@ def check_freshness(
     path = manifest_path or timeseries_path.with_name(MANIFEST_NAME)
     if not path.exists():
         return [f"manifest not found: {path.name}; run the refresh"]
-    manifest = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        retrieved, recorded = _read_manifest(path, specs)
+    except (KeyError, TypeError, ValueError) as exc:
+        return [f"invalid reference manifest: {exc}"]
     problems: list[str] = []
-    retrieved = date.fromisoformat(manifest["retrieved_date"])
     age = (today - retrieved).days
     if age > max_age_days:
         problems.append(
@@ -329,12 +406,8 @@ def check_freshness(
             f"(limit {max_age_days})"
         )
     rows = read_timeseries_csv(timeseries_path)
-    recorded = {entry["series_id"]: entry for entry in manifest["series"]}
     for spec in specs:
-        entry = recorded.get(spec.series_id)
-        if entry is None:
-            problems.append(f"{spec.series_id}: pinned series absent from manifest")
-            continue
+        entry = recorded[spec.series_id]
         url = FRED_PAGE.format(series_id=spec.series_id)
         held = [
             row

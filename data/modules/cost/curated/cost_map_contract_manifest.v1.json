@@ -71,7 +71,7 @@
     },
     {
       "path": "data/modules/cost/curated/cost_revision_trails.csv",
-      "sha256": "9120526da1bd74a0896fd28d827dbd91790451bccb9e9a361aae5c02c22fa4b3"
+      "sha256": "24f7241875034ec0b45721e71a10cf703ee557a8481e9884d14da479a0dec704"
     },
     {
       "path": "data/modules/cost/curated/fdas_project_cost_crosswalk.csv",

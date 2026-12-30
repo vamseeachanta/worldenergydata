@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 from datetime import date
 from pathlib import Path
@@ -216,3 +217,80 @@ def test_manifest_write_failure_restores_previous_pair(held: Path, monkeypatch) 
         [held.name, MANIFEST_NAME]
     )
     assert check_freshness(held, ACCESSED) == []
+
+
+def test_partial_fetch_cannot_reset_complete_year_baseline(held):
+    spec = next(s for s in REFERENCE_SERIES if s.series_id == "PCU213111213111")
+    # Synthetic months reproduce the 2013 drilling PPI means with and without December.
+    months = [
+        (
+            day,
+            value if day.year != 2013 else (446.4 if day.month == 12 else 4758.2 / 11),
+        )
+        for day, value in _fetch()(spec.series_id)
+    ]
+    refresh(held, ACCESSED, fetch=lambda _: months, specs=(spec,))
+    [year] = [r for r in _owned(read_timeseries_csv(held)) if r.year == 2013]
+    assert year.value == 433.7167
+    baseline = held.read_bytes()
+    manifest = held.with_name(MANIFEST_NAME).read_bytes()
+    partial = [(d, v) for d, v in months if d != date(2013, 12, 1)]
+    revised = [(d, v * 1.2 if d.year == 2013 else v) for d, v in months]
+    for observations, reason in [(partial, "partial"), (revised, "value moved")]:
+        with pytest.raises(RefreshError, match=reason):
+            refresh(held, ACCESSED, fetch=lambda _: observations, specs=(spec,))
+        assert held.read_bytes() == baseline
+        assert held.with_name(MANIFEST_NAME).read_bytes() == manifest
+
+
+def test_fetch_preserves_concurrent_research_edit(held):
+    rows = read_timeseries_csv(held)
+    rows[0] = rows[0].model_copy(update={"notes": "new research note"})
+
+    def fetch(series):
+        write_timeseries_csv(rows, held)
+        return _fetch()(series)
+
+    with pytest.raises(RefreshError, match="changed"):
+        refresh(held, ACCESSED, fetch=fetch, specs=REFERENCE_SERIES[:1])
+    assert read_timeseries_csv(held) == rows
+    assert not held.with_name(MANIFEST_NAME).exists()
+
+
+def test_refresh_refuses_unrecognized_spreadsheet_columns(held):
+    with held.open(newline="", encoding="utf-8") as f:
+        header, *rows = csv.reader(f)
+    with held.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow([*header, "REVIEW_NOTES"])
+        writer.writerows([*row, "keep"] for row in rows)
+    original = held.read_bytes()
+    with pytest.raises(RefreshError, match="columns"):
+        refresh(held, ACCESSED, fetch=_fetch())
+    assert held.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    "key", ["unit", "retrieved_date", "series", "series_id", "annual_rows"]
+)
+def test_check_refuses_invalid_manifest(held, key, capsys):
+    manifest = refresh(held, ACCESSED, fetch=_fetch()).manifest
+    first = manifest["series"][0]
+    if key == "unit":
+        first[key] = "usd_per_bbl"
+    else:
+        del (manifest if key in manifest else first)[key]
+    held.with_name(MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
+    assert check_freshness(held, ACCESSED)
+    assert main(["--check", "--timeseries", str(held)]) == 1
+    assert "invalid reference manifest" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("bad", ["0", "-1", "NaN", "inf"])
+def test_invalid_held_baseline_rejected(held, bad):
+    refresh(held, ACCESSED, fetch=_fetch(), specs=REFERENCE_SERIES[:1])
+    held.write_bytes(held.read_bytes().replace(b",100.065,", f",{bad},".encode(), 1))
+    original = held.read_bytes()
+    with pytest.raises(RefreshError, match="held"):
+        refresh(held, ACCESSED, fetch=_fetch(), specs=REFERENCE_SERIES[:1])
+    assert held.read_bytes() == original
