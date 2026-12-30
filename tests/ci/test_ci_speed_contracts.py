@@ -48,14 +48,18 @@ def test_lint_checks_only_changed_python_under_the_linted_trees(tmp_path):
     }
 
 
-def test_lint_skips_what_a_full_tree_run_would_skip(tmp_path):
-    _touch(tmp_path, "src/build/a.py", "tests/.venv/b.py", "src/ignored.py")
-    result = lint.select(
-        ["src/build/a.py", "tests/.venv/b.py", "src/ignored.py"],
-        {"src/ignored.py"},
-        tmp_path,
-    )
-    assert result["mode"] == "none"
+def test_flake8_checks_black_exclusions_and_tracked_ignored_files(tmp_path):
+    paths = ["src/build/a.py", "src/_build/rates.py", "src/ignored.py"]
+    changed = paths + ["tests/.venv/b.py", "src/.venv/c.py"]
+    _touch(tmp_path, *changed)
+    result = lint.select(changed, {"src/ignored.py"}, tmp_path)
+    assert result == {"mode": "changed", "format": [], "flake8": paths}
+
+
+def test_flake8_applies_its_own_exclusions(tmp_path):
+    paths = ["src/__pycache__/a.py", "src/demo.egg-info/b.py"]
+    _touch(tmp_path, *paths)
+    assert lint.select(paths, set(), tmp_path)["flake8"] == []
 
 
 @pytest.mark.parametrize("path", sorted(lint.FULL_LINT_PATHS))
@@ -74,7 +78,7 @@ def test_wide_changes_lint_the_full_tree(tmp_path):
 def test_lint_selector_cli_writes_nul_lists(tmp_path):
     _touch(tmp_path, "src/a b.py", "tests/t.py")
     changed = tmp_path / "changed.txt"
-    changed.write_text("src/a b.py\ntests/t.py\n", encoding="utf-8")
+    changed.write_bytes(b"src/a b.py\0tests/t.py\0")
     out = tmp_path / "out"
     result = subprocess.run(
         [
