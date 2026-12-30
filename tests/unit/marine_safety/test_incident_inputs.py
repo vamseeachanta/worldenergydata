@@ -1062,10 +1062,117 @@ def test_csv_clocks_have_no_incident_month(sinkings, tmp_path, dates, expected):
     assert foundering["by_month"] == fatality["by_month"] == expected
 
 
-def test_normalize_requires_a_frame_and_known_source(sinkings):
+@pytest.mark.parametrize(
+    "dates, expected",
+    [
+        (
+            ["2020-01-01T12:00:00Z", "13:50:00 -0500 (EST)"],
+            {"2020-01": {"incident_id": 2, "fatalities": 4}},
+        ),
+        (
+            ["20200101", None],
+            {"2020-01": {"incident_id": 2, "fatalities": 4}},
+        ),
+        (
+            ["2020-01-31T23:30:00-05:00", "2020-02-01T00:30:00+05:00"],
+            {
+                "2020-01": {"incident_id": 2, "fatalities": 4},
+                "2020-02": {"incident_id": 1, "fatalities": 1},
+            },
+        ),
+    ],
+    ids=["utc-and-clock", "compact-and-blank", "local-month-boundary"],
+)
+def test_verified_incident_months(inputs, sinkings, dates, expected):
+    root, manifest_path, manifest = inputs
+    fetcher = module("incident_inputs")
+    tsb = manifest["sources"][0]
+    path = root / tsb["path"]
+    sinkings["OccDate"] = dates
+    sinkings["TotalDeaths"] = [2, 1]
+    sinkings.to_csv(path, index=False)
+    tsb["sha256"] = fetcher.sha256(path)
+    # Only E is blank. A, B and D are fatal founderings with 2 + 1 + 2 deaths.
+    manifest["counts"].update(
+        excluded_empty_description_rows=1,
+        analysed_rows=4,
+        foundering_rows=3,
+        fatal_incident_rows=3,
+    )
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    data = fetcher.load_inputs(root, manifest_path)
+    report = module("generate_incident_report")
+    foundering = report.analyze_founderings(data["foundering"])
+    fatality = report.analyze_fatalities(data["fatality"])
+    assert foundering["total"] == fatality["total"] == 3
+    assert foundering["total_fatalities"] == fatality["total_deaths"] == 5
+    assert foundering["by_month"] == fatality["by_month"] == expected
+
+
+def test_dlp_compact_date_survives_blank(inputs):
+    root, _, manifest = inputs
+    path = root / manifest["sources"][1]["path"]
+    fetcher = module("incident_inputs")
+    dlp = fetcher.read_source(path, "dlp_historical")
+    dlp["Date"] = [None, "20200104", None]
+    dlp.to_csv(path, index=False)
+    source = fetcher.read_source(path, "dlp_historical")
+    dates = fetcher.normalize(source, "dlp_historical")["date"]
+    assert dates.isna().tolist() == [True, False, True]
+    assert dates.iloc[1].isoformat() == "2020-01-04T00:00:00"
+
+
+def test_normalize_keeps_local_time_without_zone(sinkings):
+    sinkings["OccDate"] = ["2020-01-31T23:30:00-05:00", "02/01/20 00:30:00"]
+    dates = module("incident_inputs").normalize(sinkings, "canadian_tsb")["date"]
+    assert dates.dt.tz is None
+    assert dates.dt.strftime("%Y-%m-%d %H:%M").tolist() == [
+        "2020-01-31 23:30",
+        "2020-02-01 00:30",
+    ]
+
+
+def test_only_complete_date_text_supplies_a_month(sinkings):
+    from datetime import datetime, timedelta
+
+    import numpy as np
+    import pandas as pd
+
+    invalid = [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "s"),
+        timedelta(days=1),
+        np.datetime64("2020-01-01"),
+        datetime(2020, 1, 1),
+        np.int32(20200101),
+        1j,
+        "2020",
+        "2020-02",
+        "2020-02-30",
+        "2020-01-01 garbage",
+        "2020-01-01T",
+        "2020-01-01T00:00:00+00:90",
+    ]
+    normalize = module("incident_inputs").normalize
+    frame = sinkings.reindex(range(len(invalid)))
+    frame["OccDate"] = pd.Series(invalid, dtype=object)
+    assert normalize(frame, "canadian_tsb")["date"].isna().all()
+    frame["OccDate"] = np.nan
+    assert normalize(frame, "canadian_tsb")["date"].isna().all()
+
+
+def test_incident_input_arguments(sinkings, inputs):
+    from datetime import datetime, timedelta
+
     import numpy as np
 
-    normalize = module("incident_inputs").normalize
+    fetcher = module("incident_inputs")
+    root, _, manifest = inputs
+    path = root / manifest["sources"][0]["path"]
     for invalid in (
         True,
         np.bool_(False),
@@ -1073,14 +1180,21 @@ def test_normalize_requires_a_frame_and_known_source(sinkings):
         np.nan,
         None,
         np.timedelta64(1, "s"),
+        timedelta(days=1),
         np.datetime64("2020-01-01"),
+        datetime(2020, 1, 1),
+        np.int32(1),
         1j,
         "unknown",
     ):
         with pytest.raises(ValueError, match="source"):
-            normalize(sinkings, invalid)
+            fetcher.normalize(sinkings, invalid)
         with pytest.raises(ValueError, match="DataFrame"):
-            normalize(invalid, "canadian_tsb")
+            fetcher.normalize(invalid, "canadian_tsb")
+        with pytest.raises(ValueError, match="source"):
+            fetcher.read_source(path, invalid)
+        with pytest.raises(ValueError, match="path"):
+            fetcher.read_source(invalid, "canadian_tsb")
 
 
 @pytest.mark.parametrize("action", ["fetch", "verify"])

@@ -16,6 +16,8 @@ from pathlib import Path
 import pandas as pd
 from requests import HTTPError, RequestException, get
 
+from worldenergydata.common.validation import EnumRule
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = REPO_ROOT / "config/marine_safety_input_manifest.json"
 UNKNOWN = "NOT_EVALUATED"
@@ -73,6 +75,7 @@ REQUIRED_COLUMNS = {
         "Numberdeaths",
     },
 }
+SOURCE_ID = EnumRule("source_id", set(REQUIRED_COLUMNS))
 
 
 def sha256(path):
@@ -84,8 +87,19 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def read_source(path, source_id):
-    frame = pd.read_csv(path, encoding="utf-8-sig", low_memory=False)
+def read_source(path: str | Path, source_id: str) -> pd.DataFrame:
+    """Read a nonempty local CSV path for canadian_tsb or dlp_historical."""
+    if not isinstance(source_id, str) or not SOURCE_ID.validate(source_id).is_valid:
+        raise ValueError("Unknown incident source")
+    if not isinstance(path, (str, Path)) or not Path(path).is_file():
+        raise ValueError("Expected a local incident CSV path")
+    # A blank in a column of YYYYMMDD dates must not turn the rest into floats.
+    frame = pd.read_csv(
+        path,
+        encoding="utf-8-sig",
+        low_memory=False,
+        dtype={"OccDate": "string", "Date": "string"},
+    )
     missing = REQUIRED_COLUMNS[source_id] - set(frame.columns)
     if missing:
         raise ValueError(f"Required columns missing for {source_id}: {sorted(missing)}")
@@ -97,12 +111,13 @@ def read_source(path, source_id):
 def normalize(frame: pd.DataFrame, source_id: str) -> pd.DataFrame:
     """Normalize a Canadian TSB or historical DLP CSV frame from read_source.
 
-    Keep every row. Missing dates, invalid date text and standalone clocks
-    have no incident month. Missing casualty counts remain unknown.
+    Keep every row. Accept YYYY-MM-DD, YYYYMMDD and M/D/YY or M/D/YYYY
+    text with optional local time and UTC offset. Other values have no
+    incident month. Missing casualty counts remain unknown.
     """
     if not isinstance(frame, pd.DataFrame):
         raise ValueError("Expected an incident DataFrame")
-    if not isinstance(source_id, str) or source_id not in REQUIRED_COLUMNS:
+    if not isinstance(source_id, str) or not SOURCE_ID.validate(source_id).is_valid:
         raise ValueError("Unknown incident source")
     tsb = source_id == "canadian_tsb"
 
@@ -112,22 +127,20 @@ def normalize(frame: pd.DataFrame, source_id: str) -> pd.DataFrame:
     def number(name):
         return pd.to_numeric(frame.get(name, float("nan")), errors="raise")
 
-    dates = frame["OccDate" if tsb else "Date"].astype("string")
-    # A clock can include both an offset and a zone label. Without a date
-    # pandas may supply today's date and mix aware and naive timestamps.
-    clock = dates.str.fullmatch(
-        r"\s*\d{1,2}(?::[\d:.,]+|\s*[ap]\.?m)[a-z.\s]*"
-        r"(?:[+-]\d{1,2}(?::?\d{2})?\s*)?"
-        r"(?:\([a-z.\s]+\)\s*)?",
-        case=False,
-    )
+    dates = frame["OccDate" if tsb else "Date"]
+    text = dates.where(dates.map(lambda value: isinstance(value, str))).astype("string")
+    # Require a written day. Capture the local timestamp without its offset
+    # because converting to UTC can move the incident into a different month.
+    day = r"(?:\d{8}|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/(?:\d{2}|\d{4}))"
+    time = r"[Tt ]\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?"
+    offset = r"(?:[Zz]|\s*[+-](?:[01]\d|2[0-3]):?[0-5]\d)"
+    parts = text.str.extract(rf"^\s*({day})(?:({time}){offset}?)?\s*$")
+    local = parts[0] + parts[1].fillna("")
 
     return pd.DataFrame(
         {
             "incident_id": column("OccID" if tsb else "BARDID"),
-            "date": pd.to_datetime(
-                dates.mask(clock), errors="coerce", format="mixed"
-            ),
+            "date": pd.to_datetime(local, errors="coerce", format="mixed"),
             "vessel_name": "",
             "description": column("Summary" if tsb else "Redactednarrative"),
             "severity": column("OccClassDisplayEng", "Unknown") if tsb else "Unknown",
