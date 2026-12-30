@@ -162,7 +162,14 @@ def test_only_directly_supported_values_change(review):
     for seed in rows("terminals_seed.csv"):
         entry = review[seed["terminal_id"]]
         assert seed["terminal_name"] == entry["old_name"]
-        if seed["status"] != entry["old_status"]:
+        if seed["status"] == "unknown":
+            assert seed["terminal_id"] in {
+                "jaigarh_fsru_india",
+                "terminal_gas_sul_fsru_brazil",
+            }
+            assert entry["status_agreement"] == UNKNOWN
+            assert "status" not in seed["verified_fields"].split(";")
+        elif seed["status"] != entry["old_status"]:
             assert seed["status"] == entry["source_status"]
         old = entry["old_capacity_mtpa"]
         current = seed["capacity_mtpa"] or UNKNOWN
