@@ -24,6 +24,14 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
+from pandas.api.types import is_integer
+
+from worldenergydata.common.validation.rules import (
+    LengthRule,
+    PatternRule,
+    RequiredRule,
+)
+
 SOURCE_URL = "https://nemweb.com.au/Reports/CURRENT/STTM/"
 REPORT_ID = "int651_v1_ex_ante_market_price_rpt_1"
 # Publisher header of REPORT_ID, observed 2026-12-25; no inferred unit suffixes.
@@ -41,12 +49,22 @@ COLUMNS = (
     "report_datetime",
 )
 # AEMO STTM Reports Specifications v19.1 §5.4.1, checked together in _record.
-OPTIONAL = (
-    "schedule_identifier",
-    "cap_applied",
-    "administered_price_cap",
-    "schedule_price",
+_OPTIONAL_PRICES = ("administered_price_cap", "schedule_price")
+OPTIONAL = ("schedule_identifier", "cap_applied", *_OPTIONAL_PRICES)
+# AEMO STTM Reports Specifications v19.1 §§2.1 and 2.3. Numeric(15,4)
+# leaves 15 - 4 = 11 integer digits, including the first nonzero digit.
+_PRINTABLE = PatternRule("field", r"[\x20-\x7e]*\Z")
+_FIELD_RULES = tuple(
+    RequiredRule(column, error_message="missing record identity, price or date")
+    for column in COLUMNS
+    if column not in OPTIONAL
+) + (
+    LengthRule("hub_identifier", max_length=10),
+    LengthRule("hub_name", max_length=255),
 )
+_SCHEDULE = PatternRule("schedule_identifier", r"(?:0|[1-9][0-9]*)\Z")
+_PRICE = PatternRule("price", r"-?(?:0|[1-9][0-9]{0,10})(?:\.[0-9]{1,4})?\Z")
+_PRICE_COLUMNS = ("ex_ante_market_price", *_OPTIONAL_PRICES)
 # English month abbreviations as written in the observed file ("02 Dec 2026");
 # parsed without the process locale.
 _MONTHS = {
@@ -145,16 +163,16 @@ class STTMPriceInspection:
 
 
 def _decimal(value: str, column: str) -> Decimal:
-    # Check numeric(15,4) before Decimal can discard separators or expand exponents.
+    """Read a numeric(15,4) token for one of the three INT651 price columns."""
+    if not isinstance(column, str) or column not in _PRICE_COLUMNS:
+        raise ValueError("invalid price column")
+    if not isinstance(value, str):
+        raise ValueError(f"invalid {column}")
     if value.lower().lstrip("+-") in ("nan", "inf", "infinity"):
         raise ValueError(f"non-finite {column}")
-    if not re.fullmatch(r"[+-]?[0-9]{1,11}(?:\.[0-9]{1,4})?", value):
+    if not _PRICE.validate(value).is_valid:
         raise ValueError(f"invalid {column}")
     return Decimal(value)
-
-
-def _optional_decimal(value: str, column: str) -> Decimal | None:
-    return _decimal(value, column) if value.strip() else None
 
 
 def _month(name: str) -> int:
@@ -188,26 +206,39 @@ def _datetime(value: str) -> datetime:
 
 
 def _record(row: dict[str, str]) -> STTMExAntePrice:
-    # csv handles double quotes. INT651 also permits single-quoted literals.
-    hub = row["hub_identifier"]
-    if hub.startswith("'") != hub.endswith("'"):
-        raise ValueError("invalid hub identifier")
-    if hub.startswith("'"):
-        row["hub_identifier"] = hub[1:-1]
-    if any(not row[column].strip() for column in COLUMNS if column not in OPTIONAL):
-        raise ValueError("missing record identity, price or date")
+    """Validate one complete INT651 row of printable ASCII CSV fields."""
+    if not isinstance(row, dict) or row.keys() != set(COLUMNS):
+        raise ValueError("malformed source row")
+    row = row.copy()
+    for column, value in row.items():
+        if not isinstance(value, str):
+            raise ValueError("malformed source row")
+        if not _PRINTABLE.validate(value).is_valid:
+            raise ValueError(f"invalid character in {column}")
+        # csv handles double quotes. Decode single quotes before testing
+        # presence, lengths, flags or the gas date/hub key (§2.1.5).
+        if value == "'" or value.startswith("'") != value.endswith("'"):
+            raise ValueError(f"invalid quoting in {column}")
+        if value.startswith("'"):
+            row[column] = value[1:-1]
+    for rule in _FIELD_RULES:
+        result = rule.validate(row[rule.field_name])
+        if not result.is_valid:
+            raise ValueError(result.error_message)
     flag = row["administered_price_period"]
     if flag not in ("Y", "N"):
         raise ValueError("invalid administered_price_period")
     schedule = row["schedule_identifier"]
-    if (schedule or flag == "N") and not re.fullmatch(r"[0-9]+", schedule):
+    if (schedule or flag == "N") and not _SCHEDULE.validate(schedule).is_valid:
         raise ValueError("invalid schedule identifier")
     cap = row["cap_applied"]
     if (flag == "Y" and cap not in ("Y", "N")) or (flag == "N" and cap):
         raise ValueError("invalid cap_applied")
-    for column in ("administered_price_cap", "schedule_price"):
-        if bool(row[column].strip()) != (cap == "Y"):
+    optional_prices = {}
+    for column in _OPTIONAL_PRICES:
+        if bool(row[column]) != (cap == "Y"):
             raise ValueError(f"{column} inconsistent with cap_applied")
+        optional_prices[column] = _decimal(row[column], column) if row[column] else None
     return STTMExAntePrice(
         gas_date=_date(row["gas_date"]),
         hub_identifier=row["hub_identifier"],
@@ -218,10 +249,8 @@ def _record(row: dict[str, str]) -> STTMExAntePrice:
         ),
         administered_price_period=flag == "Y",
         cap_applied=cap or None,
-        administered_price_cap=_optional_decimal(
-            row["administered_price_cap"], "administered_price_cap"
-        ),
-        schedule_price=_optional_decimal(row["schedule_price"], "schedule_price"),
+        administered_price_cap=optional_prices["administered_price_cap"],
+        schedule_price=optional_prices["schedule_price"],
         approval_datetime=_datetime(row["approval_datetime"]),
         report_datetime=_datetime(row["report_datetime"]),
     )
@@ -230,19 +259,24 @@ def _record(row: dict[str, str]) -> STTMExAntePrice:
 def inspect_sttm_ex_ante_csv(
     raw: bytes, *, max_bytes: int, max_rows: int
 ) -> STTMPriceInspection:
-    """Validate one INT651 CSV; resource budgets are required caller inputs.
+    """Read printable ASCII INT651 CSV bytes with positive integer limits.
+
+    Both byte and row limits accept Python and NumPy integer scalars.
+    Booleans, time intervals and non-integers are invalid.
 
     Header drift, malformed rows and duplicate gas date/hub keys fail instead
     of returning partial output. Source row order and Decimal values are
     retained. Administered-price rows are kept and flagged, not dropped.
     """
+    if not isinstance(raw, bytes):
+        raise ValueError("source must be CSV bytes")
     for name, budget in (("byte", max_bytes), ("row", max_rows)):
-        if type(budget) is not int or budget <= 0:
+        if not is_integer(budget) or budget <= 0:
             raise ValueError(f"{name} budget must be a positive integer")
     if len(raw) > max_bytes:
         raise ValueError("source byte budget exceeded")
     try:
-        stream = io.StringIO(raw.decode("utf-8-sig"), newline="")
+        stream = io.StringIO(raw.decode("utf-8"), newline="")
     except UnicodeDecodeError as exc:
         raise ValueError("source is not UTF-8 CSV") from exc
     reader = csv.DictReader(stream, strict=True)
@@ -255,8 +289,6 @@ def inspect_sttm_ex_ante_csv(
         for row in reader:
             if len(records) >= max_rows:
                 raise ValueError("source row budget exceeded")
-            if None in row or any(value is None for value in row.values()):
-                raise ValueError("malformed source row")
             record = _record(row)
             key = (record.gas_date, record.hub_identifier)
             if key in seen:
