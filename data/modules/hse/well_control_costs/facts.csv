@@ -11,7 +11,6 @@ bsee-20000228-mc538,activity,drilling,,published,,bsee-20000228-mc538-panel,duri
 bsee-20000228-mc538,oil_spilled,150-200,bbl,published,,bsee-20000228-mc538-panel,Approximately 150-200 barrels of crude oil were released to the sea.
 bsee-20010301-ei284,activity,drilling,,published,,bsee-20010301-ei284-panel,aboard the rig Ensco 51 during drilling operations
 bsee-20010301-ei284,deaths,0,,published,source states no loss of life / no injuries,bsee-20010301-ei284-panel,kill operations were completed. There were no injuries.
-bsee-20010301-ei284,facility_lost,yes,,published,rig substructure and derrick,bsee-20010301-ei284-panel,The Ensco 51 substructure and derrick were completely destroyed
 bsee-20010301-ei284,water_depth,191,ft,published,,bsee-20010301-ei284-panel,well would be located in 191 feet of water.
 bsee-20010509-hia368,activity,drilling,,published,,bsee-20010509-hia368-panel,resulting from drilling operations by Devon Energy Production Company
 bsee-20010706-ei277,activity,workover,,published,,bsee-20010706-ei277-panel,during workover operations on Tri-Union Development
@@ -68,8 +67,7 @@ elgin-2012,activity,other,,published,well kill on plugged G4 production well,myc
 elgin-2012,days_to_control,51,days,published,,scotlegal-elgin-2015,began leaking in March 2012 for 51 days
 elgin-2012,deaths,0,,published,,total-amf-20120327,"238 personnel have been evacuated onshore, and no injuries have been reported"
 elgin-2012,facility_lost,no,,published,production restarted 9 March 2013,total-amf-20130311,Elgin/Franklin area on 9 March 2013
-elgin-2012,oil_spilled,30,m3,published,"about; sheen of drilling mud and/or light condensate, estimate of 27 Mar 2012",total-amf-20120327,representing a volume estimated today at about 30 m3
-elgin-2012,water_depth,90,m,published,"around; relief well site, 2 km east of the Elgin complex",total-amf-20120420,in water depths of around 90
+elgin-2012,water_depth,93,m,published,approximately; Elgin field,opred-elgin-es-2017,in a water depth of approximately 93 metres
 elgin-2012,wellhead,surface,,inferred,source places the wellhead on a wellhead platform; 'surface' is our reading,total-amf-20120406,the leak is coming from the G4 wellhead at WHP
 eugene-island-215-1971,activity,production,,published,,usgs-of-80-101,"were spent in controlling the October 16, 1971, production blowout"
 eugene-island-215-1971,days_to_control,55,days,published,,usgs-of-80-101,burned in a fire that raged for 55 days
@@ -85,12 +83,13 @@ gullfaks-c-2010,activity,drilling,,published,,industriminne-gullfaks,Planning of
 gullfaks-c-2010,days_to_control,2,months,published,to restore barrier no. 2,statoil-20101105,We spent two months restoring barrier no. 2 in the well
 gullfaks-c-2010,deaths,0,,published,source states no loss of life / no injuries,statoil-20101105,The incident did not result in any injuries or environmental damage.
 hercules-265-2013,activity,completion,,published,,bsee-st220-panel-2015,"On July 23, 2013, Walter Oil & Gas Corporation (“Walter”) was completing a well"
-hercules-265-2013,control_date,2013-07-25,,published,flow stopped by natural bridging,bsee-st220-panel-2015,"By July 25, 2013 the flow of gas had stopped"
+hercules-265-2013,control_date,2013-07-25,,published,flow stopped by natural bridging (date conflicts: panel narrative gives bridging at 21:45 on 26 July after 71 h of fire; panel summary and BSEE chronology say flow stopped by 25 July),bsee-st220-panel-2015,"By July 25, 2013 the flow of gas had stopped"
+hercules-265-2013,control_date,2013-07-26,,published,well bridged naturally (date conflicts: panel narrative gives bridging at 21:45 on 26 July after 71 h of fire; panel summary and BSEE chronology say flow stopped by 25 July),bsee-st220-panel-2015,"caused the Well to bridge naturally at 2145 hrs, 26 July"
 hercules-265-2013,control_date,2013-08-10,,published,surface plugs set,bsee-st220-panel-2015,Surface plugs were set by 10 August 2013.
 hercules-265-2013,control_date,2013-11-12,,published,relief well completed,bsee-st220-panel-2015,The relief well was completed on 12 November 2013
-hercules-265-2013,days_to_control,71,hours,published,burning until the well bridged naturally,bsee-st220-panel-2015,"After burning for 71 hrs, the well naturally bridged."
 hercules-265-2013,deaths,0,,published,source states no loss of life / no injuries,bsee-20130723-st220-panel,successfully evacuated with no injuries before the well ignited.
 hercules-265-2013,facility_lost,yes,,published,platform destroyed; rig constructive total loss,hero-pr-2013-12-23,the Rig is a constructive total loss
+hercules-265-2013,fire_duration,71,hours,published,"ignited about 22:50 on 23 July 2013; burning, not time to control",bsee-st220-panel-2015,"ignited at approximately 2250 hrs, 23 July 2013, and burned for 71 hours"
 hercules-265-2013,water_depth,154,ft,published,,bsee-st220-panel-2015,approximately 154 ft water depth
 high-island-a443-2012,activity,workover,,published,recompletion,bsee-hia443-district,X WORKOVER
 high-island-a443-2012,oil_spilled,9.34,gal,published,,bsee-hia443-district,An estimated 9.34 gallons of oil was determined to have entered

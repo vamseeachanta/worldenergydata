@@ -51,6 +51,7 @@ SOURCE_TYPES = {
 FACT_UNITS = {
     "water_depth": {"ft", "m"},
     "days_to_control": {"days", "hours", "months"},
+    "fire_duration": {"hours"},
     "oil_spilled": {"bbl", "m3", "tonnes", "gal", "bbl/day", "tonnes/day"},
     "deaths": {""},
     "activity": {""},
@@ -67,6 +68,8 @@ LINK_PATTERNS = (
 )
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _NUMBER = re.compile(r"^\d+(\.\d+)?(-\d+(\.\d+)?)?$")
+# One plain decimal: refuses NaN, inf, blanks, signs, exponents and ranges.
+_DECIMAL = re.compile(r"^\d+(\.\d+)?$")
 
 
 def data_dir(project_root: Path | None = None) -> Path:
@@ -154,6 +157,29 @@ class Dataset:
     fx_rates: tuple[FxRate, ...]
 
 
+EVENT_COLUMNS = tuple(f.name for f in fields(Event)) + (
+    "water_depth",
+    "activity",
+    "wellhead",
+    "deaths",
+    "oil_spilled",
+    "facility_lost",
+    "fire_duration",
+    "control_dates",
+    "control_notes",
+    "days_to_control",
+    "costs",
+    "final_costs",
+)
+COST_COLUMNS = tuple(f.name for f in fields(Cost)) + (
+    "fx_rate_usd_per_unit",
+    "escalation_factor",
+    "usd_2026_mm",
+    "index_used",
+    "usd_2026_note",
+)
+
+
 def _read(path: Path, cls):
     names = [f.name for f in fields(cls)]
     with path.open(newline="", encoding="utf-8") as fh:
@@ -197,8 +223,44 @@ def _quote_errors(where: str, quote: str) -> list[str]:
 
 
 def validate(data: Dataset) -> list[str]:
-    """Return every problem found; an empty list means the dataset is usable."""
+    """Return every problem found; an empty list means the dataset is usable.
+
+    Accepted input: a :class:`Dataset` whose five tables are tuples or lists of
+    their record type with every field a ``str`` (as :func:`load` gives).
+    Any other value in a field (bool, NumPy scalar, None, NaN, datetime,
+    timedelta, complex) is reported, as is malformed text: amounts and rates
+    must be plain positive decimals, so ``NaN``, ``inf``, blanks and zero fail.
+    """
+    if not isinstance(data, Dataset):
+        raise TypeError("validate needs a Dataset (see load)")
     errors: list[str] = []
+    for table, cls in (
+        ("events", Event),
+        ("facts", Fact),
+        ("costs", Cost),
+        ("sources", Source),
+        ("fx_rates", FxRate),
+    ):
+        records = getattr(data, table)
+        if not isinstance(records, (tuple, list)):
+            return [f"{table}: must be a tuple or list of {cls.__name__}"]
+        for i, record in enumerate(records):
+            if not isinstance(record, cls):
+                return [f"{table}[{i}]: must be a {cls.__name__}"]
+            bad = [
+                f.name
+                for f in fields(cls)
+                if not isinstance(getattr(record, f.name), str)
+            ]
+            if bad:
+                return [f"{table}[{i}]: fields {bad} must be text"]
+    for table, name in (
+        ("events", "events.csv"),
+        ("costs", "costs.csv"),
+        ("sources", "sources.csv"),
+    ):
+        if not getattr(data, table):
+            errors.append(f"{name} has no rows; the dataset is unusable")
     events = {e.event_id: e for e in data.events}
     sources = {s.source_id: s for s in data.sources}
     fx = {(r.currency, r.year) for r in data.fx_rates}
@@ -248,8 +310,17 @@ def validate(data: Dataset) -> list[str]:
             "days_to_control",
         } and not _NUMBER.match(f.value):
             errors.append(f"{where}: {f.field} must be a number or a range")
-        if f.field == "control_date" and not _iso(f.value):
-            errors.append(f"{where}: control_date must be YYYY-MM-DD")
+        if f.field == "fire_duration" and not _DECIMAL.match(f.value):
+            errors.append(f"{where}: fire_duration must be a number")
+        if f.field == "control_date":
+            if not _iso(f.value):
+                errors.append(f"{where}: control_date must be YYYY-MM-DD")
+            elif (
+                f.event_id in events
+                and _iso(events[f.event_id].date)
+                and f.value < events[f.event_id].date
+            ):
+                errors.append(f"{where}: control_date precedes the event date")
         if f.field == "activity" and f.value not in ACTIVITIES:
             errors.append(f"{where}: activity must be one of {sorted(ACTIVITIES)}")
         if f.field == "wellhead" and f.value not in {"surface", "subsea"}:
@@ -265,11 +336,7 @@ def validate(data: Dataset) -> list[str]:
             errors.append(f"{where}: unknown event")
         if c.source_id not in sources:
             errors.append(f"{where}: unknown source")
-        try:
-            amount = float(c.amount)
-            if not amount > 0:
-                raise ValueError
-        except ValueError:
+        if not _DECIMAL.match(c.amount) or not float(c.amount) > 0:
             errors.append(f"{where}: amount must be a positive number")
         if c.scale not in SCALES:
             errors.append(f"{where}: scale must be one of {sorted(SCALES)}")
@@ -277,6 +344,8 @@ def validate(data: Dataset) -> list[str]:
             errors.append(f"{where}: currency must be a three-letter code")
         if not re.fullmatch(r"\d{4}", c.money_year):
             errors.append(f"{where}: money_year must be a year")
+        elif int(c.money_year) > TARGET_YEAR:
+            errors.append(f"{where}: money_year after {TARGET_YEAR}")
         elif c.currency != "USD" and (c.currency, c.money_year) not in fx:
             errors.append(f"{where}: no exchange rate for {c.currency} {c.money_year}")
         if c.amount_basis not in AMOUNT_BASES:
@@ -316,7 +385,19 @@ def validate(data: Dataset) -> list[str]:
                 f"{where}: trade press must name the official source it quotes"
             )
 
+    pairs = [(r.currency, r.year) for r in data.fx_rates]
+    dupes = {p for p in pairs if pairs.count(p) > 1}
+    if dupes:
+        errors.append(f"duplicate fx currency-year pairs: {sorted(dupes)}")
     for r in data.fx_rates:
+        if not re.fullmatch(r"[A-Z]{3}", r.currency) or r.currency == "USD":
+            errors.append(f"fx {r.currency} {r.year}: currency must be a non-USD code")
+        if not re.fullmatch(r"\d{4}", r.year):
+            errors.append(f"fx {r.currency} {r.year}: year must be a year")
+        if not _DECIMAL.match(r.rate) or not float(r.rate) > 0:
+            errors.append(
+                f"fx {r.currency} {r.year}: rate must be a finite positive number"
+            )
         if r.source_id not in sources:
             errors.append(f"fx {r.currency} {r.year}: unknown source")
         if r.quote_direction not in {"usd_per_currency", "currency_per_usd"}:
@@ -337,8 +418,20 @@ def _escalator(root: Path | None):
     return CostEscalator(read_timeseries_csv(curated / "cost_component_timeseries.csv"))
 
 
+def _checked(data: Dataset) -> None:
+    errors = validate(data)
+    if errors:
+        raise ValueError("invalid dataset: " + "; ".join(errors[:5]))
+
+
 def cost_table(data: Dataset, root: Path | None = None) -> list[dict[str, str]]:
-    """One row per published cost, with the derived 2026 USD value (USD million)."""
+    """One row per published cost, with the derived 2026 USD value (USD million).
+
+    ``data`` must pass :func:`validate` (else ``ValueError``). A money year
+    gets a 2026 value only where the held index covers it without
+    extrapolation (1998 to 2026 with the current index file).
+    """
+    _checked(data)
     escalator = _escalator(root)
     fx = {(r.currency, r.year): r for r in data.fx_rates}
     out = []
@@ -354,6 +447,8 @@ def cost_table(data: Dataset, root: Path | None = None) -> list[dict[str, str]]:
         notes = []
         try:
             esc = escalator.factor(int(c.money_year), TARGET_YEAR, public_only=True)
+            if any(step.get("method") == "extrapolated" for step in esc.trace):
+                raise ValueError("extrapolated index point")
         except ValueError:
             row.update(escalation_factor="", usd_2026_mm="")
             notes.append(
@@ -363,6 +458,10 @@ def cost_table(data: Dataset, root: Path | None = None) -> list[dict[str, str]]:
             row["escalation_factor"] = f"{esc.factor:.6f}"
             row["usd_2026_mm"] = f"{nominal * rate * esc.factor / 1e6:.6g}"
             row["index_used"] = esc.index_used
+            notes.append(
+                "method assumption: capital-cost PPI blend applied to a "
+                f"{c.covers} cost; {esc.note}"
+            )
         if c.amount_basis == "per_day":
             notes.append("rate per day, not a total; do not add to totals")
         if c.overlaps_with:
@@ -371,7 +470,7 @@ def cost_table(data: Dataset, root: Path | None = None) -> list[dict[str, str]]:
             )
         row.setdefault("index_used", "")
         row["usd_2026_note"] = "; ".join(notes)
-        out.append(row)
+        out.append({k: row[k] for k in COST_COLUMNS})
     return out
 
 
@@ -380,7 +479,12 @@ def _days_between(start: str, end: str) -> int:
 
 
 def event_table(data: Dataset) -> list[dict[str, str]]:
-    """One row per event: identity, published facts, and the count of costs."""
+    """One row per event: identity, published facts, and the count of costs.
+
+    ``data`` must pass :func:`validate` (else ``ValueError``). Each control
+    date is a separate milestone; derived day counts are given for each.
+    """
+    _checked(data)
     facts: dict[str, dict[str, list[Fact]]] = {}
     for f in data.facts:
         facts.setdefault(f.event_id, {}).setdefault(f.field, []).append(f)
@@ -403,22 +507,32 @@ def event_table(data: Dataset) -> list[dict[str, str]]:
             "deaths",
             "oil_spilled",
             "facility_lost",
+            "fire_duration",
         ):
             row[field] = "; ".join(dict.fromkeys(show(f) for f in got.get(field, [])))
-        dates = sorted(f.value for f in got.get("control_date", []))
+        milestones = sorted(got.get("control_date", []), key=lambda f: f.value)
+        dates = list(dict.fromkeys(f.value for f in milestones))
         row["control_dates"] = "; ".join(dates)
+        row["control_notes"] = "; ".join(
+            f"{f.value}: {f.note}" for f in milestones if f.note
+        )
         if got.get("days_to_control"):
             row["days_to_control"] = "; ".join(show(f) for f in got["days_to_control"])
-        elif dates:
+        elif len(dates) == 1:
             row["days_to_control"] = (
                 f"{_days_between(e.date, dates[0])} days (derived from dates)"
+            )
+        elif dates:
+            row["days_to_control"] = (
+                "; ".join(f"{_days_between(e.date, d)} days to {d}" for d in dates)
+                + " (derived from dates)"
             )
         else:
             row["days_to_control"] = ""
         own = costs.get(e.event_id, [])
         row["costs"] = str(len(own))
         row["final_costs"] = str(sum(c.status == "final" for c in own))
-        rows.append(row)
+        rows.append({k: row[k] for k in EVENT_COLUMNS})
     return rows
 
 
@@ -451,7 +565,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"{key}: {value}")
         return 0
     rows = event_table(data) if args.table == "events" else cost_table(data, args.root)
-    writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]), lineterminator="\n")
+    columns = EVENT_COLUMNS if args.table == "events" else COST_COLUMNS
+    writer = csv.DictWriter(sys.stdout, fieldnames=columns, lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)
     return 0

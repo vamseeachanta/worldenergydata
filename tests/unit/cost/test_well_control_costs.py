@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import csv
+import dataclasses
+import datetime
 import math
 import re
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from worldenergydata.cost import well_control_costs as wcc
@@ -23,9 +26,22 @@ def dataset():
 
 @pytest.fixture()
 def copy(tmp_path):
-    target = tmp_path / "well_control_costs"
+    target = wcc.data_dir(tmp_path)
     shutil.copytree(DATA, target)
     return target
+
+
+def _rows(path: Path) -> tuple[list[dict], list[str]]:
+    with path.open(newline="", encoding="utf-8") as fh:
+        reader = csv.DictReader(fh)
+        return list(reader), list(reader.fieldnames)
+
+
+def _write(path: Path, rows: list[dict], cols: list[str]) -> None:
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=cols, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def _edit(path: Path, match: dict, change: dict) -> None:
@@ -247,3 +263,163 @@ def test_no_cost_is_invented_for_events_without_one(dataset):
         "santa-barbara-platform-a-1969",
     ):
         assert event_id not in with_cost
+
+
+@pytest.mark.parametrize(
+    "rate", ["NaN", "nan", "inf", "0", "0.0", "", "-1.0359", "1e0", "x"]
+)
+def test_bad_exchange_rates_are_refused(copy, rate):
+    _edit(copy / "fx_rates.csv", {"currency": "AUD", "year": "2012"}, {"rate": rate})
+    errors = wcc.validate(wcc.load(copy))
+    assert any("rate must be a finite positive number" in e for e in errors), errors
+    with pytest.raises(ValueError, match="invalid dataset"):
+        wcc.cost_table(wcc.load(copy), root=ROOT)
+
+
+def test_zero_nok_rate_is_refused_not_divided(copy):
+    _edit(copy / "fx_rates.csv", {"currency": "NOK", "year": "2005"}, {"rate": "0"})
+    assert wcc.main(["--root", str(copy.parents[3]), "--table", "costs"]) == 1
+
+
+def test_duplicate_currency_year_rate_is_refused(copy):
+    rows, cols = _rows(copy / "fx_rates.csv")
+    rows.append(dict(rows[0], rate="0.6951"))
+    _write(copy / "fx_rates.csv", rows, cols)
+    errors = wcc.validate(wcc.load(copy))
+    assert any("duplicate fx currency-year pairs" in e for e in errors), errors
+
+
+@pytest.mark.parametrize("amount", ["inf", "NaN", "1e3", "-4", "0"])
+def test_nonfinite_or_nonpositive_amounts_are_refused(copy, amount):
+    _edit(copy / "costs.csv", {"cost_id": "macondo-2010-c01"}, {"amount": amount})
+    errors = wcc.validate(wcc.load(copy))
+    assert any("amount must be a positive number" in e for e in errors), errors
+
+
+def test_1997_money_year_gets_no_2026_value(copy):
+    _edit(copy / "costs.csv", {"cost_id": "macondo-2010-c01"}, {"money_year": "1997"})
+    row = {r["cost_id"]: r for r in wcc.cost_table(wcc.load(copy), root=ROOT)}[
+        "macondo-2010-c01"
+    ]
+    assert row["usd_2026_mm"] == "" and row["escalation_factor"] == ""
+    assert "outside the held index coverage" in row["usd_2026_note"]
+
+
+def test_1998_is_the_first_covered_money_year(copy):
+    _edit(copy / "costs.csv", {"cost_id": "macondo-2010-c01"}, {"money_year": "1998"})
+    row = {r["cost_id"]: r for r in wcc.cost_table(wcc.load(copy), root=ROOT)}[
+        "macondo-2010-c01"
+    ]
+    assert row["usd_2026_mm"] != ""
+
+
+def test_money_year_after_target_is_refused(copy):
+    _edit(copy / "costs.csv", {"cost_id": "macondo-2010-c01"}, {"money_year": "2027"})
+    errors = wcc.validate(wcc.load(copy))
+    assert any("money_year after 2026" in e for e in errors), errors
+
+
+def test_converted_rows_carry_escalation_caveats(dataset):
+    rows = [r for r in wcc.cost_table(dataset, root=ROOT) if r["usd_2026_mm"]]
+    assert rows
+    for row in rows:
+        assert "method assumption: capital-cost PPI blend" in row["usd_2026_note"]
+        assert "Provisional partial-year means" in row["usd_2026_note"]
+
+
+@pytest.mark.parametrize("table", ["costs", "events"])
+def test_header_only_tables_are_refused_cleanly(copy, table, capsys):
+    for name in (
+        ("costs.csv",)
+        if table == "costs"
+        else (
+            "events.csv",
+            "facts.csv",
+            "costs.csv",
+        )
+    ):
+        rows, cols = _rows(copy / name)
+        _write(copy / name, [], cols)
+    errors = wcc.validate(wcc.load(copy))
+    assert any("has no rows" in e for e in errors), errors
+    assert wcc.main(["--root", str(copy.parents[3]), "--table", table]) == 1
+    assert "has no rows" in capsys.readouterr().err
+
+
+def test_empty_facts_still_export_every_column(copy):
+    rows, cols = _rows(copy / "facts.csv")
+    _write(copy / "facts.csv", [], cols)
+    table = wcc.event_table(wcc.load(copy))
+    assert list(table[0]) == list(wcc.EVENT_COLUMNS)
+    assert table[0]["control_dates"] == "" and table[0]["days_to_control"] == ""
+
+
+def test_control_date_before_event_is_refused(copy):
+    _edit(
+        copy / "facts.csv",
+        {"event_id": "ixtoc-1979", "field": "control_date"},
+        {"value": "1979-03-23"},
+    )
+    errors = wcc.validate(wcc.load(copy))
+    assert any("control_date precedes the event date" in e for e in errors), errors
+    with pytest.raises(ValueError, match="invalid dataset"):
+        wcc.event_table(wcc.load(copy))
+
+
+def test_ensco_51_is_not_recorded_as_a_lost_facility(dataset):
+    rows = {row["event_id"]: row for row in wcc.event_table(dataset)}
+    assert rows["bsee-20010301-ei284"]["facility_lost"] == ""
+
+
+def test_hercules_fire_duration_is_kept_apart_from_control(dataset):
+    row = {r["event_id"]: r for r in wcc.event_table(dataset)}["hercules-265-2013"]
+    assert row["fire_duration"] == "71 hours"
+    # 23 Jul 2013 to 25 Jul = 2, 26 Jul = 3, 10 Aug = 18, 12 Nov = 112 days.
+    assert row["days_to_control"] == (
+        "2 days to 2013-07-25; 3 days to 2013-07-26; 18 days to 2013-08-10; "
+        "112 days to 2013-11-12 (derived from dates)"
+    )
+    assert "date conflicts" in row["control_notes"]
+
+
+def test_elgin_measurements_are_the_fields(dataset):
+    row = {r["event_id"]: r for r in wcc.event_table(dataset)}["elgin-2012"]
+    assert row["water_depth"] == "93 m"
+    assert row["oil_spilled"] == ""
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.bool_(True),
+        np.int32(4),
+        np.timedelta64(4, "D"),
+        np.float64("nan"),
+        float("nan"),
+        None,
+        datetime.date(2012, 1, 1),
+        datetime.timedelta(days=4),
+        complex(4, 0),
+        np.ma.masked,
+    ],
+)
+def test_non_text_fields_are_refused(dataset, value):
+    bad = dataclasses.replace(dataset.costs[0], amount=value)
+    data = dataclasses.replace(dataset, costs=(bad,) + dataset.costs[1:])
+    errors = wcc.validate(data)
+    assert errors and "must be text" in errors[0], errors
+    with pytest.raises(ValueError, match="invalid dataset"):
+        wcc.cost_table(data, root=ROOT)
+    rate = dataclasses.replace(dataset.fx_rates[0], rate=value)
+    assert (
+        "must be text"
+        in wcc.validate(
+            dataclasses.replace(dataset, fx_rates=(rate,) + dataset.fx_rates[1:])
+        )[0]
+    )
+
+
+def test_validate_refuses_a_non_dataset():
+    with pytest.raises(TypeError):
+        wcc.validate({"events": []})

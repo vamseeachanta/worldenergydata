@@ -24,7 +24,7 @@ regulator investigation forms and the 1982 federal estimates for Ixtoc I.
 | File | One row per |
 |---|---|
 | `events.csv` | event: id, name, date, country, area, in scope or not, links to repository records |
-| `facts.csv` | published fact: water depth, activity, wellhead, deaths, days or dates to control, oil spilled, facility lost |
+| `facts.csv` | published fact: water depth, activity, wellhead, deaths, days or dates to control, fire duration, oil spilled, facility lost |
 | `costs.csv` | published cost: amount, scale, currency, money year, what it covers, estimate/provision/final, party |
 | `sources.csv` | source: link, publisher, title, publication date, access date, type |
 | `fx_rates.csv` | Federal Reserve G.5A annual average exchange rate used for a non-USD cost |
@@ -45,8 +45,12 @@ repository's escalation code (`CostEscalator.factor(..., public_only=True)`,
 the BLS machinery and drilling producer-price blend; see
 `docs/modules/cost/ESCALATION.md`). That is a capital-cost index, and using it
 for fines and claims is a method assumption. The 2026 index points are
-partial-year means. Money years before 1998 are outside the held index
-coverage and get no 2026 value (Eugene Island 215 1971, Ixtoc I 1982).
+partial-year means. A money year gets a 2026 value only where the held
+index covers it without extrapolation, which is 1998 to 2026. Earlier money
+years get none (Eugene Island 215 1971, Ixtoc I 1982), and the loader never
+uses the escalator's one-year extrapolation (so 1997 gets none either). Money
+years after 2026 are refused. Each converted row's `usd_2026_note` repeats the
+escalator's caveats, including the provisional partial-year warning.
 
 ## Reading the costs
 
@@ -62,8 +66,26 @@ coverage and get no 2026 value (Eugene Island 215 1971, Ixtoc I 1982).
 - `value_basis = inferred` marks our reading, not the source's words. It is
   used only for a surface wellhead where the source places it on a wellhead
   platform (Montara, Elgin). Days to control are derived from the event date
-  and the first published control date only when no source states the count.
-  The event table marks those days "(derived from dates)".
+  and each published control date only when no source states the count.
+  The event table marks those days "(derived from dates)" and lists one count
+  per milestone (for example Hercules 265: flow stopped, surface plugs set,
+  relief well completed). `control_notes` gives what each date marks.
+- `fire_duration` is how long a fire burned, not time to control. Hercules
+  265 burned 71 hours from about 22:50 on 23 July 2013. The panel report puts
+  natural bridging at 21:45 on 26 July, while its own summary and the BSEE
+  chronology say the flow had stopped by 25 July; both dates are kept and
+  flagged.
+- `facility_lost` is recorded only where a source says the unit was lost or
+  kept. Ensco 51 (Eugene Island 284, 2001) has none: its substructure and
+  derrick were destroyed, but ENSCO returned the rig to service after repair.
+
+## Checks
+
+`validate` refuses a dataset that would give a wrong or missing result: an
+empty events, costs or sources table; an amount or exchange rate that is not a
+plain positive decimal (so NaN, inf, blank and zero fail); a repeated
+currency-year rate; a control date before the event date; and any field that
+is not text.
 
 ## Scope
 

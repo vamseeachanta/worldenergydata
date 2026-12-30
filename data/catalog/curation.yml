@@ -1609,18 +1609,18 @@ modules:
       status: draft
       availability: tracked
       known_gaps: Public sources only; many events have no published cost. Pages that would not open are not cited.
-      license: Compiled from public documents; each row cites its publisher. Short quotes only.
+      license: Mixed publisher terms. No blanket reuse licence. Each row cites its publisher; short quotes only.
     - name: well_control_cost_facts
       path: data/modules/hse/well_control_costs/facts.csv
       format: csv
       description: Published facts per well-control event, each with a source quote
-      row_count: 142
+      row_count: 141
       source: well_control_costs/README.md
       last_refreshed: '2026-12-30'
       status: draft
       availability: tracked
       known_gaps: Public sources only; many events have no published cost. Pages that would not open are not cited.
-      license: Compiled from public documents; each row cites its publisher. Short quotes only.
+      license: Mixed publisher terms. No blanket reuse licence. Each row cites its publisher; short quotes only.
     - name: well_control_costs
       path: data/modules/hse/well_control_costs/costs.csv
       format: csv
@@ -1631,7 +1631,7 @@ modules:
       status: draft
       availability: tracked
       known_gaps: Public sources only; many events have no published cost. Pages that would not open are not cited.
-      license: Compiled from public documents; each row cites its publisher. Short quotes only.
+      license: Mixed publisher terms. No blanket reuse licence. Each row cites its publisher; short quotes only.
     - name: well_control_cost_sources
       path: data/modules/hse/well_control_costs/sources.csv
       format: csv
@@ -1642,7 +1642,7 @@ modules:
       status: draft
       availability: tracked
       known_gaps: Public sources only; many events have no published cost. Pages that would not open are not cited.
-      license: Compiled from public documents; each row cites its publisher. Short quotes only.
+      license: Mixed publisher terms. No blanket reuse licence. Each row cites its publisher; short quotes only.
     - name: well_control_cost_fx_rates
       path: data/modules/hse/well_control_costs/fx_rates.csv
       format: csv
@@ -1653,7 +1653,7 @@ modules:
       status: draft
       availability: tracked
       known_gaps: Public sources only; many events have no published cost. Pages that would not open are not cited.
-      license: Compiled from public documents; each row cites its publisher. Short quotes only.
+      license: US federal government work (Federal Reserve G.5A). Explicit licence not established.
     legacy_source: source_inventory.yml (OSHA and EPA TRI)
   lng_terminals:
     module: lng_terminals
