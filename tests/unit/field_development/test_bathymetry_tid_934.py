@@ -145,3 +145,10 @@ def test_box_list_matches_the_comparison_script() -> None:
         spec.loader.exec_module(module)
         boxes.append(module.BOXES)
     assert boxes[0] == boxes[1]
+
+
+@pytest.mark.parametrize("codes", [[[11.5, 41]], [[False, False]], [[99, 41]]])
+def test_summary_requires_documented_integer_codes(codes):
+    grid = TidGrid([-90, -89], [27], codes)
+    with pytest.raises(TerrainFetchError, match="TID"):
+        summarize_tid(grid)
