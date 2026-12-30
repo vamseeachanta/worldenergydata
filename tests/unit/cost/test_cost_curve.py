@@ -83,12 +83,12 @@ def report():
 
 def test_offshore_hand_run_keeps_gross_phases_and_excludes_net_and_revisions(report):
     result = report["groups"]["offshore"]
-    assert result["count"] == 74
+    assert result["count"] == 73
     curve = result["usd_2026"]
-    assert [round(curve[k], 1) for k in ("p10", "p50", "p90")] == [8.1, 15.9, 26.2]
-    assert curve["validation"]["covered"] == 58
+    assert [round(curve[k], 1) for k in ("p10", "p50", "p90")] == [8.0, 16.1, 26.2]
+    assert curve["validation"]["covered"] == 57
     assert curve["validation"]["median_absolute_error_pct"] == pytest.approx(
-        30.845, abs=0.001
+        30.145, abs=0.001
     )
     names = [r["project"] for r in result["projects"]]
     assert names.count("Kraken") == 1
@@ -97,6 +97,15 @@ def test_offshore_hand_run_keeps_gross_phases_and_excludes_net_and_revisions(rep
     oda = next(r for r in result["projects"] if r["project"] == "Oda")
     assert oda["nominal"] == pytest.approx(5400 / 8.3936)
     assert any("AEXNOUS" in s["url"] for s in oda["sources"])
+
+
+def test_balder_uses_the_budget_and_volume_from_the_same_plan(report):
+    rows = report["groups"]["offshore"]["projects"]
+    (balder,) = [r for r in rows if r["project"] == "Balder X / Balder Future"]
+    assert (balder["size"], balder["money_year"]) == (136, 2019)
+    assert balder["nominal"] == pytest.approx(19600 / 8.8001)
+    assert balder["usd_2026"] / balder["size"] == pytest.approx(19.3957294)
+    assert any("plan-to-extend-production" in s["url"] for s in balder["sources"])
 
 
 def test_world_table_takes_precedence_and_respects_explicit_scope(tmp_path):
@@ -129,17 +138,35 @@ def test_world_table_takes_precedence_and_respects_explicit_scope(tmp_path):
         writer.writerow(
             dict(base, PROJECT="Oseberg Vestflanken 2", COST_STATEMENT_YEAR="2018")
         )
+        writer.writerow(
+            dict(
+                base,
+                PROJECT="Balder X / Balder Future",
+                RECOVERABLE_RESOURCE_MMBOE="143",
+                COST_STATEMENT_YEAR="2019",
+                COST_USD_MM=str(19600 / 8.8001),
+                COST_USD_MM_2026="2637.819199",
+                COST_SOURCE_URL=(
+                    "https://varenergi.no/news/plan-to-extend-production-from-the-"
+                    "balder-area-in-the-north-sea-to-2045/"
+                ),
+            )
+        )
         writer.writerow(dict(base, PROJECT="Net", COST_GROSS_NET="net"))
         writer.writerow(dict(base, PROJECT="Plant", COST_INCLUDES_LNG_PLANT="True"))
     result = cc.estimate(50, "offshore", root=tmp_path)
+    assert result["size_range"] == [50, 136]
+    assert [p["project"] for p in result["excluded"]] == ["Oseberg Vestflanken 2"]
     assert result["count"] == 3
     assert "For 1 of 3 the money year is the FID year" in result["note"]
     assert [p["money_year_basis"] for p in result["projects"]] == [
         "cost statement year",
         "inferred from the FID year; cost statement year not established",
-        "budget restatement year used as a proxy",
+        "cost statement year",
     ]
-    assert result["usd_2026"]["total"] == {"low": 500, "middle": 500, "high": 500}
+    assert result["usd_2026"]["total"] == pytest.approx(
+        {"low": 500, "middle": 500, "high": 50 * 2637.819199 / 136}
+    )
     assert {s["url"] for s in result["projects"][0]["sources"]} == {
         base["COST_SOURCE_URL"],
         base["SOURCE_URL"],
@@ -220,7 +247,7 @@ def test_estimates_scale_both_curves_and_show_failure_per_basis():
 def test_size_guard_includes_endpoints_and_names_the_range():
     for size in (10, 2200):
         result = cc.estimate(size, "offshore", root=ROOT)
-        assert result["usd_2026"]["total"]["middle"] == pytest.approx(15.869461 * size)
+        assert result["usd_2026"]["total"]["middle"] == pytest.approx(16.115784 * size)
     for size in (9.9, 2201, float("nan"), float("inf"), True):
         with pytest.raises(ValueError, match=r"size.*10.*2200.*MMboe"):
             cc.estimate(size, "offshore", root=ROOT)
@@ -268,17 +295,18 @@ def test_non_sanction_offshore_costs_are_listed_but_not_forecast():
     result = cc.estimate(500, "offshore", root=ROOT)
     names = {r["project"] for r in result["projects"]}
     assert {"Atlantis (Phase 1)", "Tahiti (Phase 1)"}.isdisjoint(names)
-    assert result["count"] == 74
+    assert result["count"] == 73
     assert {e["project"] for e in result["excluded"]} == {
         "Atlantis (Phase 1)",
         "Tahiti (Phase 1)",
+        "Oseberg Vestflanken 2",
     }
     assert all(e["reason"] and e["sources"] for e in result["excluded"])
     curve = result["usd_2026"]
     assert [round(curve[k], 3) for k in ("p10", "p50", "p90")] == [
-        8.103,
-        15.869,
-        26.153,
+        8.045,
+        16.116,
+        26.222,
     ]
     assert "pre-sanction" in result["note"].lower() and "first-oil" in result["note"]
 
@@ -319,7 +347,7 @@ def test_fallback_money_years_are_marked_as_inferred():
     oda = next(r for r in rows if r["project"] == "Oda")
     assert oda["money_year_basis"] == "cost statement year"
     note = cc.estimate(500, "offshore", root=ROOT)["note"]
-    assert "For 32 of 74 the money year is the FID year" in note
+    assert "For 32 of 73 the money year is the FID year" in note
 
 
 @pytest.mark.parametrize(
@@ -367,10 +395,51 @@ def test_numpy_numbers_are_accepted_as_sizes():
 def test_regional_scope_describes_the_cost_used_in_the_forecast(report):
     rows = report["groups"]["offshore"]["projects"]
     assert not any(r["scope"].startswith("Excluded from acceptance") for r in rows)
-    oseberg = next(r for r in rows if r["project"] == "Oseberg Vestflanken 2")
-    assert "NOK 8 billion" in oseberg["scope"]
-    assert oseberg["money_year"] == 2018
-    assert oseberg["money_year_basis"] == "budget restatement year used as a proxy"
+    assert "Oseberg Vestflanken 2" not in {r["project"] for r in rows}
+    excluded = report["groups"]["offshore"]["excluded"]
+    oseberg = next(r for r in excluded if r["project"] == "Oseberg Vestflanken 2")
+    assert "2018" in oseberg["reason"] and "2015" in oseberg["reason"]
+    assert any(
+        "pdo-oseberg-vestflanken2-sanctioned" in s["url"] for s in oseberg["sources"]
+    )
+
+
+def test_input_types_for_offshore_readers_and_group_summary():
+    import datetime as dt
+
+    import numpy as np
+
+    directory = ROOT / "data/modules/cost/curated"
+    escalator = CostEscalator(
+        read_timeseries_csv(directory / "cost_component_timeseries.csv")
+    )
+    for invalid in (
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.int32(1),
+        dt.timedelta(days=1),
+        np.timedelta64(1, "D"),
+        dt.datetime(2026, 1, 1),
+        np.datetime64("2026"),
+        1j,
+        "bad",
+    ):
+        for args in ((invalid, ROOT), (ROOT, invalid)):
+            with pytest.raises(TypeError):
+                list(cc._world(*args))
+            with pytest.raises(TypeError):
+                list(cc._legacy_offshore(*args, escalator))
+        with pytest.raises(TypeError):
+            list(cc._legacy_offshore(ROOT, directory, invalid))
+        with pytest.raises(TypeError):
+            cc._summary(invalid, [], "offshore")
+        with pytest.raises(TypeError):
+            cc._summary(ROOT, invalid, "offshore")
+        with pytest.raises(ValueError):
+            cc._summary(ROOT, [], invalid)
 
 
 @pytest.mark.parametrize("column", ["mw", "cost"])

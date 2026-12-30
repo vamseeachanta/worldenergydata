@@ -46,6 +46,10 @@ NOT_COMPARABLE = {
     "Tahiti (Phase 1)": (
         "Investment reported by Total at first oil in May 2009, not at sanction."
     ),
+    "Oseberg Vestflanken 2": (
+        "The register uses the 2018 budget restatement. Equinor's approved"
+        " development plan gives NOK 8.2 billion in 2015 money."
+    ),
     "AWS New Carlisle (Project Rainier)": (
         "Indiana's 2024 announcement of 11 billion USD gives no capacity."
         " It is unclear whether it covers Epoch AI's projected 1925 MW of"
@@ -62,8 +66,11 @@ _YEAR_BASIS = {
     "stated": "cost statement year",
     "held_decision": "cost statement year selected by the register",
 }
-# The original development budget was quoted again in a later release.
-_YEAR_PROXY = {"Oseberg Vestflanken 2": "budget restatement year used as a proxy"}
+
+_BALDER_PLAN = (
+    "https://varenergi.no/news/plan-to-extend-production-from-the-"
+    "balder-area-in-the-north-sea-to-2045/"
+)
 
 
 def _positive(value) -> bool:
@@ -204,7 +211,10 @@ def _staging_source(row):
 
 
 def _world(path: Path, root: Path):
-    """Read the joined project CSV at path, using the repository root for credits."""
+    """Read a joined project CSV and repository root, both pathlib paths.
+
+    Use the volume published with the budget when the join spans revisions.
+    """
     if not isinstance(path, Path) or not isinstance(root, Path):
         raise TypeError("path and root must be paths")
     # Never append the input registers to their joined view.
@@ -217,9 +227,21 @@ def _world(path: Path, root: Path):
             or not _positive(row["RECOVERABLE_RESOURCE_MMBOE"])
         ):
             continue
+        size = float(row["RECOVERABLE_RESOURCE_MMBOE"])
         sources = [_source(row)]
         url = row["COST_SOURCE_URL"]
-        if url and url != row["SOURCE_URL"]:
+        if row["PROJECT"] == "Balder X / Balder Future" and url == _BALDER_PLAN:
+            # The joined volume belongs to the later Ringhorne expansion.
+            # The original plan supplies both inputs even without local staging.
+            size = 136.0
+            sources = [
+                dict(
+                    title="Vår Energi, Balder Future development plan, 17 December 2019",
+                    url=url,
+                    accessed_date="2026-12-30",
+                )
+            ]
+        elif url and url != row["SOURCE_URL"]:
             # A staging cost can fill a blank in a different primary source.
             if not staging_sources and (path.parent.parent / "staging").is_dir():
                 staging_sources = {
@@ -239,13 +261,12 @@ def _world(path: Path, root: Path):
             )
         yield dict(
             project=row["PROJECT"],
-            size=float(row["RECOVERABLE_RESOURCE_MMBOE"]),
+            size=size,
             nominal=float(row["COST_USD_MM"]),
             usd_2026=float(row["COST_USD_MM_2026"]),
             money_year=int(row["COST_STATEMENT_YEAR"]),
-            money_year_basis=_YEAR_PROXY.get(
-                row["PROJECT"],
-                _YEAR_BASIS.get(row.get("COST_STATEMENT_YEAR_BASIS"), "unknown"),
+            money_year_basis=_YEAR_BASIS.get(
+                row.get("COST_STATEMENT_YEAR_BASIS"), "unknown"
             ),
             scope=row["COST_BASIS"],
             index=row["ESCALATION_INDEX"],
@@ -277,7 +298,7 @@ def _eligible(scope, basis):
 
 
 def _legacy_offshore(root: Path, directory: Path, escalator: CostEscalator):
-    """Read repository and curated directory paths using their cost escalator."""
+    """Read two pathlib paths (root and curated directory) with a CostEscalator."""
     if not isinstance(root, Path) or not isinstance(directory, Path):
         raise TypeError("root and directory must be paths")
     if not isinstance(escalator, CostEscalator):
@@ -333,15 +354,13 @@ def _legacy_offshore(root: Path, directory: Path, escalator: CostEscalator):
             continue
         sources = [_staging_source(r)]
         name = r.project
-        # The staging update explicitly supplies the missing original sanction.
-        # Use the register's volume and retain both sources, as in the world table.
+        # Match the existing project name but keep the original plan's
+        # budget, volume and citation together.
         update = re.match(
             r"UPDATE ROW for existing curated project '([^']+)'", r.capex_basis
         )
         if update:
             name = update[1]
-            size = float(sanctioned[name]["RECOVERABLE_RESOURCE_MMBOE"])
-            sources.append(_source(sanctioned[name]))
         amount = r.capex_announced
         if r.currency != "USD":
             if (r.currency, r.money_year) not in fx:
@@ -355,7 +374,7 @@ def _legacy_offshore(root: Path, directory: Path, escalator: CostEscalator):
             size=size,
             nominal=amount,
             money_year=r.money_year,
-            money_year_basis=_YEAR_PROXY.get(name, _YEAR_BASIS["stated"]),
+            money_year_basis=_YEAR_BASIS["stated"],
             usd_2026=amount * adjustment.factor,
             factor=adjustment.factor,
             index=adjustment.index_used,
@@ -478,7 +497,12 @@ def _index_sources(root, projects):
     return list(credits.values())
 
 
-def _summary(root, rows, group):
+def _summary(root: Path, rows: list[dict], group: str):
+    """Summarize loaded project dictionaries for one of GROUPS at a repository path."""
+    if not isinstance(root, Path) or not isinstance(rows, list):
+        raise TypeError("expected a repository path and list of projects")
+    if not isinstance(group, str) or group not in GROUPS:
+        raise ValueError(f"unknown group {group!r}")
     rows = [r for r in rows if r.get("group", "offshore") == group]
     excluded = [
         dict(
@@ -489,6 +513,16 @@ def _summary(root, rows, group):
         for r in rows
         if r["project"] in NOT_COMPARABLE
     ]
+    for entry in excluded:
+        if entry["project"] == "Oseberg Vestflanken 2":
+            entry["sources"] = [
+                *entry["sources"],
+                dict(
+                    title="Equinor, Oseberg Vestflanken 2 PDO approval, 14 June 2016",
+                    url="https://www.equinor.com/news/archive/pdo-oseberg-vestflanken2-sanctioned",
+                    accessed_date="2026-12-30",
+                ),
+            ]
     curve = cost_curve(
         rows,
         "size",
@@ -503,9 +537,9 @@ def _summary(root, rows, group):
     if offshore:
         units = "MMboe", "USD/boe"
         note = (
-            "Sanction-time costs. Pre-sanction and first-oil statements are listed"
-            " under excluded. Some scopes include onshore processing or omit the"
-            " gross/net basis."
+            "Sanction-time costs. See excluded for pre-sanction estimates,"
+            " first-oil statements and budget restatements. Some scopes include"
+            " onshore processing or omit the gross/net basis."
         )
         inferred = sum(
             p.get("money_year_basis", "").startswith("inferred") for p in projects
@@ -538,7 +572,10 @@ def _summary(root, rows, group):
         )
         uncertain = sum(bool(p["unconfirmed_inputs"]) for p in projects)
         if uncertain:
-            note += f" The source register leaves cost or size unconfirmed for {uncertain} of {len(projects)}."
+            note += (
+                " The source register leaves cost or size unconfirmed for"
+                f" {uncertain} of {len(projects)}."
+            )
     if group == "lng_unknown":
         note += " Inclusion of field costs is unknown."
     if group == "campus_unknown":
@@ -614,7 +651,10 @@ def report(*, root: Path = Path(".")) -> dict:
     return dict(
         groups=groups,
         checks=dict(
-            note="Mixed scopes for comparison only. The data center hand run includes multi-site programmes.",
+            note=(
+                "Mixed scopes for comparison only. The data center hand run"
+                " includes multi-site programmes."
+            ),
             lng_usd=_check(lng),
             data_center_usd=_check(centers),
             campuses=_check([r for r in centers if r["group"] != "programme"]),
