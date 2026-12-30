@@ -158,3 +158,23 @@ def test_schema_refuses_a_non_gas_marker(marker):
 @pytest.mark.parametrize("country", ["us_gom", "norway", "uk"])
 def test_shipped_decks_declare_no_gas_marker(country):
     assert get_fiscal_terms(country).gas_price_marker is None
+
+
+@pytest.mark.parametrize(
+    "kwargs", [{}, {"gas_prices": None, "gas_prices_by_marker": None}]
+)
+def test_deck_gas_marker_requires_prices_at_both_entry_points(kwargs):
+    terms = _terms("gas_ttf")
+    with pytest.raises(CashflowError, match="gas_ttf"):
+        _run(terms, **kwargs)
+
+    engine = CashflowEngine(_zero_cost_assumptions(), fiscal_terms=terms)
+    with pytest.raises(CashflowError, match="gas_ttf"):
+        engine.generate_monthly_cashflow(
+            _production(),
+            {"drilling_monthly": {_MONTH: 0}},
+            {_MONTH: 60},
+            datetime(2025, 1, 1),
+            oil_prices_by_marker={"brent": {_MONTH: 80}},
+            **kwargs,
+        )

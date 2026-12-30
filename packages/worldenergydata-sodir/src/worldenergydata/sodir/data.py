@@ -89,7 +89,8 @@ class SodirData:
         from .storage import DataStorage
 
         storage_config = self.config.get("storage", {})
-        self.storage = DataStorage(storage_config)
+        output_dir = self.config.get("output", {}).get("directory")
+        self.storage = DataStorage(str(output_dir) if output_dir else storage_config)
 
     def router(self, cfg: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         """
@@ -111,9 +112,16 @@ class SodirData:
         # Collect data for specified types
         data_types = cfg.get("data_types", cfg.get("datasets", []))
         collected_data = {}
+        output = cfg.get("output", {})
 
         for data_type in data_types:
             logger.info(f"Collecting {data_type} data")
+            if output.get("directory"):
+                result = self.collect_and_store(data_type, validate=None, output=output)
+                if result.get("storage", {}).get("path"):
+                    collected_data[data_type] = result["data"]
+                continue
+
             result = self.collect_dataset(data_type)
             if result["status"] == "success":
                 collected_data[data_type] = result["data"]
@@ -246,7 +254,11 @@ class SodirData:
         return results
 
     def collect_and_store(
-        self, dataset_type: str, validate: bool = True, since: Optional[str] = None
+        self,
+        dataset_type: str,
+        validate: Optional[bool] = True,
+        since: Optional[str] = None,
+        output: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """
         Collect dataset and store to filesystem.
@@ -255,6 +267,7 @@ class SodirData:
             dataset_type: Type of dataset to collect
             validate: Whether to validate data
             since: ISO date for incremental collection
+            output: Optional directory and format for analysis input files
 
         Returns:
             Collection result with storage information
@@ -265,9 +278,17 @@ class SodirData:
         if result["status"] == "success" and result["count"] > 0 and self.storage:
             # Store data
             try:
-                storage_path = Path(self.storage.save(dataset_type, result)).as_posix()
+                if output:
+                    path = self.storage.save_processed_data(
+                        result["data"],
+                        dataset_type,
+                        format=output.get("format", "parquet"),
+                        output_dir=Path(output["directory"]),
+                    )
+                else:
+                    path = self.storage.save(dataset_type, result)
                 result["storage"] = {
-                    "path": storage_path,
+                    "path": Path(path).as_posix(),
                     "timestamp": datetime.utcnow().isoformat(),
                 }
                 logger.info("Stored %s dataset", dataset_type)
