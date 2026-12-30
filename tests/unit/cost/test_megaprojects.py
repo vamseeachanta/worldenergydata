@@ -1463,6 +1463,9 @@ def test_energy_refuses_standalone_debt_or_equity_as_cost(scope):
     [
         "SHEPD portion of project cost (17.4%)",
         "SHEPD 17.4% portion",
+        "SHEPD 17.4 pct of total project cost",
+        "17.4 pct. of project cost",
+        "17.4PCT of total project cost",
         "Owner portion",
         "17,4% of the link",
         ".5% of total cost",
@@ -1471,6 +1474,8 @@ def test_energy_refuses_standalone_debt_or_equity_as_cost(scope):
 )
 def test_energy_refuses_fractional_portion_as_whole_project(scope):
     rows, sources, row = _table(mp.ENERGY_INDUSTRY, "shetland_hvdc_link")
+    row["COST_SCOPE"] = "100 pct. of total project cost"
+    mp.validate(mp.ENERGY_INDUSTRY, rows, sources)
     row.update(LATEST_COST_MM="103.42", COST_SCOPE=scope)
     row.update(mp.derive_energy_industry(row))
     assert (row["COST_PER_UNIT"], row["COST_GROWTH_PCT"]) == ("172367", "-83.9")
@@ -1512,3 +1517,55 @@ def test_energy_milestones_use_latest_specific_source(project, field, value, evi
     backing = [s["URL"] for s in sources if field in s["SUPPORTS"].split(";")]
     assert backing and all(evidence in url for url in backing), backing
     assert "Q3 2022" not in row["NOTES"] and "December 2026" not in row["NOTES"]
+
+
+@pytest.mark.parametrize(
+    "spec, project",
+    [(mp.ENERGY_INDUSTRY, "bujagali_hydropower"), (mp.LNG, "port_arthur_lng_p1")],
+)
+@pytest.mark.parametrize("scope", ["Debt service reserve only", "Debt service reserve"])
+def test_reserve_alone_is_not_project_cost(spec, project, scope):
+    rows, sources, row = _table(spec, project)
+    row["COST_SCOPE"] = "Total project cost including debt service reserve"
+    mp.validate(spec, rows, sources)
+    row.update(LATEST_COST_MM="46.003", COST_SCOPE=scope)
+    row.update(mp.DERIVE[spec.name](row))
+    with pytest.raises(ValueError, match=f"{project}: COST_SCOPE"):
+        mp.validate(spec, rows, sources)
+
+
+def test_darlington_cost_reflects_reported_underrun():
+    _, sources, row = _table(mp.ENERGY_INDUSTRY, "darlington_refurbishment")
+    assert row["LATEST_COST_MM"] == "12650"  # CAD 12,800 million less 150 million
+    assert row["LATEST_COST_IS_ESTIMATE"] == "true"
+    assert row["LATEST_COST_IS_FINAL"] == "false"
+    assert row["COST_PER_UNIT"] == "3614286"
+    assert row["COST_GROWTH_PCT"] == "-1.2"
+    assert any(
+        "opg.com" in s["URL"]
+        and s["PUBLISHED_DATE"] == row["LATEST_COST_DATE"]
+        and "LATEST_COST_MM" in s["SUPPORTS"]
+        for s in sources
+        if s["MEGAPROJECT_ID"] == row["MEGAPROJECT_ID"]
+    )
+
+
+def test_punatsangchhu_generation_cost_includes_interest():
+    _, sources, row = _table(mp.ENERGY_INDUSTRY, "punatsangchhu_ii")
+    # BTN millions of hard cost (90,475.85) plus construction interest (43,500.75).
+    assert row["LATEST_COST_MM"] == "133976.60"
+    assert row["LATEST_COST_CURRENCY"] == row["COST_PER_UNIT_CURRENCY"] == "BTN"
+    assert row["LATEST_COST_IS_FINAL"] == "true"
+    assert row["LATEST_COST_MONEY_YEAR"] == "2026"
+    assert row["COST_PER_UNIT"] == "131349608"
+    assert row["ANNOUNCED_COST_CURRENCY"] == "INR"
+    assert row["COST_GROWTH_PCT"] == row["COST_GROWTH_BASIS"] == ""
+    assert "March 2015" in row["NOTES"]
+    assert "transmission" in row["COST_SCOPE"]
+    assert "interest during construction" in row["COST_SCOPE"]
+    assert any(
+        "PHPA-II-Domestic-Tariff-Proposal.pdf" in s["URL"]
+        and "LATEST_COST_MM" in s["SUPPORTS"]
+        for s in sources
+        if s["MEGAPROJECT_ID"] == row["MEGAPROJECT_ID"]
+    )

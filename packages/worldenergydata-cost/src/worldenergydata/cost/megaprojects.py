@@ -291,7 +291,7 @@ PARTNER_SHARE = re.compile(
     re.I,
 )
 # Any percentage other than 100 marks a fraction of the project.
-PERCENT = re.compile(r"(?<!\d)(\d+(?:\.\d+)?)\s*(?:%|per ?cent)", re.I)
+PERCENT = re.compile(r"(?<!\d)(\d+(?:\.\d+)?)\s*(?:%|per ?cent|pct\b)", re.I)
 # Strip only the excluded item. A share later in the sentence still matters.
 EXCLUDED_CLAUSE = re.compile(
     r"\b(?:excluding|excludes?|exclusive of|net of|without) (?:the )?"
@@ -302,14 +302,16 @@ EXCLUDED_CLAUSE = re.compile(
 # Financing can be a component of a total, but never the amount itself.
 # Remove only the component wording so a second financing amount still fails.
 FINANCING_COMPONENT = re.compile(
-    r" (?:financing costs?|(?:includes?|including|excludes?|excluding) "
+    r"^(?:whole|total) (?:project|plant)(?: cost)? including (?:a )?"
+    r"debt service reserves?(?=$|[,;])"
+    r"| (?:financing costs?|(?:includes?|including|excludes?|excluding) "
     r"financing(?! packages?\b))\b",
     re.I,
 )
-# Debt and equity are how a project is funded, never what it costs. A debt
-# service reserve is a cost item inside some project totals.
+# Debt and equity are how a project is funded, never what it costs. Only
+# the explicit inclusion in a total above can exempt a debt service reserve.
 LOAN_OR_PACKAGE = re.compile(
-    r"\b(?:loans?|credit facilit(?:y|ies)|debt(?! service reserves?\b)|equity"
+    r"\b(?:loans?|credit facilit(?:y|ies)|debt|equity"
     r"|financ(?:e|ing)|proxy for cost)\b",
     re.I,
 )
