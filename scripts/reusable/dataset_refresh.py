@@ -10,9 +10,10 @@ Otherwise units are declarations. Values are never converted or filled.
 The snapshot holds the original CSV text and its receipt. Standard output
 reports the receipt and row counts relative to the last accepted snapshot.
 Keys and values compare as CSV fields, ignoring row order and line endings.
-A write moves the existing snapshot aside and links the new one in. If the
-snapshot changes or reappears meanwhile, the save is kept and the run fails.
-Writes need hard-link support.
+Writes need hard-link support. Replacing a snapshot retains the previous
+file beside it as NAME.displaced-<id>. A detected conflict stops the run.
+Rollback keeps edited targets and moves unchanged new snapshots to
+NAME.rollback-<id>. Review these copies after all writers close their files.
 
 Example:
   python scripts/reusable/dataset_refresh.py scripts/reusable/examples/wti-monthly.yaml --dry
@@ -26,7 +27,6 @@ import hashlib
 import io
 import ipaddress
 import json
-import os
 import re
 import socket
 import sys
@@ -40,6 +40,11 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 import yaml
+
+if __package__:
+    from ._publication import publish, require
+else:  # Direct script execution
+    from _publication import publish, require
 
 MAX_BYTES = 64 * 1024 * 1024
 REQUIRED = {
@@ -274,6 +279,14 @@ def parse_baseline(original, identity, spec):
 
 
 def refresh(config: Path, output: Path, dry: bool, show_keys: bool = False):
+    """Refresh from a YAML config Path to a regular or absent snapshot Path.
+
+    Both dry and show_keys must be Python booleans.
+    """
+    require(isinstance(config, Path), "expected a config path")
+    require(isinstance(output, Path), "expected an output path")
+    require(isinstance(dry, bool), "dry must be a boolean")
+    require(isinstance(show_keys, bool), "show_keys must be a boolean")
     spec = contract(config)
     identity = {k: spec[k] for k in ("source", "key_columns", "units", "unit_columns")}
     original = snapshot_bytes(output)
@@ -307,41 +320,8 @@ def refresh(config: Path, output: Path, dry: bool, show_keys: bool = False):
         if snapshot_bytes(output) != original:
             raise ValueError("snapshot changed during refresh; retry")
         if staged is not None:
-            publish(staged, output, original)
+            publish({output: (staged, original)})
     return report
-
-
-def publish(staged, output, original):
-    """Link the staged snapshot in, never overwriting an independent save.
-
-    An existing snapshot is first moved aside. A save made before the move
-    shows in the displaced copy and one made after it occupies the output,
-    which the exclusive link refuses. Either way the save is restored or kept.
-    """
-    aside = None
-    try:
-        if original is not None:
-            aside = Path(staged.parent, "displaced.json")
-            os.replace(output, aside)
-            if aside.read_bytes() != original:
-                raise ValueError("snapshot changed during refresh; retry")
-        output.hardlink_to(staged)  # Never replace a concurrent creation.
-        if aside is not None and aside.read_bytes() != original:
-            raise ValueError("snapshot changed during refresh; retry")
-    except BaseException:
-        if output.exists() and output.samefile(staged):
-            output.unlink()
-        if aside is not None and aside.exists():
-            try:
-                os.link(aside, output)
-            except FileExistsError:
-                if aside.read_bytes() != original:
-                    kept = output.with_name(f"{output.name}.displaced-{os.getpid()}")
-                    os.link(aside, kept)
-                    raise ValueError(
-                        f"snapshot changed during refresh; earlier save kept as {kept}"
-                    ) from None
-        raise
 
 
 def main(argv=None):

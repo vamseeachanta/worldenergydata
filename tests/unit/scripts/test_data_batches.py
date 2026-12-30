@@ -446,7 +446,7 @@ def test_independent_catalog_save_during_publication(tmp_path, monkeypatch, mome
         if moment == "after test" and target == test:
             catalog.write_bytes(saved)
         if moment == "into moved copy" and target == catalog:
-            (moved,) = catalog.parent.glob(f".{catalog.name}.*")
+            (moved,) = catalog.parent.glob(f"{catalog.name}.displaced-*")
             moved.write_bytes(saved)
 
     monkeypatch.setattr(os, "replace", save_after_move)
@@ -454,7 +454,15 @@ def test_independent_catalog_save_during_publication(tmp_path, monkeypatch, mome
     with pytest.raises((ValueError, FileExistsError)):
         data_batches.write(tmp_path, outputs, dry=False)
     monkeypatch.undo()
-    assert snapshot(tmp_path) == {**before, catalog: saved}
+    (rolled_back,) = test.parent.glob(f"{test.name}.rollback-*")
+    expected = {**before, catalog: saved, rolled_back: outputs[test][1].encode()}
+    if moment == "after move":
+        (original,) = catalog.parent.glob(f"{catalog.name}.displaced-*")
+        expected[original] = before[catalog]
+    if moment == "into moved copy":
+        (published,) = catalog.parent.glob(f"{catalog.name}.rollback-*")
+        expected[published] = outputs[catalog][1].encode()
+    assert snapshot(tmp_path) == expected
     assert b"X-MANUAL" in saved and b"X-ONE" not in saved
     assert not lock.exists() and not test.exists()
 
@@ -474,13 +482,101 @@ def test_two_intervening_catalog_saves_are_both_kept(tmp_path, monkeypatch):
             catalog.write_bytes(new)
 
     monkeypatch.setattr(os, "replace", two_saves)
-    with pytest.raises(ValueError, match="displaced copies saved as") as error:
+    with pytest.raises(ValueError, match="earlier save kept as") as error:
         data_batches.write(tmp_path, outputs, dry=False)
     monkeypatch.undo()
-    (moved,) = catalog.parent.glob(f".{catalog.name}.*")
+    (moved,) = catalog.parent.glob(f"{catalog.name}.displaced-*")
     assert moved.name in str(error.value)
     assert catalog.read_bytes() == new and moved.read_bytes() == late
     assert not (tmp_path / CHECKS / "test_data_batch_first.py").exists()
+
+
+def test_rollback_keeps_in_place_test_edit(tmp_path, monkeypatch):
+    test = tmp_path / "test_generated.py"
+    catalog = tmp_path / "catalog.csv"
+    put(catalog, "original")
+    outputs = {test: (None, "pass"), catalog: ("original", "updated")}
+    link = Path.hardlink_to
+
+    def fail_catalog(target, staged):
+        if target == catalog:
+            put(test, "def test_manual(): pass")
+            raise PermissionError("catalog denied")
+        link(target, staged)
+
+    monkeypatch.setattr(Path, "hardlink_to", fail_catalog)
+    with pytest.raises(PermissionError, match="catalog denied"):
+        data_batches.write(tmp_path, outputs, dry=False)
+    assert read(test) == "def test_manual(): pass"
+    assert read(catalog) == "original"
+    assert not (tmp_path / ".data_batches.lock").exists()
+
+
+def test_rollback_failure_still_restores_catalog(tmp_path, monkeypatch):
+    test, catalog = tmp_path / "test_generated.py", tmp_path / "catalog.csv"
+    put(catalog, "original")
+    link, rename = Path.hardlink_to, Path.rename
+
+    def fail_catalog(target, staged):
+        if target == catalog:
+            raise PermissionError("catalog denied")
+        link(target, staged)
+
+    def deny_rollback(path, dest):
+        if path == test:
+            raise PermissionError("rollback denied")
+        return rename(path, dest)
+
+    monkeypatch.setattr(Path, "hardlink_to", fail_catalog)
+    monkeypatch.setattr(Path, "rename", deny_rollback)
+    with pytest.raises((ValueError, PermissionError), match="denied"):
+        data_batches.write(
+            tmp_path,
+            {test: (None, "pass"), catalog: ("original", "updated")},
+            dry=False,
+        )
+    assert read(catalog) == "original"
+    assert read(test) == "pass"
+
+
+def test_publish_refuses_invalid_staging(tmp_path):
+    from scripts.reusable._publication import publish
+
+    test, temp = tmp_path / "test.py", tmp_path / "stage"
+    put(temp, "pass")
+    for value in unusual():
+        for staged in [value, {test: value}, {test: (value, None)}]:
+            with pytest.raises(ValueError, match="staged"):
+                publish(staged)
+        if value is not None and not isinstance(value, bytes):
+            with pytest.raises(ValueError, match="staged"):
+                publish({test: (temp, value)})
+    assert not test.exists()
+
+
+def test_catalog_handle_survives_final_read(tmp_path, monkeypatch):
+    catalog = tmp_path / "catalog.csv"
+    put(catalog, "original")
+    read_bytes = Path.read_bytes
+    with catalog.open("ab") as held:
+
+        def late_save(path):
+            result = read_bytes(path)
+            if (
+                path != catalog
+                and catalog.exists()
+                and read_bytes(catalog) == b"updated"
+            ):
+                held.write(b",X-MANUAL")
+                held.flush()
+            return result
+
+        monkeypatch.setattr(Path, "read_bytes", late_save)
+        data_batches.write(tmp_path, {catalog: ("original", "updated")}, dry=False)
+        monkeypatch.undo()
+        held.write(b",more")
+    assert catalog.read_bytes() == b"updated"
+    assert b"original,X-MANUAL,more" in snapshot(tmp_path).values()
 
 
 def test_help_describes_yaml_cell_conversions(capsys):

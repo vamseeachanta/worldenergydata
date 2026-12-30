@@ -1,5 +1,6 @@
 """Offline refresh checks, including two retained public datasets."""
 
+import errno
 import hashlib
 import io
 import json
@@ -189,16 +190,17 @@ def test_independent_save_during_publication(tmp_path, monkeypatch, moment):
     replace, link = os.replace, Path.hardlink_to
 
     def save_around_move(source, target):
-        if moment == "before move":
+        if source == output and moment == "before move":
             output.write_bytes(restored)
         replace(source, target)
-        if moment == "after move":
+        if source == output and moment == "after move":
             output.write_bytes(restored)
 
     def save_into_moved_copy(target, staged):
         link(target, staged)
         if target == output and moment == "into moved copy":
-            (staged.parent / "displaced.json").write_bytes(restored)
+            (moved,) = tmp_path.glob(f"{output.name}.displaced-*")
+            moved.write_bytes(restored)
 
     monkeypatch.setattr(os, "replace", save_around_move)
     monkeypatch.setattr(Path, "hardlink_to", save_into_moved_copy)
@@ -208,7 +210,18 @@ def test_independent_save_during_publication(tmp_path, monkeypatch, moment):
     monkeypatch.setattr(os, "replace", replace)
     monkeypatch.setattr(Path, "hardlink_to", link)
     assert output.read_bytes() == restored != original
-    assert {p.name for p in tmp_path.iterdir()} == {"wti.json", "other.json"}
+    assert output.stat().st_nlink == 1
+    expected = {output, tmp_path / "other.json"}
+    if moment == "after move":
+        (moved,) = tmp_path.glob(f"{output.name}.displaced-*")
+        assert moved.read_bytes() == original
+        expected.add(moved)
+    if moment == "into moved copy":
+        (published,) = tmp_path.glob(f"{output.name}.rollback-*")
+        assert json.loads(published.read_bytes())["csv"].encode() == first
+        expected.add(published)
+    assert set(tmp_path.iterdir()) == expected
+    assert not output.with_name(f".{output.name}.lock").exists()
     retry = refresh.refresh(EXAMPLE, output, dry=False)
     assert retry["previous_sha256"] == hashlib.sha256(second).hexdigest()
     assert retry["previous_sha256"].startswith("307c1dc8")
@@ -237,6 +250,143 @@ def test_two_intervening_snapshot_saves_are_both_kept(config, monkeypatch):
     (kept,) = config.parent.glob(f"{output.name}.displaced-*")
     assert output.read_bytes() == new and kept.read_bytes() == late
     assert set(config.parent.iterdir()) == {config, output, kept}
+
+
+@pytest.mark.parametrize("fail_after_move", [False, True])
+def test_persistent_link_failure_keeps_snapshot(config, monkeypatch, fail_after_move):
+    output = config.with_suffix(".snapshot.json")
+    monkeypatch.setattr(refresh, "download", lambda *_: CSV)
+    refresh.refresh(config, output, dry=False)
+    original = output.read_bytes()
+    link = os.link
+
+    def unsupported(source, target, **kwargs):
+        if fail_after_move and output.exists():
+            return link(source, target, **kwargs)
+        raise OSError(errno.ENOTSUP, "no links")
+
+    monkeypatch.setattr(os, "link", unsupported)
+    monkeypatch.setattr(refresh, "download", lambda *_: CSV.replace(b"Q1", b"Q3"))
+    with pytest.raises((OSError, ValueError), match="no links|kept"):
+        refresh.refresh(config, output, dry=False)
+    if fail_after_move:
+        (saved,) = config.parent.glob(f"{output.name}.displaced-*")
+        assert saved.read_bytes() == original
+    else:
+        assert output.read_bytes() == original
+    assert not output.with_name(f".{output.name}.lock").exists()
+
+
+def test_rollback_keeps_both_snapshot_edits(config, monkeypatch):
+    output = config.with_suffix(".snapshot.json")
+    monkeypatch.setattr(refresh, "download", lambda *_: CSV)
+    refresh.refresh(config, output, dry=False)
+    link = Path.hardlink_to
+    with output.open("ab") as held:
+
+        def edit_both(target, staged):
+            link(target, staged)
+            target.write_bytes(b"manual snapshot")
+            held.write(b"independent edit")
+            held.flush()
+
+        monkeypatch.setattr(Path, "hardlink_to", edit_both)
+        monkeypatch.setattr(refresh, "download", lambda *_: CSV.replace(b"Q1", b"Q3"))
+        with pytest.raises(ValueError, match="changed"):
+            refresh.refresh(config, output, dry=False)
+    assert output.read_bytes() == b"manual snapshot"
+    (saved,) = config.parent.glob(f"{output.name}.displaced-*")
+    assert saved.read_bytes().endswith(b"independent edit")
+
+
+def test_snapshot_handle_survives_final_read(tmp_path, monkeypatch):
+    output = tmp_path / "wti.json"
+    data = (ROOT / "data/wti-monthly.csv").read_bytes()
+    manual = tmp_path / "manual.json"
+    monkeypatch.setattr(
+        refresh, "download", lambda *_: data.replace(b"89.38", b"91.38")
+    )
+    refresh.refresh(EXAMPLE, manual, dry=False)
+    saved = manual.read_bytes()
+    monkeypatch.setattr(refresh, "download", lambda *_: data)
+    refresh.refresh(EXAMPLE, output, dry=False)
+    original = output.read_bytes()
+    read_bytes = Path.read_bytes
+    with output.open("r+b") as held:
+
+        def late_save(path):
+            result = read_bytes(path)
+            if path != output and output.exists() and read_bytes(output) != original:
+                held.write(saved)
+                held.truncate()
+                held.flush()
+            return result
+
+        monkeypatch.setattr(Path, "read_bytes", late_save)
+        monkeypatch.setattr(
+            refresh, "download", lambda *_: data.replace(b"22.93", b"23.93", 1)
+        )
+        refresh.refresh(EXAMPLE, output, dry=False)
+    monkeypatch.undo()
+    (kept,) = tmp_path.glob(f"{output.name}.displaced-*")
+    assert kept.read_bytes() == saved
+    assert json.loads(output.read_bytes())["csv"].encode() == data.replace(
+        b"22.93", b"23.93", 1
+    )
+
+
+def test_repeated_snapshot_conflicts_keep_each_original(config, monkeypatch):
+    output = config.with_suffix(".snapshot.json")
+    monkeypatch.setattr(refresh, "download", lambda *_: CSV)
+    refresh.refresh(config, output, dry=False)
+    original = output.read_bytes()
+    replace = os.replace
+
+    def conflict(source, target):
+        replace(source, target)
+        if source == output:
+            target.write_bytes(late)
+            output.write_bytes(new)
+
+    monkeypatch.setattr(os, "replace", conflict)
+    monkeypatch.setattr(refresh, "download", lambda *_: CSV.replace(b"Q1", b"Q3"))
+    for late, new in [(b"late one", b"new one"), (b"late two", b"new two")]:
+        output.write_bytes(original)
+        with pytest.raises((ValueError, FileExistsError)):
+            refresh.refresh(config, output, dry=False)
+        assert output.read_bytes() == new
+    copies = config.parent.glob(f"{output.name}.displaced-*")
+    assert {path.read_bytes() for path in copies} == {b"late one", b"late two"}
+
+
+@pytest.mark.parametrize("field", ["config", "output", "dry", "show_keys"])
+def test_refresh_rejects_invalid_arguments(config, monkeypatch, field):
+    import datetime
+
+    import numpy as np
+
+    monkeypatch.setattr(refresh, "download", lambda *_: pytest.fail("unexpected fetch"))
+    args = dict(
+        config=config, output=config.with_suffix(".json"), dry=True, show_keys=False
+    )
+    invalid = [
+        None,
+        np.bool_(False),
+        np.ma.masked,
+        float("nan"),
+        np.int32(1),
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        1j,
+        "bad",
+        datetime.datetime(2026, 1, 1),
+        datetime.timedelta(days=1),
+    ]
+    if field in ("config", "output"):
+        invalid.append(True)
+    for value in invalid:
+        with pytest.raises(ValueError, match=field):
+            refresh.refresh(**{**args, field: value})
 
 
 def test_file_created_during_download(config, monkeypatch):

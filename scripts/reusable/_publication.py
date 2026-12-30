@@ -1,0 +1,86 @@
+"""Publish the validated local files of a batch or CSV refresh under its lock."""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+from uuid import uuid4
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def publish(staged: dict[Path, tuple[Path, bytes | None]]) -> None:
+    """Map each destination to its staged file and exact prior bytes (None if absent).
+
+    Callers validate the paths and contents and hold the writer lock. Claim
+    absent targets first. Keep each displaced inode accessible even on success
+    because another writer can still save through an open handle.
+    """
+    require(isinstance(staged, dict), "expected staged files")
+    for path, pair in staged.items():
+        require(
+            isinstance(path, Path)
+            and isinstance(pair, tuple)
+            and len(pair) == 2
+            and isinstance(pair[0], Path)
+            and pair[0] != path
+            and (pair[1] is None or isinstance(pair[1], bytes)),
+            "expected a staged path and original bytes or None",
+        )
+    displaced = {}
+    linked = {}
+    try:
+        for path, (temp, original) in sorted(
+            staged.items(), key=lambda item: item[1][1] is not None
+        ):
+            expected = temp.read_bytes()
+            if original is not None:
+                aside = path.with_name(f"{path.name}.displaced-{uuid4().hex}")
+                # Reserve a unique name and verify link support before moving
+                # the only copy. The placeholder links to our own staged file.
+                os.link(temp, aside)
+                try:
+                    os.replace(path, aside)
+                except OSError:
+                    if aside.samefile(temp):
+                        aside.unlink()
+                    raise
+                displaced[path] = aside
+                if aside.read_bytes() != original:
+                    raise ValueError(f"{path.name} changed during publication; retry")
+            path.hardlink_to(temp)
+            linked[path] = expected
+        for path, aside in displaced.items():
+            if aside.read_bytes() != staged[path][1]:
+                raise ValueError(f"{path.name} changed during publication; retry")
+    except BaseException as error:
+        kept = []
+        for path, expected in linked.items():
+            temp, _ = staged[path]
+            try:
+                if not path.samefile(temp) or path.read_bytes() != expected:
+                    continue
+                # Rename, never unlink. Even a save racing this check survives.
+                rollback = path.with_name(f"{path.name}.rollback-{uuid4().hex}")
+                path.rename(rollback)
+                print(f"Rolled back file kept as {rollback}", file=sys.stderr)
+            except FileNotFoundError:
+                continue
+            except OSError as failure:
+                kept.append(f"could not roll back {path} ({failure})")
+        for path, aside in displaced.items():
+            try:
+                os.link(aside, path)
+            except OSError as failure:
+                kept.append(f"earlier save kept as {aside} ({failure})")
+            else:
+                aside.unlink()  # The original inode is back at its target.
+        if kept:
+            raise ValueError(f"{error}; {'; '.join(kept)}") from error
+        raise
+    for aside in displaced.values():
+        print(f"Previous file kept as {aside}", file=sys.stderr)

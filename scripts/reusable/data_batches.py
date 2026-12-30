@@ -28,10 +28,11 @@ is not a pandas or YAML missing-value marker (MISSING). The YAML loader keeps
 numbers and dates as text. The expander converts CASING_SHEAR_RAM booleans
 to "True" or "False". Other boolean cells and nulls are refused. A ft_in
 value is "F ft I in" with I below 12 and a positive total.
-A write refuses stale outputs and needs hard-link support. It moves each
-existing target aside before linking the new file in. If any target changed
-since the build read it, or appears during publication, the write restores
-every target, keeps the intervening edit and exits with an error.
+Writes need hard-link support. A conflicting save detected while publishing
+stops the batch. Existing files are retained as NAME.displaced-<id> beside
+their replacements. Rollback leaves edited targets in place and moves
+unchanged new files to NAME.rollback-<id>. Review these copies after all
+writers have closed their files.
 """
 
 from __future__ import annotations
@@ -42,7 +43,6 @@ import csv
 import difflib
 import io
 import json
-import os
 import re
 import sys
 from collections import Counter
@@ -54,6 +54,11 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
 import yaml
+
+if __package__:
+    from ._publication import publish, require
+else:  # Direct script execution
+    from _publication import publish, require
 
 FLEET = Path("packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet")
 CURATED = FLEET / "_data/curated"
@@ -79,11 +84,6 @@ NUMERIC = {
     for k in RISER
     if k.endswith(("_IN", "_FT", "_KIPS", "_PCT", "_PSI", "_COUNT", "_DEG"))
 }
-
-
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
 
 
 class ReviewedLoader(yaml.SafeLoader):
@@ -595,67 +595,6 @@ def stale(outputs):
         )
 
 
-def holds(path, text):
-    return path.read_bytes() == text.encode("utf-8")
-
-
-def publish(root, staged, bases):
-    """Link each staged file to its target, or restore every target.
-
-    An existing target is first moved aside, so an independent save made at
-    any moment lands either in the displaced copy, which must still match the
-    text the build read, or as a new target, which the exclusive link refuses.
-    New tests are claimed before existing files change.
-    """
-    linked, displaced = [], {}
-    try:
-        for path in sorted(staged, key=lambda p: bases[p] is not None):
-            if bases[path] is not None:
-                with NamedTemporaryFile(
-                    dir=path.parent, prefix=f".{path.name}.", delete=False
-                ) as stream:
-                    aside = Path(stream.name)
-                try:
-                    os.replace(path, aside)
-                except FileNotFoundError:
-                    aside.unlink()
-                    raise
-                displaced[path] = aside
-                require(
-                    holds(aside, bases[path]),
-                    f"{path.name} changed since the build read it; build again",
-                )
-            path.hardlink_to(staged[path])
-            linked.append(path)
-        for path, aside in displaced.items():  # A writer can hold the file open.
-            require(
-                holds(aside, bases[path]),
-                f"{path.name} changed since the build read it; build again",
-            )
-    except BaseException as error:
-        kept = []
-        for path in linked:
-            if path.exists() and path.samefile(staged[path]):
-                path.unlink()
-        for path, aside in displaced.items():
-            try:
-                os.link(aside, path)
-            except FileExistsError:
-                if not holds(aside, bases[path]):
-                    kept.append(aside.name)
-                    continue
-            aside.unlink()
-        if kept:
-            raise ValueError(
-                f"intervening edits kept; displaced copies saved as {', '.join(kept)}"
-            ) from error
-        raise
-    for path in linked:
-        if path in displaced:
-            displaced[path].unlink()
-        print(f"Updated {path.relative_to(root).as_posix()}")
-
-
 def write(root, outputs, dry):
     """Publish build or inventory outputs under a resolved checkout directory.
 
@@ -713,14 +652,17 @@ def write(root, outputs, dry):
                 stream.write(content.encode("utf-8"))
             if path.exists():
                 temp.chmod(path.stat().st_mode & 0o777)
-            staged[path] = temp
+            base = outputs[path][0]
+            staged[path] = (temp, base.encode("utf-8") if base is not None else None)
         # Claim the checkout atomically for the final check and publication.
         if staged:
             lock = root / ".data_batches.lock"
             lock.mkdir()
             cleanup.callback(lock.rmdir)
         stale(outputs)
-        publish(root, staged, {path: outputs[path][0] for path in staged})
+        publish(staged)
+        for path in staged:
+            print(f"Updated {path.relative_to(root).as_posix()}")
     if not changes:
         print("No changes")
 
