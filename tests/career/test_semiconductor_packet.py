@@ -21,6 +21,7 @@ from types import SimpleNamespace
 from urllib.parse import unquote
 from urllib.request import url2pathname
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -143,6 +144,9 @@ def test_source_userinfo_is_rejected_before_rendering(packet, userinfo):
         "https://example.invalid/docs@revision",
         "https://xn--bcher-kva.de/docs",
         "https://docs.xn--bcher-kva.de/docs",
+        # UTS #46 Table 1 deviation character: faß.de, nontransitional.
+        "https://xn--fa-hia.de/docs",
+        "https://faß.de/docs",
     ],
 )
 def test_public_sources_without_userinfo_remain_supported(packet, url):
@@ -231,6 +235,10 @@ def test_cli_preserves_inputs(packet, tmp_path, monkeypatch, target, alias):
         "xn--a.example",
         "xn--bcher-kvb.de",
         "docs.xn--0.pt",
+        # Decodes to U+0301 + "a": a leading combining mark (UTS #46, 4.1, 6).
+        "xn--a-wbb.de",
+        "docs.xn--a-wbb.de",
+        "\u0301a.de",
     ],
 )
 def test_invalid_source_authority_is_rejected(packet, authority):
@@ -240,12 +248,48 @@ def test_invalid_source_authority_is_rejected(packet, authority):
 
 
 @pytest.mark.parametrize(
-    "url", [None, float("nan"), True, 1, b"https://example.invalid/docs", ["x"]]
+    "url",
+    [
+        None,
+        float("nan"),
+        True,
+        1,
+        1j,
+        b"https://example.invalid/docs",
+        ["x"],
+        np.int32(1),
+        np.bool_(True),
+        np.timedelta64(1, "D"),
+        np.datetime64("2024-01-01"),
+        np.ma.masked,
+    ],
 )
 def test_non_text_source_url_is_rejected(packet, url):
     packet["sources"][0]["url"] = url
     with pytest.raises(ValueError, match="public HTTPS"):
         builder().validate(packet, ROOT)
+
+
+@pytest.mark.parametrize(
+    ("url", "code"),
+    [("https://xn--a-wbb.de/docs", 1), ("https://xn--fa-hia.de/docs", 0)],
+)
+def test_cli_applies_uts46_validity_to_punycode_hosts(packet, tmp_path, url, code):
+    packet["sources"][0]["url"] = url
+    data = tmp_path / "packet.json"
+    data.write_text(json.dumps(packet), encoding="utf-8")
+    output = tmp_path / "packet.html"
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--data", str(data), "--output", str(output)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == code, result.stderr
+    assert output.exists() is (code == 0)
+    if code == 0:
+        assert f'href="{url}"' in output.read_text(encoding="utf-8")
 
 
 def test_cli_writes_report_outside_repository(tmp_path):

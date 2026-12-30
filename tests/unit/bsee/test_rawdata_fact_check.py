@@ -191,6 +191,12 @@ def test_archive_requires_schema_and_complete_rows(tmp_path, member, fields):
         "1/2/2024,DISTRICT,Pending\n",
         'DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,DISTRICT,"Pend"ing\n',
         '"DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,DISTRICT,Pending\n',
+        # Quotes inside unquoted fields (RFC 4180, section 2, rule 5).
+        'DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,DISTRICT,Pending"\n'
+        "1/2/2024,DISTRICT,Pending\n",
+        'DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,DIS"TRICT,Pending\n',
+        'DATE_OCCURRED,PANEL_DISTRICT,STATUS"\n1/1/2024,DISTRICT,Pending\n',
+        'DATE_OCCURRED,PANEL_DISTRICT,STATUS\r\n1/1/2024,DISTRICT,Pending"',
     ],
 )
 def test_malformed_quoting_is_rejected(tmp_path, raw):
@@ -199,6 +205,45 @@ def test_malformed_quoting_is_rejected(tmp_path, raw):
         archive.writestr(rawdata.INV_MEMBER, raw)
     with pytest.raises(SystemExit, match="malformed CSV"):
         rawdata.read_member(path, rawdata.INV_MEMBER)
+
+
+def test_valid_quoted_fields_are_still_read(tmp_path):
+    path = tmp_path / "fixture.zip"
+    raw = (
+        '"DATE_OCCURRED","PANEL_DISTRICT","STATUS"\r\n'
+        '1/1/2024,"DIS""TRICT","Pending, A\r\nB"\r\n'
+        '"",DISTRICT,""""'
+    )
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(rawdata.INV_MEMBER, raw)
+    rows = rawdata.read_member(path, rawdata.INV_MEMBER)
+    assert [list(row.values()) for row in rows] == [
+        ["1/1/2024", 'DIS"TRICT', "Pending, A\r\nB"],
+        ["", "DISTRICT", '"'],
+    ]
+
+
+def test_cli_rejects_stray_quote_that_would_undercount_pending(tmp_path):
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    rows = [apd(1)]
+    write_zip(data_dir / "APDRawData.zip", rawdata.APD_MEMBER, rows, list(rows[0]))
+    with zipfile.ZipFile(data_dir / "IncInvRawData.zip", "w") as archive:
+        archive.writestr(
+            rawdata.INV_MEMBER,
+            'DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,DISTRICT,Pending"\n'
+            "1/2/2024,DISTRICT,Pending\n",
+        )
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--data-dir", "data"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert result.returncode != 0
+    assert "quote in an unquoted field" in result.stderr
+    assert result.stdout == ""
 
 
 def test_quoted_newline_in_field_is_still_read(tmp_path):

@@ -16,6 +16,8 @@ from ipaddress import IPv4Address
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
+import idna
+
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "docs/career/semiconductor-packet.json"
 REPORT = ROOT / "docs/reports/semiconductor-career-packet.html"
@@ -28,15 +30,25 @@ def _valid_host(host: str) -> bool:
     if ":" in host:
         # urlsplit validates bracketed IPv6 addresses. Exclude zone identifiers.
         return "%" not in host
-    name = host.encode("idna").decode("ascii").removesuffix(".").lower()
-    for label in name.split("."):
-        if label.startswith("xn--"):
-            try:
-                # The codec decodes Punycode (UTS #46 section 4, Convert/Validate)
-                # and checks that the result re-encodes to the same label.
-                label.encode("ascii").decode("idna")
-            except UnicodeError:
+    # UTS #46 processing (section 4, nontransitional) maps the name; each label
+    # is then checked against the section 4.1 validity criteria by the idna
+    # package (installed with httpx). Python's own "idna" codec implements
+    # IDNA 2003 (RFC 3490), which rejects valid labels such as xn--fa-hia (faß).
+    try:
+        mapped = idna.uts46_remap(host, std3_rules=True, transitional=False)
+        labels = []
+        for label in mapped.removesuffix(".").split("."):
+            if label.isascii() and not label.startswith("xn--"):
+                labels.append(label)
+                continue
+            # ulabel decodes and validates; the A-label must be the canonical one.
+            alabel = idna.alabel(idna.ulabel(label)).decode("ascii")
+            if label.isascii() and alabel != label:
                 return False
+            labels.append(alabel)
+    except UnicodeError:  # idna.IDNAError is a UnicodeError
+        return False
+    name = ".".join(labels).lower()
     if name.rsplit(".", 1)[-1].isdigit():
         IPv4Address(name)  # A numeric final label must form a valid IPv4 address.
         return True
@@ -259,7 +271,8 @@ def render(packet: dict, root: Path, output: Path, data: Path | None = None) -> 
             local(data_name),
             (
                 f"</p><p>Regenerate from the repository root: <code>{escape(command)}</code>. "
-                "Generation is offline and uses the Python standard library.</p>"
+                "Generation is offline and uses the Python standard library "
+                "and the idna package.</p>"
             ),
             "<h2>Known limits and later work</h2><ul>",
         ]

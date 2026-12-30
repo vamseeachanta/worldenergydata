@@ -80,6 +80,9 @@ MAJOR = {
 }
 LABELS = list(MAJOR.values()) + ["Other"]
 DATE = re.compile(r"\s*(\d{1,2})/(\d{1,2})/(\d{4})")
+# A quoted field (RFC 4180, section 2, rules 5-7): it starts a field, doubles any
+# inner quote and ends a field. Embedded commas and line breaks are allowed.
+QUOTED_FIELD = re.compile(r'(?:^|(?<=[,\r\n]))"(?:[^"]|"")*"(?=[,\r\n]|\Z)')
 
 
 def mdy(text):
@@ -124,6 +127,11 @@ def read_member(zip_path: Path, member: str) -> list[dict]:
         if len(names) != 1:
             raise SystemExit(f"{member} not found once in {zip_path.name}: {names}")
         raw = zf.read(names[0]).decode("utf-8-sig", errors="replace")
+    # The csv module reads a quote inside an unquoted field as text, even with
+    # strict=True, so `Pending"` would not count as Pending. RFC 4180 (section 2,
+    # rule 5) allows quotes only in quoted fields: reject any other quote.
+    if '"' in QUOTED_FIELD.sub("", raw):
+        raise SystemExit(f"{member}: malformed CSV: quote in an unquoted field")
     # strict=True raises csv.Error on bad quoting, e.g. an unterminated field.
     reader = csv.DictReader(io.StringIO(raw, newline=""), strict=True)
     try:
