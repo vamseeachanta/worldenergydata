@@ -84,8 +84,8 @@ Two independent axes. Do not conflate them.
   in `benchmark_report.py`. Fail-closed: any unrecognised, blank, or `*_mock`
   tag makes the whole region `seed`, so an unknown source can never be upgraded
   to real by naming luck.
-- `seed` — illustrative synthetic data from the region adapter. Not measured
-  regulatory production.
+- `seed` — the benchmark cannot verify every source tag for the region.
+  Rows may include regulatory records or synthetic data.
 
 **Region-level `region_status`** — `real`, `seed`, or `screening-only`:
 
