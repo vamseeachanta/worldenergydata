@@ -1,8 +1,8 @@
 # Module defaults apply unless overridden by a dataset. See CURATION.md.
 version: 1.0.0
-report_date: '2026-12-29'
+report_date: '2026-12-30'
 total_modules: 21
-total_datasets: 230
+total_datasets: 231
 modules:
   bsee:
     module: bsee
@@ -814,6 +814,19 @@ modules:
       availability: tracked
       known_gaps: Selective public disclosures. Coverage varies by project.
       owner_job: scripts/cost/build_award_registry.py
+    - name: promised_delivered
+      path: data/modules/cost/promised_delivered.csv
+      format: csv
+      description: Field promises and production through September 2026
+      row_count: 27
+      source: docs/modules/cost/PROMISED_DELIVERED.md and per-row source
+      license: US government public data, Norwegian Licence for Open Government Data and publisher terms for project facts
+      last_refreshed: '2026-12-30'
+      status: draft
+      availability: tracked
+      update_frequency: static
+      known_gaps: Excludes shared field codes. Later investment can contribute to reported production.
+      owner_job: scripts/cost/promised_delivered.py
     - name: project_field_crosswalk
       path: data/modules/cost/curated/project_field_crosswalk.csv
       format: csv

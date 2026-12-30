@@ -36,7 +36,10 @@ def _provenance_time(provenance: dict[str, Any]) -> datetime:
         if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
             raise ValueError(f"{key} must be a lowercase SHA-256 digest")
     try:
-        instant = datetime.fromisoformat(provenance["source_retrieved_at_utc"])
+        stamp = provenance["source_retrieved_at_utc"]
+        if isinstance(stamp, str) and stamp.endswith("Z"):
+            stamp = stamp[:-1] + "+00:00"  # Python 3.10 requires a numeric offset.
+        instant = datetime.fromisoformat(stamp)
         if instant.utcoffset() is None:
             raise ValueError("timezone required")
     except (KeyError, TypeError, ValueError) as error:
