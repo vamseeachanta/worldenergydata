@@ -85,7 +85,9 @@ def test_mirr_agrees_across_implementations(name):
     assert annual_mirr == pytest.approx(expected)
 
 
-def test_excel_like_mirr_trims_zero_periods_and_the_others_do_not():
+def test_annual_mirr_keeps_zero_years_and_monthly_mirr_trims_them():
+    # Since #2950 annual cashflows define the whole horizon, as in Excel and
+    # numpy-financial. Monthly streams keep the older trimming of zero padding.
     padded = np.array([0.0, 0.0, -1000.0, 300.0, 300.0, 300.0, 300.0, 0.0])
     trimmed = padded[2:7]
     untrimmed = npf.mirr(padded, FINANCE, REINVEST)
@@ -93,9 +95,13 @@ def test_excel_like_mirr_trims_zero_periods_and_the_others_do_not():
     assert dcf_mirr(_schedule(list(padded)), FINANCE, REINVEST).mirr == (
         pytest.approx(untrimmed)
     )
-    excel, _ = excel_like_mirr(padded, FINANCE, REINVEST, period="annual")
-    assert excel == pytest.approx(npf.mirr(trimmed, FINANCE, REINVEST))
-    assert excel != pytest.approx(untrimmed)
+    annual, _ = excel_like_mirr(padded, FINANCE, REINVEST, period="annual")
+    assert annual == pytest.approx(untrimmed)
+
+    finance, reinvest = ((1 + rate) ** (1 / 12) - 1 for rate in (FINANCE, REINVEST))
+    monthly, _ = excel_like_mirr(padded, FINANCE, REINVEST, period="monthly")
+    assert monthly == pytest.approx(npf.mirr(trimmed, finance, reinvest))
+    assert monthly != pytest.approx(npf.mirr(padded, finance, reinvest))
 
 
 @pytest.mark.parametrize("name", ["conventional", "single_payoff"])
