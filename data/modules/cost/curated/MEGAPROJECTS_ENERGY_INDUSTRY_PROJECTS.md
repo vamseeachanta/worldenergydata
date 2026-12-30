@@ -45,7 +45,7 @@ The table is a public sample, not a census. It favours projects whose owners, re
 - **Money years differ.** The money year is the year the figure was stated unless the source names a price base. Hinkley Point C's GBP 18 bn is in 2016 prices and its GBP 35 bn in 2015 prices. Flamanville 3 compares EUR 3.3 bn (2005 euros) with EUR 13.2 bn (2015 euros), both excluding interest. The audit court's EUR 23.7 bn including interest is in the notes only.
 - **Check financing for each pair.** Muskrat Falls uses CAD 6.2 bn and CAD 10.18 bn, both excluding financing. The figures including financing are in the notes.
 - **Unit changes only.** Indian and Bangladeshi figures are converted from crore (ten million) to millions. CF Industries' expansion size converts 2.1 million short tons of ammonia to 1,905 ktpa. Urea plants are listed under hydrogen and ammonia with their urea output as size.
-- **Approval events vary.** World Bank rows (Trung Son, Nam Theun 2, Bujagali, Eastern Electricity Highway) use the Bank Board approval date, because no owner decision date was found. Duqm uses the foundation stone and Ramagundam the project zero date. Longship uses the Norwegian parliament vote.
+- **Approval events vary.** World Bank rows (Trung Son, Nam Theun 2, Bujagali, Eastern Electricity Highway) use the Bank Board approval date, because no owner decision date was found. Duqm uses the foundation stone and Ramagundam the project zero date. Longship uses the Norwegian parliament vote. Both Longship figures include ten years of operating costs, so its cost per unit is not a capital cost.
 - **Upper and lower bounds.** "More than" or "within" figures (Duqm, Sasol Lake Charles, HURL Sindri) are flagged as estimates and keep the stated bound.
 
 ## 4. Validation
