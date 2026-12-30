@@ -213,10 +213,14 @@ def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
     ]
     out.loc[out.FIELD_KEY == "OGF-0943", ["COUNTRY", "COUNTRY_CODE"]] = ["Brazil", "BR"]
     out.loc[out.FIELD_KEY == "OGF-0502", "DISCOVERY_YEAR"] = "1975"
-    # The first two depths were drilled depths. Alvheim has only a range.
-    out.loc[out.FIELD_KEY == "OGF-0531", "WATER_DEPTH_M"] = "1564"
-    out.loc[out.FIELD_KEY == "OGF-1485", "WATER_DEPTH_M"] = "2072.64"
-    out.loc[out.FIELD_KEY == "OGF-0058", "WATER_DEPTH_M"] = ""
+    # Correct only the original transcriptions, never impute a missing depth.
+    for key, original, corrected in (
+        ("OGF-0531", "4390", "1564"),
+        ("OGF-1485", "3840", "2072.64"),
+        ("OGF-0058", "410", ""),
+    ):
+        mask = (out.FIELD_KEY == key) & (out.WATER_DEPTH_M == original)
+        out.loc[mask, "WATER_DEPTH_M"] = corrected
     out = out.merge(confirmation(links, out.FIELD_KEY), on="FIELD_KEY", how="left")
     return out.fillna("")[FIELD_COLUMNS]
 

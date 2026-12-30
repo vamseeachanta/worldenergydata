@@ -302,12 +302,12 @@ def test_no_candidates_keeps_all_columns(source_fields, other):
 
 
 def test_missing_depth_column(source_fields):
-    raw = source_fields.head(1).drop(columns="WATER_DEPTH_M")
+    raw = source_fields.drop(columns="WATER_DEPTH_M")
     links = pd.DataFrame(
         [[raw.FIELD_KEY.iloc[0], "sodir_field", "1", "matched"]], columns=LINK_COLUMNS
     )
     table = builder.build_fields(raw, links)
-    assert table.WATER_DEPTH_M.tolist() == [""]
+    assert (table.WATER_DEPTH_M == "").all()
     assert builder.depth_check(table, ({"1": 100}, {}, {}), SNAPSHOT).empty
 
 
