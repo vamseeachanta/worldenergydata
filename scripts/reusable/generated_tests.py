@@ -442,6 +442,7 @@ def compare_result(actual, expected):
     stand in for an array. Arrays must match in shape and dtype. Scalars
     must share a dtype kind, treating signed and unsigned integers alike.
     Masked entries fail on either side. Matching NaNs are allowed.
+    DataFrame object columns and object arrays are compared cell by cell.
     """
     import numpy as np
     import pandas as pd
@@ -457,6 +458,11 @@ def compare_result(actual, expected):
             compare_result(getattr(actual, field.name), getattr(expected, field.name))
     elif isinstance(expected, pd.DataFrame):
         pd.testing.assert_frame_equal(actual, expected, check_exact=True)
+        # Object cells compare by ==, so True passes for 1.0 and a fully
+        # masked array for its data; recheck each object cell.
+        for column in expected.columns[expected.dtypes == object]:
+            for item, want in zip(actual[column], expected[column]):
+                compare_result(item, want)
     elif isinstance(expected, dict):
         # NumPy's assert_equal recurses into containers without strict=True
         # or the mask check, so compare each item here instead.
@@ -478,9 +484,16 @@ def compare_result(actual, expected):
             for value in (actual, expected)
         ]
         assert kinds[0] == kinds[1], (actual, expected)
-        # strict=True refuses broadcasting: an empty array or a repeated
-        # array must not pass as the expected scalar (NumPy >= 2.0).
-        np.testing.assert_equal(actual, expected, strict=True)
+        if kinds[1] == "O" and np.ndim(expected):
+            # Object arrays compare cells by ==, which lets True pass for
+            # 1.0; check the shape, then compare each cell.
+            assert np.shape(actual) == np.shape(expected), (actual, expected)
+            for item, want in zip(np.ravel(actual), np.ravel(expected)):
+                compare_result(item, want)
+        else:
+            # strict=True refuses broadcasting: an empty array or a repeated
+            # array must not pass as the expected scalar (NumPy >= 2.0).
+            np.testing.assert_equal(actual, expected, strict=True)
 
 
 class Duration(Numeric):

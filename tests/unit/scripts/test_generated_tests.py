@@ -470,3 +470,128 @@ def test_compare_result_refuses_masked_dict_field_of_a_dataclass():
     generated_tests.compare_result(
         build({"lower_95": np.array([1.0, 2.0, 3.0])}), expected
     )
+
+
+def _object_cells():
+    import numpy as np
+    import pandas as pd
+
+    from tests.unit.production.unified.test_adapter_volume_text import _frame
+
+    rates = np.array([1.0, 2.0, 3.0])
+
+    def column(*cells):
+        out = np.empty(len(cells), dtype=object)
+        out[:] = list(cells)
+        return out
+
+    return {
+        "frame_bool_for_float": (
+            _frame("field", [True, "", 0.0]),
+            _frame("field", [1.0, "", 0.0]),
+        ),
+        "frame_bool_for_int": (
+            pd.DataFrame({"n": [True, "", 0]}),
+            pd.DataFrame({"n": [1, "", 0]}),
+        ),
+        "frame_numpy_bool": (
+            pd.DataFrame({"n": [np.True_, ""]}),
+            pd.DataFrame({"n": [1, ""]}),
+        ),
+        "frame_masked_cell": (
+            pd.DataFrame({"rates": [np.ma.array(rates, mask=True)]}),
+            pd.DataFrame({"rates": [rates]}),
+        ),
+        "frame_partly_masked_cell": (
+            pd.DataFrame({"rates": [np.ma.array(rates, mask=[0, 1, 0])]}),
+            pd.DataFrame({"rates": [rates]}),
+        ),
+        "frame_complex_cell": (
+            pd.DataFrame({"n": [1 + 0j, ""]}),
+            pd.DataFrame({"n": [1, ""]}),
+        ),
+        "frame_timedelta_cell": (
+            pd.DataFrame({"n": [np.timedelta64(1), ""]}),
+            pd.DataFrame({"n": [1, ""]}),
+        ),
+        "object_array_bool": (column(True, ""), column(1.0, "")),
+        "object_array_masked": (
+            column(np.ma.array(rates, mask=True), ""),
+            column(rates, ""),
+        ),
+        "object_array_2d_bool": (
+            np.array([[1.0, ""], [True, ""]], dtype=object),
+            np.array([[1.0, ""], [1.0, ""]], dtype=object),
+        ),
+    }
+
+
+@pytest.mark.parametrize("case", sorted(_object_cells()))
+def test_compare_result_rechecks_object_cells(case):
+    actual, expected = _object_cells()[case]
+    with pytest.raises(AssertionError):
+        generated_tests.compare_result(actual, expected)
+
+
+def test_compare_result_accepts_equal_object_cells():
+    import numpy as np
+    import pandas as pd
+
+    from tests.unit.production.unified.test_adapter_volume_text import _frame
+
+    rates = np.array([1.0, 2.0, 3.0])
+    generated_tests.compare_result(
+        _frame("field", [1.0, "", 0.0]), _frame("field", [1.0, "", 0.0])
+    )
+    generated_tests.compare_result(
+        pd.DataFrame({"n": [np.nan, None, "", np.int32(2)]}),
+        pd.DataFrame({"n": [float("nan"), None, "", 2]}),
+    )
+    generated_tests.compare_result(
+        pd.DataFrame({"rates": [rates.copy()]}), pd.DataFrame({"rates": [rates]})
+    )
+    generated_tests.compare_result(
+        pd.DataFrame({"n": [None, None]}), pd.DataFrame({"n": [None, None]})
+    )
+    generated_tests.compare_result(
+        np.array([[1.0, ""]], dtype=object), np.array([[1.0, ""]], dtype=object)
+    )
+    generated_tests.compare_result(
+        np.array([], dtype=object), np.array([], dtype=object)
+    )
+
+
+@pytest.mark.parametrize("dtype", ["int32", "int64"])
+def test_accepted_numpy_result_rechecks_object_frame_cells(dtype, monkeypatch):
+    import numpy as np
+
+    from tests.unit.safety_analysis.risk_index.test_slicer import _make_incidents
+
+    case = generated_tests.Duration(**example("numeric_inputs", "anp_budget"))
+
+    def incidents(**kwargs):
+        first = True if isinstance(kwargs[case.parameter], np.integer) else 1
+        return _make_incidents(3, fatalities=[first, "", 0])
+
+    monkeypatch.setattr(generated_tests.Duration, "invoke", lambda self: incidents)
+    with pytest.raises(AssertionError):
+        case.check(dtype, None, monkeypatch)
+
+
+def test_compare_result_object_array_shape_and_nested_arrays():
+    import numpy as np
+
+    rates = np.array([1.0, 2.0, 3.0])
+
+    def column(*cells):
+        out = np.empty(len(cells), dtype=object)
+        out[:] = list(cells)
+        return out
+
+    generated_tests.compare_result(column(rates.copy(), ""), column(rates, ""))
+    with pytest.raises(AssertionError):
+        generated_tests.compare_result(column(1.0, ""), column(1.0, "", ""))
+    with pytest.raises(AssertionError):
+        generated_tests.compare_result(
+            np.array([[1.0, ""]], dtype=object), np.array([1.0, ""], dtype=object)
+        )
