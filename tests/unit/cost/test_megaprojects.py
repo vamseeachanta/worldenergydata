@@ -49,8 +49,10 @@ def test_cost_coverage_after_the_gap_search():
     """Before the Dec 2026 search: 44 LNG costs (16 latest), 50 campus costs, 4 IT flags."""
     lng = mp.load_lng_export_terminals(ROOT)
     campuses = mp.load_data_center_campuses(ROOT)
-    assert sum(bool(r["ANNOUNCED_COST_MM"] or r["LATEST_COST_MM"]) for r in lng) >= 56
-    assert sum(bool(r["LATEST_COST_MM"]) for r in lng) >= 25
+    # 56 after the search, less the four Venture Global phases whose only figure
+    # was a financing package (Dec 2026 financing review).
+    assert sum(bool(r["ANNOUNCED_COST_MM"] or r["LATEST_COST_MM"]) for r in lng) >= 52
+    assert sum(bool(r["LATEST_COST_MM"]) for r in lng) >= 26
     assert sum(bool(r["ANNOUNCED_CAPEX_MM"]) for r in campuses) >= 58
     assert sum(bool(r["CAPEX_INCLUDES_IT"]) for r in campuses) >= 5
 
@@ -221,6 +223,7 @@ def lng_row(**overrides):
         ANNOUNCED_COST_IS_ESTIMATE="false",
         COST_SCOPE="Plant",
         COST_SCOPE_CLASS="liquefaction_plant",
+        FINANCING_COSTS="not_stated",
         STATUS="operating",
     )
     row.update(overrides)
@@ -373,6 +376,67 @@ def test_invalid_lng_inputs(fields, match):
         mp.validate(mp.LNG, [lng_row(**fields)], [source()])
 
 
+@pytest.mark.parametrize(
+    "scope",
+    [
+        "Project financing package for Phase 1, used as a proxy for cost",
+        "Total Phase 1 project financing, including EPC and owner costs",
+        "Phase 2 financing package",
+        "Base project financing",
+        "Phase 2 financing including remaining construction",
+        "Term loan for Train 7",
+    ],
+)
+def test_lng_cost_scope_cannot_be_a_loan_or_financing_package(scope):
+    row = lng_row(COST_SCOPE=scope, FINANCING_COSTS="included")
+    with pytest.raises(ValueError, match="loan or financing package"):
+        mp.validate(mp.LNG, [row], [source()])
+
+
+def test_lng_total_may_include_financing_when_the_field_says_so():
+    scope = "FID estimate including financing and reserves"
+    mp.validate(mp.LNG, [lng_row(COST_SCOPE=scope, FINANCING_COSTS="included")], [source()])
+    with pytest.raises(ValueError, match="FINANCING_COSTS"):
+        mp.validate(mp.LNG, [lng_row(COST_SCOPE=scope)], [source()])
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"FINANCING_COSTS": ""},
+        {"FINANCING_COSTS": "some"},
+        {
+            "ANNOUNCED_COST_MM": "",
+            "ANNOUNCED_COST_CURRENCY": "",
+            "ANNOUNCED_COST_MONEY_YEAR": "",
+            "ANNOUNCED_COST_IS_ESTIMATE": "",
+            "COST_SCOPE": "",
+        },
+    ],
+)
+def test_lng_financing_field_goes_with_a_cost(fields):
+    with pytest.raises(ValueError, match="FINANCING_COSTS"):
+        mp.validate(mp.LNG, [lng_row(**fields)], [source()])
+
+
+def test_financing_packages_are_not_recorded_as_lng_costs():
+    """Dec 2026 review: a loan is not a cost; totals with financing say so in a field."""
+    rows = {r["LNG_PROJECT_ID"]: r for r in mp.load_lng_export_terminals(ROOT)}
+    for rid in ("plaquemines_p1", "plaquemines_p2", "cp2_lng_p1", "cp2_lng_p2"):
+        assert not rows[rid]["ANNOUNCED_COST_MM"] and not rows[rid]["LATEST_COST_MM"], rid
+        assert "financing" in rows[rid]["NOTES"], rid
+    assert rows["rio_grande_lng_p1"]["ANNOUNCED_COST_MM"] == "18000"
+    assert rows["commonwealth_lng"]["ANNOUNCED_COST_MM"] == "13000"
+    for rid in (
+        "rio_grande_lng_p1",
+        "cameron_lng_t1_3",
+        "rio_grande_t4",
+        "rio_grande_t5",
+        "corpus_christi_stage1",
+    ):
+        assert rows[rid]["FINANCING_COSTS"] == "included", rid
+
+
 def test_it_load_requires_explicit_basis():
     for basis in ("facility", "unspecified", "IT"):
         row = {
@@ -403,7 +467,7 @@ def test_website_exports(tmp_path):
             return list(csv.DictReader(f))
 
     points = records("lng_figure_1")
-    assert len(points) == 22
+    assert len(points) == 19
     assert [r["FID_YEAR"] for r in points] == sorted(r["FID_YEAR"] for r in points)
     by_id = {r[mp.LNG.key]: r for r in points}
     # Independent chart checks for funding, scope, currency and capacity differences.
@@ -413,7 +477,9 @@ def test_website_exports(tmp_path):
     assert by_id["nfe_qatar"]["FID_MAX_USD_PER_TPA"] == "898"
     assert by_id["ichthys_lng"]["LATEST_MAX_USD_PER_TPA"] == "5357"
     assert by_id["golden_pass_lng"]["LATEST_MIN_USD_PER_TPA"] == "725"
-    assert by_id["plaquemines_p2"]["FID_MIN_USD_PER_TPA"] == "1169"
+    # Owner capital cost, not the 18.4 bn financing package: 18,000 / 17.6.
+    assert by_id["rio_grande_lng_p1"]["FID_MIN_USD_PER_TPA"] == "1023"
+    assert not {"plaquemines_p1", "plaquemines_p2", "cp2_lng_p1"} & set(by_id)
     assert not by_id["glng"]["LATEST_MIN_USD_PER_TPA"]
     pipeline = records("lng_sanctioned")
     targets = records("lng_pre_fid")
