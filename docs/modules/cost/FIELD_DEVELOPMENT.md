@@ -2,15 +2,13 @@
 
 **Lowest whole-project error** — Median USD/boe (17.1% median error on 17 projects).
 **Lowest error for 2020 and later** — Log-linear regression (20.3% median error on 3 projects).
-The later sample is too small to establish that the regression generalises.
-Ballymore is the only scored tieback in either test. Its errors cannot establish
-accuracy for other tiebacks.
+The time split alone cannot establish that the regression generalises.
+Ballymore is the only scored tieback across both tests. Its errors cannot establish accuracy for other tiebacks.
 
 The full-sample baseline is **16.64 USD/boe** with a nominal
 80% range of **11.19–24.73 USD/boe**.
 At an illustrative 1,500 m and 300 MMboe this gives **3.36–7.42
-billion 2026 USD**. The leading concept is `new_host_fpso` and the schedule
-proxy is 3 years (n=5). These are screening estimates.
+billion 2026 USD**. The leading concept is `new_host_fpso`. The schedule proxy is 3 years (n=5).
 This report provides no investment advice.
 
 ## Held-out results
@@ -40,15 +38,15 @@ Over $5bn uses observed gross cost in 2026 USD. Subgroups can overlap.
 
 ## What went into the test
 
-The only project input is `data/modules/cost/curated/sanctioned_projects.csv`.
+The published report uses `data/modules/cost/curated/sanctioned_projects.csv`.
 The 80 rows include 67 USD sanction entries.
-Of 48 usable costs, 21 also have positive depth and recoverable volume.
+Of 49 usable costs, 21 also have positive depth and recoverable volume.
 The time test fits on 16 projects with both years before 2020.
 
 | First reason for excluding a cost | Projects |
 |---|---:|
 | Cost bound | 5 |
-| Different stage or programme | 5 |
+| Different stage or programme | 4 |
 | Includes onshore scope | 8 |
 | No positive USD sanction | 13 |
 | Unknown ownership | 1 |
@@ -60,12 +58,17 @@ The time test fits on 16 projects with both years before 2020.
   gross wording are flagged as inferred. The table preserves references to shares and
   leases within gross totals. Lease treatment, phase scope and resource definitions vary.
   Register midpoints and resource limits serve as volume proxies throughout.
+- For Atlanta, the gross-cost inference uses [Enauta’s full-field approval](https://api.mziq.com/mzfilemanager/v2/d/58581687-ef6b-4185-99f8-7189e4d08a71/3a656281-59e9-d1f0-6c77-746d7af946c7?origin=1)
+  of 22 February 2022, checked 30 December 2026. The approved investment included
+  the production unit. The charter option described a separate cost scenario.
 - The existing escalation calculation uses `sanctioned_project_cost_years.csv` and
   `cost_component_timeseries.csv` beside the register. Statement years take precedence.
-  Missing years fall back to sanction year. The 2026 indices are provisional.
+  Missing statement years fall back to sanction year. The 2026 indices are provisional.
+  Other disclosures and index values are taken as supplied in the curated files.
 - Each outer test removes a project from every calculation. The time test trains on
   sanctions and cost years before 2020 and scores sanctions from 2020. Only earlier
-  starts enter its schedule estimate. These are retrospective tests. The register
+  starts enter its schedule estimate. Missing sanction years exclude projects from
+  both sides of the time split. These are retrospective tests. The register
   cannot establish when every physical input became available.
 - The frequency baseline ranks training types by count, breaking ties alphabetically.
   The three nearest projects by Euclidean distance in log depth and log volume vote on the concept.
@@ -112,17 +115,21 @@ The register includes resource bounds and midpoints. These ratios are indicative
 
 ## Sanction and actual columns
 
-Both columns are populated on 2 projects. Amounts below are in 2026 USD millions.
-An asterisk marks an assumed money year. Changes use unrounded amounts.
+Both columns are populated on 2 projects.
+Amounts below are in 2026 USD millions.
+An asterisk marks an assumed money year. Changes compare unrounded column values.
+These columns can include first-oil disclosures and revisions.
+They cannot establish a final overrun rate.
 
 | Project | Sanction column (year) | Actual column (year) | Change |
 |---|---:|---:|---:|
 | Jubilee Phase 1 | 4,013 (2010) | 4,093 (2009*) | +2.0% |
 | Kraken | 3,517 (2013) | 3,130 (2017) | -11.0% |
 
-Jubilee starts with a first-oil disclosure and lacks a dated actual. Its assumed
-actual price year precedes that disclosure. Kraken ends with a first-oil revision.
-Balder has no USD sanction. These records cannot establish a final overrun rate.
+- Jubilee Phase 1 uses a first-oil disclosure in the sanction column.
+- Jubilee Phase 1 has an assumed actual price year that precedes the sanction column year.
+- Kraken uses a first-oil revision in the actual column.
+- Balder X / Balder Future has an actual or revised cost but no USD sanction.
 
 ## Sanction to first production
 
@@ -148,7 +155,9 @@ columns preserve the original USD millions. Money years marked as assumed use th
 sanction year. The derived cost columns use 2026 USD millions.
 
 For a new offshore field, supply metres and million barrels of oil equivalent.
-Both inputs must fall within the training ranges. The function names any input
+Both inputs must be positive finite real numbers within the training ranges.
+Omit `cutoff` for all years or supply a nonnegative whole year. Python and NumPy
+numeric scalars are accepted. The function names any input
 outside its range and returns no forecast for that field.
 
 ```python

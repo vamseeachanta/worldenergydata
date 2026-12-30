@@ -8,11 +8,12 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import asdict, dataclass
-from math import exp, hypot, isfinite, log
+from math import exp, hypot, log
 from statistics import mean, median
 
 import numpy as np
 
+from ..scope_crosscheck import _number
 from .capex_estimator import (
     conformal_radius,
     fit_log_cost,
@@ -22,6 +23,7 @@ from .capex_estimator import (
 )
 from .field_register import Project
 
+_ALL_YEARS = object()
 METHODS = ("per_boe", "by_type", "regression")
 
 
@@ -50,26 +52,50 @@ class Trial:
     reason: str = ""
 
 
-def _complete(projects):
+def _complete(projects, *, cutoff=_ALL_YEARS):
+    """Select unique project rows with positive finite model data and, for a split, a dated FID."""
+    if not isinstance(projects, list) or not all(
+        isinstance(p, Project) for p in projects
+    ):
+        raise ValueError("projects must be a list of Project records")
     if len({p.name for p in projects}) != len(projects):
         raise ValueError("duplicate project")
-    return [
-        p
-        for p in projects
-        if p.cost
-        and isfinite(p.cost)
-        and p.cost > 0
-        and p.concept != "unknown"
-        and all(v and isfinite(v) and v > 0 for v in (p.depth_m, p.volume_mmboe))
-    ]
+    if cutoff is not _ALL_YEARS:
+        _number(cutoff, "cutoff", integer=True)
+    rows = []
+    for p in projects:
+        if p.concept == "unknown" or p.cost is None:
+            continue
+        if cutoff is not _ALL_YEARS:
+            if p.fid is None:
+                continue
+            _number(p.fid, "fid", integer=True)
+            _number(p.sanction.year, "sanction year", integer=True)
+        if p.depth_m is None or p.volume_mmboe is None:
+            continue
+        try:
+            cost = _number(p.cost, "cost")
+            depth = _number(p.depth_m, "depth_m")
+            volume = _number(p.volume_mmboe, "volume_mmboe")
+        except ValueError:
+            continue  # Invalid measurements cannot serve as training data.
+        if cost and depth and volume:
+            rows.append(p)
+    return rows
 
 
 def _outside(rows, depth_m, volume_mmboe):
+    """Check finite real query coordinates against a nonempty complete training set."""
     gaps = []
     for key, value in (("depth_m", depth_m), ("volume_mmboe", volume_mmboe)):
+        try:
+            value = _number(value, key)
+        except ValueError as error:
+            gaps.append(str(error))
+            continue
         values = [getattr(p, key) for p in rows]
         low, high = min(values), max(values)
-        if value is None or not low <= value <= high:
+        if not low <= value <= high:
             gaps.append(f"{key}={value} outside [{low:g}, {high:g}]")
     return ", ".join(gaps)
 
@@ -127,11 +153,16 @@ def forecast(
     depth_m: float,
     volume_mmboe: float,
     *,
-    cutoff: int | None = None,
+    cutoff=_ALL_YEARS,
 ) -> Forecast:
-    """Screen a new offshore field. Raise with all unsupported input names."""
-    rows = sorted(_complete(projects), key=lambda p: p.name)
-    if cutoff is not None:
+    """Screen a list of projects at positive, in-range real depth and volume.
+
+    Omit cutoff for all years or supply a nonnegative whole year. Python
+    and NumPy numeric scalars are supported. Missing dates cannot establish
+    eligibility for a time split.
+    """
+    rows = sorted(_complete(projects, cutoff=cutoff), key=lambda p: p.name)
+    if cutoff is not _ALL_YEARS:
         rows = [p for p in rows if p.fid < cutoff and p.sanction.year < cutoff]
     if not rows:
         raise ValueError("no comparable projects")
@@ -148,7 +179,7 @@ def forecast(
         for p in rows
         if p.concept == ranking[0]
         and p.lead_years is not None
-        and (cutoff is None or p.first_oil < cutoff)
+        and (cutoff is _ALL_YEARS or p.first_oil < cutoff)
     ]
     counts = Counter(p.concept for p in rows)
     frequency = tuple(sorted(counts, key=lambda c: (-counts[c], c))[:3])
@@ -163,10 +194,13 @@ def forecast(
     )
 
 
-def backtest(projects: list[Project], *, cutoff: int | None = None) -> list[Trial]:
-    """Hold out every project once, or all FIDs from cutoff onward together."""
-    rows = _complete(projects)
-    if cutoff is None:
+def backtest(projects: list[Project], *, cutoff=_ALL_YEARS) -> list[Trial]:
+    """Hold out each complete project, or dated FIDs from a whole year onward.
+
+    Projects and cutoff have the same domain as in forecast.
+    """
+    rows = _complete(projects, cutoff=cutoff)
+    if cutoff is _ALL_YEARS:
         folds = project_folds(rows)
     else:
         training = [p for p in rows if p.fid < cutoff]

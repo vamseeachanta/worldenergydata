@@ -2,13 +2,18 @@
 
 import csv
 from dataclasses import replace
+from datetime import datetime, timedelta
 from io import StringIO
 from math import exp, log
 from pathlib import Path
+from shutil import copyfile
 from statistics import median
 
+import numpy as np
 import pytest
 
+from worldenergydata.cost.calibration import field_register
+from worldenergydata.cost.calibration.capex_estimator import fit_log_cost
 from worldenergydata.cost.calibration.field_development import (
     backtest,
     forecast,
@@ -221,3 +226,170 @@ def test_baseline_calibration_uses_only_inner_in_range_residuals(line):
     estimate = result.ranges["per_boe"]
     assert estimate.upper == pytest.approx(estimate.estimate * factor)
     assert estimate.lower == pytest.approx(estimate.estimate / factor)
+
+
+def test_optional_register_integers(tmp_path, monkeypatch):
+    source = field_register.CURATED
+    filename = field_register.SANCTIONED_CSV
+    with (source / filename).open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    by_name = {row["PROJECT"]: row for row in rows}
+    by_name["Bonga North"]["FID_YEAR"] = ""
+    by_name["Kraken"].update(FIRST_OIL_YEAR="2017.0", WELL_COUNT="25.0")
+    for row in rows:
+        row["PEAK_PRODUCTION_BOEPD"] = ""
+    with (tmp_path / filename).open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=rows[0])
+        writer.writeheader()
+        writer.writerows(rows)
+    for sidecar in (field_register.TIMESERIES_CSV, "sanctioned_project_cost_years.csv"):
+        copyfile(source / sidecar, tmp_path / sidecar)
+    monkeypatch.setattr(field_register, "CURATED", tmp_path)
+    loaded = {p.name: p for p in load_register()}
+    assert all(p.peak_boepd is None for p in loaded.values())
+    assert loaded["Bonga North"].fid is loaded["Bonga North"].lead_years is None
+    assert (loaded["Kraken"].lead_years, loaded["Kraken"].wells) == (4, 25)
+
+
+def test_missing_fid_never_enters_time_split(fields):
+    undated = [replace(p, fid=None) for p in fields]
+    assert backtest(undated, cutoff=np.int32(2020)) == []
+    with pytest.raises(ValueError, match="no comparable"):
+        forecast(undated, 1500, 300, cutoff=2020)
+    assert "fits on 0 projects" in report(undated)
+    assert len(backtest(undated)) == 21
+
+
+@pytest.mark.parametrize("only_fpso", [False, True])
+def test_report_without_start_dates(fields, only_fpso):
+    rows = [
+        (
+            replace(p, first_oil=None)
+            if not only_fpso or p.concept == "new_host_fpso"
+            else p
+        )
+        for p in fields
+    ]
+    text = report(rows)
+    assert "No schedule evidence is available for `new_host_fpso`" in text
+    assert ("The median was" in text) == only_fpso
+    assert "16.64 USD/boe" in text
+
+
+def test_no_project_evidence():
+    text = report([])
+    assert "No schedule evidence" in text
+    assert "No comparable forecasts" in text
+    assert "Ballymore" not in text
+
+
+def test_zero_sanction_preserves_amounts_without_percentage(fields):
+    rows = [
+        (
+            replace(
+                p,
+                sanction=replace(p.sanction, usd_mm_2026=0, nominal=0),
+                exclusion="no positive USD sanction",
+            )
+            if p.name == "Kraken"
+            else p
+        )
+        for p in fields
+    ]
+    assert "| Kraken | 0 (2013) | 3,130 (2017) | — |" in report(rows)
+
+
+def test_claims_follow_evidence(fields):
+    rows = [
+        replace(p, depth_m=None) if p.name == "Ballymore" else p
+        for p in fields
+        if not p.name.startswith(("Jubilee", "Kraken", "Balder"))
+    ]
+    text = report(rows)
+    assert "No tiebacks were scored" in text
+    assert not any(
+        name in text for name in ("Ballymore", "Jubilee", "Kraken", "Balder")
+    )
+
+
+def test_atlanta_approval_precedes_charter_option(fields):
+    project = next(p for p in fields if p.name.startswith("Atlanta "))
+    assert project.basis == "inferred gross"
+    assert project.sanction.nominal == 1200 and project.cost is not None
+    assert project.volume_mmboe is None
+    assert sum(p.cost is not None for p in fields) == 49
+    assert sum(p.exclusion == "different stage or programme" for p in fields) == 4
+    assert cost_basis(project.name, "gross FPSO charter hire") == "lease"
+
+
+INVALID_NUMBERS = (
+    True,
+    np.nan,
+    np.bool_(True),
+    np.ma.masked,
+    np.inf,
+    None,
+    np.timedelta64(6, "D"),
+    timedelta(days=6),
+    np.datetime64("2020-01-01"),
+    datetime(2020, 1, 1),
+    6 + 0j,
+    np.complex128(6),
+    "bad",
+)
+
+
+def test_forecast_inputs_and_time_cutoff(line):
+    for value in INVALID_NUMBERS:
+        with pytest.raises(ValueError, match="depth_m"):
+            forecast(line, value, 20)
+        with pytest.raises(ValueError, match="volume_mmboe"):
+            forecast(line, 6, value)
+        with pytest.raises(ValueError, match="cutoff"):
+            forecast(line, 6, 20, cutoff=value)
+        with pytest.raises(ValueError, match="cutoff"):
+            backtest(line, cutoff=value)
+    assert forecast(line, np.int32(6), np.int32(20), cutoff=np.int32(2020)) == forecast(
+        line, 6, 20
+    )
+
+
+def test_log_fit_rejects_invalid_data_before_coercion():
+    features = np.arange(3, dtype=np.int32).reshape(-1, 1)
+    for value in INVALID_NUMBERS:
+        with pytest.raises(ValueError, match="amount"):
+            fit_log_cost(features, [1, value, 3])
+        with pytest.raises(ValueError, match="feature"):
+            fit_log_cost(np.array([[1], [value], [3]], dtype=object), [1, 2, 3])
+        with pytest.raises(ValueError, match="degree"):
+            fit_log_cost(features, [1, 2, 3], degree=value)
+
+
+def test_invalid_dates_and_amounts_cannot_reach_a_report(line):
+    for bad in INVALID_NUMBERS:
+        with pytest.raises(ValueError, match="actual"):
+            report([replace(line[0], actual=replace(line[0].actual, usd_mm_2026=bad))])
+        if bad is None:  # Missing dates are allowed.
+            continue
+        with pytest.raises(ValueError, match="fid"):
+            backtest([replace(line[0], fid=bad)], cutoff=2020)
+        with pytest.raises(ValueError, match="first_oil"):
+            _ = replace(line[0], first_oil=bad).lead_years
+
+
+def test_blank_measurement_columns_and_invalid_register_number(monkeypatch):
+    rows = field_register.build_projects(
+        field_register.CURATED / field_register.SANCTIONED_CSV,
+        field_register.CURATED / field_register.TIMESERIES_CSV,
+        field_register.CURATED / "sanctioned_project_cost_years.csv",
+    )
+    monkeypatch.setattr(field_register, "build_projects", lambda *args: rows)
+    for row in rows:
+        row.update(FIRST_OIL_YEAR="", WATER_DEPTH_M="", WELL_COUNT="")
+    text = report(load_register())
+    assert "No forecast is available" in text
+    assert "No schedule evidence" in text
+    for invalid in ("NaN", "inf", "bad", "1j", "True"):
+        rows[0]["WATER_DEPTH_M"] = invalid
+        with pytest.raises(ValueError):
+            load_register()

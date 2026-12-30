@@ -11,10 +11,19 @@ from typing import TextIO
 
 from ..benchmarks import _bound_reason
 from ..escalation import TARGET_YEAR, build_projects
+from ..scope_crosscheck import _number
 from ..timeseries.back_allocation import DevelopmentType
-from ..timeseries.dataset import SANCTIONED_CSV, TIMESERIES_CSV
+from ..timeseries.dataset import SANCTIONED_CSV, TIMESERIES_CSV, _opt_float, _opt_int
 
 CURATED = Path("data/modules/cost/curated")
+
+# Enauta's full-field approval includes the production unit. The later
+# charter is a separate scenario. Recheck the inference if the note changes.
+_ATLANTA_BASIS = (
+    "board-approved full-development investment (Feb 2022) incl. ~$500MM production unit "
+    "and $100MM post-startup; FPSO later sold to Yinson with 15-yr charter "
+    "(mixed capex/charter outturn noted)"
+)
 
 # These register descriptions specify a gross amount AND discuss another
 # amount or lease treatment. Only the secondary wording may be disregarded.
@@ -37,7 +46,14 @@ _SECONDARY = {
 
 
 def cost_basis(name: str, description: str) -> str:
-    """Infer ownership conservatively from CAPEX_BASIS, never from the host."""
+    """Classify a project name and basis text. Unrecognised wording stays unknown."""
+    if not isinstance(name, str) or not isinstance(description, str):
+        raise ValueError("project name and cost basis must be text")
+    if (
+        name == "Atlanta Full Field (Definitive System)"
+        and description == _ATLANTA_BASIS
+    ):
+        return "inferred gross"
     text = description.casefold().replace("_", " ")
     if text.startswith(("not disclosed", "not a capex", "nok only", "gbp only")):
         return "unknown"
@@ -121,7 +137,7 @@ class Project:
     wells: int | None
     concept: str
     host: str
-    fid: int
+    fid: int | None
     first_oil: int | None
     basis: str
     basis_text: str
@@ -147,15 +163,31 @@ class Project:
 
     @property
     def lead_years(self) -> int | None:
-        # Calendar-year proxy. The register does not flag confirmed starts.
-        if self.first_oil is not None and self.fid <= self.first_oil < TARGET_YEAR:
-            return self.first_oil - self.fid
-        return None
+        """Elapsed whole calendar years for dated, pre-target starts, else unknown."""
+        if self.fid is None or self.first_oil is None:
+            return None
+        fid = _number(self.fid, "fid", integer=True)
+        start = _number(self.first_oil, "first_oil", integer=True)
+        return int(start) - int(fid) if fid <= start < TARGET_YEAR else None
 
 
 def _exclusion(row: dict, basis: str) -> str:
+    """First exclusion for a CSV row of strings and its inferred ownership category."""
+    if basis not in ("gross", "inferred gross", "net", "lease", "unknown"):
+        raise ValueError("invalid cost basis")
+    required = (
+        "CAPEX_BASIS",
+        "SANCTIONED_CAPEX_USD_MM",
+        "SCOPE_IS_OFFSHORE_ONLY",
+        "QUOTED_TEXT",
+    )
+    if not isinstance(row, dict) or not all(
+        isinstance(row.get(k), str) for k in required
+    ):
+        raise ValueError("expected a register row with text fields")
     text = row["CAPEX_BASIS"]
-    if not row["SANCTIONED_CAPEX_USD_MM"] or float(row["SANCTIONED_CAPEX_USD_MM"]) <= 0:
+    amount = _opt_float(row["SANCTIONED_CAPEX_USD_MM"])
+    if amount is None or _number(amount, "sanction") == 0:
         return "no positive USD sanction"
     if row["SCOPE_IS_OFFSHORE_ONLY"].lower() != "true":
         return "includes onshore scope"
@@ -165,7 +197,7 @@ def _exclusion(row: dict, basis: str) -> str:
         re.I,
     ):
         return "cost bound"
-    if re.search(
+    if text != _ATLANTA_BASIS and re.search(
         r"outturn|first-oil release|post-fid|programme|across three fids", text, re.I
     ):
         return "different stage or programme"
@@ -175,7 +207,11 @@ def _exclusion(row: dict, basis: str) -> str:
 
 
 def load_register() -> list[Project]:
-    """Rebuild from the curated nominal register and its public escalation inputs."""
+    """Read the curated CSVs with optional whole years and counts.
+
+    Blank measurements stay unknown. Supplied measurements must be finite
+    and nonnegative. Escalation requires a price year for every valued row.
+    """
     rows = build_projects(
         CURATED / SANCTIONED_CSV,
         CURATED / TIMESERIES_CSV,
@@ -193,26 +229,26 @@ def load_register() -> list[Project]:
         name = row["PROJECT"]
         concept = DevelopmentType(row["DEVELOPMENT_TYPE"]).value
         basis = cost_basis(name, row["CAPEX_BASIS"])
+        measurements = {}
+        for key in (
+            "WATER_DEPTH_M",
+            "RECOVERABLE_RESOURCE_MMBOE",
+            "PEAK_PRODUCTION_BOEPD",
+        ):
+            value = _opt_float(row[key])
+            measurements[key] = None if value is None else _number(value, key)
         table.append(
             Project(
                 name=name,
                 region=row["REGION"],
-                depth_m=float(row["WATER_DEPTH_M"]) if row["WATER_DEPTH_M"] else None,
-                volume_mmboe=(
-                    float(row["RECOVERABLE_RESOURCE_MMBOE"])
-                    if row["RECOVERABLE_RESOURCE_MMBOE"]
-                    else None
-                ),
-                peak_boepd=(
-                    float(row["PEAK_PRODUCTION_BOEPD"])
-                    if row["PEAK_PRODUCTION_BOEPD"]
-                    else None
-                ),
-                wells=int(row["WELL_COUNT"]) if row["WELL_COUNT"] else None,
+                depth_m=measurements["WATER_DEPTH_M"],
+                volume_mmboe=measurements["RECOVERABLE_RESOURCE_MMBOE"],
+                peak_boepd=measurements["PEAK_PRODUCTION_BOEPD"],
+                wells=_opt_int(row["WELL_COUNT"]),
                 concept=concept,
                 host=_host(concept, row["HOST_TYPE"]),
-                fid=int(row["FID_YEAR"]),
-                first_oil=int(row["FIRST_OIL_YEAR"]) if row["FIRST_OIL_YEAR"] else None,
+                fid=_opt_int(row["FID_YEAR"]),
+                first_oil=_opt_int(row["FIRST_OIL_YEAR"]),
                 basis=basis,
                 basis_text=row["CAPEX_BASIS"],
                 offshore_only=row["SCOPE_IS_OFFSHORE_ONLY"].lower() == "true",

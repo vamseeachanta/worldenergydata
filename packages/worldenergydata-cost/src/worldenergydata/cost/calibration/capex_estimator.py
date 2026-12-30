@@ -15,6 +15,7 @@ from datetime import date
 
 import numpy as np
 
+from ..scope_crosscheck import _number
 from .capex_estimator_schema import EstimatorPolicy, FeatureSnapshot, TrainingRecord
 from .estimator_dataset import select_cohort
 
@@ -83,7 +84,31 @@ def _fit(rows, names, degree, minimum):
 
 
 def fit_log_cost(x, amounts, degree=1):
-    """Fit a full-rank design to log costs, scaling on training rows only."""
+    """Fit log costs for a finite real feature matrix and positive amounts.
+
+    Require a full-rank numeric 2-D array, one real cost per row and
+    polynomial degree 1 or 2. Check amounts before NumPy can coerce booleans.
+    """
+    if _number(degree, "degree", integer=True) not in (1, 2):
+        raise ValueError("degree must be 1 or 2")
+    if (
+        not isinstance(x, np.ndarray)
+        or x.ndim != 2
+        or not x.size
+        or x.dtype.kind not in "iuf"
+        or np.ma.is_masked(x)
+        or not np.isfinite(x).all()
+    ):
+        raise ValueError("features must be a nonempty finite real matrix")
+    if (
+        not isinstance(amounts, (list, tuple, np.ndarray))
+        or (isinstance(amounts, np.ndarray) and amounts.ndim != 1)
+        or len(amounts) != len(x)
+    ):
+        raise ValueError("expected one amount per feature row")
+    amounts = [_number(value, "amount") for value in amounts]
+    if not all(amounts):
+        raise ValueError("amounts must be positive")
     mean, scale = x.mean(axis=0), x.std(axis=0)
     if (scale == 0).any():
         raise ValueError("no feature variation")
