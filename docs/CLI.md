@@ -40,7 +40,7 @@ worldenergydata bsee --help
 
 ### `bsee analyze`
 
-Analyze BSEE well and production data.
+Analyze BSEE wells and drilling timelines.
 
 ```bash
 # Options
@@ -57,6 +57,17 @@ worldenergydata bsee analyze --field "Jack" --verbose
 worldenergydata bsee analyze --api 608114001200
 worldenergydata bsee analyze --field "Thunder Horse" --output ./analysis
 ```
+
+This command reports drilling events. It does not request production dates,
+so the timeline CSV and HTML chart omit the currently producing well count.
+Use `bsee data --type production` with a well, block or lease selector to
+count matching production records.
+
+Each analysis looks up the selected wells in a fresh working directory.
+A missing well CSV makes the command exit 1, even if the output directory
+has a copy from an earlier run. The command copies results to the output
+directory only after analysis succeeds. A failed lookup leaves earlier
+reports in place.
 
 ### `bsee report`
 
@@ -99,13 +110,26 @@ worldenergydata bsee data --block 759 --type production
 worldenergydata bsee data --lease OCS-G-12345 --output data.json
 ```
 
+`--type production` reports `production_data_count` across the selected wells.
+It uses `bin/historical_production_yearly` under the BSEE data directory when
+that directory contains binaries. Otherwise it reads local OGOR-A binaries in
+`bin/production_raw`, excluding the lease table `mv_productiondata.bin`.
+The [BSEE production catalog](https://www.data.bsee.gov/Main/Production.aspx)
+distinguishes well and lease data. Matching treats text and numeric APIs alike.
+Exact duplicate records count once. Conflicting records, ambiguous legacy
+identifiers or invalid well tables fail the query. Other query types omit
+production.
+
+Use decimal digits for `--block`. An integral block stored as `759.0` matches
+`759` even if another well has no block number.
+
 ### `bsee refresh`
 
 Refresh BSEE data from source.
 
 ```bash
 # Options
---type, -t [well|production|block|lease|all]  Data type [default: all]
+--type, -t [well|production|all]  Common refresh types [default: all]
 --force, -f           Force refresh even if data is current
 --verbose, -v         Enable verbose output
 
@@ -114,6 +138,49 @@ worldenergydata bsee refresh --type well
 worldenergydata bsee refresh --type production --force
 worldenergydata bsee refresh --type all --verbose
 ```
+
+A `well` or `production` refresh exits 1 if it writes no binary.
+Block and lease refreshes are unsupported and exit 2.
+
+For local production refresh, place ZIPs in `zip/production_raw` under the
+BSEE data directory. Every record in an annual `ogoraYYYYdelimit.zip` must
+belong to the year in the filename. The rolling `ogoradelimit.zip` can span
+years.
+
+Before replacing any binary, the command checks the incoming archives and
+the well binaries that will remain in the query cache. It excludes the old
+versions being replaced and the lease table. A year mismatch or conflicting
+values for the same production key fail the batch and leave the previous
+cache intact. Exact copies within an archive are stored once. Queries count
+exact copies across files once, including after a partial refresh.
+
+Older binaries can store blank first-production dates, unit agreements and
+allocation suffixes as NaN. The reader treats those as empty fields.
+It keeps text identifiers distinct, including completions `4` and `004`.
+An older converter could store either one as the integer `4`. If a numeric
+key and a text key could identify the same record, local refresh exits 1
+before replacing any file. Queries also reject an ambiguous overlap.
+Put all affected ZIPs in the local production archive directory and refresh
+them together to recover the original spellings.
+
+The [BSEE OGOR-A field definitions](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorA)
+list 19 fields, including a 12-position well API and six positions for the
+production year and month. For delimited files, the local and registry readers
+assume comma separation and `YYYYMM` month encoding. They require a 12-digit
+API. The first row is data unless it contains the ordered column names.
+A header alone fails.
+The reader preserves identifier text, including leading zeros. It requires
+finite numbers for days on production and the oil, gas, water and injection
+volumes. It also converts numeric text in existing well binaries when reading
+them. Blank or malformed measures fail validation.
+
+The lower-tertiary timeline and economics scripts read both named binaries
+and older binaries whose column labels hold the first record. To rebuild
+older yearly binaries for production queries, run
+`worldenergydata bsee refresh --dir historical_production_yearly --force`
+from a repository checkout. If a historical archive has blank days on
+production or a blank injection volume, validation fails and the previous
+binary stays in place.
 
 ### `bsee stats`
 
@@ -127,6 +194,10 @@ Display BSEE data statistics.
 worldenergydata bsee stats
 worldenergydata bsee stats --verbose
 ```
+
+Only files under `<data root>/modules/bsee` are counted, in decimal MB
+(1 MB = 1,000,000 bytes). A `WED_DATA_ROOT` that is not a directory is an
+error (exit 1), never a fallback to another data directory.
 
 ### `bsee lease-history`
 
