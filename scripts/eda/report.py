@@ -368,6 +368,7 @@ def main() -> int:
         # Validation messages contain schema labels, never raw evidence values.
         print(f"invalid evidence: {error}", file=sys.stderr)
         return 1
+    sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     sys.stdout.write(text)
     return 0
 

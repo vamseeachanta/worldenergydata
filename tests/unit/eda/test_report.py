@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -222,6 +223,26 @@ def test_cli_replays_committed_sample():
         check=True,
     )
     assert result.stdout == (sample / "report.md").read_text(encoding="utf-8")
+
+
+def test_redirected_cli_writes_utf8_with_legacy_stdout(tmp_path):
+    (tmp_path / "metrics.json").write_text('{"area": 125.5}', encoding="utf-8")
+    path = manifest(
+        tmp_path,
+        artifacts={"metrics": {"path": "metrics.json"}},
+        observations={"area": {"key": "area", "unit": "μm²", "basis": "cell area"}},
+    )
+    output = tmp_path / "report.md"
+    with output.open("wb") as stream:
+        subprocess.run(
+            [sys.executable, str(SCRIPT), str(path)],
+            env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+            stdout=stream,
+            check=True,
+        )
+    data = output.read_bytes()
+    assert "125.5 μm²" in data.decode("utf-8")
+    assert b"\r" not in data
 
 
 def test_cli_error_is_concise_and_emits_no_report(tmp_path):
