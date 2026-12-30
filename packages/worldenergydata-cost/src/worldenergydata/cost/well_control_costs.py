@@ -25,7 +25,15 @@ from pathlib import Path
 from typing import Sequence
 
 TARGET_YEAR = 2026
-COVERS = {"well_control", "clean_up", "claims", "fines", "lost_facility", "total", "other"}
+COVERS = {
+    "well_control",
+    "clean_up",
+    "claims",
+    "fines",
+    "lost_facility",
+    "total",
+    "other",
+}
 STATUSES = {"estimate", "provision", "final"}
 SCALES = {"unit": 1.0, "thousand": 1e3, "million": 1e6, "billion": 1e9}
 AMOUNT_BASES = {"total", "per_day"}
@@ -152,7 +160,9 @@ def _read(path: Path, cls):
         reader = csv.DictReader(fh)
         if reader.fieldnames != names:
             raise ValueError(f"{path.name}: columns {reader.fieldnames} != {names}")
-        return tuple(cls(**{k: (row[k] or "").strip() for k in names}) for row in reader)
+        return tuple(
+            cls(**{k: (row[k] or "").strip() for k in names}) for row in reader
+        )
 
 
 def load(folder: Path | None = None) -> Dataset:
@@ -232,7 +242,11 @@ def validate(data: Dataset) -> list[str]:
             errors.append(f"{where}: value_basis must be published or inferred")
         if f.field == "deaths" and not f.value.isdigit():
             errors.append(f"{where}: deaths must be a whole number")
-        if f.field in {"water_depth", "oil_spilled", "days_to_control"} and not _NUMBER.match(f.value):
+        if f.field in {
+            "water_depth",
+            "oil_spilled",
+            "days_to_control",
+        } and not _NUMBER.match(f.value):
             errors.append(f"{where}: {f.field} must be a number or a range")
         if f.field == "control_date" and not _iso(f.value):
             errors.append(f"{where}: control_date must be YYYY-MM-DD")
@@ -278,8 +292,14 @@ def validate(data: Dataset) -> list[str]:
             errors.append(f"{where}: quote must carry the figure")
         for other in filter(None, c.overlaps_with.split(";")):
             peer = costs.get(other)
-            if peer is None or peer.event_id != c.event_id or c.cost_id not in peer.overlaps_with.split(";"):
-                errors.append(f"{where}: overlap {other!r} must be a two-way link within one event")
+            if (
+                peer is None
+                or peer.event_id != c.event_id
+                or c.cost_id not in peer.overlaps_with.split(";")
+            ):
+                errors.append(
+                    f"{where}: overlap {other!r} must be a two-way link within one event"
+                )
 
     for s in data.sources:
         where = f"source {s.source_id}"
@@ -292,7 +312,9 @@ def validate(data: Dataset) -> list[str]:
         if s.source_type not in SOURCE_TYPES:
             errors.append(f"{where}: source_type {s.source_type!r} not allowed")
         if s.source_type == "trade_press" and not s.quoted_official_source:
-            errors.append(f"{where}: trade press must name the official source it quotes")
+            errors.append(
+                f"{where}: trade press must name the official source it quotes"
+            )
 
     for r in data.fx_rates:
         if r.source_id not in sources:
@@ -323,14 +345,20 @@ def cost_table(data: Dataset, root: Path | None = None) -> list[dict[str, str]]:
     for c in data.costs:
         row = {f.name: getattr(c, f.name) for f in fields(Cost)}
         nominal = float(c.amount) * SCALES[c.scale]
-        rate = 1.0 if c.currency == "USD" else fx[(c.currency, c.money_year)].usd_per_unit()
+        rate = (
+            1.0
+            if c.currency == "USD"
+            else fx[(c.currency, c.money_year)].usd_per_unit()
+        )
         row["fx_rate_usd_per_unit"] = "1" if c.currency == "USD" else f"{rate:.10g}"
         notes = []
         try:
             esc = escalator.factor(int(c.money_year), TARGET_YEAR, public_only=True)
         except ValueError:
             row.update(escalation_factor="", usd_2026_mm="")
-            notes.append(f"money year {c.money_year} outside the held index coverage; no 2026 value")
+            notes.append(
+                f"money year {c.money_year} outside the held index coverage; no 2026 value"
+            )
         else:
             row["escalation_factor"] = f"{esc.factor:.6f}"
             row["usd_2026_mm"] = f"{nominal * rate * esc.factor / 1e6:.6g}"
@@ -338,7 +366,9 @@ def cost_table(data: Dataset, root: Path | None = None) -> list[dict[str, str]]:
         if c.amount_basis == "per_day":
             notes.append("rate per day, not a total; do not add to totals")
         if c.overlaps_with:
-            notes.append("counts the same money as " + c.overlaps_with.replace(";", ", "))
+            notes.append(
+                "counts the same money as " + c.overlaps_with.replace(";", ", ")
+            )
         row.setdefault("index_used", "")
         row["usd_2026_note"] = "; ".join(notes)
         out.append(row)
@@ -366,14 +396,23 @@ def event_table(data: Dataset) -> list[dict[str, str]]:
     for e in data.events:
         got = facts.get(e.event_id, {})
         row = {f.name: getattr(e, f.name) for f in fields(Event)}
-        for field in ("water_depth", "activity", "wellhead", "deaths", "oil_spilled", "facility_lost"):
+        for field in (
+            "water_depth",
+            "activity",
+            "wellhead",
+            "deaths",
+            "oil_spilled",
+            "facility_lost",
+        ):
             row[field] = "; ".join(dict.fromkeys(show(f) for f in got.get(field, [])))
         dates = sorted(f.value for f in got.get("control_date", []))
         row["control_dates"] = "; ".join(dates)
         if got.get("days_to_control"):
             row["days_to_control"] = "; ".join(show(f) for f in got["days_to_control"])
         elif dates:
-            row["days_to_control"] = f"{_days_between(e.date, dates[0])} days (derived from dates)"
+            row["days_to_control"] = (
+                f"{_days_between(e.date, dates[0])} days (derived from dates)"
+            )
         else:
             row["days_to_control"] = ""
         own = costs.get(e.event_id, [])

@@ -67,7 +67,10 @@ def test_one_row_per_event_with_published_facts(dataset):
     assert macondo["facility_lost"] == "yes"
     assert macondo["days_to_control"] == "87 days"
     assert rows["montara-2009"]["wellhead"] == "surface (inferred)"
-    assert rows["hercules-265-2013"]["repo_links"] == "bsee_incinv:2013-07-23|ST 220|G24980"
+    assert (
+        rows["hercules-265-2013"]["repo_links"]
+        == "bsee_incinv:2013-07-23|ST 220|G24980"
+    )
     assert rows["vermilion-380-2010"]["in_scope"] == "no"
 
 
@@ -82,26 +85,46 @@ def test_usd_2026_for_usd_cost_uses_public_escalation(dataset):
     from worldenergydata.cost.timeseries.dataset import read_timeseries_csv
 
     escalator = CostEscalator(
-        read_timeseries_csv(ROOT / "data/modules/cost/curated/cost_component_timeseries.csv")
+        read_timeseries_csv(
+            ROOT / "data/modules/cost/curated/cost_component_timeseries.csv"
+        )
     )
-    row = {r["cost_id"]: r for r in wcc.cost_table(dataset, root=ROOT)}["macondo-2010-c06"]
-    assert row["amount"] == "4" and row["scale"] == "billion" and row["money_year"] == "2012"
+    row = {r["cost_id"]: r for r in wcc.cost_table(dataset, root=ROOT)}[
+        "macondo-2010-c06"
+    ]
+    assert (
+        row["amount"] == "4"
+        and row["scale"] == "billion"
+        and row["money_year"] == "2012"
+    )
     expected = 4e9 * escalator.factor(2012, 2026, public_only=True).factor / 1e6
     assert math.isclose(float(row["usd_2026_mm"]), expected, rel_tol=1e-5)
     assert row["fx_rate_usd_per_unit"] == "1"
 
 
 def test_usd_2026_for_non_usd_cost_converts_in_money_year_first(dataset):
-    row = {r["cost_id"]: r for r in wcc.cost_table(dataset, root=ROOT)}["montara-2009-c03"]
-    assert (row["amount"], row["currency"], row["money_year"]) == ("510000", "AUD", "2012")
+    row = {r["cost_id"]: r for r in wcc.cost_table(dataset, root=ROOT)}[
+        "montara-2009-c03"
+    ]
+    assert (row["amount"], row["currency"], row["money_year"]) == (
+        "510000",
+        "AUD",
+        "2012",
+    )
     factor = float(row["escalation_factor"])
-    assert math.isclose(float(row["usd_2026_mm"]), 510000 * 1.0359 * factor / 1e6, rel_tol=1e-5)
-    nok = {r["cost_id"]: r for r in wcc.cost_table(dataset, root=ROOT)}["snorre-a-2004-c01"]
+    assert math.isclose(
+        float(row["usd_2026_mm"]), 510000 * 1.0359 * factor / 1e6, rel_tol=1e-5
+    )
+    nok = {r["cost_id"]: r for r in wcc.cost_table(dataset, root=ROOT)}[
+        "snorre-a-2004-c01"
+    ]
     assert math.isclose(float(nok["fx_rate_usd_per_unit"]), 1 / 6.4412, rel_tol=1e-9)
 
 
 def test_costs_outside_index_coverage_have_no_2026_value(dataset):
-    rows = [r for r in wcc.cost_table(dataset, root=ROOT) if int(r["money_year"]) < 1998]
+    rows = [
+        r for r in wcc.cost_table(dataset, root=ROOT) if int(r["money_year"]) < 1998
+    ]
     assert rows
     for row in rows:
         assert row["usd_2026_mm"] == ""
@@ -109,7 +132,9 @@ def test_costs_outside_index_coverage_have_no_2026_value(dataset):
 
 
 def test_per_day_rates_are_flagged(dataset):
-    rows = [r for r in wcc.cost_table(dataset, root=ROOT) if r["amount_basis"] == "per_day"]
+    rows = [
+        r for r in wcc.cost_table(dataset, root=ROOT) if r["amount_basis"] == "per_day"
+    ]
     assert {r["event_id"] for r in rows} == {"elgin-2012"}
     assert all("per day" in r["usd_2026_note"] for r in rows)
 
@@ -119,27 +144,84 @@ def test_per_day_rates_are_flagged(dataset):
     [
         ("costs.csv", {"cost_id": "macondo-2010-c01"}, {"status": "guess"}, "status"),
         ("costs.csv", {"cost_id": "macondo-2010-c01"}, {"covers": "misc"}, "covers"),
-        ("costs.csv", {"cost_id": "macondo-2010-c01"}, {"event_id": "nowhere"}, "unknown event"),
-        ("costs.csv", {"cost_id": "macondo-2010-c01"}, {"source_id": "nowhere"}, "unknown source"),
-        ("costs.csv", {"cost_id": "macondo-2010-c01"}, {"amount": "lots"}, "amount"),
-        ("costs.csv", {"cost_id": "macondo-2010-c01"}, {"currency": "usd"}, "currency"),
-        ("costs.csv", {"cost_id": "macondo-2010-c01"}, {"quote": "no number in this quote"}, "quote"),
         (
             "costs.csv",
             {"cost_id": "macondo-2010-c01"},
-            {"quote": "one two three four five six seven eight nine ten 11 12 13 14 15"},
+            {"event_id": "nowhere"},
+            "unknown event",
+        ),
+        (
+            "costs.csv",
+            {"cost_id": "macondo-2010-c01"},
+            {"source_id": "nowhere"},
+            "unknown source",
+        ),
+        ("costs.csv", {"cost_id": "macondo-2010-c01"}, {"amount": "lots"}, "amount"),
+        ("costs.csv", {"cost_id": "macondo-2010-c01"}, {"currency": "usd"}, "currency"),
+        (
+            "costs.csv",
+            {"cost_id": "macondo-2010-c01"},
+            {"quote": "no number in this quote"},
+            "quote",
+        ),
+        (
+            "costs.csv",
+            {"cost_id": "macondo-2010-c01"},
+            {
+                "quote": "one two three four five six seven eight nine ten 11 12 13 14 15"
+            },
             "15 words",
         ),
-        ("costs.csv", {"cost_id": "macondo-2010-c01"}, {"overlaps_with": "montara-2009-c01"}, "overlap"),
-        ("costs.csv", {"cost_id": "ixtoc-1979-c01"}, {"currency": "AUD"}, "exchange rate"),
-        ("facts.csv", {"event_id": "macondo-2010", "field": "deaths"}, {"value": "eleven"}, "deaths"),
-        ("facts.csv", {"event_id": "macondo-2010", "field": "deaths"}, {"field": "colour"}, "field"),
-        ("facts.csv", {"event_id": "macondo-2010", "field": "water_depth"}, {"unit": "fathom"}, "unit"),
-        ("sources.csv", {"source_id": "scotlegal-elgin-2015"}, {"quoted_official_source": ""}, "trade press"),
+        (
+            "costs.csv",
+            {"cost_id": "macondo-2010-c01"},
+            {"overlaps_with": "montara-2009-c01"},
+            "overlap",
+        ),
+        (
+            "costs.csv",
+            {"cost_id": "ixtoc-1979-c01"},
+            {"currency": "AUD"},
+            "exchange rate",
+        ),
+        (
+            "facts.csv",
+            {"event_id": "macondo-2010", "field": "deaths"},
+            {"value": "eleven"},
+            "deaths",
+        ),
+        (
+            "facts.csv",
+            {"event_id": "macondo-2010", "field": "deaths"},
+            {"field": "colour"},
+            "field",
+        ),
+        (
+            "facts.csv",
+            {"event_id": "macondo-2010", "field": "water_depth"},
+            {"unit": "fathom"},
+            "unit",
+        ),
+        (
+            "sources.csv",
+            {"source_id": "scotlegal-elgin-2015"},
+            {"quoted_official_source": ""},
+            "trade press",
+        ),
         ("sources.csv", {"source_id": "bp-20f-2018"}, {"url": "ftp://x"}, "url"),
-        ("sources.csv", {"source_id": "bp-20f-2018"}, {"accessed_date": "30/12/2026"}, "accessed"),
+        (
+            "sources.csv",
+            {"source_id": "bp-20f-2018"},
+            {"accessed_date": "30/12/2026"},
+            "accessed",
+        ),
         ("events.csv", {"event_id": "macondo-2010"}, {"country": "USA"}, "country"),
-        ("events.csv", {"event_id": "macondo-2010"}, {"repo_links": "bsee_incinv:2010/4/20"}, "repo link"),
+        (
+            "events.csv",
+            {"event_id": "macondo-2010"},
+            {"repo_links": "bsee_incinv:2010/4/20"},
+            "repo link",
+        ),
     ],
 )
 def test_validation_rejects(copy, file, match, change, message):
@@ -159,5 +241,9 @@ def test_note_matches_the_data(dataset):
 
 def test_no_cost_is_invented_for_events_without_one(dataset):
     with_cost = {c.event_id for c in dataset.costs}
-    for event_id in ("usumacinta-2007", "ekofisk-bravo-1977", "santa-barbara-platform-a-1969"):
+    for event_id in (
+        "usumacinta-2007",
+        "ekofisk-bravo-1977",
+        "santa-barbara-platform-a-1969",
+    ):
         assert event_id not in with_cost
