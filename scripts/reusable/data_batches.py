@@ -28,11 +28,12 @@ is not a pandas or YAML missing-value marker (MISSING). The YAML loader keeps
 numbers and dates as text. The expander converts CASING_SHEAR_RAM booleans
 to "True" or "False". Other boolean cells and nulls are refused. A ft_in
 value is "F ft I in" with I below 12 and a positive total.
-Writes need hard-link support. A conflicting save detected while publishing
-stops the batch. Existing files are retained as NAME.displaced-<id> beside
-their replacements. Rollback leaves edited targets in place and moves
-unchanged new files to NAME.rollback-<id>. Review these copies after all
-writers have closed their files.
+Batches use a temporary checkout lock to compare outputs, including previews.
+Retry after a competing writer finishes. Writes need hard-link support.
+A conflicting save stops publication. Rollback leaves edited targets in
+place and moves unchanged new files to NAME.rollback-<id>. Displaced files
+stay at NAME.displaced-<id> even when restored by hard link. Review these
+files after all writers have closed them.
 """
 
 from __future__ import annotations
@@ -585,16 +586,6 @@ def current(path):
     return read(path) if path.exists() else None
 
 
-def stale(outputs):
-    """Refuse outputs whose target changed after they were built from it."""
-    for path, (base, content) in outputs.items():
-        now = current(path)
-        require(
-            now in (base, content),
-            f"{path.name} changed since the build read it; build again",
-        )
-
-
 def write(root, outputs, dry):
     """Publish build or inventory outputs under a resolved checkout directory.
 
@@ -608,7 +599,6 @@ def write(root, outputs, dry):
     )
     require(isinstance(dry, bool), "dry must be a boolean")
     require(isinstance(outputs, dict), "expected build outputs")
-    changes = {}
     for path, pair in outputs.items():
         require(
             isinstance(path, Path) and root in path.parents and path.resolve() == path,
@@ -625,20 +615,31 @@ def write(root, outputs, dry):
                 and not re.search(r"[\x00\ud800-\udfff]", text),
                 f"bad {field} {path}",
             )
-        before = current(path)
-        if before != content:
-            changes[path] = (before or "", content)
-    stale(outputs)
-    # Stage every file before replacing any target. A validation or staging
-    # failure must leave the catalog, documentation and tests in sync.
+    # Decide what to stage only after the previous writer has committed or
+    # rolled back. Its provisional test might already match our desired text.
     with ExitStack() as cleanup:
+        if outputs:
+            lock = root / ".data_batches.lock"
+            lock.mkdir()
+            cleanup.callback(lock.rmdir)
+        changes = {}
+        for path, (base, content) in outputs.items():
+            before = current(path)
+            require(
+                before in (base, content),
+                f"{path.name} changed since the build read it; build again",
+            )
+            if before != content:
+                changes[path] = (before, content)
+
+        # Stage every file before replacing any target.
         staged = {}
         for path, (before, content) in changes.items():
             name = path.relative_to(root).as_posix()
             if dry:
                 sys.stdout.writelines(
                     difflib.unified_diff(
-                        before.splitlines(True),
+                        (before or "").splitlines(True),
                         content.splitlines(True),
                         fromfile=name,
                         tofile=name,
@@ -650,16 +651,12 @@ def write(root, outputs, dry):
                 temp = Path(stream.name)
                 cleanup.callback(temp.unlink, missing_ok=True)
                 stream.write(content.encode("utf-8"))
-            if path.exists():
+            if before is not None:
                 temp.chmod(path.stat().st_mode & 0o777)
-            base = outputs[path][0]
-            staged[path] = (temp, base.encode("utf-8") if base is not None else None)
-        # Claim the checkout atomically for the final check and publication.
-        if staged:
-            lock = root / ".data_batches.lock"
-            lock.mkdir()
-            cleanup.callback(lock.rmdir)
-        stale(outputs)
+            staged[path] = (
+                temp,
+                before.encode("utf-8") if before is not None else None,
+            )
         publish(staged)
         for path in staged:
             print(f"Updated {path.relative_to(root).as_posix()}")

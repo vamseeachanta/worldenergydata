@@ -375,6 +375,54 @@ def test_concurrent_write_before_first_replace(tmp_path, monkeypatch):
     assert "X-ONE" in read(tmp_path / RISER) and "X-TWO" in read(tmp_path / RISER)
 
 
+def test_identical_batch_after_provisional_test_rolls_back(tmp_path, monkeypatch):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    batch = riser_batch(tmp_path, "first", "X-ONE")
+    first = data_batches.build(tmp_path, batch)
+    second = data_batches.build(tmp_path, batch)
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    lock = tmp_path / ".data_batches.lock"
+    lock.mkdir()
+    put(test, first[test][1])
+    mkdir = Path.mkdir
+
+    def finish_rollback(path, *args, **kwargs):
+        if path == lock:
+            # The first writer failed on the catalog just before we got the lock.
+            test.rename(tmp_path / "rolled-back-test")
+            lock.rmdir()
+        mkdir(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", finish_rollback)
+    data_batches.write(tmp_path, second, dry=False)
+    assert "X-ONE" in read(tmp_path / RISER)
+    assert test.read_bytes() == second[test][1].encode()
+    assert not lock.exists()
+
+
+def test_edited_linked_test_stops_catalog_publication(tmp_path, monkeypatch):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    outputs = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    catalog = tmp_path / RISER
+    original = catalog.read_bytes()
+    link = Path.hardlink_to
+
+    def edit_test(target, staged):
+        link(target, staged)
+        if target == test:
+            target.write_bytes(b"def test_manual(): pass\n")
+
+    monkeypatch.setattr(Path, "hardlink_to", edit_test)
+    with pytest.raises(ValueError, match="changed during publication"):
+        data_batches.write(tmp_path, outputs, dry=False)
+    assert test.read_bytes() == b"def test_manual(): pass\n"
+    assert catalog.read_bytes() == original
+    assert not (tmp_path / ".data_batches.lock").exists()
+
+
 def test_manual_test_created_after_absence_check(tmp_path, monkeypatch):
     for path in (RISER, LOADER):
         put(tmp_path / path, read(ROOT / path))
@@ -404,6 +452,7 @@ def test_manual_test_created_during_locked_check(tmp_path, monkeypatch, catalog_
         outputs = dict(reversed(outputs.items()))
     test = tmp_path / CHECKS / "test_data_batch_first.py"
     lock = tmp_path / ".data_batches.lock"
+    test.parent.mkdir(parents=True)
     before = snapshot(tmp_path)
     manual = b"def test_manual(): pass\n"
     exists = Path.exists
@@ -455,10 +504,17 @@ def test_independent_catalog_save_during_publication(tmp_path, monkeypatch, mome
         data_batches.write(tmp_path, outputs, dry=False)
     monkeypatch.undo()
     (rolled_back,) = test.parent.glob(f"{test.name}.rollback-*")
-    expected = {**before, catalog: saved, rolled_back: outputs[test][1].encode()}
+    (moved,) = catalog.parent.glob(f"{catalog.name}.displaced-*")
+    expected = {
+        **before,
+        catalog: saved,
+        rolled_back: outputs[test][1].encode(),
+        moved: saved,
+    }
     if moment == "after move":
-        (original,) = catalog.parent.glob(f"{catalog.name}.displaced-*")
-        expected[original] = before[catalog]
+        expected[moved] = before[catalog]
+    else:
+        assert moved.samefile(catalog)
     if moment == "into moved copy":
         (published,) = catalog.parent.glob(f"{catalog.name}.rollback-*")
         expected[published] = outputs[catalog][1].encode()
@@ -558,7 +614,10 @@ def test_catalog_handle_survives_final_read(tmp_path, monkeypatch):
     catalog = tmp_path / "catalog.csv"
     put(catalog, "original")
     read_bytes = Path.read_bytes
-    with catalog.open("ab") as held:
+    # A handle on the target name itself can block the rename on Windows.
+    alias = tmp_path / "open-catalog"
+    alias.hardlink_to(catalog)
+    with alias.open("ab") as held:
 
         def late_save(path):
             result = read_bytes(path)
@@ -576,7 +635,9 @@ def test_catalog_handle_survives_final_read(tmp_path, monkeypatch):
         monkeypatch.undo()
         held.write(b",more")
     assert catalog.read_bytes() == b"updated"
-    assert b"original,X-MANUAL,more" in snapshot(tmp_path).values()
+    (kept,) = tmp_path.glob(f"{catalog.name}.displaced-*")
+    assert kept.samefile(alias)
+    assert kept.read_bytes() == b"original,X-MANUAL,more"
 
 
 def test_help_describes_yaml_cell_conversions(capsys):

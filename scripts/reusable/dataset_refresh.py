@@ -10,10 +10,12 @@ Otherwise units are declarations. Values are never converted or filled.
 The snapshot holds the original CSV text and its receipt. Standard output
 reports the receipt and row counts relative to the last accepted snapshot.
 Keys and values compare as CSV fields, ignoring row order and line endings.
-Writes need hard-link support. Replacing a snapshot retains the previous
-file beside it as NAME.displaced-<id>. A detected conflict stops the run.
-Rollback keeps edited targets and moves unchanged new snapshots to
-NAME.rollback-<id>. Review these copies after all writers close their files.
+Every report checks its baseline under a temporary snapshot lock, including
+dry runs and unchanged downloads. Retry after a competing writer finishes.
+Writes need hard-link support. A conflict stops publication. Rollback keeps
+edited targets and moves unchanged new snapshots to NAME.rollback-<id>.
+The displaced file stays at NAME.displaced-<id> even when restored by hard
+link. Review these files after all writers close them.
 
 Example:
   python scripts/reusable/dataset_refresh.py scripts/reusable/examples/wti-monthly.yaml --dry
@@ -31,7 +33,6 @@ import re
 import socket
 import sys
 import urllib.request
-from contextlib import ExitStack
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from http.client import HTTPException, HTTPSConnection
@@ -305,22 +306,23 @@ def refresh(config: Path, output: Path, dry: bool, show_keys: bool = False):
     report["diff"] = {action: len(group) for action, group in keys.items()}
     if show_keys:
         report["keys"] = {action: sorted(group) for action, group in keys.items()}
-    with ExitStack() as cleanup:
-        staged = None
-        if not dry and record != previous:
-            directory = cleanup.enter_context(TemporaryDirectory(dir=output.parent))
-            staged = Path(directory) / "snapshot.json"
-            staged.write_text(
-                json.dumps({**record, "csv": text}, sort_keys=True), encoding="utf-8"
-            )
-            # Serialize commits per destination, leaving downloads independent.
-            lock = output.with_name(f".{output.name}.lock")
-            lock.mkdir()
-            cleanup.callback(lock.rmdir)
+    # Downloads can overlap. Even a preview or a no-op must not report a
+    # provisional snapshot that a cooperating writer could still roll back.
+    lock = output.with_name(f".{output.name}.lock")
+    lock.mkdir()
+    try:
         if snapshot_bytes(output) != original:
             raise ValueError("snapshot changed during refresh; retry")
-        if staged is not None:
-            publish({output: (staged, original)})
+        if not dry and record != previous:
+            with TemporaryDirectory(dir=output.parent) as directory:
+                staged = Path(directory) / "snapshot.json"
+                staged.write_text(
+                    json.dumps({**record, "csv": text}, sort_keys=True),
+                    encoding="utf-8",
+                )
+                publish({output: (staged, original)})
+    finally:
+        lock.rmdir()
     return report
 
 
@@ -335,7 +337,7 @@ def main(argv=None):
         help="snapshot path (default: CONFIG.snapshot.json beside YAML)",
     )
     parser.add_argument(
-        "--dry", action="store_true", help="fetch, validate and compare without writing"
+        "--dry", action="store_true", help="compare without writing a snapshot"
     )
     parser.add_argument(
         "--show-keys",
