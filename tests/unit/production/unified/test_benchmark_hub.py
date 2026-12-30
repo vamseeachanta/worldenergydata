@@ -150,8 +150,18 @@ def test_nsta_seed_does_not_claim_production_is_synthetic():
     router = RegionRouter()
     router.get_adapter("ukcs").loader = _NstaFrameLoader(raw)
     facts = build_benchmark(["ukcs"], router=router)
-    assert facts["rows"][0]["provenance"] == "seed"
+    row = facts["rows"][0]
+    assert row["provenance"] == "seed"
+    assert facts["provenance"] == {"ukcs": "seed"}
+    # 1,000 t x 7.33 bbl/t = 7,330 bbl; 7,330 x USD 70 x (1 - 0.40) = USD 307,860
+    assert row["field_name"] == "Forties"
+    assert row["peak_oil_bbl"] == pytest.approx(7330.0)
+    assert row["govt_take"] == pytest.approx(40.0)
+    assert row["disc_posttax_cf_usd"] == pytest.approx(307860.0)
+    assert row["oil_months"] == 1
     text = render_benchmark_html(facts)
+    assert "Illustrative seed" in text
+    assert "unverified provenance" in text
     assert "not yet ingested" not in text
     assert "synthetic mock data" not in text
     assert "not measured regulatory production" not in text
