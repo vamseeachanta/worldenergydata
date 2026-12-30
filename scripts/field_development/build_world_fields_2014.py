@@ -20,20 +20,48 @@ pictures and person names are never copied.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
 import pandas as pd
+
+from worldenergydata.field_development.catalog_validation_common import require
+from worldenergydata.field_development.catalog_validation_evidence import validate_date
+from worldenergydata.field_development.site_environment import _has_text
+from worldenergydata.field_development.subseaiq import _float, _year
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "data/modules/offshore_assets/curated"
 SNAPSHOT = "2014-08-07"
 SOURCE_PREFIX = "http://www.subseaiq.com/"
 FT_TO_M = 0.3048
+BOEM_CODE = re.compile(r"[A-Z]{2}[0-9A-Z]*[0-9][0-9A-Z]*")
 SODIR_FACILITIES_URL = "https://factpages.sodir.no/en/facility/TableView/Fixed"
 SODIR_WELLBORES_URL = "https://factpages.sodir.no/en/wellbore/TableView/Exploration/All"
 ATLAS_URL = "https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip"
 
+# Snapshot-specific decisions and evidence are in WORLD_FIELDS_2014.md.
+# An unverified value must not reach either the loader or the depth comparison.
+QUARANTINED_DEPTHS = {
+    "OGF-0022",  # Aje
+    "OGF-0058",  # Alvheim
+    "OGF-0234",  # Benjarong
+    "OGF-0531",  # Dahoma
+    "OGF-1082",  # Kina
+    "OGF-1485",  # Oki East
+    "OGF-1544",  # Papa
+    "OGF-1703",  # San Marcos
+    "OGF-2122",  # Yosemite
+}
+DISPUTED_MATCHES = {"OGF-0574", "OGF-0894", "OGF-2031"}  # Diamond, Hassel, Verdande
+LINK_COLUMNS = [
+    "CONFIRMATION",
+    "CONFIRMED_BY",
+    "SODIR_FIELD_ID",
+    "SODIR_DISCOVERY_ID",
+    "BOEM_FIELD_CODE",
+]
 FIELD_COLUMNS = [
     "FIELD_KEY",
     "SOURCE_PROJECT_ID",
@@ -49,11 +77,7 @@ FIELD_COLUMNS = [
     "DISCOVERY_YEAR",
     "FIRST_PRODUCTION_YEAR",
     "HOST_TYPE",
-    "CONFIRMATION",
-    "CONFIRMED_BY",
-    "SODIR_FIELD_ID",
-    "SODIR_DISCOVERY_ID",
-    "BOEM_FIELD_CODE",
+    *LINK_COLUMNS,
     "SOURCE_URL",
     "SNAPSHOT_DATE",
 ]
@@ -108,7 +132,28 @@ def _join(values) -> str:
 
 
 def confirmation(links: pd.DataFrame, keys: pd.Series) -> pd.DataFrame:
-    """One CONFIRMATION per field from its candidate links to public lists."""
+    """Classify text field keys using the compiled CSV link columns, possibly empty."""
+    require(
+        keys.map(_has_text).all() and links.FIELD_KEY.map(_has_text).all(),
+        "missing field key",
+    )
+    for link in links[links.STATUS == "matched"].itertuples(index=False):
+        require(link.PUBLIC_LIST in LIST_NAMES, "unknown public list")
+        if link.PUBLIC_LIST.startswith("sodir"):
+            require(
+                (_has_text(link.PUBLIC_ID) or pd.api.types.is_integer(link.PUBLIC_ID))
+                and str(link.PUBLIC_ID).isdecimal()
+                and int(link.PUBLIC_ID) > 0,
+                "invalid Sodir ID",
+            )
+        if link.PUBLIC_LIST == "boem_field":
+            require(
+                _has_text(link.PUBLIC_ID) and BOEM_CODE.fullmatch(link.PUBLIC_ID),
+                "invalid BOEM field code",
+            )
+    require(
+        links.STATUS.isin(["matched", "phase", "doubtful"]).all(), "unknown link status"
+    )
     rows = []
     grouped = {k: g for k, g in links.groupby("FIELD_KEY")}
     for key in keys:
@@ -116,7 +161,17 @@ def confirmation(links: pd.DataFrame, keys: pd.Series) -> pd.DataFrame:
         if group is None:
             rows.append({"FIELD_KEY": key, "CONFIRMATION": "not_confirmed"})
             continue
+        if key in DISPUTED_MATCHES:
+            # All candidates refer to another block or licence, including
+            # the later world project named Verdande.
+            rows.append({"FIELD_KEY": key, "CONFIRMATION": "doubtful"})
+            continue
         matched = group[group.STATUS == "matched"]
+        if key == "OGF-0326" and len(matched):
+            # Brynhild (15/3-9, 2010) was not the 1992 field at 7/7-2.
+            matched = pd.DataFrame(
+                [{"PUBLIC_LIST": "sodir_discovery", "PUBLIC_ID": "18212532"}]
+            )
         if len(matched):
             state = "confirmed"
         elif (group.STATUS == "phase").any():
@@ -126,7 +181,7 @@ def confirmation(links: pd.DataFrame, keys: pd.Series) -> pd.DataFrame:
         else:
             state = "not_confirmed"
         ids = {
-            name: _join(matched.PUBLIC_ID[matched.PUBLIC_LIST == name])
+            name: _join(matched.PUBLIC_ID[matched.PUBLIC_LIST == name].astype(str))
             for name in ("sodir_field", "sodir_discovery", "boem_field")
         }
         rows.append(
@@ -139,13 +194,11 @@ def confirmation(links: pd.DataFrame, keys: pd.Series) -> pd.DataFrame:
                 "BOEM_FIELD_CODE": ids["boem_field"],
             }
         )
-    return pd.DataFrame(rows).fillna("")
+    return pd.DataFrame(rows, columns=["FIELD_KEY", *LINK_COLUMNS]).fillna("")
 
 
 def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
-    unknown = set(links.STATUS) - {"matched", "phase", "doubtful"}
-    if unknown:
-        raise ValueError(f"unknown link status: {sorted(unknown)}")
+    """Project the compiled text rows and links. Missing or unsafe depths stay blank."""
     out = pd.DataFrame(
         {
             "FIELD_KEY": fields.FIELD_KEY,
@@ -155,7 +208,7 @@ def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
             "COUNTRY": fields.COUNTRY,
             "COUNTRY_CODE": fields.COUNTRY_CODE,
             "BLOCK": fields.BLOCK,
-            "WATER_DEPTH_M": fields.WATER_DEPTH_M,
+            "WATER_DEPTH_M": fields.get("WATER_DEPTH_M", ""),
             "FLUID": fields.FLUID,
             "STATUS": fields.CURRENT_STATUS,
             "STATUS_AS_OF": fields.STATUS_AS_OF,
@@ -166,14 +219,62 @@ def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
             "SNAPSHOT_DATE": fields.SNAPSHOT_DATE,
         }
     )
+    require(
+        all(
+            (_has_text(v) or pd.api.types.is_integer(v))
+            and str(v).isdecimal()
+            and int(v) > 0
+            for v in out.SOURCE_PROJECT_ID
+        ),
+        "invalid field project ID",
+    )
+    for column in ("DISCOVERY_YEAR", "FIRST_PRODUCTION_YEAR"):
+        require(
+            all(
+                (isinstance(v, str) and v == "")
+                or (_year(v) is not None and len(str(v)) == 4)
+                for v in out[column]
+            ),
+            f"invalid {column}",
+        )
+        out[column] = out[column].astype(str)
+    out.loc[out.FIELD_KEY == "OGF-0022", ["COUNTRY", "COUNTRY_CODE"]] = [
+        "Nigeria",
+        "NG",
+    ]
+    out.loc[out.FIELD_KEY == "OGF-0943", ["COUNTRY", "COUNTRY_CODE"]] = ["Brazil", "BR"]
+    out.loc[out.FIELD_KEY == "OGF-0502", "DISCOVERY_YEAR"] = "1975"
+    out["WATER_DEPTH_M"] = out.WATER_DEPTH_M.where(
+        out.WATER_DEPTH_M.map(_float).notna() & ~out.FIELD_KEY.isin(QUARANTINED_DEPTHS),
+        "",
+    )
     out = out.merge(confirmation(links, out.FIELD_KEY), on="FIELD_KEY", how="left")
     return out.fillna("")[FIELD_COLUMNS]
 
 
 def build_facilities(facilities: pd.DataFrame) -> pd.DataFrame:
+    """Project facility CSV rows with matching project IDs and optional positive depths."""
+    require(
+        all(
+            (_has_text(v) or pd.api.types.is_integer(v))
+            and str(v).isdecimal()
+            and int(v) > 0
+            for column in ("FACILITY_ID", "SERVED_PROJECT_ID")
+            for v in facilities[column]
+        ),
+        "invalid facility project ID",
+    )
+    require(
+        all(
+            (isinstance(v, str) and v == "")
+            or (_year(v) is not None and len(str(v)) == 4)
+            for v in facilities.STATUS_SINCE_YEAR
+        ),
+        "invalid STATUS_SINCE_YEAR",
+    )
     if (facilities.FACILITY_ID != facilities.SERVED_PROJECT_ID).any():
         raise ValueError("facility rows must carry their own project id")
-    return pd.DataFrame(
+    out = pd.DataFrame(
         {
             "FACILITY_KEY": facilities.FACILITY_KEY,
             "SOURCE_PROJECT_ID": facilities.FACILITY_ID,
@@ -183,7 +284,7 @@ def build_facilities(facilities: pd.DataFrame) -> pd.DataFrame:
             "COUNTRY": facilities.COUNTRY,
             "COUNTRY_CODE": facilities.COUNTRY_CODE,
             "BLOCK": facilities.LOCATION,
-            "WATER_DEPTH_M": facilities.WATER_DEPTH_M,
+            "WATER_DEPTH_M": facilities.get("WATER_DEPTH_M", ""),
             "FLUID": facilities.FLUID,
             "STATUS": facilities.CURRENT_STATUS,
             "STATUS_SINCE_YEAR": facilities.STATUS_SINCE_YEAR,
@@ -192,11 +293,17 @@ def build_facilities(facilities: pd.DataFrame) -> pd.DataFrame:
             "SNAPSHOT_DATE": facilities.SNAPSHOT_DATE,
         }
     )[FACILITY_COLUMNS]
+    aje = out.FACILITY_KEY == "OGP-0006"
+    out.loc[aje, ["COUNTRY", "COUNTRY_CODE"]] = ["Nigeria", "NG"]
+    out["WATER_DEPTH_M"] = out.WATER_DEPTH_M.where(
+        out.WATER_DEPTH_M.map(_float).notna() & ~aje, ""
+    )
+    return out
 
 
 def _positive(series: pd.Series) -> pd.Series:
-    values = pd.to_numeric(series, errors="coerce")
-    return values[values > 0]
+    """Keep the indices of positive finite CSV or real scalar depths only."""
+    return series.map(_float).dropna().astype(float)
 
 
 def regulator_depths(
@@ -204,20 +311,45 @@ def regulator_depths(
     sodir_wellbores: pd.DataFrame,
     sands: pd.DataFrame,
 ) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
-    """Field depths in metres keyed by Sodir field id, discovery id and BOEM code."""
-    fixed = sodir_facilities[sodir_facilities.fclBelongsToKind == "FIELD"].copy()
-    fixed["depth"] = pd.to_numeric(fixed.fclWaterDepth, errors="coerce")
-    fixed = fixed[fixed.depth > 0]
-    by_field = fixed.groupby("fclBelongsToS").depth.median().to_dict()
-    wells = sodir_wellbores[sodir_wellbores.wlbDiscoveryWellbore == "YES"].copy()
-    wells["depth"] = pd.to_numeric(wells.wlbWaterDepth, errors="coerce")
-    wells = wells[(wells.depth > 0) & (wells.dscNpdidDiscovery != "")]
-    by_discovery = wells.groupby("dscNpdidDiscovery").depth.median().to_dict()
-    sand = sands.copy()
-    sand["depth"] = pd.to_numeric(sand.WDEP, errors="coerce")
-    sand = sand[(sand.depth > 0) & (sand.BOEM_FIELD != "")]
-    by_code = (sand.groupby("BOEM_FIELD").depth.median() * FT_TO_M).to_dict()
-    return by_field, by_discovery, by_code
+    """Read Sodir and Atlas export frames with text IDs and optional depth columns.
+
+    Ignore missing, non-real or nonpositive depths before taking any median.
+    Atlas WDEP is in feet. All three output maps are in metres.
+    """
+    maps = []
+    for frame, key, column, flag, required in (
+        (
+            sodir_facilities,
+            "fclBelongsToS",
+            "fclWaterDepth",
+            "fclBelongsToKind",
+            "FIELD",
+        ),
+        (
+            sodir_wellbores,
+            "dscNpdidDiscovery",
+            "wlbWaterDepth",
+            "wlbDiscoveryWellbore",
+            "YES",
+        ),
+        (sands, "BOEM_FIELD", "WDEP", None, None),
+    ):
+        if column not in frame:
+            maps.append({})
+            continue
+        rows = frame if flag is None else frame[frame[flag] == required]
+        ids = rows[key]
+        if column == "WDEP":
+            valid = ids.map(_has_text) & ids.astype(str).str.fullmatch(BOEM_CODE)
+        else:
+            valid = ids.map(_has_text) | ids.map(pd.api.types.is_integer)
+            valid &= ids.astype(str).str.fullmatch(r"[1-9][0-9]*")
+        values = _positive(rows.loc[valid, column])
+        medians = values.groupby(ids.astype(str)).median()
+        if column == "WDEP":
+            medians *= FT_TO_M
+        maps.append(medians.to_dict())
+    return maps[0], maps[1], maps[2]
 
 
 def depth_check(
@@ -225,11 +357,17 @@ def depth_check(
     depths: tuple[dict[str, float], dict[str, float], dict[str, float]],
     retrieved: str,
 ) -> pd.DataFrame:
-    """One row per confirmed field with depth in both the catalogue and a regulator."""
+    """Compare confirmed CSV rows with three text-keyed maps on an ISO retrieval day.
+
+    Both sides must pass the loader's positive finite depth check.
+    """
+    require(_has_text(retrieved), "missing retrieval date")
+    validate_date({"precision": "day", "event_date": retrieved})
     by_field, by_discovery, by_code = depths
     rows = []
     for row in table.itertuples(index=False):
-        if row.CONFIRMATION != "confirmed" or not row.WATER_DEPTH_M:
+        cat = _float(getattr(row, "WATER_DEPTH_M", None))
+        if cat is None or row.CONFIRMATION != "confirmed":
             continue
         candidates = [
             (
@@ -255,11 +393,16 @@ def depth_check(
             ),
         ]
         for regulator, ids, lookup, basis, url in candidates:
-            found = [lookup[i] for i in ids.split(";") if i and i in lookup]
+            if not _has_text(ids):
+                continue
+            found = [
+                value
+                for i in ids.split(";")
+                if i and (value := _float(lookup.get(i))) is not None
+            ]
             if not found:
                 continue
             reg = float(pd.Series(found).median())
-            cat = float(row.WATER_DEPTH_M)
             diff = cat - reg
             rows.append(
                 {

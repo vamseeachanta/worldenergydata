@@ -905,12 +905,9 @@ datasets:
 - name: world_fields_2014.csv
   path: data/modules/offshore_assets/curated/world_fields_2014.csv
   format: csv
-  description: 'World offshore field list of 2014. Compiled by AceEngineer from public
-    web pages; every row cites its subseaiq.com page, snapshot 7 August 2014. Basis
-    for publication: owner statement of 30 December 2026 ("We have abstracted the
-    data. We have full rights. This has been obtained from public websites over
-    time."). No licence from the website is claimed. Every value is of 2014; no value
-    is a regulator''s value.'
+  description: World offshore fields compiled by AceEngineer from public web pages,
+    snapshot 7 August 2014. See curated/WORLD_FIELDS_2014.md for historical sources,
+    the publication decision, corrections and later public matches.
   status: curated
   as_of: '2014-08-07'
   schema_version: 1
@@ -937,7 +934,7 @@ datasets:
     required: false
   - name: COUNTRY
     type: string
-    description: Country as written in 2014
+    description: Country after documented corrections
     unit: ''
     required: true
   - name: COUNTRY_CODE
@@ -952,7 +949,7 @@ datasets:
     required: false
   - name: WATER_DEPTH_M
     type: number
-    description: Water depth as of 2014
+    description: Catalogue water depth, blank if missing or quarantined
     unit: m
     required: false
   - name: FLUID
@@ -976,7 +973,7 @@ datasets:
     required: false
   - name: DISCOVERY_YEAR
     type: integer
-    description: Discovery year
+    description: Discovery year after documented corrections
     unit: year
     required: false
   - name: FIRST_PRODUCTION_YEAR
@@ -991,8 +988,8 @@ datasets:
     required: false
   - name: CONFIRMATION
     type: string
-    description: 'Check against public lists by name within the country (and BOEM
-      block for the US): confirmed, matched to Sodir, BOEM or the world projects table;
+    description: 'Public matches after review of candidate names and blocks.
+      confirmed, matched to Sodir, BOEM or the world projects table;
       later_phase_only, linked only to a later phase of a project; doubtful, a candidate
       that was not accepted; not_confirmed, no candidate'
     unit: ''
@@ -1068,7 +1065,7 @@ datasets:
     required: false
   - name: COUNTRY
     type: string
-    description: Country as written in 2014
+    description: Country after documented corrections
     unit: ''
     required: true
   - name: COUNTRY_CODE
@@ -1083,7 +1080,7 @@ datasets:
     required: false
   - name: WATER_DEPTH_M
     type: number
-    description: Water depth as of 2014
+    description: Catalogue water depth, blank if missing or quarantined
     unit: m
     required: false
   - name: FLUID

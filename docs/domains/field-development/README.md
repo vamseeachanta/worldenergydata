@@ -55,16 +55,18 @@ diagram-as-code pipeline. ~70 sourced references + an uncertainty-flags section.
   hardware catalogs (`subsea/`), public FDP costs (`cost/`).
 - **World field list of 2014** (`data/modules/offshore_assets/curated/world_fields_2014.csv`
   and `world_facilities_2014.csv`, public): 2,149 fields and 836 facilities,
-  every value of 2014 (snapshot 7 August 2014), compiled by AceEngineer from
+  snapshot 7 August 2014 with documented corrections, compiled by AceEngineer from
   public web pages, each row citing its subseaiq.com page. See
   [the notes](../../../data/modules/offshore_assets/curated/WORLD_FIELDS_2014.md)
   for its origin, the check against public lists and the depth check against
-  Sodir and BOEM. The catalog can be crosswalked to BSEE on the **BOEM block key** (area+block, e.g. `GC254`), since
-  BSEE codes deepwater fields by lease block, not name.
+  Sodir and BOEM. The Gulf crosswalk selects 318 rows by explicit flag
+  or US Gulf block area. A block key such as `GC254` gives a candidate match.
 
 ### Loading the field catalog
 
 `subseaiq.load_subseaiq_fields()` reads the public 2014 table with no setting.
+It returns `None` for missing or quarantined depths. The installed wheel
+includes the tables. Pass `facilities_csv` to enrich an independent field file.
 To read a private catalog instead, set
 `WORLDENERGYDATA_OFFSHORE_ASSETS_DIR=/path/to/private/offshore_assets`
 or set its parent with `WORLDENERGYDATA_PRIVATE_DATA_DIR=/path/to/private`.
@@ -79,8 +81,12 @@ interop, #579 layout optimization, #580 equipment-3D.
 
 ### SubseaIQ ↔ BSEE crosswalk (#569)
 
-The join key is the **BOEM block**, not the field name. SubseaIQ `BLOCK`
+The crosswalk uses the **BOEM block**. SubseaIQ `BLOCK`
 ("Green Canyon 254") parses to `(GC, 254)` → BSEE OGOR-A field code `GC254`.
 `subseaiq.build_bsee_crosswalk` runs on the public 2014 table by default
-(US rows). The historical crosswalk file and its measured match rates stay
+(US Gulf rows). The historical crosswalk file and its measured match rates stay
 withheld.
+
+## Continual improvement
+
+Verify candidate field identities against regulator lease histories as coverage grows.

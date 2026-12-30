@@ -11,8 +11,8 @@ inputs, and compare its ranked picks to what was actually built.
 
 This is a *calibration* tool, not a unit of business logic: it measures how often
 the heuristics' top pick (and top-k) match reality, and exposes the confusion
-pattern so the priors can be tuned. The bundled benchmark is held privately
-pending redistribution-terms review.
+pattern so the priors can be tuned. The benchmark defaults to the public 2014
+field and facility snapshot unless a private catalogue is selected.
 Mechanics are tested with synthetic inputs; historical accuracy is not
 established by those tests.
 

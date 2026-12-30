@@ -75,10 +75,10 @@ def no_private_setting(monkeypatch):
 
 def test_row_counts(fields, facilities, check):
     assert len(fields) == 2149
-    assert sum(bool(r["WATER_DEPTH_M"]) for r in fields) == 1736
-    assert len({r["COUNTRY_CODE"] for r in fields if r["COUNTRY_CODE"]}) == 84
+    assert sum(bool(r["WATER_DEPTH_M"]) for r in fields) == 1727
+    assert len({r["COUNTRY_CODE"] for r in fields if r["COUNTRY_CODE"]}) == 83
     assert len(facilities) == 836
-    assert len(check) == 244
+    assert len(check) == 240
 
 
 def test_unique_keys(fields, facilities):
@@ -126,9 +126,9 @@ def test_confirmation_counts(fields):
         if row["CONFIRMATION"] != "confirmed":
             assert not row["CONFIRMED_BY"]
     assert counts == {
-        "confirmed": 282,
+        "confirmed": 279,
         "later_phase_only": 7,
-        "doubtful": 135,
+        "doubtful": 138,
         "not_confirmed": 1725,
     }
 
@@ -144,7 +144,7 @@ def test_depth_check_is_consistent(fields, check):
         assert float(row["DIFFERENCE_M"]) == pytest.approx(difference, abs=0.06)
         within = abs(difference) <= 0.05 * regulator
         assert row["WITHIN_5_PCT"] == ("Y" if within else "N")
-    assert sum(r["WITHIN_5_PCT"] == "Y" for r in check) == 204
+    assert sum(r["WITHIN_5_PCT"] == "Y" for r in check) == 203
     assert {r["REGULATOR"] for r in check} == {"Sodir", "BOEM"}
 
 
@@ -152,12 +152,34 @@ def test_default_loader_needs_no_setting(no_private_setting):
     loaded = subseaiq.load_subseaiq_fields()
     assert len(loaded) == 2149
     assert {f.data_source for f in loaded} == {subseaiq.PUBLIC_SOURCE}
-    assert sum(f.water_depth_m is not None for f in loaded) == 1736
+    assert sum(f.water_depth_m is not None for f in loaded) == 1727
     enriched = subseaiq.load_subseaiq_fields(enrich_facilities=True)
     assert sum(f.concept_type is not None for f in enriched) > 900
     assert sum(f.operator is not None for f in enriched) > 900
     crosswalk = subseaiq.build_bsee_crosswalk([])
-    assert len(crosswalk) == 333
+    assert len(crosswalk) == 318
+    names = {row.field_name for row in crosswalk}
+    assert {"Bonito", "Bluto", "Blueberry Hill", "Phobos", "Diamond"} <= names
+    assert not names.intersection(
+        {
+            "Beta",
+            "Hondo",
+            "Pescado",
+            "Sacate",
+            "Burger",
+            "Cosmopolitan",
+            "Crackerjack",
+            "Liberty",
+            "Northstar",
+            "Oooguruk",
+            "Sivulliq",
+            "SW Shoebill",
+            "Torpedo",
+            "Southern Cross",
+            "Huna",
+        }
+    )
+    assert len(subseaiq.build_bsee_crosswalk([], gom_only=False)) == len(loaded)
 
 
 def test_only_published_tables_leave_the_withheld_list():
@@ -181,3 +203,86 @@ def test_metadata_lists_the_public_tables():
     assert {FIELDS.name, FACILITIES.name, CHECK.name} <= names
     withheld = {row["name"] for row in metadata["withheld_datasets"]}
     assert withheld == set(WITHHELD_DATASETS)
+
+
+def test_matches_require_the_same_field(fields, check):
+    by_key = {r["FIELD_KEY"]: r for r in fields}
+    depths = {r["FIELD_KEY"]: r for r in check}
+    for key in ("OGF-0574", "OGF-2031", "OGF-0894"):
+        row = by_key[key]
+        assert row["CONFIRMATION"] == "doubtful"
+        assert not any(
+            row[c]
+            for c in (
+                "CONFIRMED_BY",
+                "BOEM_FIELD_CODE",
+                "SODIR_FIELD_ID",
+                "SODIR_DISCOVERY_ID",
+            )
+        )
+        assert key not in depths
+    assert by_key["OGF-0472"]["BOEM_FIELD_CODE"] == "GB171"
+    assert by_key["OGF-0326"]["SODIR_FIELD_ID"] == ""
+    assert depths["OGF-0326"]["REGULATOR_IDS"] == "18212532"
+    assert depths["OGF-0326"]["REGULATOR_DEPTH_M"] == "108.0"
+    for regulator, n, within in (("BOEM", 100, 87), ("Sodir", 140, 116)):
+        group = [r for r in check if r["REGULATOR"] == regulator]
+        assert len(group) == n
+        assert sum(r["WITHIN_5_PCT"] == "Y" for r in group) == within
+
+
+def test_quarantine_reaches_loader_and_comparison(fields, check, no_private_setting):
+    excluded = {
+        "Aje",
+        "Alvheim",
+        "Benjarong",
+        "Dahoma",
+        "Kina",
+        "Oki East",
+        "Papa",
+        "San Marcos",
+        "Yosemite",
+    }
+    loaded = subseaiq.load_subseaiq_fields(enrich_facilities=True)
+    assert {
+        f.name for f in loaded if f.name in excluded and f.water_depth_m is None
+    } == excluded
+    assert not any(r["FIELD_NAME"] in excluded for r in check)
+    assert {
+        r["FIELD_NAME"] for r in fields if float(r["WATER_DEPTH_M"] or 0) >= 3000
+    } == {"Altair", "Diamond"}
+
+
+def test_countries_and_chronology(fields, facilities):
+    by_key = {r["FIELD_KEY"]: r for r in fields}
+    aje = next(r for r in facilities if r["FACILITY_KEY"] == "OGP-0006")
+    for row in (by_key["OGF-0022"], aje):
+        assert (row["COUNTRY"], row["COUNTRY_CODE"]) == ("Nigeria", "NG")
+        assert not row["WATER_DEPTH_M"]
+    assert aje["OPERATOR"] == "YFP"
+    huna = by_key["OGF-0943"]
+    assert (huna["COUNTRY"], huna["COUNTRY_CODE"]) == ("Brazil", "BR")
+    assert by_key["OGF-0502"]["DISCOVERY_YEAR"] == "1975"
+    assert all(
+        r["DISCOVERY_YEAR"] <= r["FIRST_PRODUCTION_YEAR"]
+        for r in fields
+        if r["FIRST_PRODUCTION_YEAR"]
+    )
+
+
+def test_gulf_requires_known_area_or_explicit_flag():
+    for block in ("", "XX42", "POCS 300", "Beechey Point 470", None, True):
+        assert not subseaiq._is_gom({"COUNTRY_CODE": "US", "BLOCK": block})
+    assert not subseaiq._is_gom({"COUNTRY_CODE": "BR", "BLOCK": "GC254"})
+    assert not subseaiq._is_gom(
+        {"COUNTRY_CODE": "US", "BLOCK": "GC254", "US_GOM_FLAG": ""}
+    )
+    assert subseaiq._is_gom({"US_GOM_FLAG": "Y"})
+    assert subseaiq._is_gom({"COUNTRY_CODE": "US", "BLOCK": "GC254"})
+
+
+def test_custom_fields_do_not_inherit_public_operator(tmp_path, no_private_setting):
+    path = tmp_path / "custom.csv"
+    path.write_text("FIELD_NAME,FIELD_ID\nOther project,708\n")
+    [row] = subseaiq.load_subseaiq_fields(path, enrich_facilities=True)
+    assert row.operator is None and row.concept_type is None

@@ -8,19 +8,15 @@ Loads the SubseaIQ-derived field catalog (the public
 ``data/modules/offshore_assets/curated/world_fields_2014.csv``) into the playbook's
 :class:`FieldConcept` model, and crosswalks it to BSEE.
 
-**The join key is the BOEM block, not the field name.** BSEE OGOR-A identifies
-each field by an area+block code (e.g. ``GC254`` = Green Canyon 254), so
-matching on field *name* fails (BSEE doesn't name deepwater fields). Matching on
-the SubseaIQ ``BLOCK`` column — parsed to ``(area_abbrev, block_number)`` —
-connects them. Empirically ~22%+ of SubseaIQ GoM fields match the OGOR field-code
-set (rises with more OGOR years / a fuller area map; undeveloped discoveries
-never appear in production data).
+The crosswalk parses the first ``BLOCK`` into an area and block number
+(e.g. ``GC254`` for Green Canyon 254). An exact code match is a candidate.
+A BOEM field may span several blocks, and names can recur on other leases.
 
 By default the readers use the public 2014 world field list,
 ``data/modules/offshore_assets/curated/world_fields_2014.csv`` with
 ``world_facilities_2014.csv``: compiled by AceEngineer from public web pages,
-every row citing its subseaiq.com page, snapshot 7 August 2014. Every value is
-of 2014. ``WORLDENERGYDATA_OFFSHORE_ASSETS_DIR`` or
+every row citing its subseaiq.com page, snapshot 7 August 2014. The public
+table leaves suspect depths blank. ``WORLDENERGYDATA_OFFSHORE_ASSETS_DIR`` or
 ``WORLDENERGYDATA_PRIVATE_DATA_DIR`` selects a private catalog instead
 (``curated/fields.csv`` and ``curated/production_facilities.csv``).
 """
@@ -31,12 +27,18 @@ import csv
 import os
 import re
 from dataclasses import dataclass
+from importlib.metadata import files
 from pathlib import Path
 from typing import Iterable, Optional
 
+import numpy as np
+
+from worldenergydata.field_development.catalog_validation_common import require
+from worldenergydata.field_development.catalog_validation_evidence import validate_date
 from worldenergydata.field_development.data_availability import require_available_source
 from worldenergydata.field_development.enums import ConceptType, FluidType
 from worldenergydata.field_development.models import FieldConcept
+from worldenergydata.field_development.site_environment import _finite_number, _has_text
 from worldenergydata.private_data import offshore_assets_dir
 
 # BOEM Gulf-of-Mexico planning-area name → official abbreviation.
@@ -73,6 +75,7 @@ AREA_ABBR: dict[str, str] = {
     "DE SOTO CANYON": "DC",
     "GALVESTON": "GA",
     "SABINE PASS": "SB",
+    "SIGSBEE ESCARPMENT": "SE",
     "PORT ISABEL": "PI",
     "CORPUS CHRISTI": "MU",
 }
@@ -81,6 +84,15 @@ AREA_ABBR: dict[str, str] = {
 PUBLIC_CURATED = (
     Path(__file__).resolve().parents[3] / "data/modules/offshore_assets/curated"
 )
+if not (PUBLIC_CURATED / "world_fields_2014.csv").is_file():
+    # Wheel installers record the final data-files location (prefix, user
+    # site or --target) relative to the installed distribution.
+    for entry in files("worldenergydata") or ():
+        if entry.match(
+            "share/worldenergydata/offshore_assets/curated/world_fields_2014.csv"
+        ):
+            PUBLIC_CURATED = Path(entry.locate()).parent
+            break
 PUBLIC_FIELDS = PUBLIC_CURATED / "world_fields_2014.csv"
 PUBLIC_FACILITIES = PUBLIC_CURATED / "world_facilities_2014.csv"
 PUBLIC_SOURCE = (
@@ -121,10 +133,22 @@ def _row_id(row: dict) -> str:
 
 
 def _is_gom(row: dict) -> bool:
-    flag = row.get("US_GOM_FLAG")
-    if flag is not None:
-        return flag.strip() == "Y"
-    return (row.get("COUNTRY_CODE") or "").strip() == "US"
+    """Accept CSV rows with explicit Y, else require US and a Gulf block."""
+    if "US_GOM_FLAG" in row:
+        flag = row["US_GOM_FLAG"]
+        return _has_text(flag) and flag.strip() == "Y"
+    country, block = row.get("COUNTRY_CODE"), row.get("BLOCK")
+    if not (_has_text(country) and country.strip() == "US" and _has_text(block)):
+        return False
+    # State lease, shortened canyon name and High Island A blocks have no
+    # ordinary numeric BOEM key. Do not invent a key for these rows.
+    first = block.upper().split(",")[0].strip()
+    if first in {"LOUISIANA STATE 340", "MISSISSIPPI 431"} or re.fullmatch(
+        r"HIGH ISLAND A[0-9]+", first
+    ):
+        return True
+    key = bsee_block_key(first)
+    return key is not None and key[0] in AREA_ABBR.values()
 
 
 # SubseaIQ production-facility HOST_TYPE → playbook ConceptType.
@@ -212,16 +236,40 @@ def _fluid_from_reserve_type(reserve_type: str) -> Optional[FluidType]:
     return None
 
 
-def _year(text: str) -> Optional[int]:
-    m = re.search(r"(19|20)\d{2}", str(text or ""))
-    return int(m.group(0)) if m else None
-
-
-def _float(text: str) -> Optional[float]:
-    try:
-        return float(str(text).replace(",", ""))
-    except (TypeError, ValueError):
+def _year(text: object) -> Optional[int]:
+    """Accept a four-digit 19xx/20xx year or a valid ISO day in that period."""
+    if isinstance(text, np.generic) and text.dtype.kind in "iu":
+        text = int(text)
+    if type(text) is int:
+        return text if 1900 <= text <= 2099 else None
+    if not _has_text(text):
         return None
+    text = text.strip()
+    if not re.fullmatch(r"(19|20)[0-9]{2}(-[0-9]{2}-[0-9]{2})?", text):
+        return None
+    if len(text) == 10:
+        try:
+            validate_date({"precision": "day", "event_date": text})
+        except ValueError:
+            return None
+    return int(text[:4])
+
+
+def _float(text: object) -> Optional[float]:
+    """Positive finite depth or None. Accept decimal CSV text (optional
+    thousands groups), Python and NumPy integers and floats, never durations.
+    """
+    if isinstance(text, str):
+        text = text.strip()
+        if not re.fullmatch(
+            r"[+]?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:[.][0-9]+)?(?:[Ee][+-]?[0-9]+)?",
+            text,
+        ):
+            return None
+        text = float(text.replace(",", ""))
+    elif isinstance(text, np.generic) and text.dtype.kind in "iuf":
+        text = float(text)
+    return float(text) if _finite_number(text) and text > 0 else None
 
 
 def _load_facility_picks(
@@ -268,7 +316,8 @@ def load_subseaiq_fields(
             to ``curated/fields.csv`` of a private catalog a setting selects.
         enrich_facilities: If True, join the facility table on the project id
             to fill ``concept_type`` (from HOST_TYPE) and ``operator``.
-        facilities_csv: Override path for the facilities file.
+        facilities_csv: Supply a companion file for a custom field table.
+            Without one or a private setting, custom rows stay unenriched.
 
     Returns:
         One :class:`FieldConcept` per field (rows with an empty name are skipped).
@@ -284,10 +333,16 @@ def iter_field_blocks(
     enrich_facilities: bool = False,
     facilities_csv: Optional[Path] = None,
 ) -> Iterable[tuple[str, FieldConcept]]:
-    """Keep the source block alongside each field for block-specific joins."""
+    """Read optional CSV paths with a boolean enrichment switch. Keep blocks."""
+    require(type(enrich_facilities) is bool, "enrich_facilities must be boolean")
     path = _curated_fields_path(csv_path)
-    source = PUBLIC_SOURCE if path == PUBLIC_FIELDS else PRIVATE_SOURCE
-    picks = _load_facility_picks(facilities_csv) if enrich_facilities else {}
+    public = path.resolve() == PUBLIC_FIELDS.resolve()
+    source = PUBLIC_SOURCE if public else PRIVATE_SOURCE
+    picks = {}
+    if enrich_facilities and (
+        facilities_csv is not None or public or _private_selected()
+    ):
+        picks = _load_facility_picks(facilities_csv)
     with open(path, newline="", encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
             name = (row.get("FIELD_NAME") or "").strip()
@@ -325,7 +380,7 @@ def build_bsee_crosswalk(
             like ``"GC254"``, ``"WD030"``). Parsed to ``(area, block)`` keys.
         csv_path: Field table path; defaults as for :func:`load_subseaiq_fields`.
         gom_only: If True (default), only US Gulf rows: ``US_GOM_FLAG`` is ``Y``
-            where the column exists, otherwise ``COUNTRY_CODE`` is ``US``.
+            where present. Otherwise require a US row in a known Gulf area.
 
     Returns:
         One :class:`CrosswalkRow` per (GoM) SubseaIQ field.

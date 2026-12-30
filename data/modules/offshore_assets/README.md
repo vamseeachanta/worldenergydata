@@ -4,14 +4,14 @@
 
 [Fields](curated/world_fields_2014.csv) | [Facilities](curated/world_facilities_2014.csv) | [Depth check](curated/world_fields_2014_depth_check.csv) | [Notes](curated/WORLD_FIELDS_2014.md) | [Schema](schema.yaml)
 
-2,149 fields (1,736 with a water depth) and 836 production facilities, **every
-value of 2014** (snapshot 7 August 2014). AceEngineer compiled the rows from
-public web pages; every row cites its subseaiq.com page. The basis for
-publication is the owner's statement of 30 December 2026 that we abstracted
-the data from public websites and hold full rights to it; no other licence is
-claimed. No value is a regulator's value. 282 fields are confirmed by a public
-list (Sodir, BOEM or the world projects table) and 1,725 have no candidate.
-For 244 confirmed fields with a regulator depth, 204 (83.6 %) lie within 5 %.
+The 7 August 2014 snapshot has 2,149 fields in 83 countries and 836 facilities.
+After screening, 1,727 fields have a water depth. Public lists confirm 279
+fields. Of 240 regulator comparisons, 203 (84.6%) agree within 5%.
+
+AceEngineer compiled the facts from public pages. Each row carries its
+historical subseaiq.com address. The [notes](curated/WORLD_FIELDS_2014.md)
+record the owner's publication decision, corrections, later regulator checks
+and remaining uncertainties.
 
 ## Withheld
 
@@ -101,3 +101,8 @@ included.
 
 Run `PYTHONPATH=src python -c 'from worldenergydata.offshore_assets import fleet_counts; print(fleet_counts())'`
 from the repository root. The loader takes an optional CSV path.
+
+## Continual improvement
+
+Keep evidence for disputed field identities and track depth coverage separately
+from agreement with regulators.

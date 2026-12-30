@@ -214,6 +214,16 @@ worldenergydata = "worldenergydata.cli.main:app"
 # - worldenergydata.analysis (analysis utilities)
 # - worldenergydata.validation (data validation)
 # - external, modules, validators (other src packages)
+# Keep the public loader's inputs and their provenance together in wheels.
+[tool.setuptools.data-files]
+"share/worldenergydata/offshore_assets/curated" = [
+    "data/modules/offshore_assets/curated/world_fields_2014.csv",
+    "data/modules/offshore_assets/curated/world_facilities_2014.csv",
+    "data/modules/offshore_assets/curated/world_fields_2014_depth_check.csv",
+    "data/modules/offshore_assets/curated/WORLD_FIELDS_2014.md",
+]
+"share/worldenergydata/offshore_assets" = ["data/modules/offshore_assets/schema.yaml"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["worldenergydata*", "external*", "modules*"]

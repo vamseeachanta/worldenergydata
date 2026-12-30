@@ -370,11 +370,11 @@ modules:
       world_fields_2014:
         update_frequency: static
         license: "Compiled by AceEngineer from public web pages. Basis: owner statement of 30 Dec 2026 that we abstracted the data and hold full rights. No other licence claimed."
-        notes: "Every value of 2014 (snapshot 2014-08-07). Every row cites its subseaiq.com page in SOURCE_URL. No value is a regulator's value. See curated/WORLD_FIELDS_2014.md."
+        notes: "Snapshot 2014-08-07 with documented corrections. Every row cites its subseaiq.com page in SOURCE_URL. Suspect water depths are blank. See curated/WORLD_FIELDS_2014.md."
       world_facilities_2014:
         update_frequency: static
         license: "Compiled by AceEngineer from public web pages. Basis: owner statement of 30 Dec 2026 that we abstracted the data and hold full rights. No other licence claimed."
-        notes: "Every value of 2014 (snapshot 2014-08-07). Joins world_fields_2014 on SOURCE_PROJECT_ID."
+        notes: "Snapshot 2014-08-07 with documented corrections. Joins world_fields_2014 on SOURCE_PROJECT_ID."
       world_fields_2014_depth_check:
         source_url: https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip
         update_frequency: on_demand
