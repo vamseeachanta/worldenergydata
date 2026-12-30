@@ -88,6 +88,20 @@ def test_published_card_uses_the_factored_requirement(asset, life, relation, req
     assert f"{relation} the required {required} yr" in html
 
 
+@pytest.mark.parametrize("chain_id", ["MC-CH-R5-ST-222", "MC-CH-R4-SL-120"])
+def test_mooring_rejects_stud_link_substitutes(monkeypatch, tmp_path, chain_id):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts/demo"))
+    import _mooring_live as bridge
+
+    catalog = tmp_path / "chains.csv"
+    catalog.write_text(
+        "COMPONENT_ID,COMPONENT_TYPE,LINK_TYPE,MBL_KN\n"
+        f"{chain_id},chain,stud-link,41383\n"
+    )
+    with pytest.raises(RuntimeError, match=bridge.REPRESENTATIVE_CHAIN_ID):
+        bridge.pick_chain_component(catalog)
+
+
 def test_published_mooring_life_matches_the_hand_calculation(tmp_path):
     """Work the published life from the inputs the bridge sends to the solver.
 
