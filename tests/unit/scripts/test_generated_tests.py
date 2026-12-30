@@ -412,7 +412,11 @@ def _containers():
 
     complete = np.array([1.0, 2.0, 3.0])
     masked = np.ma.array(complete, mask=[0, 1, 0])
+    missing = np.ma.array(complete, mask=True)
     return {
+        "masked_list_for_array": ([missing], complete[None, :]),
+        "masked_tuple_for_array": ((missing,), complete[None, :]),
+        "bool_list_for_array": ([True, 2.0, 3.0], complete),
         "dict_masked": ({"r": masked}, {"r": complete}),
         "list_masked": ([masked], [complete]),
         "tuple_masked": ((masked, complete), (complete, complete)),

@@ -437,14 +437,19 @@ class Column(Numeric):
 def compare_result(actual, expected):
     """Compare scalar, array, dataclass and DataFrame results exactly.
 
-    Dataclasses, dicts, lists and tuples are compared item by item, so the
-    rules below hold at every depth; the container types and the keys or
-    lengths must match. Neither result may contain masked entries. Matching NaNs are allowed.
-    Arrays must match in shape and dtype. Scalars must share a dtype kind,
-    treating signed and unsigned integers alike.
+    On either side, dataclasses, dicts, lists and tuples require the same
+    type, keys or length, and recursively equal values. A sequence cannot
+    stand in for an array. Arrays must match in shape and dtype. Scalars
+    must share a dtype kind, treating signed and unsigned integers alike.
+    Masked entries fail on either side. Matching NaNs are allowed.
     """
     import numpy as np
     import pandas as pd
+
+    # Converting a sequence to an array can drop masks or turn bools into numbers.
+    containers = (dict, list, tuple)
+    if isinstance(actual, containers) or isinstance(expected, containers):
+        assert type(actual) is type(expected), (actual, expected)
 
     if is_dataclass(expected):
         assert type(actual) is type(expected)
@@ -455,12 +460,10 @@ def compare_result(actual, expected):
     elif isinstance(expected, dict):
         # NumPy's assert_equal recurses into containers without strict=True
         # or the mask check, so compare each item here instead.
-        assert type(actual) is type(expected), (actual, expected)
         assert actual.keys() == expected.keys(), (actual, expected)
         for key in expected:
             compare_result(actual[key], expected[key])
     elif isinstance(expected, (list, tuple)):
-        assert type(actual) is type(expected), (actual, expected)
         assert len(actual) == len(expected), (actual, expected)
         for item, want in zip(actual, expected):
             compare_result(item, want)
