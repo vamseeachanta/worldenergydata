@@ -503,6 +503,80 @@ def test_damaged_ledger_stops_before_writing(project_root, damage):
         assert {p: p.read_bytes() for p in outputs.iterdir()} == before
 
 
+@pytest.mark.parametrize("damage", ["truncated", "swapped", "missing_join"])
+def test_ledger_must_match_published_assignments(project_root, damage):
+    for output in (wp.PROJECTS_CSV, wp.JOINS_CSV):
+        shutil.copyfile(ROOT / output, project_root / output)
+    with (ROOT / wp.IDS_CSV).open(newline="") as handle:
+        entries = list(csv.DictReader(handle))
+    if damage == "truncated":
+        entries = entries[:-2]
+        path = project_root / wp.STAGING_DIR / TRANCHES["africa-middle-east"]
+        with path.open(encoding="utf-8-sig", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        rows[-2:] = reversed(rows[-2:])
+        path.write_text(wp._csv_text(rows, list(rows[0])))
+    elif damage == "swapped":
+        a, b = entries[-2:]
+        a["PROJECT_ID"], b["PROJECT_ID"] = b["PROJECT_ID"], a["PROJECT_ID"]
+    else:
+        # The staging key of a joined pair appears only in the join report.
+        entries = [
+            r
+            for r in entries
+            if not r["SOURCE_KEY"].endswith(":Barossa (cost update 2024)")
+        ]
+    (project_root / wp.IDS_CSV).write_text(wp._csv_text(entries, wp.ID_COLUMNS))
+    outputs = project_root / wp.WORLD
+    before = {p: p.read_bytes() for p in outputs.iterdir()}
+    for flags in ([], ["--check"]):
+        with pytest.raises(ValueError, match="ledger"):
+            wp.main(["--root", str(project_root), *flags])
+        assert {p: p.read_bytes() for p in outputs.iterdir()} == before
+
+
+@pytest.mark.parametrize("capacity", ["3.8", ".5"])
+def test_parenthetical_capacity_keeps_the_plant_exclusion(capacity):
+    text = f"EXCLUDES the LNG plant ({capacity} mtpa)"
+    assert not wp.includes_lng_plant(text)
+    assert wp.includes_lng_plant(text + "; includes a separate LNG train")
+    assert wp.includes_lng_plant("Includes the LNG plant (3.8 mtpa)")
+
+
+@pytest.mark.parametrize(
+    "denial",
+    [
+        "Stage 1 only; net basis not disclosed by source",
+        "gross basis was not disclosed",
+        "net cost is not reported",
+        "gross cost not publicly disclosed",
+    ],
+)
+def test_undisclosed_cost_basis_stays_unclassified(denial):
+    assert wp.gross_or_net(denial) == ""
+    assert wp.gross_or_net("", denial) == ""
+    assert wp.gross_or_net(denial, "gross budget") == "gross"
+
+
+def test_leading_decimal_survives_staging_and_build(project_root):
+    path = project_root / wp.STAGING_DIR / TRANCHES["europe"]
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    project = next(r for r in rows if r["PROJECT"].startswith("Yggdrasil"))
+    project["UMBILICAL_KM"] = ".5"
+    path.write_text(wp._csv_text(rows, list(rows[0])))
+    loaded = load_register(project_root, ["europe"])
+    assert len(loaded) == len(rows)
+    row = next(r for r in loaded if r.project == project["PROJECT"])
+    assert row.quantities["umbilical_km"] == 0.5
+    projects = wp.build(project_root).projects
+    result = next(r for r in projects if r["PROJECT"] == row.project)
+    assert result["UMBILICAL_KM"] == "0.5"
+    for malformed in (".", ".e3", ".5,000", "1,23.5", ".5.0", "NaN", ".5e9999"):
+        with pytest.raises(ValueError):
+            _row("europe", {"UMBILICAL_KM": malformed})
+
+
 def test_scope_exclusion_survives_decimal_capacity():
     text = "EXCLUDES onshore 2-train 13.1 mtpa liquefaction plant at Afungi"
     assert not wp.includes_lng_plant(text)

@@ -65,14 +65,15 @@ and the build is then run again. Current readers of `sanctioned_projects.csv` an
   Staging replaces a forecast only when its notes identify the superseded
   year and operator confirmation of the replacement. Balder’s 2024 forecast
   gave way to [first oil in June 2025](https://varenergi.no/en/operations/our-key-hubs/balder-area/).
-- **Permanent id.** `PROJECT_ID` (`WP-00001` onwards) is stored in
-  `world_project_ids.csv` against every source row of the project. A rebuild
-  reuses the stored ids, a new row gets the next free number, and an id is never
-  reused. Only a first build without either generated table can start with
-  no ledger entries. Restore a missing or empty ledger from version control
-  if either table exists. Conflicting ids for one source key or a split that
-  would give one id to separate records stop both rebuild and `--check`
-  before output. Resolve the discrepancy in a reviewed ledger correction.
+- **Permanent IDs.** `world_project_ids.csv` maps every source key to its
+  `PROJECT_ID`. Before assigning new IDs, both rebuild and `--check` compare
+  the ledger with every existing project row and both sides of each join
+  report row. A missing or changed assignment stops the build before writing.
+  Restore a damaged ledger from version control. Only a first build without
+  either generated table can start with an empty ledger. A new project gets
+  the next ID above the highest stored number. A new source for a known
+  project shares its ID. Conflicting IDs or a split that would give one ID
+  to separate records require a reviewed correction.
 - **Cost as published.** `COST_PUBLISHED_MM`, `COST_CURRENCY`,
   `COST_STATEMENT_YEAR` and `COST_SCOPE` / `COST_BASIS` are kept as the source
   gives them. `COST_STATEMENT_YEAR_BASIS` is `stated`, `held_decision` (from
@@ -90,24 +91,28 @@ and the build is then run again. Current readers of `sanctioned_projects.csv` an
   `sanctioned_projects_2026.csv`. Balder’s sanctioned cost comes from staging.
 - **Gross or net.** `COST_GROSS_NET` is `gross`, `net`, or blank when the source
   does not say, or says both. The staging `CAPEX_SCOPE` column is read first,
-  then the basis text. Phrases such as "gross not stated", "net basis not
-  stated" and "gross = net" are ignored. A named partner share counts as net.
+  then the basis text. A denial such as "net basis not disclosed" or "gross
+  cost not reported" provides no evidence for either classification. A named
+  partner share counts as net.
   WP-00154 records
   [Woodside’s second quarter 2018 report](https://www.woodside.com/docs/default-source/investor-documents/quarterly-and-half-yearly-pdfs-and-data-tables/19-07-2018-second-quarter-2018-report6e46e0809497497ba5e529698ccf1359.pdf).
-  The following page references are assumed from the announcement copy.
-  PDF page 5 (printed page 4) gives the Pluto water handling cost. PDF page 18
-  (printed page 17) says figures represent Woodside’s share unless stated
-  otherwise. The table therefore counts WP-00154 as net. Of the 166 published
-  costs, 137 are gross, 6 are net and 23 are unclassified.
-- **LNG plant.** `COST_INCLUDES_LNG_PLANT` is `True` when the cost text puts
-  liquefaction, an LNG train or plant, an FLNG unit or mtpa capacity inside the
-  cost, and the clause does not exclude it. A decimal capacity such as
-  13.1 mtpa stays in the same clause as its exclusion. Ten costs are marked.
+  PDF page 5 (printed page 4) gives the Pluto water handling cost of about
+  USD 130 million. PDF page 18 (printed page 17) says figures represent
+  Woodside’s share unless stated otherwise. The table therefore counts
+  WP-00154 as net. Of the 166 published costs, 137 are gross, 6 are net and
+  23 are unclassified.
+- **LNG plant.** The builder checks the project name, cost scope and basis.
+  It sets `COST_INCLUDES_LNG_PLANT` to `True` when a clause mentions
+  liquefaction, an LNG train or plant, an FLNG unit or mtpa capacity without
+  excluding it. A decimal capacity stays in the same clause as its exclusion
+  even inside parentheses. For example,
+  "EXCLUDES the LNG plant (3.8 mtpa)" leaves the flag false. Ten costs are marked.
   Barossa excludes the Darwin LNG life extension and is unmarked.
 - **Blank stays blank.** A value the source does not give is left empty. No
   estimate fills a gap. The builder rejects malformed or nonfinite numeric
-  cells and nonpositive FX rates. Optional absent quantities, blank cells
-  and `not public` in the regional lists contribute no coverage.
+  cells and nonpositive FX rates. The staging loader accepts finite,
+  nonnegative decimals such as `.5` and `1,234.5`. Optional absent quantities,
+  blank cells and `not public` in the regional lists contribute no coverage.
 
 ## Exchange rates
 

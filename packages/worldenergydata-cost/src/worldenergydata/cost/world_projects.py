@@ -454,8 +454,9 @@ _EXCLUDED = re.compile(r"exclud|not in scope|outside", re.IGNORECASE)
 
 _NOT_A_BASIS = re.compile(
     r"\bnot (?:a )?(?:calculated )?(?:gross|net)\b|"
-    r"\b(?:gross|net)(?: basis)?(?: is)? not stated\b|gross\s*/\s*net|"
-    r"gross\s*=\s*net|net gross-up|gross-up",
+    r"\b(?:gross|net)(?:\s+(?:basis|cost))?(?:\s+(?:is|was))?\s+"
+    r"(?:not\s+(?:publicly\s+)?|un)(?:stated|disclosed|reported|specified)\b|"
+    r"gross\s*[/=]\s*net|net gross-up|gross-up",
     re.IGNORECASE,
 )
 
@@ -474,7 +475,7 @@ def gross_or_net(text: str, basis: str = "") -> str:
     ``text`` is the scope (the staging ``CAPEX_SCOPE`` column, which exists to
     say gross or net); ``basis`` is read only when the scope is silent.
 
-    Phrases that deny a basis (``gross not stated``, ``gross = net``) are
+    Phrases that deny a basis (``net basis not disclosed``, ``gross = net``) are
     dropped first. Text outside brackets decides; bracketed asides such as a
     partner's net share decide only when the main text is silent.
     """
@@ -497,11 +498,11 @@ def gross_or_net(text: str, basis: str = "") -> str:
 
 
 def includes_lng_plant(text: str) -> bool:
-    """Read NUL-free scope text, including blank text and decimal capacities."""
+    """Read NUL-free scope text, keeping parenthetical capacities in their clause."""
     if not isinstance(text, str) or "\x00" in text:
         raise ValueError("expected scope text")
-    # A period between digits belongs to the capacity, not a new clause.
-    for clause in re.split(r"[;|()]|(?<!\d)\.|\.(?!\d)", text):
+    # A decimal point can start a capacity or fall between its digits.
+    for clause in re.split(r"[;|]|\.(?!\d)", text):
         if _LNG_PLANT.search(clause) and not _EXCLUDED.search(clause):
             return True
     return False
@@ -1060,7 +1061,10 @@ def read_ledger(path: Path) -> dict[str, str]:
 
 
 def build(root: Path | str = ".") -> Tables:
-    """Build from a repository Path or nonblank path string, without writing."""
+    """Build from a nonblank, NUL-free repository path (Path or str), without writing.
+
+    Every assignment in either existing output must agree with the ID ledger.
+    """
     if (
         not isinstance(root, (Path, str))
         or not str(root).strip()
@@ -1069,8 +1073,30 @@ def build(root: Path | str = ".") -> Tables:
         raise ValueError("expected a repository path")
     root = Path(root)
     ledger = read_ledger(root / IDS_CSV)
-    if not ledger and any((root / path).exists() for path in (PROJECTS_CSV, JOINS_CSV)):
-        raise ValueError(f"missing or empty ledger: restore {root / IDS_CSV}")
+    # Check the previous build before allocating any IDs. Joined sources can
+    # appear only in the audit table, and input order may have changed.
+    for output in (PROJECTS_CSV, JOINS_CSV):
+        path = root / output
+        if not path.exists():
+            continue
+        if not ledger:
+            raise ValueError(f"missing or empty ledger: restore {root / IDS_CSV}")
+        with path.open(encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                if output == PROJECTS_CSV:
+                    key = f"{row.get('SOURCE_TABLE')}:{row.get('SOURCE_PROJECT')}"
+                    assignments = [(key, row.get("PROJECT_ID"))]
+                else:
+                    assignments = [
+                        (row.get("KEPT"), row.get("PROJECT_ID")),
+                        (row.get("OTHER"), row.get("OTHER_PROJECT_ID")),
+                    ]
+                for key, pid in assignments:
+                    if not key or not pid or ledger.get(key) != pid:
+                        raise ValueError(
+                            f"{path}: ledger must map {key!r} to {pid!r}. "
+                            f"Restore {root / IDS_CSV} before rebuilding."
+                        )
     sources = register_sources(root)
     actuals = _staging_actuals(root)
     sources += [
