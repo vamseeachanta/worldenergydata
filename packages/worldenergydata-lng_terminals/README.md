@@ -76,8 +76,11 @@ and `date_read` describe the original readings.
   and coordinates. The review records independent checks. LNG Canada's two operating trains
   support the status correction there. The dataset remains a sample.
 - The loader counts Ras Laffan, Kribi and Singapore once each while the
-  seed retains both IDs for each facility. Singapore uses the 11 MTPA
-  peak rating. The annualised average is 9 MTPA.
+  seed retains both IDs for each facility. If the primary row lacks a
+  capacity, the loader uses the alias's cited capacity and carries over
+  its citation for that field. If neither row supplies a capacity, it
+  stays unknown. Singapore uses the 11 MTPA peak rating. The annualised
+  average is 9 MTPA.
 
 ### Follow-up on the 57 unverified rows
 

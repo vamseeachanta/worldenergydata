@@ -72,6 +72,7 @@ def test_seed_capacity_counts_each_aliased_plant_once():
 
 
 RAS_LAFFAN = ("ras_laffan_lng_qat", PLANT_ALIASES["ras_laffan_lng_qat"])
+SINGAPORE = ("singapore_lng_slng_sgp", "singapore_lng_sgp")
 
 
 def _seed_rows(tmp_path, ids, **changes):
@@ -124,6 +125,29 @@ def test_missing_capacity_keeps_alias_value_and_citation(tmp_path, order, verifi
         "https://www.qatarenergylng.qa/english/About-Us/Pages/HISTORY"
     )
     assert "terminal_name" not in source.fields_sourced
+
+
+@pytest.mark.parametrize("order", [SINGAPORE, SINGAPORE[::-1]])
+def test_singapore_inherits_only_the_missing_capacity_and_its_citation(tmp_path, order):
+    alias, target = SINGAPORE
+    (slng,) = TerminalLoader(_seed_rows(tmp_path, [alias])).load()
+    path = _seed_rows(
+        tmp_path,
+        order,
+        **{target: {"capacity_mtpa": None, "verified_fields": "terminal_name;status"}},
+    )
+    terminals = TerminalLoader(path).load()
+    assert CapacityAnalysis(terminals).by_country()["SGP"] == {
+        "count": 1,
+        "capacity_mtpa": 11.0,
+    }
+    (plant,) = terminals
+    assert plant.terminal_id == target
+    primary, inherited = plant.sources
+    assert primary.fields_sourced == ["terminal_name", "status"]
+    assert inherited == slng.sources[0].model_copy(
+        update={"fields_sourced": ["capacity_mtpa"]}
+    )
 
 
 @pytest.mark.parametrize("reverse", [False, True])
