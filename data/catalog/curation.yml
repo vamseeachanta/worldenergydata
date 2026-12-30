@@ -1,8 +1,8 @@
 # Module defaults apply unless overridden by a dataset. See CURATION.md.
 version: 1.0.0
-report_date: '2026-12-21'
+report_date: '2026-12-30'
 total_modules: 20
-total_datasets: 228
+total_datasets: 233
 modules:
   bsee:
     module: bsee
@@ -1599,6 +1599,61 @@ modules:
       status: draft
       availability: tracked
       known_gaps: Coverage follows the reporting authority. Review changes in definitions before combining series.
+    - name: well_control_cost_events
+      path: data/modules/hse/well_control_costs/events.csv
+      format: csv
+      description: Offshore blowout and loss-of-well-control events with repository links
+      row_count: 53
+      source: well_control_costs/README.md
+      last_refreshed: '2026-12-30'
+      status: draft
+      availability: tracked
+      known_gaps: Public sources only; many events have no published cost. Pages that would not open are not cited.
+      license: Compiled from public documents; each row cites its publisher. Short quotes only.
+    - name: well_control_cost_facts
+      path: data/modules/hse/well_control_costs/facts.csv
+      format: csv
+      description: Published facts per well-control event, each with a source quote
+      row_count: 142
+      source: well_control_costs/README.md
+      last_refreshed: '2026-12-30'
+      status: draft
+      availability: tracked
+      known_gaps: Public sources only; many events have no published cost. Pages that would not open are not cited.
+      license: Compiled from public documents; each row cites its publisher. Short quotes only.
+    - name: well_control_costs
+      path: data/modules/hse/well_control_costs/costs.csv
+      format: csv
+      description: Published costs of well-control events, as published, with status
+      row_count: 66
+      source: well_control_costs/README.md
+      last_refreshed: '2026-12-30'
+      status: draft
+      availability: tracked
+      known_gaps: Public sources only; many events have no published cost. Pages that would not open are not cited.
+      license: Compiled from public documents; each row cites its publisher. Short quotes only.
+    - name: well_control_cost_sources
+      path: data/modules/hse/well_control_costs/sources.csv
+      format: csv
+      description: Sources for well-control event facts and costs
+      row_count: 99
+      source: well_control_costs/README.md
+      last_refreshed: '2026-12-30'
+      status: draft
+      availability: tracked
+      known_gaps: Public sources only; many events have no published cost. Pages that would not open are not cited.
+      license: Compiled from public documents; each row cites its publisher. Short quotes only.
+    - name: well_control_cost_fx_rates
+      path: data/modules/hse/well_control_costs/fx_rates.csv
+      format: csv
+      description: Federal Reserve G.5A annual exchange rates used for non-USD costs
+      row_count: 9
+      source: well_control_costs/README.md
+      last_refreshed: '2026-12-30'
+      status: draft
+      availability: tracked
+      known_gaps: Public sources only; many events have no published cost. Pages that would not open are not cited.
+      license: Compiled from public documents; each row cites its publisher. Short quotes only.
     legacy_source: source_inventory.yml (OSHA and EPA TRI)
   lng_terminals:
     module: lng_terminals

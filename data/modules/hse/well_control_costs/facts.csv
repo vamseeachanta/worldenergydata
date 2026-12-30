@@ -1,0 +1,143 @@
+event_id,field,value,unit,value_basis,note,source_id,quote
+adriatic-iv-2004,activity,drilling,,published,,gsf-10k-2004,caught fire and sank while drilling in the Mediterranean Sea
+adriatic-iv-2004,deaths,0,,published,,gsf-8k-2004-08-10,There were no injuries to the 79 persons onboard the rig
+adriatic-iv-2004,facility_lost,yes,,published,,gsf-10k-2004,although the rig was a total loss
+bay-marchand-26-1970,deaths,4,,published,,bsee-spills-50bbl-1964-2012,"53,000 0 0 crude oil 4 Fatalities"
+bay-marchand-26-1970,oil_spilled,53000,bbl,published,,bsee-spills-50bbl-1964-2012,"drilling rigs Major 53,000 53,000"
+bay-marchand-26-1970,water_depth,60,ft,published,,bsee-spills-50bbl-1964-2012,1970-12-01 Inc. 2 026 60
+bsee-19990909-ss354,activity,other,,published,,bsee-19990909-ss354-panel,Uncontrolled flow of Well A-2 during coiled tubing operations
+bsee-19990909-ss354,control_date,1999-09-20,,published,,bsee-19990909-ss354-panel,"The well was killed on September 20, 1999."
+bsee-20000228-mc538,activity,drilling,,published,,bsee-20000228-mc538-panel,during drilling operations occurred on Murphy Exploration and
+bsee-20000228-mc538,oil_spilled,150-200,bbl,published,,bsee-20000228-mc538-panel,Approximately 150-200 barrels of crude oil were released to the sea.
+bsee-20010301-ei284,activity,drilling,,published,,bsee-20010301-ei284-panel,aboard the rig Ensco 51 during drilling operations
+bsee-20010301-ei284,deaths,0,,published,source states no loss of life / no injuries,bsee-20010301-ei284-panel,kill operations were completed. There were no injuries.
+bsee-20010301-ei284,facility_lost,yes,,published,rig substructure and derrick,bsee-20010301-ei284-panel,The Ensco 51 substructure and derrick were completely destroyed
+bsee-20010301-ei284,water_depth,191,ft,published,,bsee-20010301-ei284-panel,well would be located in 191 feet of water.
+bsee-20010509-hia368,activity,drilling,,published,,bsee-20010509-hia368-panel,resulting from drilling operations by Devon Energy Production Company
+bsee-20010706-ei277,activity,workover,,published,,bsee-20010706-ei277-panel,during workover operations on Tri-Union Development
+bsee-20010706-ei277,control_date,2001-09-02,,published,,bsee-20010706-ei277-panel,"The well was killed on September 2, 2001,"
+bsee-20010706-ei277,water_depth,165,ft,published,,bsee-20010706-ei277-panel,The well is located in 165 feet of water.
+bsee-20010713-ba417,activity,drilling,,published,,bsee-20010713-ba417-panel,during drilling operations on The William G. Helis Company
+bsee-20010713-ba417,water_depth,90,ft,published,,bsee-20010713-ba417-panel,in 90 feet of water.
+bsee-20020808-gi93,activity,drilling,,published,,bsee-20020808-gi93-panel,the Rig was conducting directional drilling operations on GI 93 Well
+bsee-20021114-gi90,activity,drilling,,published,,bsee-20021114-gi90-panel,the Rig was conducting directional drilling operations on GI-90 Well C-7 ST
+bsee-20021114-gi90,days_to_control,8,days,published,,bsee-20021114-gi90-panel,gas-pressure was fully contained within 8 days
+bsee-20021114-gi90,water_depth,221,ft,published,,bsee-20021114-gi90-panel,The GI 93 “C” platform sits in 221 ft of water.
+bsee-20030308-ei107,activity,workover,,published,,bsee-20030308-ei107-panel,"Eugene Island Block 107, Well B-1 Workover"
+bsee-20030308-ei107,oil_spilled,10,bbl,published,,bsee-20030308-ei107-panel,approximately 1 MMcf and 10 barrels of condensate were blown out of the Well
+bsee-20030422-st188,water_depth,146,ft,published,,bsee-20030422-st188-panel,sits in 146 ft of water.
+bsee-20040209-ei277,activity,drilling,,published,,bsee-20040209-ei277-panel,during the drilling of Well A-3
+bsee-20040209-ei277,oil_spilled,5.4,bbl,published,,bsee-20040209-ei277-panel,pollution estimated to be 5.4 barrels (bbls) condensate and oil.
+bsee-20040209-ei277,water_depth,165,ft,published,,bsee-20040209-ei277-panel,Platform of the EI-258 Field sits in 165 ft of water.
+bsee-20040217-ec23,activity,workover,,published,,bsee-20040217-ec23-panel,"Daily Workover Reports, February 15, 2004"
+bsee-20050308-st242,activity,drilling,,published,,bsee-20050308-st242-district,X DRILLING
+bsee-20050308-st242,deaths,0,,published,,bsee-20050308-st242-district,FATALITY NO. 0
+bsee-20050308-st242,water_depth,159,ft,published,,bsee-20050308-st242-district,WATER DEPTH: 159 FT.
+bsee-20050516-gc236,activity,drilling,,published,,bsee-20050516-gc236-district,X DRILLING
+bsee-20050516-gc236,deaths,0,,published,,bsee-20050516-gc236-district,FATALITY NO. 0
+bsee-20050516-gc236,water_depth,1987,ft,published,,bsee-20050516-gc236-district,WATER DEPTH: 1987 FT.
+bsee-20050528-ei205,water_depth,108,ft,published,,bsee-20050528-ei205-panel,Platform of the EI 218 Field stands in 108 ft of water.
+bsee-20051130-st230,water_depth,236,ft,published,,bsee-20051130-st230-panel,ST-228 Field sits in 236 ft of water.
+bsee-20051201-st135,activity,drilling,,published,,bsee-20051201-st135-panel,was engaged in open water drilling operations
+bsee-20060220-hia466,activity,other,,published,,bsee-20060220-hia466-panel,and abandonment operations on Well B-11.
+bsee-20060220-hia466,deaths,1,,published,,bsee-20060220-hia466-panel,An accident that resulted in one fatality and a brief loss of well control
+bsee-20070907-vr167,water_depth,92,ft,published,,bsee-20070907-vr167-district,WATER DEPTH: 92 FT.
+bsee-20071203-ei28,activity,workover,,published,,bsee-20071203-ei28-panel,to perform workover operations on Well No. 4
+bsee-20080506-ei342,water_depth,287,ft,published,,bsee-20080506-ei342-district,WATER DEPTH: 287 FT.
+bsee-20080523-vk900,water_depth,340,ft,published,,bsee-20080523-vk900-district,WATER DEPTH: 340 FT.
+bsee-20090419-mc72,water_depth,2013,ft,published,,bsee-20090419-mc72-district,WATER DEPTH: 2013 FT.
+bsee-20120515-hia7,water_depth,49,ft,published,,bsee-20120515-hia7-district,WATER DEPTH: 49 FT.
+bsee-20120529-sp93,water_depth,400,ft,published,,bsee-20120529-sp93-district,WATER DEPTH: 400 FT.
+bsee-20140130-vr356,activity,drilling,,published,,bsee-20140130-vr356-panel,engaged in directional drilling operations
+bsee-20140130-vr356,days_to_control,36,hours,published,approximately,bsee-20140130-vr356-panel,approximately 36 hours until the flow was killed
+bsee-20140130-vr356,water_depth,262,ft,published,,bsee-20140130-vr356-panel,"The EnVen VR 356 complex sits in 262 feet of water,"
+bsee-20141027-wr578,activity,drilling,,published,,bsee-20141027-wr578-district,X DRILLING
+bsee-20141027-wr578,water_depth,6958,ft,published,,bsee-20141027-wr578-district,WATER DEPTH: 6958 FT.
+bsee-20210109-mc727,activity,completion,,published,,bsee-20210109-mc727-district,X COMPLETION
+bsee-20210109-mc727,water_depth,4912,ft,published,,bsee-20210109-mc727-district,WATER DEPTH: 4912 FT.
+bsee-20230921-sp28,control_date,2023-09-30,,published,,bsee-20230921-sp28-district,stopped releasing hydrocarbon at 0132 hours on 30 September 2023.
+bsee-20230921-sp28,oil_spilled,1.6,bbl,published,,bsee-20230921-sp28-district,"estimated to be 65.7 gallons, or 1.6 barrels."
+bsee-20230921-sp28,water_depth,65,ft,published,,bsee-20230921-sp28-district,WATER DEPTH: 65 FT.
+ekofisk-bravo-1977,control_date,1977-04-30,,published,,noaa-bravo,the well was finally capped 7 days later on April 30th
+ekofisk-bravo-1977,days_to_control,7,days,published,,noaa-bravo,the well was finally capped 7 days later on April 30th
+ekofisk-bravo-1977,deaths,0,,published,source states no loss of life / no injuries,hansard-19770425,the platform was evacuated without loss of life or serious injury
+ekofisk-bravo-1977,oil_spilled,202380,bbl,published,approximately; 30-40% may have evaporated,noaa-bravo,"approximately 202,380 barrels of oil escaped"
+ekofisk-bravo-1977,oil_spilled,2000-3000,tonnes/day,published,rate on 25 April 1977,hansard-19770425,"Oil is currently escaping at a rate of 2,000 to 3,000 tonnes per day"
+ekofisk-bravo-1977,water_depth,230,ft,published,approximately,noaa-bravo,in approximately 230 feet of water
+elgin-2012,activity,other,,published,well kill on plugged G4 production well,mycompliance-elgin-2015,"On 25th March 2012, as rig workers were attempting a ‘well kill’"
+elgin-2012,days_to_control,51,days,published,,scotlegal-elgin-2015,began leaking in March 2012 for 51 days
+elgin-2012,deaths,0,,published,,total-amf-20120327,"238 personnel have been evacuated onshore, and no injuries have been reported"
+elgin-2012,facility_lost,no,,published,production restarted 9 March 2013,total-amf-20130311,Elgin/Franklin area on 9 March 2013
+elgin-2012,oil_spilled,30,m3,published,"about; sheen of drilling mud and/or light condensate, estimate of 27 Mar 2012",total-amf-20120327,representing a volume estimated today at about 30 m3
+elgin-2012,water_depth,90,m,published,"around; relief well site, 2 km east of the Elgin complex",total-amf-20120420,in water depths of around 90
+elgin-2012,wellhead,surface,,inferred,source places the wellhead on a wellhead platform; 'surface' is our reading,total-amf-20120406,the leak is coming from the G4 wellhead at WHP
+eugene-island-215-1971,activity,production,,published,,usgs-of-80-101,"were spent in controlling the October 16, 1971, production blowout"
+eugene-island-215-1971,days_to_control,55,days,published,,usgs-of-80-101,burned in a fire that raged for 55 days
+eugene-island-215-1971,facility_lost,yes,,published,,usgs-of-80-101,"the platform was destroyed,"
+eugene-island-215-1971,oil_spilled,450,bbl,published,,usgs-of-80-101,an estimated 450 barrels of oil were spilled.
+eugene-island-215-1971,water_depth,102,ft,published,,bsee-spills-50bbl-1964-2012,1971-10-16 Company 3 215 102
+frade-2011,activity,drilling,,published,,cvx-10k-2013,while drilling a development well in the deepwater Frade Field
+frade-2011,days_to_control,4,days,published,,cvx-10k-2013,The source of the seep was substantially contained within four days
+frade-2011,oil_spilled,3700,bbl,published,,mpf-tac-frade-2013,foram lançados ao mar aproximadamente 3700 barris
+frade-2011,oil_spilled,581.1,m3,published,,anp-raso-2011,"Campo de Frade, com 581,1m3 derramados"
+frade-2011,oil_spilled,2400,bbl,published,,cvx-10k-2013,"emitting approximately 2,400 barrels of oil"
+gullfaks-c-2010,activity,drilling,,published,,industriminne-gullfaks,Planning of the C-06A drilling operation was marked by serious
+gullfaks-c-2010,days_to_control,2,months,published,to restore barrier no. 2,statoil-20101105,We spent two months restoring barrier no. 2 in the well
+gullfaks-c-2010,deaths,0,,published,source states no loss of life / no injuries,statoil-20101105,The incident did not result in any injuries or environmental damage.
+hercules-265-2013,activity,completion,,published,,bsee-st220-panel-2015,"On July 23, 2013, Walter Oil & Gas Corporation (“Walter”) was completing a well"
+hercules-265-2013,control_date,2013-07-25,,published,flow stopped by natural bridging,bsee-st220-panel-2015,"By July 25, 2013 the flow of gas had stopped"
+hercules-265-2013,control_date,2013-08-10,,published,surface plugs set,bsee-st220-panel-2015,Surface plugs were set by 10 August 2013.
+hercules-265-2013,control_date,2013-11-12,,published,relief well completed,bsee-st220-panel-2015,The relief well was completed on 12 November 2013
+hercules-265-2013,days_to_control,71,hours,published,burning until the well bridged naturally,bsee-st220-panel-2015,"After burning for 71 hrs, the well naturally bridged."
+hercules-265-2013,deaths,0,,published,source states no loss of life / no injuries,bsee-20130723-st220-panel,successfully evacuated with no injuries before the well ignited.
+hercules-265-2013,facility_lost,yes,,published,platform destroyed; rig constructive total loss,hero-pr-2013-12-23,the Rig is a constructive total loss
+hercules-265-2013,water_depth,154,ft,published,,bsee-st220-panel-2015,approximately 154 ft water depth
+high-island-a443-2012,activity,workover,,published,recompletion,bsee-hia443-district,X WORKOVER
+high-island-a443-2012,oil_spilled,9.34,gal,published,,bsee-hia443-district,An estimated 9.34 gallons of oil was determined to have entered
+high-island-a443-2012,water_depth,182,ft,published,,bsee-hia443-district,9. WATER DEPTH: 182 FT.
+ixtoc-1979,activity,drilling,,published,,noaa-incidentnews-6250,The IXTOC I was being drilled by the SEDCO 135
+ixtoc-1979,control_date,1980-03-23,,published,capped,noaa-incidentnews-6250,"until it was finally capped on March 23, 1980"
+ixtoc-1979,facility_lost,yes,,published,,blm-ixtoc-exec-1982,"Drilling Platform, a complete loss, was valued at $21 million"
+ixtoc-1979,oil_spilled,3000000-5000000,bbl,published,,blm-ixtoc-exec-1982,oil spilled range from 3 million barrels to 5 million barrels
+ixtoc-1979,water_depth,50,m,published,,noaa-incidentnews-6250,The water depth at the wellhead site is about 50 m (164 feet).
+ks-endeavour-2012,activity,drilling,,published,,marinelink-cvx-2012-06-19,the rig was drilling a natural gas exploration well
+ks-endeavour-2012,control_date,2012-03-02,,published,,marinelink-cvx-2012-06-19,"On March 2, the fire at the well was extinguished"
+ks-endeavour-2012,deaths,2,,published,,marinelink-cvx-2012-06-19,"Tragically, the fire claimed two lives."
+ks-endeavour-2012,facility_lost,yes,,published,"liftboat Mako, constructive total loss; no source opened on the rig itself",hero-10q-2012q1,the vessel was a constructive total loss
+ks-endeavour-2012,water_depth,40,ft,published,,marinelink-cvx-2012-06-19,in roughly 40 feet (12 m) of water
+macondo-2010,activity,drilling,,published,,bp-20f-2010,was drilling the Macondo exploration well
+macondo-2010,control_date,2010-07-15,,published,capped); 2010-09-19 (declared killed,edla-phase2-2015,"On September 19, 2010, the NIC stated that the MC 252 Well was killed."
+macondo-2010,days_to_control,87,days,published,,epa-dwh-enforcement,"over an 87-day period, before it was finally capped on July 15, 2010"
+macondo-2010,deaths,11,,published,,epa-dwh-enforcement,resulting in the death of 11 workers on the Deepwater Horizon
+macondo-2010,facility_lost,yes,,published,,rig-10k-2010,the rig has been declared a total loss
+macondo-2010,oil_spilled,3190000,bbl,published,,edla-phase2-2015,3.19 million barrels of oil discharged into the Gulf of Mexico
+macondo-2010,water_depth,5000,ft,published,,bp-20f-2010,"The well was in a water depth of 5,000 feet"
+main-pass-41-1970,control_date,1970-03-31,,published,flow ended; fire out 10 March,noaa-incidentnews-6209,Oil and gas flowed from the well until March 31.
+main-pass-41-1970,oil_spilled,65000,bbl,published,,bsee-spills-50bbl-1964-2012,"Platform C Major 65,000 65,000"
+main-pass-41-1970,water_depth,39,ft,published,,bsee-spills-50bbl-1964-2012,1970-02-10 Company 1 041 39
+montara-2009,control_date,2009-11-03,,published,,amsa-montara-page,The leak continued until 3 November 2009.
+montara-2009,days_to_control,74,days,published,,montara-ris-2011,commenced an uncontrolled release for a period of 74 days
+montara-2009,deaths,0,,published,source states no loss of life / no injuries,montara-ris-2011,"unlike the Macondo incident in the Gulf of Mexico, there were no fatalities"
+montara-2009,oil_spilled,400,bbl/day,published,operator estimate; AMSA says it could not be confirmed,amsa-montara-page,estimated 64 tonnes per day (400 barrels) of crude oil were being lost
+montara-2009,wellhead,surface,,inferred,source places the wellhead on a wellhead platform; 'surface' is our reading,montara-ris-2011,"On the 21 August 2009, the Montara wellhead platform"
+penglai-19-3-2011,control_date,2011-06-21,,published,,sina-soa-report-2012,6月21日基本控制溢油
+penglai-19-3-2011,oil_spilled,700,bbl,published,,cop-10k-2011,total release of approximately 700 barrels of oil into Bohai Bay
+penglai-19-3-2011,water_depth,27-33,m,published,,sina-soa-report-2012,油田范围内平均水深27～33米
+santa-barbara-platform-a-1969,activity,drilling,,published,,noaa-incidentnews-6206,experienced a blowout while drill bits were being changed
+santa-barbara-platform-a-1969,control_date,1969-02-07,,published,well A-21 capped; fault seepage continued,noaa-incidentnews-6206,"Well A-21 was capped on February 7 with 13,000 barrels"
+santa-barbara-platform-a-1969,oil_spilled,100000,bbl,published,,noaa-incidentnews-6206,"The faults released a total of 100,000 barrels of oil until December 1969."
+santa-barbara-platform-a-1969,oil_spilled,80000,bbl,published,,bsee-spills-50bbl-1964-2012,"Major 80,000 80,000"
+santa-barbara-platform-a-1969,water_depth,188,ft,published,,bsee-spills-50bbl-1964-2012,1969-01-28 California (CA) 5165 188
+ship-shoal-225-2013,activity,other,,published,temporary abandonment,bsee-ss225-district-2014,"During a Temporary Abandonment (TA) procedure on July 7, 2013,"
+ship-shoal-225-2013,water_depth,146,ft,published,,bsee-ss225-district-2014,9. WATER DEPTH: 146 FT.
+snorre-a-2004,activity,other,,published,pulling tubing before drilling a new sidetrack,industriminne-snorre,tubing to be pulled out in preparation for drilling P-31B as a new sidetrack
+snorre-a-2004,control_date,2004-11-29,,published,,statoil-20041129,The leak from the P-31 well on the Snorre A platform appears
+snorre-a-2004,deaths,0,,published,source states no loss of life / no injuries,statoil-20051124,Nobody was injured during the affair
+taylor-mc20-2004,activity,production,,published,,usa-v-guarantors-2024,operate and produce oil and gas from the MC-20
+taylor-mc20-2004,facility_lost,yes,,published,,usa-v-guarantors-2024,"On or about September 16, 2004, the platform sank"
+taylor-mc20-2004,oil_spilled,55,bbl/day,published,highest reported daily rate,bsee-mc20-factsheet,"to a high of 55 barrels of oil (2,329 gallons)"
+troll-2025,activity,other,,published,permanent plugging and abandonment,havtil-bollsta-2026,in connection with the permanent plugging and abandonment of the well
+usumacinta-2007,activity,other,,published,,pemex-6k-2007-11-01,to perform drilling in the Kab 103 well
+usumacinta-2007,days_to_control,54,days,published,,pemex-20f-2007,were lost during 54 days at the KAB-121 well
+usumacinta-2007,deaths,22,,published,,cndh-rec-2009-014,en agravio de las 22 personas que perdieron la vida
+usumacinta-2007,oil_spilled,22700,bbl,published,,pemex-20f-2007,"approximately 22,700 barrels of crude oil"

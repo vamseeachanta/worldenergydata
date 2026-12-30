@@ -1,0 +1,422 @@
+"""Published costs of offshore blowouts and losses of well control.
+
+Data: ``data/modules/hse/well_control_costs/`` (README.md there is the note).
+Each cost keeps the amount, currency and money year as published. The 2026
+US dollar value is derived here, never stored: a non-USD amount is first
+turned into USD at the Federal Reserve G.5A annual average rate for its money
+year (``fx_rates.csv``), then escalated with
+:meth:`worldenergydata.cost.escalation.CostEscalator.factor` using
+``public_only=True`` (the BLS machinery/drilling PPI blend). That index is a
+capital-cost index; using it for fines or claims is a method assumption.
+
+Run ``python -m worldenergydata.cost.well_control_costs`` for the counts, or
+``--table events|costs`` for a CSV on standard output.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import re
+import sys
+from dataclasses import dataclass, fields
+from datetime import date
+from pathlib import Path
+from typing import Sequence
+
+TARGET_YEAR = 2026
+COVERS = {"well_control", "clean_up", "claims", "fines", "lost_facility", "total", "other"}
+STATUSES = {"estimate", "provision", "final"}
+SCALES = {"unit": 1.0, "thousand": 1e3, "million": 1e6, "billion": 1e9}
+AMOUNT_BASES = {"total", "per_day"}
+SOURCE_TYPES = {
+    "annual_report",
+    "sec_filing",
+    "exchange_filing",
+    "company_release",
+    "court",
+    "regulator",
+    "investigation",
+    "official_statistics",
+    "trade_press",
+}
+FACT_UNITS = {
+    "water_depth": {"ft", "m"},
+    "days_to_control": {"days", "hours", "months"},
+    "oil_spilled": {"bbl", "m3", "tonnes", "gal", "bbl/day", "tonnes/day"},
+    "deaths": {""},
+    "activity": {""},
+    "wellhead": {""},
+    "facility_lost": {""},
+    "control_date": {""},
+}
+ACTIVITIES = {"drilling", "completion", "workover", "production", "other"}
+LINK_PATTERNS = (
+    re.compile(r"^bsee_incinv:\d{4}-\d{2}-\d{2}\|[A-Z]{2} A?\d+\|[ G]?\d{5}$"),
+    re.compile(r"^safety_alert:[0-9a-f]{12}$"),
+    re.compile(r"^equipment_case:[a-z0-9-]+$"),
+    re.compile(r"^hse_offshore:[a-z0-9-]+$"),
+)
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_NUMBER = re.compile(r"^\d+(\.\d+)?(-\d+(\.\d+)?)?$")
+
+
+def data_dir(project_root: Path | None = None) -> Path:
+    """Folder holding the five CSV files and the note."""
+    if project_root is not None:
+        return project_root / "data" / "modules" / "hse" / "well_control_costs"
+    from worldenergydata.common.data_resolver import get_module_data
+
+    return get_module_data("hse") / "well_control_costs"
+
+
+@dataclass(frozen=True)
+class Event:
+    event_id: str
+    name: str
+    date: str
+    country: str
+    area: str
+    in_scope: str
+    scope_note: str
+    repo_links: str
+
+
+@dataclass(frozen=True)
+class Fact:
+    event_id: str
+    field: str
+    value: str
+    unit: str
+    value_basis: str
+    note: str
+    source_id: str
+    quote: str
+
+
+@dataclass(frozen=True)
+class Cost:
+    cost_id: str
+    event_id: str
+    amount: str
+    scale: str
+    currency: str
+    money_year: str
+    amount_basis: str
+    covers: str
+    status: str
+    party: str
+    description: str
+    overlaps_with: str
+    source_id: str
+    quote: str
+
+
+@dataclass(frozen=True)
+class Source:
+    source_id: str
+    url: str
+    publisher: str
+    title: str
+    published_date: str
+    accessed_date: str
+    source_type: str
+    quoted_official_source: str
+
+
+@dataclass(frozen=True)
+class FxRate:
+    currency: str
+    year: str
+    rate: str
+    quote_direction: str
+    source_id: str
+
+    def usd_per_unit(self) -> float:
+        value = float(self.rate)
+        return value if self.quote_direction == "usd_per_currency" else 1.0 / value
+
+
+@dataclass(frozen=True)
+class Dataset:
+    events: tuple[Event, ...]
+    facts: tuple[Fact, ...]
+    costs: tuple[Cost, ...]
+    sources: tuple[Source, ...]
+    fx_rates: tuple[FxRate, ...]
+
+
+def _read(path: Path, cls):
+    names = [f.name for f in fields(cls)]
+    with path.open(newline="", encoding="utf-8") as fh:
+        reader = csv.DictReader(fh)
+        if reader.fieldnames != names:
+            raise ValueError(f"{path.name}: columns {reader.fieldnames} != {names}")
+        return tuple(cls(**{k: (row[k] or "").strip() for k in names}) for row in reader)
+
+
+def load(folder: Path | None = None) -> Dataset:
+    """Read the five CSV files without checking them; see :func:`validate`."""
+    folder = folder or data_dir()
+    return Dataset(
+        events=_read(folder / "events.csv", Event),
+        facts=_read(folder / "facts.csv", Fact),
+        costs=_read(folder / "costs.csv", Cost),
+        sources=_read(folder / "sources.csv", Source),
+        fx_rates=_read(folder / "fx_rates.csv", FxRate),
+    )
+
+
+def _iso(value: str) -> bool:
+    if not _DATE.match(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _quote_errors(where: str, quote: str) -> list[str]:
+    errors = []
+    if not quote:
+        errors.append(f"{where}: quote missing")
+    elif len(quote.split()) >= 15:
+        errors.append(f"{where}: quote must be under 15 words")
+    return errors
+
+
+def validate(data: Dataset) -> list[str]:
+    """Return every problem found; an empty list means the dataset is usable."""
+    errors: list[str] = []
+    events = {e.event_id: e for e in data.events}
+    sources = {s.source_id: s for s in data.sources}
+    fx = {(r.currency, r.year) for r in data.fx_rates}
+    for kind, ids in (
+        ("event", [e.event_id for e in data.events]),
+        ("cost", [c.cost_id for c in data.costs]),
+        ("source", [s.source_id for s in data.sources]),
+    ):
+        dupes = {i for i in ids if ids.count(i) > 1}
+        if dupes:
+            errors.append(f"duplicate {kind} ids: {sorted(dupes)}")
+
+    for e in data.events:
+        where = f"event {e.event_id}"
+        if not e.name:
+            errors.append(f"{where}: name missing")
+        if not _iso(e.date):
+            errors.append(f"{where}: date must be YYYY-MM-DD")
+        if not re.fullmatch(r"[A-Z]{2}", e.country):
+            errors.append(f"{where}: country must be an ISO two-letter code")
+        if e.in_scope not in {"yes", "no"}:
+            errors.append(f"{where}: in_scope must be yes or no")
+        if e.in_scope == "no" and not e.scope_note:
+            errors.append(f"{where}: an out-of-scope event needs a scope_note")
+        for link in filter(None, e.repo_links.split(";")):
+            if not any(p.match(link) for p in LINK_PATTERNS):
+                errors.append(f"{where}: bad repo link {link!r}")
+
+    for i, f in enumerate(data.facts, 2):
+        where = f"facts.csv line {i} ({f.event_id} {f.field})"
+        if f.event_id not in events:
+            errors.append(f"{where}: unknown event")
+        if f.source_id not in sources:
+            errors.append(f"{where}: unknown source")
+        if f.field not in FACT_UNITS:
+            errors.append(f"{where}: unknown field")
+            continue
+        if f.unit not in FACT_UNITS[f.field]:
+            errors.append(f"{where}: unit {f.unit!r} not allowed")
+        if f.value_basis not in {"published", "inferred"}:
+            errors.append(f"{where}: value_basis must be published or inferred")
+        if f.field == "deaths" and not f.value.isdigit():
+            errors.append(f"{where}: deaths must be a whole number")
+        if f.field in {"water_depth", "oil_spilled", "days_to_control"} and not _NUMBER.match(f.value):
+            errors.append(f"{where}: {f.field} must be a number or a range")
+        if f.field == "control_date" and not _iso(f.value):
+            errors.append(f"{where}: control_date must be YYYY-MM-DD")
+        if f.field == "activity" and f.value not in ACTIVITIES:
+            errors.append(f"{where}: activity must be one of {sorted(ACTIVITIES)}")
+        if f.field == "wellhead" and f.value not in {"surface", "subsea"}:
+            errors.append(f"{where}: wellhead must be surface or subsea")
+        if f.field == "facility_lost" and f.value not in {"yes", "no"}:
+            errors.append(f"{where}: facility_lost must be yes or no")
+        errors += _quote_errors(where, f.quote)
+
+    costs = {c.cost_id: c for c in data.costs}
+    for c in data.costs:
+        where = f"cost {c.cost_id}"
+        if c.event_id not in events:
+            errors.append(f"{where}: unknown event")
+        if c.source_id not in sources:
+            errors.append(f"{where}: unknown source")
+        try:
+            amount = float(c.amount)
+            if not amount > 0:
+                raise ValueError
+        except ValueError:
+            errors.append(f"{where}: amount must be a positive number")
+        if c.scale not in SCALES:
+            errors.append(f"{where}: scale must be one of {sorted(SCALES)}")
+        if not re.fullmatch(r"[A-Z]{3}", c.currency):
+            errors.append(f"{where}: currency must be a three-letter code")
+        if not re.fullmatch(r"\d{4}", c.money_year):
+            errors.append(f"{where}: money_year must be a year")
+        elif c.currency != "USD" and (c.currency, c.money_year) not in fx:
+            errors.append(f"{where}: no exchange rate for {c.currency} {c.money_year}")
+        if c.amount_basis not in AMOUNT_BASES:
+            errors.append(f"{where}: amount_basis must be total or per_day")
+        if c.covers not in COVERS:
+            errors.append(f"{where}: covers must be one of {sorted(COVERS)}")
+        if c.status not in STATUSES:
+            errors.append(f"{where}: status must be one of {sorted(STATUSES)}")
+        if not c.description or not c.party:
+            errors.append(f"{where}: party and description are required")
+        errors += _quote_errors(where, c.quote)
+        if c.quote and not re.search(r"\d|million|billion", c.quote):
+            errors.append(f"{where}: quote must carry the figure")
+        for other in filter(None, c.overlaps_with.split(";")):
+            peer = costs.get(other)
+            if peer is None or peer.event_id != c.event_id or c.cost_id not in peer.overlaps_with.split(";"):
+                errors.append(f"{where}: overlap {other!r} must be a two-way link within one event")
+
+    for s in data.sources:
+        where = f"source {s.source_id}"
+        if not s.url.startswith("https://") and not s.url.startswith("http://"):
+            errors.append(f"{where}: url must be http(s)")
+        if not s.publisher or not s.title:
+            errors.append(f"{where}: publisher and title are required")
+        if not _iso(s.accessed_date):
+            errors.append(f"{where}: accessed_date must be YYYY-MM-DD")
+        if s.source_type not in SOURCE_TYPES:
+            errors.append(f"{where}: source_type {s.source_type!r} not allowed")
+        if s.source_type == "trade_press" and not s.quoted_official_source:
+            errors.append(f"{where}: trade press must name the official source it quotes")
+
+    for r in data.fx_rates:
+        if r.source_id not in sources:
+            errors.append(f"fx {r.currency} {r.year}: unknown source")
+        if r.quote_direction not in {"usd_per_currency", "currency_per_usd"}:
+            errors.append(f"fx {r.currency} {r.year}: bad quote_direction")
+    return errors
+
+
+def _escalator(root: Path | None):
+    from worldenergydata.cost.escalation import CostEscalator
+    from worldenergydata.cost.timeseries.dataset import read_timeseries_csv
+
+    if root is None:
+        from worldenergydata.common.data_resolver import get_module_data
+
+        curated = get_module_data("cost") / "curated"
+    else:
+        curated = root / "data" / "modules" / "cost" / "curated"
+    return CostEscalator(read_timeseries_csv(curated / "cost_component_timeseries.csv"))
+
+
+def cost_table(data: Dataset, root: Path | None = None) -> list[dict[str, str]]:
+    """One row per published cost, with the derived 2026 USD value (USD million)."""
+    escalator = _escalator(root)
+    fx = {(r.currency, r.year): r for r in data.fx_rates}
+    out = []
+    for c in data.costs:
+        row = {f.name: getattr(c, f.name) for f in fields(Cost)}
+        nominal = float(c.amount) * SCALES[c.scale]
+        rate = 1.0 if c.currency == "USD" else fx[(c.currency, c.money_year)].usd_per_unit()
+        row["fx_rate_usd_per_unit"] = "1" if c.currency == "USD" else f"{rate:.10g}"
+        notes = []
+        try:
+            esc = escalator.factor(int(c.money_year), TARGET_YEAR, public_only=True)
+        except ValueError:
+            row.update(escalation_factor="", usd_2026_mm="")
+            notes.append(f"money year {c.money_year} outside the held index coverage; no 2026 value")
+        else:
+            row["escalation_factor"] = f"{esc.factor:.6f}"
+            row["usd_2026_mm"] = f"{nominal * rate * esc.factor / 1e6:.6g}"
+            row["index_used"] = esc.index_used
+        if c.amount_basis == "per_day":
+            notes.append("rate per day, not a total; do not add to totals")
+        if c.overlaps_with:
+            notes.append("counts the same money as " + c.overlaps_with.replace(";", ", "))
+        row.setdefault("index_used", "")
+        row["usd_2026_note"] = "; ".join(notes)
+        out.append(row)
+    return out
+
+
+def _days_between(start: str, end: str) -> int:
+    return (date.fromisoformat(end) - date.fromisoformat(start)).days
+
+
+def event_table(data: Dataset) -> list[dict[str, str]]:
+    """One row per event: identity, published facts, and the count of costs."""
+    facts: dict[str, dict[str, list[Fact]]] = {}
+    for f in data.facts:
+        facts.setdefault(f.event_id, {}).setdefault(f.field, []).append(f)
+    costs: dict[str, list[Cost]] = {}
+    for c in data.costs:
+        costs.setdefault(c.event_id, []).append(c)
+
+    def show(f: Fact) -> str:
+        text = f"{f.value} {f.unit}".strip()
+        return f"{text} (inferred)" if f.value_basis == "inferred" else text
+
+    rows = []
+    for e in data.events:
+        got = facts.get(e.event_id, {})
+        row = {f.name: getattr(e, f.name) for f in fields(Event)}
+        for field in ("water_depth", "activity", "wellhead", "deaths", "oil_spilled", "facility_lost"):
+            row[field] = "; ".join(dict.fromkeys(show(f) for f in got.get(field, [])))
+        dates = sorted(f.value for f in got.get("control_date", []))
+        row["control_dates"] = "; ".join(dates)
+        if got.get("days_to_control"):
+            row["days_to_control"] = "; ".join(show(f) for f in got["days_to_control"])
+        elif dates:
+            row["days_to_control"] = f"{_days_between(e.date, dates[0])} days (derived from dates)"
+        else:
+            row["days_to_control"] = ""
+        own = costs.get(e.event_id, [])
+        row["costs"] = str(len(own))
+        row["final_costs"] = str(sum(c.status == "final" for c in own))
+        rows.append(row)
+    return rows
+
+
+def summary(data: Dataset) -> dict:
+    statuses: dict[str, int] = {}
+    for c in data.costs:
+        statuses[c.status] = statuses.get(c.status, 0) + 1
+    return {
+        "events": len(data.events),
+        "events_in_scope": sum(e.in_scope == "yes" for e in data.events),
+        "events_with_cost": len({c.event_id for c in data.costs}),
+        "costs": len(data.costs),
+        "costs_by_status": dict(sorted(statuses.items())),
+        "sources": len(data.sources),
+    }
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--root", type=Path, default=None, help="repository root")
+    parser.add_argument("--table", choices=("events", "costs"), default=None)
+    args = parser.parse_args(argv)
+    data = load(data_dir(args.root))
+    errors = validate(data)
+    if errors:
+        print("\n".join(errors), file=sys.stderr)
+        return 1
+    if args.table is None:
+        for key, value in summary(data).items():
+            print(f"{key}: {value}")
+        return 0
+    rows = event_table(data) if args.table == "events" else cost_table(data, args.root)
+    writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]), lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

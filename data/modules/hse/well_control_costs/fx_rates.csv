@@ -1,0 +1,10 @@
+currency,year,rate,quote_direction,source_id
+AUD,2012,1.0359,usd_per_currency,fed-g5a-20140102
+AUD,2022,0.6951,usd_per_currency,fed-g5a-20260105
+AUD,2023,0.6644,usd_per_currency,fed-g5a-20260105
+BRL,2013,2.1570,currency_per_usd,fed-g5a-20140102
+CNY,2012,6.3093,currency_per_usd,fed-g5a-20140102
+GBP,2015,1.5284,usd_per_currency,fed-g5a-20160104
+NOK,2005,6.4412,currency_per_usd,fed-g5a-20060103
+NOK,2013,5.8772,currency_per_usd,fed-g5a-20140102
+THB,2009,34.310,currency_per_usd,fed-g5a-20120103

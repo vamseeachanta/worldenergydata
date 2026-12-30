@@ -1,4 +1,4 @@
-# Dataset catalog, 2026-12-21
+# Dataset catalog, 2026-12-30
 
 See [curation records](curation.yml) for sources, licences, owners and gaps.
 Run `python scripts/curation_report.py --json` for all fields and past entries.
@@ -107,8 +107,8 @@ Historical counts come from earlier inventories.
 | `cost/staging/americas-2016-2026.csv` | 33 | draft | current 2026-11-12 |
 | `cost/staging/asia-pacific-caspian-2016-2026.csv` | 43 | draft | current 2026-11-12 |
 | `cost/staging/europe-2016-2026.csv` | 66 | draft | current 2026-11-12 |
-| `eia/weekly/gas_storage_weekly.csv` | 885 | draft | current 2026-12-19 |
-| `eia/weekly/petroleum_weekly.csv` | 2,307 | draft | current 2026-12-19 |
+| `eia/weekly/gas_storage_weekly.csv` | 885 | draft | stale 2026-12-19 |
+| `eia/weekly/petroleum_weekly.csv` | 2,307 | draft | stale 2026-12-19 |
 | `facility_specs/curated/fpso_basic_info.csv` | not established | draft / withheld | unknown |
 | `facility_specs/curated/fpso_riser_info.csv` | not established | draft / withheld | unknown |
 | `facility_specs/curated/mooring_facility_matrix.csv` | 21 | draft | unknown |
@@ -135,7 +135,7 @@ Historical counts come from earlier inventories.
 | `hse/offshore/source_registry.json` | 11 | draft | stale 2026-10-17 |
 | `hse/offshore/source_review.json` | 5 | draft | on_demand 2026-10-17 |
 | `hse/safety_alerts/safety_alert_index.csv` | 618 | draft | current 2026-12-19 |
-| `hse/source_inventory.yml` | 38 | draft | current 2026-11-12 |
+| `hse/source_inventory.yml` | 38 | draft | stale 2026-11-12 |
 | `hse/source_inventory.yml#bsee_incident_investigations` | 1,987 | draft / external | stale 2026-02-16 |
 | `hse/source_inventory.yml#bsee_incident_statistics` | not established | draft / external | unknown |
 | `hse/source_inventory.yml#bsee_incs` | 51,872 | draft / external | stale 2026-02-16 |
@@ -146,6 +146,11 @@ Historical counts come from earlier inventories.
 | `hse/source_inventory.yml#uscg_cgmix` | 15 | draft / external | unknown |
 | `hse/uk_offshore/annual_counts.csv` | 100 | draft | current 2026-12-21 |
 | `hse/uk_offshore/reviewed.json` | 3 | draft | current 2026-12-21 |
+| `hse/well_control_costs/costs.csv` | 66 | draft | current 2026-12-30 |
+| `hse/well_control_costs/events.csv` | 53 | draft | current 2026-12-30 |
+| `hse/well_control_costs/facts.csv` | 142 | draft | current 2026-12-30 |
+| `hse/well_control_costs/fx_rates.csv` | 9 | draft | current 2026-12-30 |
+| `hse/well_control_costs/sources.csv` | 99 | draft | current 2026-12-30 |
 | `marine_safety/mcp/marine_incident_snapshot.csv` | 9,042 | draft | current 2026-12-19 |
 | `marine_safety/mcp/marine_incident_snapshot.json` | not established | draft | current 2026-12-19 |
 | `marine_safety/raw/bsee_offshore/bsee_data_dataset.json` | not established | draft | unknown |
