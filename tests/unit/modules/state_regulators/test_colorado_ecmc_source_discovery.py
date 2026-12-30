@@ -2,10 +2,16 @@
 
 import hashlib
 import json
+from email.message import Message
 from pathlib import Path
+from unittest.mock import MagicMock
 
+import pytest
 import yaml
 
+from worldenergydata.modules.state_regulators.colorado_ecmc.pipeline import (
+    download_source,
+)
 from worldenergydata.modules.state_regulators.colorado_ecmc.source_discovery import (
     build_facility_detail_url,
     fetch_facility_detail,
@@ -199,3 +205,64 @@ def test_run_source_discovery_writes_raw_parsed_and_report_outputs(
     assert report_json.exists()
     parsed = json.loads(parsed_json.read_text(encoding="utf-8"))
     assert {row["test_type"] for row in parsed} >= {"CASING_PRESS", "TUBING_PRESS"}
+
+
+@pytest.mark.parametrize("download", [download_source, fetch_facility_detail])
+@pytest.mark.parametrize("end", [TimeoutError(), b""])
+def test_incomplete_download_preserves_previous_file(
+    tmp_path, monkeypatch, download, end
+):
+    destination = tmp_path / "raw"
+    destination.write_bytes(b"complete")
+    response = MagicMock(headers={"Content-Length": "100"})
+    response.getcode.return_value = 200
+    response.__enter__.return_value = response
+    response.read.side_effect = [b"part", end]
+    monkeypatch.setattr(download.__module__ + ".urlopen", lambda *a, **kw: response)
+    with pytest.raises((TimeoutError, ValueError)):
+        download("https://records.example/data", destination)
+    assert destination.read_bytes() == b"complete"
+    assert list(tmp_path.iterdir()) == [destination]
+
+
+@pytest.mark.parametrize("cap", [-1, True, 1.5, "1"])
+def test_invalid_cap_refused_before_discovery(tmp_path, cap):
+    path = tmp_path / "scout.yml"
+    scout = {"sample_apis": ["12339345", "12339346", "12339347"], "max_requests": cap}
+    path.write_text(yaml.safe_dump({"facility_detail": scout}))
+    with pytest.raises(ValueError, match="max_requests"):
+        load_source_discovery_config(path)
+
+
+@pytest.mark.parametrize("download", [download_source, fetch_facility_detail])
+@pytest.mark.parametrize(
+    "status,lengths,extra_headers,body",
+    [
+        (204, [], {}, b""),
+        (200, ["0"], {}, b""),
+        (206, ["4"], {"Content-Range": "bytes 0-3/100"}, b"part"),
+        (200, ["4"], {"Content-Range": "bytes 0-3/100"}, b"part"),
+        (200, ["4", "100"], {}, b"part"),
+        (200, ["+4"], {}, b"part"),
+        (200, ["4"], {"Transfer-Encoding": "chunked"}, b"part"),
+    ],
+)
+def test_bad_representation_preserves_file(
+    tmp_path, monkeypatch, download, status, lengths, extra_headers, body
+):
+    destination = tmp_path / "raw"
+    destination.write_bytes(b"complete")
+    headers = Message()
+    for length in lengths:
+        headers["Content-Length"] = length
+    for name, value in extra_headers.items():
+        headers[name] = value
+    response = MagicMock(headers=headers)
+    response.__enter__.return_value = response
+    response.getcode.return_value = status
+    response.read.side_effect = [body, b""]
+    monkeypatch.setattr(download.__module__ + ".urlopen", lambda *a, **kw: response)
+    with pytest.raises(ValueError):
+        download("https://records.example/data", destination)
+    assert destination.read_bytes() == b"complete"
+    assert list(tmp_path.iterdir()) == [destination]

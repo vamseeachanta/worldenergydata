@@ -114,7 +114,7 @@ jobs:
         with:
           persist-credentials: false
           # Pull requests fetch only the base commit (see Select domain matrix).
-          # Pushes and dispatches keep full history for their fallback diff bases.
+          # Pushes need full history to verify the entire push range.
           fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
 
       - &setup-selector
@@ -232,15 +232,9 @@ jobs:
           # END GENERATED: validate_selector_output.py
           # Stdlib only — no dependency install needed (keeps discovery fast).
           #
-          # Resolve the changed-files set. On `pull_request` (the primary,
-          # required path) BASE_SHA is the PR base and the diff below is
-          # BYTE-FOR-BYTE the original behavior. On `push` / `workflow_dispatch`
-          # BASE_SHA is EMPTY, which would yield an empty/spurious matrix — so we
-          # fall back, in order, to: the push event's `before` SHA, then
-          # HEAD~1...HEAD. If even that is unavailable/invalid (e.g. an orphan or
-          # first commit), we treat it as a CORE change and fan out the full tree
-          # by feeding the selector a synthetic core path (pyproject.toml), which
-          # every repo's selector classifies as core -> scope=full.
+          # Use the PR base or the entire push range. Manual dispatch has
+          # neither, so select the full tree via the synthetic core path below.
+          # A last-commit diff could miss earlier changes on the same branch.
           set -o pipefail
           if [ -n "$BASE_SHA" ]; then
             # --- PRIMARY (pull_request) ---
@@ -264,8 +258,6 @@ jobs:
             elif [ "$GITHUB_EVENT_NAME" = push ]; then
               echo "::error::Cannot verify the entire push range"
               exit 1
-            elif git rev-parse --verify -q "HEAD~1^{commit}" >/dev/null; then
-              DIFF_BASE="HEAD~1"
             fi
             if [ -n "$DIFF_BASE" ]; then
               echo "Fallback diff base: $DIFF_BASE"
