@@ -1,6 +1,7 @@
 """Round-trip real batches in isolated copies of the repository layout."""
 
 import csv
+import os
 import runpy
 from collections import Counter
 from pathlib import Path
@@ -357,15 +358,16 @@ def test_concurrent_write_before_first_replace(tmp_path, monkeypatch):
         put(tmp_path / path, read(ROOT / path))
     first = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
     second = data_batches.build(tmp_path, riser_batch(tmp_path, "second", "X-TWO"))
-    replace = Path.replace
+    link = Path.hardlink_to
 
-    def interleave(temp, target):
-        monkeypatch.setattr(Path, "replace", replace)
-        with pytest.raises(FileExistsError):
-            data_batches.write(tmp_path, second, dry=False)
-        return replace(temp, target)
+    def interleave(target, temp):
+        if target.name == "test_data_batch_first.py":
+            monkeypatch.setattr(Path, "hardlink_to", link)
+            with pytest.raises(FileExistsError):
+                data_batches.write(tmp_path, second, dry=False)
+        return link(target, temp)
 
-    monkeypatch.setattr(Path, "replace", interleave)
+    monkeypatch.setattr(Path, "hardlink_to", interleave)
     data_batches.write(tmp_path, first, dry=False)
     assert "X-ONE" in read(tmp_path / RISER)
     assert not (tmp_path / CHECKS / "test_data_batch_second.py").exists()
@@ -417,6 +419,68 @@ def test_manual_test_created_during_locked_check(tmp_path, monkeypatch, catalog_
         data_batches.write(tmp_path, outputs, dry=False)
     assert snapshot(tmp_path) == {**before, test: manual}
     assert not lock.exists()
+
+
+@pytest.mark.parametrize("moment", ["after test", "after move", "into moved copy"])
+def test_independent_catalog_save_during_publication(tmp_path, monkeypatch, moment):
+    """Round 3 point 1: a catalog saved during publication is never lost."""
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    outputs = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    manual = data_batches.build(tmp_path, riser_batch(tmp_path, "manual", "X-MANUAL"))
+    catalog = tmp_path / RISER
+    saved = manual[catalog][1].encode("utf-8")
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    lock = tmp_path / ".data_batches.lock"
+    before = snapshot(tmp_path)
+    replace, link = os.replace, Path.hardlink_to
+
+    def save_after_move(source, target):
+        replace(source, target)
+        if moment == "after move" and Path(source) == catalog:
+            catalog.write_bytes(saved)
+
+    def save_after_link(target, temp):
+        link(target, temp)
+        assert lock.is_dir()
+        if moment == "after test" and target == test:
+            catalog.write_bytes(saved)
+        if moment == "into moved copy" and target == catalog:
+            (moved,) = catalog.parent.glob(f".{catalog.name}.*")
+            moved.write_bytes(saved)
+
+    monkeypatch.setattr(os, "replace", save_after_move)
+    monkeypatch.setattr(Path, "hardlink_to", save_after_link)
+    with pytest.raises((ValueError, FileExistsError)):
+        data_batches.write(tmp_path, outputs, dry=False)
+    monkeypatch.undo()
+    assert snapshot(tmp_path) == {**before, catalog: saved}
+    assert b"X-MANUAL" in saved and b"X-ONE" not in saved
+    assert not lock.exists() and not test.exists()
+
+
+def test_two_intervening_catalog_saves_are_both_kept(tmp_path, monkeypatch):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    outputs = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    catalog = tmp_path / RISER
+    late, new = b"late save into the moved catalog\n", b"new catalog save\n"
+    replace = os.replace
+
+    def two_saves(source, target):
+        replace(source, target)
+        if Path(source) == catalog:
+            Path(target).write_bytes(late)
+            catalog.write_bytes(new)
+
+    monkeypatch.setattr(os, "replace", two_saves)
+    with pytest.raises(ValueError, match="displaced copies saved as") as error:
+        data_batches.write(tmp_path, outputs, dry=False)
+    monkeypatch.undo()
+    (moved,) = catalog.parent.glob(f".{catalog.name}.*")
+    assert moved.name in str(error.value)
+    assert catalog.read_bytes() == new and moved.read_bytes() == late
+    assert not (tmp_path / CHECKS / "test_data_batch_first.py").exists()
 
 
 def test_help_describes_yaml_cell_conversions(capsys):

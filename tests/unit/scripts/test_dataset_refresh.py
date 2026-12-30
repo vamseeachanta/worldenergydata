@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import os
 import urllib.request
 import urllib.response
 from pathlib import Path
@@ -168,6 +169,76 @@ def test_overlapping_wti_downloads(tmp_path, monkeypatch, dry, change_price):
     assert retry["diff"]["changed"] == 2
 
 
+@pytest.mark.parametrize("moment", ["before move", "after move", "into moved copy"])
+def test_independent_save_during_publication(tmp_path, monkeypatch, moment):
+    """Round 3 point 2: a snapshot saved at publication is never overwritten."""
+    output = tmp_path / "wti.json"
+    # The second reader's hashes are of the CRLF form of the LF repository file.
+    data = (ROOT / "data/wti-monthly.csv").read_bytes().replace(b"\n", b"\r\n")
+    assert hashlib.sha256(data).hexdigest().startswith("e2c62281")
+    first = data.replace(b"22.93", b"23.93", 1)
+    second = data.replace(b"89.38", b"91.38")
+    assert first.count(b"23.93") - data.count(b"23.93") == 1
+    assert data.count(b"89.38") == 1
+    monkeypatch.setattr(refresh, "download", lambda *_: second)
+    refresh.refresh(EXAMPLE, tmp_path / "other.json", dry=False)
+    restored = (tmp_path / "other.json").read_bytes()
+    monkeypatch.setattr(refresh, "download", lambda *_: data)
+    refresh.refresh(EXAMPLE, output, dry=False)
+    original = output.read_bytes()
+    replace, link = os.replace, Path.hardlink_to
+
+    def save_around_move(source, target):
+        if moment == "before move":
+            output.write_bytes(restored)
+        replace(source, target)
+        if moment == "after move":
+            output.write_bytes(restored)
+
+    def save_into_moved_copy(target, staged):
+        link(target, staged)
+        if target == output and moment == "into moved copy":
+            (staged.parent / "displaced.json").write_bytes(restored)
+
+    monkeypatch.setattr(os, "replace", save_around_move)
+    monkeypatch.setattr(Path, "hardlink_to", save_into_moved_copy)
+    monkeypatch.setattr(refresh, "download", lambda *_: first)
+    with pytest.raises((ValueError, FileExistsError)):
+        refresh.refresh(EXAMPLE, output, dry=False)
+    monkeypatch.setattr(os, "replace", replace)
+    monkeypatch.setattr(Path, "hardlink_to", link)
+    assert output.read_bytes() == restored != original
+    assert {p.name for p in tmp_path.iterdir()} == {"wti.json", "other.json"}
+    retry = refresh.refresh(EXAMPLE, output, dry=False)
+    assert retry["previous_sha256"] == hashlib.sha256(second).hexdigest()
+    assert retry["previous_sha256"].startswith("307c1dc8")
+    assert retry["diff"] == {"added": 0, "changed": 2, "removed": 0}
+    assert json.loads(output.read_bytes())["csv"].encode() == first
+
+
+def test_two_intervening_snapshot_saves_are_both_kept(config, monkeypatch):
+    output = config.with_suffix(".snapshot.json")
+    monkeypatch.setattr(refresh, "download", lambda *_: CSV)
+    refresh.refresh(config, output, dry=False)
+    late, new = b"late save into the moved snapshot", b"new snapshot save"
+    replace = os.replace
+
+    def two_saves(source, target):
+        replace(source, target)
+        if Path(source) == output:
+            Path(target).write_bytes(late)
+            output.write_bytes(new)
+
+    monkeypatch.setattr(os, "replace", two_saves)
+    monkeypatch.setattr(refresh, "download", lambda *_: CSV.replace(b"Q1", b"Q3"))
+    with pytest.raises(ValueError, match="earlier save kept as"):
+        refresh.refresh(config, output, dry=False)
+    monkeypatch.undo()
+    (kept,) = config.parent.glob(f"{output.name}.displaced-*")
+    assert output.read_bytes() == new and kept.read_bytes() == late
+    assert set(config.parent.iterdir()) == {config, output, kept}
+
+
 def test_file_created_during_download(config, monkeypatch):
     output = config.with_suffix(".snapshot.json")
 
@@ -187,16 +258,16 @@ def test_concurrent_refresh_before_replace(config, monkeypatch):
     refresh.refresh(config, output, dry=False)
     first = CSV.replace(b"Q1", b"Q3")
     monkeypatch.setattr(refresh, "download", lambda *_: first)
-    replace = Path.replace
+    link = Path.hardlink_to
 
-    def interleave(staged, target):
-        monkeypatch.setattr(Path, "replace", replace)
+    def interleave(target, staged):
+        monkeypatch.setattr(Path, "hardlink_to", link)
         monkeypatch.setattr(refresh, "download", lambda *_: CSV.replace(b"Q2", b"Q4"))
         with pytest.raises(FileExistsError):
             refresh.refresh(config, output, dry=False)
-        return replace(staged, target)
+        return link(target, staged)
 
-    monkeypatch.setattr(Path, "replace", interleave)
+    monkeypatch.setattr(Path, "hardlink_to", interleave)
     refresh.refresh(config, output, dry=False)
     assert json.loads(output.read_bytes())["csv"].encode() == first
 
@@ -276,7 +347,7 @@ def test_failed_write_keeps_baseline(config, monkeypatch, capsys):
     def fail(*args):
         raise OSError("cannot replace snapshot")
 
-    monkeypatch.setattr(Path, "replace", fail)
+    monkeypatch.setattr(Path, "hardlink_to", fail)
     monkeypatch.setattr(refresh, "download", lambda *args: CSV.replace(b"Q1", b"Q3"))
     assert refresh.main([str(config)]) != 0
     assert "cannot replace" in capsys.readouterr().err

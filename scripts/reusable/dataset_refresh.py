@@ -10,6 +10,9 @@ Otherwise units are declarations. Values are never converted or filled.
 The snapshot holds the original CSV text and its receipt. Standard output
 reports the receipt and row counts relative to the last accepted snapshot.
 Keys and values compare as CSV fields, ignoring row order and line endings.
+A write moves the existing snapshot aside and links the new one in. If the
+snapshot changes or reappears meanwhile, the save is kept and the run fails.
+Writes need hard-link support.
 
 Example:
   python scripts/reusable/dataset_refresh.py scripts/reusable/examples/wti-monthly.yaml --dry
@@ -23,6 +26,7 @@ import hashlib
 import io
 import ipaddress
 import json
+import os
 import re
 import socket
 import sys
@@ -303,11 +307,41 @@ def refresh(config: Path, output: Path, dry: bool, show_keys: bool = False):
         if snapshot_bytes(output) != original:
             raise ValueError("snapshot changed during refresh; retry")
         if staged is not None:
-            if original is None:
-                output.hardlink_to(staged)  # Never replace a concurrent creation.
-            else:
-                staged.replace(output)
+            publish(staged, output, original)
     return report
+
+
+def publish(staged, output, original):
+    """Link the staged snapshot in, never overwriting an independent save.
+
+    An existing snapshot is first moved aside. A save made before the move
+    shows in the displaced copy and one made after it occupies the output,
+    which the exclusive link refuses. Either way the save is restored or kept.
+    """
+    aside = None
+    try:
+        if original is not None:
+            aside = Path(staged.parent, "displaced.json")
+            os.replace(output, aside)
+            if aside.read_bytes() != original:
+                raise ValueError("snapshot changed during refresh; retry")
+        output.hardlink_to(staged)  # Never replace a concurrent creation.
+        if aside is not None and aside.read_bytes() != original:
+            raise ValueError("snapshot changed during refresh; retry")
+    except BaseException:
+        if output.exists() and output.samefile(staged):
+            output.unlink()
+        if aside is not None and aside.exists():
+            try:
+                os.link(aside, output)
+            except FileExistsError:
+                if aside.read_bytes() != original:
+                    kept = output.with_name(f"{output.name}.displaced-{os.getpid()}")
+                    os.link(aside, kept)
+                    raise ValueError(
+                        f"snapshot changed during refresh; earlier save kept as {kept}"
+                    ) from None
+        raise
 
 
 def main(argv=None):
