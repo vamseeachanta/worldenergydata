@@ -89,6 +89,8 @@ The BSEE input is delimited text. The delimiter (tab, comma or pipe) is read fro
 the header line, so the tab-separated agency exports and the comma-separated
 curated export both load. A file without the columns its classifier needs is
 refused. One file per source is supported; join the files of one source first.
+Resolve repeated incident identifiers before building the table. A duplicate
+within a source stops the build.
 
 ## PHMSA incident files
 
@@ -183,13 +185,10 @@ rows, stats = build_table(sources)
 summarise(query(rows, "mooring_line"))
 ```
 
-## Coverage on 12 November 2026
+## Coverage from the stored sources
 
-The pipeline counts below come from the curated export and will be replaced when
-the agency files are downloaded and the table is rebuilt.
-
-Built from the BSEE file read on 2026-11-12 (2,032 records, 1995-01-04 to
-2026-10-24) and the curated PHMSA export downloaded on 2026-05-05 (2,795
+The counts use the BSEE file read on 2026-12-19 (2,035 records, 1995-01-04 to
+2026-09-28) and the curated PHMSA export downloaded on 2026-05-05 (2,795
 records, 2010-01-01 to 2017-01-09).
 
 | Equipment class | Records | Period | Records with a stated cause |
@@ -197,10 +196,16 @@ records, 2010-01-01 to 2017-01-09).
 | Risers | 13 | 1999-10-22 to 2017-10-16 | 0 |
 | Mooring lines and station keeping | 7 | 2004-08-26 to 2025-03-28 | 0 |
 | Pipelines | 2,805 | 1997-02-02 to 2022-06-08 | 2,753 |
-| Jack-ups and liftboats | 6 | 1998-12-31 to 2013-06-05 | 0 |
-| Lifting and rigging | 340 | 1996-07-19 to 2026-09-12 | 0 |
+| Jack-ups and liftboats | 3 | 2002-10-03 to 2013-06-05 | 0 |
+| Lifting and rigging | 343 | 1996-07-19 to 2026-09-19 | 0 |
 | Wellheads and conductors | 79 | 1996-01-24 to 2024-01-18 | 0 |
-| Topsides process | 594 | 1995-01-04 to 2026-10-24 | 0 |
+| Topsides process | 4 | 1999-02-08 to 2012-02-10 | 0 |
+
+A leg fracture or rig move alone does not identify a jack-up. Topsides counts
+require a fire, explosion or release together with a process description or
+named process equipment. The four matching records name an atmospheric tank,
+a gas compressor or a heater treater. Events without that evidence may still
+contribute to another class.
 
 Stated causes exist for pipelines only; 42 pipeline records are coded as unknown
 by the agency and are not counted as stated. For the other classes the causes on
@@ -210,7 +215,7 @@ for each class.
 
 ## Stored offshore table
 
-`data/modules/hse/equipment_failures/` holds 1,069 offshore records, so most
+`data/modules/hse/equipment_failures/` holds 477 offshore records, so most
 appendices need no download:
 
 ```sh
@@ -222,11 +227,11 @@ python -m worldenergydata.safety_analysis.equipment section \
 
 | Source | Records read | Offshore records kept | Retrieved | Licence |
 |---|---|---|---|---|
-| BSEE Incident Investigations | 2,035 | 1,051 | 2026-12-19 | US federal government data |
+| BSEE Incident Investigations | 2,035 | 459 | 2026-12-19 | US federal government data |
 | PHMSA hazardous liquid, 2010 to January 2017 | 2,795 | 18 | 2026-05-05 | CC0-1.0 |
 
-- An incident that names two classes gives two records: the 1,051 BSEE rows come
-  from 1,032 incidents.
+- An incident that names two classes gives two records: the 459 BSEE rows come
+  from 451 incidents.
 - The 2,777 onshore pipeline records are left out, because they would hide the
   offshore history. The appendix states the number.
 - `manifest.json` holds the address, retrieval date, licence, digest and counts.
@@ -286,8 +291,9 @@ above for a codenamed spread-moored floating production unit.
 - Method: the rules in `classify.py` select 7 records whose event type names
   mooring or station keeping; the generator counts them by decade and failure
   mode and prints the three cases with their page references.
-- Result: 7 records, 2004-08-26 to 2025-03-28; 6 loss-of-station events; no
-  record states a cause. The three cited investigations state overload of a
+- The 7 records span 2004-08-26 to 2025-03-28, with 6 records in the loss of
+  station or mooring failure category. No record states a cause. The three
+  cited investigations state overload of a
   tendon bottom connector, hydrogen embrittlement of a chain link and fatigue
   of a chain link. Two of the three cases are in the data file with an event
   type that does not name mooring, so the count of 7 is a lower bound.

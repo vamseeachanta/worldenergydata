@@ -249,8 +249,9 @@ def test_unknown_group_keys_are_not_inferred(projects, field):
     ],
 )
 def test_depth_band_boundaries(projects, depth, band):
-    projects[0]["WATER_DEPTH_M"] = str(depth)
-    assert well_row(build(projects[:1]))["water_depth_band"] == band
+    for value in (str(depth), float(depth)):
+        projects[0]["WATER_DEPTH_M"] = value
+        assert well_row(build(projects[:1]))["water_depth_band"] == band
 
 
 def test_all_metric_denominators_and_unit_conversions(projects):
@@ -1131,6 +1132,8 @@ def test_cli_invalid_depth_uses_unknown_band_without_losing_metrics(
     [
         ("FID_YEAR", "unknown", "could not convert"),
         ("FIRST_OIL_YEAR", "unknown", "could not convert"),
+        ("FIRST_OIL_YEAR", "inf", "whole number"),
+        ("FID_YEAR", "2020.5", "whole number"),
         ("SANCTIONED_CAPEX_USD_MM", "unknown", "could not convert"),
         ("ACTUAL_COST_USD_MM", "unknown", "could not convert"),
         ("USD_PER_BOE", "unknown", "could not convert"),
@@ -1220,3 +1223,58 @@ def test_cli_truncated_derived_row_exits_2_without_traceback(projects, tmp_path)
     assert "Traceback" not in result.stderr
     assert "missing ACCESSED_DATE" in result.stderr
     assert not output.exists() or not any(output.iterdir())
+
+
+@pytest.mark.parametrize(
+    "field,metric,expected",
+    [
+        ("WELL_COUNT", "capex_per_well", (23, 35, 82)),
+        ("TREE_QUANTITY", "capex_per_tree", (46, 70, 164)),
+    ],
+)
+def test_fractional_count_only_excludes_its_metric(projects, field, metric, expected):
+    projects[0][field] = "2.5"
+    rows = {r["metric"]: r for r in build(projects)["rows"]}
+    row = rows.pop(metric)
+    assert (row["n"], row["indicative_only"]) == (4, True)
+    assert (row["p10"], row["p50"], row["p90"]) == pytest.approx(expected)
+    assert all(r["n"] == 5 for r in rows.values())
+
+
+def test_duplicate_normalized_heading_stops_publication(projects, tmp_path):
+    root = inputs(tmp_path, projects)
+    source = root / "sanctioned_projects.csv"
+    with source.open(encoding="utf-8") as stream:
+        write_rows = [{**row, " well_count ": "1"} for row in csv.DictReader(stream)]
+    write_csv(source, write_rows)
+    output = tmp_path / "reports"
+    result = cli(root, output)
+    assert result.returncode == 2 and "WELL_COUNT" in result.stderr
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("field", ["INDEX_USED", "SOURCE_TITLE", "CAPEX_BASIS"])
+@pytest.mark.parametrize("missing", [float("nan"), " NaN ", "N/A", "null"])
+def test_missing_lineage_is_excluded(projects, field, missing):
+    projects[0][field] = missing
+    row = well_row(build(projects))
+    assert (row["n"], row["indicative_only"]) == (4, True)
+    assert (row["p10"], row["p50"], row["p90"]) == pytest.approx((23, 35, 82))
+
+
+@pytest.mark.parametrize("suffix", ["csv", "html"])
+def test_no_report_can_replace_selected_projects(projects, tmp_path, suffix):
+    root = inputs(tmp_path, projects)
+    original = root / "sanctioned_projects.csv"
+    digest = sha256(original.read_bytes()).hexdigest()
+    with original.open(encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    for row in rows:
+        row.update(PROJECTS_SHA256=digest, INPUT_DIGEST_BASIS="sha256_utf8_lf")
+    selected = tmp_path / f"unit_cost_benchmarks.{suffix}"
+    write_csv(selected, rows)
+    before = selected.read_bytes()
+    result = cli(root, tmp_path, "--projects", str(selected))
+    assert result.returncode == 2
+    assert selected.read_bytes() == before
+    assert list(tmp_path.glob("unit_cost_benchmarks.*")) == [selected]

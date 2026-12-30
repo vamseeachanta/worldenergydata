@@ -105,7 +105,7 @@ BSEE_EQUIPMENT_RULES: tuple[tuple[str, re.Pattern], ...] = (
     ("pipeline", _rx(r"\bpipeline\b|subsea leak")),
     (
         "jack_up",
-        _rx(r"jack-?up|lift ?boat|leg fracture|rig move|punch[- ]?through"),
+        _rx(r"jack-?up|lift ?boat|punch[- ]?through"),
     ),
     (
         "lifting_rigging",
@@ -123,7 +123,12 @@ BSEE_EQUIPMENT_RULES: tuple[tuple[str, re.Pattern], ...] = (
     ),
     (
         "fpso_topsides",
-        _rx(r"\bfire\b|explosion|gas release|pressure release|chemical release"),
+        # A fire, explosion or release alone does not locate the event.
+        _rx(
+            r"^(?=.*(?:\bfire\b|explosion|gas release|pressure release|chemical release))"
+            r"(?=.*\b(?:topsides? process|process (?:fire|explosion|piping|equipment)"
+            r"|gas compressor|heater[- ]treater|atmospheric tank|production separator)\b)"
+        ),
     ),
 )
 
@@ -153,8 +158,9 @@ BSEE_MODE_RULES: tuple[tuple[str, re.Pattern], ...] = (
     (
         "structural_damage",
         _rx(
-            r"structural damage|collapse|toppled|capsiz|fracture|parted|\bburst"
-            r"|weld failure"
+            r"structural damage|collapse|toppled|capsiz|parted|\bburst"
+            r"|weld failure|(?:jack-?up|lift ?boat) (?:rig )?leg fracture"
+            r"|(?:pipe|riser|chain|weld|boom|structural) fracture"
         ),
     ),
     ("collision", _rx(r"collision|allision|\bcontact\b")),
@@ -178,13 +184,20 @@ _BSEE_INJURY = _rx(r"injury|\bLTA\b|RW/JT")
 _BSEE_POLLUTION = _rx(r"pollution|\bspill")
 
 
+def _field(value: object) -> str:
+    text = str(value).strip()
+    return (
+        "" if text.casefold() in {"nan", "na", "n/a", "null", "none", "<na>"} else text
+    )
+
+
 def _clean(text: Optional[str]) -> str:
-    text = (text or "").replace("\x96", "-").replace("�", "-")
+    text = _field(text).replace("\x96", "-").replace("�", "-")
     return re.sub(r"\s+", " ", text).strip(" -")
 
 
 def iso_date(text: str) -> str:
-    text = (text or "").strip()
+    text = _field(text)
     for fmt in (
         "%m/%d/%Y",
         "%Y-%m-%d",
@@ -206,9 +219,9 @@ def bsee_record_id(record: Mapping[str, str]) -> str:
     return "|".join(
         (
             iso_date(record.get("DATE_OCCURRED", "")),
-            (record.get("MILITARY_TIME") or "").strip(),
-            (record.get("LEASE_NUMBER") or "").strip(),
-            (record.get("AREA_BLOCK") or "").strip(),
+            _field(record.get("MILITARY_TIME")),
+            _field(record.get("LEASE_NUMBER")),
+            _field(record.get("AREA_BLOCK")),
         )
     )
 
@@ -224,7 +237,7 @@ def classify_bsee(
     if not classes:
         return []
     modes = sorted(k for k, rx in BSEE_MODE_RULES if rx.search(text))
-    area = (record.get("AREA_BLOCK") or "").strip()
+    area = _field(record.get("AREA_BLOCK"))
     rows = []
     for key, rx in classes:
         sub = NOT_STATED
@@ -311,9 +324,9 @@ _ITEM_RULES: tuple[tuple[str, re.Pattern], ...] = (
 
 def phmsa_field(record: Mapping[str, str], name: str) -> str:
     for column in _PHMSA_FIELDS[name]:
-        value = record.get(column)
-        if value not in (None, ""):
-            return str(value).strip()
+        value = _field(record.get(column))
+        if value:
+            return value
     return ""
 
 
@@ -464,6 +477,13 @@ def classify_records(
             f"unsupported source {source_id!r}; known: {sorted(CLASSIFIERS)}"
         ) from None
     rows: list[EquipmentFailureRow] = []
+    seen = set()
     for record in records:
-        rows.extend(classifier(record, source_url=source_url, retrieved=retrieved))
+        classified = classifier(record, source_url=source_url, retrieved=retrieved)
+        if classified:
+            incident = classified[0].source_record_id
+            if incident in seen:
+                raise ValueError(f"{source_id}: duplicate incident {incident}")
+            seen.add(incident)
+            rows.extend(classified)
     return rows

@@ -31,7 +31,11 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 from worldenergydata.safety_analysis.equipment.cases import load_cases
-from worldenergydata.safety_analysis.equipment.dataset import read_dataset
+from worldenergydata.safety_analysis.equipment.dataset import (
+    MANIFEST,
+    TABLE,
+    read_dataset,
+)
 from worldenergydata.safety_analysis.equipment.phmsa_files import (
     LANDING_URL,
     find_sources,
@@ -174,11 +178,27 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     left_out = {}
     try:
-        if getattr(args, "dataset", None):
+        cases_path = args.cases or Path(__file__).parent / "data/public_cases.yml"
+        inputs = [cases_path, args.design_links, args.alerts]
+        if args.dataset:
+            inputs.extend([args.dataset / MANIFEST, args.dataset / TABLE])
             rows, stats, manifest = read_dataset(args.dataset)
             left_out = manifest["onshore_rows_left_out"]
         else:
-            rows, stats = build_table(load_sources(args.sources))
+            sources = load_sources(args.sources)
+            inputs.append(args.sources)
+            inputs.extend(source.path for source in sources)
+            rows, stats = build_table(sources)
+        companion = args.out.with_suffix(".json")
+        if args.out.resolve() == companion.resolve() or (
+            args.out.exists() and companion.exists() and args.out.samefile(companion)
+        ):
+            raise ValueError("section outputs must be distinct")
+        for output in (args.out, companion):
+            if output.exists() and any(
+                output.samefile(path) for path in inputs if path is not None
+            ):
+                raise ValueError(f"{output.name} would overwrite an input")
     except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -204,7 +224,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 2
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(render_markdown(built), encoding="utf-8", newline="\n")
-    args.out.with_suffix(".json").write_text(
+    companion.write_text(
         json.dumps(built.to_dict(), indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     for item in built.open_items:
