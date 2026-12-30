@@ -448,3 +448,25 @@ def test_normal_xml_with_comment_and_cdata(evidence):
         "unit": "MB",
         "source": "atom",
     }
+
+
+@pytest.mark.parametrize("field,value", [("ShortName", "ATL03"), ("Version", "001")])
+def test_collection_title_cannot_hide_conflicting_identifier(evidence, field, value):
+    reference = evidence[1]["items"][0]["umm"]["CollectionReference"]
+    reference.update(ShortName="ATL24", Version="002")
+    assert run(evidence)["metadata_status"] == "identity_consistent"
+    reference[field] = value
+    with pytest.raises(ValueError):
+        run(evidence)
+
+
+@pytest.mark.parametrize("timestamp", ["20181314001049", "20181014241049"])
+def test_impossible_acquisition_timestamp(evidence, timestamp):
+    collections, granules, atom = evidence
+    invalid = FILENAME.replace("20181014001049", timestamp)
+    with pytest.raises(ValueError):
+        summarize(
+            json.dumps(collections).encode(),
+            json.dumps(granules).replace(FILENAME, invalid).encode(),
+            atom.replace(FILENAME, invalid).encode(),
+        )

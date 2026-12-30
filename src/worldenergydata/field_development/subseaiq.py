@@ -132,8 +132,10 @@ def bsee_block_key(block: str) -> Optional[tuple[str, int]]:
     """Parse a SubseaIQ BLOCK string to a BSEE ``(area_abbrev, block_number)`` key.
 
     Handles full area names ("Green Canyon 254"), already-abbreviated codes
-    ("MC26"), and multi-block fields ("Mississippi Canyon 108, 109" → first
-    block). Zero-padding is normalized via integer block numbers. Returns None
+    ("MC26"), and multi-block fields ("Mississippi Canyon 108, 109",
+    "Green Canyon 823 / Green Canyon 867", "Garden Banks 344 East" → first
+    block). A first block number followed directly by a digit, a decimal
+    point or a letter ("254.5", "254A", "277L") is refused. Zero-padding is normalized via integer block numbers. Returns None
     if no area/block can be parsed. Abbreviations alone cannot establish
     Gulf origin. Sabine Pass requires a state, e.g. "Sabine Pass LA 17".
     """
@@ -142,8 +144,10 @@ def bsee_block_key(block: str) -> Optional[tuple[str, int]]:
     s = str(block).upper().split(",")[0].strip()
     # Full area name + number. Drop stray "BLOCK"/"AREA"/"LEASE" filler words
     # ("Main Pass Block 123", "Galveston Area 255").
-    # Accept numeric lists and ranges without accepting a fractional block.
-    m = re.fullmatch(r"([A-Z][A-Z ]+?)\s+(\d+)(?:\s*[/&-]\s*\d+)*", s)
+    # Key the first block; refuse only a first block that runs straight into a
+    # digit, a decimal point or a letter ("254.5", "254A", "277L"). Anything
+    # after a separator ("/298", "& 298", "-109", " East", " (Well #1)") is kept.
+    m = re.match(r"([A-Z][A-Z ]+?)\s+0*(\d+)(?![\d.A-Z])", s)
     if m:
         area = re.sub(r"\b(BLOCK|AREA|LEASE)\b", " ", m.group(1)).strip()
         area = re.sub(r"\s+", " ", area)
@@ -244,10 +248,21 @@ def load_subseaiq_fields(
     Returns:
         One :class:`FieldConcept` per field (rows with an empty name are skipped).
     """
+    return [
+        field
+        for _, field in iter_field_blocks(csv_path, enrich_facilities, facilities_csv)
+    ]
+
+
+def iter_field_blocks(
+    csv_path: Optional[Path] = None,
+    enrich_facilities: bool = False,
+    facilities_csv: Optional[Path] = None,
+) -> Iterable[tuple[str, FieldConcept]]:
+    """Keep the source block alongside each field for block-specific joins."""
     path = _curated_fields_path(csv_path)
     default_source = "SubseaIQ (og-website-db, ~2014)" if csv_path is None else None
     picks = _load_facility_picks(facilities_csv) if enrich_facilities else {}
-    out: list[FieldConcept] = []
     with open(path, newline="", encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
             name = (row.get("FIELD_NAME") or "").strip()
@@ -255,20 +270,16 @@ def load_subseaiq_fields(
                 continue
             fid = (row.get("FIELD_ID") or "").strip()
             concept_type, operator = picks.get(fid, (None, None))
-            out.append(
-                FieldConcept(
-                    name=name,
-                    operator=operator,
-                    region=(row.get("COUNTRY") or None),
-                    water_depth_m=_water_depth(row.get("WATER_DEPTH_M")),
-                    fluid_type=_fluid_from_reserve_type(row.get("RESERVE_TYPE", "")),
-                    concept_type=concept_type,
-                    year_first_oil=_year(row.get("PRODUCTION_START")),
-                    data_source=(row.get("DATA_SOURCE") or "").strip()
-                    or default_source,
-                )
+            yield (row.get("BLOCK") or "").strip(), FieldConcept(
+                name=name,
+                operator=operator,
+                region=(row.get("COUNTRY") or None),
+                water_depth_m=_water_depth(row.get("WATER_DEPTH_M")),
+                fluid_type=_fluid_from_reserve_type(row.get("RESERVE_TYPE", "")),
+                concept_type=concept_type,
+                year_first_oil=_year(row.get("PRODUCTION_START")),
+                data_source=(row.get("DATA_SOURCE") or "").strip() or default_source,
             )
-    return out
 
 
 def build_bsee_crosswalk(

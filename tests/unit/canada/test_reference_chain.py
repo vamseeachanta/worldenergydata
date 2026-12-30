@@ -277,6 +277,8 @@ def test_reference_chain_discloses_generic_economics(field_name):
         assert "generic bucket defaults" in notes
         assert "not canada fiscal terms" in notes
         assert "host capex" in notes and "mm" in notes and "usd" in notes
+        assert "without conversion" not in notes
+        assert "not a qualified usd capital valuation" in notes
 
 
 @pytest.mark.parametrize("query_name", ["Terra Nova field", "Hibernia"])

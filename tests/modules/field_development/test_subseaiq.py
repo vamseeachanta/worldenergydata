@@ -1,5 +1,8 @@
 """Parser and crosswalk contracts use independently constructed synthetic rows."""
 
+import datetime as dt
+
+import numpy as np
 import pytest
 
 from worldenergydata.field_development import (
@@ -25,8 +28,16 @@ from worldenergydata.private_data import PrivateDataMissing
         ("Green Canyon 254/298", ("GC", 254)),
         ("Green Canyon 254 & 298", ("GC", 254)),
         ("Mississippi Canyon 108-109", ("MC", 108)),
-        ("Green Canyon 254/298.5", None),
-        ("Green Canyon 254 &", None),
+        ("Green Canyon 254/298.5", ("GC", 254)),
+        ("Green Canyon 254 &", ("GC", 254)),
+        ("Green Canyon 823 / Green Canyon 867", ("GC", 823)),
+        ("Mississippi Canyon 519 (Well #1), 563", ("MC", 519)),
+        ("Mississippi Canyon 519 (Well #2)", ("MC", 519)),
+        ("Garden Banks 344 East", ("GB", 344)),
+        ("Garden Banks 344 West", ("GB", 344)),
+        ("Galveston Area 277L", None),
+        ("Green Canyon 254A", None),
+        ("Green Canyon 0254", ("GC", 254)),
         ("WD030", ("WD", 30)),
         ("East Breaks 602", ("EB", 602)),
         ("Main Pass Block 123", ("MP", 123)),
@@ -150,3 +161,62 @@ def test_external_sources_are_preserved_or_unknown(tmp_path):
     a, b = load_subseaiq_fields(fields)
     assert a.data_source == "Synthetic survey 2025"
     assert b.data_source is None
+
+
+def test_crosswalk_keys_first_block_of_annotated_gulf_rows(tmp_path):
+    fields = tmp_path / "fields.csv"
+    fields.write_text(
+        "FIELD_NAME,COUNTRY,BLOCK,US_GOM_FLAG\n"
+        'Synthetic Pair,US,Green Canyon 823 / Green Canyon 867,Y\n'
+        'Synthetic Well,US,"Mississippi Canyon 519 (Well #1), 563",Y\n'
+        "Synthetic Half,US,Garden Banks 344 West,Y\n"
+        "Synthetic Tract,US,Galveston Area 277L,Y\n"
+    )
+    rows = build_bsee_crosswalk({"GC823", "MC519", "GB344", "GA277"}, fields)
+    assert [(r.bsee_block_key, r.matched, r.match_type) for r in rows] == [
+        ("GC823", True, "block"),
+        ("MC519", True, "block"),
+        ("GB344", True, "block"),
+        (None, False, "unparsed"),
+    ]
+
+
+def test_field_blocks_keep_depth_and_source_fixes(tmp_path):
+    from worldenergydata.field_development.subseaiq import iter_field_blocks
+
+    fields = tmp_path / "fields.csv"
+    fields.write_text(
+        "FIELD_NAME,BLOCK,WATER_DEPTH_M,DATA_SOURCE\n"
+        'A,Green Canyon 823,"150,5",Synthetic survey 2025\n'
+        "B,MC26,inf,\n"
+    )
+    (block_a, a), (block_b, b) = iter_field_blocks(fields)
+    assert (block_a, a.water_depth_m, a.data_source) == (
+        "Green Canyon 823", 150.5, "Synthetic survey 2025"
+    )
+    assert (block_b, b.water_depth_m, b.data_source) == ("MC26", None, None)
+
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.bool_(True),
+        np.int32(254),
+        np.timedelta64(254),
+        np.ma.masked,
+        float("nan"),
+        None,
+        254,
+        1 + 2j,
+        b"GC254",
+        dt.timedelta(days=254),
+        dt.datetime(2020, 1, 1),
+        "Green Canyon 254e3",
+        "Green Canyon -254",
+        "Green Canyon",
+    ],
+)
+def test_non_block_values_are_unparsed(value):
+    assert bsee_block_key(value) is None
