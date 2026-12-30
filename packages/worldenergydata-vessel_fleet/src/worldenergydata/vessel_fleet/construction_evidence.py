@@ -406,7 +406,7 @@ def screen_crane(
     ]
     ratings = []
     for rating in selected_ratings:
-        lo, hi = rating["radius_min_m"], rating["radius_max_m"]
+        lo, hi = rating.get("radius_min_m"), rating["radius_max_m"]
         if rating["radius_kind"] in {"point", "interval"} and lo <= radius_m <= hi:
             ratings.append(rating)
 
