@@ -147,6 +147,10 @@ def test_source_userinfo_is_rejected_before_rendering(packet, userinfo):
         # UTS #46 Table 1 deviation character: faß.de, nontransitional.
         "https://xn--fa-hia.de/docs",
         "https://faß.de/docs",
+        # Bidi domains (RFC 5893 section 2): every label starts with L, R or AL.
+        "https://2024.example.com/docs",
+        "https://docs.مثال.com/docs",
+        "https://docs.xn--mgbh0fb.com/docs",
     ],
 )
 def test_public_sources_without_userinfo_remain_supported(packet, url):
@@ -239,6 +243,16 @@ def test_cli_preserves_inputs(packet, tmp_path, monkeypatch, target, alias):
         "xn--a-wbb.de",
         "docs.xn--a-wbb.de",
         "\u0301a.de",
+        # URL Standard 3.5: a bracketed host must parse as IPv6 (no IPvFuture).
+        "[v1.docs.example.com]",
+        "[example.invalid]",
+        # URL Standard 3.5: a hexadecimal final label is numeric (0x100 = 256).
+        "192.0.2.0x100",
+        "192.0.2.0X1",
+        "example.0x",
+        # RFC 5893 section 2, rule 1: in a bidi domain, "2024" starts with EN.
+        "2024.مثال.com",
+        "2024.xn--mgbh0fb.com",
     ],
 )
 def test_invalid_source_authority_is_rejected(packet, authority):
@@ -272,7 +286,15 @@ def test_non_text_source_url_is_rejected(packet, url):
 
 @pytest.mark.parametrize(
     ("url", "code"),
-    [("https://xn--a-wbb.de/docs", 1), ("https://xn--fa-hia.de/docs", 0)],
+    [
+        ("https://xn--a-wbb.de/docs", 1),
+        ("https://xn--fa-hia.de/docs", 0),
+        ("https://[v1.docs.example.com]/docs", 1),
+        ("https://192.0.2.0x100/docs", 1),
+        ("https://2024.مثال.com/docs", 1),
+        ("https://2024.xn--mgbh0fb.com/docs", 1),
+        ("https://docs.مثال.com/docs", 0),
+    ],
 )
 def test_cli_applies_uts46_validity_to_punycode_hosts(packet, tmp_path, url, code):
     packet["sources"][0]["url"] = url

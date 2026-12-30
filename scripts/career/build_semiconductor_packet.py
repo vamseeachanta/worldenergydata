@@ -11,8 +11,9 @@ import json
 import os
 import re
 import shlex
+import unicodedata
 from html import escape
-from ipaddress import IPv4Address
+from ipaddress import IPv4Address, IPv6Address
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -26,9 +27,14 @@ RESEARCHED = "concept researched"
 PENDING = "NOT_EVALUATED"
 
 
-def _valid_host(host: str) -> bool:
-    if ":" in host:
-        # urlsplit validates bracketed IPv6 addresses. Exclude zone identifiers.
+def _valid_host(host: str, bracketed: bool) -> bool:
+    if bracketed:
+        # URL Standard 3.5: a bracketed host must parse as IPv6. urlsplit also
+        # accepts IPvFuture ("[v1.x]"), so parse it here. Exclude zone identifiers.
+        try:
+            IPv6Address(host)
+        except ValueError:
+            return False
         return "%" not in host
     # UTS #46 processing (section 4, nontransitional) maps the name; each label
     # is then checked against the section 4.1 validity criteria by the idna
@@ -36,21 +42,36 @@ def _valid_host(host: str) -> bool:
     # IDNA 2003 (RFC 3490), which rejects valid labels such as xn--fa-hia (faß).
     try:
         mapped = idna.uts46_remap(host, std3_rules=True, transitional=False)
-        labels = []
+        labels, decoded = [], []
         for label in mapped.removesuffix(".").split("."):
             if label.isascii() and not label.startswith("xn--"):
                 labels.append(label)
+                decoded.append(label)
                 continue
             # ulabel decodes and validates; the A-label must be the canonical one.
-            alabel = idna.alabel(idna.ulabel(label)).decode("ascii")
+            ulabel = idna.ulabel(label)
+            alabel = idna.alabel(ulabel).decode("ascii")
             if label.isascii() and alabel != label:
                 return False
             labels.append(alabel)
+            decoded.append(ulabel)
+        # UTS #46 4.1 criterion 9: in a bidi domain (any R, AL or AN character,
+        # RFC 5893 section 1.4), every label must meet RFC 5893 section 2.
+        if any(
+            unicodedata.bidirectional(char) in {"R", "AL", "AN"}
+            for char in "".join(decoded)
+        ):
+            for label in decoded:
+                idna.check_bidi(label, check_ltr=True)
     except UnicodeError:  # idna.IDNAError is a UnicodeError
         return False
     name = ".".join(labels).lower()
-    if name.rsplit(".", 1)[-1].isdigit():
-        IPv4Address(name)  # A numeric final label must form a valid IPv4 address.
+    # URL Standard 3.5 "ends in a number": decimal digits or 0x-hexadecimal.
+    if re.fullmatch(r"[0-9]+|0x[0-9a-f]*", name.rsplit(".", 1)[-1]):
+        try:  # Accept only dotted-decimal IPv4; refuse other numeric forms.
+            IPv4Address(name)
+        except ValueError:
+            return False
         return True
     return len(name) <= 253 and all(
         re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?", label)
@@ -75,7 +96,7 @@ def validate(packet: dict, root: Path) -> None:
             or any(char in url for char in "\r\n\t")
             or parsed.netloc.endswith(":")
             or parsed.port == 0  # Access also rejects malformed and out-of-range ports.
-            or not _valid_host(host)
+            or not _valid_host(host, parsed.netloc.rpartition("@")[2].startswith("["))
         ):
             raise ValueError("sources must use public HTTPS URLs")
         if source["id"] in sources:
@@ -168,7 +189,7 @@ def render(packet: dict, root: Path, output: Path, data: Path | None = None) -> 
     def citations(keys: list[str]) -> str:
         return "; ".join(
             f'<a href="{escape(sources[k]["url"], quote=True)}">'
-            f'{escape(sources[k]["title"])}</a>'
+            f"{escape(sources[k]['title'])}</a>"
             for k in keys
         )
 
@@ -187,7 +208,7 @@ def render(packet: dict, root: Path, output: Path, data: Path | None = None) -> 
         "padding-left:1rem;margin:1.5rem 0}code{white-space:pre-wrap}</style>",
         "</head><body><main><h1>Semiconductor career packet</h1>",
         "<h2>Summary</h2>",
-        f'<p>{escape(packet["summary"])}</p>',
+        f"<p>{escape(packet['summary'])}</p>",
         "<h2>Revision history</h2>",
         "<table><tr><th>Revision</th><th>Date</th><th>Change and reason</th></tr>",
     ]
@@ -216,10 +237,10 @@ def render(packet: dict, root: Path, output: Path, data: Path | None = None) -> 
     for artifact in packet["artifacts"]:
         links = evidence([artifact["id"]]) or citations(artifact["sources"])
         parts.append(
-            f'<tr><td>{escape(artifact["title"])}</td>'
-            f'<td>{escape(artifact["status"])}</td>'
-            f'<td>{escape(artifact["summary"])}</td>'
-            f'<td>{links or "Evidence required"}</td></tr>'
+            f"<tr><td>{escape(artifact['title'])}</td>"
+            f"<td>{escape(artifact['status'])}</td>"
+            f"<td>{escape(artifact['summary'])}</td>"
+            f"<td>{links or 'Evidence required'}</td></tr>"
         )
     parts.extend(
         [
@@ -232,29 +253,29 @@ def render(packet: dict, root: Path, output: Path, data: Path | None = None) -> 
     )
     for claim in packet["claims"]:
         parts.append(
-            f'<article><p>{escape(claim["text"])}</p>'
+            f"<article><p>{escape(claim['text'])}</p>"
             "<p>Personal contribution: [describe and verify before use].</p>"
-            f'<p>Evidence: {evidence(claim["evidence"])}</p></article>'
+            f"<p>Evidence: {evidence(claim['evidence'])}</p></article>"
         )
     parts.append("<h2>Role-specific application templates</h2>")
     for role in packet["roles"]:
         parts.append(
-            f'<article><h3>{escape(role["title"])}</h3>'
-            f'<p>{escape(role["template"])}</p>'
+            f"<article><h3>{escape(role['title'])}</h3>"
+            f"<p>{escape(role['template'])}</p>"
         )
         for key in role["claims"]:
             claim = claims[key]
             parts.append(
-                f'<p>Available repository example: {escape(claim["text"])} '
-                f'{evidence(claim["evidence"])}</p>'
+                f"<p>Available repository example: {escape(claim['text'])} "
+                f"{evidence(claim['evidence'])}</p>"
             )
-        parts.append(f'<p>Gap: {escape(role["gap"])}</p></article>')
+        parts.append(f"<p>Gap: {escape(role['gap'])}</p></article>")
     parts.append("<h2>Interview preparation</h2>")
     for note in packet["interview"]:
         parts.append(
-            f'<article><h3>{escape(note["term"])}</h3>'
-            f'<p>{escape(note["status"])}: {escape(note["note"])}</p>'
-            f'<p>{citations(note["sources"]) or "Source and worked artifact required"}'
+            f"<article><h3>{escape(note['term'])}</h3>"
+            f"<p>{escape(note['status'])}: {escape(note['note'])}</p>"
+            f"<p>{citations(note['sources']) or 'Source and worked artifact required'}"
             "</p></article>"
         )
     parts.append("<h2>Tailoring checklist</h2><ol>")
@@ -262,8 +283,8 @@ def render(packet: dict, root: Path, output: Path, data: Path | None = None) -> 
     parts.append("</ol><h2>Sources and reproducibility</h2><ul>")
     for source in packet["sources"]:
         parts.append(
-            f'<li>{citations([source["id"]])}. '
-            f'{escape(source["edition"])}; checked {escape(source["checked"])}.</li>'
+            f"<li>{citations([source['id']])}. "
+            f"{escape(source['edition'])}; checked {escape(source['checked'])}.</li>"
         )
     parts.extend(
         [
