@@ -20,10 +20,16 @@ pictures and person names are never copied.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
 import pandas as pd
+
+from worldenergydata.common.validation.validators import validate_date_format
+from worldenergydata.field_development.catalog_inputs import require
+from worldenergydata.field_development.site_environment import _has_text
+from worldenergydata.field_development.subseaiq import _float
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "data/modules/offshore_assets/curated"
@@ -108,7 +114,29 @@ def _join(values) -> str:
 
 
 def confirmation(links: pd.DataFrame, keys: pd.Series) -> pd.DataFrame:
-    """One CONFIRMATION per field from its candidate links to public lists."""
+    """Accept text field keys and zero or more candidate CSV rows per field."""
+    require(
+        isinstance(keys, pd.Series) and keys.map(_has_text).all(), "invalid field keys"
+    )
+    require(isinstance(links, pd.DataFrame), "expected candidate links")
+    links = links[links.FIELD_KEY.isin(keys)].copy()
+    require(
+        links.STATUS.isin(["matched", "phase", "doubtful"]).all(), "unknown link status"
+    )
+    matched = links[links.STATUS == "matched"]
+    require(
+        matched.PUBLIC_LIST.isin(LIST_NAMES).all()
+        and matched.PUBLIC_ID.map(_has_text).all(),
+        "invalid matched link",
+    )
+    # The 2014 Verdande prospect predates the like-named discovery, field
+    # and development project. Diamond is in Lloyd Ridge, not MC445.
+    rejected = (links.FIELD_KEY == "OGF-2031") | (
+        (links.FIELD_KEY == "OGF-0574")
+        & (links.PUBLIC_LIST == "boem_field")
+        & (links.PUBLIC_ID == "MC445")
+    )
+    links.loc[rejected, "STATUS"] = "doubtful"
     rows = []
     grouped = {k: g for k, g in links.groupby("FIELD_KEY")}
     for key in keys:
@@ -139,13 +167,24 @@ def confirmation(links: pd.DataFrame, keys: pd.Series) -> pd.DataFrame:
                 "BOEM_FIELD_CODE": ids["boem_field"],
             }
         )
-    return pd.DataFrame(rows).fillna("")
+    columns = [
+        "FIELD_KEY",
+        "CONFIRMATION",
+        "CONFIRMED_BY",
+        "SODIR_FIELD_ID",
+        "SODIR_DISCOVERY_ID",
+        "BOEM_FIELD_CODE",
+    ]
+    return pd.DataFrame(rows, columns=columns).fillna("")
 
 
 def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
-    unknown = set(links.STATUS) - {"matched", "phase", "doubtful"}
-    if unknown:
-        raise ValueError(f"unknown link status: {sorted(unknown)}")
+    """Project snapshot CSV rows and candidate links onto the public field schema.
+
+    Optional depths accept positive real scalars or decimal text. Unusable
+    depths are blank. Corrections by snapshot key are in WORLD_FIELDS_2014.md.
+    """
+    require(isinstance(fields, pd.DataFrame), "expected field rows")
     out = pd.DataFrame(
         {
             "FIELD_KEY": fields.FIELD_KEY,
@@ -155,7 +194,9 @@ def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
             "COUNTRY": fields.COUNTRY,
             "COUNTRY_CODE": fields.COUNTRY_CODE,
             "BLOCK": fields.BLOCK,
-            "WATER_DEPTH_M": fields.WATER_DEPTH_M,
+            "WATER_DEPTH_M": _positive(fields.get("WATER_DEPTH_M"))
+            .astype(str)
+            .str.removesuffix(".0"),
             "FLUID": fields.FLUID,
             "STATUS": fields.CURRENT_STATUS,
             "STATUS_AS_OF": fields.STATUS_AS_OF,
@@ -166,14 +207,26 @@ def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
             "SNAPSHOT_DATE": fields.SNAPSHOT_DATE,
         }
     )
+    out.loc[out.FIELD_KEY == "OGF-0022", ["COUNTRY", "COUNTRY_CODE"]] = [
+        "Nigeria",
+        "NG",
+    ]
+    out.loc[out.FIELD_KEY == "OGF-0943", ["COUNTRY", "COUNTRY_CODE"]] = ["Brazil", "BR"]
+    out.loc[out.FIELD_KEY == "OGF-0502", "DISCOVERY_YEAR"] = "1975"
+    # The first two depths were drilled depths. Alvheim has only a range.
+    out.loc[out.FIELD_KEY == "OGF-0531", "WATER_DEPTH_M"] = "1564"
+    out.loc[out.FIELD_KEY == "OGF-1485", "WATER_DEPTH_M"] = "2072.64"
+    out.loc[out.FIELD_KEY == "OGF-0058", "WATER_DEPTH_M"] = ""
     out = out.merge(confirmation(links, out.FIELD_KEY), on="FIELD_KEY", how="left")
     return out.fillna("")[FIELD_COLUMNS]
 
 
 def build_facilities(facilities: pd.DataFrame) -> pd.DataFrame:
+    """Accept snapshot facility CSV rows with equal project IDs and optional depths."""
+    require(isinstance(facilities, pd.DataFrame), "expected facility rows")
     if (facilities.FACILITY_ID != facilities.SERVED_PROJECT_ID).any():
         raise ValueError("facility rows must carry their own project id")
-    return pd.DataFrame(
+    out = pd.DataFrame(
         {
             "FACILITY_KEY": facilities.FACILITY_KEY,
             "SOURCE_PROJECT_ID": facilities.FACILITY_ID,
@@ -183,7 +236,9 @@ def build_facilities(facilities: pd.DataFrame) -> pd.DataFrame:
             "COUNTRY": facilities.COUNTRY,
             "COUNTRY_CODE": facilities.COUNTRY_CODE,
             "BLOCK": facilities.LOCATION,
-            "WATER_DEPTH_M": facilities.WATER_DEPTH_M,
+            "WATER_DEPTH_M": _positive(facilities.get("WATER_DEPTH_M"))
+            .astype(str)
+            .str.removesuffix(".0"),
             "FLUID": facilities.FLUID,
             "STATUS": facilities.CURRENT_STATUS,
             "STATUS_SINCE_YEAR": facilities.STATUS_SINCE_YEAR,
@@ -192,11 +247,19 @@ def build_facilities(facilities: pd.DataFrame) -> pd.DataFrame:
             "SNAPSHOT_DATE": facilities.SNAPSHOT_DATE,
         }
     )[FACILITY_COLUMNS]
+    out.loc[out.FACILITY_KEY == "OGP-0006", ["COUNTRY", "COUNTRY_CODE"]] = [
+        "Nigeria",
+        "NG",
+    ]
+    return out.fillna("")
 
 
-def _positive(series: pd.Series) -> pd.Series:
-    values = pd.to_numeric(series, errors="coerce")
-    return values[values > 0]
+def _positive(series: pd.Series | None) -> pd.Series:
+    """Keep positive finite decimals or real scalars at their original row indices."""
+    if series is None:
+        return pd.Series(dtype=float)
+    values = series.map(_float).astype(float)
+    return values.dropna()
 
 
 def regulator_depths(
@@ -204,18 +267,28 @@ def regulator_depths(
     sodir_wellbores: pd.DataFrame,
     sands: pd.DataFrame,
 ) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
-    """Field depths in metres keyed by Sodir field id, discovery id and BOEM code."""
+    """Sodir and Atlas CSV frames with text IDs and positive decimal depths.
+
+    Return medians in metres. A missing depth column supplies no measurements.
+    """
+    require(
+        all(
+            isinstance(frame, pd.DataFrame)
+            for frame in (sodir_facilities, sodir_wellbores, sands)
+        ),
+        "expected regulator tables",
+    )
     fixed = sodir_facilities[sodir_facilities.fclBelongsToKind == "FIELD"].copy()
-    fixed["depth"] = pd.to_numeric(fixed.fclWaterDepth, errors="coerce")
-    fixed = fixed[fixed.depth > 0]
+    fixed["depth"] = _positive(fixed.get("fclWaterDepth"))
+    fixed = fixed[fixed.depth.notna() & fixed.fclBelongsToS.map(_has_text)]
     by_field = fixed.groupby("fclBelongsToS").depth.median().to_dict()
     wells = sodir_wellbores[sodir_wellbores.wlbDiscoveryWellbore == "YES"].copy()
-    wells["depth"] = pd.to_numeric(wells.wlbWaterDepth, errors="coerce")
-    wells = wells[(wells.depth > 0) & (wells.dscNpdidDiscovery != "")]
+    wells["depth"] = _positive(wells.get("wlbWaterDepth"))
+    wells = wells[wells.depth.notna() & wells.dscNpdidDiscovery.map(_has_text)]
     by_discovery = wells.groupby("dscNpdidDiscovery").depth.median().to_dict()
     sand = sands.copy()
-    sand["depth"] = pd.to_numeric(sand.WDEP, errors="coerce")
-    sand = sand[(sand.depth > 0) & (sand.BOEM_FIELD != "")]
+    sand["depth"] = _positive(sand.get("WDEP"))
+    sand = sand[sand.depth.notna() & sand.BOEM_FIELD.map(_has_text)]
     by_code = (sand.groupby("BOEM_FIELD").depth.median() * FT_TO_M).to_dict()
     return by_field, by_discovery, by_code
 
@@ -225,11 +298,29 @@ def depth_check(
     depths: tuple[dict[str, float], dict[str, float], dict[str, float]],
     retrieved: str,
 ) -> pd.DataFrame:
-    """One row per confirmed field with depth in both the catalogue and a regulator."""
+    """Compare confirmed table rows with three text-ID depth maps, dated YYYY-MM-DD.
+
+    Both sides require positive finite scalars or decimal text. Skip missing
+    measurements before selecting the regulator and testing the 5% tolerance.
+    """
+    require(isinstance(table, pd.DataFrame), "expected field table")
+    require(
+        isinstance(depths, tuple)
+        and len(depths) == 3
+        and all(isinstance(d, dict) for d in depths),
+        "expected three depth maps",
+    )
+    require(
+        isinstance(retrieved, str)
+        and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", retrieved)
+        and validate_date_format(retrieved, "%Y-%m-%d")[0],
+        "invalid retrieved date",
+    )
     by_field, by_discovery, by_code = depths
     rows = []
     for row in table.itertuples(index=False):
-        if row.CONFIRMATION != "confirmed" or not row.WATER_DEPTH_M:
+        cat = _float(getattr(row, "WATER_DEPTH_M", None))
+        if row.CONFIRMATION != "confirmed" or cat is None:
             continue
         candidates = [
             (
@@ -255,11 +346,16 @@ def depth_check(
             ),
         ]
         for regulator, ids, lookup, basis, url in candidates:
-            found = [lookup[i] for i in ids.split(";") if i and i in lookup]
+            if not _has_text(ids):
+                continue
+            found = [
+                v
+                for i in ids.split(";")
+                if i and (v := _float(lookup.get(i))) is not None
+            ]
             if not found:
                 continue
             reg = float(pd.Series(found).median())
-            cat = float(row.WATER_DEPTH_M)
             diff = cat - reg
             rows.append(
                 {
@@ -296,6 +392,7 @@ def validate(fields: pd.DataFrame, facilities: pd.DataFrame) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Read CSV paths and an ISO retrieval date from CLI text arguments."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--sodir-facilities", type=Path, required=True)
@@ -313,7 +410,7 @@ def main(argv: list[str] | None = None) -> int:
     depths = regulator_depths(
         _read(args.sodir_facilities, encoding="utf-8-sig"),
         _read(args.sodir_wellbores, encoding="utf-8-sig"),
-        _read(args.atlas_sands, usecols=["BOEM_FIELD", "WDEP"]),
+        _read(args.atlas_sands, usecols=lambda name: name in {"BOEM_FIELD", "WDEP"}),
     )
     check = depth_check(fields, depths, args.retrieved)
     args.out.mkdir(parents=True, exist_ok=True)

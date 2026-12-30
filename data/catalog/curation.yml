@@ -2038,7 +2038,7 @@ modules:
       last_refreshed: '2026-12-30'
       status: draft
       availability: tracked
-      known_gaps: 'Every value of 2014, none a regulator''s value. 413 fields lack a depth. 1,725 not confirmed by a public list. Cited site no longer answers.'
+      known_gaps: '414 fields lack a depth. 1,725 have no candidate. Original pages unverified. See WORLD_FIELDS_2014.md for corrections.'
       license: 'Compiled by AceEngineer from public web pages. Basis: owner statement of 30 Dec 2026 that we abstracted the data and hold full rights. No other licence claimed.'
       update_frequency: static
       owner_job: scripts/field_development/build_world_fields_2014.py
@@ -2080,7 +2080,7 @@ modules:
       last_refreshed: '2026-12-30'
       status: draft
       availability: tracked
-      known_gaps: 'Every value of 2014. Operator and status may have changed since.'
+      known_gaps: 'Five facilities lack matching field project IDs. Operator and status are historical.'
       license: 'Compiled by AceEngineer from public web pages. Basis: owner statement of 30 Dec 2026 that we abstracted the data and hold full rights. No other licence claimed.'
       update_frequency: static
       owner_job: scripts/field_development/build_world_fields_2014.py
@@ -2089,7 +2089,7 @@ modules:
       path: data/modules/offshore_assets/curated/world_fields_2014_depth_check.csv
       format: csv
       description: 2014 water depth against Sodir and BOEM for confirmed fields
-      row_count: 244
+      row_count: 241
       source: 'REGULATOR_SOURCE_URL and REGULATOR_RETRIEVED per row; curated/WORLD_FIELDS_2014.md'
       last_refreshed: '2026-12-30'
       status: draft

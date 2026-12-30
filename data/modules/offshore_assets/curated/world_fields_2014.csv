@@ -20,7 +20,7 @@ OGF-0018,249,Agbami,,Nigeria,NG,OML 127 and 128,1372,oil_gas,Producing,2011-08-1
 OGF-0019,800,Agge-3B.T1,,Nigeria,NG,OML 136,140,gas,Discovery (Drilled),2010-06-24,2010,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=800,2014-08-07
 OGF-0020,1648,Agulha,,Mozambique,MZ,Area 4,2492,gas,Discovery (Drilled),2013-09-06,2013,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1648,2014-08-07
 OGF-0021,753,Airidh,,UK,GB,42/19a,61,gas,Non-Commercial,2010-09-10,,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=753,2014-08-07
-OGF-0022,708,Aje,,Niger,NE,OML 113,914,oil_gas,Under Development,2014-03-21,1996,,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=708,2014-08-07
+OGF-0022,708,Aje,,Nigeria,NG,OML 113,914,oil_gas,Under Development,2014-03-21,1996,,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=708,2014-08-07
 OGF-0023,535,Akal,,Mexico,MX,,35,oil_gas,Producing,2012-11-09,1976,1981,FIXED PLATFORM,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=535,2014-08-07
 OGF-0024,951,Akasa,,Ghana,GH,West Cape Three Points block,1158,oil,Discovery (Drilled),2011-08-24,2011,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=951,2014-08-07
 OGF-0025,560,Akcakoca,,Turkey,TR,,95,gas,Producing - Under Dev.,2013-01-23,,,FIXED PLATFORM,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=560,2014-08-07
@@ -56,7 +56,7 @@ OGF-0054,374,Alpha North,,Norway,NO,15/9,,gas,Producing,2013-07-19,,2004,FIXED P
 OGF-0055,1761,Alta,,Norway,NO,PL609,,,Bright Spot,,,,,confirmed,Sodir discovery,,25288497,,http://www.subseaiq.com/data/Project.aspx?project_id=1761,2014-08-07
 OGF-0056,1810,Altair,,Sierra Leone,SL,SL-03,3300,,Bright Spot,2014-03-04,,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1810,2014-08-07
 OGF-0057,713,Alve,,Norway,NO,6507/3,369,gas,Producing,2012-07-18,1990,2009,,confirmed,Sodir discovery;Sodir field,4444332,44924,,http://www.subseaiq.com/data/Project.aspx?project_id=713,2014-08-07
-OGF-0058,212,Alvheim,,Norway,NO,"PL088, PL036",410,oil_gas,Producing,2012-10-26,1998,2008,FPSO,confirmed,Sodir field,2845712,,,http://www.subseaiq.com/data/Project.aspx?project_id=212,2014-08-07
+OGF-0058,212,Alvheim,,Norway,NO,"PL088, PL036",,oil_gas,Producing,2012-10-26,1998,2008,FPSO,confirmed,Sodir field,2845712,,,http://www.subseaiq.com/data/Project.aspx?project_id=212,2014-08-07
 OGF-0059,227,Alwyn North,,UK,GB,"3/4a, 3/9a, 3/10b,",126,oil_gas,Producing,2012-08-13,1975,1987,FIXED PLATFORM; SUBSEA TIEBACK,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=227,2014-08-07
 OGF-0060,1339,Amalie,,Denmark,DK,"5604/22, 5604/26, License 7/86",66,oil_gas,Discovery (Appraised),2013-02-12,1991,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1339,2014-08-07
 OGF-0061,168,Amberjack,,US,US,"Mississippi Canyon 108, 109, 110",319,oil_gas,Producing,2011-11-02,1983,1991,FIXED PLATFORM,confirmed,BOEM field,,,MC109,http://www.subseaiq.com/data/Project.aspx?project_id=168,2014-08-07
@@ -500,7 +500,7 @@ OGF-0498,697,Crackerjack,,US,US,6864,38,,Bright Spot,2012-11-01,,,,not_confirmed
 OGF-0499,863,Craigow,,Australia,AU,T/47P,,,Non-Commercial,2011-01-04,,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=863,2014-08-07
 OGF-0500,1739,Crathes,,UK,GB,P1617: 21/13a,94,oil,Discovery (Drilled),2013-12-19,2011,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1739,2014-08-07
 OGF-0501,324,Cravo,,Angola,AO,17,1357,oil,Under Development,2012-03-26,1999,,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=324,2014-08-07
-OGF-0502,695,Crawford,,UK,GB,9/28a - P.209,117,oil,Discovery (Appraised),2012-10-04,2007,1989,FIXED PLATFORM; SUBSEA TIEBACK,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=695,2014-08-07
+OGF-0502,695,Crawford,,UK,GB,9/28a - P.209,117,oil,Discovery (Appraised),2012-10-04,1975,1989,FIXED PLATFORM; SUBSEA TIEBACK,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=695,2014-08-07
 OGF-0503,1072,Crazy Horse,,UK,GB,P1650,,,Bright Spot,2012-02-13,,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1072,2014-08-07
 OGF-0504,479,"Crimp, 30/6-28S",30/6-28S,Norway,NO,PL 053,,oil,Discovery (Drilled),2013-10-03,2012,,FIXED PLATFORM; SUBSEA TIEBACK,confirmed,Sodir discovery,,21660341,,http://www.subseaiq.com/data/Project.aspx?project_id=479,2014-08-07
 OGF-0505,471,Criollo,,US,US,Green Canyon 685,1248,oil,Discovery (Drilled),2012-07-25,2009,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=471,2014-08-07
@@ -529,7 +529,7 @@ OGF-0527,523,D9,,India,IN,D9,2754,,Drilled (Status Unknown),2009-10-23,,,,not_co
 OGF-0528,1354,Dabakan,,Philippines,PH,Service Contract 56,1829,gas,Discovery (Drilled),2013-02-14,2009,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1354,2014-08-07
 OGF-0529,657,Daggerboard,,US,US,West Cameron 245,24,gas,Bright Spot,2010-02-18,,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=657,2014-08-07
 OGF-0530,1431,Dagmar,,Denmark,DK,5504/15,34,,Producing,2013-03-05,1983,1991,FIXED PLATFORM,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1431,2014-08-07
-OGF-0531,712,Dahoma,,Ghana,GH,West Cape Three Points,4390,,Non-Commercial,2011-08-24,,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=712,2014-08-07
+OGF-0531,712,Dahoma,,Ghana,GH,West Cape Three Points,1564,,Non-Commercial,2011-08-24,,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=712,2014-08-07
 OGF-0532,446,Dai Hung (Big Bear),Big Bear,Viet nam,VN,Block 05.1A,110,oil,Producing,2010-03-17,,1994,FIXED PLATFORM; FPU/FPS,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=446,2014-08-07
 OGF-0533,1546,Dai Nguyet,,Viet nam,VN,"05-1b, 05-1c",118,gas,Discovery (Drilled),2013-06-06,2013,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1546,2014-08-07
 OGF-0534,248,Dalia,,Angola,AO,17,1500,oil,Producing,2012-10-26,1997,2006,FPSO,later_phase_only,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=248,2014-08-07
@@ -572,7 +572,7 @@ OGF-0570,131,Devils Island,,US,US,Garden Banks 344 East,767,oil_gas,Drilled (Sta
 OGF-0571,152,Devils Tower,,US,US,Mississippi Canyon 773,1710,oil_gas,Producing,2009-02-11,2000,2004,SPAR,confirmed,BOEM field,,,MC773,http://www.subseaiq.com/data/Project.aspx?project_id=152,2014-08-07
 OGF-0572,1263,Dhirubhai (D1-D3),D1-D3,India,IN,KG-D6,1700,,Producing,2013-01-18,,2009,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1263,2014-08-07
 OGF-0573,1483,Diaman,,Gabon,GA,Diaba Block G4-223,1700,,Discovery (Drilled),2013-08-22,2013,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1483,2014-08-07
-OGF-0574,1206,Diamond,,US,US,Lloyd Ridge 370,3042,gas,Discovery (Drilled),2012-07-25,2008,,,confirmed,BOEM field,,,MC445,http://www.subseaiq.com/data/Project.aspx?project_id=1206,2014-08-07
+OGF-0574,1206,Diamond,,US,US,Lloyd Ridge 370,3042,gas,Discovery (Drilled),2012-07-25,2008,,,doubtful,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1206,2014-08-07
 OGF-0575,315,Diana,,US,US,"East Breaks 945, 946,988, 989",1420,oil_gas,Producing,2012-12-05,1990,2000,DDCV,confirmed,BOEM field,,,EB945,http://www.subseaiq.com/data/Project.aspx?project_id=315,2014-08-07
 OGF-0576,315,Diana South,,US,US,"Alaminos Canyon 21, 22, 65, 66",1463,oil_gas,Producing,2012-12-05,1997,2000,DDCV,confirmed,BOEM field,,,AC065,http://www.subseaiq.com/data/Project.aspx?project_id=315,2014-08-07
 OGF-0577,453,Didon,,Tunisia,TN,Didon Concenssion,75,oil,Producing - Under Dev.,2013-05-29,1975,1998,FIXED PLATFORM; FSO/FSU,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=453,2014-08-07
@@ -941,7 +941,7 @@ OGF-0939,1588,Hua Hin,,Thailand,TH,G4/50,,,Bright Spot,,,,,not_confirmed,,,,,htt
 OGF-0940,1504,Hudson,,UK,GB,"P472, P570, 210/24a",159,oil,Producing,2013-04-25,1987,1993,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1504,2014-08-07
 OGF-0941,549,Huldra,,Norway,NO,"PL051, 30/2, 30/3",125,gas,Producing,2013-04-17,1982,2001,FIXED PLATFORM; SEMISUB,confirmed,Sodir discovery;Sodir field,97002,44372,,http://www.subseaiq.com/data/Project.aspx?project_id=549,2014-08-07
 OGF-0942,484,"Hummingbird, EW 834",,US,US,Ewing Bank 834,364,gas,Drilled (Status Unknown),2012-05-24,,,,doubtful,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=484,2014-08-07
-OGF-0943,701,Huna,,US,US,BM-C-42,152,oil,Discovery (Drilled),2012-02-01,2010,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=701,2014-08-07
+OGF-0943,701,Huna,,Brazil,BR,BM-C-42,152,oil,Discovery (Drilled),2012-02-01,2010,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=701,2014-08-07
 OGF-0944,639,Hungo,,Angola,AO,Block 15,1203,oil,Producing,2012-07-09,1998,2005,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=639,2014-08-07
 OGF-0945,902,Huntington,,UK,GB,"P1114, 22/14b",91,oil,Producing,2013-07-18,2007,2013,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=902,2014-08-07
 OGF-0946,586,Hurricane,,UK,GB,29/10b,,oil,Discovery (Appraised),2014-01-10,1995,,FPU/FPS,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=586,2014-08-07
@@ -1483,7 +1483,7 @@ OGF-1481,1408,Ofon,,Nigeria,NG,Oil Mining Lease 102,40,gas,Producing - Under Dev
 OGF-1482,1255,Ogna,,Norway,NO,PL453S; Block 8/5,72,,Non-Commercial,2013-03-01,,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1255,2014-08-07
 OGF-1483,1518,Ogo,,Nigeria,NG,OPL 310,100,oil,Discovery (Drilled),2014-03-27,2013,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1518,2014-08-07
 OGF-1484,610,Oi,,New Zealand,NZ,PMP 38158,120,,Bright Spot,2014-03-19,,,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=610,2014-08-07
-OGF-1485,727,Oki East,,Sao Tome and Principe,ST,JDZ Block 4,3840,,Drilled (Status Unknown),2010-01-08,,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=727,2014-08-07
+OGF-1485,727,Oki East,,Sao Tome and Principe,ST,JDZ Block 4,2072.64,,Drilled (Status Unknown),2010-01-08,,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=727,2014-08-07
 OGF-1486,1159,Okoro,,Nigeria,NG,OML 112,14,oil_gas,Producing - Under Dev.,2013-08-28,1973,2008,FIXED PLATFORM; FPSO; MOPU,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1159,2014-08-07
 OGF-1487,1159,Okoro East,,Nigeria,NG,OML 112,,oil_gas,Producing,2013-08-28,2012,2012,FIXED PLATFORM; FPSO; MOPU,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1159,2014-08-07
 OGF-1488,1673,Okula,,Gabon,GA,Mbeli Block,,,Bright Spot,2014-03-21,,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1673,2014-08-07
@@ -2029,7 +2029,7 @@ OGF-2027,286,Vega South,,Norway,NO,"PL090C, 35/11",380,gas,Producing,2013-11-12,
 OGF-2028,492,Venture,,Canada,CA,,22,gas,Producing,2009-08-05,1979,1999,FIXED PLATFORM,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=492,2014-08-07
 OGF-2029,253,Venus,,Angola,AO,Block 31,2000,oil,Producing - Under Dev.,2013-09-11,2004,,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=253,2014-08-07
 OGF-2030,545,Venus B-1,,Sierra Leone,SL,SL 6/07,1798,,Discovery (Drilled),2009-09-16,2009,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=545,2014-08-07
-OGF-2031,1397,Verdande,,Norway,NO,PL484: 6608/10,371,,Exploratory Drilling,2014-04-11,,,,confirmed,Sodir discovery;Sodir field;world projects table,42002481,28975188,,http://www.subseaiq.com/data/Project.aspx?project_id=1397,2014-08-07
+OGF-2031,1397,Verdande,,Norway,NO,PL484: 6608/10,371,,Exploratory Drilling,2014-04-11,,,,doubtful,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1397,2014-08-07
 OGF-2032,751,Ververis,,Norway,NO,"PL395, 7226/2",341,gas,Discovery (Drilled),2013-05-13,2008,,,confirmed,Sodir discovery,,5010034,,http://www.subseaiq.com/data/Project.aspx?project_id=751,2014-08-07
 OGF-2033,549,Veslefrikk,,Norway,NO,"30/3, 30/6, 30/3-7, 30/3-9",185,oil,Producing,2013-04-17,1981,1989,FIXED PLATFORM; SEMISUB,confirmed,Sodir discovery;Sodir field,43618,44378,,http://www.subseaiq.com/data/Project.aspx?project_id=549,2014-08-07
 OGF-2034,548,Vesuvio,,Brazil,BR,BM-C-43,140,oil,Discovery (Appraised),2012-02-01,2009,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=548,2014-08-07

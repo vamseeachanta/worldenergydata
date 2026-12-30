@@ -909,8 +909,8 @@ datasets:
     web pages; every row cites its subseaiq.com page, snapshot 7 August 2014. Basis
     for publication: owner statement of 30 December 2026 ("We have abstracted the
     data. We have full rights. This has been obtained from public websites over
-    time."). No licence from the website is claimed. Every value is of 2014; no value
-    is a regulator''s value.'
+    time."). No licence from the website is claimed. See WORLD_FIELDS_2014.md
+    for corrections, exclusions and later identity checks.'
   status: curated
   as_of: '2014-08-07'
   schema_version: 1
@@ -937,7 +937,7 @@ datasets:
     required: false
   - name: COUNTRY
     type: string
-    description: Country as written in 2014
+    description: Country after documented corrections
     unit: ''
     required: true
   - name: COUNTRY_CODE
@@ -952,7 +952,7 @@ datasets:
     required: false
   - name: WATER_DEPTH_M
     type: number
-    description: Water depth as of 2014
+    description: Positive water depth after review, blank when unavailable
     unit: m
     required: false
   - name: FLUID
@@ -976,7 +976,7 @@ datasets:
     required: false
   - name: DISCOVERY_YEAR
     type: integer
-    description: Discovery year
+    description: Discovery year after documented corrections
     unit: year
     required: false
   - name: FIRST_PRODUCTION_YEAR
@@ -1036,7 +1036,7 @@ datasets:
   path: data/modules/offshore_assets/curated/world_facilities_2014.csv
   format: csv
   description: Production facilities of 2014 on the projects of world_fields_2014.csv;
-    same origin, basis and snapshot. Join on SOURCE_PROJECT_ID.
+    same origin, basis and snapshot. Five rows lack a field with the same SOURCE_PROJECT_ID.
   status: curated
   as_of: '2014-08-07'
   schema_version: 1
@@ -1068,7 +1068,7 @@ datasets:
     required: false
   - name: COUNTRY
     type: string
-    description: Country as written in 2014
+    description: Country after documented corrections
     unit: ''
     required: true
   - name: COUNTRY_CODE
@@ -1083,7 +1083,7 @@ datasets:
     required: false
   - name: WATER_DEPTH_M
     type: number
-    description: Water depth as of 2014
+    description: Positive water depth after review, blank when unavailable
     unit: m
     required: false
   - name: FLUID

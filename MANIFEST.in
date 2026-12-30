@@ -1,3 +1,5 @@
 include src/worldenergydata/field_development/terrain_sources.yml
 include src/worldenergydata/field_development/bathymetry_manifest.json
 include src/worldenergydata/field_development/dem_tile_manifest.json
+include data/modules/offshore_assets/curated/world_fields_2014.csv
+include data/modules/offshore_assets/curated/world_facilities_2014.csv

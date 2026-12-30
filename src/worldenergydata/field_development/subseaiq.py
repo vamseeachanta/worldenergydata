@@ -12,15 +12,13 @@ Loads the SubseaIQ-derived field catalog (the public
 each field by an area+block code (e.g. ``GC254`` = Green Canyon 254), so
 matching on field *name* fails (BSEE doesn't name deepwater fields). Matching on
 the SubseaIQ ``BLOCK`` column — parsed to ``(area_abbrev, block_number)`` —
-connects them. Empirically ~22%+ of SubseaIQ GoM fields match the OGOR field-code
-set (rises with more OGOR years / a fuller area map; undeveloped discoveries
-never appear in production data).
+connects them. The public Gulf filter requires positive block evidence.
 
 By default the readers use the public 2014 world field list,
 ``data/modules/offshore_assets/curated/world_fields_2014.csv`` with
 ``world_facilities_2014.csv``: compiled by AceEngineer from public web pages,
-every row citing its subseaiq.com page, snapshot 7 August 2014. Every value is
-of 2014. ``WORLDENERGYDATA_OFFSHORE_ASSETS_DIR`` or
+every row citing its subseaiq.com page, snapshot 7 August 2014. See WORLD_FIELDS_2014.md
+for corrections and gaps. ``WORLDENERGYDATA_OFFSHORE_ASSETS_DIR`` or
 ``WORLDENERGYDATA_PRIVATE_DATA_DIR`` selects a private catalog instead
 (``curated/fields.csv`` and ``curated/production_facilities.csv``).
 """
@@ -34,9 +32,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional
 
+import numpy as np
+
 from worldenergydata.field_development.data_availability import require_available_source
 from worldenergydata.field_development.enums import ConceptType, FluidType
 from worldenergydata.field_development.models import FieldConcept
+from worldenergydata.field_development.site_environment import _finite_number
 from worldenergydata.private_data import offshore_assets_dir
 
 # BOEM Gulf-of-Mexico planning-area name → official abbreviation.
@@ -65,6 +66,7 @@ AREA_ABBR: dict[str, str] = {
     "MUSTANG ISLAND": "MU",
     "MATAGORDA ISLAND": "MI",
     "LUND": "LU",
+    "SIGSBEE ESCARPMENT": "SE",
     "SOUTH PASS": "SP",
     "SOUTH PELTO": "PL",
     "BRETON SOUND": "BS",
@@ -78,9 +80,10 @@ AREA_ABBR: dict[str, str] = {
 }
 
 
-PUBLIC_CURATED = (
-    Path(__file__).resolve().parents[3] / "data/modules/offshore_assets/curated"
-)
+PUBLIC_CURATED = Path(__file__).resolve().parent
+if not (PUBLIC_CURATED / "world_fields_2014.csv").is_file():
+    # Source checkout and editable installations use the canonical data files.
+    PUBLIC_CURATED = PUBLIC_CURATED.parents[2] / "data/modules/offshore_assets/curated"
 PUBLIC_FIELDS = PUBLIC_CURATED / "world_fields_2014.csv"
 PUBLIC_FACILITIES = PUBLIC_CURATED / "world_facilities_2014.csv"
 PUBLIC_SOURCE = (
@@ -121,10 +124,27 @@ def _row_id(row: dict) -> str:
 
 
 def _is_gom(row: dict) -> bool:
+    """CSV text row with an explicit Gulf flag or a US Gulf lease block."""
     flag = row.get("US_GOM_FLAG")
     if flag is not None:
-        return flag.strip() == "Y"
-    return (row.get("COUNTRY_CODE") or "").strip() == "US"
+        return isinstance(flag, str) and flag.strip() == "Y"
+    country, block = row.get("COUNTRY_CODE"), row.get("BLOCK")
+    if (
+        not isinstance(country, str)
+        or country.strip() != "US"
+        or not isinstance(block, str)
+    ):
+        return False
+    key = bsee_block_key(block)
+    if key and key[0] in AREA_ABBR.values():
+        return True
+    # Gulf leases in the snapshot without an unambiguous numeric BOEM key.
+    return bool(
+        re.fullmatch(
+            r"(?:HIGH ISLAND A[0-9]+|LOUISIANA STATE 340|MISSISSIPPI 431)",
+            block.split(",")[0].strip().upper(),
+        )
+    )
 
 
 # SubseaIQ production-facility HOST_TYPE → playbook ConceptType.
@@ -217,11 +237,25 @@ def _year(text: str) -> Optional[int]:
     return int(m.group(0)) if m else None
 
 
-def _float(text: str) -> Optional[float]:
-    try:
-        return float(str(text).replace(",", ""))
-    except (TypeError, ValueError):
+def _float(text: object) -> Optional[float]:
+    """Positive finite depth or None. Accept real scalars and decimal CSV text."""
+    if isinstance(text, str):
+        text = text.strip()
+        if not re.fullmatch(
+            r"\+?(?:(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?",
+            text,
+        ):
+            return None
+        text = text.replace(",", "")
+    elif isinstance(text, (bool, np.timedelta64)) or not isinstance(
+        text, (int, float, np.integer, np.floating)
+    ):
         return None
+    try:
+        value = float(text)
+    except OverflowError:
+        return None
+    return value if _finite_number(value) and value > 0 else None
 
 
 def _load_facility_picks(
@@ -325,7 +359,7 @@ def build_bsee_crosswalk(
             like ``"GC254"``, ``"WD030"``). Parsed to ``(area, block)`` keys.
         csv_path: Field table path; defaults as for :func:`load_subseaiq_fields`.
         gom_only: If True (default), only US Gulf rows: ``US_GOM_FLAG`` is ``Y``
-            where the column exists, otherwise ``COUNTRY_CODE`` is ``US``.
+            where the column exists, otherwise a US Gulf block is required.
 
     Returns:
         One :class:`CrosswalkRow` per (GoM) SubseaIQ field.

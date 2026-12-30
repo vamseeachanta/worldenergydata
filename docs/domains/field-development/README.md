@@ -55,7 +55,7 @@ diagram-as-code pipeline. ~70 sourced references + an uncertainty-flags section.
   hardware catalogs (`subsea/`), public FDP costs (`cost/`).
 - **World field list of 2014** (`data/modules/offshore_assets/curated/world_fields_2014.csv`
   and `world_facilities_2014.csv`, public): 2,149 fields and 836 facilities,
-  every value of 2014 (snapshot 7 August 2014), compiled by AceEngineer from
+  snapshot of 7 August 2014 with documented corrections, compiled by AceEngineer from
   public web pages, each row citing its subseaiq.com page. See
   [the notes](../../../data/modules/offshore_assets/curated/WORLD_FIELDS_2014.md)
   for its origin, the check against public lists and the depth check against
@@ -82,5 +82,5 @@ interop, #579 layout optimization, #580 equipment-3D.
 The join key is the **BOEM block**, not the field name. SubseaIQ `BLOCK`
 ("Green Canyon 254") parses to `(GC, 254)` → BSEE OGOR-A field code `GC254`.
 `subseaiq.build_bsee_crosswalk` runs on the public 2014 table by default
-(US rows). The historical crosswalk file and its measured match rates stay
+(US Gulf blocks only unless `gom_only=False`). The historical crosswalk file and its measured match rates stay
 withheld.
