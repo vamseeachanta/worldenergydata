@@ -395,7 +395,9 @@ def test_lng_cost_scope_cannot_be_a_loan_or_financing_package(scope):
 
 def test_lng_total_may_include_financing_when_the_field_says_so():
     scope = "FID estimate including financing and reserves"
-    mp.validate(mp.LNG, [lng_row(COST_SCOPE=scope, FINANCING_COSTS="included")], [source()])
+    mp.validate(
+        mp.LNG, [lng_row(COST_SCOPE=scope, FINANCING_COSTS="included")], [source()]
+    )
     with pytest.raises(ValueError, match="FINANCING_COSTS"):
         mp.validate(mp.LNG, [lng_row(COST_SCOPE=scope)], [source()])
 
@@ -423,7 +425,9 @@ def test_financing_packages_are_not_recorded_as_lng_costs():
     """Dec 2026 review: a loan is not a cost; totals with financing say so in a field."""
     rows = {r["LNG_PROJECT_ID"]: r for r in mp.load_lng_export_terminals(ROOT)}
     for rid in ("plaquemines_p1", "plaquemines_p2", "cp2_lng_p1", "cp2_lng_p2"):
-        assert not rows[rid]["ANNOUNCED_COST_MM"] and not rows[rid]["LATEST_COST_MM"], rid
+        assert (
+            not rows[rid]["ANNOUNCED_COST_MM"] and not rows[rid]["LATEST_COST_MM"]
+        ), rid
         assert "financing" in rows[rid]["NOTES"], rid
     assert rows["rio_grande_lng_p1"]["ANNOUNCED_COST_MM"] == "18000"
     assert rows["commonwealth_lng"]["ANNOUNCED_COST_MM"] == "13000"
