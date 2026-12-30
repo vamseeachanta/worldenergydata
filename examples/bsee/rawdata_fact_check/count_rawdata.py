@@ -39,12 +39,13 @@ import csv
 import hashlib
 import io
 import json
+import math
 import re
 import statistics
 import sys
 import urllib.request
 import zipfile
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 FILES = {
@@ -70,7 +71,14 @@ DATE = re.compile(r"\s*(\d{1,2})/(\d{1,2})/(\d{4})")
 def mdy(text):
     """Return (year, month, day) from an m/d/yyyy string, or None."""
     m = DATE.match(text or "")
-    return (int(m.group(3)), int(m.group(1)), int(m.group(2))) if m else None
+    if not m:
+        return None
+    month, day, year = map(int, m.groups())
+    try:
+        date(year, month, day)
+    except ValueError:
+        return None
+    return year, month, day
 
 
 def fetch(data_dir: Path) -> dict:
@@ -149,7 +157,9 @@ def count_permits(permits: list[dict], first_year: int, last_year: int) -> dict:
         if label == "Other":
             other_codes[r["RIG_TYPE_CODE"].strip().upper() or "(blank)"] += 1
         if r["WATER_DEPTH"].strip():
-            depth[label].append(float(r["WATER_DEPTH"]))
+            feet = float(r["WATER_DEPTH"])
+            if math.isfinite(feet):
+                depth[label].append(feet)
     rows = [
         {"year": y, "total": sum(table[y].values()), **{k: table[y][k] for k in LABELS}}
         for y in years
