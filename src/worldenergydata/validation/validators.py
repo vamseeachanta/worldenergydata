@@ -302,7 +302,9 @@ class DataValidator:
         fields = rule.get("fields", [])
         if len(fields) < 2:
             return
-        CrossFieldRules.validate_date_consistency(record, fields[0], fields[1])
+        CrossFieldRules.validate_date_consistency(
+            record, fields[0], fields[1], allow_equal=rule.get("allow_equal", True)
+        )
 
     def _validate_production_consistency_rule(self, record: Dict[str, Any], rule: Dict):
         """Validate production data consistency."""

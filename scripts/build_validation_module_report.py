@@ -270,7 +270,7 @@ document.getElementById('load-comments').addEventListener('change', async event 
 
 
 def render(result: dict) -> str:
-    """Write the report as a single narrative, with calculation values interpolated."""
+    """Render the result dictionary returned by calculate() as a single report."""
     basis = load_basis()
     numbers = report_numbers(result)
 
@@ -298,6 +298,7 @@ def render(result: dict) -> str:
         "tests/unit/validation/test_rules.py": "Static and wrapper rules",
         "tests/unit/validation/test_schema.py": "Dataclass schemas",
         "tests/unit/validation/test_schemas.py": "Object schemas",
+        "tests/unit/validation/test_validation_regressions.py": "Pandas labels and schema constraints",
         "tests/unit/validation/test_validators.py": "Record validators",
     }
     evidence_rows = "\n".join(
@@ -387,7 +388,7 @@ def render(result: dict) -> str:
 <p>Records are supplied as a dictionary, a list of dictionaries or a pandas data frame. A schema name, field definitions and optional cross-field rules are supplied to the record validator [3].</p>
 <p>The return value is an acceptance flag and a list of validation exceptions. Non-strict mode accumulates errors; strict mode raises at the first encountered error. Field, value, rule and zero-based row position are available on the exceptions. A formatted text report is also available. Error counts are issue counts and are not generally rejected-record counts.</p>
 <h3>4.1 Compatible interface used here</h3>
-<p>The following imports select the same schema enumeration used by numeric dispatch. Field types from the alternate schema interface have matching labels but distinct identities; they are not treated as interchangeable.</p>
+<p>This example uses the object schema. The record validator checks numeric ranges for both the object and dataclass schemas by matching the data-type value [3].</p>
 <pre>from worldenergydata.validation import DataValidator
 from worldenergydata.validation.schemas import DataType, FieldSchema, ValidationSchema
 
@@ -400,7 +401,7 @@ schema.add_field(FieldSchema(
 accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <p>The displayed bound symbols are supplied from the public example. The complete calculation is identified in the reference register [3].</p>
 <h3>4.2 Other output interface</h3>
-<p>Direct rule and predefined data-frame validators return a result object with errors, warnings, information and metadata. That interface differs from the record validator's tuple and exception interface. Its generic schema validate method returns an empty result; adding fields alone does not execute field checks through that method [3].</p>
+<p>Direct rule and predefined data-frame validators return a result object with errors, warnings, information and metadata. That interface differs from the record validator's tuple and exception interface. The generic <code>ValidationSchema.validate</code> method in <code>schemas.py</code> runs the declared field checks through <code>DataValidator</code> and returns a result object [3].</p>
 </section>
 <section class="report-section" id="method"><h2>5 Theory and method</h2>
 <p>Range validation is performed by testing an inequality after field type checking. The finite numeric input is denoted x, the lower bound L and the upper bound U; all have the same units [2].</p>
@@ -428,6 +429,7 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <section class="report-section" id="validation"><h2>7 Validation evidence</h2>
 <p>The repository's existing tests are used as evidence of checked software behaviour. The recorded focused execution passed {tests["passed"]} tests with {tests["failed"]} failures; the file-level counts and fingerprints are listed in the appendix [3].</p>
 <p>Existing tests cover schema construction, exception context, result aggregation, required fields, type and range checks, text and date checks, cross-field relationships, file inputs and schema management. The public demonstration contains illustrative energy records; it is not a measured benchmark. No field-measurement acceptance benchmark is established by the inspected validation package, its focused tests or its demonstration [3].</p>
+<p>The lease schema accepts 115 exact two-character area codes. Letters must be uppercase and digits are allowed. The two BSEE lists contain 75 distinct codes [4]. The 40 additional codes are inferred for lease use from bottomhole well locations [5]. Lease applicability is assumed for all 40. The well records alone cannot confirm it.</p>
 <p>Report tests compare every tagged worked-example number and the embedded chart data with fresh module calls. Separate literal anchors check the lower boundary, upper-bound discrepancy and total accepted and rejected counts. The headline accepted count is recomputed from the displayed inputs. Integer comparisons are exact; displayed percentages use a half-unit tolerance in the last displayed digit.</p>
 <p>The generated report is compared with a fresh build using displayed precision. Calculation-source fingerprints detect a change requiring regeneration. These tests establish calculation consistency and the stated boundary cases; they do not establish general conformance or engineering acceptance.</p>
 <p>Fingerprints are calculated after CRLF line endings are normalized to LF; every other source byte remains significant. Changes to any listed validation source or test file, including comment-only edits, require both the focused validation tests and the report tests even when automated path selection omits the report tests. When a test fingerprint changes, the recorded existing-test command is rerun and the per-file counts and fingerprints in <code>basis.json</code> are refreshed from the actual results before the rebuild command in Section 9 is run.</p>
@@ -435,11 +437,11 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <section class="report-section" id="recommendations"><h2>8 Limits and recommendations</h2>
 <p>Use is limited to contracts whose checks have been exercised explicitly. The following controls are derived from the implementation and the public range criteria [2, 3].</p>
 <h3>8.1 Limits of use</h3>
-<p>The following limits are observations from code inspection. The alternate-enumeration and generic-schema defects are also characterized by strict expected-failure tests; correcting either defect requires its expected-failure marker to be removed and the report to be updated.</p>
-<p>Numeric range dispatch keys on the data-type value, so both schema enumerations reach the range check, and the generic schema validate method runs the field checks (#1093). Numeric strings and booleans can pass its numeric type checks; nulls and non-finite values require caller checks. Range checks do not perform unit conversion. A missing required key can contribute multiple issues, and unknown cross-field rule types are silently ignored. Precision, scale, default values and named custom-validator declarations are stored without enforcement in the demonstrated record workflow.</p>
+<p>The report tests check both schema interfaces at the inclusive upper limit and above it. The dataclass in <code>schema.py</code> accepts ordered, finite real bounds, including NumPy integers and floats. A bound of <code>None</code> leaves that side open. Booleans, durations and text are invalid bounds [3].</p>
+<p>For record values, required fields reject missing scalars and empty strings. Numeric strings and booleans can still pass numeric type checks. Callers need to check optional nulls and non-finite measurements. Range checks do not perform unit conversion. A missing required key can contribute multiple issues, and unknown cross-field rule types are silently ignored. Precision, scale, default values and named custom-validator declarations are stored without enforcement in the demonstrated record workflow.</p>
 <p>Object-style cross-field rules in predefined data-frame schemas differ from the dictionary rules expected by the record validator. Several predefined column names and metadata field names also differ. File extension support does not establish data-contract compatibility; file workflows are not qualified by this example. Dataset values are logged by the existing validator, so logging configuration is part of application data handling.</p>
 <h3>8.2 Recommendations</h3>
-<ol><li>Use the demonstrated schema imports and add an application regression that rejects a value outside each supplied limit. Unify the schema enumeration before documenting the two interfaces as interchangeable [3].</li>
+<ol><li>Use the demonstrated schema imports and add an application regression that rejects a value outside each supplied limit. Verify cross-field rules separately for each interface [3].</li>
 <li>When the data contract has an exclusive bound, apply a separate strict inequality check before accepting the data. Trigger rejection at equality to the exclusive upper bound, as required by the public reference [2].</li>
 <li>Require finite numeric values and explicit units before range checking. Add regression cases for nulls, numeric strings and booleans before extending use to those input categories [3].</li>
 <li>Record whether cross-field checks actually executed, reject unknown rule types and qualify each predefined schema through its intended entry point before using it as an acceptance gate [3].</li>
@@ -454,7 +456,9 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <li>[2] Validation specification draft 2020-12: clauses 6.2.2 (maximum), 6.2.3 (exclusiveMaximum), 6.2.4 (minimum).</li>
 <li>[3] Implementation: <code>src/worldenergydata/validation/</code>; main workflow: <code>validators.py</code>, <code>schemas.py</code> and <code>rules.py</code>. Alternate interface: <code>schema.py</code>. Result containers: <code>base.py</code>. Exception interface: <code>exceptions.py</code>.</li>
 <li>[3] Public illustrative energy demonstration: <code>tests/demo_validation.py</code>. Existing focused test files and their fingerprints appear in Table 10.1. Calculation consistency and literal anchors: <code>tests/unit/reports/test_validation_module_report.py</code>.</li>
-<li>[3] Report calculation: <code>scripts/build_validation_module_report.py</code>. Layout and inlined stylesheet exemplar: <code>{STYLE_SOURCE}</code>; the requested document body class is applied.</li></ul>
+<li>[3] Report calculation: <code>scripts/build_validation_module_report.py</code>. Layout and inlined stylesheet exemplar: <code>{STYLE_SOURCE}</code>; the requested document body class is applied.</li>
+<li>[4] BSEE <a href="https://www.data.bsee.gov/Main/HtmlPage.aspx?page=leaseListFields">Lease List</a> and <a href="https://www.data.bsee.gov/Mapping/Files/protclip_meta.html">protraction metadata</a>, checked 2026-12-30. The lists share 62 codes, giving 68 + 69 − 62 = 75 distinct codes.</li>
+<li>[5] BSEE well snapshot, <code>data/modules/bsee/current/wells/well_data.csv</code>, checked 2026-12-30. Grouping <code>BOTM_AREA_CODE</code> by <code>REGION_CODE</code> and excluding codes in [4] leaves 10 Pacific, 24 Alaska and 6 Atlantic codes. BOEM defines <a href="https://www.data.boem.gov/Well/Borehole/FieldDefinitions.aspx">BOTM_AREA_CODE</a> for a well’s bottomhole location. Its <a href="https://www.data.boem.gov/Leasing/LeaseAreaBlock/FieldDefinitions.aspx">lease area and block definitions</a> describe <code>AREA_CODE</code> without listing valid codes. Lease use of these 40 codes is assumed.</li></ul>
 <pre>PYTHONPATH=src uv run --no-project --with pandas --with PyYAML python scripts/build_validation_module_report.py</pre>
 <p>The source receipts record the responses used to transcribe the public example; network access is not required to rebuild this report.</p>
 <details><summary>Existing-test source locators</summary><ul>{evidence_locators}</ul></details>
@@ -490,6 +494,9 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <ol id="comment-list"></ol><button id="save-comments" type="button">Save comments beside report</button>
 <label for="load-comments">Load saved comments</label><input id="load-comments" type="file" accept=".json,application/json">
 <p id="comment-status" aria-live="polite">No comments have been added.</p></aside>
+<aside id="continual-improvement"><h2>Continual improvement</h2>
+<p>Check future validation changes against independent reference cases, including
+exclusive limits. Check the inferred codes against regional lease records as they become available.</p></aside>
 <script id="calculation" type="application/json">{json.dumps(result, ensure_ascii=False, allow_nan=False)}</script>
 <script id="change-data" type="application/json">{json.dumps(CHANGES, ensure_ascii=False)}</script>
 <script>{INTERACTIONS}</script>

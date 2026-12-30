@@ -17,7 +17,7 @@ class ValidationError(Exception):
     def format_message(self):
         """Format error message with context."""
         parts = [self.message]
-        if self.field:
+        if self.field is not None:
             parts.append(f"Field: {self.field}")
         if self.value is not None:
             parts.append(f"Value: {self.value}")
@@ -66,14 +66,14 @@ class CrossFieldValidationError(ValidationError):
     """Exception for cross-field dependency failures."""
 
     def __init__(self, message, fields=None, **kwargs):
-        self.fields = fields or []
+        self.fields = [] if fields is None else list(fields)
         super().__init__(message, **kwargs)
 
     def format_message(self):
         """Format error message with multiple fields."""
         parts = [self.message]
         if self.fields:
-            parts.append(f"Fields: {', '.join(self.fields)}")
+            parts.append(f"Fields: {', '.join(map(str, self.fields))}")
         if self.rule:
             parts.append(f"Rule: {self.rule}")
         return " | ".join(parts)

@@ -2,10 +2,15 @@
 Validation schema definitions for energy data.
 """
 
+import math
 import re
+from copy import deepcopy
 from dataclasses import dataclass, field
 from enum import Enum
+from numbers import Real
 from typing import Any, Dict, List, Optional, Union
+
+import numpy as np
 
 
 class DataType(Enum):
@@ -55,12 +60,26 @@ class FieldSchema:
     unit: Optional[str] = None
 
     def __post_init__(self):
-        """Validate field schema configuration."""
+        """Check patterns and ordered bounds. None leaves a bound unset.
+
+        Numeric bounds accept finite real scalars, including NumPy integers
+        and floats. Booleans and durations are not numeric limits.
+        """
         if self.pattern:
             try:
                 re.compile(self.pattern)
             except re.error as e:
                 raise ValueError(f"Invalid regex pattern for field {self.name}: {e}")
+
+        for bound in (self.min_value, self.max_value):
+            if bound is not None and (
+                isinstance(bound, (bool, np.bool_, np.timedelta64))
+                or not isinstance(bound, Real)
+                or not math.isfinite(bound)
+            ):
+                raise ValueError(
+                    f"Expected a finite numeric bound for field {self.name}"
+                )
 
         if self.min_value is not None and self.max_value is not None:
             if self.min_value > self.max_value:
@@ -122,18 +141,18 @@ class ValidationSchema:
                     "min_length": f.min_length,
                     "max_length": f.max_length,
                     "pattern": f.pattern,
-                    "allowed_values": f.allowed_values,
+                    "allowed_values": deepcopy(f.allowed_values),
                     "date_format": f.date_format.value if f.date_format else None,
                     "precision": f.precision,
                     "scale": f.scale,
-                    "default_value": f.default_value,
+                    "default_value": deepcopy(f.default_value),
                     "description": f.description,
                     "unit": f.unit,
                 }
                 for f in self.fields
             ],
-            "cross_field_rules": self.cross_field_rules,
-            "custom_validators": self.custom_validators,
+            "cross_field_rules": deepcopy(self.cross_field_rules),
+            "custom_validators": deepcopy(self.custom_validators),
         }
 
 
@@ -199,19 +218,20 @@ class BSEESchemas:
             )
         )
 
-        # Water production volume
-        schema.add_field(
-            FieldSchema(
-                name="MON_W_PROD_VOL",
-                data_type=DataType.FLOAT,
-                required=False,
-                nullable=True,
-                min_value=0,
-                max_value=10000000,
-                unit="barrels",
-                description="Monthly water production volume",
+        # OGOR-A water volume and the legacy alias share the same limits.
+        for name in ("MON_WTR_PROD_VOL", "MON_W_PROD_VOL"):
+            schema.add_field(
+                FieldSchema(
+                    name=name,
+                    data_type=DataType.FLOAT,
+                    required=False,
+                    nullable=True,
+                    min_value=0,
+                    max_value=10000000,
+                    unit="barrels",
+                    description="Monthly water production volume",
+                )
             )
-        )
 
         # Days on production
         schema.add_field(
@@ -242,7 +262,12 @@ class BSEESchemas:
             {
                 "type": "production_consistency",
                 "description": "If DAYS_ON_PROD is 0, all production volumes should be 0",
-                "fields": ["DAYS_ON_PROD", "MON_O_PROD_VOL", "MON_G_PROD_VOL"],
+                "fields": [
+                    "DAYS_ON_PROD",
+                    "MON_O_PROD_VOL",
+                    "MON_G_PROD_VOL",
+                    "MON_WTR_PROD_VOL",
+                ],
             }
         )
 
@@ -368,7 +393,7 @@ class BSEESchemas:
 
     @staticmethod
     def lease_schema() -> ValidationSchema:
-        """Schema for BSEE lease data."""
+        """Build a lease schema requiring an exact BSEE area code."""
         schema = ValidationSchema(
             name="BSEE_Lease",
             version="1.0.0",
@@ -393,8 +418,22 @@ class BSEESchemas:
                 name="AREA_CODE",
                 data_type=DataType.STRING,
                 required=True,
-                allowed_values=["GOM", "PAC", "ATL", "ALA"],
-                description="Lease area code",
+                # BSEE codes checked 2026-12-30. The Lease List (68) and
+                # protraction metadata (69) share 62 codes, giving 75 in all.
+                # https://www.data.bsee.gov/Main/HtmlPage.aspx?page=leaseListFields
+                # https://www.data.bsee.gov/Mapping/Files/protclip_meta.html
+                # Lease applicability is assumed for the last 40 codes. They occur
+                # as BOTM_AREA_CODE in data/modules/bsee/current/wells/well_data.csv
+                # (57,533 wells), which records bottomhole locations.
+                allowed_values=(
+                    "AB AC AM AP AT BA BM BS CA CC CD CE CH CP CS DC DD DT EB EC EF EI "
+                    "EL EW FM FP GA GB GC GH GI GV HC HE HH HI KC KW LL LP LS LU MA MC "
+                    "MI MO MP MQ MU PA PB PE PI PL PN PR PS RK SA SE SM SP SS ST SX TP "
+                    "TS TV VK VN VR WC WD WP WR "
+                    "0F 0G 3A AF AN BI BP BR BW CB DI FI HB HY IB IL JV KO KR LA "
+                    "LB LC MK NO NP NS SC SF SI SL SR U3 U4 UK V4 V5 V6 V7 WI YA"
+                ).split(),
+                description="Exact uppercase two-character BSEE area code",
             )
         )
 
@@ -436,6 +475,7 @@ class BSEESchemas:
         schema.add_cross_field_rule(
             {
                 "type": "date_consistency",
+                "allow_equal": False,
                 "description": "Lease expiration date must be after effective date",
                 "fields": ["LEASE_EFF_DATE", "LEASE_EXPIR_DATE"],
             }
