@@ -1,6 +1,6 @@
 # Other large energy and industry projects
 
-The [project table](megaprojects_energy_industry_projects.csv) holds 63 projects approved in 2000 or later. They span seven kinds and 27 countries or cross-border pairs, which name 29 countries. Table 1 counts each country of a cross-border pair. Every row has a size and unit, an approval date, a start year, a cost at approval and a latest or final cost, each with currency and money year. The [source register](megaprojects_energy_industry_projects_sources.csv) has 320 references. Of these, 311 were opened on 29 December 2026 and 7 on 30 December 2026. The other two could not be opened, and each figure they support also has an opened source.
+The [project table](megaprojects_energy_industry_projects.csv) holds 63 projects approved in 2000 or later. They span seven kinds and 27 countries or cross-border pairs, which name 29 countries. Table 1 counts each country of a cross-border pair. Every row has a size and unit, an approval date, a start year, a cost at approval and a latest or final cost, each with currency and money year. The [source register](megaprojects_energy_industry_projects_sources.csv) has 323 references. The register records 305 opened on 29 December 2026 and 16 on 30 December 2026. The other two could not be opened, and each figure they support also has an opened source.
 
 ## 1. Coverage on 30 December 2026
 
@@ -13,7 +13,7 @@ The [project table](megaprojects_energy_industry_projects.csv) holds 63 projects
 | hydro_power | 11 | 7 | 3 | 55.4 | -11.5 to 378.4 | 6 |
 | hydrogen_ammonia | 8 | 5 | 1 | 28.7 | 0.0 to 58.5 | 3 |
 | nuclear_power | 8 | 6 | 2 | 63.7 | 0.0 to 300.0 | 4 |
-| offshore_wind | 9 | 6 | 1 | 0.0 | -3.8 to 48.0 | 7 |
+| offshore_wind | 9 | 6 | 1 | 0.0 | -3.8 to 48.0 | 6 |
 | refinery_petrochemical | 10 | 9 | 0 | 46.9 | 0.0 to 110.2 | 7 |
 
 Cost growth is the latest or final cost against the cost at approval, in the same currency. It is not inflation adjusted. Medians and ranges use the stored one-decimal `COST_GROWTH_PCT`; a median of an even count is the mean of the middle two. Under status, 48 projects are operating, 6 are partially operating and 9 are under construction. For 13 projects the latest published figure repeats the approval budget, so growth of 0 % means the budget was restated, not that a final account was audited. Only 14 rows carry a cost the source calls final, actual or at completion (`LATEST_COST_IS_FINAL`). Every other growth figure is `provisional`.
@@ -29,14 +29,21 @@ The table is a public sample, not a census. It favours projects whose owners, re
 | `MEGAPROJECT_ID`, `MEGAPROJECT`, `KIND`, `COUNTRY`, `OWNER` | Stable key, public name, one of the seven kinds, host country (a cross-border link names both, e.g. `France and Ireland`) and owner or sponsors. |
 | `SIZE`, `SIZE_UNIT` | `MW` for generation, link transfer capacity or electrolyser input; `bbl/d` for refinery crude throughput; `ktpa` for product capacity (ethylene, polymers, ammonia, urea, hydrogen); `MtCO2/yr` for capture or injection capacity. |
 | `APPROVAL_DATE`, `APPROVAL_YEAR`, `APPROVAL_EVENT` | Date and year of the final investment decision or binding approval, and what the event was (owner decision, cabinet sanction, regulator approval, lender board approval). |
-| `STARTUP_PLANNED`, `STARTUP_ACTUAL`, `STARTUP_EXPECTED` | Start planned at approval, actual date for the same milestone (first power, operation or full commissioning), and the latest expected milestone for unfinished projects. One of actual or expected is required. When the plan gives completion and only first power has happened, the plan goes in `NOTES` (Coastal Virginia). An actual start may not lie after today, and none may lie before approval. |
+| `STARTUP_PLANNED`, `STARTUP_ACTUAL`, `STARTUP_EXPECTED` | Start planned at approval, actual date for the same milestone (first power, operation or full commissioning), and the latest expected milestone for unfinished projects. One of actual or expected is required. When the plan gives completion and only first power has happened, the plan goes in `NOTES` (Coastal Virginia and He Dreiht). An actual start may not lie after today, and none may lie before approval. |
 | `ANNOUNCED_COST_*` | Cost at approval: millions of the stated currency, ISO currency code, money year and whether the figure is approximate. |
 | `LATEST_COST_*`, `LATEST_COST_DATE`, `LATEST_COST_IS_FINAL` | Latest published or final cost, with the date it was published. Final is allowed only for an operating project whose source states a final, actual or completion cost. The cost date may not lie before the approval date (compared at the shorter precision) or after today. |
-| `COST_SCOPE`, `COST_SCOPE_CLASS` | Describe what both figures cover and choose `whole_project` or `construction_only`. The validator treats straight and curly apostrophes alike when checking for a partner's interest or portion. It also checks for shares, stakes, equity interests, scopes beginning with "shareholder contribution" and wording such as "Operator 30% of cost". Deducting a partner's stake still leaves a partial cost. The loan and financing package check skips only the named exclusion, such as "excluding the federal loan guarantee" or "excluding financing costs", and checks the rest of the sentence. Check the wording against the source before using the figure. |
+| `COST_SCOPE`, `COST_SCOPE_CLASS` | Describe what both figures cover and choose `whole_project` or `construction_only`. The validator treats straight and curly apostrophes alike in singular and plural possessives. It treats hyphens and repeated whitespace as spaces when checking for financing packages, including "project finance package". It also checks for shares, stakes, equity interests, scopes beginning with "shareholder contribution" and wording such as "Operator 30% of cost". Deducting a partner's stake still leaves a partial cost. The loan and financing package check skips only the named exclusion, such as "excluding the federal loan guarantee" or "excluding financing costs", and checks the rest of the sentence. Check the wording against the source before using the figure. |
 | `FINANCING_COSTS` | Use `included` or `excluded` only when the evidence establishes the same treatment of interest during construction for both costs. Otherwise use `not_stated` and record any known treatment in `NOTES`. |
 | `STATUS`, `NOTES` | `operating`, `partially_operating`, `under_construction`, `suspended` or `cancelled`, and qualifications such as differing price bases. |
 
 **Derived values.** `COST_PER_UNIT` is the latest cost (or the approval cost when no latest exists) in whole currency units per one `SIZE_UNIT`, for example GBP per MW. `COST_GROWTH_PCT` is latest against approval in the same currency, with `COST_GROWTH_BASIS` set to `final_vs_approval` or `provisional`. `SCHEDULE_SLIP_MONTHS` compares planned and actual start, at month precision when both have a month, otherwise in whole years. No exchange rate or inflation adjustment is applied.
+
+Of the 38 comparable schedules, 11 have month precision and 27 have year precision. A 12-month slip at year precision means the project entered service in the following calendar year.
+
+- **Site C** had a 2024 completion target. We use full operation of all six units in August 2025 as the completion milestone. The first unit began operating in October 2024. Some construction continued after full operation.
+- **Fécamp** had a 2023 commissioning target and entered service in May 2024. First generation in July 2023 was an earlier milestone.
+- **He Dreiht** produced first power in November 2025. The end-2025 target covered the whole farm. Commissioning was still in progress at the September 2026 inauguration, so there is no comparable slip.
+- **Tarbela** uses completion of the last unit for both dates. May 2017 to October 2018 gives 12 + 5 = 17 months.
 
 ## 3. Read before comparing
 

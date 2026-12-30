@@ -74,7 +74,7 @@ def _countries(values):
 
 
 def test_energy_industry_country_counts_in_docs():
-    """README and Table 1 count countries, splitting cross-border pairs (29 and 11)."""
+    """Check country and comparable start counts in the README and Table 1."""
     rows = mp.load_energy_industry_projects(ROOT)
     total = len(_countries(r["COUNTRY"] for r in rows))
     readme = (ROOT / "data" / "modules" / "cost" / "README.md").read_text(
@@ -89,8 +89,24 @@ def test_energy_industry_country_counts_in_docs():
     for kind in {r["KIND"] for r in rows}:
         row = next(x for x in doc.splitlines() if x.startswith(f"| {kind} |"))
         cells = row.split("|")
-        n = len(_countries(r["COUNTRY"] for r in rows if r["KIND"] == kind))
-        assert int(cells[3]) == n, (kind, cells[3], n)
+        projects = [r for r in rows if r["KIND"] == kind]
+        countries = _countries(r["COUNTRY"] for r in projects)
+        assert int(cells[3]) == len(countries), kind
+        starts = sum(
+            bool(r["STARTUP_PLANNED"] and r["STARTUP_ACTUAL"]) for r in projects
+        )
+        assert int(cells[7]) == starts, kind
+
+
+def test_lng_coverage_in_readme():
+    rows = mp.load_lng_export_terminals(ROOT)
+    readme = (CURATED.parent / "README.md").read_text(encoding="utf-8")
+    line = next(x for x in readme.splitlines() if mp.LNG.csv in x)
+    assert f"{len(rows)} LNG" in line
+    costs = sum(bool(r["COST_PER_TPA"]) for r in rows)
+    slips = sum(bool(r["SCHEDULE_SLIP_MONTHS"]) for r in rows)
+    assert f"{costs} unit costs" in line
+    assert f"{slips} schedule comparisons" in line
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.name)
@@ -414,12 +430,42 @@ def test_invalid_lng_inputs(fields, match):
         "Base project financing",
         "Phase 2 financing including remaining construction",
         "Term loan for Train 7",
+        "Construction financing-package",
+        "Construction financing  package",
+        "Project-finance   package",
     ],
 )
 def test_lng_cost_scope_cannot_be_a_loan_or_financing_package(scope):
     row = lng_row(COST_SCOPE=scope, FINANCING_COSTS="included")
     with pytest.raises(ValueError, match="loan or financing package"):
         mp.validate(mp.LNG, [row], [source()])
+
+
+def test_calcasieu_financing_cannot_create_cost_growth():
+    rows = mp.load_lng_export_terminals(ROOT)
+    row = next(r for r in rows if r[mp.LNG.key] == "calcasieu_pass")
+    row.update(
+        ANNOUNCED_COST_MM="5800",
+        ANNOUNCED_COST_CURRENCY="USD",
+        ANNOUNCED_COST_MONEY_YEAR="2019",
+        ANNOUNCED_COST_IS_ESTIMATE="true",
+        COST_SCOPE="2019 project finance package",
+    )
+    row.update(mp.derive_lng(row))
+    assert row["COST_GROWTH_PCT"] == "72.4"  # (10,000 / 5,800 - 1) * 100
+    with pytest.raises(ValueError, match="calcasieu_pass: COST_SCOPE"):
+        mp.validate(mp.LNG, rows, mp.load_sources(mp.LNG, ROOT))
+
+
+def test_lng_notes_distinguish_funding_and_new_capacity():
+    rows = {r[mp.LNG.key]: r for r in mp.load_lng_export_terminals(ROOT)}
+    rio = rows["rio_grande_lng_p1"]
+    assert "debt and equity" in rio["NOTES"]
+    assert "is a loan" not in rio["NOTES"]
+    assert (rio["ANNOUNCED_COST_MM"], rio["COST_PER_TPA"]) == ("18000", "1023")
+    papua = rows["papua_lng"]
+    assert "left blank" not in papua["NOTES"]
+    assert (papua["CAPACITY_MTPA"], papua["COST_PER_TPA"]) == ("4", "3500")
 
 
 def test_lng_total_may_include_financing_when_the_field_says_so():
@@ -865,6 +911,10 @@ def test_energy_industry_every_figure_has_a_field_level_source():
         "Project financing for the plant",
         "Partner's 30 percent interest",
         "Partner’s interest",
+        "Partners' interest",
+        "Sponsors’ portion",
+        "Partners' 30% of the cost",
+        "Project finance package",
         "Sponsor’s 30% of the cost",
         "Partner's portion only",
         "Shareholder contribution",
@@ -885,10 +935,37 @@ def test_energy_industry_scope_refuses_shares_and_financing(scope):
 
 
 @pytest.mark.parametrize(
+    "project, plan, actual, slip, precision, evidence",
+    [
+        ("site_c", "2024", "2025-08", "12", "year", "site-c-full-operation"),
+        ("fecamp_offshore_wind", "2023", "2024-05", "12", "year", "2024_Q2"),
+        ("he_dreiht", "", "2025-11", "", "", "erste-windkraftanlage"),
+        ("tarbela_4th_extension", "2017-05", "2018-10", "17", "month", "agp.gov.pk"),
+    ],
+)
+def test_energy_schedule_uses_matching_milestones(
+    project, plan, actual, slip, precision, evidence
+):
+    spec = mp.ENERGY_INDUSTRY
+    row = next(r for r in mp.load_table(spec, ROOT) if r[spec.key] == project)
+    assert (row["STARTUP_PLANNED"], row["STARTUP_ACTUAL"]) == (plan, actual)
+    assert (row["SCHEDULE_SLIP_MONTHS"], row["SLIP_PRECISION"]) == (slip, precision)
+    sources = [s for s in mp.load_sources(spec, ROOT) if s[spec.key] == project]
+    assert any(
+        evidence in s["URL"] and "STARTUP_ACTUAL" in s["SUPPORTS"].split(";")
+        for s in sources
+    )
+    assert any("STARTUP_PLANNED" in s["SUPPORTS"].split(";") for s in sources) == bool(
+        plan
+    )
+
+
+@pytest.mark.parametrize(
     "scope",
     [
         "Cost excluding the federal loan guarantee",
         "Whole plant, excluding financing costs",
+        "Whole plant, excluding the project finance package",
         "Capital cost including interest during construction",
         "Shared facilities and both trains",
     ],
@@ -1082,6 +1159,58 @@ NOT_TEXT = [
     datetime.timedelta(days=1),
     np.ma.masked,
 ]
+
+
+@pytest.mark.parametrize("value", NOT_TEXT + [np.datetime64("2026-01-01")], ids=repr)
+def test_lng_financing_requires_text_inputs(value):
+    row = lng_row()
+    rid = row[mp.LNG.key]
+    with pytest.raises(TypeError):
+        mp._lng_financing_errors(value, rid, row)
+    with pytest.raises(TypeError):
+        mp._lng_financing_errors([], value, row)
+    with pytest.raises(TypeError):
+        mp._lng_financing_errors([], rid, value)
+    for column in (
+        mp.LNG.key,
+        "COST_SCOPE",
+        "FINANCING_COSTS",
+        "ANNOUNCED_COST_MM",
+        "LATEST_COST_MM",
+    ):
+        with pytest.raises(TypeError):
+            mp._lng_financing_errors([], rid, {**row, column: value})
+
+
+@pytest.mark.parametrize("scope", ["NaN", "None", "???", "123", "n/a"])
+def test_lng_refuses_invalid_scope_text(scope):
+    with pytest.raises(ValueError, match="COST_SCOPE"):
+        mp.validate(mp.LNG, [lng_row(COST_SCOPE=scope)], [source()])
+
+
+def test_lng_financing_checks_identity_and_amounts():
+    row = lng_row()
+    with pytest.raises(ValueError, match="project ID"):
+        mp._lng_financing_errors([], "other", row)
+    errors = []
+    mp._lng_financing_errors(errors, "demo", dict(row, LATEST_COST_MM="nan"))
+    assert any("LATEST_COST_MM" in error for error in errors)
+
+
+@pytest.mark.parametrize(
+    "spec, factory", [(mp.LNG, lng_row), (mp.ENERGY_INDUSTRY, ei_row)]
+)
+def test_row_errors_reports_blank_project_id(spec, factory):
+    row = factory(**{spec.key: ""})
+    assert any(spec.key in error for error in mp._row_errors(spec, row))
+
+
+def test_lng_missing_scope_column():
+    rows = mp.load_lng_export_terminals(ROOT)
+    for row in rows:
+        del row["COST_SCOPE"]
+    with pytest.raises(ValueError, match="COST_SCOPE"):
+        mp.validate(mp.LNG, rows, mp.load_sources(mp.LNG, ROOT))
 
 
 @pytest.mark.parametrize("value", NOT_TEXT, ids=repr)

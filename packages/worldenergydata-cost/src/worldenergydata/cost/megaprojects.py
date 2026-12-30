@@ -9,8 +9,8 @@ Layout under ``data/modules/cost/curated/``:
 * ``megaprojects_data_center_campuses.csv`` and ``..._sources.csv``
 * ``megaprojects_energy_industry_projects.csv`` and ``..._sources.csv``
 
-Every figure is a public, cited statement. Blank means not public or not
-found; nothing is filled by assumption. Derived columns (cost per tpa, cost
+Source rows identify the public figures. Notes flag assumed scope matches.
+Blanks include unknown or incomparable values. Derived columns (cost per tpa, cost
 per MW, cost growth, schedule slip) are computed here, written into the CSV
 for convenience, and recomputed by the tests.
 
@@ -280,22 +280,25 @@ PERIOD = re.compile(r"^(\d{4})(?:-(\d{2}))?$", re.ASCII)
 DAY = re.compile(r"^\d{4}-\d{2}(?:-\d{2})?$")
 PUBLISHED = re.compile(r"^\d{4}(?:-\d{2}(?:-\d{2})?)?$")
 CURRENCY = re.compile(r"^[A-Z]{3}$")
+SCOPE_SEPARATORS = re.compile(r"[-\s]+")
+SCOPE_PLACEHOLDERS = {"nan", "none", "null", "n/a", "true", "false"}
 # A cost net of a partner's stake still describes only part of the project.
 # Check the entire scope for shares. Exclusions apply only to the loan check.
 PARTNER_SHARE = re.compile(
     r"\b(?:shares?|stakes?|equity (?:portion|interest)"
     r"|(?:working|ownership|participating) interest"
-    r"|(?:partner|sponsor)'?s? (?:interest|portion)"
+    r"|(?:partner|sponsor)(?:'s?|s'?)? (?:interest|portion)"
     r"|^shareholder contributions?"
     r"|\d+(?:\.\d+)?\s*(?:%|percent|per cent)\s*(?:interest|equity|share|stake)"
-    r"|(?:operator|partner|sponsor)(?:'s)?\s+\d+(?:\.\d+)?\s*(?:%|percent|per cent)"
+    r"|(?:operator|partner|sponsor)(?:'s|s'?)?\s+\d+(?:\.\d+)?\s*(?:%|percent|per cent)"
     r"\s+of (?:the )?(?:project )?costs?)\b",
     re.I,
 )
 # Strip only the excluded item. A share later in the sentence still matters.
 EXCLUDED_CLAUSE = re.compile(
     r"\b(?:excluding|excludes?|exclusive of|net of|without) (?:the )?"
-    r"(?:(?:federal )?loan guarantees?|(?:project )?financing(?: costs?| packages?)?)\b",
+    r"(?:(?:federal )?loan guarantees?|(?:project )?(?:finance packages?"
+    r"|financing(?: costs?| packages?)?))\b",
     re.I,
 )
 # An LNG cost is never a loan or a financing package. A total that includes
@@ -303,8 +306,8 @@ EXCLUDED_CLAUSE = re.compile(
 # FINANCING_COSTS then says so. Dec 2026: six rows had recorded a financing
 # package (or "project financing" total) as the project cost.
 LOAN_OR_PACKAGE = re.compile(
-    r"\b(?:loans?|credit facilit(?:y|ies)|debt package|financing package"
-    r"|project financing|financing (?:for|including|package)"
+    r"\b(?:loans?|credit facilit(?:y|ies)|debt packages?|financ(?:e|ing) packages?"
+    r"|project financing|financing (?:for|including)"
     r"|(?:base|phase \d+) (?:project )?financing|proxy for cost)\b",
     re.I,
 )
@@ -651,7 +654,7 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
     rid = row[spec.key]
     errors: list[str] = []
     for column, value in row.items():
-        if not isinstance(value, str):
+        if not isinstance(column, str) or not isinstance(value, str):
             raise TypeError(f"{column} must be CSV text")
         if value != value.strip():
             errors.append(f"{rid}: {column} has surrounding whitespace")
@@ -660,7 +663,9 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
     name = {LNG.name: "LNG_PROJECT", DATA_CENTERS.name: "CAMPUS"}.get(
         spec.name, "MEGAPROJECT"
     )
-    for column in (spec.key, "COUNTRY", name):
+    if not rid.strip():
+        return errors + [f"{spec.key} required"]
+    for column in ("COUNTRY", name):
         if not row[column]:
             errors.append(f"{rid}: {column} required")
     dates = {
@@ -680,10 +685,6 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
             errors.append(f"{rid}: bad CONCEPT")
         if row["FID_DATE"] > date.today().isoformat():
             errors.append(f"{rid}: actual FID_DATE is in the future")
-        if (row["ANNOUNCED_COST_MM"] or row["LATEST_COST_MM"]) and not row[
-            "COST_SCOPE"
-        ]:
-            errors.append(f"{rid}: cost without COST_SCOPE")
         if row["FID_DATE"][:4] != row["FID_YEAR"]:
             errors.append(f"{rid}: FID_DATE disagrees with FID_YEAR")
         pre = row["STATUS"] == "pre_fid"
@@ -756,24 +757,6 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
             "pre_fid",
         }:
             errors.append(f"{rid}: STARTUP_ACTUAL incompatible with STATUS")
-        _check_cost(
-            errors,
-            rid,
-            row,
-            "ANNOUNCED_COST_MM",
-            "ANNOUNCED_COST_CURRENCY",
-            "ANNOUNCED_COST_MONEY_YEAR",
-            "ANNOUNCED_COST_IS_ESTIMATE",
-        )
-        _check_cost(
-            errors,
-            rid,
-            row,
-            "LATEST_COST_MM",
-            "LATEST_COST_CURRENCY",
-            "LATEST_COST_MONEY_YEAR",
-            "LATEST_COST_IS_ESTIMATE",
-        )
     else:
         if row["RECORD_TYPE"] not in {"campus", "programme"}:
             errors.append(f"{rid}: invalid RECORD_TYPE")
@@ -839,9 +822,39 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
 
 
 def _lng_financing_errors(errors: list[str], rid: str, row: dict[str, str]) -> None:
-    """A cost is not a loan; a total with financing says so in FINANCING_COSTS."""
+    """Check LNG costs and scope for a matching ID and a row of CSV strings.
+
+    Pass a list of error strings. Each cost is blank with empty metadata or
+    positive with currency, reporting year and estimate flag. A cost requires
+    a descriptive scope and a financing flag. Use empty strings for blanks.
+    """
+    if not isinstance(errors, list) or not all(isinstance(e, str) for e in errors):
+        raise TypeError("expected a list of error strings")
+    if (
+        not isinstance(rid, str)
+        or not isinstance(row, dict)
+        or not all(isinstance(k, str) and isinstance(v, str) for k, v in row.items())
+    ):
+        raise TypeError("expected a text project ID and an LNG CSV row of strings")
+    if not rid.strip() or rid != row[LNG.key]:
+        raise ValueError("expected a nonempty project ID matching the row")
+    for prefix in ("ANNOUNCED", "LATEST"):
+        _check_cost(
+            errors,
+            rid,
+            row,
+            f"{prefix}_COST_MM",
+            f"{prefix}_COST_CURRENCY",
+            f"{prefix}_COST_MONEY_YEAR",
+            f"{prefix}_COST_IS_ESTIMATE",
+        )
     has_cost = bool(row["ANNOUNCED_COST_MM"] or row["LATEST_COST_MM"])
-    if LOAN_OR_PACKAGE.search(row["COST_SCOPE"]):
+    scope = SCOPE_SEPARATORS.sub(" ", row["COST_SCOPE"]).strip()
+    if (has_cost or row["COST_SCOPE"]) and (
+        scope.casefold() in SCOPE_PLACEHOLDERS or not any(c.isalpha() for c in scope)
+    ):
+        errors.append(f"{rid}: COST_SCOPE must describe the project cost")
+    if LOAN_OR_PACKAGE.search(scope):
         errors.append(
             f"{rid}: COST_SCOPE describes a loan or financing package, not a "
             "project cost; leave the cost blank and put the financing in NOTES"
@@ -854,9 +867,7 @@ def _lng_financing_errors(errors: list[str], rid: str, row: dict[str, str]) -> N
         errors.append(
             f"{rid}: FINANCING_COSTS must be included, excluded or not_stated"
         )
-    elif MENTIONS_FINANCING.search(row["COST_SCOPE"]) and (
-        row["FINANCING_COSTS"] == "not_stated"
-    ):
+    elif MENTIONS_FINANCING.search(scope) and row["FINANCING_COSTS"] == "not_stated":
         errors.append(
             f"{rid}: COST_SCOPE mentions financing, so FINANCING_COSTS must say "
             "included or excluded"
@@ -869,12 +880,16 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
     Supply a list of messages and a dictionary of CSV strings. Optional blanks
     are empty strings. COST_SCOPE must describe the whole project or construction.
     """
-    if not isinstance(errors, list) or not isinstance(rid, str):
-        raise TypeError("expected an error list and a project ID string")
-    if not isinstance(row, dict) or not all(isinstance(v, str) for v in row.values()):
-        raise TypeError("expected an energy and industry CSV row of strings")
-    if rid != row[ENERGY_INDUSTRY.key]:
-        raise ValueError("project ID disagrees with the row")
+    if not isinstance(errors, list) or not all(isinstance(e, str) for e in errors):
+        raise TypeError("expected a list of error strings")
+    if (
+        not isinstance(rid, str)
+        or not isinstance(row, dict)
+        or not all(isinstance(k, str) and isinstance(v, str) for k, v in row.items())
+    ):
+        raise TypeError("expected a text project ID and an energy CSV row of strings")
+    if not rid.strip() or rid != row[ENERGY_INDUSTRY.key]:
+        raise ValueError("expected a nonempty project ID matching the row")
     required = (
         "KIND",
         "OWNER",
@@ -912,10 +927,8 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
         errors.append(
             f"{rid}: bad COST_SCOPE_CLASS (whole project or construction only)"
         )
-    scope = re.sub(r"[-\s]+", " ", row["COST_SCOPE"].replace("’", "'"))
-    if scope.casefold() in {"nan", "none", "null", "n/a"} or not any(
-        c.isalpha() for c in scope
-    ):
+    scope = SCOPE_SEPARATORS.sub(" ", row["COST_SCOPE"].replace("’", "'")).strip()
+    if scope.casefold() in SCOPE_PLACEHOLDERS or not any(c.isalpha() for c in scope):
         errors.append(f"{rid}: COST_SCOPE must describe the project cost")
     if PARTNER_SHARE.search(scope) or LOAN_OR_PACKAGE.search(
         EXCLUDED_CLAUSE.sub("", scope)

@@ -94,9 +94,9 @@ Historical counts come from earlier inventories.
 | `cost/curated/megaprojects_data_center_campuses.csv` | 108 | draft | current 2026-12-30 |
 | `cost/curated/megaprojects_data_center_campuses_sources.csv` | 388 | draft | current 2026-12-30 |
 | `cost/curated/megaprojects_energy_industry_projects.csv` | 63 | draft | current 2026-12-30 |
-| `cost/curated/megaprojects_energy_industry_projects_sources.csv` | 320 | draft | current 2026-12-30 |
-| `cost/curated/megaprojects_lng_export_terminals.csv` | 66 | draft | current 2026-12-29 |
-| `cost/curated/megaprojects_lng_export_terminals_sources.csv` | 267 | draft | current 2026-12-29 |
+| `cost/curated/megaprojects_energy_industry_projects_sources.csv` | 323 | draft | current 2026-12-30 |
+| `cost/curated/megaprojects_lng_export_terminals.csv` | 66 | draft | current 2026-12-30 |
+| `cost/curated/megaprojects_lng_export_terminals_sources.csv` | 269 | draft | current 2026-12-30 |
 | `cost/curated/megaprojects_lng_sites.csv` | 66 | draft | current 2026-12-17 |
 | `cost/curated/project_asset_requirements.csv` | 8 | draft | unknown |
 | `cost/curated/project_cost_statements.csv` | 19 | draft | stale 2026-07-15 |
