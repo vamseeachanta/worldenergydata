@@ -38,6 +38,24 @@ def test_probe_row_has_its_tnm_product_record():
     assert record["current_matches_product"] is True
 
 
+def test_historical_head_matches_december_26_capture():
+    """Pin the TNM URL and HEAD headers recorded in #2837 independently of the listing."""
+    row = _probe_row()
+    record = dem_tile_product_record(row)
+    head = row["tnm_product"]["object_match"]
+    assert (
+        head["historical_url"]
+        == record["download_url"]
+        == (
+            "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/"
+            "historical/n30w096/USGS_13_n30w096_20260623.tif"
+        )
+    )
+    assert head["historical_size_bytes"] == 487_781_914
+    assert head["historical_etag"] == '"cd8d0744b7df64f523eb7017ed92dda4-94"'
+    assert head["historical_last_modified"] == "2026-06-24T22:03:06Z"
+
+
 def test_publication_date_matches_the_fgdc_pubdate():
     row = _probe_row()
     record = dem_tile_product_record(row)

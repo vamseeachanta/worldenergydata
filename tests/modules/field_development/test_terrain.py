@@ -6,10 +6,12 @@ from __future__ import annotations
 
 import os
 import tempfile
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 import yaml
+from PIL import Image
 
 from tests.modules.field_development.terrain_test_support import tiff_bytes
 from worldenergydata.field_development.terrain import (
@@ -183,6 +185,29 @@ class TestFetchDem:
         response.headers = headers
         with pytest.raises(TerrainFetchError):
             fetch_dem(HOUSTON_BBOX, out, session=FakeSession(response))
+        assert out.read_bytes() == original
+
+    def test_missing_last_float_preserves_decoded_dem(self, tmp_path: Path):
+        out = tmp_path / "dem.tif"
+        original = tiff_bytes(8, 12.5)
+        fetch_dem(
+            HOUSTON_BBOX, out, size=(8, 8), session=FakeSession(FakeResponse(original))
+        )
+        with Image.open(out) as raster:
+            assert raster.mode == "F"
+            assert raster.getpixel((7, 7)) == 12.5
+
+        # The TIFF header and dimensions still parse without the final float.
+        truncated = tiff_bytes(8, 20)[:-4]
+        with Image.open(BytesIO(truncated)) as raster:
+            assert raster.size == (8, 8)
+        with pytest.raises(TerrainFetchError, match="invalid or incomplete DEM raster"):
+            fetch_dem(
+                HOUSTON_BBOX,
+                out,
+                size=(8, 8),
+                session=FakeSession(FakeResponse(truncated)),
+            )
         assert out.read_bytes() == original
 
     def test_failed_replacement_leaves_original(self, tmp_path, monkeypatch):
