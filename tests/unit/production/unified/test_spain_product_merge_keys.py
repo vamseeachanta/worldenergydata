@@ -108,6 +108,14 @@ def test_text_period_joins_integer_period():
     assert out["gas_mcf"].iloc[0] == 500.0
 
 
+@pytest.mark.parametrize("month", ["00", "13"])
+def test_unbounded_fetch_rejects_invalid_text_month_with_integer_gas_month(month):
+    oil = [{"field_name": "A", "year": 2024, "month": month, "oil_bbl": 100.0}]
+    gas = [{"field_name": "A", "year": 2024, "month": 1, "gas_mcf": 500.0}]
+    with pytest.raises(ValueError, match="month"):
+        _fetch(oil, gas)
+
+
 @pytest.mark.parametrize("month", [1.5, 12.5, np.nextafter(1.0, 2.0)])
 def test_fractional_month_cannot_join_a_text_month(month):
     oil = [{"field_name": "A", "year": 2024, "month": month, "oil_bbl": 100.0}]

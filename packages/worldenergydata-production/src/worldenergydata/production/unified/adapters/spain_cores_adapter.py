@@ -74,8 +74,9 @@ class SpainCoresAdapter(AbstractProductionAdapter):
     def _merge_product_frames(self) -> pd.DataFrame:
         """Join nonempty oil and gas frames on field name, year and month.
 
-        Years and months must fit int64. Accept exact whole numbers and decimal
-        integer text with optional sign, surrounding whitespace and leading zeros.
+        Years must fit int64 and months must be between 1 and 12, even without
+        date bounds. Accept exact whole numbers and decimal integer text with
+        optional sign, surrounding whitespace and leading zeros.
         Missing or blank field names stay unjoined. Missing volumes are allowed.
         """
         frames = []
@@ -106,6 +107,7 @@ class SpainCoresAdapter(AbstractProductionAdapter):
                         whole is None
                         or cell != whole
                         or not limits.min <= whole <= limits.max
+                        or (column == "month" and not 1 <= whole <= 12)
                     ):
                         raise ValueError(f"Invalid CORES {column} key: {cell!r}")
                     periods.append(whole)
