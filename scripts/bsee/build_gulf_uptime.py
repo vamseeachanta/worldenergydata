@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from worldenergydata.bsee.analysis.annual_duration_summary import _integer
 from worldenergydata.bsee.analysis.completion_intervention.activity import read_archive
 from worldenergydata.bsee.analysis.gulf_uptime import uptime_tables, well_months
 from worldenergydata.bsee.borehole_status_fetch import fetch_file
@@ -35,7 +36,9 @@ def _sources(years):
 
 
 def _year(path, year):
-    data = load_ogor_files([path])
+    """Read one ZIP Path covering the requested integer production year."""
+    year = _integer(year, "year")
+    data = load_ogor_files([path], oil_policy="uptime")
     dates = data.date
     if dates.isna().any() or not dates.dt.year.eq(year).all():
         raise ValueError(f"{path.name} does not cover the expected year {year}")
@@ -46,7 +49,18 @@ def _year(path, year):
 
 
 def build(raw_dir, output, *, years=YEARS, download=False):
-    """Read the named archives only. A missing year must never become downtime."""
+    """Build from directory Paths, consecutive integer years and a bool download flag."""
+    if not isinstance(raw_dir, Path) or not isinstance(output, Path):
+        raise TypeError("raw_dir and output must be Paths")
+    if not isinstance(download, bool):
+        raise TypeError("download must be a boolean")
+    years = [_integer(year, "year") for year in years]
+    if (
+        not years
+        or years != list(range(years[0], years[0] + len(years)))
+        or not set(years) <= set(YEARS)
+    ):
+        raise ValueError("expected consecutive years within the observation window")
     sources, chunks, tables = [], [], {}
     for key, url in _sources(years):
         path = raw_dir / Path(url).name

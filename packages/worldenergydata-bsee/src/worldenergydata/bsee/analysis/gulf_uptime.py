@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from worldenergydata.bsee.analysis.drilling_intensity import _valid_number
 from worldenergydata.bsee.analysis.intervention.well_inventory_by_band import (
     BAND_LABELS,
     classify_modu_band,
@@ -87,14 +88,39 @@ def _well_info(boreholes, reports):
 
 
 def well_months(production):
-    """Keep one API-month, retaining reported zeroes separately from missing rows."""
-    gas = pd.to_numeric(production.MON_G_PROD_VOL)
-    produced = production.MON_O_PROD_VOL.gt(0) | gas.gt(0)
-    date = production.date
-    if date.isna().any() or not date.dt.is_month_start.all():
+    """Collapse OGOR-A rows by API12 and timezone-free month-start timestamp.
+
+    Oil, gas and days accept finite nonnegative reals or numeric CSV text.
+    Days must be whole and fit the month. Unknown measurements cannot prove
+    zero production. A valid positive volume still establishes production.
+    """
+    date = production["date"]
+    if (
+        not pd.api.types.is_datetime64_dtype(date)
+        or date.isna().any()
+        or not date.dt.is_month_start.all()
+        or not date.eq(date.dt.normalize()).all()
+    ):
         raise ValueError("invalid OGOR-A production month")
-    days = pd.to_numeric(production.DAYS_ON_PROD, errors="coerce")
-    valid = days.between(0, date.dt.days_in_month) & days.mod(1).eq(0)
+
+    measurements = production[
+        ["MON_O_PROD_VOL", "MON_G_PROD_VOL", "DAYS_ON_PROD"]
+    ].copy()
+    for column, values in measurements.items():
+        # Keep ordinary numeric archive columns vectorized. In mixed columns
+        # reject booleans and durations before pandas can turn them into counts.
+        if values.dtype.kind not in "iuf":
+            values = values.map(
+                lambda v: v if isinstance(v, str) or _valid_number(v) else np.nan
+            )
+        numbers = pd.to_numeric(values, errors="coerce").astype(float)
+        measurements[column] = numbers.where(np.isfinite(numbers) & numbers.ge(0))
+    oil = measurements.MON_O_PROD_VOL
+    gas = measurements.MON_G_PROD_VOL
+    days = measurements.DAYS_ON_PROD
+    produced = oil.gt(0) | gas.gt(0)
+    idle = oil.eq(0) & gas.eq(0)
+    valid = days.le(date.dt.days_in_month) & days.mod(1).eq(0)
     # Intervals can overlap. Without day dates, the longest interval is
     # the lower bound on the union of days, even for unit allocations.
     rows = pd.DataFrame(
@@ -103,7 +129,7 @@ def well_months(production):
             "date": date,
             "produced": produced,
             "DAYS_ON_PROD": days.where(valid).where(produced, 0),
-            "missing": produced & ~valid,
+            "missing": ~(produced | idle) | (produced & ~valid),
         }
     )
     return rows.groupby([API, "date"], as_index=False).max()
@@ -131,8 +157,11 @@ def _calendar(monthly):
 
 
 def _long_shut_ins(panel):
-    # A gap in reporting cannot establish a year of continuous shut-in.
-    idle = panel.produced.eq(False)
+    """Find runs in the ordered calendar of aggregated API-months.
+
+    Every interval in an idle month must confirm zero oil and zero gas.
+    """
+    idle = panel.produced.eq(False) & panel.missing.eq(False)
     runs = (panel[API].ne(panel[API].shift()) | idle.ne(idle.shift())).cumsum()
     return idle & idle.groupby(runs).transform("size").ge(12)
 

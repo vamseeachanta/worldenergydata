@@ -3,6 +3,7 @@
 from pathlib import Path
 from zipfile import ZipFile
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -388,3 +389,122 @@ def test_published_depth_groups_reconcile_to_wells_and_scenario_totals():
         periods.groupby(keys)[counts].sum(),
         all_starts.set_index(keys)[counts].sort_index(),
     )
+
+
+def test_archive_gaps_break_shut_ins_for_both_volumes(tmp_path):
+    from scripts.bsee.build_gulf_uptime import build
+
+    # A separate well per bad field, plus one control with twelve real zeroes.
+    cases = [
+        (col, value) for col in (5, 6) for value in ("NULL", "", "NaN", "-1", "bad")
+    ]
+    template = (FIXTURE / "ogoradelimit.csv").read_text().splitlines()[0].split(",")
+    for year in (2022, 2023, 2024):
+        rows = []
+        for i, (column, value) in enumerate([*cases, (6, "0")]):
+            for month in range(1, 13):
+                row = template.copy()
+                row[8] = str(int(A) + i)
+                row[2] = f"{year}{month:02}"
+                row[3], row[5], row[6] = "0", "0", "0"
+                if row[2] in ("202212", "202401"):
+                    row[3], row[5] = "31", "1"
+                if row[2] == "202307":
+                    row[column] = value
+                rows.append(",".join(row))
+        with ZipFile(tmp_path / f"ogora{year}delimit.zip", "w") as archive:
+            archive.writestr("part.txt", "\n".join(rows))
+    for name, member in [
+        ("BoreholeRawData", "mv_boreholes_all"),
+        ("eWellEORRawData", "mv_eor_mainquery"),
+    ]:
+        with ZipFile(tmp_path / f"{name}.zip", "w") as archive:
+            archive.write(FIXTURE / f"{member}.csv", f"{member}.txt")
+    out = tmp_path / "results"
+    build(tmp_path, out, years=np.arange(2022, 2025, dtype=np.int32))
+    wells = pd.read_csv(out / "wells.csv")
+    assert wells.missing_months.tolist() == [1] * len(cases) + [0]
+    overall = pd.read_csv(out / "overall.csv").set_index("scenario")
+    assert overall.loc["split_12m", "median_pct"] == pytest.approx(6200 / 427)
+    annual = pd.read_csv(out / "annual.csv")
+    assert annual.query("year == 2023 and scenario == 'split_12m'").wells.item() == len(
+        cases
+    )
+
+
+def test_unknown_overlapping_interval_prevents_a_split():
+    rows = [(A, "2022-12", 1, 0, 31), (A, "2024-01", 1, 0, 31)]
+    rows += [(A, f"2023-{m:02}", 0, 0, 0) for m in range(1, 13)]
+    rows.append((A, "2023-07", 0, np.nan, 0))
+    wells, _, overall = analyse(rows)
+    assert overall.set_index("scenario").loc[
+        "split_12m", "median_pct"
+    ] == pytest.approx(6200 / 427)
+    assert wells.missing_months.item() == 1
+
+
+@pytest.mark.parametrize("column", ["MON_O_PROD_VOL", "MON_G_PROD_VOL", "DAYS_ON_PROD"])
+def test_only_real_nonnegative_measurements_or_numeric_text_count(column):
+    from worldenergydata.bsee.analysis.gulf_uptime import well_months
+
+    bad = [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "ns"),
+        pd.Timedelta(0),
+        np.datetime64("2023-01-01"),
+        pd.Timestamp("2023-01-01"),
+        0j,
+        1 + 2j,
+        np.inf,
+        -1,
+        "1x",
+        '0"0',
+        "",
+    ]
+    values = [*bad, np.int32(1), " 01 "]
+    rows = [
+        (A, date, int(column == "DAYS_ON_PROD"), 0, 1)
+        for date in pd.date_range("2023-01", periods=len(values), freq="MS")
+    ]
+    prod, _, _ = inputs(rows, [], [])
+    prod[column] = pd.Series(values, dtype=object)
+    months = well_months(prod)
+    assert months.missing.tolist() == [True] * len(bad) + [False, False]
+    assert months.DAYS_ON_PROD.fillna(0).tolist() == [0] * len(bad) + [1, 1]
+    prod[column] = pd.NA
+    assert well_months(prod).missing.all()
+    with pytest.raises(KeyError, match=column):
+        well_months(prod.drop(columns=column))
+
+
+def test_build_checks_years_before_opening_files(tmp_path):
+    from scripts.bsee.build_gulf_uptime import build
+
+    for years in (
+        [],
+        [2022, 2024],
+        [2022, 2022],
+        [2022, True],
+        [np.timedelta64(2023, "ns")],
+    ):
+        with pytest.raises(ValueError, match="year"):
+            build(tmp_path, tmp_path / "results", years=years)
+
+
+def test_month_keys_must_be_complete_month_starts():
+    from worldenergydata.bsee.analysis.gulf_uptime import well_months
+
+    prod, _, _ = inputs([(A, "2023-01", 1, 0, 31)], [], [])
+    for date in [
+        pd.Timestamp("2023-01-01 12:00"),
+        pd.NaT,
+        True,
+        "2023-01-01",
+        np.timedelta64(0),
+    ]:
+        with pytest.raises(ValueError, match="month"):
+            well_months(prod.assign(date=date))
