@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from numbers import Real
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -10,6 +11,9 @@ import numpy as np
 import pandas as pd
 import shapefile
 
+from worldenergydata.modules.state_regulators.colorado_ecmc.facility_detail_candidates import (
+    _positive_number,
+)
 from worldenergydata.modules.state_regulators.colorado_ecmc.normalization import (
     clean_api10,
     clean_api12,
@@ -32,6 +36,25 @@ from worldenergydata.modules.state_regulators.colorado_ecmc.schema import (
 )
 
 
+def _finite_numeric(values: pd.Series) -> pd.Series:
+    """Accept finite real scalars and numeric text, treating other cells as missing."""
+    if not (
+        pd.api.types.is_integer_dtype(values) or pd.api.types.is_float_dtype(values)
+    ):
+        # Filter before conversion: pandas treats times as nanoseconds and
+        # even a year-resolution NumPy date can look numeric as text.
+        values = values.astype(object).map(
+            lambda value: (
+                value
+                if isinstance(value, (str, Real))
+                and not isinstance(value, (bool, np.bool_, np.timedelta64))
+                else np.nan
+            )
+        )
+    numbers = pd.to_numeric(values, errors="coerce").astype(float)
+    return numbers.where(np.isfinite(numbers))
+
+
 def read_production_csv(path: str | Path, settings: dict) -> pd.DataFrame:
     """Read an ECMC Form 7 production CSV into normalized pressure rows."""
     source_path = Path(path)
@@ -41,7 +64,10 @@ def read_production_csv(path: str | Path, settings: dict) -> pd.DataFrame:
     frame = frame.rename(columns=PRODUCTION_RENAME)
     for column in PRODUCTION_NUMERIC_COLUMNS:
         if column in frame:
-            frame[column] = pd.to_numeric(frame[column], errors="coerce")
+            if column.endswith("_psig") or column == "report_month":
+                frame[column] = _finite_numeric(frame[column])
+            else:
+                frame[column] = pd.to_numeric(frame[column], errors="coerce")
     for column in ["facility_id", "operator_number"]:
         if column in frame:
             frame[column] = frame[column].map(clean_identifier).astype("string")
@@ -96,15 +122,41 @@ def read_wells_shapefile(path: str | Path) -> pd.DataFrame:
 def build_pressure_observations(
     production: pd.DataFrame, wells: pd.DataFrame, settings: dict
 ) -> pd.DataFrame:
-    """Build curated Colorado gas wellhead pressure observations."""
+    """Screen normalized Form 7 and well frames using positive atmospheric psi.
+
+    Require finite positive gas pressure and reference depth, and a calendar
+    date in the stated year and month. Accept native dates and timestamps or
+    YYYY-MM-DD text with an optional local ISO time. Never infer a date.
+    """
+    atmosphere = settings.get("atmospheric_psi")
+    if (
+        not isinstance(atmosphere, Real)
+        or isinstance(atmosphere, np.timedelta64)
+        or _positive_number(atmosphere) is None
+    ):
+        raise ValueError("atmospheric_psi must be a finite positive number")
     joined = _join_production_wells(production, wells)
+    dates = joined["test_date"]
+    if pd.api.types.is_datetime64_any_dtype(dates):
+        dates = dates.dt.tz_localize(None)
+    else:
+        text = dates.astype("string").str.strip()
+        complete = text.str.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?)?"
+        )
+        dates = pd.to_datetime(text.where(complete), format="ISO8601", errors="coerce")
+    joined["test_date"] = dates
+    joined = joined[
+        dates.dt.year.eq(_finite_numeric(joined["report_year"]))
+        & dates.dt.month.eq(_finite_numeric(joined["report_month"]))
+    ]
     candidates = []
     for source_column, (
         normalized_column,
         pressure_kind,
         priority,
     ) in PRESSURE_COLUMN_SPECS.items():
-        pressure = pd.to_numeric(joined[normalized_column], errors="coerce")
+        pressure = _finite_numeric(joined[normalized_column])
         use = pressure.gt(0)
         if not use.any():
             continue
@@ -141,6 +193,7 @@ def _finalize_observations(observations: pd.DataFrame) -> pd.DataFrame:
         "test_date",
         "well_key",
         "facility_id",
+        "formation_code",
         "pressure_kind",
         "pressure_psig_reported",
     ]
@@ -245,43 +298,49 @@ def _zip_member(archive: ZipFile, suffix: str) -> str:
 def _join_production_wells(
     production: pd.DataFrame, wells: pd.DataFrame
 ) -> pd.DataFrame:
-    # A missing identity must not match another missing identity (pandas NA joins).
-    frame = (
-        production[production["api12"].notna()]
-        .copy()
-        .reset_index(names="source_row_index")
-    )
-    wells_unique = wells[wells["api12"].notna()].drop_duplicates("api12")
-    joined = frame.merge(
-        wells_unique,
-        on="api12",
-        how="left",
-        suffixes=("", "_well"),
-        validate="many_to_one",
-    )
-    missing = (
-        joined["field"].isna()
-        if "field" in joined
-        else pd.Series(True, index=joined.index)
-    )
-    if missing.any() and "facility_id" in joined and "facility_id" in wells:
-        fallback = frame[missing].merge(
-            wells[wells["facility_id"].notna()].drop_duplicates("facility_id"),
-            on="facility_id",
-            how="left",
-            suffixes=("", "_well"),
-            validate="many_to_one",
+    """Match normalized API12 and optional decimal facility IDs without null joins.
+
+    Both frames accept digit strings and integral numbers (11 or 12 API
+    digits). Production requires an API. A blank, null or absent facility
+    can use a unique API, but a malformed identifier disqualifies the row.
+    """
+    frame = production.copy()
+    wells = wells.copy()
+    for table in (frame, wells):
+        if "facility_id" not in table:
+            table["facility_id"] = pd.NA
+        invalid = pd.Series(False, index=table.index)
+        for key, pattern in (("api12", r"[0-9]{11,12}"), ("facility_id", r"[0-9]+")):
+            raw = table[key]
+            identifier = raw.map(clean_identifier).astype("string")
+            present = raw.notna() & raw.astype("string").str.strip().ne("")
+            # Check the original type too. A NumPy year can stringify as digits.
+            valid = identifier.str.fullmatch(pattern, na=False)
+            if not isinstance(raw.dtype, pd.StringDtype):
+                valid &= _finite_numeric(raw).notna()
+            invalid |= present & ~valid
+            table[key] = identifier
+        table.loc[invalid, ["api12", "facility_id"]] = pd.NA
+        table["api12"] = table["api12"].str.zfill(12)
+    frame = frame.dropna(subset=["api12"]).reset_index(names="source_row_index")
+    # Select one whole well row. Only unique, non-null keys can supply a match.
+    wells = wells.drop_duplicates().reset_index(drop=True)
+    lookup = wells[["api12", "facility_id"]].reset_index(names="well_row")
+    match = pd.Series(pd.NA, index=frame.index, dtype="Int64")
+    for keys in (["api12", "facility_id"], ["api12"], ["facility_id"]):
+        missing = match.isna() & frame[keys].notna().all(axis=1)
+        if not missing.any():
+            continue
+        if len(keys) == 1:
+            # A fallback is ambiguous if the other identifier also found a well.
+            other = "facility_id" if keys == ["api12"] else "api12"
+            missing &= ~frame[other].isin(lookup[other].dropna())
+        unique = lookup.dropna(subset=keys).drop_duplicates(keys, keep=False)
+        selected = frame.loc[missing, keys].join(
+            unique.set_index(keys)["well_row"], on=keys
         )
-        for column in WELL_OUTPUT_COLUMNS:
-            if column in joined and column in fallback:
-                replacement = pd.Series(
-                    fallback[column].to_numpy(),
-                    index=joined.loc[missing].index,
-                )
-                joined.loc[missing, column] = joined.loc[missing, column].fillna(
-                    replacement
-                )
-    return joined
+        match.loc[missing] = selected["well_row"]
+    return frame.join(wells, on=match, rsuffix="_well", validate="many_to_one")
 
 
 def _candidate_rows(
@@ -292,6 +351,7 @@ def _candidate_rows(
     priority: int,
     settings: dict,
 ) -> pd.DataFrame:
+    """Use dated, joined rows, aligned positive pressures and configured source metadata."""
     depth, depth_source = _select_reference_depth(rows)
     pressure_psia = pressure_psig + settings["atmospheric_psi"]
     return pd.DataFrame(
@@ -308,10 +368,8 @@ def _candidate_rows(
             "operator_number": _values(rows, "operator_number"),
             "field": rows["field"].to_numpy(),
             "formation_code": _values(rows, "formation_code"),
-            "test_date": pd.to_datetime(rows["test_date"], errors="coerce"),
-            "test_year": pd.to_numeric(rows["report_year"], errors="coerce").astype(
-                "Int64"
-            ),
+            "test_date": rows["test_date"],
+            "test_year": rows["test_date"].dt.year.astype("Int64"),
             "test_type": settings["test_type"],
             "pressure_psig_reported": pressure_psig.to_numpy(),
             "pressure_psia": pressure_psia.to_numpy(),
@@ -334,9 +392,16 @@ def _candidate_rows(
 
 
 def _select_reference_depth(frame: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
-    tvd = pd.to_numeric(frame.get("max_tvd_ft"), errors="coerce")
-    md = pd.to_numeric(frame.get("max_md_ft"), errors="coerce")
+    """Prefer positive TVD in feet, allowing 1% above positive MD for rounding."""
+    tvd = _finite_numeric(frame["max_tvd_ft"])
+    md = _finite_numeric(frame["max_md_ft"])
+    invalid = (
+        (frame["max_tvd_ft"].notna() & tvd.isna())
+        | (frame["max_md_ft"].notna() & md.isna())
+        | (md.gt(0) & tvd.gt(md * 1.01))
+    )
     depth = tvd.where(tvd.gt(0), md)
+    depth = depth.where(depth.gt(0) & ~invalid)
     source = pd.Series(pd.NA, index=frame.index, dtype="object")
     source.loc[tvd.gt(0)] = "Max_TVD"
     source.loc[~tvd.gt(0) & md.gt(0)] = "Max_MD"
@@ -361,18 +426,13 @@ def _empty() -> pd.DataFrame:
 
 
 def _positive_count(frame: pd.DataFrame, columns: list[str]) -> int:
-    return int(
-        sum(
-            pd.to_numeric(frame[column], errors="coerce").gt(0).sum()
-            for column in columns
-        )
-    )
+    return int(sum(_finite_numeric(frame[column]).gt(0).sum() for column in columns))
 
 
 def _has_positive(frame: pd.DataFrame, columns: list[str]) -> pd.Series:
     result = pd.Series(False, index=frame.index)
     for column in columns:
-        result = result | pd.to_numeric(frame[column], errors="coerce").gt(0)
+        result = result | _finite_numeric(frame[column]).gt(0)
     return result
 
 
