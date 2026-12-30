@@ -5,11 +5,26 @@ Implements logic from SME V20
 """
 
 import logging
+import math
 from typing import Dict, Optional, Set, Tuple
 
 import pandas as pd
 
-from .data_loader import pick_column, well_column
+from worldenergydata.bsee.analysis.annual_duration_summary import _label
+from worldenergydata.bsee.data.utils.api_well_normalizer import (
+    normalize_api_well_number,
+)
+
+from .data_loader import (
+    _keyed_wells,
+    pick_column,
+    resolve_well_name,
+    validate_date_columns,
+    validate_required_columns,
+    well_aliases,
+    well_column,
+)
+from .lease_grouper import _is_number
 
 logger = logging.getLogger(__name__)
 
@@ -93,98 +108,63 @@ def build_dc_day_maps(
     Build drilling and completion day maps from data
 
     Args:
-        dc_totals: Totals data
-        dc_monthly: Monthly data
+        dc_totals: Well rows with optional spud and total depth dates.
+        dc_monthly: One row per well and calendar month. Days must be
+            finite nonnegative real numbers. Duplicate well-months raise.
 
     Returns:
         Tuple of (drill_map, comp_map, input_totals)
     """
+    drill, comp, totals, _ = _build_dc_day_maps(dc_totals, dc_monthly)
+    return drill, comp, totals
+
+
+def _build_dc_day_maps(dc_totals, dc_monthly):
+    """Use explicit well totals when present, otherwise sum unique monthly rows."""
+    aliases = well_aliases(dc_totals, dc_monthly)
     drill_map = {}
     comp_map = {}
     input_totals = {}
+    monthly_wells = set()
+    seen = set()
 
-    # Process totals first
-    if not dc_totals.empty:
-        well_col = well_column(dc_totals)
-
-        if well_col:
-            for _, row in dc_totals.iterrows():
-                well = str(row.get(well_col, "")).strip()
-                if not well:
-                    continue
-
-                drill_days = float(
-                    pd.to_numeric(row.get("DRILL_DAYS", 0), errors="coerce") or 0
+    for monthly, frame in ((False, dc_totals), (True, dc_monthly)):
+        frame = _keyed_wells(frame, aliases)
+        column = well_column(frame)
+        if not column or frame.empty:
+            continue
+        if monthly:
+            validate_required_columns(frame, ["YearMonth", "DRILL_DAYS", "COMP_DAYS"])
+        dates = ["YearMonth"] if monthly else ["WELL_SPUD_DATE", "TOTAL_DEPTH_DATE"]
+        frame = validate_date_columns(frame, dates, strict=True)
+        if not monthly:
+            for row in frame.to_dict("records"):
+                input_totals[row[column]] = (
+                    row.get("DRILL_DAYS", 0.0),
+                    row.get("COMP_DAYS", 0.0),
+                    row.get("WELL_SPUD_DATE", pd.NaT),
+                    row.get("TOTAL_DEPTH_DATE", pd.NaT),
                 )
-                comp_days = float(
-                    pd.to_numeric(row.get("COMP_DAYS", 0), errors="coerce") or 0
-                )
-                spud_date = pd.to_datetime(
-                    row.get("WELL_SPUD_DATE", pd.NaT), errors="coerce"
-                )
-                td_date = pd.to_datetime(
-                    row.get("TOTAL_DEPTH_DATE", pd.NaT), errors="coerce"
-                )
+            continue
 
-                input_totals[well] = (drill_days, comp_days, spud_date, td_date)
+        for well, date, drill, comp in frame[
+            [column, "YearMonth", "DRILL_DAYS", "COMP_DAYS"]
+        ].itertuples(index=False, name=None):
+            month = date.strftime("%Y-%m")
+            if (well, month) in seen:
+                raise ValueError(f"duplicate well-month for {well} in {month}")
+            seen.add((well, month))
+            monthly_wells.add(well)
+            if drill > 0:
+                drill_map.setdefault(month, {})[well] = drill
+            if comp > 0:
+                comp_map.setdefault(month, {})[well] = comp
 
-    # Process monthly data (overrides totals if both exist)
-    if not dc_monthly.empty:
-        well_col = well_column(dc_monthly)
+        sums = frame.groupby(column)[["DRILL_DAYS", "COMP_DAYS"]].sum()
+        for well, drill, comp in sums.itertuples(name=None):
+            input_totals.setdefault(well, (drill, comp, pd.NaT, pd.NaT))
 
-        if well_col:
-            # Group by well to get totals
-            grp = (
-                dc_monthly.groupby(well_col, dropna=True)
-                .agg({"DRILL_DAYS": "sum", "COMP_DAYS": "sum"})
-                .reset_index()
-            )
-
-            for _, row in grp.iterrows():
-                well = str(row[well_col]).strip()
-                if not well:
-                    continue
-
-                # Override totals with monthly sum
-                if well not in input_totals:
-                    input_totals[well] = (
-                        float(row.get("DRILL_DAYS", 0) or 0),
-                        float(row.get("COMP_DAYS", 0) or 0),
-                        pd.NaT,
-                        pd.NaT,
-                    )
-
-            # Build monthly maps
-            for _, row in dc_monthly.iterrows():
-                well = str(row.get(well_col, "")).strip()
-                if not well:
-                    continue
-
-                month = pd.to_datetime(row.get("YearMonth"), errors="coerce")
-                if pd.isna(month):
-                    continue
-
-                month_key = month.strftime("%Y-%m")
-
-                # Add drilling days
-                drill_days = float(
-                    pd.to_numeric(row.get("DRILL_DAYS", 0), errors="coerce") or 0
-                )
-                if drill_days > 0:
-                    if month_key not in drill_map:
-                        drill_map[month_key] = {}
-                    drill_map[month_key][well] = drill_days
-
-                # Add completion days
-                comp_days = float(
-                    pd.to_numeric(row.get("COMP_DAYS", 0), errors="coerce") or 0
-                )
-                if comp_days > 0:
-                    if month_key not in comp_map:
-                        comp_map[month_key] = {}
-                    comp_map[month_key][well] = comp_days
-
-    return drill_map, comp_map, input_totals
+    return drill_map, comp_map, input_totals, monthly_wells
 
 
 def allocate_dc_costs_monthly(
@@ -350,7 +330,7 @@ class DrillingCompletionProcessor:
         self, dc_totals: pd.DataFrame, dc_monthly: pd.DataFrame
     ) -> Tuple[Dict, Dict]:
         """
-        Process D&C totals with monthly override
+        Process explicit D&C totals, filling absent wells from monthly records
 
         Args:
             dc_totals: Totals data
@@ -359,16 +339,10 @@ class DrillingCompletionProcessor:
         Returns:
             Tuple of (totals_map, has_monthly)
         """
-        _, _, input_totals = build_dc_day_maps(dc_totals, dc_monthly)
-
-        # Check which wells have monthly data
+        _, _, input_totals, monthly_wells = _build_dc_day_maps(dc_totals, dc_monthly)
         has_monthly = {}
-        if not dc_monthly.empty:
-            well_col = well_column(dc_monthly)
-            if well_col:
-                monthly_wells = set(dc_monthly[well_col].astype(str).str.strip())
-                for well in input_totals:
-                    has_monthly[well] = well in monthly_wells
+        if monthly_wells:
+            has_monthly = {well: well in monthly_wells for well in input_totals}
 
         return input_totals, has_monthly
 
@@ -503,33 +477,59 @@ class DrillingCompletionProcessor:
         self, dc_totals: pd.DataFrame, production_df: pd.DataFrame
     ) -> Dict[str, pd.Timestamp]:
         """
-        Calculate first oil dates for wells
-
-        Args:
-            dc_totals: D&C totals with completion dates
-            production_df: Production data
-
-        Returns:
-            Dictionary of well to first oil date
+        Find earliest positive production by well. Accept a well table and
+        a wide YearMonth pivot with numeric APIs or text names as headers.
+        Reported volumes must be finite nonnegative reals. An entirely
+        unreported series establishes no date. API headers outrank names.
         """
-        first_oil = {}
         well_col = well_column(dc_totals)
-
+        if not isinstance(production_df, pd.DataFrame):
+            raise ValueError("expected a production DataFrame")
         if not well_col or production_df.empty:
-            return first_oil
+            return {}
 
-        for _, row in dc_totals.iterrows():
-            well = str(row[well_col]).strip()
-            if not well:
+        if not production_df.columns.is_unique:
+            raise ValueError("duplicate production header")
+        validate_required_columns(production_df, ["YearMonth"])
+        dates = validate_date_columns(
+            production_df[["YearMonth"]], ["YearMonth"], strict=True
+        )["YearMonth"]
+        aliases = well_aliases(dc_totals)
+        keyed = _keyed_wells(dc_totals, aliases)
+        wells = set(keyed[well_column(keyed)])
+        columns = [c for c in production_df.columns if c != "YearMonth"]
+        normalized = normalize_api_well_number(pd.Series(columns, dtype=object))
+        labels = []
+        for column, key in zip(columns, normalized):
+            if isinstance(column, str):
+                label = _label(column, "production header").strip()
+                # Only numeric identifiers lose a spreadsheet's trailing .0.
+                if not str(key).isdigit():
+                    key = label
+            elif not _is_number(column) or not str(key).isdigit():
+                raise ValueError("invalid production header")
+            labels.append(key)
+        direct = set(labels).intersection(wells)
+        first_oil = {}
+        for column, label in zip(columns, labels):
+            well = label
+            if well not in direct:
+                well = (
+                    resolve_well_name(column, aliases)
+                    if isinstance(column, str)
+                    else None
+                )
+                if well is None or well in direct:
+                    continue
+            volumes = production_df[column]
+            if volumes.isna().all():
                 continue
-
-            # Check if well has production
-            if well in production_df.columns:
-                well_prod = production_df[["YearMonth", well]].copy()
-                well_prod = well_prod[well_prod[well] > 0]
-
-                if not well_prod.empty:
-                    first_oil[well] = well_prod["YearMonth"].min()
+            if any(not _is_number(v) or not math.isfinite(v) or v < 0 for v in volumes):
+                raise ValueError(f"invalid production for {column}")
+            positive = dates[volumes > 0]
+            if not positive.empty:
+                earliest = positive.min()
+                first_oil[well] = min(first_oil.get(well, earliest), earliest)
 
         return first_oil
 

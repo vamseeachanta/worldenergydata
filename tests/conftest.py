@@ -657,7 +657,9 @@ def pytest_report_performance(session):
         if regressions:
             print("\n⚠️  Performance Regressions Detected:")
             for reg in regressions[:3]:
-                print(f"  - {reg['test_name']}: {reg['regression_factor']:.2f}x slower")
+                factor = reg["regression_factor"]
+                slowdown = f"{factor:.2f}x slower" if factor is not None else "N/A"
+                print(f"  - {reg['test_name']}: {slowdown}")
 
         print("=" * 60)
 

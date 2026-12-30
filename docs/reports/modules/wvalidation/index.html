@@ -102,7 +102,7 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <p>For the differing case, an explicit exclusive-boundary check is required before acceptance under the public example's contract [2]. The module result is left unchanged in this analysis.</p>
 </section>
 <section class="report-section" id="validation"><h2>7 Validation evidence</h2>
-<p>The repository's existing tests are used as evidence of checked software behaviour. The recorded focused execution passed 450 tests with 0 failures; the file-level counts and fingerprints are listed in the appendix [3].</p>
+<p>The repository's existing tests are used as evidence of checked software behaviour. The recorded focused execution passed 452 tests with 0 failures; the file-level counts and fingerprints are listed in the appendix [3].</p>
 <p>Existing tests cover schema construction, exception context, result aggregation, required fields, type and range checks, text and date checks, cross-field relationships, file inputs and schema management. The lease tests require an exact uppercase Gulf area code from the BSEE Lease List or protraction metadata [4]. Coverage outside the Gulf remains unverified. The public demonstration contains illustrative energy records; it is not a measured benchmark. No field-measurement acceptance benchmark is established by the inspected validation package, its focused tests or its demonstration [3].</p>
 <p>Report tests compare every tagged worked-example number and the embedded chart data with fresh module calls. Separate literal anchors check the lower boundary, upper-bound discrepancy and total accepted and rejected counts. The headline accepted count is recomputed from the displayed inputs. Integer comparisons are exact; displayed percentages use a half-unit tolerance in the last displayed digit.</p>
 <p>The generated report is compared with a fresh build using displayed precision. Calculation-source fingerprints detect a change requiring regeneration. These tests establish calculation consistency and the stated boundary cases; they do not establish general conformance or engineering acceptance.</p>
@@ -142,8 +142,8 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <li><code>src/worldenergydata/validation/exceptions.py</code>: <code>6b21233d175829bc8d0b327212fe3fc33bb52455dd70d9b4762610ec8127590d</code>.</li>
 <li><code>src/worldenergydata/validation/rules.py</code>: <code>5b07c42734899ea8306c8109a37346eed5ffcefaf168aadcf99e0b1eba78ba59</code>.</li>
 <li><code>src/worldenergydata/validation/schema.py</code>: <code>16d9d902f85d345eb4442ae8b8a9d58c7dde0884e6d074233b6280c74c8710ba</code>.</li>
-<li><code>src/worldenergydata/validation/schemas.py</code>: <code>24d370b47bc021849f1816d8902a10b6c046cba0f5630744809c2b5b1922b86d</code>.</li>
-<li><code>src/worldenergydata/validation/validators.py</code>: <code>8018927f2988acfe36a44e4a4744ffea7e25234536394c86195d9ca8ba240709</code>.</li></ul></details>
+<li><code>src/worldenergydata/validation/schemas.py</code>: <code>5cdf223bd586cbc5570cea3d6cf01bca07264c8041a66f4ef98cd1c3d992ff07</code>.</li>
+<li><code>src/worldenergydata/validation/validators.py</code>: <code>89cc43b4772d1312cca699c23f05b4722f05c1b52fe1bd85917e0c9871d6f921</code>.</li></ul></details>
 </section>
 <section class="report-section" id="appendix"><h2>10 Appendix</h2>
 <p>The data register and quality evidence are recorded here to bound the conclusions. Counts describe the recorded focused execution, rather than an estimate of repository-wide test coverage.</p>
@@ -164,7 +164,7 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <tr><td>Hand-calculated boundaries</td><td>3</td><td><code>9f2bbbd2307092a9787dee4c2962cd78f5a09300023419220bec92a1b7e5e980</code></td></tr>
 <tr><td>Static and wrapper rules</td><td>123</td><td><code>651acc4554b1355bd061bca08cd9e60a93de31eb9054ed6eace0ec8cc9cbf42f</code></td></tr>
 <tr><td>Dataclass schemas</td><td>31</td><td><code>1f7b51df21e29ca172803edd4bdcaea0a263a99c526bd4ef3292562b241299e9</code></td></tr>
-<tr><td>Object schemas</td><td>65</td><td><code>86482cc95ea2015b242f8c5b036c6644219549a6c78ff7440d2f2b1664ef0e47</code></td></tr>
+<tr><td>Object schemas</td><td>67</td><td><code>72dae42139f100c187fd052e9f21ffc67d8061c2dac1ff6462cc5e1ecacc076d</code></td></tr>
 <tr><td>Pandas labels and schema constraints</td><td>45</td><td><code>c5739fd1eb299979b16b70d9ca299465b964b37f816a5cba15d3b0b4bc037b72</code></td></tr>
 <tr><td>Record validators</td><td>61</td><td><code>1f1abf919234f6d4a894b258bc465817d919e378138c955ee6a2b4913dd636c7</code></td></tr></tbody></table>
 <p>Table 10.1. Existing validation tests; every listed test passed.</p>
