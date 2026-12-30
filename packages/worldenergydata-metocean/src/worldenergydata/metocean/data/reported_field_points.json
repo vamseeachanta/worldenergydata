@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "description": "Dated field points reported for named sites and storms. A row is 'published' only when a primary source (operator release, test-site operator, port authority buoy or national metocean service) states the value; otherwise it is 'reported, not verified' and must not be used as a design or validation value.",
+  "allowed_status": ["published", "reported, not verified"],
+  "unknown": "unknown",
+  "field_points": [
+    {
+      "id": "demosath_2026-12-20_storm_diane",
+      "date": "2026-12-20",
+      "storm_name": "Diane (AEMET name)",
+      "site": "DemoSATH 2 MW floating wind demonstrator, BiMEP test site off Armintza (Lemoiz), Bizkaia, Bay of Biscay",
+      "latitude_deg": "unknown",
+      "longitude_deg": "unknown",
+      "status": "reported, not verified",
+      "source_url": "https://github.com/vamseeachanta/worldenergydata/issues/2569",
+      "source_publisher": "DemoSATH team public post (December 2026), as transcribed in worldenergydata issue #2569; original post URL not recorded",
+      "source_licence": "unknown; factual values quoted from a public post",
+      "retrieval_date": "2026-12-21",
+      "wind_averaging_period": "unknown",
+      "wind_height": "unknown",
+      "wave_record_length": "unknown",
+      "wave_measurement_location": "unknown",
+      "quantities": [
+        {"name": "maximum_wave_height", "symbol": "Hmax", "value": 13.75, "unit": "m", "status": "reported, not verified"},
+        {"name": "significant_wave_height", "symbol": "Hs", "value": 8.28, "unit": "m", "status": "reported, not verified"},
+        {"name": "peak_wind_speed", "symbol": "U_peak", "value": 130.0, "unit": "km/h", "status": "reported, not verified"}
+      ],
+      "hmax_over_hs_stated": 1.66,
+      "notes": "Turbine reported generating at 2 MW during the storm. No motions or mooring loads given. Hmax/Hs = 1.66 is plausible for a storm record, but the expected ratio depends on the number of waves, which is not published.",
+      "primary_source_search": {
+        "searched_on": "2026-12-21",
+        "outcome": "no primary source found for the reported values",
+        "checked": [
+          {
+            "publisher": "AEMET",
+            "url": "https://www.aemet.es/es/eltiempo/prediccion/destacados/p5_t/pdf/20261218163556_p52tesp1.pdf",
+            "finding": "Special forecast notice of 18 Dec 2026 for storm Diane: extraordinary coastal storm on the Cantabrian coast, waves 8-10 m easing to 6-8 m. Forecast only, not a measurement at the site."
+          },
+          {
+            "publisher": "Puertos del Estado",
+            "url": "https://bancodatos.puertos.es/BD/informes/extremales/EXT_1_2_2136.pdf",
+            "finding": "Bilbao-Vizcaya deep-water buoy (2136, 43.640 N 3.052 W, 600 m depth) extremes report covers 1990-2023 only; no published Diane values found."
+          },
+          {
+            "publisher": "Saitec Offshore Technologies",
+            "url": "https://saitec-offshore.com/en/10-years-of-sath-technology-innovation/",
+            "finding": "Operator pages mention earlier events (13 m waves, 100 km/h gusts; 10.78 m on 4 Nov 2023) but no release for 20 Dec 2026 was found."
+          },
+          {
+            "publisher": "Euskalmet / BiMEP",
+            "url": "https://www.euskadi.eus/inicio/",
+            "finding": "No buoy summary or release for 20 Dec 2026 found yet (monthly Euskalmet reports are published after month end)."
+          }
+        ]
+      }
+    }
+  ]
+}
