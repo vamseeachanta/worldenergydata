@@ -349,7 +349,8 @@ class BuckskinReport:
             '<div class="section"><h2>Operator History</h2>\n'
             '<div class="highlight"><strong>Discovery (2009):</strong> '
             "Repsol discovered the Buckskin prospect in Keathley Canyon with "
-            "an exploration well in ultra-deep water (~6,800 ft).</div>\n"
+            "an exploration well in ultra-deep water (reported depth per well "
+            "in the wellbore table).</div>\n"
             '<div class="highlight"><strong>Development &amp; First Oil (2019):'
             "</strong> LLOG Exploration sanctioned the Buckskin development as "
             "a subsea tieback to the Lucius Spar. First oil was achieved in "
