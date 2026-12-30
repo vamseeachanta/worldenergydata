@@ -112,8 +112,9 @@ def normalize(frame: pd.DataFrame, source_id: str) -> pd.DataFrame:
     """Normalize a Canadian TSB or historical DLP CSV frame from read_source.
 
     Keep every row. Accept YYYY-MM-DD, YYYYMMDD and month-first M/D/YY or
-    M/D/YYYY text with an optional 24-hour or AM/PM local time and UTC
-    offset; the time follows T or spaces/tabs, minutes and seconds are 00-59.
+    M/D/YYYY text with an optional 24-hour or AM/PM local time after T or
+    spaces/tabs. A clock may end in Z, ±HH, ±HHMM or ±HH:MM. Offset hours
+    are 00-23. Minutes and seconds are 00-59. Keep the written local day.
     YY 69-99 is 19YY and 00-68 is 20YY. Every other value, including
     non-text, a clock with no date, month 13, hour 24 and second 60, has no
     incident month. Missing casualty counts remain unknown.
@@ -141,7 +142,7 @@ def normalize(frame: pd.DataFrame, source_id: str) -> pd.DataFrame:
         r"(?:(?:[Tt]|[ \t]+)(?P<H>\d{1,2}):(?P<M>[0-5]\d)"
         r"(?::(?P<S>[0-5]\d)(?:[.,](?P<f>\d+))?)?"
         r"(?:\s*(?P<p>[AaPp])\.?[Mm]\.?)?"
-        r"(?:[Zz]|\s*[+-](?:[01]\d|2[0-3]):?[0-5]\d)?)?\s*$"
+        r"(?:[Zz]|\s*[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)?)?\s*$"
     )
     short = part["uy"].str.len().eq(2)
     pivot = part["uy"].where(~short, part["uy"].astype("Int64").lt(69).map(

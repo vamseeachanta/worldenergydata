@@ -1045,10 +1045,14 @@ def test_time_only_has_no_incident_month(sinkings, clock):
             {"2020-01": {"incident_id": 1, "fatalities": 2}},
         ),
         (["13:50:00 -0500 (EST)"] * 2, {}),
+        (
+            ["2020-01-01 00:30:00-05", "2020-01-31 23:30:00-05"],
+            {"2020-01": {"incident_id": 2, "fatalities": 3}},
+        ),
     ],
-    ids=["decimal-comma", "mixed-offset-clock", "only-offset-clocks"],
+    ids=["decimal-comma", "mixed-offset-clock", "only-offset-clocks", "whole-hours"],
 )
-def test_csv_clocks_have_no_incident_month(sinkings, tmp_path, dates, expected):
+def test_csv_incident_months(sinkings, tmp_path, dates, expected):
     sinkings["OccDate"] = dates
     sinkings["TotalDeaths"] = [2, 1]
     path = tmp_path / "occurrence.csv"
@@ -1075,6 +1079,17 @@ def test_csv_clocks_have_no_incident_month(sinkings, tmp_path, dates, expected):
         (
             ["20200101", None],
             {"2020-01": {"incident_id": 2, "fatalities": 4}},
+        ),
+        (
+            ["2020-01-01", "2020-01-31 23:30:00-05"],
+            {"2020-01": {"incident_id": 3, "fatalities": 5}},
+        ),
+        (
+            ["2020-01-31T23:30:00-05", "2020-02-01T00:30:00+05"],
+            {
+                "2020-01": {"incident_id": 2, "fatalities": 4},
+                "2020-02": {"incident_id": 1, "fatalities": 1},
+            },
         ),
         (
             ["2020-01-31T23:30:00-05:00", "2020-02-01T00:30:00+05:00"],
@@ -1123,6 +1138,8 @@ def test_csv_clocks_have_no_incident_month(sinkings, tmp_path, dates, expected):
     ids=[
         "utc-and-clock",
         "compact-and-blank",
+        "whole-hour-and-date",
+        "whole-hour-month-boundary",
         "local-month-boundary",
         "dated-pm",
         "dated-midnight-am",

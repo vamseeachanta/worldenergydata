@@ -120,12 +120,16 @@ Fatality statistics use reported counts only.
 
 The loader reads TSB `OccDate` and DLP `Date` as text so a blank leaves adjacent
 compact dates such as `20200101` intact. It accepts `YYYY-MM-DD`, `YYYYMMDD`,
-`M/D/YY` and `M/D/YYYY` with an optional 24-hour or AM/PM time and UTC offset;
+`M/D/YY` and `M/D/YYYY` with an optional 24-hour or AM/PM time. For example,
 `1/31/2020 1:50 PM` is 13:50 on 31 January. Slash dates are month first, so
 `13/01/2020` and `32/1/20` are invalid. Two-digit years 69–99 mean 1969–1999
-and 00–68 mean 2000–2068. Both monthly reports use the calendar day written in
-the source. For example, `2020-01-31T23:30:00-05:00` belongs to January. Blank
-or invalid dates and standalone clocks such as `13:50:00,123`, `1:50 PM` and
+and 00–68 mean 2000–2068.
+
+A clock may end in `Z`, `±HH`, `±HHMM` or `±HH:MM`. Offset hours range from
+00 to 23. Minutes and seconds range from 00 to 59. Both monthly reports use
+the calendar day written in the source. For example, `2020-01-31 23:30:00-05`
+belongs to January, just as it does with `-0500` or `-05:00`.
+Blank or invalid dates and standalone clocks such as `13:50:00,123`, `1:50 PM` and
 `13:50:00 -0500 (EST)` contribute to overall totals only.
 
 These are **record counts**, not unique worldwide incidents or population risk rates.
