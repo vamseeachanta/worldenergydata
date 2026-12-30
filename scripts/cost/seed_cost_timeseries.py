@@ -9,8 +9,9 @@ Writes ``data/modules/cost/curated/cost_component_timeseries.csv`` and
 FRED reference series (CPI / PPI / Brent / WTI) pulled live.
 On reruns, keep hand-curated records and add only missing seed entries.
 Within a series, source and segment, a sourced row can match one seed by
-quote or value. When only one record has a segment, its quote and value
-must both match a unique seed.
+quote or value. Currency and figure type do not split a series here, so a
+reclassified row still replaces its seed. When only one record has a
+segment, its quote and value must both match a unique seed.
 Only real prices distinguish basis years. Unsourced rows never replace seeds.
 Only fetched FRED series-years replace existing observations.
 
@@ -102,6 +103,9 @@ ACCESSED = date(2026, 7, 14)
 def _observation_key(row: CostObservation) -> tuple:
     """Group cost observations by series and source, before matching segments.
 
+    Currency and figure type stay out of the key: a curator may reclassify
+    them on a held row, and its quote or value still finds its seed.
+
     Accept CostObservation records with integer years from 1970 through 2040
     and finite real values, including NumPy scalars. Only TODO values and
     optional fields may be blank. Real prices always require a basis year.
@@ -128,10 +132,8 @@ def _observation_key(row: CostObservation) -> tuple:
         row.region,
         row.band,
         row.unit,
-        row.currency,
         row.price_basis,
         row.basis_year if row.price_basis is PriceBasis.REAL else None,
-        row.figure_type,
         row.source_url,
     )
 

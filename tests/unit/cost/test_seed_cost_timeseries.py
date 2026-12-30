@@ -11,8 +11,17 @@ from worldenergydata.cost.timeseries.dataset import (
     read_timeseries_csv,
     write_timeseries_csv,
 )
-from worldenergydata.cost.timeseries.schema import CostComponent, PriceBasis, Provenance
-from worldenergydata.cost.timeseries.series import FIXTURE_LENS, annual_means
+from worldenergydata.cost.timeseries.schema import (
+    CostComponent,
+    FigureType,
+    PriceBasis,
+    Provenance,
+)
+from worldenergydata.cost.timeseries.series import (
+    FIXTURE_LENS,
+    MARKET_RATE_LENS,
+    annual_means,
+)
 
 
 @pytest.fixture
@@ -102,6 +111,58 @@ def test_missing_segment_preserves_identical_citations(offline_seed, clear_all):
 
 
 @pytest.mark.parametrize(
+    "rate, edit, lens, region, expected",
+    [
+        # The held 2004 standard jackup rate is $44,511; the other is $73,775.
+        (
+            44511,
+            {"figure_type": FigureType.SPOT_RATE},
+            MARKET_RATE_LENS,
+            "global",
+            (44511 + 73775) / 2,
+        ),
+        (44511, {"figure_type": None}, None, "global", (44511 + 73775) / 2),
+        (44511, {"currency": "NOK"}, None, "global", (44511 + 73775) / 2),
+        # Encourage ($416,000) leaves the fixture lens; Enabler ($455,000) stays.
+        (
+            416000,
+            {"figure_type": FigureType.MARKET_AVERAGE},
+            FIXTURE_LENS,
+            "North Sea",
+            455000,
+        ),
+        (416000, {"figure_type": None}, FIXTURE_LENS, "North Sea", 455000),
+        (416000, {"figure_type": None}, None, "North Sea", (455000 + 416000) / 2),
+    ],
+    ids=["spot", "no-type", "nok", "fixture-avg", "fixture-none", "fixture-all"],
+)
+def test_reclassified_held_row_does_not_restore_its_seed(
+    offline_seed, rate, edit, lens, region, expected
+):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    component = (
+        CostComponent.RIG_DAY_RATE_SEMI
+        if rate == 416000
+        else CostComponent.RIG_DAY_RATE_JACKUP
+    )
+    index = next(
+        i for i, r in enumerate(rows) if r.component == component and r.value == rate
+    )
+    rows[index] = rows[index].model_copy(update=edit)
+    write_timeseries_csv(rows, path)
+
+    for _ in range(2):
+        assert seed.main() == 0
+        result = read_timeseries_csv(path)
+        assert len(result) == len(rows)
+        if edit.get("currency") is None:
+            means = annual_means(result, component, figure_types=lens, region=region)
+            assert means[2026 if rate == 416000 else 2004] == expected
+        assert result == rows
+
+
+@pytest.mark.parametrize(
     "edit",
     [
         {"segment": None, "quoted_text": "Other fixture"},
@@ -163,13 +224,23 @@ def test_missing_segment_cannot_choose_between_identical_rates(
 )
 def test_observation_key_rejects_invalid_records_and_numbers(bad):
     row = seed.RIG_DAY_RATES[0]
-    for field in ("year", "value", "basis_year"):
-        if field == "basis_year" and bad is None:
-            continue
+    # Currency and figure type no longer group rows, but stay validated.
+    for field in ("year", "value", "basis_year", "currency", "figure_type"):
+        if field in ("basis_year", "figure_type") and bad is None:
+            continue  # optional fields
+        if field == "currency" and bad == "bad":
+            continue  # a three-letter code; "us dollar" is tested below
         with pytest.raises(ValueError):
             seed._observation_key(row.model_copy(update={field: bad}))
     with pytest.raises((TypeError, ValueError)):
         seed._observation_key(bad)
+
+
+@pytest.mark.parametrize("currency", ["us dollar", "US", ""])
+def test_observation_key_rejects_malformed_currency(currency):
+    row = seed.RIG_DAY_RATES[0].model_copy(update={"currency": currency})
+    with pytest.raises(ValueError):
+        seed._observation_key(row)
 
 
 def test_only_real_basis_years_distinguish_observations():
