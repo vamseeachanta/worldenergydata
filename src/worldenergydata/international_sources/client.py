@@ -12,6 +12,8 @@ import json
 import math
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from numbers import Integral, Real
+from operator import index
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -86,10 +88,24 @@ class SourceClient:
     """
 
     def __init__(self, *, socket_timeout_seconds: float, max_bytes: int, opener=None):
-        if not math.isfinite(socket_timeout_seconds) or socket_timeout_seconds <= 0:
+        """Require positive finite real seconds, a positive Python int byte cap
+        and an optional callable transport. Flags and time scalars are invalid.
+        """
+        if isinstance(socket_timeout_seconds, bool) or not isinstance(
+            socket_timeout_seconds, Real
+        ):
+            raise ValueError("socket_timeout_seconds must be finite and positive")
+        if isinstance(socket_timeout_seconds, Integral):
+            # NumPy integers support the index protocol. timedelta64 reports
+            # Integral too, but cannot supply an integer index.
+            socket_timeout_seconds = index(socket_timeout_seconds)
+        socket_timeout_seconds = _finite_float(socket_timeout_seconds)
+        if socket_timeout_seconds <= 0:
             raise ValueError("socket_timeout_seconds must be finite and positive")
         if type(max_bytes) is not int or max_bytes <= 0:
             raise ValueError("max_bytes must be a positive integer")
+        if opener is not None and not callable(opener):
+            raise TypeError("opener must be callable")
         self.socket_timeout_seconds = socket_timeout_seconds
         self.max_bytes = max_bytes
         self._open = (
