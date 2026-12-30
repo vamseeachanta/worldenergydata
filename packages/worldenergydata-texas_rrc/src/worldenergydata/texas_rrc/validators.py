@@ -248,6 +248,8 @@ class TexasDataValidator:
         date_str: Optional[str],
         min_year: int = 1900,
         max_year: Optional[int] = None,
+        *,
+        require_day: bool = False,
     ) -> Tuple[bool, Optional[str]]:
         """
         Validate if date is within reasonable range.
@@ -256,6 +258,7 @@ class TexasDataValidator:
             date_str: Date string (ISO, MM/DD/YYYY, YYYYMMDD, MM-DD-YYYY or YYYY-MM)
             min_year: Minimum valid year
             max_year: Maximum valid year (current year + 10 if None)
+            require_day: Reject production months for approvals and completions.
 
         Returns:
             Tuple of (is_valid, error_message or None)
@@ -279,7 +282,7 @@ class TexasDataValidator:
             # It must be the whole input, exactly: the processor passes an
             # unparsable value through unchanged, so "2023-01Tgarbage" must
             # still be refused here (after-merge read of #2622).
-            if dt is None and self._MONTH_ONLY.fullmatch(date_str):
+            if dt is None and not require_day and self._MONTH_ONLY.fullmatch(date_str):
                 try:
                     dt = datetime.strptime(date_str, "%Y-%m")
                 except ValueError:
@@ -441,7 +444,9 @@ class TexasDataValidator:
         # Validate dates
         completion_date = well_data.get("completion_date")
         if completion_date:
-            is_valid, error = self.validate_date_range(completion_date)
+            is_valid, error = self.validate_date_range(
+                completion_date, require_day=True
+            )
             if not is_valid:
                 errors.append(f"Completion date: {error}")
 
@@ -529,7 +534,7 @@ class TexasDataValidator:
         # Validate approved date
         approved_date = permit_data.get("approved_date")
         if approved_date:
-            is_valid, error = self.validate_date_range(approved_date, min_year=1900)
+            is_valid, error = self.validate_date_range(approved_date, require_day=True)
             if not is_valid:
                 errors.append(f"Approved date: {error}")
 
