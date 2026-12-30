@@ -405,3 +405,64 @@ def test_successful_download_rejects_corrupt_cache(
     monkeypatch.setattr(client, case.method, corrupt)
     with pytest.raises(AssertionError):
         case.check(variant, tmp_path, monkeypatch)
+
+
+def _containers():
+    import numpy as np
+
+    complete = np.array([1.0, 2.0, 3.0])
+    masked = np.ma.array(complete, mask=[0, 1, 0])
+    return {
+        "dict_masked": ({"r": masked}, {"r": complete}),
+        "list_masked": ([masked], [complete]),
+        "tuple_masked": ((masked, complete), (complete, complete)),
+        "dict_empty": ({"n": np.array([])}, {"n": 10}),
+        "list_repeated": ([np.array([10, 10])], [10]),
+        "dict_bool": ({"n": True}, {"n": 1}),
+        "dict_missing_key": ({"a": 1}, {"a": 1, "b": 2}),
+        "dict_extra_key": ({"a": 1, "b": 2}, {"a": 1}),
+        "list_short": ([1], [1, 2]),
+        "list_for_tuple": ([1, 2], (1, 2)),
+        "nested": ({"r": [masked]}, {"r": [complete]}),
+    }
+
+
+@pytest.mark.parametrize("case", sorted(_containers()))
+def test_compare_result_recurses_into_containers(case):
+    actual, expected = _containers()[case]
+    with pytest.raises(AssertionError):
+        generated_tests.compare_result(actual, expected)
+
+
+def test_compare_result_accepts_equal_containers():
+    import numpy as np
+
+    complete = np.array([1.0, 2.0, 3.0])
+    generated_tests.compare_result({"x": float("nan")}, {"x": float("nan")})
+    generated_tests.compare_result([np.int32(10)], [10])
+    generated_tests.compare_result((complete, complete), (complete.copy(), complete))
+    generated_tests.compare_result({"r": [1, {"s": 2}]}, {"r": [1, {"s": 2}]})
+    generated_tests.compare_result([], [])
+    generated_tests.compare_result({}, {})
+
+
+def test_compare_result_refuses_masked_dict_field_of_a_dataclass():
+    import numpy as np
+
+    from worldenergydata.sodir.forecasting import ForecastResult
+
+    fields = {f.name for f in __import__("dataclasses").fields(ForecastResult)}
+    assert "confidence_intervals" in fields
+
+    def build(intervals):
+        values = {name: None for name in fields}
+        values["confidence_intervals"] = intervals
+        return ForecastResult(**values)
+
+    expected = build({"lower_95": np.array([1.0, 2.0, 3.0])})
+    actual = build({"lower_95": np.ma.masked_all(3)})
+    with pytest.raises(AssertionError):
+        generated_tests.compare_result(actual, expected)
+    generated_tests.compare_result(
+        build({"lower_95": np.array([1.0, 2.0, 3.0])}), expected
+    )

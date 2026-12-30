@@ -437,7 +437,9 @@ class Column(Numeric):
 def compare_result(actual, expected):
     """Compare scalar, array, dataclass and DataFrame results exactly.
 
-    Neither result may contain masked entries. Matching NaNs are allowed.
+    Dataclasses, dicts, lists and tuples are compared item by item, so the
+    rules below hold at every depth; the container types and the keys or
+    lengths must match. Neither result may contain masked entries. Matching NaNs are allowed.
     Arrays must match in shape and dtype. Scalars must share a dtype kind,
     treating signed and unsigned integers alike.
     """
@@ -450,6 +452,18 @@ def compare_result(actual, expected):
             compare_result(getattr(actual, field.name), getattr(expected, field.name))
     elif isinstance(expected, pd.DataFrame):
         pd.testing.assert_frame_equal(actual, expected, check_exact=True)
+    elif isinstance(expected, dict):
+        # NumPy's assert_equal recurses into containers without strict=True
+        # or the mask check, so compare each item here instead.
+        assert type(actual) is type(expected), (actual, expected)
+        assert actual.keys() == expected.keys(), (actual, expected)
+        for key in expected:
+            compare_result(actual[key], expected[key])
+    elif isinstance(expected, (list, tuple)):
+        assert type(actual) is type(expected), (actual, expected)
+        assert len(actual) == len(expected), (actual, expected)
+        for item, want in zip(actual, expected):
+            compare_result(item, want)
     else:
         # NumPy equality ignores masked positions, even in strict mode.
         assert not np.ma.is_masked(actual), "masked actual result"
