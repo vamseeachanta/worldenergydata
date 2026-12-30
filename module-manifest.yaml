@@ -237,7 +237,7 @@ modules:
     status: stable
     entry_point: "from worldenergydata.eia_us import ..."
     notes: "EIA API v2 — state-level crude/NGL production, DPR basin drilling productivity (Permian, Bakken, Eagle Ford), Alaska field breakdowns, and international country production series."
-    in_scheduler: true   # jobs/eia_us_refresh.py
+    in_scheduler: false  # eia_us_refresh runs worldenergydata.eia
     public_cli: true
     catalog_status: runtime_fetched
     capability_source: manifest
@@ -693,7 +693,7 @@ modules:
       - validate_config
     status: stable
     entry_point: "from worldenergydata.scheduler import DataScheduler, SchedulerConfig"
-    notes: "Automated data refresh scheduler (WRK-076) — orchestrates periodic collection jobs for bsee, sodir, ukcs, brazil_anp, eia_us, metocean, and texas_rrc."
+    notes: "Automated data refresh scheduler (WRK-076) — orchestrates periodic collection jobs for modules including bsee, sodir, ukcs, brazil_anp, eia and metocean."
     in_scheduler: false  # is the scheduler itself
     public_cli: false
     catalog_status: not_applicable

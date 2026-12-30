@@ -243,6 +243,44 @@ def test_placeholder_cannot_replace_the_published_card(monkeypatch, tmp_path, as
     assert stop.value.code != 0
 
 
+@ASSETS
+def test_placeholder_cannot_replace_other_card(monkeypatch, tmp_path, asset):
+    fixture = (
+        FIXTURE
+        if asset == "mooring"
+        else FIXTURE.with_name("bsee_riser_pressure_sample.txt")
+    )
+    generator = _generator(monkeypatch, asset, fixture)
+    monkeypatch.setattr(sys.modules["_card_output"], "REPO", tmp_path)
+    other = "mooring" if asset == "riser" else "riser"
+    card = tmp_path / f"reports/hse/{other}-fatigue-grounded-card.html"
+    card.parent.mkdir(parents=True)
+    card.write_bytes(b"published card")
+    with pytest.raises(SystemExit) as stop:
+        generator.main(["--illustrative", "--out", str(card)])
+    assert stop.value.code == 2
+    assert card.read_bytes() == b"published card"
+
+
+def test_riser_corrosion_sensitivity(monkeypatch):
+    analysis = _analysis(monkeypatch, "riser", 3828)
+    page = ROOT / "reports/hse/riser-fatigue-grounded-card.html"
+    for text in (analysis.basis, page.read_text(encoding="utf-8")):
+        assert "assumed seawater free-corrosion sensitivity" in text
+        assert "64 yr" in text
+        assert "bore fluid is unknown" in text
+
+
+def test_riser_weld_assumptions(monkeypatch):
+    analysis = _analysis(monkeypatch, "riser", 3828)
+    page = ROOT / "reports/hse/riser-fatigue-grounded-card.html"
+    for text in (analysis.method + analysis.basis, page.read_text(encoding="utf-8")):
+        assert "assumed F1/F3 offset boundary" in text
+        assert "SCF 1.0 is unverified" in text
+        assert "wave SCF of 1.15" in text
+        assert "Table 2-4" not in text
+
+
 def test_good_live_run_replaces_the_card(monkeypatch, tmp_path):
     generator = _generator(monkeypatch, "mooring")
     live = AnalysisSummary(title="Synthetic", headline="Synthetic live result")

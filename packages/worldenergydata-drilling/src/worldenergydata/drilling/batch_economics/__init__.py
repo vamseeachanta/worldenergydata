@@ -1,7 +1,7 @@
 # ABOUTME: Batch drilling economics subpackage (WRK-219).
 # ABOUTME: Exposes models, economics calculator, and BSEE batch detector.
 
-"""Batch drilling economics: models, NPV analysis, and BSEE campaign detection."""
+"""Batch drilling models, undiscounted campaign cost comparison and BSEE campaign detection."""
 
 from worldenergydata.drilling.batch_economics.bsee_batch_detector import (
     BSEEBatchDetector,

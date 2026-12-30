@@ -119,6 +119,27 @@ def load_generator(monkeypatch):
     return module
 
 
+def test_import_requires_explicit_output(summary, tmp_path, monkeypatch, capsys):
+    generator = load_generator(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        generator, "ground_and_log", lambda mode: pytest.fail("unexpected grounding")
+    )
+    with pytest.raises(SystemExit) as stop:
+        generator.main(
+            [
+                "--summary-csv",
+                summary.name,
+                "--required-life-years",
+                "250",
+                "--basis-source",
+                "Synthetic",
+            ]
+        )
+    assert stop.value.code == 2
+    assert "--out" in capsys.readouterr().err
+
+
 def test_generator_imports_summary_without_running_solver(
     summary, tmp_path, monkeypatch
 ):
