@@ -25,6 +25,7 @@ https://www.rrc.texas.gov/oil-and-gas/research-and-statistics/obtaining-commissi
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import os
@@ -36,6 +37,9 @@ from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping, Sequence
 
 import numpy as np
+
+from worldenergydata.texas_rrc.data.loaders import PDQLoader
+from worldenergydata.texas_rrc.validators import TexasDataValidator
 
 PDQ_MANUAL_URL = "https://www.rrc.texas.gov/media/50ypu2cg/pdq-dump-user-manual.pdf"
 PDQ_MANUAL_SHA256 = "a24a6b5e5daf9863b82b579924b485de573b94e0d2da439695b72e8b04fbf4d2"
@@ -53,6 +57,7 @@ DATA_SETS_PAGE_URL = (
 
 # PDQ manual page 4: "Export Format  Delimited Text with } as the delimiter".
 PDQ_DELIMITER = "}"
+LEASE_TABLE = "OG_LEASE_CYCLE_DATA_TABLE"
 PDQ_ARCHIVE_RELATIVE = Path("raw") / "production" / "pdq" / "PDQ_DSV.zip"
 # ``snapshot_filename`` of ``wellbore_query`` in data/source_catalog.yml.
 WELLBORE_CSV_NAME = "OG_WELLBORE_EWA_Report.csv"
@@ -527,7 +532,12 @@ def _count_data_rows(stream: io.BufferedIOBase) -> int:
 
 
 def _pdq_inventory(path: Path, count_rows: bool) -> dict[str, Any]:
+    """Inspect a PDQ ZIP path. A Python bool selects full counts or a lease probe."""
+    if not isinstance(count_rows, bool):
+        raise TypeError("count_rows must be a bool")
     tables = []
+    if not isinstance(path, Path):
+        raise TypeError("path must be a PDQ archive Path")
     with zipfile.ZipFile(path) as archive:
         for info in sorted(archive.infolist(), key=lambda item: item.filename):
             with archive.open(info) as raw:
@@ -542,6 +552,15 @@ def _pdq_inventory(path: Path, count_rows: bool) -> dict[str, Any]:
                 }
                 if count_rows:
                     entry["data_rows"] = _count_data_rows(raw)
+            if entry["table"] == LEASE_TABLE:
+                # Use the loader's blank-line and field-width checks in both modes.
+                try:
+                    first = next(iter_pdq_rows(path, LEASE_TABLE), None)
+                except SnapshotFormatError as exc:
+                    entry["row_problem"] = str(exc)
+                else:
+                    if not count_rows:
+                        entry["has_data_rows"] = first is not None
             entry["volume_units"] = {
                 column: PDQ_VOLUME_FIELDS[column].unit
                 for column in entry["columns"]
@@ -619,8 +638,15 @@ def _plain_file(path: Path, root: Path, count_rows: bool) -> dict[str, Any]:
 
 
 def _manifest_summary(root: Path) -> dict[str, dict[str, Any]]:
-    """Newest successful manifest per source, paths made relative."""
+    """Read manifests under a snapshot directory Path, matching PDQ to the local ZIP.
+
+    Prefer SHA-256, then byte size. Only use legacy downloads without either
+    field when no production download records an identity.
+    """
+    production = []
     newest: dict[str, dict[str, Any]] = {}
+    if not isinstance(root, Path):
+        raise TypeError("root must be a snapshot directory Path")
     manifest_dir = root / "manifests"
     if not manifest_dir.is_dir():
         return newest
@@ -639,6 +665,9 @@ def _manifest_summary(root: Path) -> dict[str, dict[str, Any]]:
             "artifacts": len(payload.get("artifacts") or []),
             "error": "present" if payload.get("error") else None,
         }
+        if source_id == "production_pdq" and record["status"] == "downloaded":
+            production.append(record)
+            continue
         previous = newest.get(source_id)
         if previous is None or (
             record["status"] == "downloaded"
@@ -648,6 +677,47 @@ def _manifest_summary(root: Path) -> dict[str, dict[str, Any]]:
             )
         ):
             newest[source_id] = record
+
+    archive = root / PDQ_ARCHIVE_RELATIVE
+    if not production or not archive.is_file():
+        return newest
+    size = archive.stat().st_size
+    # A weaker record must not override or rescue a demonstrated mismatch.
+    for key in ("checksum_sha256", "byte_size"):
+        identified = [r for r in production if r[key] is not None]
+        if identified:
+            production = identified
+            break
+    digest = None
+    latest = None
+    for record in production:
+        expected_size = record["byte_size"]
+        if expected_size is not None:
+            if type(expected_size) is not int or expected_size != size:
+                continue
+        expected = record["checksum_sha256"]
+        if expected is not None:
+            if not isinstance(expected, str):
+                continue
+            # Stream the archive at most once, even with many download manifests.
+            if digest is None:
+                checksum = hashlib.sha256()
+                with archive.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        checksum.update(chunk)
+                digest = checksum.hexdigest()
+            if expected.lower() != digest:
+                continue
+        timestamp = record["retrieved_at"]
+        if not isinstance(timestamp, str):
+            continue
+        try:
+            day = _day(timestamp)
+        except ValueError:
+            continue
+        if day is not None and (latest is None or day > latest):
+            newest["production_pdq"] = record
+            latest = day
     return newest
 
 
@@ -668,8 +738,14 @@ def build_inventory(
     """Describe a local snapshot: files, dates, record counts and tables.
 
     All paths in the result are relative to the snapshot folder, so the
-    result can be published without naming a machine.
+    result can be published without naming a machine. Accept a directory
+    path or nonempty path text (None uses the configured root) and a Python
+    bool for count_rows. False still checks for a lease row.
     """
+    if not isinstance(count_rows, bool):
+        raise TypeError("count_rows must be a bool")
+    if isinstance(root, str) and not root.strip():
+        raise ValueError("root must not be blank")
     base = resolve_raw_root(root)
     if not base.is_dir():
         raise FileNotFoundError(f"Texas RRC snapshot folder not found: {base}")
@@ -852,11 +928,14 @@ def snapshot_freshness(
     return ("fresh" if age <= interval_days else "stale"), age
 
 
-LEASE_TABLE = "OG_LEASE_CYCLE_DATA_TABLE"
-
-
 def _lease_table_problem(inventory: Mapping[str, Any]) -> str | None:
-    """Why the dump cannot count as production, or ``None`` when it can."""
+    """Check a build_inventory mapping for loader columns and evidence of rows.
+
+    A counted lease table needs a positive Python or NumPy integer. A quick
+    inventory needs an explicit true result from its first-row probe.
+    """
+    if not isinstance(inventory, Mapping):
+        raise TypeError("inventory must be a build_inventory mapping")
     pdq = inventory["sources"]["production_pdq"].get("pdq")
     if pdq is None:
         return None
@@ -865,7 +944,24 @@ def _lease_table_problem(inventory: Mapping[str, Any]) -> str | None:
     )
     if table is None:
         return f"{LEASE_TABLE} not in PDQ_DSV.zip"
-    if "data_rows" in table and not table["data_rows"]:
+    # Check column presence only. A blank volume in a data row is valid.
+    valid, errors = TexasDataValidator().validate_schema(
+        dict.fromkeys(table.get("columns", []), True),
+        {"required": PDQLoader.DSV_LEASE_FIELD_MAPPING},
+    )
+    if not valid:
+        return f"{LEASE_TABLE}: {', '.join(errors)}"
+    if "row_problem" in table:
+        return table["row_problem"]
+    if "data_rows" in table:
+        rows = table["data_rows"]
+        if (
+            not isinstance(rows, (int, np.integer))
+            or isinstance(rows, (bool, np.timedelta64))
+            or rows <= 0
+        ):
+            return f"{LEASE_TABLE} has no data rows"
+    elif table.get("has_data_rows") is not True:
         return f"{LEASE_TABLE} has no data rows"
     return None
 
@@ -876,25 +972,22 @@ def module_status(inventory: Mapping[str, Any], as_of: str) -> dict[str, Any]:
     The dates are the raw files' own dates, never the time this ran.
     ``success`` needs a ``downloaded`` production manifest and the
     ``PDQ_DSV.zip`` archive on disk holding ``OG_LEASE_CYCLE_DATA_TABLE``
-    with more than zero data rows when rows were counted; otherwise the
-    status is ``error`` and freshness is ``missing``. A snapshot retrieved after ``as_of`` is
+    with the loader's required columns and at least one row, even in a
+    quick inventory. Missing production or an unmatched manifest gives
+    ``error`` and ``missing``. A snapshot retrieved after ``as_of`` is
     ``unavailable`` and also ``error``.
 
     Accepted input: ``inventory`` as ``build_inventory`` returns it;
     ``as_of`` ISO 8601 text (checked by ``snapshot_freshness``).
     """
+    lease_problem = _lease_table_problem(inventory)
     pdq_source = inventory["sources"]["production_pdq"]
     pdq_manifest = inventory.get("manifests", {}).get("production_pdq", {})
-    lease_problem = _lease_table_problem(inventory)
     archive_present = "pdq" in pdq_source and lease_problem is None
     downloaded = pdq_manifest.get("status") == "downloaded"
     retrieved = pdq_manifest.get("retrieved_at") if downloaded else None
     # The manifest's retrieval time survives a copy; a file time may not.
-    raw_files_date = (
-        (retrieved or pdq_source.get("newest_file_utc"))
-        if downloaded and archive_present
-        else None
-    )
+    raw_files_date = retrieved if archive_present else None
     date_range = pdq_source.get("pdq", {}).get("date_range", {})
     newest_month = date_range.get("NEWEST_PROD_CYCLE_YEAR_MONTH")
     status, age = snapshot_freshness(raw_files_date, as_of)

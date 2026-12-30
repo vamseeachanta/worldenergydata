@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import zipfile
 from datetime import datetime, timedelta
@@ -674,3 +675,228 @@ def test_cli_refuses_output_without_counted_rows(tmp_path):
     )
     assert result.exit_code == 2
     assert json.loads((out / "_metadata.json").read_text())["record_count"] == 78399639
+
+
+@pytest.mark.parametrize(
+    "contents", ["", LEASE_HEADER + "\n", LEASE_HEADER + "\r\n\n\r\n"]
+)
+def test_quick_status_requires_a_lease_row(tmp_path, contents):
+    from typer.testing import CliRunner
+
+    from worldenergydata.cli.commands.texas_rrc import app
+
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": contents})
+    result = CliRunner().invoke(
+        app,
+        [
+            "snapshot-status",
+            "--root",
+            str(root),
+            "--no-count-rows",
+            "--as-of",
+            "2026-07-01",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert "missing" in result.output
+    assert "OG_LEASE_CYCLE_DATA_TABLE" in result.output
+
+
+def test_quick_status_probes_past_blank_lines_without_counting(tmp_path, monkeypatch):
+    import worldenergydata.texas_rrc.local_snapshot as snapshot
+
+    def no_count(stream):
+        pytest.fail("quick status counted the entire table")
+
+    monkeypatch.setattr(snapshot, "_count_data_rows", no_count)
+    lease = (
+        LEASE_HEADER
+        + "\n\r\n\nO}08}012345}2026}01}202601}111111}85280300}1000}0}5}2500}08}A}OPR}SPRABERRY"
+    )
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": lease})
+    inventory = build_inventory(root, count_rows=False)
+    manifest = module_status(inventory, "2026-07-01")["manifest"]
+    assert manifest["freshness_status"] == "fresh"
+    assert manifest["record_count"] is None
+    # An older quick inventory without evidence of a row cannot prove freshness.
+    tables = inventory["sources"]["production_pdq"]["pdq"]["tables"]
+    lease_table = next(t for t in tables if t["table"] == "OG_LEASE_CYCLE_DATA_TABLE")
+    lease_table.pop("has_data_rows", None)
+    assert module_status(inventory, "2026-07-01")["manifest"]["status"] == "error"
+
+
+@pytest.mark.parametrize("missing", PDQLoader.DSV_LEASE_FIELD_MAPPING)
+def test_status_requires_the_loader_columns(tmp_path, missing):
+    from scripts.audit.data_freshness_scorecard import _freshness_status
+
+    header = LEASE_HEADER.split("}")
+    row = "O}08}012345}2026}01}202601}111111}85280300}1000}0}5}2500}08}A}OPR}SPRABERRY".split(
+        "}"
+    )
+    row.pop(header.index(missing))
+    header.remove(missing)
+    lease = "}".join(header) + "\n" + "}".join(row)
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": lease})
+    with pytest.raises(SnapshotFormatError, match=missing):
+        next(PDQLoader().iter_local_snapshot(root))
+    day = "2026-07-01"
+    paths = write_module_status(build_inventory(root), tmp_path / "out", day)
+    written = json.loads(paths["manifest"].read_text())
+    quick = module_status(build_inventory(root, False), day)["manifest"]
+    for manifest in (written, quick):
+        assert manifest["status"] == "error"
+        assert manifest["freshness_status"] == "missing"
+        assert missing in manifest["production_table_problem"]
+        assert _freshness_status("available", 1, {}, manifest, day) != "fresh"
+
+
+@pytest.mark.parametrize("same_size", [True, False])
+def test_restored_archive_uses_its_own_download_date(tmp_path, same_size):
+    root = _snapshot(tmp_path)
+    archive = root / "raw/production/pdq/PDQ_DSV.zip"
+    june = archive.read_bytes()
+    # Change the ZIP comment while keeping the file valid, including at equal size.
+    with zipfile.ZipFile(archive, "a") as dump:
+        dump.comment = b"December"
+    december = archive.read_bytes()
+    if same_size:
+        with zipfile.ZipFile(archive, "a") as dump:
+            dump.comment = b"June    "
+        june = archive.read_bytes()
+    archive.write_bytes(june)
+    for stamp, day, data in (
+        ("20260630T155507Z", "2026-06-30T15:55:07Z", june),
+        ("20261228T120000Z", "2026-12-28T12:00:00Z", december),
+    ):
+        (root / "manifests" / f"production_pdq-{stamp}.json").write_text(
+            json.dumps(
+                dict(
+                    source_id="production_pdq",
+                    status="downloaded",
+                    retrieved_at=day,
+                    byte_size=len(data),
+                    checksum_sha256=hashlib.sha256(data).hexdigest(),
+                )
+            )
+        )
+    for count_rows in (False, True):
+        inventory = build_inventory(root, count_rows)
+        status = module_status(inventory, "2026-12-29")["manifest"]
+        assert status["freshness_status"] == "stale"
+        assert status["age_days"] == 181
+        assert status["last_success_ts"] == "2026-06-30T15:55:07Z"
+        assert inventory["manifests"]["production_pdq"]["byte_size"] == len(june)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "size",
+        "checksum",
+        "size_only",
+        "checksum_only",
+        "float_size",
+        "nan",
+        "bool",
+        "malformed",
+    ],
+)
+def test_archive_mismatch_cannot_fall_back_to_an_unverified_date(tmp_path, bad):
+    root = _snapshot(tmp_path)
+    data = (root / "raw/production/pdq/PDQ_DSV.zip").read_bytes()
+    record = dict(
+        source_id="production_pdq",
+        status="downloaded",
+        retrieved_at="2026-07-01T00:00:00Z",
+    )
+    if bad != "checksum_only":
+        record["byte_size"] = {
+            "size": len(data) + 1,
+            "size_only": len(data) + 1,
+            "float_size": float(len(data)),
+            "nan": float("nan"),
+            "bool": True,
+        }.get(bad, len(data))
+    if bad != "size_only":
+        record["checksum_sha256"] = {
+            "checksum": "0" * 64,
+            "checksum_only": "0" * 64,
+            "malformed": True,
+        }.get(bad, hashlib.sha256(data).hexdigest())
+    (root / "manifests" / "production_pdq-20260701T000000Z.json").write_text(
+        json.dumps(record)
+    )
+    status = module_status(build_inventory(root), "2026-07-01")
+    manifest = status["manifest"]
+    assert manifest["status"] == "error"
+    assert manifest["freshness_status"] == "missing"
+    assert manifest["raw_files_date"] is None
+    assert manifest["last_success_ts"] is None
+    assert status["metadata"]["last_refresh"] is None
+
+
+@pytest.mark.parametrize(
+    "flag",
+    [
+        1,
+        np.int32(1),
+        np.bool_(True),
+        None,
+        np.ma.masked,
+        float("nan"),
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        datetime(2026, 1, 1),
+        timedelta(days=1),
+        1j,
+        "false",
+    ],
+)
+def test_inventory_needs_an_explicit_boolean_flag(tmp_path, flag):
+    with pytest.raises(TypeError):
+        build_inventory(_snapshot(tmp_path), count_rows=flag)
+
+
+@pytest.mark.parametrize("bad_date", [None, "", True, float("nan"), "not a date"])
+def test_unusable_download_date_cannot_borrow_file_mtime(tmp_path, bad_date):
+    root = _snapshot(tmp_path)
+    path = next((root / "manifests").glob("*.json"))
+    record = json.loads(path.read_text())
+    record["retrieved_at"] = bad_date
+    path.write_text(json.dumps(record))
+    manifest = module_status(build_inventory(root), "2026-07-01")["manifest"]
+    assert manifest["freshness_status"] == "missing"
+    assert manifest["last_success_ts"] is None
+
+
+def test_only_positive_integer_counts_prove_a_lease_row(tmp_path):
+    inventory = build_inventory(_snapshot(tmp_path))
+    tables = inventory["sources"]["production_pdq"]["pdq"]["tables"]
+    lease = next(t for t in tables if t["table"] == "OG_LEASE_CYCLE_DATA_TABLE")
+    lease["data_rows"] = np.int32(2)
+    assert module_status(inventory, "2026-07-01")["manifest"]["status"] == "success"
+    for invalid in (
+        True,
+        np.bool_(True),
+        float("nan"),
+        None,
+        np.ma.masked,
+        -1,
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-07-01"),
+        1j,
+        "2",
+    ):
+        lease["data_rows"] = invalid
+        assert module_status(inventory, "2026-07-01")["manifest"]["status"] == "error"
+
+
+@pytest.mark.parametrize("count_rows", [True, False])
+def test_a_ragged_line_is_not_a_lease_record(tmp_path, count_rows):
+    lease = LEASE_HEADER + "\n\r\nO}08}012345\n"
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": lease})
+    manifest = module_status(build_inventory(root, count_rows), "2026-07-01")[
+        "manifest"
+    ]
+    assert manifest["status"] == "error"
+    assert "fields" in manifest["production_table_problem"]

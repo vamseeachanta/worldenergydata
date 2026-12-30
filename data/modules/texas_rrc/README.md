@@ -1,7 +1,8 @@
 # Texas Railroad Commission (RRC): local snapshot status
 
-The raw files are not in git. This folder holds only what was measured from them,
-so the freshness scorecard can report the source truthfully.
+The raw files are outside git. Counts, checksums and extract dates below come
+from the saved inventory. They have not been independently rechecked against
+the raw files. The field comparisons use saved query results.
 
 | File | What it holds | Written by |
 |---|---|---|
@@ -97,13 +98,24 @@ the time a command ran. The age is the whole days from the retrieval
 (2026-06-30T15:55:07Z) to 00:00 UTC of the report day, so on 2026-12-29 the
 files are 181 days old: **stale**. A date-only report day is the whole UTC day:
 a snapshot retrieved that day is fresh with age 0, and the default report day
-is today's UTC date. `success` needs a downloaded production manifest and
-`PDQ_DSV.zip` on disk holding `OG_LEASE_CYCLE_DATA_TABLE` with more than zero
-counted rows; otherwise the status is `error` and freshness `missing`
-(`production_table_problem` says why when the table is the cause). A report
-day before the retrieval day (for example `--as-of 2026-03-31` on the June
-files) gives `unavailable`, not fresh. `--output` is refused with
-`--no-count-rows`, so the written record count is never replaced by `null`.
+is today's UTC date. A report day before retrieval (for example
+`--as-of 2026-03-31` on the June files) gives `unavailable`.
+
+A successful check requires `PDQ_DSV.zip` with the lease table
+`OG_LEASE_CYCLE_DATA_TABLE`, all columns required by `PDQLoader` and at least
+one data row. Even `--no-count-rows` skips blank lines and checks the first
+record's width. It leaves the count unknown and cannot be used with `--output`.
+A missing or unusable table gives `error` and `missing`. The manifest records
+the reason in `production_table_problem`.
+
+The inventory uses the newest dated production download matching the archive.
+When a download records SHA-256, the command streams the ZIP once to check its
+digest, even with row counting off. Any recorded byte size must also match.
+If no download records a digest, the command checks size alone when available.
+Only legacy histories with neither identifier rely on dates alone. An identity
+mismatch with no matching download gives `error` and `missing`, with no
+retrieval date. Copying a file cannot refresh it through its modification time.
+
 The Commission's current PDQ file is 3.43 GB (listed 12/27/26), above the
 2 GiB download limit, so no small download brings production up to date.
 `texas-rrc refresh-capped` brings the wellbore file (474.45 MB, 2 Dec 2026) and
@@ -135,11 +147,11 @@ disposition table, and the GIS, permit and completion files.
 
 ## Other state regulators (unchanged)
 
-Oklahoma OCC, Kansas KGS and Colorado ECMC stay as they are. Each would need the
-same four steps to count as loaded: an inventory of its raw files with record
-counts; a loader checked against the regulator's field descriptions; a
-`manifest.json` with the raw files' date and the publisher's refresh interval;
-and a check against figures the regulator publishes.
+The following raw-folder descriptions for Oklahoma OCC, Kansas KGS and
+Colorado ECMC are assumed from earlier observations and remain unconfirmed.
+Each needs a raw file inventory with record counts, a loader checked against
+the regulator's field descriptions, a `manifest.json` with the raw files' date
+and the publisher's refresh interval, and a comparison with published figures.
 
 - Oklahoma OCC: raw folder holds one completions/wells/formations workbook
   (76 MB) and its data dictionary, fetched 2026-07-03. Needs a check against the
