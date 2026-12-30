@@ -60,7 +60,7 @@ BALDER's first positive output is 0.129 million Sm³ oe in 1991, which
 sets its `first_production_year`. That was test output from the Petrojarl 1
 production ship ([Norwegian Petroleum Museum](https://www.norskolje.museum.no/wp-content/uploads/2016/02/3467_4ab0bdf25ed942b6a08bd4a8980794c4.pdf#page=3)).
 The field came on stream in 1999 and has been producing since 2 October
-1999 ([Sodir field page](https://factpages.sodir.no/en/field/PageView/All/43562)).
+1999 ([Sodir status history](https://factpages.sodir.no/en/field/TableView/Status)).
 Its first positive spend is in 1995, so its window through 1994 sums to zero.
 Counting positive spending through year three wherever available gives 121.
 Fifteen fields still lack the end of the window and GRANE lacks 1997 and 1998. Their full-window costs stay blank.
