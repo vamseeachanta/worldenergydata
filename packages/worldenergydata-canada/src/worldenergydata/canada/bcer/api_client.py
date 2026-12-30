@@ -45,6 +45,7 @@ except ImportError:
     gpd = None
 
 from worldenergydata.canada.cache import CanadaCache
+from worldenergydata.canada.common.web_page import refuse_web_page
 from worldenergydata.canada.endpoints import BCER_API_DEFAULTS
 from worldenergydata.canada.errors import (
     CanadaAPIError,
@@ -88,7 +89,10 @@ class BCERClient:
     BASE_URL = "https://maps.bcer.gov.bc.ca"
     DATA_BC_URL = "https://data-bc-er.opendata.arcgis.com"
 
-    # ArcGIS Feature Service endpoints
+    # ArcGIS Feature Service endpoints. Checked 18 Dec 2026 (issue 2340):
+    # BASE_URL gave no connection from the network tested; not yet retested
+    # elsewhere. A web page served in place of JSON is refused by
+    # _query_feature_service.
     FEATURE_SERVICES = {
         "wells": "/arcgis/rest/services/BCER_WELLS/FeatureServer/0",
         "facilities": "/arcgis/rest/services/BCER_FACILITIES/FeatureServer/0",
@@ -543,6 +547,12 @@ class BCERClient:
 
             try:
                 response = self._execute_with_retry("GET", url, params=params)
+                # A moved service can answer with a web page and status 200
+                # (issue 2340); say so instead of a JSON parse error.
+                try:
+                    refuse_web_page(response.content[:1024], url)
+                except ValueError as e:
+                    raise CanadaBCERError.arcgis_error(url, str(e)) from e
                 data = response.json()
 
                 # Check for ArcGIS error
