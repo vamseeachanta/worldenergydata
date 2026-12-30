@@ -1195,3 +1195,79 @@ def test_mc437_consequences_cite_their_own_pages():
         and "pollution" in injury.statement
     )
     assert damage.page == 4 and "5.75 million" in damage.statement
+
+
+@pytest.mark.parametrize(
+    "event,equipment,modes",
+    [
+        ("Pipeline fracture", "pipeline", "structural_damage"),
+        (
+            "Mooring line chain link fracture",
+            "mooring_line",
+            "loss_of_station;structural_damage",
+        ),
+        (
+            "Crane pedestal fracture",
+            "lifting_rigging",
+            "lifting_event;structural_damage",
+        ),
+        ("Jack-up - leg fracture", "jack_up", "structural_damage"),
+        ("Liftboat leg fractured", "jack_up", "structural_damage"),
+        (
+            "Crane boom fracture - Injury",
+            "lifting_rigging",
+            "lifting_event;structural_damage",
+        ),
+        ("Crane - Injury - finger fracture", "lifting_rigging", "lifting_event"),
+        ("Crane - Injury - fractured left hand", "lifting_rigging", "lifting_event"),
+        ("Crane - LTA - fracture of the right arm", "lifting_rigging", "lifting_event"),
+    ],
+)
+def test_equipment_fracture_is_structural_and_bone_fracture_is_not(
+    event, equipment, modes
+):
+    (row,) = classify_bsee(bsee(event))
+    assert (row.equipment_class, row.failure_modes) == (equipment, modes)
+
+
+@pytest.mark.parametrize(
+    "first,second",
+    [("Crane", "Fire"), ("Fire", "Crane"), ("Fire", "Fire"), ("Crane", "Crane")],
+)
+def test_duplicate_identifier_stops_build_before_equipment_filter(first, second):
+    with pytest.raises(
+        ValueError, match=r"duplicate incident 2001-01-02\|10:00\|G1\|XX 1"
+    ):
+        classify_records("bsee_incident_investigations", [bsee(first), bsee(second)])
+
+
+def test_duplicate_unclassified_record_fails_the_cli(tmp_path):
+    path = tmp_path / "mv_acc_investigations.txt"
+    with open(path, "w", encoding="cp1252", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(BSEE_HEADER)
+        w.writerow(("1/2/2001", "10:00", "G1", "XX 1", "Crane"))
+        w.writerow(("1/2/2001", "10:00", "G1", "XX 1", "Fire"))
+    listing = tmp_path / "sources.json"
+    listing.write_text(
+        json.dumps(
+            [
+                {
+                    "source_id": "bsee_incident_investigations",
+                    "path": path.name,
+                    "url": "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip",
+                    "retrieved": "2026-12-19",
+                }
+            ]
+        )
+    )
+    out = tmp_path / "out"
+    assert main(["build", "--sources", str(listing), "--out-dir", str(out)]) == 2
+    assert not (out / "offshore_equipment_failures.csv").exists()
+
+
+def test_blank_identifiers_without_equipment_are_not_duplicates():
+    blank = {"DATE_OCCURRED": "", "ACCIDENT_TYPE": "Fire"}
+    assert classify_records("bsee_incident_investigations", [blank, dict(blank)]) == []
+    nan = {"Report Number": float("nan")}
+    assert classify_records("phmsa_hazardous_liquid", [nan, dict(nan)]) == []

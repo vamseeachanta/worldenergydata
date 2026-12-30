@@ -112,6 +112,10 @@ def _text(row, column):
 
 
 def _missing_lineage(row, column):
+    # Lineage is textual evidence: a number (a zero-filled gap), a boolean,
+    # NaN, a date or any other non-string value is missing, not a source.
+    if not isinstance(row.get(column), str):
+        return True
     return _text(row, column).casefold() in {
         "",
         "nan",
@@ -166,9 +170,10 @@ def _project_cost(row):
         raise ValueError(_text(row, "MATCH_EXCLUSION"))
     value = _positive(row, "CAPEX_USD_MM_2026")
     _positive(row, "ESCALATION_FACTOR")
+    if not _text(row, "INDEX_BASE_YEAR"):
+        raise ValueError("missing INDEX_BASE_YEAR")
     for column in (
         "INDEX_USED",
-        "INDEX_BASE_YEAR",
         "SOURCE_TITLE",
         "SOURCE_URL",
         "CAPEX_BASIS",

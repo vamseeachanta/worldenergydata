@@ -201,7 +201,7 @@ records, 2010-01-01 to 2017-01-09).
 | Wellheads and conductors | 79 | 1996-01-24 to 2024-01-18 | 0 |
 | Topsides process | 4 | 1999-02-08 to 2012-02-10 | 0 |
 
-A leg fracture or rig move alone does not identify a jack-up. Topsides counts
+A leg fracture or rig move alone does not identify a jack-up. A fracture counts as structural damage unless a body part names it as a worker's injury; a leg fracture on a named jack-up or liftboat stays structural. Topsides counts
 require a fire, explosion or release together with a process description or
 named process equipment. The four matching records name an atmospheric tank,
 a gas compressor or a heater treater. Events without that evidence may still

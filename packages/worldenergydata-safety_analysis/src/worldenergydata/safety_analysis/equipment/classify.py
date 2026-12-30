@@ -157,11 +157,7 @@ BSEE_MODE_RULES: tuple[tuple[str, re.Pattern], ...] = (
     ),
     (
         "structural_damage",
-        _rx(
-            r"structural damage|collapse|toppled|capsiz|parted|\bburst"
-            r"|weld failure|(?:jack-?up|lift ?boat) (?:rig )?leg fracture"
-            r"|(?:pipe|riser|chain|weld|boom|structural) fracture"
-        ),
+        _rx(r"structural damage|collapse|toppled|capsiz|parted|\bburst|weld failure"),
     ),
     ("collision", _rx(r"collision|allision|\bcontact\b")),
     ("lifting_event", _rx(r"\bcrane|lifting device|\bhoist|\bboom\b")),
@@ -178,6 +174,30 @@ BSEE_MODE_RULES: tuple[tuple[str, re.Pattern], ...] = (
     ),
     ("unplanned_disconnect", _rx(r"disconnect|\bEDS\b")),
 )
+
+# A fracture is structural unless it is a worker's broken bone. A body part
+# next to the fracture marks an injury, except a leg on a named jack-up or
+# liftboat, which is the unit's leg.
+_BODY_PART = (
+    r"(?:leg|arm|hand|finger|thumb|wrist|ankle|foot|feet|toe|rib|hip|knee"
+    r"|skull|jaw|nose|shoulder|elbow|back|collarbone|clavicle|pelvis|bone"
+    r"|spine|vertebra|neck|heel|shin|tibia|fibula|femur)s?"
+)
+_BODY_FRACTURE = _rx(
+    rf"\b{_BODY_PART}\s+fractur\w*"
+    rf"|\bfractur\w*\s+(?:(?:of\s+)?(?:the|a|an|his|her|their|left|right)\s+)*"
+    rf"{_BODY_PART}\b"
+)
+_UNIT_LEG_FRACTURE = _rx(r"(?:jack-?up|lift ?boat)\b.*\blegs?\s+fractur")
+_FRACTURE = _rx(r"fractur")
+
+
+def _structural_fracture(text: str) -> bool:
+    """True when ``text`` reports a fracture of equipment, not of a person."""
+    if _UNIT_LEG_FRACTURE.search(text):
+        return True
+    return bool(_FRACTURE.search(_BODY_FRACTURE.sub(" ", text)))
+
 
 _BSEE_FATALITY = _rx(r"fatalit")
 _BSEE_INJURY = _rx(r"injury|\bLTA\b|RW/JT")
@@ -236,7 +256,10 @@ def classify_bsee(
     classes = [(k, rx) for k, rx in BSEE_EQUIPMENT_RULES if rx.search(text)]
     if not classes:
         return []
-    modes = sorted(k for k, rx in BSEE_MODE_RULES if rx.search(text))
+    found = {k for k, rx in BSEE_MODE_RULES if rx.search(text)}
+    if _structural_fracture(text):
+        found.add("structural_damage")
+    modes = sorted(found)
     area = _field(record.get("AREA_BLOCK"))
     rows = []
     for key, rx in classes:
@@ -476,14 +499,21 @@ def classify_records(
         raise KeyError(
             f"unsupported source {source_id!r}; known: {sorted(CLASSIFIERS)}"
         ) from None
+    record_id = (
+        bsee_record_id
+        if source_id == "bsee_incident_investigations"
+        else partial(phmsa_field, name="id")
+    )
     rows: list[EquipmentFailureRow] = []
     seen = set()
     for record in records:
         classified = classifier(record, source_url=source_url, retrieved=retrieved)
-        if classified:
-            incident = classified[0].source_record_id
+        # Every identified record counts, so a repeat stops the build even
+        # when one copy names no equipment class.
+        incident = record_id(record)
+        if classified or incident.strip("|"):
             if incident in seen:
                 raise ValueError(f"{source_id}: duplicate incident {incident}")
             seen.add(incident)
-            rows.extend(classified)
+        rows.extend(classified)
     return rows

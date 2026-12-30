@@ -10,6 +10,7 @@ from copy import deepcopy
 from hashlib import sha256
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 COLUMNS = (
@@ -865,7 +866,7 @@ def test_method_text_describes_bound_rules_as_coded(projects, tmp_path):
 def test_method_document_states_reuse_and_scope_limits():
     document = _method_document()
     assert "supplies `read_sanctioned_csv`" not in document
-    assert "imports only `SANCTIONED_CSV_COLUMNS`" in document
+    assert "imports `SANCTIONED_CSV_COLUMNS` and the year parser `_opt_int`" in document
     assert "duplicates" in document and "metadata validation" in document
     assert "`SCOPE_IS_OFFSHORE_ONLY=False`" in document
 
@@ -1278,3 +1279,34 @@ def test_no_report_can_replace_selected_projects(projects, tmp_path, suffix):
     assert result.returncode == 2
     assert selected.read_bytes() == before
     assert list(tmp_path.glob("unit_cost_benchmarks.*")) == [selected]
+
+
+@pytest.mark.parametrize("field", ["INDEX_USED", "SOURCE_TITLE", "CAPEX_BASIS"])
+@pytest.mark.parametrize(
+    "missing",
+    [0, 0.0, np.int32(0), np.float64(0), np.bool_(True), True, np.timedelta64(0), 0j],
+)
+def test_non_text_lineage_is_excluded(projects, field, missing):
+    projects[0][field] = missing
+    row = well_row(build(projects))
+    assert (row["n"], row["indicative_only"]) == (4, True)
+    assert (row["p10"], row["p50"], row["p90"]) == pytest.approx((23, 35, 82))
+
+
+@pytest.mark.parametrize("year", [2026, np.int32(2026), "2026"])
+def test_numeric_index_base_year_is_accepted(projects, year):
+    projects[0]["INDEX_BASE_YEAR"] = year
+    assert well_row(build(projects))["n"] == 5
+
+
+@pytest.mark.parametrize(
+    "year", [0, np.int32(0), True, np.timedelta64(2026), 2026.5, float("nan"), None]
+)
+def test_invalid_index_base_year_is_excluded(projects, year):
+    projects[0]["INDEX_BASE_YEAR"] = year
+    assert well_row(build(projects))["n"] == 4
+
+
+def test_numeric_zero_depth_is_still_shallow(projects):
+    projects[0]["WATER_DEPTH_M"] = 0
+    assert well_row(build(projects[:1]))["water_depth_band"] == "shallow"
