@@ -1,6 +1,6 @@
 # Other large energy and industry projects
 
-The [project table](megaprojects_energy_industry_projects.csv) holds 63 projects approved in 2000 or later. They span seven kinds and 27 countries or cross-border pairs. Every row has a size and unit, an approval date, a start year, a cost at approval and a latest or final cost, each with currency and money year. The [source register](megaprojects_energy_industry_projects_sources.csv) has 320 references. Of these, 311 were opened on 29 December 2026 and 7 on 30 December 2026. The other two could not be opened, and each figure they support also has an opened source.
+The [project table](megaprojects_energy_industry_projects.csv) holds 63 projects approved in 2000 or later. They span seven kinds and 27 countries or cross-border pairs, which name 29 countries. Table 1 counts each country of a cross-border pair. Every row has a size and unit, an approval date, a start year, a cost at approval and a latest or final cost, each with currency and money year. The [source register](megaprojects_energy_industry_projects_sources.csv) has 320 references. Of these, 311 were opened on 29 December 2026 and 7 on 30 December 2026. The other two could not be opened, and each figure they support also has an opened source.
 
 ## 1. Coverage on 30 December 2026
 
@@ -9,7 +9,7 @@ The [project table](megaprojects_energy_industry_projects.csv) holds 63 projects
 | Kind | Projects | Countries | Final cost published | Median cost growth, % | Range, % | With planned and actual start |
 |---|---:|---:|---:|---:|---|---:|
 | carbon_storage | 4 | 3 | 2 | 10.5 | -9.6 to 43.4 | 4 |
-| hv_power_link | 13 | 8 | 5 | 10.0 | -25.7 to 74.5 | 8 |
+| hv_power_link | 13 | 11 | 5 | 10.0 | -25.7 to 74.5 | 8 |
 | hydro_power | 11 | 7 | 3 | 55.4 | -11.5 to 378.4 | 6 |
 | hydrogen_ammonia | 8 | 5 | 1 | 28.7 | 0.0 to 58.5 | 3 |
 | nuclear_power | 8 | 6 | 2 | 63.7 | 0.0 to 300.0 | 4 |

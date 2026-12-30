@@ -67,7 +67,7 @@ The [loader and schema](../../../../packages/worldenergydata-cost/src/worldenerg
 ```sh
 python -m worldenergydata.cost.megaprojects --root . --write
 python -m pytest --noconftest tests/unit/cost/test_megaprojects.py
-python scripts/cost/export_megaprojects.py "$TMPDIR/megaprojects"
+python scripts/cost/export_megaprojects.py "${TMPDIR:-/tmp}/megaprojects"
 ```
 
 Use `data_center_campuses.csv` for site figures, `data_center_map.csv` for the map points (largest first), `data_center_stages.csv` for the stage totals and `source_review.csv` to locate inaccessible citations by record and field. See the [LNG table](MEGAPROJECTS_LNG_EXPORT_TERMINALS.md) for the other exports.

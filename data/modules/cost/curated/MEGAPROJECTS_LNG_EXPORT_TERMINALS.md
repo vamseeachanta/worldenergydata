@@ -63,7 +63,7 @@ Run from the repository root in the project Python environment with the cost pac
 ```sh
 python -m worldenergydata.cost.megaprojects --root . --write
 python -m pytest --noconftest tests/unit/cost/test_megaprojects.py
-python scripts/cost/export_megaprojects.py "$TMPDIR/megaprojects"
+python scripts/cost/export_megaprojects.py "${TMPDIR:-/tmp}/megaprojects"
 ```
 
 ## 3a. Cost gap search, 29 December 2026
