@@ -113,9 +113,10 @@ def normalize(frame: pd.DataFrame, source_id: str) -> pd.DataFrame:
 
     Keep every row. Accept YYYY-MM-DD, YYYYMMDD and month-first M/D/YY or
     M/D/YYYY text with an optional 24-hour or AM/PM local time and UTC
-    offset; YY 69-99 is 19YY and 00-68 is 20YY. Every other value, including
-    non-text, month 13 and hour 24, has no incident month. Missing casualty
-    counts remain unknown.
+    offset; the time follows T or spaces/tabs, minutes and seconds are 00-59.
+    YY 69-99 is 19YY and 00-68 is 20YY. Every other value, including
+    non-text, a clock with no date, month 13, hour 24 and second 60, has no
+    incident month. Missing casualty counts remain unknown.
     """
     if not isinstance(frame, pd.DataFrame):
         raise ValueError("Expected an incident DataFrame")
@@ -137,7 +138,8 @@ def normalize(frame: pd.DataFrame, source_id: str) -> pd.DataFrame:
         r"^\s*(?:(?P<y>\d{4})-(?P<m>\d{1,2})-(?P<d>\d{1,2})"
         r"|(?P<cy>\d{4})(?P<cm>\d{2})(?P<cd>\d{2})"
         r"|(?P<um>\d{1,2})/(?P<ud>\d{1,2})/(?P<uy>\d{4}|\d{2}))"
-        r"(?:[Tt ](?P<H>\d{1,2}):(?P<M>\d{2})(?::(?P<S>\d{2})(?:[.,](?P<f>\d+))?)?"
+        r"(?:(?:[Tt]|[ \t]+)(?P<H>\d{1,2}):(?P<M>[0-5]\d)"
+        r"(?::(?P<S>[0-5]\d)(?:[.,](?P<f>\d+))?)?"
         r"(?:\s*(?P<p>[AaPp])\.?[Mm]\.?)?"
         r"(?:[Zz]|\s*[+-](?:[01]\d|2[0-3]):?[0-5]\d)?)?\s*$"
     )
