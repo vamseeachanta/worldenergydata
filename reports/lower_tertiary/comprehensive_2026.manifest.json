@@ -1,5 +1,5 @@
 {
-  "base_commit": "412125b85d2afec99ee2def7134b7e22bdd2e8d2",
+  "base_commit": "dd94ed0441216776565ce2112a1a87775f428ba8",
   "generator_command": "uv run --no-sync python scripts/reporting/assemble_lt_comprehensive.py --output-dir reports/lower_tertiary",
   "inputs": [
     {
@@ -59,8 +59,8 @@
     },
     {
       "path": "packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/comprehensive_report.py",
-      "sha256": "b447db36a99fe898b50be54ca104ab747325642dd78f2bc7c86d3d2cc51cd2cb",
-      "size_bytes": 40087
+      "sha256": "5e8aab875d0aa7a4cbd2c7afdb7553274a654ab97ae506502f6357ecdc8cc8a4",
+      "size_bytes": 40256
     },
     {
       "path": "packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio.py",
@@ -74,8 +74,8 @@
     },
     {
       "path": "packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py",
-      "sha256": "8a2dce97a95714c02eeba23d98ac5436d4890ef4c33508e8ceee455c093d846e",
-      "size_bytes": 19088
+      "sha256": "0539351c6cd38645549e90a8cab849a99bfaf831b0a382b591fba553279f3dcd",
+      "size_bytes": 19173
     },
     {
       "path": "packages/worldenergydata-fdas/src/worldenergydata/fdas/api.py",
@@ -84,13 +84,13 @@
     },
     {
       "path": "packages/worldenergydata-fdas/src/worldenergydata/fdas/core/financial.py",
-      "sha256": "65c0a76a955e1d639532f766fb22fa5158545b8fbd1c74c1f0ed9050d78261ea",
-      "size_bytes": 21832
+      "sha256": "01ae60a76e9f16b2c16e3106d7bf461324e90a5c9aec902d6e1aa2a56566e6c9",
+      "size_bytes": 21562
     },
     {
       "path": "pyproject.toml",
-      "sha256": "75414ebbb4eb700244ace6f00745493df7a824a3fe89c1662cbc55c4a14b5060",
-      "size_bytes": 24698
+      "sha256": "e7a993f50a37146c48e303c2eacf8b835a00f4849a596e07c1db9df97ae42a9f",
+      "size_bytes": 24699
     },
     {
       "path": "reports/lower_tertiary_field_summary.md",
@@ -123,12 +123,12 @@
   "outputs": [
     {
       "path": "reports/lower_tertiary/comprehensive_2026.html",
-      "sha256": "006d37ec1cc668c03f7e2d84fd30d64184637ead200e45296659a1039841344e",
+      "sha256": "deed1fbe78caff628db34c2de08dada9a9441daf90914f127ab63b6415d9245f",
       "size_bytes": 164380
     },
     {
       "path": "reports/lower_tertiary/comprehensive_2026.md",
-      "sha256": "5defd49cd074b3387548bbd9d684066fe7e16b82f6095ea2fb6f9872ef7e60fd",
+      "sha256": "25d7d5a8171d1051e88ad8cfff94f49a34e816e4d4a5386a6775a3c491a551e1",
       "size_bytes": 112872
     }
   ],

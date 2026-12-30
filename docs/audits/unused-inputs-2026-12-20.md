@@ -57,9 +57,17 @@ The shared helpers are `worldenergydata.common.config_keys.refuse_unknown_keys` 
 
 ## Open
 
-- **bsee `data.*_data` switches (6 rows):** a changed `well_data`, `block_data` or `production_data` stops with `FileNotFoundError` or `TypeError`, which does not name the key.
-- **Allowed but not read:** `analysis.flag` in pipeline_safety and marine_safety, and bsee `data.groups[].label`, are accepted and copied, but the routers do not read them; `analysis.flag: false` still writes the outputs. In embedded runs (`run_workflow`), `file_management.output_directory` is not used; results go under the injected root.
 - **bsee results vary between runs.** A rerun gave "changed the result" for the top-level, `meta` and `file_management` keys of both bsee workflows, where the first run gave "accepted silently". The two baseline runs agreed both times. The bsee rows therefore cannot tell "no effect" from a run-to-run difference until that output is made reproducible.
+
+## Closed on 21 December 2026 (third part)
+
+`tests/unit/audit/test_unused_inputs_2506_part3.py`; each correction test failed on `4bbce421`.
+
+- **bsee `data.*_data` switches (6 rows):** `well_data: true` and `block_data: true` without the BSEE binary data now stop with `FileNotFoundError` that names `data.well_data` or `data.block_data` and the refresh script. `production_data: false` with the csv `production` analysis is refused by name (it stopped with `TypeError: 'NoneType' object is not iterable`). `lease_data: true` runs: the example groups have `bottom_lease: null`.
+- **`analysis.flag: false`** in pipeline_safety and marine_safety is refused, as in cost: the analysis is the only step, and `false` still wrote every output. `true` or no flag runs it.
+- **bsee `data.groups[].label`** is read: it names the group in the duplicate-row message of `get_production_from_csv`. No change.
+- **Embedded runs:** a caller's `file_management.output_directory` (in `params` or an inline `cfg`) is named in the envelope warnings, because the results come back in the envelope and the temporary root is removed. Runs that do not set it get no warning.
+- **Found, not fixed:** 8 of the 12 registry workflows fail in embedded mode on main (`fdas-field-npv`, `pipeline-safety-ffs`, `production-forecast-arps`, `marine-safety-stats`, `federal-acreage-evidence`, `ukcs-reference-report`: input file not found under the temporary root; `sodir-field-summary`: no field data; `texas-rrc-production-summary`: `KeyError 'district'`). `_absolutize_input_paths` only rewrites bsee group files.
 
 ## Pinned rows from #2509 (PRO-116)
 
