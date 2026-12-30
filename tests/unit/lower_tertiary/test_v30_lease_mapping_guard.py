@@ -16,6 +16,9 @@ import pytest
 from worldenergydata.lower_tertiary import v30_financial_reproducer as financial
 from worldenergydata.lower_tertiary import v30_reproducer as v30
 
+# Bind the ZIP reader before data-backed tests switch the module to its .bin fallback.
+from worldenergydata.lower_tertiary.v30_reproducer import load_ogor_production
+
 
 def ogor(lease, oil, period=202401, interval="S01"):
     return pd.DataFrame(
@@ -292,14 +295,14 @@ def test_unreadable_oil_volume_raises(tmp_path, monkeypatch, bad):
     _archive(tmp_path, ["10", bad])
     # Before the fix: total 10 bbl (the value became 0), or 22 bbl for 1"2.
     with pytest.raises(ValueError, match="MON_O_PROD_VOL"):
-        v30.load_ogor_production(2024, 2024)
+        load_ogor_production(2024, 2024)
 
 
 def test_blank_oil_volume_stays_zero(tmp_path, monkeypatch):
     """Control: a blank volume on an OGOR-A row means no oil reported."""
     monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
     _archive(tmp_path, ["10", "", '"7"'])
-    data = v30.load_ogor_production(2024, 2024)
+    data = load_ogor_production(2024, 2024)
     assert data.MON_O_PROD_VOL.tolist() == [10.0, 0.0, 7.0]
 
 
@@ -307,11 +310,11 @@ def test_padded_blank_and_integer_oil_volumes(tmp_path, monkeypatch):
     """Control: spaces around a value or a blank are trimmed; integers stay int64."""
     monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
     _archive(tmp_path, [" 10 ", "7"])
-    data = v30.load_ogor_production(2024, 2024)
+    data = load_ogor_production(2024, 2024)
     assert data.MON_O_PROD_VOL.tolist() == [10, 7]
     assert data.MON_O_PROD_VOL.dtype == np.int64
     _archive(tmp_path, ["10", "   "])
-    assert v30.load_ogor_production(2024, 2024).MON_O_PROD_VOL.tolist() == [10.0, 0.0]
+    assert load_ogor_production(2024, 2024).MON_O_PROD_VOL.tolist() == [10.0, 0.0]
 
 
 @pytest.mark.parametrize("column", ["DEV_NAME", "LEASE_NUM"])

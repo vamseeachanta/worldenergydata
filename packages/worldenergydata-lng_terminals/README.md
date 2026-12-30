@@ -39,13 +39,15 @@ status other than `verified` or `unverified` rejects the row.
 
 The review is sorted by original capacity, largest first, with missing values
 last. Both rows tied at 3.6 MTPA are included in the first 101. All 101
-have direct page readings. Of those, 34 capacities agree, 15 differ and
-52 comparisons are **not established**. Vopak, for example, describes
+have direct page readings. Of those, 33 capacities agree, 15 differ and
+53 comparisons are **not established**. Vopak, for example, describes
 Altamira’s import terminal but does not confirm a floating unit.
 
-Across the list, **221 of 227** rows are verified. The review has 222 page
-readings and four indexed excerpts. Six rows have no qualifying source and
-stay in the CSV with their search notes; Shenzhen Yingde has no page at all. Each date records when the page or excerpt was read. Older reports
+Across the list, **219 of 227** rows are verified. The review has 222 page
+readings and four indexed excerpts. Eight rows remain unverified. These include
+Fast LNG Altamira Train 2, whose location is uncertain, and Argentina LNG
+Phase 2, whose phase designation is unconfirmed. The CSV retains the search
+notes. Each date records when the page or excerpt was read. Older reports
 describe conditions at publication. Excerpts, uncertain identities and regional press leads alone
 cannot verify fields or trigger edits. Source licences are **not established**.
 Only factual observations, references and original notes are recorded.
@@ -73,8 +75,12 @@ and `date_read` describe the original readings.
   for verification. The original cost inventory retains its dated capacity
   and coordinates. The review records independent checks. LNG Canada's two operating trains
   support the status correction there. The dataset remains a sample.
-- Avoid adding possible duplicates at Ras Laffan, Kribi and Singapore.
-  IDs are preserved to keep joins stable.
+- The loader counts Ras Laffan, Kribi and Singapore once each while the
+  seed retains both IDs for each facility. If the primary row lacks a
+  capacity, the loader uses the alias's cited capacity and carries over
+  its citation for that field. If neither row supplies a capacity, it
+  stays unknown. Singapore uses the 11 MTPA peak rating. The annualised
+  average is 9 MTPA.
 
 ### Follow-up on the 57 unverified rows
 
@@ -84,7 +90,7 @@ and `date_read` describe the original readings.
 | 20 December | 43 | 213 | 14 |
 | 21 December | 7 | 220 | 7 |
 
-The two passes verified **50 of 57** rows. The remaining seven have
+The two passes verified **50 of 57** rows. At that point the remaining seven had
 empty `verified_fields`. Their notes record the searches and what is
 **not established**. A seed value outside `verified_fields` remains a
 legacy input. Dates below are UTC and apply to the accompanying links.
@@ -170,22 +176,20 @@ repository root to reproduce the CSV on standard output.
 | Ras Laffan alias | 77 | 77.1 | −0.1 |
 | Freeport | 15.3 | 15 | +0.3 |
 | Ichthys | 8.9 | 8.4 | +0.5 |
-| Yamal | 17.4 | 16.5 | +0.9 |
 | PNG LNG | 6.9 | 6.6 | +0.3 |
-| Energía Costa Azul | 3.3 | 3.25 | +0.05 |
 | Calcasieu Pass | 11.34 | 10 | +1.34 |
 
-Ras Laffan compares with the operating plant inventory. The other six
-compare with projects. Different vintages, precision and design versus
-operating ratings can explain differences. For example, the Costa Azul
-project is export phase 1 and the seed is bidirectional.
+Ras Laffan compares with the operating plant inventory. The other four
+compare with projects. The comparison leaves 14 links with different scopes
+unscored. Yamal’s 17.4 MTPA covers four trains and the 16.5 MTPA project
+covers three. Costa Azul’s 3.3 MTPA seed entry is bidirectional and the
+3.25 MTPA project covers export phase 1 only. Argentina LNG is also
+unscored because the project’s link to Phase 2 is not established.
 
-The comparison treats operating and operational as equivalent. Eight
+The comparison treats operating and operational as equivalent. Seven
 status labels differ after the edits. The Kribi deployment ended after
 the operating inventory's reporting date. Plaquemines is under construction
 in the seed and operating in the plant inventory. Golden Pass and Arctic
 LNG 2 are under construction in the seed and partially operating in the
 project table. GTA phase 1 is operational versus partially operating.
-Delfin 1 and Argentina LNG are planned versus sanctioned. Ksi Lisims is
-planned versus pre-FID. The comparison excludes 12 links with different
-scope from both agreement counts.
+Delfin 1 is planned versus sanctioned. Ksi Lisims is planned versus pre-FID.
