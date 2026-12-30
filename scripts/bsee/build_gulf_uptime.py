@@ -17,7 +17,7 @@ from worldenergydata.bsee.data.refresh.url_registry import (
     get_ogor_a_specs,
     get_regular_specs,
 )
-from worldenergydata.lower_tertiary.v30_reproducer import load_ogor_archives
+from worldenergydata.lower_tertiary.v30_reproducer import load_ogor_files
 
 YEARS = range(2005, 2027)
 OUTPUT = Path("data/modules/bsee/gulf_uptime")
@@ -35,7 +35,7 @@ def _sources(years):
 
 
 def _year(path, year):
-    data = load_ogor_archives([path])
+    data = load_ogor_files([path])
     dates = data.date
     if dates.isna().any() or not dates.dt.year.eq(year).all():
         raise ValueError(f"{path.name} does not cover the expected year {year}")

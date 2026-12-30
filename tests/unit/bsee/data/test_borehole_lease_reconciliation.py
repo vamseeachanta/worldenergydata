@@ -127,6 +127,16 @@ def test_missing_digest_key_and_equivalent_timestamp_instants():
     assert result["different_retrieval_times"] is False
 
 
+def test_lease_manifest_utc_suffix_preserved_and_compared_as_utc():
+    args = inputs()
+    stamp = "2026-12-18T20:00:34.394506Z"
+    args[4]["source_retrieved_at_utc"] = stamp
+    args[3]["source_retrieved_at_utc"] = "2026-12-18T20:00:34.394506+00:00"
+    result = run(args)
+    assert result["different_retrieval_times"] is False
+    assert result["provenance"]["leases"]["source_retrieved_at_utc"] == stamp
+
+
 def test_empty_input_is_explicit():
     args = inputs()
     args[0].clear()
