@@ -19,6 +19,7 @@ The collection owner is worldenergydata; the catalog source ID is `bsee-data-cen
 
 ## Method
 
+- Approval and weekly report timestamps use the calendar date whether the clock comes first or last. A clock without a date is treated as missing.
 - **ASSUMED - to be confirmed:** every APM main row represents an approved permit. `ACC_STATUS_DATE` is used as its approval date, consistent with the [query's Approved Date column](https://www.data.bsee.gov/Well/eWellAPM/Default.aspx); a separate approval-status field is absent. Counts require a valid date. Deduplication on `SN_APM` removes 207 repeated rows; conflicting API/date/primary-code identities fail. Different submission IDs remain separate, including repeated approvals for one well. Resubmittals and suboperations are not extra events.
 - Gulf selection uses Borehole `REGION_CODE=G`, at API12 then API10; a G-prefixed lease is a fallback only for unmatched records. Matched non-G regions cannot be overridden. API normalisation uses the existing leaf utility and retains only 10- or 12-digit identifiers.
 - Depth in feet is multiplied by exactly 0.3048. Bands are under 100 m, 100 to under 500 m, 500 to under 1,500 m, and 1,500 m and deeper; an edge enters the deeper band. Event depth uses a unique finite nonnegative API12 value then a unique API10 fallback; ambiguity remains **no depth**. Included events have 100.0% depth coverage. No-depth rows are retained in CSVs and omitted from chart legends when event counts are zero.
@@ -167,7 +168,7 @@ The permit's own `EST_OPERATION_DAYS` medians are the **operator's estimate on t
 | 1,500 m and deeper | 14                       | 21                                   | 136 / 37                                        |
 | no depth           | not established          | not established                      | 0 / 0                                           |
 
-**Weekly-report duration results withdrawn.** The archived weekly CSV and episode count in the summary split adjacent days when report times differed. Rebuild from the matching archives with calendar-day endpoints before using those figures.
+**Weekly-report duration results withdrawn.** The archived weekly CSV and episode count in the summary split adjacent days when report times differed. Rebuild from the matching archives with calendar-day endpoints before using those figures. New runs record the weekly CSV SHA-256 in the summary. Verification and publication check that digest and reconcile raw-code counts with each band total and the overall episode count.
 
 ## Cost basis
 
@@ -212,7 +213,7 @@ uv run --no-sync python examples/bsee/interventions_by_depth/estimate_costs.py -
 uv run --no-sync python examples/bsee/interventions_by_depth/plot_charts.py --out examples/bsee/interventions_by_depth/output
 uv run --no-sync python examples/bsee/interventions_by_depth/well_life_cycle.py --data-dir data/modules/bsee/zip/2026-11-13
 uv run --no-sync python examples/bsee/interventions_by_depth/plot_life_cycle.py
-uv run --no-sync python examples/bsee/interventions_by_depth/write_results_note.py --test-result '94 study tests passed under pytest. Temporary-directory permissions prevented 59 cases from starting. One Git fixture was excluded'
+uv run --no-sync python examples/bsee/interventions_by_depth/write_results_note.py --test-result '209 study and API-normalizer tests passed'
 uv run --no-sync python examples/bsee/interventions_by_depth/verify_outputs.py
 uv run --no-sync python examples/bsee/interventions_by_depth/build_article.py --build-commit <commit holding the data tables> --chart-commit <commit holding the charts> --code-commit <commit holding the builder and scripts (default: the last commit that changed them)>
 ```
@@ -226,7 +227,7 @@ $env:PYTHONPATH='packages/worldenergydata-bsee/src;packages/worldenergydata-core
 uv run --no-sync python -m pytest --noconftest -o addopts="" tests/unit/bsee/test_interventions_by_depth.py tests/unit/bsee/test_well_life_cycle.py tests/unit/bsee/test_interventions_report.py tests/unit/bsee/data/utils/test_api_well_normalizer.py -q
 ```
 
-Result: **94 study tests passed under pytest. Temporary-directory permissions prevented 59 cases from starting. One Git fixture was excluded**. Tests cover all-bore stock, date boundaries, cancelled bores, assumed standing, unit categories, archive receipts checked before every read, one event window for sidetrack and permit ages, three hand-worked cost literals read through YAML and published deepwater dry-tree pricing. Tests use no network or retained raw files. Aggregate reconciliation, input provenance, output digests and software versions are retained in [verification.json](output/verification.json).
+Result: **209 study and API-normalizer tests passed**. Tests cover all-bore stock, date boundaries, cancelled bores, assumed standing, unit categories, archive receipts checked before every read, one event window for sidetrack and permit ages, three hand-worked cost literals read through YAML and published deepwater dry-tree pricing. Tests use no network or retained raw files. Aggregate reconciliation, input provenance, output digests and software versions are retained in [verification.json](output/verification.json).
 
 ## Charts
 
@@ -238,3 +239,7 @@ PNG width is 2,160 pixels; SVG versions are retained. Footers identify the raw f
 - [02 — Approved permits to modify per 100 standing wells](output/02_rates_per_standing_well.png) · [SVG](output/02_rates_per_standing_well.svg)
 - [03 — Cost scenarios by well and access type](output/03_cost_per_event.png) · [SVG](output/03_cost_per_event.svg)
 - [04 — Unit types named on 2025 approvals by depth](output/04_unit_types_by_depth.png) · [SVG](output/04_unit_types_by_depth.svg)
+
+## Continual improvement
+
+Retain the matching raw archives with each snapshot so future readers can reproduce the weekly durations.

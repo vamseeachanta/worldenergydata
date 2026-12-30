@@ -4,12 +4,14 @@ The verifier test copies the delivered output tables to a temporary
 directory; no test reads raw archives or the network.
 """
 
+import hashlib
 import json
 import shutil
 import sys
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -572,9 +574,8 @@ def test_year_end_snapshot_adds_no_unobserved_year(tmp_path):
     assert len(receipt["checks"]) == 16
 
 
-def test_adjacent_weekly_reports_count_calendar_days(tmp_path):
-    import count_interventions as ci
-
+@pytest.fixture
+def adjacent_reports(tmp_path):
     from tests.unit.bsee import interventions_archives as fixture
 
     members = fixture._members_war()
@@ -584,9 +585,22 @@ def test_adjacent_weekly_reports_count_calendar_days(tmp_path):
     main["WAR_START_DT"] = ["04/16/2023 12:00", "04/23/2023 00:01"]
     main["WAR_END_DT"] = ["04/22/2023", "04/29/2023"]
     fixture.write_archive(tmp_path / fixture.WAR, members)
-    result = ci.war_crosscheck(tmp_path, fixture.boreholes(), tmp_path, 2023, 2023)
+    return tmp_path
+
+
+def test_adjacent_weekly_reports_count_calendar_days(adjacent_reports):
+    import count_interventions as ci
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    tmp_path = adjacent_reports
+    result = ci.war_crosscheck(
+        tmp_path, fixture.boreholes(), tmp_path, np.int32(2023), np.int32(2023)
+    )
     assert result["proxy_episodes"] == 1
     assert result["war_calendar_days"] is True
+    path = tmp_path / "war_duration_crosscheck.csv"
+    assert result.get("war_csv_sha256") == hashlib.sha256(path.read_bytes()).hexdigest()
     assert (
         pd.read_csv(tmp_path / "war_duration_crosscheck.csv").median_days.eq(14).all()
     )
@@ -752,3 +766,144 @@ def test_legacy_weekly_results_are_withdrawn(output_copy):
     assert f"{summary['proxy_episodes']:,}" not in note
     verify_outputs.verify(output_copy)
     assert json.loads((output_copy / "verification.json").read_bytes())["withdrawn"]
+
+
+@pytest.mark.parametrize("consumer", ["verification", "note"])
+@pytest.mark.parametrize(
+    "change", ["old_csv", "median", "no_digest", "summary", "zero", "combined", "raw"]
+)
+def test_weekly_table_must_match_run(adjacent_reports, output_copy, consumer, change):
+    import count_interventions as ci
+    import verify_outputs
+    import write_results_note
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    summary = summary_of(output_copy)
+    summary.update(
+        ci.war_crosscheck(
+            adjacent_reports, fixture.boreholes(), output_copy, 2005, 2025
+        )
+    )
+    path = output_copy / "war_duration_crosscheck.csv"
+    table = pd.read_csv(path)
+    combined = table.raw_war_code.eq("selected tokens combined")
+    if change == "old_csv":
+        # Both reports used to span six elapsed days after truncation.
+        table["episodes"] = 2
+        table[["q25_days", "median_days", "q75_days"]] = 6
+    elif change == "median":
+        table["median_days"] = 6
+    elif change == "no_digest":
+        summary.pop("war_csv_sha256", None)
+    elif change in ("summary", "zero"):
+        summary["proxy_episodes"] = 2 if change == "summary" else 0
+    else:
+        table.loc[combined if change == "combined" else ~combined, "episodes"] = 2
+    if change in ("old_csv", "median", "combined", "raw"):
+        table.to_csv(path, index=False)
+    if change in ("combined", "raw"):
+        # A matching digest cannot excuse incompatible strata.
+        summary["war_csv_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    (output_copy / "summary.json").write_text(json.dumps(summary))
+    with pytest.raises(ValueError, match="WAR"):
+        if consumer == "verification":
+            verify_outputs.verify(output_copy)
+        else:
+            write_results_note.weekly_report_section(output_copy, summary, 2005, 2025)
+
+
+def test_clock_first_timestamp_retains_workover(tmp_path):
+    import count_interventions as ci
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    data = fixture.build(tmp_path / "data")
+    members = fixture._members_apm()
+    members["mv_apm_main"].loc[2, "ACC_STATUS_DATE"] = "12:00:00 PM 06/01/2025"
+    _replace_archive(data, fixture.APM, members)
+    out = tmp_path / "output"
+    ci.run(data, out)
+    assert pd.read_csv(out / "coverage_by_month.csv").approved_permits.sum() == 5
+    counts = pd.read_csv(out / "counts_by_year_band_group.csv")
+    work = counts.year.eq(2025) & counts.group.eq("workover and recompletion")
+    assert counts.loc[work, "permits"].sum() == 1
+
+
+def test_dates_require_calendar_text():
+    from count_interventions import dates
+
+    invalid = pd.Series(
+        [
+            True,
+            np.bool_(False),
+            np.ma.masked,
+            np.nan,
+            None,
+            np.int32(2025),
+            np.timedelta64(1, "D"),
+            np.datetime64("2025-01-01"),
+            pd.Timestamp("2025-01-01"),
+            pd.Timedelta(days=1),
+            1 + 2j,
+            "invalid",
+            "",
+            " 1 pm ",
+            "12:00 p.m.",
+            "10:30:00.123 AM",
+            "11:10:05.123456789",
+            "09:00:00+02:00",
+            "today",
+        ],
+        dtype=object,
+    )
+    assert dates(invalid).isna().all()
+    assert dates(pd.Series([None, np.nan])).isna().all()
+    assert dates(pd.Series(dtype=str)).empty
+    valid = pd.Series(
+        [
+            "14:03 2025-06-01",
+            "06/01/2025 14:03",
+            "06/01/2025",
+            "12:00 PM June 1st, 2025",
+            "2025-06-01T23:30:00-03:00",
+        ]
+    )
+    assert dates(valid).eq(pd.Timestamp("2025-06-01")).all()
+
+
+def test_weekly_inputs_are_integer_counts_and_years(adjacent_reports):
+    import count_interventions as ci
+    import write_results_note
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    out = adjacent_reports
+    bore = fixture.boreholes()
+    summary = ci.war_crosscheck(out, bore, out, 2023, 2023)
+    summary["proxy_episodes"] = np.int32(1)
+    note = write_results_note.weekly_report_section(out, summary, np.int32(2023), 2023)
+    assert "14 days" in note
+    for value in (
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        1 + 0j,
+        np.timedelta64(1, "D"),
+        np.datetime64("2023-01-01"),
+        pd.Timedelta(days=1),
+        pd.Timestamp("2023-01-01"),
+        "bad",
+    ):
+        for first, last in [(value, 2023), (2023, value)]:
+            with pytest.raises(ValueError, match="year"):
+                ci.war_crosscheck(out, bore, out, first, last)
+            with pytest.raises(ValueError, match="year"):
+                write_results_note.weekly_report_section(out, summary, first, last)
+        for key in ("proxy_episodes", "war_rows", "selected_valid_rows"):
+            with pytest.raises(ValueError, match="WAR"):
+                write_results_note.weekly_report_section(
+                    out, {**summary, key: value}, 2023, 2023
+                )

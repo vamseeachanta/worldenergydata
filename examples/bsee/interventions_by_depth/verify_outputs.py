@@ -9,7 +9,13 @@ import matplotlib
 import numpy as np
 import pandas as pd
 import yaml
-from count_interventions import BANDS, WELL_WORK, rate_per_100, report_years
+from count_interventions import (
+    BANDS,
+    WELL_WORK,
+    rate_per_100,
+    read_war_crosscheck,
+    report_years,
+)
 from estimate_costs import estimate
 from PIL import Image
 
@@ -29,6 +35,7 @@ def contrast_on_white(color):
 
 
 def verify(out=ROOT / "output"):
+    """Verify a study output directory supplied as a filesystem path."""
     out = Path(out)
     counts = pd.read_csv(out / "counts_by_year_band_group.csv")
     monthly = pd.read_csv(out / "coverage_by_month.csv")
@@ -220,6 +227,7 @@ def verify(out=ROOT / "output"):
     assert (out / "war_duration_crosscheck.csv").exists() == (
         "war_rows" in summary
     ), "WAR cross-check table does not match this run's WAR read"
+    read_war_crosscheck(out, summary)
     files = sorted(
         p
         for p in out.iterdir()
@@ -230,7 +238,7 @@ def verify(out=ROOT / "output"):
         with Image.open(png) as img:
             assert img.width >= 1600
     receipt = dict(
-        criteria_revision=4,
+        criteria_revision=5,
         software=dict(
             python=platform.python_version(),
             pandas=pd.__version__,
@@ -268,7 +276,7 @@ def verify(out=ROOT / "output"):
             "life-cycle permits reconcile with published groups over the window",
             "annual intervention weights partition well work and rates use opening stock",
             "life-cycle well counts and histogram reconcile",
-            "WAR cross-check present only with this run's verified WAR read",
+            "WAR table matches the read and episode totals, calendar-day CSV digest checked when applicable",
             "all six figure pairs present without internal basis filenames",
             "PNG width at least 1600",
         ],

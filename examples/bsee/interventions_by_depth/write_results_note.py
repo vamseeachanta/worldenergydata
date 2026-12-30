@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 from build_article import PAGE
-from count_interventions import report_years
+from count_interventions import read_war_crosscheck, report_years
 from report_text import (
     abandonment_split,
     check_selection,
@@ -127,10 +127,13 @@ Reconciliation with the permit counts over {life["window"]} ([CSV](output/life_c
 
 
 def weekly_report_section(out, summary, first, last):
-    path = out / "war_duration_crosscheck.csv"
-    if path.is_file() != ("war_rows" in summary):
-        raise ValueError("WAR cross-check table does not match this run's WAR read")
-    if "war_rows" not in summary:
+    """Report a run directory and summary dictionary for inclusive integer years."""
+    if not all(pd.api.types.is_integer(y) for y in (first, last)) or not (
+        1 <= first <= last <= 9999
+    ):
+        raise ValueError("expected ordered calendar years")
+    war = read_war_crosscheck(out, summary)
+    if war is None:
         return "The weekly-report cross-check was unavailable for this snapshot."
     if not summary["proxy_episodes"]:
         # An archive without a qualifying episode leaves a table without columns.
@@ -143,9 +146,10 @@ def weekly_report_section(out, summary, first, last):
             "**Weekly-report duration results withdrawn.** The archived weekly CSV "
             "and episode count in the summary split adjacent days when report times "
             "differed. Rebuild from the matching archives with calendar-day endpoints "
-            "before using those figures."
+            "before using those figures. New runs record the weekly CSV SHA-256 in "
+            "the summary. Verification and publication check that digest and reconcile "
+            "raw-code counts with each band total and the overall episode count."
         )
-    war = pd.read_csv(path)
     deepest_wo = war.loc[
         war.band.eq(BANDS[3]) & war.raw_war_code.eq("WO"), "median_days"
     ]
@@ -410,6 +414,7 @@ The collection owner is worldenergydata; the catalog source ID is `bsee-data-cen
 
 ## Method
 
+- Approval and weekly report timestamps use the calendar date whether the clock comes first or last. A clock without a date is treated as missing.
 - **ASSUMED - to be confirmed:** every APM main row represents an approved permit. `ACC_STATUS_DATE` is used as its approval date, consistent with the [query's Approved Date column](https://www.data.bsee.gov/Well/eWellAPM/Default.aspx); a separate approval-status field is absent. Counts require a valid date. Deduplication on `SN_APM` removes {s["duplicate_apm_rows_removed"]} repeated rows; conflicting API/date/primary-code identities fail. Different submission IDs remain separate, including repeated approvals for one well. Resubmittals and suboperations are not extra events.
 - Gulf selection uses Borehole `REGION_CODE=G`, at API12 then API10; a G-prefixed lease is a fallback only for unmatched records. Matched non-G regions cannot be overridden. API normalisation uses the existing leaf utility and retains only 10- or 12-digit identifiers.
 - Depth in feet is multiplied by exactly 0.3048. Bands are under 100 m, 100 to under 500 m, 500 to under 1,500 m, and 1,500 m and deeper; an edge enters the deeper band. Event depth uses a unique finite nonnegative API12 value then a unique API10 fallback; ambiguity remains **no depth**. Included events have {depth_coverage} depth coverage. No-depth rows are retained in CSVs and omitted from chart legends when event counts are zero.
@@ -514,6 +519,10 @@ Result: **{test_result}**. Tests cover all-bore stock, date boundaries, cancelle
 PNG width is 2,160 pixels; SVG versions are retained. Footers identify the raw files and date on activity figures and the four cost studies on the cost figure.
 
 {charts}
+
+## Continual improvement
+
+Retain the matching raw archives with each snapshot so future readers can reproduce the weekly durations.
 """
     readme.write_text(note, encoding="utf-8", newline="\n")
     if pr_body:

@@ -1,14 +1,14 @@
 {
-  "criteria_revision": 4,
+  "criteria_revision": 5,
   "software": {
-    "python": "3.12.14",
+    "python": "3.12.16",
     "pandas": "2.3.3",
     "numpy": "2.3.3",
     "matplotlib": "3.10.6",
     "pyyaml": "6.0.3"
   },
   "code_and_basis_sha256": {
-    "examples/bsee/interventions_by_depth/README.md": "488aad56a4f7988707fb6b7ad78541ffc3b3977d913d5e66b531f0e84d9326f9",
+    "examples/bsee/interventions_by_depth/README.md": "14cedd1acf40c619000ae3855f4e94e3bcddfa981b7b7a73851ab6a1234377c7",
     "examples/bsee/interventions_by_depth/build_article.py": "233eb3bad0d4384c6713788e59d8268e7abc6f1c4dba2807f2acb04c7a907ab6",
     "examples/bsee/interventions_by_depth/build_cost_basis.py": "7cf6f524bb5345d1af9cf4eb723caaef101bd5905863bd9cde870e8857bb1c76",
     "examples/bsee/interventions_by_depth/charts_r8.py": "9b1cec2b66216866274865ba3b92e2511ed2630d84b933281d796179e66a1f93",
@@ -16,7 +16,7 @@
     "examples/bsee/interventions_by_depth/charts_r8_units_cost.py": "06153e1df2195ecd46f587550676e1cb24cb5e8ecc4d3f14079f13213aad1f17",
     "examples/bsee/interventions_by_depth/charts_r8_yearly.py": "fed77000a83a6d953f3922f5b32a8db3245f8e97b354637706db736ddefcc3c2",
     "examples/bsee/interventions_by_depth/cost_basis.yml": "3b26a3b804f9f464eddf6653ba4f9bbc9e6b5fc0d5b1017fd82b0e9c02785b47",
-    "examples/bsee/interventions_by_depth/count_interventions.py": "ecaededf0f8424350b153d0225a5f2d6789841926d9181c1a6fa64100a865d65",
+    "examples/bsee/interventions_by_depth/count_interventions.py": "9c527643190b6f12131cd37c16a6b2dc2c7a541b37cd35e55bc4a6cda4fcc766",
     "examples/bsee/interventions_by_depth/download_data.py": "c99840b2e69d7a5e89e5b3ca39e983c777137e68e832b8148c68d2d69239c158",
     "examples/bsee/interventions_by_depth/estimate_costs.py": "1fabea436175506bf84debd71d5667cec889970adf3bd93ce1d44f27eecfac69",
     "examples/bsee/interventions_by_depth/plot_charts.py": "1313c3b665589e82af77a1eb153f5ea8aef2ce0ee2bf0685aa20ea839fe2c20b",
@@ -28,10 +28,10 @@
     "examples/bsee/interventions_by_depth/test_charts_r8_units_cost.py": "92baf7bcbfe1970cba5c654de9d5e8f0958cf089c15f32e13956b19f0f8db777",
     "examples/bsee/interventions_by_depth/test_charts_r8_yearly.py": "5a2a68324ea4777ec51e6496da9423090214a56276d78103ec0d9d6661d9759e",
     "examples/bsee/interventions_by_depth/verify_cost_sources.py": "a213275d3601830fd295bfa582cf7cc51b1905ec46d2bd87fe12cb7a31b26436",
-    "examples/bsee/interventions_by_depth/verify_outputs.py": "44e36f1da46c0dd8789c10f1cc4247d0fac25fabf6209903ca4b347a88feee1f",
+    "examples/bsee/interventions_by_depth/verify_outputs.py": "f31bc75c68a27ee6a20c39efa44fcab4092a3f0ab6fda419e8f82d23f983110b",
     "examples/bsee/interventions_by_depth/well_life_cycle.py": "c64a58c531f02dbecac16544559dabf8657ef48146d0e19cb2eba620061488c0",
-    "examples/bsee/interventions_by_depth/write_results_note.py": "22f824f92d7b274033f01bf3547ac825d9312a8e0fffd251bdd90495858113c4",
-    "tests/unit/bsee/test_interventions_by_depth.py": "d577dbc666a54dd907df69b505dc301dcbcbcfa70342c7fed13f6cbfb3189534",
+    "examples/bsee/interventions_by_depth/write_results_note.py": "55d4651fdc057b4772852ddaed3916a3953034f31ce84476dd65f94ce63744f8",
+    "tests/unit/bsee/test_interventions_by_depth.py": "ef329eccb2dfc16eafd3ab046e1109841accf0f5f669ea3fdf62946d1bfc89fc",
     "tests/unit/bsee/test_interventions_report.py": "0caea1ec13ad4b9816abad1a167b26f956673c4d15959a2472407d48087cc080",
     "tests/unit/bsee/test_well_life_cycle.py": "a1da2a1eb8cd153388f2eb26c916e461db01abb75c89043fcf0b01e13deb08cd"
   },
@@ -49,7 +49,7 @@
     "life-cycle permits reconcile with published groups over the window",
     "annual intervention weights partition well work and rates use opening stock",
     "life-cycle well counts and histogram reconcile",
-    "WAR cross-check present only with this run's verified WAR read",
+    "WAR table matches the read and episode totals, calendar-day CSV digest checked when applicable",
     "all six figure pairs present without internal basis filenames",
     "PNG width at least 1600"
   ],

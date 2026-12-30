@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib.util
+import io
 import json
 import math
 import re
@@ -66,13 +67,27 @@ def band_from_feet(value):
 
 
 def dates(series):
-    # Pandas otherwise supplies today's date for a bare clock time.
-    clock = series.astype("string").str.match(
-        r"(?i)^\s*\d{1,2}(?::|\s*[ap]m\b)", na=False
+    """Normalize BSEE date or timestamp text in a Series. Invalid cells become NaT."""
+    if not isinstance(series, pd.Series):
+        raise TypeError("expected a Series of BSEE date strings")
+    # Pandas supplies today's date for clocks and interprets numbers as Unix
+    # nanoseconds. Match the whole clock so a date on either side survives.
+    text = (
+        series.map(lambda v: v if isinstance(v, str) else None)
+        .astype("string")
+        .str.strip()
     )
-    return pd.to_datetime(
-        series.mask(clock), format="mixed", errors="coerce"
-    ).dt.normalize()
+    clock = text.str.fullmatch(
+        r"(?i)\d{1,2}(?::\d{1,2}(?::\d{1,2}(?:[.,]\d+)?)?)?(?:\s*[ap]\.?m\.?)?"
+        r"(?:\s*(?:[a-z]+|[+-]\d{2}:?\d{2}))?",
+        na=False,
+    )
+    # Keep the local calendar day even when an ISO time has a UTC offset.
+    text = text.where(text.str.contains(r"\d", na=False) & ~clock)
+    text = text.str.replace(
+        r"(:\d{2}(?:\.\d+)?)\s*(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)$", r"\1", regex=True
+    )
+    return pd.to_datetime(text, format="mixed", errors="coerce").dt.normalize()
 
 
 def read_table(data_dir, archive, member, columns=None, encoding="cp1252"):
@@ -514,6 +529,14 @@ def grid_counts(frame, value, groups, years):
 
 
 def war_crosscheck(data_dir, bore, out, first_year, last_full_year):
+    """Use archive and output directories, a borehole table and inclusive integer years."""
+    if not all(
+        pd.api.types.is_integer(y) for y in (first_year, last_full_year)
+    ) or not (1 <= first_year <= last_full_year <= 9999):
+        raise ValueError("expected ordered calendar years")
+    if not isinstance(bore, pd.DataFrame):
+        raise TypeError("expected a borehole DataFrame")
+    data_dir, out = Path(data_dir), Path(out)
     main = read_table(
         data_dir,
         "eWellWARRawData.zip",
@@ -602,11 +625,67 @@ def war_crosscheck(data_dir, bore, out, first_year, last_full_year):
     write_csv(pd.DataFrame(rows), out, "war_duration_crosscheck")
     return dict(
         war_calendar_days=True,
+        war_csv_sha256=hashlib.sha256(
+            (out / "war_duration_crosscheck.csv").read_bytes()
+        ).hexdigest(),
         war_rows=len(war),
         selected_valid_rows=len(f),
         proxy_episodes=len(e),
         invalid_selected_spans=int((in_years & selected & ~valid).sum()),
     )
+
+
+def read_war_crosscheck(out, summary):
+    """Read the weekly table for an output directory and its summary mapping.
+
+    Legacy results remain withdrawn. A calendar-day run must identify the
+    exact bytes it produced, even when no intervals qualified.
+    """
+    path = Path(out) / "war_duration_crosscheck.csv"
+    if not isinstance(summary, dict):
+        raise TypeError("expected a WAR summary dictionary")
+    if path.is_file() != ("war_rows" in summary):
+        raise ValueError("WAR cross-check table does not match this run's WAR read")
+    if "war_rows" not in summary:
+        return None
+    counts = [
+        summary.get(k) for k in ("proxy_episodes", "selected_valid_rows", "war_rows")
+    ]
+    total, selected, rows = counts
+    if (
+        not all(map(pd.api.types.is_integer, counts))
+        or not 0 <= total <= selected <= rows
+    ):
+        raise ValueError("invalid WAR episode or report count")
+    data = path.read_bytes()
+    if "war_calendar_days" in summary or "war_csv_sha256" in summary:
+        if (
+            summary.get("war_calendar_days") is not True
+            or not isinstance(summary.get("war_csv_sha256"), str)
+            or summary.get("war_csv_sha256") != hashlib.sha256(data).hexdigest()
+        ):
+            raise ValueError("WAR table does not match the calendar-day calculation")
+    if not data.strip():
+        if total == 0:
+            return pd.DataFrame()
+        raise ValueError("missing WAR episodes")
+    war = pd.read_csv(io.BytesIO(data))
+    # Each episode appears twice, once by raw code and once in its band's total.
+    if (
+        not {"band", "raw_war_code", "episodes"}.issubset(war)
+        or not pd.api.types.is_integer_dtype(war.episodes)
+        or not war.episodes.gt(0).all()
+        or not war.band.isin(BANDS).all()
+        or war.raw_war_code.isna().any()
+        or war.duplicated(["band", "raw_war_code"]).any()
+    ):
+        raise ValueError("invalid WAR episode strata")
+    combined = war.raw_war_code.eq("selected tokens combined")
+    bands = war[combined].set_index("band").episodes
+    raw = war[~combined].groupby("band").episodes.sum()
+    if bands.sum() != total or not bands.sort_index().equals(raw):
+        raise ValueError("WAR episode counts disagree with the summary or raw codes")
+    return war
 
 
 BOREHOLE_ARCHIVE = "BoreholeRawData.zip"
