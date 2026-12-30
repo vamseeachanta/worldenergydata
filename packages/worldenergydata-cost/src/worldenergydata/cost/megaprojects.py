@@ -100,6 +100,7 @@ LNG = TableSpec(
         "LATEST_COST_IS_ESTIMATE",
         "COST_SCOPE",
         "COST_SCOPE_CLASS",
+        "FINANCING_COSTS",
         "STATUS",
         "REPORTED_ON_BUDGET",
         "FIGURE_1_ORDER",
@@ -282,6 +283,19 @@ CURRENCY = re.compile(r"^[A-Z]{3}$")
 # whole-project cost. "excluding financing costs" is allowed.
 SHARE_OR_LOAN = re.compile(
     r"\b(?:share of|stake|equity portion|loan|credit facility|debt package)\b", re.I
+)
+# An LNG cost is never a loan or a financing package. A total that includes
+# financing costs is allowed ("including financing and contingency"), and
+# FINANCING_COSTS then says so. Dec 2026: six rows had recorded a financing
+# package (or "project financing" total) as the project cost.
+LOAN_OR_PACKAGE = re.compile(
+    r"\b(?:loans?|credit facilit(?:y|ies)|debt package|financing package"
+    r"|project financing|financing (?:for|including|package)"
+    r"|(?:base|phase \d+) (?:project )?financing|proxy for cost)\b",
+    re.I,
+)
+MENTIONS_FINANCING = re.compile(
+    r"financ|interest during construction|capitali[sz]ed interest", re.I
 )
 # Text rules for the article series: no em or en dashes.
 FORBIDDEN_TEXT = ("\u2014", "\u2013")
@@ -633,6 +647,7 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
             errors.append(f"{rid}: bad DEVELOPMENT_TYPE")
         if row["COST_SCOPE_CLASS"] not in ENUMS["COST_SCOPE_CLASS"]:
             errors.append(f"{rid}: bad COST_SCOPE_CLASS")
+        _lng_financing_errors(errors, rid, row)
         if row["STATUS"] not in ENUMS["LNG_STATUS"]:
             errors.append(f"{rid}: bad STATUS")
         if row["REPORTED_ON_BUDGET"]:
@@ -758,6 +773,29 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
                 f"{rid}: {column} is {row.get(column)!r}, recomputed {value!r}"
             )
     return errors
+
+
+def _lng_financing_errors(errors: list[str], rid: str, row: dict[str, str]) -> None:
+    """A cost is not a loan; a total with financing says so in FINANCING_COSTS."""
+    has_cost = bool(row["ANNOUNCED_COST_MM"] or row["LATEST_COST_MM"])
+    if LOAN_OR_PACKAGE.search(row["COST_SCOPE"]):
+        errors.append(
+            f"{rid}: COST_SCOPE describes a loan or financing package, not a "
+            "project cost; leave the cost blank and put the financing in NOTES"
+        )
+    if not has_cost:
+        if row["FINANCING_COSTS"]:
+            errors.append(f"{rid}: FINANCING_COSTS set without a cost")
+        return
+    if row["FINANCING_COSTS"] not in ENUMS["FINANCING_COSTS"]:
+        errors.append(f"{rid}: FINANCING_COSTS must be included, excluded or not_stated")
+    elif MENTIONS_FINANCING.search(row["COST_SCOPE"]) and (
+        row["FINANCING_COSTS"] == "not_stated"
+    ):
+        errors.append(
+            f"{rid}: COST_SCOPE mentions financing, so FINANCING_COSTS must say "
+            "included or excluded"
+        )
 
 
 def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) -> None:

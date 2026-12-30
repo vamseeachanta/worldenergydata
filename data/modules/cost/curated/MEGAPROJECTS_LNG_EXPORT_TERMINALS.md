@@ -29,8 +29,9 @@ Each row covers a project or separately funded phase. Where reports combine trai
 | `CONCEPT`, `DEVELOPMENT_TYPE` | Onshore, nearshore or floating. Nearshore includes fixed gravity based units at the shoreline. Floating applies to moored FLNG. Greenfield or brownfield describes site reuse independently. |
 | `FID_DATE`, `FID_YEAR`, `TARGET_FID_DATE` | Public final investment decision or announcement date, its year, and a separate proposal target. Keep source precision as YYYY, YYYY-MM or YYYY-MM-DD. Targets can expire. |
 | `STARTUP_PLANNED`, `STARTUP_EXPECTED`, `STARTUP_ACTUAL` | Original schedule, latest public forecast and observed first LNG or cargo. Planned and actual use year or month precision. Notes identify first gas, contractual completion or commercial start where used. |
-| `ANNOUNCED_COST_*`, `LATEST_COST_*` | `MM` in millions, `CURRENCY` as a three-letter code, `MONEY_YEAR` as nominal reporting year, `IS_ESTIMATE` for approximations, secondary estimates, ranges and financing proxies. Latest is a separate observation. |
-| `COST_SCOPE`, `COST_SCOPE_CLASS` | Read inclusions before comparing. Classes are `integrated_upstream`, `liquefaction_plant`, `epc_only` and `unknown`. Financing packages can include interest, pipelines and reserves. |
+| `ANNOUNCED_COST_*`, `LATEST_COST_*` | `MM` in millions, `CURRENCY` as a three-letter code, `MONEY_YEAR` as nominal reporting year, `IS_ESTIMATE` for approximations, secondary estimates and ranges. A loan or financing package is never a cost: the validator refuses a `COST_SCOPE` that describes one, and the amount goes in `NOTES`. Latest is a separate observation. |
+| `COST_SCOPE`, `COST_SCOPE_CLASS` | Read inclusions before comparing. Classes are `integrated_upstream`, `liquefaction_plant`, `epc_only` and `unknown`. |
+| `FINANCING_COSTS` | Whether the cost includes financing costs (interest during construction and fees): `included`, `excluded` or `not_stated`. Set for every row with a cost, blank without one. A scope that mentions financing must say `included` or `excluded`. |
 | `STATUS`, `REPORTED_ON_BUDGET`, `NOTES` | The schema also allows `suspended`. Use the budget flag only for a reported outcome without an exact latest cost. Notes explain timing, scope and uncertainty. |
 
 All 66 rows have capacity and concept. Train count is available for 55, original schedule for 33, actual start for 29 and expected start for 32. There are 41 announced costs and 12 later amounts. A blank means unknown, inapplicable or outside the quoted scope.
@@ -45,9 +46,9 @@ All 66 rows have capacity and concept. Train count is available for 55, original
 
 **Figure 1. Reported capital cost per tonne per annum of capacity, by project and year of FID**
 
-`lng_figure_1.csv` contains 22 ordered observations. `FIGURE_1_ORDER` selects and sorts projects. `FIGURE_1_LATEST` selects later markers. Each point defaults to the row's USD amount and capacity. Paired `FIGURE_1_*` minimum and maximum fields override capacity in Mtpa or FID and later cost in USD millions for the comparison described by `FIGURE_1_BASIS`. Divide lower cost by upper capacity and upper cost by lower capacity. Equal endpoints draw a point. Missing later endpoints draw nothing.
+`lng_figure_1.csv` contains 19 ordered observations. `FIGURE_1_ORDER` selects and sorts projects. `FIGURE_1_LATEST` selects later markers. Each point defaults to the row's USD amount and capacity. Paired `FIGURE_1_*` minimum and maximum fields override capacity in Mtpa or FID and later cost in USD millions for the comparison described by `FIGURE_1_BASIS`. Divide lower cost by upper capacity and upper cost by lower capacity. Equal endpoints draw a point. Missing later endpoints draw nothing.
 
-For example, LNG Canada uses the USD plant estimates even though the project headline is CAD. Golden Pass uses sanction capacity of 16 Mtpa. Prelude uses guidance and an implied partner estimate. Corpus Christi Stage 3 infers a project total from a loan share. Keep those qualifications with the graphic. Plaquemines Phase 2 gives 7,800 / (20 minus 13.33) = 1,169 USD per tpa rounded to whole dollars [3]. The approximate chart label of 1,170 rounds to tens.
+For example, LNG Canada uses the USD plant estimates even though the project headline is CAD. Golden Pass uses sanction capacity of 16 Mtpa. Prelude uses guidance and an implied partner estimate. Corpus Christi Stage 3 infers a project total from a loan share. Keep those qualifications with the graphic. Rio Grande Phase 1 gives 18,000 / 17.6 = 1,023 USD per tpa rounded to whole dollars [6]. The approximate chart label of 1,020 rounds to tens. Its cost includes financing costs (`FINANCING_COSTS` is `included`).
 
 `lng_sanctioned.csv` includes unstarted phases with an actual decision. Review any suspended rows separately. `lng_pre_fid.csv` includes only named proposals with targets. Do not combine the two as committed supply.
 
@@ -74,6 +75,14 @@ Rows with a published cost rose from 44 to 56 of 66, and rows with a later or fi
 - **Left blank (10 without cost):** Greater Tortue Phase 1, LNG Canada Phase 2, Argentina LNG, Southern Energy, North Field West, Ust-Luga, Rio Grande Train 6, Ksi Lisims, Rovuma LNG and Sabah ZLNG. The figures found were partner shares, lifetime totals that include upstream or pipelines, contractor revenue bands, or press figures without an owner or government quote.
 - **Not set, so cost and financing are not mixed:** Rio Grande Phase 1's filings give USD 18.0 bn of total expected capital cost, but the row's announced figure is the USD 18.4 bn financing package. Plaquemines Phases 1 and 2, CP2 Phases 1 and 2 and Commonwealth LNG also record a financing package as a proxy. Venture Global's filings give cost only for two phases combined, so no like-for-like latest cost exists.
 
+## 3b. Financing review, 30 December 2026
+
+A loan is not a cost. Six rows had recorded a financing package as the project cost. Rows with a published cost fall from 56 to 52 of 66; rows with a later cost rise from 25 to 26.
+
+- **Owner cost found (2):** Rio Grande Phase 1 now uses NextDecade's total expected capital cost of USD 18.0 bn, including financing costs, from its 2023 annual report and restated in the third quarter 2026 10-Q [6]. It replaces the USD 18.4 bn financing. Commonwealth LNG uses Caturus's own FID figure of a USD 13 bn project [7]; it replaces the USD 9.75 bn financing.
+- **Left blank (4):** Plaquemines Phases 1 and 2 and CP2 Phases 1 and 2. Venture Global states cost only for two phases together: Plaquemines USD 23.3 to 23.8 bn (2024 annual report) and CP2 USD 32.5 to 33.5 bn (2025 annual report), both including financing costs [8]. The financing amounts (USD 13.2, 7.8, 15.1 and 8.6 bn) are kept in `NOTES`. Plaquemines Phases 1 and 2 and CP2 Phase 1 leave Figure 1.
+- **Totals that include financing:** Cameron Trains 1 to 3, Corpus Christi Stage 1, Rio Grande Trains 4 and 5, Calcasieu Pass, Freeport, Port Arthur Phase 1, Cedar LNG and Rio Grande Phase 1 now carry `FINANCING_COSTS` = `included`. All other rows with a cost say `not_stated`.
+
 ## 4. References
 
 1. [IEA, Global LNG Capacity Tracker](https://www.iea.org/data-and-statistics/data-tools/global-lng-capacity-tracker), accessed 16 December 2026.
@@ -81,3 +90,6 @@ Rows with a published cost rose from 44 to 56 of 66, and rows with a later or fi
 3. [Venture Global, Plaquemines progress filing with DOE](https://www.energy.gov/sites/default/files/2026-10/VG%20Plaquemines%20October%202026%20DOE%20Progress%20Report.pdf), accessed 16 December 2026.
 4. [Sempra, 2014 annual filing](https://www.sec.gov/Archives/edgar/data/86521/000008652115000011/ex_13.htm), accessed 16 December 2026.
 5. [Venture Global, CP2 design by phase](https://www.sec.gov/Archives/edgar/data/2007855/000095012324007356/filename1.htm) and [Plaquemines application](https://www.energy.gov/sites/default/files/2026-02/Ex.%2010%20Plaquemines%20LNG%20second%20uprate%20application.pdf#page=9), accessed 16 December 2026.
+6. [NextDecade, 2023 annual report (Form 10-K)](https://www.sec.gov/Archives/edgar/data/1612720/000162828024010236/next-20231231.htm) and [third quarter 2026 10-Q](https://www.sec.gov/Archives/edgar/data/1612720/000161272026000062/next-20260930.htm), accessed 30 December 2026.
+7. [Caturus, final investment decision for Commonwealth LNG](https://caturus.com/caturus-announces-final-investment-decision-for-9-5-mtpa-commonwealth-lng-export-facility-in-cameron-la/), 15 May 2026, accessed 30 December 2026.
+8. [Venture Global, 2024 annual report (Form 10-K)](https://www.sec.gov/Archives/edgar/data/2007855/000200785525000010/vginc10-kxye2024.htm) and [2025 annual report (Form 10-K)](https://www.sec.gov/Archives/edgar/data/2007855/000200785526000013/vg-20251231.htm), accessed 30 December 2026.

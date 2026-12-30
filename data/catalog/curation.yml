@@ -900,7 +900,7 @@ modules:
       path: data/modules/cost/curated/megaprojects_lng_export_terminals_sources.csv
       format: csv
       description: Evidence for LNG export phases and proposals
-      row_count: 260
+      row_count: 267
       source: URL and ACCESSED_DATE
       last_refreshed: '2026-12-29'
       status: draft
