@@ -6,6 +6,8 @@ another missing name (two unknown fields read as one), and a repeated key
 must not copy the other product's volume onto each repeat.
 """
 
+import datetime
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -104,6 +106,59 @@ def test_text_period_joins_integer_period():
     assert len(out) == 1
     assert out["oil_bbl"].iloc[0] == 100.0
     assert out["gas_mcf"].iloc[0] == 500.0
+
+
+@pytest.mark.parametrize("month", [1.5, 12.5, np.nextafter(1.0, 2.0)])
+def test_fractional_month_cannot_join_a_text_month(month):
+    oil = [{"field_name": "A", "year": 2024, "month": month, "oil_bbl": 100.0}]
+    gas = [
+        {"field_name": "A", "year": 2024, "month": str(int(month)), "gas_mcf": 500.0}
+    ]
+    with pytest.raises(ValueError, match="month"):
+        _fetch(oil, gas)
+
+
+@pytest.mark.parametrize("bounds", [{}, {"start": "2024-01", "end": "2024-12"}])
+def test_timestamp_year_is_refused_before_date_filtering(bounds):
+    year = pd.Timestamp("2024-01-01")
+    oil = [{"field_name": "A", "year": year, "month": 1, "oil_bbl": 100.0}]
+    gas = [{"field_name": "A", "year": 2024, "month": 1, "gas_mcf": 500.0}]
+    adapter = SpainCoresAdapter(loader=_ProductLoader(oil, gas))
+    with pytest.raises(ValueError, match="year"):
+        adapter.fetch(ProductionQuery(regions=["spain"], **bounds))
+
+
+@pytest.mark.parametrize("column", ["year", "month"])
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        pd.NA,
+        pd.NaT,
+        np.inf,
+        np.uint64(2**63),
+        2024.5,
+        1 + 0j,
+        np.datetime64("2024-01-01"),
+        np.timedelta64(1, "ns"),
+        datetime.timedelta(days=1),
+        datetime.date(2024, 1, 1),
+        datetime.time(1),
+        "1_0",
+        "1.0",
+        "1e0",
+        "",
+    ],
+)
+def test_invalid_period_is_refused_even_without_a_field_name(column, invalid):
+    gas = pd.DataFrame([{"field_name": None, "year": 2024, "month": 1, "gas_mcf": 5.0}])
+    gas[column] = pd.Series([invalid], dtype=object)
+    with pytest.raises(ValueError, match=column):
+        _fetch([], gas)
 
 
 def test_missing_name_column_values_with_all_nan_volume_column():
