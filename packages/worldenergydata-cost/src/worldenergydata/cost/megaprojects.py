@@ -276,7 +276,7 @@ ENUMS = {
     "LOCATION_PRECISION": {"site", "town", "county", "region"},
 }
 
-PERIOD = re.compile(r"^(\d{4})(?:-(\d{2}))?$")
+PERIOD = re.compile(r"^(\d{4})(?:-(\d{2}))?$", re.ASCII)
 DAY = re.compile(r"^\d{4}-\d{2}(?:-\d{2})?$")
 PUBLISHED = re.compile(r"^\d{4}(?:-\d{2}(?:-\d{2})?)?$")
 CURRENCY = re.compile(r"^[A-Z]{3}$")
@@ -285,14 +285,16 @@ CURRENCY = re.compile(r"^[A-Z]{3}$")
 PARTNER_SHARE = re.compile(
     r"\b(?:shares?|stakes?|equity (?:portion|interest)"
     r"|(?:working|ownership|participating|partner'?s?|sponsor'?s?) interest"
-    r"|\d+(?:\.\d+)?\s*(?:%|percent|per cent)\s+(?:interest|equity)"
+    r"|\d+(?:\.\d+)?\s*(?:%|percent|per cent)\s*(?:interest|equity|share|stake)"
     r"|(?:operator|partner|sponsor)(?:'s)?\s+\d+(?:\.\d+)?\s*(?:%|percent|per cent)"
     r"\s+of (?:the )?(?:project )?costs?)\b",
     re.I,
 )
-# A clause that names what a cost leaves out, up to the next separator.
+# Strip only the excluded item. A share later in the sentence still matters.
 EXCLUDED_CLAUSE = re.compile(
-    r"\b(?:excluding|excludes?|exclusive of|net of|without)\b[^;,.()]*", re.I
+    r"\b(?:excluding|excludes?|exclusive of|net of|without) (?:the )?"
+    r"(?:(?:federal )?loan guarantees?|(?:project )?financing(?: costs?| packages?)?)\b",
+    re.I,
 )
 # An LNG cost is never a loan or a financing package. A total that includes
 # financing costs is allowed ("including financing and contingency"), and
@@ -614,12 +616,20 @@ def _after_today(value: str) -> bool:
 
 
 def _check_cost(errors, rid, row, amount, currency, year, estimate):
+    """Check a CSV amount and its currency, four-digit year and estimate flag."""
     if row[amount]:
-        if not math.isfinite(float(row[amount])) or float(row[amount]) <= 0:
+        try:
+            value = float(row[amount])
+        except ValueError:
+            value = math.nan
+        if "_" in row[amount] or not math.isfinite(value) or value <= 0:
             errors.append(f"{rid}: {amount} must be positive")
         if not CURRENCY.match(row[currency]):
             errors.append(f"{rid}: {currency} must be an ISO code")
-        if not (row[year].isdigit() and 2000 <= int(row[year]) <= date.today().year):
+        if not (
+            re.fullmatch(r"[0-9]{4}", row[year])
+            and 2000 <= int(row[year]) <= date.today().year
+        ):
             errors.append(f"{rid}: {year} must be a reporting year since 2000")
         if row[estimate] not in ENUMS["BOOL"]:
             errors.append(f"{rid}: {estimate} must be true or false")
@@ -810,6 +820,9 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
                 errors.append(f"{rid}: a programme has no single location")
         elif lat is None and (row["LOCATION_PRECISION"] or row["COORD_SOURCE"]):
             errors.append(f"{rid}: coordinate fields without coordinates")
+    # Invalid dates and amounts cannot be safely recomputed.
+    if errors:
+        return errors
     try:
         derived = DERIVE[spec.name](row)
     except ValueError as exc:
@@ -884,7 +897,7 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
             size = float(row["SIZE"])
         except ValueError:
             size = math.nan
-        if not (math.isfinite(size) and size > 0):
+        if "_" in row["SIZE"] or not (math.isfinite(size) and size > 0):
             errors.append(f"{rid}: SIZE must be positive")
     if (
         row["COST_SCOPE_CLASS"]
@@ -893,7 +906,7 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
         errors.append(
             f"{rid}: bad COST_SCOPE_CLASS (whole project or construction only)"
         )
-    scope = row["COST_SCOPE"]
+    scope = re.sub(r"[-\s]+", " ", row["COST_SCOPE"])
     if scope.casefold() in {"nan", "none", "null"} or not any(
         c.isalpha() for c in scope
     ):
@@ -1005,7 +1018,28 @@ def _source_errors(
 def validate(
     spec: TableSpec, rows: list[dict[str, str]], sources: list[dict[str, str]]
 ) -> None:
-    """Raise ValueError listing every schema, unit, source or derivation problem."""
+    """Validate lists of CSV text dictionaries for one of the three table specs.
+
+    All input and source columns must be present. Use empty strings for blanks.
+    Check types before indexing, hashing IDs or parsing dates and numbers.
+    """
+    if not any(spec is known for known in SPECS):
+        raise ValueError("unknown megaproject table")
+    for records, columns, filename in (
+        (rows, spec.input_columns, spec.csv),
+        (sources, (spec.key,) + SOURCE_COLUMNS, spec.sources_csv),
+    ):
+        if not isinstance(records, list):
+            raise ValueError(f"{filename}: expected a list of rows")
+        for n, record in enumerate(records, start=2):
+            if not isinstance(record, dict):
+                raise ValueError(f"{filename} line {n}: expected a CSV row")
+            missing = set(columns) - record.keys()
+            if missing:
+                raise ValueError(f"{filename} line {n}: missing {sorted(missing)}")
+            for column, value in record.items():
+                if not isinstance(column, str) or not isinstance(value, str):
+                    raise ValueError(f"{filename} line {n}: {column!r} must be text")
     errors: list[str] = []
     ids = [row[spec.key] for row in rows]
     if len(ids) != len(set(ids)):
