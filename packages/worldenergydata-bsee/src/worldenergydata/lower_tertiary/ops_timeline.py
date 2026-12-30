@@ -235,7 +235,8 @@ def _refuse_undated_volume(frame: pd.DataFrame, periods: pd.Series, name: str) -
 def _bin_record_keys(frame: pd.DataFrame) -> pd.MultiIndex:
     """Compare OGOR key columns with parsed YYYYMM months, without editing rows.
 
-    Codes are text or integer-valued numbers. A lease is digits with an
+    Codes are text or integer-valued numbers; leading zeros of a digit-only
+    code are ignored, so ``013`` matches 13. A lease is digits with an
     optional letter prefix. Unit fields may be missing, and a unit agreement
     may identify production without a lease.
     """
@@ -284,10 +285,14 @@ def _bin_record_keys(frame: pd.DataFrame) -> pd.MultiIndex:
     for lease in leases.unique():
         if lease and not lease_rule.validate(lease).is_valid:
             raise ValueError(f"Invalid OGOR-A LEASE_NUMBER: {lease!r}")
-    # read_csv infers 00016 as 16 in the body but keeps the padded header.
-    # Remove padding only from numeric keys, retaining one digit for zero.
-    keys["LEASE_NUMBER"] = leases.str.replace(r"^0+([0-9]+)$", r"\1", regex=True)
+    keys["LEASE_NUMBER"] = leases
     keys["PRODUCT_CODE"] = keys["PRODUCT_CODE"].str.upper()
+    # read_csv infers 00016 or 013 as 16 or 13 in the body but keeps the
+    # padded header text. Remove padding only from digit-only codes in every
+    # key column, retaining one digit for zero; G00016 keeps its padding.
+    for col in OGOR_RECORD_KEY:
+        if col != "PRODUCTION_DATE":
+            keys[col] = keys[col].str.replace(r"^0+([0-9]+)$", r"\1", regex=True)
     return pd.MultiIndex.from_frame(keys)
 
 

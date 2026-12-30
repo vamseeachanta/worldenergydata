@@ -174,6 +174,79 @@ def test_padded_lease_in_rolling_header_matches_yearly_body(tmp_path, monkeypatc
     assert list(result.COMPLETION_NAME) == ["N019", "N020"]
 
 
+def test_padded_completion_in_rolling_header_matches_yearly_body(tmp_path, monkeypatch):
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    # July rows from BSEE OGOR-A Production-A-2026.pdf (2026-12-29):
+    # p. 7 lease 00016, N019, API 177194026000, S01, 729 bbl, and p. 22
+    # lease 00057, unit 8910029450, completion 013, API 177114140600, S06,
+    # 1,227 bbl. https://www.data.bsee.gov/Production/Files/Production-A-2026.pdf
+    # Other fields are synthetic.
+    first = row(202607, 729, interval="S01")
+    first[0], first[1], first[8] = "00016", "N019", "177194026000"
+    second = row(202607, 1227, interval="S06")
+    second[0], second[1], second[8] = "00057", "013", "177114140600"
+    second[17] = "8910029450"
+    for name, rows in [
+        ("ogora2026delimit.bin", [first, second]),
+        ("ogoradelimit.bin", [second]),
+    ]:
+        text = "".join(",".join(map(str, r)) + "\n" for r in rows)
+        frame = BSEERefreshOrchestrator._read_csv_text(text)
+        if len(frame):
+            assert frame.columns[1] == "N019"
+            assert frame.iat[0, 1] == 13
+        else:
+            assert frame.columns[1] == "013"
+        frame.to_pickle(tmp_path / name)
+
+    result = ops_timeline._load_ogor_from_bin_uncached(2026, 2026)
+    # 729 + 1,227 = 1,956 bbl; each well month is counted once.
+    assert result.MON_O_PROD_VOL.sum() == 1956
+    assert len(result) == 2
+
+
+@pytest.mark.parametrize("column", ["COMPLETION_NAME", "UNIT_AGT_NUMBER"])
+def test_bin_padding_ignored_only_in_digit_only_codes(column):
+    values = ["013", np.int32(13), np.float32(13), 13, "S013", "S13", "000", 0]
+    frame = pd.DataFrame(
+        [row(202607, 1) for _ in values], columns=ops_timeline.OGOR_COLUMNS
+    )
+    frame[column] = pd.Series(values, dtype=object)
+    keys = ops_timeline._bin_record_keys(frame)
+    assert keys.duplicated().tolist() == [
+        False,
+        True,
+        True,
+        True,
+        False,
+        False,
+        False,
+        True,
+    ]
+    assert frame[column].iloc[0] == "013"
+
+
+@pytest.mark.parametrize("column", ["COMPLETION_NAME", "UNIT_AGT_NUMBER"])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.timedelta64(13, "D"),
+        np.datetime64("2026-07-13"),
+        13 + 0j,
+        13.5,
+        '01"3',
+    ],
+)
+def test_bin_rejects_invalid_completion_and_unit_codes(column, bad):
+    frame = pd.DataFrame([row(202607, 1)], columns=ops_timeline.OGOR_COLUMNS)
+    frame[column] = pd.Series([bad], dtype=object)
+    with pytest.raises(ValueError, match=column):
+        ops_timeline._bin_record_keys(frame)
+
+
 def test_bin_lease_padding_only_matches_equivalent_numeric_keys():
     leases = ["00016", np.int32(16), np.float32(16), "G00016", "00017", "00000", 0]
     frame = pd.DataFrame(
