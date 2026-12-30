@@ -283,15 +283,15 @@ CURRENCY = re.compile(r"^[A-Z]{3}$")
 SCOPE_SEPARATORS = re.compile(r"[-\s]+")
 SCOPE_PLACEHOLDERS = {"nan", "none", "null", "n/a", "true", "false"}
 # A cost net of a partner's stake still describes only part of the project.
-# Check the entire scope for shares. Exclusions apply only to the loan check.
+# Check the entire scope, regardless of who pays. Allow "100% of" and avoid
+# matching the decimal tail of "100.0%" as a separate percentage.
 PARTNER_SHARE = re.compile(
     r"\b(?:shares?|stakes?|equity (?:portion|interest)"
     r"|(?:working|ownership|participating) interest"
     r"|(?:partner|sponsor)(?:'s?|s'?)? (?:interest|portion)"
-    r"|^shareholder contributions?"
-    r"|\d+(?:\.\d+)?\s*(?:%|percent|per cent)\s*(?:interest|equity|share|stake)"
-    r"|(?:operator|partner|sponsor)(?:'s|s'?)?\s+\d+(?:\.\d+)?\s*(?:%|percent|per cent)"
-    r"\s+of (?:the )?(?:project )?costs?)\b",
+    r"|contributions?"
+    r"|(?<!\.)(?!100(?:\.0+)?\s*(?:%|per ?cent)\s*of\b)"
+    r"\d+(?:\.\d+)?\s*(?:%|per ?cent)\s*(?:of|interest|equity|share|stake))\b",
     re.I,
 )
 # Strip only the excluded item. A share later in the sentence still matters.
@@ -301,14 +301,15 @@ EXCLUDED_CLAUSE = re.compile(
     r"|financing(?: costs?| packages?)?))\b",
     re.I,
 )
-# An LNG cost is never a loan or a financing package. A total that includes
-# financing costs is allowed ("including financing and contingency"), and
-# FINANCING_COSTS then says so. Dec 2026: six rows had recorded a financing
-# package (or "project financing" total) as the project cost.
+# Financing can be a component of a total, but never the amount itself.
+# Remove only the component wording so a second financing amount still fails.
+FINANCING_COMPONENT = re.compile(
+    r" (?:financing costs?|(?:includes?|including|excludes?|excluding) "
+    r"financing(?! packages?\b))\b",
+    re.I,
+)
 LOAN_OR_PACKAGE = re.compile(
-    r"\b(?:loans?|credit facilit(?:y|ies)|debt packages?|financ(?:e|ing) packages?"
-    r"|project financing|financing (?:for|including)"
-    r"|(?:base|phase \d+) (?:project )?financing|proxy for cost)\b",
+    r"\b(?:loans?|credit facilit(?:y|ies)|debt packages?|financ(?:e|ing)|proxy for cost)\b",
     re.I,
 )
 MENTIONS_FINANCING = re.compile(
@@ -826,7 +827,8 @@ def _lng_financing_errors(errors: list[str], rid: str, row: dict[str, str]) -> N
 
     Pass a list of error strings. Each cost is blank with empty metadata or
     positive with currency, reporting year and estimate flag. A cost requires
-    a descriptive scope and a financing flag. Use empty strings for blanks.
+    a descriptive scope and a financing flag. Financing may be part of a
+    project total. Use empty strings for blanks.
     """
     if not isinstance(errors, list) or not all(isinstance(e, str) for e in errors):
         raise TypeError("expected a list of error strings")
@@ -854,7 +856,7 @@ def _lng_financing_errors(errors: list[str], rid: str, row: dict[str, str]) -> N
         scope.casefold() in SCOPE_PLACEHOLDERS or not any(c.isalpha() for c in scope)
     ):
         errors.append(f"{rid}: COST_SCOPE must describe the project cost")
-    if LOAN_OR_PACKAGE.search(scope):
+    if LOAN_OR_PACKAGE.search(FINANCING_COMPONENT.sub("", scope)):
         errors.append(
             f"{rid}: COST_SCOPE describes a loan or financing package, not a "
             "project cost; leave the cost blank and put the financing in NOTES"
@@ -878,7 +880,8 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
     """Append errors for a matching text project ID and complete energy CSV row.
 
     Supply a list of messages and a dictionary of CSV strings. Optional blanks
-    are empty strings. COST_SCOPE must describe the whole project or construction.
+    are empty strings. COST_SCOPE must describe the whole project or construction
+    across all owners. Financing may be part of that cost.
     """
     if not isinstance(errors, list) or not all(isinstance(e, str) for e in errors):
         raise TypeError("expected a list of error strings")
@@ -931,10 +934,11 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
     if scope.casefold() in SCOPE_PLACEHOLDERS or not any(c.isalpha() for c in scope):
         errors.append(f"{rid}: COST_SCOPE must describe the project cost")
     if PARTNER_SHARE.search(scope) or LOAN_OR_PACKAGE.search(
-        EXCLUDED_CLAUSE.sub("", scope)
+        FINANCING_COMPONENT.sub("", EXCLUDED_CLAUSE.sub("", scope))
     ):
         errors.append(
-            f"{rid}: COST_SCOPE describes a partner share or a loan, not a project cost"
+            f"{rid}: COST_SCOPE must cover the project. Move a partner share or a loan "
+            "or other financing amount to NOTES"
         )
     if (
         row["FINANCING_COSTS"]

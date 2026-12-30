@@ -441,15 +441,18 @@ def test_lng_cost_scope_cannot_be_a_loan_or_financing_package(scope):
         mp.validate(mp.LNG, [row], [source()])
 
 
-def test_calcasieu_financing_cannot_create_cost_growth():
+@pytest.mark.parametrize(
+    "scope", ["2019 project finance package", "Construction financing"]
+)
+def test_calcasieu_financing_cannot_create_cost_growth(scope):
     rows = mp.load_lng_export_terminals(ROOT)
     row = next(r for r in rows if r[mp.LNG.key] == "calcasieu_pass")
     row.update(
         ANNOUNCED_COST_MM="5800",
         ANNOUNCED_COST_CURRENCY="USD",
         ANNOUNCED_COST_MONEY_YEAR="2019",
-        ANNOUNCED_COST_IS_ESTIMATE="true",
-        COST_SCOPE="2019 project finance package",
+        ANNOUNCED_COST_IS_ESTIMATE="false",
+        COST_SCOPE=scope,
     )
     row.update(mp.derive_lng(row))
     assert row["COST_GROWTH_PCT"] == "72.4"  # (10,000 / 5,800 - 1) * 100
@@ -871,6 +874,46 @@ def test_energy_industry_validator_rejects(overrides, message):
         mp.validate(mp.ENERGY_INDUSTRY, [row], [ei_source()])
 
 
+@pytest.mark.parametrize(
+    "scope",
+    [
+        "Construction financing",
+        "2019 construction financing",
+        "Construction financing at FID",
+        "Debt and equity financing",
+        "Financing",
+        "Construction financing, including financing costs",
+    ],
+)
+@pytest.mark.parametrize(
+    "spec, factory, evidence",
+    [(mp.LNG, lng_row, source), (mp.ENERGY_INDUSTRY, ei_row, ei_source)],
+)
+def test_standalone_financing_is_not_project_cost(spec, factory, evidence, scope):
+    row = factory(COST_SCOPE=scope, FINANCING_COSTS="included")
+    with pytest.raises(ValueError, match="COST_SCOPE"):
+        mp.validate(spec, [row], [evidence()])
+
+
+def test_shetland_contribution_cannot_replace_whole_link_cost():
+    spec = mp.ENERGY_INDUSTRY
+    rows = mp.load_energy_industry_projects(ROOT)
+    sources = mp.load_sources(spec, ROOT)
+    row = next(r for r in rows if r[spec.key] == "shetland_hvdc_link")
+    mp.validate(spec, rows, sources)
+    assert (row["COST_PER_UNIT"], row["COST_GROWTH_PCT"]) == ("990617", "-7.4")
+
+    # Ofgem, Appendix 2. Capacity support is 17.4% of GBP 594.37 million.
+    row.update(
+        LATEST_COST_MM="103.42",
+        COST_SCOPE="SHEPD contribution (17.4% of the final value of the mainland link)",
+    )
+    row.update(mp.derive_energy_industry(row))
+    assert (row["COST_PER_UNIT"], row["COST_GROWTH_PCT"]) == ("172367", "-83.9")
+    with pytest.raises(ValueError, match="shetland_hvdc_link: COST_SCOPE"):
+        mp.validate(spec, rows, sources)
+
+
 def test_energy_industry_scope_allows_excluding_financing():
     row = ei_row(COST_SCOPE="Whole plant, excluding financing costs")
     mp.validate(mp.ENERGY_INDUSTRY, [row], [ei_source()])
@@ -927,6 +970,11 @@ def test_energy_industry_every_figure_has_a_field_level_source():
         "Cost excluding a partner share",
         "30% equity",
         "Operator 30% of cost",
+        "Partner 17.4% of total project cost",
+        "Operator 17.4% of the total project cost",
+        "17.4 per cent of the final link value",
+        "SHEPD contribution",
+        "17.4 percent contribution",
     ],
 )
 def test_energy_industry_scope_refuses_shares_and_financing(scope):
@@ -965,6 +1013,8 @@ def test_energy_schedule_uses_matching_milestones(
     [
         "Cost excluding the federal loan guarantee",
         "Whole plant, excluding financing costs",
+        "100% of total project cost including financing costs",
+        "100.0 percent of project cost including financing and reserves",
         "Whole plant, excluding the project finance package",
         "Capital cost including interest during construction",
         "Shared facilities and both trains",
