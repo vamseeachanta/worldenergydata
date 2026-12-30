@@ -233,6 +233,25 @@ def _csv(path):
     return list(csv.DictReader(path.open(encoding="utf-8")))
 
 
+def test_shared_key_does_not_give_both_incidents_a_report(
+    sources_root, incidents_file, tmp_path
+):
+    with incidents_file.open("a", encoding="utf-8") as stream:
+        stream.write("1/29/2020\t15:00\tG33733\tMC 437\tFire\tPANEL\tComplete\n")
+    out = tmp_path / "out"
+    summary = ri.run(sources_root, incidents_file, out)
+    assert summary["by_year"][0] == {
+        "year": 2020,
+        "incidents": 2,
+        "incidents_with_report": 1,
+        "share": 0.5,
+    }
+    unmatched = _csv(out / "unmatched_incidents.csv")
+    assert [r["incident_type"] for r in unmatched if r["incident_year"] == "2020"] == [
+        "Fire"
+    ]
+
+
 def test_run_outputs(sources_root, incidents_file, tmp_path):
     out = tmp_path / "out"
     summary = ri.run(sources_root, incidents_file, out)

@@ -89,6 +89,50 @@ def test_lowest_numeric_permit_follows_region_and_type_filters():
     }
 
 
+def test_nonfinite_depths_keep_permits_but_exclude_unmeasured_depths():
+    depths = ["100", "110", "90", "NaN", "120"]
+    rows = [apd(i, str(i), WATER_DEPTH=d) for i, d in enumerate(depths)]
+    result = rawdata.count_permits(rows, 2005, 2005)
+    assert result["all"] == 5
+    assert result["water_depth"]["Jack-up"] == {
+        "n": 4,
+        "median_ft": 105,
+        "min_ft": 90,
+        "max_ft": 120,
+    }
+
+
+@pytest.mark.parametrize("depth", ["NaN", "inf", "-Infinity"])
+def test_only_nonfinite_depth_produces_strict_json(depth):
+    result = rawdata.count_permits([apd(1, WATER_DEPTH=depth)], 2005, 2005)
+    assert result["all"] == 1
+    json.dumps(result, allow_nan=False)
+    assert result["water_depth"] == {}
+
+
+def test_impossible_spud_date_is_unreadable():
+    rows = [
+        apd(1, REQ_SPUD_DATE="2/29/2025"),
+        apd(2, "B", REQ_SPUD_DATE="3/1/2025 12:34:56"),
+    ]
+    result = rawdata.count_permits(rows, 2025, 2025)
+    assert result["all"] == 1
+    assert result["no_spud_date"] == 1
+    assert rawdata.mdy("2/29/2024 12:34:56") == (2024, 2, 29)
+
+
+def test_impossible_incident_dates_leave_pending_investigations_undated():
+    rows = [
+        {"DATE_OCCURRED": "2/29/2025", "PANEL_DISTRICT": kind, "STATUS": "Pending"}
+        for kind in ("PANEL", "DISTRICT")
+    ]
+    result = rawdata.count_investigations(rows)
+    assert result["records"] == result["pending_without_date"] == 2
+    assert result["first_incident"] is result["last_incident"] is None
+    assert result["pending_panel_incidents"] == []
+    assert result["pending_district_by_year"] == {}
+
+
 @pytest.mark.parametrize(
     "code,label",
     [
