@@ -1,27 +1,21 @@
 """Row counts, keys and pinned sample rows of the 2016-2026 sanctioned-project register (#1897)."""
 
 import csv
-import importlib.util
-import sys
+from dataclasses import replace
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 
+from worldenergydata.cost import sanctioned_register
+
 ROOT = Path(__file__).resolve().parents[3]
-MODULE = (
-    ROOT
-    / "packages/worldenergydata-cost/src/worldenergydata/cost/sanctioned_register.py"
-)
 
 
 @pytest.fixture(scope="module")
 def sr():
-    # Load the file directly: the package __init__ pulls in scikit-learn.
-    spec = importlib.util.spec_from_file_location("sanctioned_register", MODULE)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+    return sanctioned_register
 
 
 @pytest.fixture(scope="module")
@@ -171,6 +165,7 @@ def _write(path, sr, overrides, extra_columns=()):
     record.update(
         PROJECT="Example field",
         SOURCE_URL="https://example.org/release",
+        ACCESSED_DATE="2024-02-29",
         PAGE_REFERENCE="p.1",
         CONFIDENCE="medium",
         FID_YEAR="2020",
@@ -194,6 +189,23 @@ def test_not_public_text_reads_as_blank(sr, tmp_path):
         row.quantities["water_depth_m"] is None and row.quantities["tieback_km"] is None
     )
     assert not row.has_capex
+
+
+@pytest.mark.parametrize("value", ["NaN", "Infinity"])
+def test_nonfinite_capex_is_rejected(sr, tmp_path, value):
+    path = _write(
+        tmp_path / "t.csv",
+        sr,
+        {
+            "SANCTIONED_CAPEX_USD_MM": value,
+            "CAPEX_SCOPE": "gross",
+            "CAPEX_BASIS": "announced",
+            "CAPEX_STATEMENT_YEAR": "2020",
+            "QUOTED_TEXT": "Project cost",
+        },
+    )
+    with pytest.raises(sr.RegisterError, match="finite"):
+        sr.read_tranche(path, "t")
 
 
 @pytest.mark.parametrize(
@@ -221,6 +233,12 @@ def test_not_public_text_reads_as_blank(sr, tmp_path):
         ({"FID_YEAR": "2014"}, "outside 2016-2026"),
         ({"CONFIDENCE": "certain"}, "CONFIDENCE"),
         ({"SOURCE_URL": "Operator release"}, "SOURCE_URL"),
+        ({"SOURCE_URL": "https://"}, "SOURCE_URL"),
+        ({"SOURCE_URL": "https:// /release"}, "SOURCE_URL"),
+        ({"SOURCE_URL": "https://Operator release"}, "SOURCE_URL"),
+        ({"SOURCE_URL": "http://exam\tple.org/release"}, "SOURCE_URL"),
+        ({"SOURCE_URL": "https://example.org "}, "SOURCE_URL"),
+        ({"ACCESSED_DATE": "2026-02-29"}, "ACCESSED_DATE"),
         ({"WATER_DEPTH_M": "about 1500"}, "line 2"),
     ],
 )
@@ -228,6 +246,42 @@ def test_rule_breaks_fail_loudly(sr, tmp_path, overrides, message):
     path = _write(tmp_path / "t.csv", sr, overrides)
     with pytest.raises(sr.RegisterError, match=message):
         sr.read_tranche(path, "t")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        False,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.int32(2024),
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2024, 2, 29),
+        np.datetime64("2024-02-29"),
+        1j,
+    ],
+)
+def test_check_row_reports_non_text_citations(sr, rows, value):
+    row = replace(rows[0], source_url=value, accessed_date=value)
+    errors = sr.check_row(row, {})
+    assert any("SOURCE_URL" in error for error in errors)
+    assert any("ACCESSED_DATE" in error for error in errors)
+
+
+def test_row_checks_require_a_tranche_name_and_csv_record(sr, rows):
+    with pytest.raises(ValueError, match="tranche"):
+        sr._row(np.timedelta64(1, "D"), {})
+    with pytest.raises(ValueError, match="tranche"):
+        sr._row(" ", {})
+    with pytest.raises(TypeError, match="record"):
+        sr._row("americas", None)
+    with pytest.raises(TypeError, match="RegisterRow"):
+        sr.check_row("not a row", {})
+    with pytest.raises(TypeError, match="record"):
+        sr.check_row(rows[0], None)
 
 
 def test_unknown_column_is_rejected(sr, tmp_path):
