@@ -4,8 +4,10 @@ import csv
 import hashlib
 import io
 import json
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
@@ -19,21 +21,9 @@ PDF = b"%PDF-synthetic"
 
 @pytest.fixture
 def reviewed():
-    return {
-        "url": URL,
-        "sha256": hashlib.sha256(PDF).hexdigest(),
-        "years": [2024, 2025],
-        "provisional_years": [2025],
-        "tables": [
-            {
-                "figure": 10,
-                "page": 16,
-                "pdf_page": 18,
-                "series": "injuries",
-                "counts": {"fatal": [0, 1], "non_fatal": [4, 3]},
-            }
-        ],
-    }
+    review = json.loads((DATA / "reviewed.json").read_text())
+    review.update(url=URL, sha256=hashlib.sha256(PDF).hexdigest())
+    return review
 
 
 def link(year):
@@ -44,10 +34,11 @@ def link(year):
 
 
 def test_reviewed_tables_keep_zeros_and_distinguish_provisional_counts(reviewed):
-    check_source(reviewed, PDF, [link(2024), link(2025)])
+    current = link(2025) | {"text": link(2025)["text"] + " (PDF)"}
+    check_source(reviewed, PDF, [link(2024), current])
     rows = list(csv.DictReader(io.StringIO(render_counts(reviewed))))
-    assert len(rows) == 4
-    assert rows[0] == {
+    assert len(rows) == 100
+    assert {
         "year": "2024",
         "provisional": "false",
         "series": "injuries",
@@ -57,9 +48,9 @@ def test_reviewed_tables_keep_zeros_and_distinguish_provisional_counts(reviewed)
         "page": "16",
         "pdf_page": "18",
         "source_url": URL,
-    }
+    } in rows
     assert rows[-1]["provisional"] == "true"
-    assert rows[-1]["count"] == "3"
+    assert rows[-1]["count"] == "98"
 
 
 def test_fresh_review_required_for_replacement_or_new_report(reviewed):
@@ -74,7 +65,7 @@ def test_fresh_review_required_for_replacement_or_new_report(reviewed):
     "bad", [[1], [1, 2, 3], [0, None], [-1, 0], [True, 2], [0.5, 1]]
 )
 def test_counts_must_be_complete_nonnegative_integers(reviewed, bad):
-    reviewed["tables"][0]["counts"]["fatal"] = bad
+    reviewed["tables"][2]["counts"]["fatal"] = [0] * 8 + bad
     with pytest.raises(ValueError):
         render_counts(reviewed)
 
@@ -148,3 +139,175 @@ def test_published_counts_against_figure_columns():
     assert latest["releases", "non_process"] == 17
     assert latest["injuries", "fatal"] == 1
     assert latest["injuries", "non_fatal"] == 98
+
+
+@pytest.mark.parametrize(
+    "edition",
+    [
+        "2026 (PDF)",
+        "2026 – provisional",
+        "2024/2026",
+        "2024/25",
+        "forthcoming",
+        "2024 (PDF)",
+    ],
+)
+def test_new_or_unclear_listing_requires_review(reviewed, edition):
+    from worldenergydata.hse.monthly_refresh_fetch import ListingParser
+
+    parser = ListingParser("https://example.org/")
+    parser.feed(f'<a href="hsr2025.pdf">{link(2025)["text"]}</a>')
+    href = "hsr2026.pdf" if edition == "2024 (PDF)" else "report.pdf"
+    parser.feed(f'<a href="{href}">{link(edition)["text"]}</a>')
+    links = [{"url": url, "text": text} for url, text in parser.links.items()]
+    with pytest.raises(ValueError, match="listing"):
+        check_source(reviewed, PDF, links)
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "missing category",
+        "empty",
+        "missing table",
+        "duplicate table",
+        "duplicate year",
+        "short",
+    ],
+)
+def test_incomplete_review_preserves_csv(tmp_path, monkeypatch, damage, reviewed):
+    from scripts.hse import build_uk_offshore_statistics as builder
+
+    tables = reviewed["tables"]
+    if damage == "missing category":
+        del tables[1]["counts"]["non_process"]
+    elif damage == "empty":
+        tables.clear()
+    elif damage == "missing table":
+        tables.pop()
+    elif damage == "duplicate table":
+        tables.append(tables[0])
+    elif damage == "duplicate year":
+        reviewed["years"][0] = 2017
+    else:
+        reviewed["years"].pop(0)
+        for table in tables:
+            for counts in table["counts"].values():
+                counts.pop(0)
+
+    monkeypatch.setattr(builder, "DATA", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    Path("reviewed.json").write_text(json.dumps(reviewed))
+    Path("links.json").write_text(json.dumps([link(2025)]))
+    Path("report.pdf").write_bytes(PDF)
+    output = Path("annual_counts.csv")
+    original = (DATA / output).read_bytes()
+    output.write_bytes(original)
+    monkeypatch.setattr(
+        "sys.argv", ["build", "--links", "links.json", "--pdf", "report.pdf"]
+    )
+    with pytest.raises(ValueError):
+        builder.main()
+    assert output.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    ("href", "title"),
+    [
+        ("hsr2025.pdf", link("2025 to 26")["text"]),
+        ("hsr2025.pdf", link("2025—26")["text"]),
+        ("hsr2025.pdf", link("2025 (withdrawn)")["text"]),
+        ("hsr2025.pdf", link("31 December 2025")["text"]),
+        (
+            "hsr2026-revised.pdf",
+            "2026 Annual offshore statistics and regulatory activity report",
+        ),
+        ("report.pdf", "New: " + link(2026)["text"]),
+        ("report.pdf", "Offshore Statistics and Regulatory Activity Report 2026"),
+        ("report.pdf", "Offshore Statistics & Regulatory Activity Report 2026"),
+        ("report.pdf", "Annual Offshore Statistics & Regulatory Activity Report 2026"),
+        # Even an older edition must have the full listing title with "and".
+        ("report.pdf", "Annual Offshore Statistics & Regulatory Activity Report 2024"),
+        ("hsr2026-revised.pdf", link(2024)["text"]),
+        ("hsr2026-revised.pdf", "Revised report"),
+    ],
+)
+def test_ambiguous_reviewed_link_preserves_csv(
+    tmp_path, monkeypatch, reviewed, href, title
+):
+    from scripts.hse import build_uk_offshore_statistics as builder
+    from worldenergydata.hse.monthly_refresh_fetch import ListingParser
+
+    parser = ListingParser("https://example.org/")
+    if href != "hsr2025.pdf":
+        current = link(2025)["text"] + " (PDF)"
+        parser.feed(f'<a href="hsr2025.pdf">{current}</a>')
+        assert parser.links == {URL: current}
+    parser.feed(f'<a href="{href}">{title}</a>')
+    links = [{"url": url, "text": text} for url, text in parser.links.items()]
+    assert links[-1] == {"url": f"https://example.org/{href}", "text": title}
+    monkeypatch.setattr(builder, "DATA", tmp_path)
+    monkeypatch.chdir(tmp_path)
+    Path("reviewed.json").write_text(json.dumps(reviewed))
+    Path("links.json").write_text(json.dumps(links))
+    Path("report.pdf").write_bytes(PDF)
+    output = Path("annual_counts.csv")
+    output.write_bytes(b"previous review\n")
+    monkeypatch.setattr(
+        "sys.argv", ["build", "--links", "links.json", "--pdf", "report.pdf"]
+    )
+    with pytest.raises(ValueError, match="listing"):
+        builder.main()
+    assert output.read_bytes() == b"previous review\n"
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        float("nan"),
+        None,
+        timedelta(days=1),
+        datetime(2025, 1, 1),
+        np.timedelta64(1, "D"),
+        np.datetime64("2025-01-01"),
+        2025 + 0j,
+        "bad",
+        np.int32(2016),
+    ],
+)
+def test_source_requires_json_fields_and_pdf_bytes(reviewed, invalid):
+    years = [invalid, *reviewed["years"][1:]]
+    for key, value in (("years", years), ("url", invalid), ("sha256", invalid)):
+        with pytest.raises(ValueError):
+            check_source(reviewed | {key: value}, PDF, [link(2025)])
+    for key in ("text", "url"):
+        with pytest.raises(ValueError):
+            check_source(reviewed, PDF, [link(2025) | {key: invalid}])
+    with pytest.raises(ValueError):
+        check_source(reviewed, invalid, [link(2025)])
+    with pytest.raises(ValueError):
+        check_source(invalid, PDF, [link(2025)])
+    with pytest.raises(ValueError):
+        check_source(reviewed, PDF, invalid)
+    reviewed["tables"][0]["counts"]["wells"] = [invalid] * len(years)
+    with pytest.raises(ValueError):
+        render_counts(reviewed)
+
+
+@pytest.mark.parametrize("field", ["url", "text"])
+def test_missing_listing_column_requires_review(reviewed, field):
+    links = [link(2024), link(2025)]
+    for record in links:
+        del record[field]
+    with pytest.raises(ValueError, match="listing"):
+        check_source(reviewed, PDF, links)
+
+
+def test_digest_does_not_make_malformed_pdf_valid(reviewed):
+    payload = b"not a PDF"
+    reviewed["sha256"] = hashlib.sha256(payload).hexdigest()
+    with pytest.raises(ValueError, match="PDF"):
+        check_source(reviewed, payload, [link(2025)])
