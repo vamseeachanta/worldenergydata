@@ -52,15 +52,16 @@ REPRESENTATIVE_CHAIN_ID = "MC-CH-R4-SL-120"
 
 
 def pick_chain_component(path: Path = COMPONENTS) -> dict:
-    """The representative deepwater bottom chain, or the largest MBL without it."""
+    """Require the representative chain that matches the studless curve."""
     with open(path, newline="") as fh:
-        chains = [r for r in csv.DictReader(fh) if r["COMPONENT_TYPE"] == "chain"]
-    if not chains:
-        raise RuntimeError(f"no chain components in {path}")
-    for row in chains:
-        if row["COMPONENT_ID"] == REPRESENTATIVE_CHAIN_ID:
-            return row
-    return max(chains, key=lambda r: float(r["MBL_KN"]))
+        for row in csv.DictReader(fh):
+            if (
+                row["COMPONENT_ID"] == REPRESENTATIVE_CHAIN_ID
+                and row["COMPONENT_TYPE"] == "chain"
+                and row.get("LINK_TYPE") == "studless"
+            ):
+                return row
+    raise RuntimeError(f"missing studless chain {REPRESENTATIVE_CHAIN_ID} in {path}")
 
 
 def _tension_bins(mbl_kn: float) -> list[dict]:

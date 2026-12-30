@@ -52,6 +52,17 @@ def test_source_catalog_declares_required_lifecycle_sources():
     assert REQUIRED_SOURCE_IDS.issubset(catalog)
 
 
+def test_wellbore_review_documents_other_rrc_sources():
+    review = (
+        Path(__file__).resolve().parents[3]
+        / "docs/research/txrrc-data-harvest-review.md"
+    ).read_text(encoding="utf-8")
+    assert "only in the Full Wellbore" not in review
+    assert "cmpldatasubscriptions_usermanual_20171101.pdf#page=16" in review
+    assert "completion_packets.py" in review
+    assert "oil-and-gas-well-records-online/" in review and "W-3" in review
+
+
 def test_source_catalog_entries_have_required_contract_fields():
     from worldenergydata.texas_rrc.source_catalog import load_source_catalog
 

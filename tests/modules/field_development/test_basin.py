@@ -60,3 +60,7 @@ def test_west_africa_and_north_sea_favour_fpso():
 def test_region_lookup_is_case_and_whitespace_insensitive():
     assert region_to_basin("  brazil ") == "brazil"
     assert region_to_basin("nORWAY") == "north_sea"
+
+
+def test_missing_numeric_country_is_neutral():
+    assert region_fit(ConceptType.FPSO, float("nan")) == NEUTRAL
