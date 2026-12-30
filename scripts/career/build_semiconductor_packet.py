@@ -28,6 +28,9 @@ PENDING = "NOT_EVALUATED"
 
 
 def _valid_host(host: str, bracketed: bool) -> bool:
+    """Check host text and a Boolean bracket flag. Allow one final DNS root dot."""
+    if not isinstance(host, str) or not isinstance(bracketed, bool):
+        return False
     if bracketed:
         # URL Standard 3.5: a bracketed host must parse as IPv6. urlsplit also
         # accepts IPvFuture ("[v1.x]"), so parse it here. Exclude zone identifiers.
@@ -45,13 +48,14 @@ def _valid_host(host: str, bracketed: bool) -> bool:
         labels, decoded = [], []
         for label in mapped.removesuffix(".").split("."):
             if label.isascii() and not label.startswith("xn--"):
-                labels.append(label)
-                decoded.append(label)
-                continue
-            # ulabel decodes and validates; the A-label must be the canonical one.
-            ulabel = idna.ulabel(label)
-            alabel = idna.alabel(ulabel).decode("ascii")
-            if label.isascii() and alabel != label:
+                alabel = ulabel = label
+            else:
+                ulabel = idna.ulabel(label)
+                alabel = idna.alabel(ulabel).decode("ascii")
+                if label.isascii() and alabel != label:
+                    return False
+            # Check each label here because check_bidi needs a first character.
+            if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", alabel):
                 return False
             labels.append(alabel)
             decoded.append(ulabel)
@@ -65,7 +69,7 @@ def _valid_host(host: str, bracketed: bool) -> bool:
                 idna.check_bidi(label, check_ltr=True)
     except UnicodeError:  # idna.IDNAError is a UnicodeError
         return False
-    name = ".".join(labels).lower()
+    name = ".".join(labels)
     # URL Standard 3.5 "ends in a number": decimal digits or 0x-hexadecimal.
     if re.fullmatch(r"[0-9]+|0x[0-9a-f]*", name.rsplit(".", 1)[-1]):
         try:  # Accept only dotted-decimal IPv4; refuse other numeric forms.
@@ -73,10 +77,7 @@ def _valid_host(host: str, bracketed: bool) -> bool:
         except ValueError:
             return False
         return True
-    return len(name) <= 253 and all(
-        re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?", label)
-        for label in name.split(".")
-    )
+    return len(name) <= 253
 
 
 def validate(packet: dict, root: Path) -> None:
@@ -310,7 +311,10 @@ def main() -> None:
     args = parser.parse_args()
     packet = json.loads(args.data.read_text(encoding="utf-8"))
     output = args.output.resolve()
-    content = render(packet, ROOT, output, args.data)
+    try:
+        content = render(packet, ROOT, output, args.data)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
     if output.exists():
         evidence = (ROOT / name for a in packet["artifacts"] for name in a["paths"])
         if output.samefile(args.data) or any(output.samefile(p) for p in evidence):

@@ -14,6 +14,7 @@ import os
 import shlex
 import subprocess
 import sys
+from datetime import datetime, timedelta
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -253,6 +254,8 @@ def test_cli_preserves_inputs(packet, tmp_path, monkeypatch, target, alias):
         # RFC 5893 section 2, rule 1: in a bidi domain, "2024" starts with EN.
         "2024.مثال.com",
         "2024.xn--mgbh0fb.com",
+        "docs..مثال.com",
+        "docs..xn--mgbh0fb.com",
     ],
 )
 def test_invalid_source_authority_is_rejected(packet, authority):
@@ -271,6 +274,8 @@ def test_invalid_source_authority_is_rejected(packet, authority):
         1j,
         b"https://example.invalid/docs",
         ["x"],
+        datetime(2024, 1, 1),
+        timedelta(days=1),
         np.int32(1),
         np.bool_(True),
         np.timedelta64(1, "D"),
@@ -280,8 +285,33 @@ def test_invalid_source_authority_is_rejected(packet, authority):
 )
 def test_non_text_source_url_is_rejected(packet, url):
     packet["sources"][0]["url"] = url
+    module = builder()
     with pytest.raises(ValueError, match="public HTTPS"):
-        builder().validate(packet, ROOT)
+        module.validate(packet, ROOT)
+    assert not module._valid_host(url, False)
+
+
+@pytest.mark.parametrize(
+    "flag",
+    [
+        None,
+        "false",
+        0,
+        float("nan"),
+        1j,
+        timedelta(days=1),
+        datetime(2024, 1, 1),
+        np.bool_(False),
+        np.int32(0),
+        np.timedelta64(1, "D"),
+        np.datetime64("2024-01-01"),
+        np.ma.masked,
+    ],
+)
+def test_host_requires_boolean_bracket_flag(flag):
+    module = builder()
+    assert not module._valid_host("example.com", flag)
+    assert not module._valid_host("::1", flag)
 
 
 @pytest.mark.parametrize(
@@ -294,6 +324,10 @@ def test_non_text_source_url_is_rejected(packet, url):
         ("https://2024.مثال.com/docs", 1),
         ("https://2024.xn--mgbh0fb.com/docs", 1),
         ("https://docs.مثال.com/docs", 0),
+        ("https://docs..مثال.com/docs", 1),
+        ("https://docs..xn--mgbh0fb.com/docs", 1),
+        ("https://docs.مثال.com./docs", 0),
+        ("https://docs.xn--mgbh0fb.com./docs", 0),
     ],
 )
 def test_cli_applies_uts46_validity_to_punycode_hosts(packet, tmp_path, url, code):
@@ -308,6 +342,7 @@ def test_cli_applies_uts46_validity_to_punycode_hosts(packet, tmp_path, url, cod
         text=True,
         check=False,
     )
+    assert "Traceback" not in result.stderr, result.stderr
     assert result.returncode == code, result.stderr
     assert output.exists() is (code == 0)
     if code == 0:
