@@ -8,6 +8,7 @@ import datetime
 import math
 import re
 import shutil
+from contextlib import redirect_stdout
 from pathlib import Path
 
 import numpy as np
@@ -122,10 +123,12 @@ def test_macondo_control_dates_have_distinct_evidence(dataset):
         ("c01", "c05"),
         ("c01", "c08"),
         ("c01", "c09"),
+        ("c03", "c06"),
         ("c04", "c02"),
         ("c04", "c03"),
         ("c04", "c07"),
         ("c04", "c08"),
+        ("c04", "c09"),
     ],
 )
 def test_macondo_charges_flag_components_in_both_directions(dataset, charge, part):
@@ -134,6 +137,54 @@ def test_macondo_charges_flag_components_in_both_directions(dataset, charge, par
     for cost, peer in ((first, second), (second, first)):
         assert peer in rows[cost]["overlaps_with"].split(";")
         assert peer in rows[cost]["usd_2026_note"]
+
+
+def test_adriatic_proceeds_and_deductible_are_complementary(dataset):
+    rows = {r["cost_id"]: r for r in wcc.cost_table(dataset, root=ROOT)}
+    proceeds = rows["adriatic-iv-2004-c01"]
+    deductible = rows["adriatic-iv-2004-c03"]
+    for row, other in ((proceeds, deductible), (deductible, proceeds)):
+        assert other["cost_id"] not in row["overlaps_with"].split(";")
+        assert other["cost_id"] not in row["usd_2026_note"]
+        assert (row["scale"], row["currency"]) == ("million", "USD")
+    assert int(proceeds["amount"]) + int(deductible["amount"]) == 50
+
+
+def test_redirected_events_csv_preserves_all_records_under_cp1252(dataset, tmp_path):
+    path = tmp_path / "events.csv"
+    with path.open("w", encoding="cp1252") as redirected, redirect_stdout(redirected):
+        assert wcc.main(["--root", str(ROOT), "--table", "events"]) == 0
+    rows, columns = _rows(path)
+    assert columns == list(wcc.EVENT_COLUMNS)
+    assert len(rows) == 53
+    assert rows == wcc.event_table(dataset)
+    assert any("井涌事故" in row["scope_note"] for row in rows)
+
+
+def test_eugene_island_condensate_is_an_estimate_at_the_well(dataset):
+    rows = {r["event_id"]: r for r in wcc.event_table(dataset)}
+    row = rows["bsee-20030308-ei107"]
+    assert row["oil_spilled"] == ""
+    assert "10 bbl (operator estimate" in row["condensate_expelled"]
+    assert "assumed" in row["condensate_expelled"]
+
+
+def test_spill_rate_keeps_its_qualification_with_the_value(dataset):
+    rows = {r["event_id"]: r for r in wcc.event_table(dataset)}
+    assert rows["taylor-mc20-2004"]["oil_spilled"] == (
+        "55 bbl/day (highest reported daily rate)"
+    )
+    assert (
+        "2000-3000 tonnes/day (rate on 25 April 1977)"
+        in rows["ekofisk-bravo-1977"]["oil_spilled"]
+    )
+
+
+def test_spill_measurement_refuses_a_trailing_newline(dataset):
+    fact = next(f for f in dataset.facts if f.field == "oil_spilled")
+    bad = dataclasses.replace(fact, value="10\n")
+    with pytest.raises(ValueError, match="oil_spilled must be a number"):
+        wcc.event_table(dataclasses.replace(dataset, facts=(bad,)))
 
 
 def test_taylor_claim_preserves_the_published_lower_bound(dataset):

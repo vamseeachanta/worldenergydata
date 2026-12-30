@@ -23,7 +23,7 @@ bsee-20021114-gi90,activity,drilling,,published,,bsee-20021114-gi90-panel,the Ri
 bsee-20021114-gi90,days_to_control,8,days,published,,bsee-20021114-gi90-panel,gas-pressure was fully contained within 8 days
 bsee-20021114-gi90,water_depth,221,ft,published,,bsee-20021114-gi90-panel,The GI 93 “C” platform sits in 221 ft of water.
 bsee-20030308-ei107,activity,workover,,published,,bsee-20030308-ei107-panel,"Eugene Island Block 107, Well B-1 Workover"
-bsee-20030308-ei107,oil_spilled,10,bbl,published,,bsee-20030308-ei107-panel,approximately 1 MMcf and 10 barrels of condensate were blown out of the Well
+bsee-20030308-ei107,condensate_expelled,10,bbl,published,operator estimate at the well. Most was assumed to have entered the ocean,bsee-20030308-ei107-panel,approximately 1 MMcf and 10 barrels of condensate were blown out of the Well
 bsee-20030422-st188,water_depth,146,ft,published,,bsee-20030422-st188-panel,sits in 146 ft of water.
 bsee-20040209-ei277,activity,drilling,,published,,bsee-20040209-ei277-panel,during the drilling of Well A-3
 bsee-20040209-ei277,oil_spilled,5.4,bbl,published,,bsee-20040209-ei277-panel,pollution estimated to be 5.4 barrels (bbls) condensate and oil.

@@ -22,6 +22,7 @@ import re
 import sys
 from dataclasses import dataclass, fields
 from datetime import date
+from io import TextIOWrapper
 from pathlib import Path
 from types import EllipsisType
 from typing import Sequence
@@ -55,6 +56,7 @@ FACT_UNITS = {
     "days_to_control": {"days", "hours", "months"},
     "fire_duration": {"hours"},
     "oil_spilled": {"bbl", "m3", "tonnes", "gal", "bbl/day", "tonnes/day"},
+    "condensate_expelled": {"bbl"},
     "deaths": {""},
     "activity": {""},
     "wellhead": {""},
@@ -165,6 +167,7 @@ EVENT_COLUMNS = tuple(f.name for f in fields(Event)) + (
     "wellhead",
     "deaths",
     "oil_spilled",
+    "condensate_expelled",
     "facility_lost",
     "facility_lost_notes",
     "fire_duration",
@@ -258,7 +261,8 @@ def validate(data: Dataset) -> list[str]:
     starting with a letter or digit, with dots, hyphens and underscores
     allowed thereafter. Null markers are invalid. Amounts and rates
     must be plain positive decimals that remain finite after scaling the
-    amount or inverting a currency-per-USD rate.
+    amount or inverting a currency-per-USD rate. Spill and expelled condensate
+    values must be decimal numbers or ranges in the units in FACT_UNITS.
     """
     if not isinstance(data, Dataset):
         raise TypeError("validate needs a Dataset (see load)")
@@ -340,8 +344,9 @@ def validate(data: Dataset) -> list[str]:
         if f.field in {
             "water_depth",
             "oil_spilled",
+            "condensate_expelled",
             "days_to_control",
-        } and not _NUMBER.match(f.value):
+        } and not _NUMBER.fullmatch(f.value):
             errors.append(f"{where}: {f.field} must be a number or a range")
         if f.field == "fire_duration" and not _DECIMAL.match(f.value):
             errors.append(f"{where}: fire_duration must be a number")
@@ -529,8 +534,9 @@ def event_table(data: Dataset) -> list[dict[str, str]]:
     """One row per event: identity, published facts, and the count of costs.
 
     Accepts a :class:`Dataset` that passes :func:`validate`. Facility loss
-    notes identify the affected unit. Published durations take precedence
-    over day counts derived from the individual control dates.
+    notes identify the affected unit. Spill and condensate measurements
+    include their qualifiers. Published durations take precedence over
+    day counts derived from the individual control dates.
     """
     _checked(data)
     facts: dict[str, dict[str, list[Fact]]] = {}
@@ -542,21 +548,15 @@ def event_table(data: Dataset) -> list[dict[str, str]]:
 
     def show(f: Fact) -> str:
         text = f"{f.value} {f.unit}".strip()
+        if f.field in {"oil_spilled", "condensate_expelled"} and f.note:
+            text += f" ({f.note})"
         return f"{text} (inferred)" if f.value_basis == "inferred" else text
 
     rows = []
     for e in data.events:
         got = facts.get(e.event_id, {})
         row = {f.name: getattr(e, f.name) for f in fields(Event)}
-        for field in (
-            "water_depth",
-            "activity",
-            "wellhead",
-            "deaths",
-            "oil_spilled",
-            "facility_lost",
-            "fire_duration",
-        ):
+        for field in FACT_UNITS.keys() - {"control_date", "days_to_control"}:
             row[field] = "; ".join(dict.fromkeys(show(f) for f in got.get(field, [])))
         row["facility_lost_notes"] = "; ".join(
             f.note for f in got.get("facility_lost", []) if f.note
@@ -602,7 +602,8 @@ def summary(data: Dataset) -> dict:
 def main(argv: Sequence[str] | EllipsisType = ...) -> int:
     """Accept a sequence of nonblank CLI strings or use the process arguments.
 
-    Return 1 on malformed CSV, invalid records or a failed conversion.
+    Write redirected CSV in UTF-8. Return 1 on malformed CSV, invalid
+    records or a failed conversion.
     """
     if argv is ...:
         argv = sys.argv[1:]
@@ -636,6 +637,8 @@ def main(argv: Sequence[str] | EllipsisType = ...) -> int:
         print(exc, file=sys.stderr)
         return 1
     columns = EVENT_COLUMNS if args.table == "events" else COST_COLUMNS
+    if isinstance(sys.stdout, TextIOWrapper) and not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8", newline="")
     writer = csv.DictWriter(sys.stdout, fieldnames=columns, lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)

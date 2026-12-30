@@ -25,7 +25,7 @@ regulator investigation forms and the 1982 federal estimates for Ixtoc I.
 | File | One row per |
 |---|---|
 | `events.csv` | event: id, name, date, country, area, in scope or not, links to repository records |
-| `facts.csv` | published fact: water depth, activity, wellhead, deaths, days or dates to control, fire duration, oil spilled, facility lost |
+| `facts.csv` | published fact: water depth, activity, wellhead, deaths, days or dates to control, fire duration, oil spilled, condensate expelled, facility lost |
 | `costs.csv` | published cost: amount, scale, currency, money year, what it covers, estimate/provision/final, party |
 | `sources.csv` | source: link, publisher, title, publication date, access date, type |
 | `fx_rates.csv` | Federal Reserve G.5A annual average exchange rate used for a non-USD cost |
@@ -38,7 +38,7 @@ figure, and the source row names that official source.
 
 Load and check: `python -m worldenergydata.cost.well_control_costs --root .`
 (counts), `--table events` (one wide row per event) or `--table costs`
-(each cost with its 2026 USD value).
+(each cost with its 2026 USD value where available). Redirected CSV uses UTF-8.
 
 ## 2026 US dollars
 
@@ -65,12 +65,37 @@ escalator's caveats, including the provisional partial-year warning.
   The [civil settlement](https://www.justice.gov/archives/opa/pr/us-and-five-gulf-states-reach-historic-settlement-bp-resolve-civil-lawsuit-over-deepwater)
   (`c07`) and its penalty (`c08`) cover that same liability. Each row links
   back to the others even though the final penalty differs from the provision.
+- The 2010 charge also covers the trust that funded up to USD 1 billion in
+  [early restoration](https://www.sec.gov/Archives/edgar/data/313807/000119163811000511/bp201104276k.htm).
+  The [Justice Department](https://www.justice.gov/archives/opa/pr/us-and-five-gulf-states-reach-historic-settlement-bp-resolve-civil-lawsuit-over-deepwater)
+  includes that commitment in natural resource damages (`c09`), so `c04`
+  and `c09` overlap in part.
+- BP included the criminal agreement (`c06`) in its
+  [2012 litigation and claims provision](https://www.sec.gov/Archives/edgar/data/313807/000119312513093347/d441093d20f.htm).
+  The [2018 cumulative claims figure](https://www.sec.gov/Archives/edgar/data/313807/000162828019003618/a31122018bp20fcomb.htm)
+  (`c03`) therefore overlaps `c06`.
+- For Adriatic IV, the [USD 40 million net proceeds](https://www.sec.gov/Archives/edgar/data/1038914/000119312505041768/d10k.htm)
+  (`c01`) plus the owner's [USD 10 million deductible](https://www.sec.gov/Archives/edgar/data/1038914/000119312504136871/d8k.htm)
+  (`c03`) equal the USD 50 million insured value. The two amounts are
+  complementary. Do not add the book value (`c02`) to the proceeds.
 - `amount_basis = per_day` marks a daily rate (Elgin 2012). It is not a total.
 - The money year is the year the figure is stated in. A cumulative figure is
   recorded once, in the year it was stated.
 - The table excludes the 1969 California suit, the US claims pending for
   Ixtoc I and Taylor's denied claim against the Oil Spill Liability Trust Fund.
   It includes the Fund's own costs as an estimate (see Gaps).
+
+## Reading the events
+
+- The export keeps each spill qualifier next to its measurement. For
+  [Taylor MC-20](https://www.bsee.gov/newsroom/library/incident-archive/taylor-energy-mississippi-canyon/fact-sheet),
+  55 bbl/day was the highest reported daily rate. The average over the
+  reporting period was just over two barrels per day.
+- At [Eugene Island 107](https://www.bsee.gov/sites/bsee.gov/files/panel-investigation/incident-and-investigations/panel-report-2004-048.pdf#page=9),
+  the operator estimated that the well expelled 10 bbl of condensate.
+  The report assumes most reached the ocean. The export records the
+  estimate in `condensate_expelled` and leaves `oil_spilled` blank because
+  the marine discharge volume is unknown.
 - `value_basis = inferred` marks our reading, not the source's words. It is
   used only for a surface wellhead where the source places it on a wellhead
   platform (Montara, Elgin). Days to control are derived from the event date
@@ -106,10 +131,12 @@ costs and sources require at least one row. Every event, cost and source ID,
 including references, must start with an ASCII letter or digit. Subsequent
 characters may also be dots, hyphens or underscores. Blank IDs and the words
 `NaN`, `None` and `null` in any case fail before uniqueness and link checks.
-Amounts and rates must be plain
-positive decimals that remain finite after scaling or inversion. Each
-non-USD cost requires one matching currency-year rate. Control dates must
-be valid calendar dates on or after the event date. Both exports call
+Amounts and rates must be plain positive decimals that remain finite
+after scaling or inversion. Each
+non-USD cost requires one matching currency-year rate. Spill and condensate
+measurements accept decimal numbers or ranges. Expelled condensate uses
+`bbl`. Control dates must be valid calendar dates on or after the event
+date. Both exports call
 `validate` and reject invalid datasets before writing any rows. The optional
 project root for `cost_table` is a `Path`. Omit it to use the data resolver.
 `main` takes a sequence of nonblank text arguments and defaults to the process
@@ -149,11 +176,10 @@ June 2011. Its compensation covers both seep incidents and cannot be split.
   IncInvRawData extract used for collection. Their BSEE keys remain
   unconfirmed. They cover MP 91, VR 167, EI 28 (2007), PL 10, EI 342,
   VK 900, MC 72, MC 727 and SP 28.
-- `taylor-mc20-2004-c06` records **more than USD 128,367,063.57** in
-  unreimbursed removal costs and interest. The original collection attributes
-  this lower bound to paragraph 73 of the Taylor guarantors complaint.
-  The paragraph and exact cents remain **unconfirmed** because the complaint
-  could not be reopened. The amount recovered from the guarantors is unknown.
+- [Paragraph 73 of the Taylor guarantors complaint](https://storage.courtlistener.com/recap/gov.uscourts.laed.271505/gov.uscourts.laed.271505.1.0.pdf#page=17)
+  reports **more than USD 128,367,063.57** in unreimbursed removal costs
+  and interest (`taylor-mc20-2004-c06`). The amount recovered from the
+  guarantors is unknown.
 - Pages that would not open were not cited. They include the Montara
   Commission of Inquiry report, the Federal Court judgment [2023] FCA 143,
   the PTTEP and KS Energy annual reports, several US Justice Department
