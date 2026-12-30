@@ -226,7 +226,8 @@ def ukcs(stage, fetch, *, year=_CURRENT_YEAR):
 
     Omit year for the UTC year or pass a positive Python or NumPy integer.
     PPRS periods are integers or decimal strings. Null measurements are gaps.
-    Each normalized field, year and month must identify a single record.
+    A field may report several units in one month. A repeated OBJECTID, or a
+    repeated normalized field, unit and month, means overlapping pages.
     """
     import numpy as np
 
@@ -248,6 +249,8 @@ def ukcs(stage, fetch, *, year=_CURRENT_YEAR):
         *(source for source, _ in production._PPRS_COMPONENTS.values()),
     )
 
+    ids, keys = [], []
+
     def page(url, params):
         payload = json.loads(fetch(url, params))
         for feature in payload.get("features", []):
@@ -266,6 +269,12 @@ def ukcs(stage, fetch, *, year=_CURRENT_YEAR):
                 month = int(month)
             if not 1 <= _integer(month, "PERIODMNTH") <= 12:
                 raise ValueError("invalid UKCS production month")
+            if attrs.get("OBJECTID") is not None:
+                ids.append(_integer(attrs["OBJECTID"], "OBJECTID"))
+            unit = attrs.get("UNITNAME")
+            if unit is not None:
+                unit = _label(unit, "UNITNAME").upper().strip()
+            keys.append((attrs["FIELDNAME"].upper().strip(), unit, int(month)))
             for name in measurements:
                 if attrs.get(name) is not None:
                     _real(attrs[name], name)
@@ -287,11 +296,12 @@ def ukcs(stage, fetch, *, year=_CURRENT_YEAR):
     }
     if legacy.intersection(raw.columns):
         raise ValueError("conflicting UKCS production schemas")
-    loader = production.UKCSFieldProductionLoader()
-    normalized = loader.load(raw)
-    # Use the consumer's key check across all pages after case, whitespace
-    # and numeric period normalization.
-    loader.annual_aggregate(normalized)
+    # Test page overlap on the raw records: two units of one field may share
+    # a month, so the field/year/month key alone is not unique.
+    repeats = max(len(ids) - len(set(ids)), len(keys) - len(set(keys)))
+    if repeats:
+        raise ValueError(f"{repeats} repeated UKCS record(s) across pages")
+    normalized = production.UKCSFieldProductionLoader().load(raw)
     produced = [
         "oil_bbl",
         "water_bbl",

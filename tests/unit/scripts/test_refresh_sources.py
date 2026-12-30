@@ -1040,8 +1040,108 @@ def test_overlapping_ukcs_pages_cannot_replace_production(
     assert command.run(tmp_path, root, now=jan) == 0
     held = published_files(root)
     assert command.run(tmp_path, root, now=jan + timedelta(days=8)) == 1
-    assert "20 duplicate UKCS" in log(root)[-1]["error"]
+    assert "20 repeated UKCS" in log(root)[-1]["error"]
     assert published_files(root) == held
+
+
+def ukcs_pages(*pages):
+    """Return a transport that serves each attribute list as one page."""
+
+    def fetch(url, params):
+        index = [0, *(len(p) for p in pages)]
+        offset = params["resultOffset"]
+        number = [sum(index[: i + 1]) for i in range(len(pages))].index(offset)
+        body = dict(
+            features=[dict(attributes=a) for a in pages[number]],
+            exceededTransferLimit=number < len(pages) - 1,
+        )
+        return json.dumps(body).encode()
+
+    return fetch
+
+
+def two_unit_records(start=1):
+    # As in the live NSTA layer: one field, two reporting units, one month.
+    return [
+        dict(
+            OBJECTID=start + i,
+            FIELDNAME="HATFIELD",
+            UNITNAME=unit,
+            PERIODYR=2027,
+            PERIODMNTH=1,
+            AGASPROKSM=value,
+        )
+        for i, (unit, value) in enumerate(
+            (("HATFIELD MOOR GAS STORAGE INJECTION", 5), ("HATFIELD MOORS", 7))
+        )
+    ]
+
+
+def test_ukcs_accepts_two_units_of_one_field_in_one_month(command, tmp_path):
+    import pandas as pd
+
+    records = two_unit_records()
+    (name,) = command.ADAPTERS["ukcs"](
+        tmp_path, ukcs_pages(records[:1], records[1:]), year=2027
+    )
+    frame = pd.read_parquet(tmp_path / name)
+    # Both units are kept: 5 and 7 thousand cubic metres, not one dropped.
+    assert len(frame) == 2
+    assert (frame["field"] == "HATFIELD").all()
+    assert sorted(frame["month"]) == [1, 1]
+    raw = pd.read_parquet(tmp_path / "raw/nsta_production_2027_monthly.parquet")
+    assert sorted(raw["UNITNAME"]) == [r["UNITNAME"] for r in records]
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        # Same OBJECTID served again on the next page.
+        lambda r: [r[1]],
+        # No OBJECTID: same field, unit and month after case and space changes.
+        lambda r: [
+            {
+                **r[1],
+                "OBJECTID": None,
+                "FIELDNAME": " hatfield ",
+                "UNITNAME": "hatfield moors ",
+                "PERIODMNTH": "01",
+            }
+        ],
+    ],
+)
+def test_ukcs_refuses_a_record_repeated_across_pages(command, tmp_path, second):
+    records = two_unit_records()
+    with pytest.raises(ValueError, match="1 repeated UKCS record"):
+        command.ADAPTERS["ukcs"](
+            tmp_path, ukcs_pages(records, second(records)), year=2027
+        )
+
+
+def test_ukcs_refuses_bad_record_identity(command, tmp_path):
+    import numpy as np
+
+    for field, bad in [
+        ("OBJECTID", value)
+        for value in (
+            True,
+            np.bool_(True),
+            1.5,
+            float("nan"),
+            "1",
+            1j,
+            np.timedelta64(1),
+            timedelta(1),
+            datetime(2027, 1, 1),
+        )
+    ] + [
+        ("UNITNAME", value)
+        for value in (True, np.bool_(False), " ", float("nan"), 3, np.int32(3))
+    ]:
+        records = two_unit_records()
+        records[0][field] = bad
+        with pytest.raises((TypeError, ValueError)):
+            command.ADAPTERS["ukcs"](tmp_path, ukcs_pages(records), year=2027)
 
 
 @pytest.mark.slow
@@ -1120,7 +1220,6 @@ def test_refresh_accepts_int32_counts_and_interval(command, tmp_path, monkeypatc
 def test_empty_scheduler_file_does_not_start_a_ukcs_year(
     command, tmp_path, monkeypatch
 ):
-
     project(tmp_path, ("ukcs",))
     root = tmp_path / "store"
     live = root / "modules/ukcs"

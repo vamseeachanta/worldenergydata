@@ -86,8 +86,11 @@ leaves the last check unchanged for retry. Empty same-year data fails.
 After a verified release of 250 records, the same year needs at least 238
 because 95% of 250 is 237.5.
 Every field record must match the requested year on every page and have
-a field name and a month from 1 through 12. Each combination of normalized
-field name, year and month must be unique across all pages. The whole table
+a field name and a month from 1 through 12. A field may report several
+units in one month (the live layer has two for HATFIELD, HUMBLY GROVE and
+ROUGH), so those rows are all kept. A record served twice by overlapping
+pages is refused: a repeated `OBJECTID`, or a repeated normalized field
+name, unit name and month. The whole table
 needs at least one finite measurement of oil, condensate, associated gas,
 dry gas or produced water after conversion. Zero counts. Missing fields
 and nulls stay unknown.
