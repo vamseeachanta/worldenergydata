@@ -167,7 +167,7 @@ def test_crosswalk_keys_first_block_of_annotated_gulf_rows(tmp_path):
     fields = tmp_path / "fields.csv"
     fields.write_text(
         "FIELD_NAME,COUNTRY,BLOCK,US_GOM_FLAG\n"
-        'Synthetic Pair,US,Green Canyon 823 / Green Canyon 867,Y\n'
+        "Synthetic Pair,US,Green Canyon 823 / Green Canyon 867,Y\n"
         'Synthetic Well,US,"Mississippi Canyon 519 (Well #1), 563",Y\n'
         "Synthetic Half,US,Garden Banks 344 West,Y\n"
         "Synthetic Tract,US,Galveston Area 277L,Y\n"
@@ -192,10 +192,11 @@ def test_field_blocks_keep_depth_and_source_fixes(tmp_path):
     )
     (block_a, a), (block_b, b) = iter_field_blocks(fields)
     assert (block_a, a.water_depth_m, a.data_source) == (
-        "Green Canyon 823", 150.5, "Synthetic survey 2025"
+        "Green Canyon 823",
+        150.5,
+        "Synthetic survey 2025",
     )
     assert (block_b, b.water_depth_m, b.data_source) == ("MC26", None, None)
-
 
 
 @pytest.mark.parametrize(

@@ -135,8 +135,8 @@ def bsee_block_key(block: str) -> Optional[tuple[str, int]]:
     ("MC26"), and multi-block fields ("Mississippi Canyon 108, 109",
     "Green Canyon 823 / Green Canyon 867", "Garden Banks 344 East" → first
     block). A first block number followed directly by a digit, a decimal
-    point or a letter ("254.5", "254A", "277L") is refused. Zero-padding is normalized via integer block numbers. Returns None
-    if no area/block can be parsed. Abbreviations alone cannot establish
+    point or a letter ("254.5", "254A", "277L") is refused. Zero-padding is normalized via integer block
+    numbers. Returns None if no area/block can be parsed. Abbreviations alone cannot establish
     Gulf origin. Sabine Pass requires a state, e.g. "Sabine Pass LA 17".
     """
     if not block:
