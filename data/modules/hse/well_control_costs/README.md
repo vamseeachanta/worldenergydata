@@ -1,13 +1,14 @@
 # Published costs of offshore blowouts and losses of well control
 
-The table holds 53 events. 50 are in scope and 3 are not (they are kept so
-the decision is recorded). 21 events have at least one published cost, and
-there are 66 cost figures in all: 39 are final, 7 are provisions and 20 are
-estimates. This is data collection only. It draws no conclusion and does not
-compare wellhead, tree or blowout-preventer types.
+The table holds 53 events and 142 facts. Of the events, 50 are in scope and
+3 are retained to record why they were excluded. The 21 events with published
+costs have 66 cost figures in all. Of these, 39 are final, 7 are provisions
+and 20 are estimates. This collection makes no comparison between wellhead,
+tree or blowout-preventer types.
 
-Final figures are court judgments, settlements, fines imposed and paid, and
-insurance amounts received. They exist for Macondo 2010 (fines, settlements,
+Final figures include court judgments, settlements, fines, insurance receipts,
+the Adriatic IV deductible and the recorded net book value of the liftboat
+Mako. They exist for Macondo 2010 (fines, settlements,
 rig insured value), Taylor Energy Mississippi Canyon 20 (2022 consent decree),
 Montara 2009 (fine, class-action settlement), Frade 2011 (fines,
 settlement), Penglai 19-3 2011 (compensation), Hercules 265 2013 (insurance,
@@ -29,7 +30,9 @@ regulator investigation forms and the 1982 federal estimates for Ixtoc I.
 | `sources.csv` | source: link, publisher, title, publication date, access date, type |
 | `fx_rates.csv` | Federal Reserve G.5A annual average exchange rate used for a non-USD cost |
 
-Every fact and cost carries a quote of under 15 words from its source.
+The 99 source IDs reference 98 distinct URLs. The High Island A443 facts and
+damage estimate use separate IDs for the same BSEE report. Every fact and
+cost carries a quote of under 15 words from its source.
 Trade press appears only where it reports a court, regulator or company
 figure, and the source row names that official source.
 
@@ -60,9 +63,9 @@ escalator's caveats, including the provisional partial-year warning.
 - `amount_basis = per_day` marks a daily rate (Elgin 2012). It is not a total.
 - The money year is the year the figure is stated in. A cumulative figure is
   recorded once, in the year it was stated.
-- Amounts that were claimed but not awarded are left out: the 1969 California
-  suit, the US claims pending for Ixtoc I, and Taylor's denied claim to the
-  Oil Spill Liability Trust Fund.
+- The table excludes the 1969 California suit, the US claims pending for
+  Ixtoc I and Taylor's denied claim against the Oil Spill Liability Trust Fund.
+  It includes the Fund's own costs as an estimate (see Gaps).
 - `value_basis = inferred` marks our reading, not the source's words. It is
   used only for a surface wellhead where the source places it on a wellhead
   platform (Montara, Elgin). Days to control are derived from the event date
@@ -70,22 +73,35 @@ escalator's caveats, including the provisional partial-year warning.
   The event table marks those days "(derived from dates)" and lists one count
   per milestone (for example Hercules 265: flow stopped, surface plugs set,
   relief well completed). `control_notes` gives what each date marks.
+  For Macondo, EPA reports 87 days through capping on 15 July 2010.
+  Subtracting the 20 April date gives 86 elapsed days, or 87 counting both
+  dates. The separate 19 September declaration that the well was killed
+  comes from paragraph 212 of the court's Phase Two findings.
 - `fire_duration` is how long a fire burned, not time to control. Hercules
   265 burned 71 hours from about 22:50 on 23 July 2013. The panel report puts
   natural bridging at 21:45 on 26 July, while its own summary and the BSEE
   chronology say the flow had stopped by 25 July; both dates are kept and
   flagged.
-- `facility_lost` is recorded only where a source says the unit was lost or
-  kept. Ensco 51 (Eugene Island 284, 2001) has none: its substructure and
-  derrick were destroyed, but ENSCO returned the rig to service after repair.
+- Read `facility_lost` with `facility_lost_notes`. For KS Endeavor the loss
+  refers to the liftboat Mako alongside the rig. The rig's fate is unknown
+  in this dataset. Ensco 51 (Eugene Island 284, 2001) has no loss flag.
+  The investigation reports damage to the substructure and derrick, and
+  [ENSCO reported the rig's return to service](https://www.sec.gov/Archives/edgar/data/314808/000031480803000012/exhibit99i.htm).
 
 ## Checks
 
-`validate` refuses a dataset that would give a wrong or missing result: an
-empty events, costs or sources table; an amount or exchange rate that is not a
-plain positive decimal (so NaN, inf, blank and zero fail); a repeated
-currency-year rate; a control date before the event date; and any field that
-is not text.
+`validate`, `event_table` and `cost_table` accept a `Dataset` containing five
+lists or tuples of the corresponding records, with text in every field. Events,
+costs and sources require at least one row. Amounts and rates must be plain
+positive decimals that remain finite after scaling or inversion. Each
+non-USD cost requires one matching currency-year rate. Control dates must
+be valid calendar dates on or after the event date. Both exports call
+`validate` and reject invalid datasets before writing any rows. The optional
+project root for `cost_table` is a `Path`. Omit it to use the data resolver.
+`main` takes a sequence of text arguments and defaults to the process
+arguments. Passing `None` explicitly to either parameter is invalid.
+An out-of-range conversion raises `ValueError`. The CLI exits with status 1
+on a validation or conversion error.
 
 ## Scope
 
@@ -102,8 +118,9 @@ June 2011. Its compensation covers both seep incidents and cannot be split.
 
 - `bsee_incinv:<date>|<area block>|<lease>`, the key of a BSEE incident
   investigation record (IncInvRawData, `worldenergydata.hse.report_index`).
-  The repository's copy of that file puts the Grand Isle 90 and 93 blocks of
-  2002 on the other's date; the event scope notes say so.
+  The Grand Isle 90 and 93 links follow the dates in the event notes.
+  A swap of the blocks and leases between 8 August and 14 November 2002
+  is **assumed**. The raw extract is outside version control.
 - `safety_alert:<alert_id>`, from `data/modules/hse/safety_alerts/safety_alert_index.csv`.
 - `equipment_case:<id>`, from the safety-analysis public case register.
 - `hse_offshore:<event_id>`, from `data/modules/hse/offshore/sample.json`.
@@ -112,8 +129,16 @@ June 2011. Its compensation covers both seep incidents and cannot be split.
 
 - No published cost was found for Usumacinta 2007, Ekofisk Bravo 1977, Santa
   Barbara 1969, Main Pass 41 1970, Bay Marchand 1970 or most US investigation
-  reports. Panel reports seldom state a dollar figure, and US district reports
-  from before 2005 are not online.
+  reports. Online availability of US district reports before 2005 is
+  **assumed** to be limited. Coverage has not been verified.
+- The scope notes in `events.csv` flag 9 events as absent from the
+  IncInvRawData extract used for collection. Their BSEE keys remain
+  unconfirmed. They cover MP 91, VR 167, EI 28 (2007), PL 10, EI 342,
+  VK 900, MC 72, MC 727 and SP 28.
+- The [Taylor guarantors complaint](https://storage.courtlistener.com/recap/gov.uscourts.laed.271505/gov.uscourts.laed.271505.1.0.pdf)
+  (paragraph 73) reports **more than USD 128,367,063.57** in unreimbursed
+  removal costs and interest. `taylor-mc20-2004-c06` records that lower bound.
+  The amount recovered from the guarantors is unknown here.
 - Pages that would not open were not cited. They include the Montara
   Commission of Inquiry report, the Federal Court judgment [2023] FCA 143,
   the PTTEP and KS Energy annual reports, several US Justice Department

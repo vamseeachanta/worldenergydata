@@ -96,6 +96,56 @@ def test_days_to_control_derived_from_dates_is_marked(dataset):
     assert ixtoc["days_to_control"] == "294 days (derived from dates)"
 
 
+def test_macondo_control_dates_have_distinct_evidence(dataset):
+    facts = {
+        f.value: (f.source_id, f.quote)
+        for f in dataset.facts
+        if f.event_id == "macondo-2010" and f.field == "control_date"
+    }
+    assert facts["2010-07-15"] == (
+        "epa-dwh-enforcement",
+        "before it was finally capped on July 15, 2010",
+    )
+    assert facts["2010-09-19"] == (
+        "edla-phase2-2015",
+        "On September 19, 2010, the NIC stated that the MC 252 Well was killed.",
+    )
+    row = next(r for r in wcc.event_table(dataset) if r["event_id"] == "macondo-2010")
+    assert row["control_dates"] == "2010-07-15; 2010-09-19"
+    assert row["control_notes"] == "2010-07-15: capped; 2010-09-19: declared killed"
+    assert row["days_to_control"] == "87 days"
+
+
+@pytest.mark.parametrize(
+    "charge,part",
+    [("c01", "c05"), ("c01", "c08"), ("c01", "c09"), ("c04", "c02"), ("c04", "c03")],
+)
+def test_macondo_charges_flag_components_in_both_directions(dataset, charge, part):
+    rows = {r["cost_id"]: r for r in wcc.cost_table(dataset, root=ROOT)}
+    first, second = f"macondo-2010-{charge}", f"macondo-2010-{part}"
+    for cost, peer in ((first, second), (second, first)):
+        assert peer in rows[cost]["overlaps_with"].split(";")
+        assert peer in rows[cost]["usd_2026_note"]
+
+
+def test_taylor_claim_preserves_the_published_lower_bound(dataset):
+    row = next(c for c in dataset.costs if c.cost_id == "taylor-mc20-2004-c06")
+    assert row.amount == "128367063.57"
+    assert "more than $128,367,063.57" in row.quote
+    assert row.status == "estimate"
+
+
+def test_facility_loss_identifies_the_vessel(dataset):
+    rows = {r["event_id"]: r for r in wcc.event_table(dataset)}
+    assert "liftboat Mako" in rows["ks-endeavour-2012"]["facility_lost_notes"]
+    assert rows["macondo-2010"]["facility_lost_notes"] == ""
+
+
+def test_single_day_to_control(dataset):
+    rows = {r["event_id"]: r for r in wcc.event_table(dataset)}
+    assert rows["snorre-a-2004"]["days_to_control"] == "1 day (derived from dates)"
+
+
 def test_usd_2026_for_usd_cost_uses_public_escalation(dataset):
     from worldenergydata.cost.escalation import CostEscalator
     from worldenergydata.cost.timeseries.dataset import read_timeseries_csv
@@ -294,6 +344,70 @@ def test_nonfinite_or_nonpositive_amounts_are_refused(copy, amount):
     _edit(copy / "costs.csv", {"cost_id": "macondo-2010-c01"}, {"amount": amount})
     errors = wcc.validate(wcc.load(copy))
     assert any("amount must be a positive number" in e for e in errors), errors
+
+
+@pytest.mark.parametrize(
+    "amount",
+    ["9" * 400, "1" + "0" * 300, "12\n"],
+    ids=["overflow", "scaled", "newline"],
+)
+def test_unusable_amounts_are_refused(dataset, amount):
+    costs = tuple(
+        dataclasses.replace(c, amount=amount) if c.cost_id == "macondo-2010-c01" else c
+        for c in dataset.costs
+    )
+    data = dataclasses.replace(dataset, costs=costs)
+    assert any("amount" in error for error in wcc.validate(data))
+    with pytest.raises(ValueError, match="invalid dataset"):
+        wcc.cost_table(data, root=ROOT)
+
+
+@pytest.mark.parametrize(
+    "rate",
+    ["9" * 400, "0." + "0" * 310 + "1", "2\n"],
+    ids=["overflow", "inverse", "newline"],
+)
+def test_unusable_exchange_rates_are_refused(dataset, rate):
+    rates = tuple(
+        dataclasses.replace(r, rate=rate) if r.currency == "BRL" else r
+        for r in dataset.fx_rates
+    )
+    data = dataclasses.replace(dataset, fx_rates=rates)
+    assert any("rate" in error for error in wcc.validate(data))
+    with pytest.raises(ValueError, match="invalid dataset"):
+        wcc.cost_table(data, root=ROOT)
+
+
+def test_conversion_cannot_export_infinity_from_finite_inputs(copy, tmp_path, capsys):
+    ppi = Path("data/modules/cost/curated/cost_component_timeseries.csv")
+    (tmp_path / ppi).parent.mkdir(parents=True)
+    shutil.copyfile(ROOT / ppi, tmp_path / ppi)
+    # Both inputs fit in a float, but their product exceeds its range.
+    huge = "1" + "0" * 200
+    _edit(copy / "costs.csv", {"cost_id": "montara-2009-c03"}, {"amount": huge})
+    _edit(copy / "fx_rates.csv", {"currency": "AUD", "year": "2012"}, {"rate": huge})
+    assert wcc.main(["--root", str(tmp_path), "--table", "costs"]) == 1
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert "montara-2009-c03" in captured.err
+    with pytest.raises(ValueError, match="montara-2009-c03"):
+        wcc.cost_table(wcc.load(copy), root=tmp_path)
+
+
+def test_cli_rejects_non_text_arguments_before_parsing():
+    with pytest.raises(TypeError, match="text"):
+        wcc.main(["--root", np.timedelta64(1, "D")])
+
+
+def test_none_is_not_an_explicit_project_root(dataset):
+    with pytest.raises(TypeError, match="Path"):
+        wcc.cost_table(dataset, root=None)
+
+
+def test_none_is_not_an_argument_sequence(monkeypatch):
+    monkeypatch.setattr("sys.argv", ["well_control_costs", "--root", str(ROOT)])
+    with pytest.raises(TypeError, match="text"):
+        wcc.main(None)
 
 
 def test_1997_money_year_gets_no_2026_value(copy):

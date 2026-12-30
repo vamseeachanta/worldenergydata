@@ -17,11 +17,13 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 import re
 import sys
 from dataclasses import dataclass, fields
 from datetime import date
 from pathlib import Path
+from types import EllipsisType
 from typing import Sequence
 
 TARGET_YEAR = 2026
@@ -164,6 +166,7 @@ EVENT_COLUMNS = tuple(f.name for f in fields(Event)) + (
     "deaths",
     "oil_spilled",
     "facility_lost",
+    "facility_lost_notes",
     "fire_duration",
     "control_dates",
     "control_notes",
@@ -229,7 +232,8 @@ def validate(data: Dataset) -> list[str]:
     their record type with every field a ``str`` (as :func:`load` gives).
     Any other value in a field (bool, NumPy scalar, None, NaN, datetime,
     timedelta, complex) is reported, as is malformed text: amounts and rates
-    must be plain positive decimals, so ``NaN``, ``inf``, blanks and zero fail.
+    must be plain positive decimals that remain finite after scaling the
+    amount or inverting a currency-per-USD rate.
     """
     if not isinstance(data, Dataset):
         raise TypeError("validate needs a Dataset (see load)")
@@ -336,8 +340,13 @@ def validate(data: Dataset) -> list[str]:
             errors.append(f"{where}: unknown event")
         if c.source_id not in sources:
             errors.append(f"{where}: unknown source")
-        if not _DECIMAL.match(c.amount) or not float(c.amount) > 0:
-            errors.append(f"{where}: amount must be a positive number")
+        if (
+            not _DECIMAL.fullmatch(c.amount)
+            or not 0 < float(c.amount) * SCALES.get(c.scale, 1.0) < math.inf
+        ):
+            errors.append(
+                f"{where}: amount must be a positive number and finite after scaling"
+            )
         if c.scale not in SCALES:
             errors.append(f"{where}: scale must be one of {sorted(SCALES)}")
         if not re.fullmatch(r"[A-Z]{3}", c.currency):
@@ -394,7 +403,11 @@ def validate(data: Dataset) -> list[str]:
             errors.append(f"fx {r.currency} {r.year}: currency must be a non-USD code")
         if not re.fullmatch(r"\d{4}", r.year):
             errors.append(f"fx {r.currency} {r.year}: year must be a year")
-        if not _DECIMAL.match(r.rate) or not float(r.rate) > 0:
+        if (
+            not _DECIMAL.fullmatch(r.rate)
+            or not 0 < float(r.rate) < math.inf
+            or not math.isfinite(r.usd_per_unit())
+        ):
             errors.append(
                 f"fx {r.currency} {r.year}: rate must be a finite positive number"
             )
@@ -424,15 +437,17 @@ def _checked(data: Dataset) -> None:
         raise ValueError("invalid dataset: " + "; ".join(errors[:5]))
 
 
-def cost_table(data: Dataset, root: Path | None = None) -> list[dict[str, str]]:
+def cost_table(data: Dataset, root: Path | EllipsisType = ...) -> list[dict[str, str]]:
     """One row per published cost, with the derived 2026 USD value (USD million).
 
-    ``data`` must pass :func:`validate` (else ``ValueError``). A money year
-    gets a 2026 value only where the held index covers it without
-    extrapolation (1998 to 2026 with the current index file).
+    ``data`` must pass :func:`validate`. Supply a project root Path or omit
+    it to use the data resolver. A money year gets a 2026 value only within
+    index coverage (1998 to 2026). The result must be finite and positive.
     """
     _checked(data)
-    escalator = _escalator(root)
+    if root is not ... and not isinstance(root, Path):
+        raise TypeError("root must be a Path")
+    escalator = _escalator(None if root is ... else root)
     fx = {(r.currency, r.year): r for r in data.fx_rates}
     out = []
     for c in data.costs:
@@ -455,8 +470,11 @@ def cost_table(data: Dataset, root: Path | None = None) -> list[dict[str, str]]:
                 f"money year {c.money_year} outside the held index coverage; no 2026 value"
             )
         else:
+            converted = nominal * rate * esc.factor / 1e6
+            if not 0 < converted < math.inf:
+                raise ValueError(f"cost {c.cost_id}: 2026 USD value out of range")
             row["escalation_factor"] = f"{esc.factor:.6f}"
-            row["usd_2026_mm"] = f"{nominal * rate * esc.factor / 1e6:.6g}"
+            row["usd_2026_mm"] = f"{converted:.6g}"
             row["index_used"] = esc.index_used
             notes.append(
                 "method assumption: capital-cost PPI blend applied to a "
@@ -481,8 +499,9 @@ def _days_between(start: str, end: str) -> int:
 def event_table(data: Dataset) -> list[dict[str, str]]:
     """One row per event: identity, published facts, and the count of costs.
 
-    ``data`` must pass :func:`validate` (else ``ValueError``). Each control
-    date is a separate milestone; derived day counts are given for each.
+    Accepts a :class:`Dataset` that passes :func:`validate`. Facility loss
+    notes identify the affected unit. Published durations take precedence
+    over day counts derived from the individual control dates.
     """
     _checked(data)
     facts: dict[str, dict[str, list[Fact]]] = {}
@@ -510,6 +529,9 @@ def event_table(data: Dataset) -> list[dict[str, str]]:
             "fire_duration",
         ):
             row[field] = "; ".join(dict.fromkeys(show(f) for f in got.get(field, [])))
+        row["facility_lost_notes"] = "; ".join(
+            f.note for f in got.get("facility_lost", []) if f.note
+        )
         milestones = sorted(got.get("control_date", []), key=lambda f: f.value)
         dates = list(dict.fromkeys(f.value for f in milestones))
         row["control_dates"] = "; ".join(dates)
@@ -518,15 +540,13 @@ def event_table(data: Dataset) -> list[dict[str, str]]:
         )
         if got.get("days_to_control"):
             row["days_to_control"] = "; ".join(show(f) for f in got["days_to_control"])
-        elif len(dates) == 1:
-            row["days_to_control"] = (
-                f"{_days_between(e.date, dates[0])} days (derived from dates)"
-            )
         elif dates:
-            row["days_to_control"] = (
-                "; ".join(f"{_days_between(e.date, d)} days to {d}" for d in dates)
-                + " (derived from dates)"
-            )
+            durations = []
+            for d in dates:
+                days = _days_between(e.date, d)
+                duration = f"{days} day" if days == 1 else f"{days} days"
+                durations.append(f"{duration} to {d}" if len(dates) > 1 else duration)
+            row["days_to_control"] = "; ".join(durations) + " (derived from dates)"
         else:
             row["days_to_control"] = ""
         own = costs.get(e.event_id, [])
@@ -550,7 +570,16 @@ def summary(data: Dataset) -> dict:
     }
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: Sequence[str] | EllipsisType = ...) -> int:
+    """Accept a sequence of text arguments or use the process arguments."""
+    if argv is ...:
+        argv = sys.argv[1:]
+    if (
+        not isinstance(argv, Sequence)
+        or isinstance(argv, (str, bytes))
+        or not all(isinstance(arg, str) for arg in argv)
+    ):
+        raise TypeError("argv must be a sequence of text arguments")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=None, help="repository root")
     parser.add_argument("--table", choices=("events", "costs"), default=None)
@@ -564,7 +593,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         for key, value in summary(data).items():
             print(f"{key}: {value}")
         return 0
-    rows = event_table(data) if args.table == "events" else cost_table(data, args.root)
+    try:
+        if args.table == "events":
+            rows = event_table(data)
+        elif args.root is None:
+            rows = cost_table(data)
+        else:
+            rows = cost_table(data, args.root)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 1
     columns = EVENT_COLUMNS if args.table == "events" else COST_COLUMNS
     writer = csv.DictWriter(sys.stdout, fieldnames=columns, lineterminator="\n")
     writer.writeheader()

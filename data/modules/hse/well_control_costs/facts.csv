@@ -105,7 +105,8 @@ ks-endeavour-2012,deaths,2,,published,,marinelink-cvx-2012-06-19,"Tragically, th
 ks-endeavour-2012,facility_lost,yes,,published,"liftboat Mako, constructive total loss; no source opened on the rig itself",hero-10q-2012q1,the vessel was a constructive total loss
 ks-endeavour-2012,water_depth,40,ft,published,,marinelink-cvx-2012-06-19,in roughly 40 feet (12 m) of water
 macondo-2010,activity,drilling,,published,,bp-20f-2010,was drilling the Macondo exploration well
-macondo-2010,control_date,2010-07-15,,published,capped); 2010-09-19 (declared killed,edla-phase2-2015,"On September 19, 2010, the NIC stated that the MC 252 Well was killed."
+macondo-2010,control_date,2010-07-15,,published,capped,epa-dwh-enforcement,"before it was finally capped on July 15, 2010"
+macondo-2010,control_date,2010-09-19,,published,declared killed,edla-phase2-2015,"On September 19, 2010, the NIC stated that the MC 252 Well was killed."
 macondo-2010,days_to_control,87,days,published,,epa-dwh-enforcement,"over an 87-day period, before it was finally capped on July 15, 2010"
 macondo-2010,deaths,11,,published,,epa-dwh-enforcement,resulting in the death of 11 workers on the Deepwater Horizon
 macondo-2010,facility_lost,yes,,published,,rig-10k-2010,the rig has been declared a total loss
