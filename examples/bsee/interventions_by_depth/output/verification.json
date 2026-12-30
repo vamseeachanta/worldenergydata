@@ -16,7 +16,7 @@
     "examples/bsee/interventions_by_depth/charts_r8_units_cost.py": "06153e1df2195ecd46f587550676e1cb24cb5e8ecc4d3f14079f13213aad1f17",
     "examples/bsee/interventions_by_depth/charts_r8_yearly.py": "fed77000a83a6d953f3922f5b32a8db3245f8e97b354637706db736ddefcc3c2",
     "examples/bsee/interventions_by_depth/cost_basis.yml": "3b26a3b804f9f464eddf6653ba4f9bbc9e6b5fc0d5b1017fd82b0e9c02785b47",
-    "examples/bsee/interventions_by_depth/count_interventions.py": "9c527643190b6f12131cd37c16a6b2dc2c7a541b37cd35e55bc4a6cda4fcc766",
+    "examples/bsee/interventions_by_depth/count_interventions.py": "361bd7bc84f6b706c3e20dad5a87d5224930ebcd8b10bdcd9e0560c8fe180582",
     "examples/bsee/interventions_by_depth/download_data.py": "c99840b2e69d7a5e89e5b3ca39e983c777137e68e832b8148c68d2d69239c158",
     "examples/bsee/interventions_by_depth/estimate_costs.py": "1fabea436175506bf84debd71d5667cec889970adf3bd93ce1d44f27eecfac69",
     "examples/bsee/interventions_by_depth/plot_charts.py": "1313c3b665589e82af77a1eb153f5ea8aef2ce0ee2bf0685aa20ea839fe2c20b",
@@ -31,7 +31,7 @@
     "examples/bsee/interventions_by_depth/verify_outputs.py": "f31bc75c68a27ee6a20c39efa44fcab4092a3f0ab6fda419e8f82d23f983110b",
     "examples/bsee/interventions_by_depth/well_life_cycle.py": "c64a58c531f02dbecac16544559dabf8657ef48146d0e19cb2eba620061488c0",
     "examples/bsee/interventions_by_depth/write_results_note.py": "55d4651fdc057b4772852ddaed3916a3953034f31ce84476dd65f94ce63744f8",
-    "tests/unit/bsee/test_interventions_by_depth.py": "ef329eccb2dfc16eafd3ab046e1109841accf0f5f669ea3fdf62946d1bfc89fc",
+    "tests/unit/bsee/test_interventions_by_depth.py": "2a60fcafd0a0ab8ae2b392ed3066d4d4f4811ab4c71aff768cdb11ecc409553e",
     "tests/unit/bsee/test_interventions_report.py": "0caea1ec13ad4b9816abad1a167b26f956673c4d15959a2472407d48087cc080",
     "tests/unit/bsee/test_well_life_cycle.py": "a1da2a1eb8cd153388f2eb26c916e461db01abb75c89043fcf0b01e13deb08cd"
   },

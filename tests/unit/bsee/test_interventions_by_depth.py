@@ -907,3 +907,52 @@ def test_weekly_inputs_are_integer_counts_and_years(adjacent_reports):
                 write_results_note.weekly_report_section(
                     out, {**summary, key: value}, 2023, 2023
                 )
+
+
+def test_utc_designators_keep_local_day_and_never_mix_timezones():
+    from count_interventions import dates
+
+    # Every supported zone form, mixed in one Series, keeps the written day.
+    valid = pd.Series(
+        [
+            "2025-06-01T12:00:00Z",
+            "2025-06-01T12:00:00+00",
+            "2025-06-01T12:00:00+0000",
+            "2025-06-01T12:00:00+00:00",
+            "2025-06-01T23:30:00-05",
+            "2025-06-01 00:30:00 +05:30",
+            "2025-06-01T12:00Z",
+            "2025-06-01 12:00:00 UTC",
+            "2025-06-01 12:00:00 GMT",
+            "06/01/2025 12:00:00 PM",
+        ]
+    )
+    result = dates(valid)
+    assert str(result.dtype) == "datetime64[ns]"
+    assert result.eq(pd.Timestamp("2025-06-01")).all()
+    clocks = pd.Series(
+        ["12:00:00+00", "12:00:00-0500", "12:00:00Z", "12:00 UTC", "12:00:00 +00:00"]
+    )
+    assert dates(clocks).isna().all()
+
+
+def test_mixed_utc_suffixes_keep_all_approvals(tmp_path):
+    import count_interventions as ci
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    data = fixture.build(tmp_path / "data")
+    members = fixture._members_apm()
+    main = members["mv_apm_main"]
+    main["ACC_STATUS_DATE"] = pd.to_datetime(
+        main.ACC_STATUS_DATE, format="%m/%d/%Y"
+    ).dt.strftime("%Y-%m-%dT12:00:00Z")
+    main.loc[2, "ACC_STATUS_DATE"] = "2025-06-01T12:00:00+00"
+    _replace_archive(data, fixture.APM, members)
+    out = tmp_path / "output"
+    ci.run(data, out)
+    assert summary_of(out)["invalid_approval_dates"] == 0
+    assert pd.read_csv(out / "coverage_by_month.csv").approved_permits.sum() == 5
+    counts = pd.read_csv(out / "counts_by_year_band_group.csv")
+    work = counts.year.eq(2025) & counts.group.eq("workover and recompletion")
+    assert counts.loc[work, "permits"].sum() == 1

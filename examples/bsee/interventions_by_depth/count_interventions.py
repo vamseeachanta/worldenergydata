@@ -79,13 +79,18 @@ def dates(series):
     )
     clock = text.str.fullmatch(
         r"(?i)\d{1,2}(?::\d{1,2}(?::\d{1,2}(?:[.,]\d+)?)?)?(?:\s*[ap]\.?m\.?)?"
-        r"(?:\s*(?:[a-z]+|[+-]\d{2}:?\d{2}))?",
+        r"(?:\s*(?:[a-z]+|[+-]\d{2}(?::?\d{2})?))?",
         na=False,
     )
-    # Keep the local calendar day even when an ISO time has a UTC offset.
     text = text.where(text.str.contains(r"\d", na=False) & ~clock)
+    # Keep the local calendar day: drop every zone designator that follows a
+    # clock (Z, a 1-5 letter abbreviation such as UTC or GMT, or a +HH, +HHMM
+    # or +HH:MM offset), so no cell is parsed timezone-aware and none is shifted.
     text = text.str.replace(
-        r"(:\d{2}(?:\.\d+)?)\s*(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)$", r"\1", regex=True
+        r"(\d:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:\s*[AaPp]\.?[Mm]\.?)?)\s*"
+        r"(?:(?![AaPp]\.?[Mm]\.?$)[A-Za-z]{1,5}|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)$",
+        r"\1",
+        regex=True,
     )
     return pd.to_datetime(text, format="mixed", errors="coerce").dt.normalize()
 
