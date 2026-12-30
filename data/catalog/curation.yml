@@ -1,8 +1,8 @@
 # Module defaults apply unless overridden by a dataset. See CURATION.md.
 version: 1.0.0
 report_date: '2026-12-21'
-total_modules: 20
-total_datasets: 228
+total_modules: 21
+total_datasets: 231
 modules:
   bsee:
     module: bsee
@@ -2437,6 +2437,44 @@ modules:
       status: draft
       availability: tracked
       known_gaps: Header only. No complete sourced record.
+  texas_rrc:
+    module: texas_rrc
+    owner_job: Texas RRC snapshot refresh
+    article_series: State regulators
+    update_frequency: monthly
+    license: Railroad Commission of Texas public data, free of charge (no licence named)
+    datasets:
+    - name: PDQ_DSV
+      path: data/modules/texas_rrc/raw/production/pdq/PDQ_DSV.zip
+      format: zip
+      description: Production Data Query dump, 16 tables, lease-month production 1993-01 to 2026-04
+      row_count: null
+      source: https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/#production-data-table
+      last_refreshed: '2026-06-30'
+      status: draft
+      availability: withheld
+      known_gaps: 3.68 GB raw file kept outside git. raw_inventory.json counts 78,399,639 lease-month rows. Recent months lack late reports; see published_check.json.
+    - name: raw_inventory
+      path: data/modules/texas_rrc/raw_inventory.json
+      format: json
+      description: Files, dates, tables, row counts and unit and API checks of the local Texas RRC snapshot
+      row_count: null
+      source: README.md
+      last_refreshed: '2026-06-30'
+      status: draft
+      availability: tracked
+      known_gaps: Describes the files fetched 2026-06-30 and 2026-07-01. The wellbore file in it is the December 2020 extract.
+    - name: published_check
+      path: data/modules/texas_rrc/published_check.json
+      format: json
+      records_key: fields
+      description: Three fields, 2024-01 to 2026-04, local PDQ beside the Commission's published monthly figures
+      row_count: 84
+      source: https://webapps2.rrc.texas.gov/EWA/productionQueryAction.do
+      last_refreshed: null
+      status: draft
+      availability: tracked
+      known_gaps: Published figures read 2026-12-29 from the live database; differences in recent months are late reports, not loader errors.
   vessel_fleet:
     module: vessel_fleet
     owner_job: Historical fleet review
