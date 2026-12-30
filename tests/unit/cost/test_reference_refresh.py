@@ -359,7 +359,10 @@ def test_held_manifest_contradictions_rejected(tmp_path, key, value):
     path.write_bytes(CURATED.read_bytes())
     manifest = json.loads(CURATED.with_name(MANIFEST_NAME).read_text("utf-8"))
     retrieved = date.fromisoformat(manifest["retrieved_date"])
-    assert check_freshness(path, retrieved, manifest_path=CURATED.with_name(MANIFEST_NAME)) == []
+    assert (
+        check_freshness(path, retrieved, manifest_path=CURATED.with_name(MANIFEST_NAME))
+        == []
+    )
     cpi = next(e for e in manifest["series"] if e["series_id"] == "CPIAUCSL")
     cpi[key] = value
     path.with_name(MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")

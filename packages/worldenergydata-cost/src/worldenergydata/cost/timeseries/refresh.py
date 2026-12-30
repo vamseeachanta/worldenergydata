@@ -412,7 +412,6 @@ def _read_manifest(
     return retrieved, recorded
 
 
-
 def check_freshness(
     timeseries_path: Path,
     today: date,

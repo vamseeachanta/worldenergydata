@@ -140,7 +140,8 @@ def test_big_foot_rows_claim_only_what_the_sources_say():
     assert "not a final project cost" in platform["BASIS"]
     with (CURATED / "cost_revision_trail_qualifiers.csv").open(encoding="utf-8") as f:
         qualifier = next(
-            q for q in csv.DictReader(f)
+            q
+            for q in csv.DictReader(f)
             if q["TRAIL_PROJECT"] == "Big Foot" and q["KIND"] == platform["KIND"]
         )
     assert qualifier["QUALIFIER"] == "unsupported"
