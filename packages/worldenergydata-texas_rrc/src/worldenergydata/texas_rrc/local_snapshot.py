@@ -516,18 +516,41 @@ def _count_lines(stream: io.BufferedIOBase) -> int:
     return count
 
 
-def _count_data_rows(stream: io.BufferedIOBase) -> int:
+def _count_data_rows(stream: io.BufferedIOBase, fields: int | None = None) -> int:
     """Count non-blank lines, the rows ``iter_pdq_rows`` yields.
 
     ``iter_pdq_rows`` skips a blank line (an empty CSV row); a header-only
     table, a trailing blank line or a CR-LF blank line adds nothing here.
+    With ``fields`` (a Python int, the header's width) a non-blank line with
+    a different number of ``}``-separated fields raises
+    ``SnapshotFormatError``, as ``iter_pdq_rows`` would.
     """
+    if fields is not None and (type(fields) is not int or fields < 1):
+        raise TypeError("fields must be a positive Python int or None")
     count = 0
+    line_no = 1  # the header was read already
     carry = b""
+    delimiter = PDQ_DELIMITER.encode("latin-1")
+
+    def check(lines: list[bytes]) -> None:
+        nonlocal line_no
+        if fields is None:
+            return
+        for line in lines:
+            line_no += 1
+            if line and line.count(delimiter) != fields - 1:
+                raise SnapshotFormatError(
+                    f"line {line_no}: {line.count(delimiter) + 1} fields, "
+                    f"header has {fields}"
+                )
+
     while chunk := stream.read(16 * 1024 * 1024):
         parts = (carry + chunk.replace(b"\r", b"")).split(b"\n")
         carry = parts.pop()
+        check(parts)
         count += len(parts) - parts.count(b"")
+    if carry:
+        check([carry])
     return count + (1 if carry else 0)
 
 
@@ -550,14 +573,23 @@ def _pdq_inventory(path: Path, count_rows: bool) -> dict[str, Any]:
                     ),
                     "columns": header.split(PDQ_DELIMITER),
                 }
+                is_lease = entry["table"] == LEASE_TABLE
                 if count_rows:
-                    entry["data_rows"] = _count_data_rows(raw)
-            if entry["table"] == LEASE_TABLE:
-                # Use the loader's blank-line and field-width checks in both modes.
+                    width = len(entry["columns"]) if is_lease else None
+                    try:
+                        entry["data_rows"] = _count_data_rows(raw, width)
+                    except SnapshotFormatError as exc:
+                        entry["row_problem"] = f"{info.filename} {exc}"
+            if is_lease and "row_problem" not in entry:
+                # The loader's blank-line and width checks, and its volume
+                # parse of the first record, in both modes.
                 try:
                     first = next(iter_pdq_rows(path, LEASE_TABLE), None)
+                    for column in PDQLoader.DSV_LEASE_FIELD_MAPPING:
+                        if first is not None and column in PDQ_VOLUME_FIELDS:
+                            parse_volume(column, first.get(column))
                 except SnapshotFormatError as exc:
-                    entry["row_problem"] = str(exc)
+                    entry["row_problem"] = f"first record: {exc}"
                 else:
                     if not count_rows:
                         entry["has_data_rows"] = first is not None
@@ -567,7 +599,14 @@ def _pdq_inventory(path: Path, count_rows: bool) -> dict[str, Any]:
                 if column in PDQ_VOLUME_FIELDS
             }
             tables.append(entry)
-    return {"tables": tables, "date_range": pdq_date_range(path)}
+    result: dict[str, Any] = {"tables": tables, "date_range": {}}
+    try:
+        result["date_range"] = pdq_date_range(path)
+    except (KeyError, SnapshotFormatError) as exc:
+        # An empty archive or a missing/empty date-range table is reported
+        # (module_status turns it into an error), not raised.
+        result["date_range_problem"] = str(exc.args[0] if exc.args else exc)
+    return result
 
 
 _MODIFIED_DT = WELLBORE_COLUMNS.index("MODIFIED_DT")
@@ -810,8 +849,9 @@ def check_pdq_table(archive_path: Path | str, table: str) -> dict[str, Any]:
     """Read every row of one table and check it against the manual.
 
     Volumes must be whole numbers (``NUMBER (9)``); negatives and blanks are
-    counted, not dropped. In ``OG_WELL_COMPLETION_DATA_TABLE`` every
-    ``API_COUNTY_CODE``/``API_UNIQUE_NO`` pair must form an 8-digit RRC API.
+    counted, not dropped. A column's ``sum`` is ``None`` (unknown) when any
+    of its values is blank or not a whole number: never a partial sum. In
+    ``OG_WELL_COMPLETION_DATA_TABLE`` every ``API_COUNTY_CODE``/``API_UNIQUE_NO`` pair must form an 8-digit RRC API.
     """
     header = pdq_header(archive_path, table)
     volumes = [column for column in header if column in PDQ_VOLUME_FIELDS]
@@ -850,7 +890,15 @@ def check_pdq_table(archive_path: Path | str, table: str) -> dict[str, Any]:
         "table": table,
         "rows": rows,
         "volumes": {
-            column: {**stats[column], "sum": sums[column], "unit": volume_unit(column)}
+            column: {
+                **stats[column],
+                "sum": (
+                    sums[column]
+                    if stats[column]["blank"] == 0 and stats[column]["not_whole"] == 0
+                    else None
+                ),
+                "unit": volume_unit(column),
+            }
             for column in volumes
         },
     }
@@ -932,7 +980,10 @@ def _lease_table_problem(inventory: Mapping[str, Any]) -> str | None:
     """Check a build_inventory mapping for loader columns and evidence of rows.
 
     A counted lease table needs a positive Python or NumPy integer. A quick
-    inventory needs an explicit true result from its first-row probe.
+    inventory needs an explicit true result from its first-row probe. A
+    missing or empty date-range table, and a lease-table check (``checks``,
+    from ``--check-tables``) that failed, found a malformed volume or read a
+    different row count, are problems too.
     """
     if not isinstance(inventory, Mapping):
         raise TypeError("inventory must be a build_inventory mapping")
@@ -953,6 +1004,21 @@ def _lease_table_problem(inventory: Mapping[str, Any]) -> str | None:
         return f"{LEASE_TABLE}: {', '.join(errors)}"
     if "row_problem" in table:
         return table["row_problem"]
+    if pdq.get("date_range_problem"):
+        return pdq["date_range_problem"]
+    for check in inventory.get("checks") or []:
+        if check.get("table") != LEASE_TABLE:
+            continue
+        if check.get("problem"):
+            return f"{LEASE_TABLE} check: {check['problem']}"
+        bad = sorted(c for c, v in check["volumes"].items() if v["not_whole"])
+        if bad:
+            return f"{LEASE_TABLE} check: malformed volumes in {', '.join(bad)}"
+        if "data_rows" in table and check["rows"] != table["data_rows"]:
+            return (
+                f"{LEASE_TABLE} check read {check['rows']} rows, "
+                f"counted {table['data_rows']}"
+            )
     if "data_rows" in table:
         rows = table["data_rows"]
         if (

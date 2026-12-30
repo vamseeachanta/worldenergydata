@@ -900,3 +900,170 @@ def test_a_ragged_line_is_not_a_lease_record(tmp_path, count_rows):
     ]
     assert manifest["status"] == "error"
     assert "fields" in manifest["production_table_problem"]
+
+
+# Round 4. Point 1: an unusable lease table must not pass freshness.
+GOOD_LEASE_ROW = (
+    "O}08}012345}2026}01}202601}111111}85280300}1000}0}5}2500}08}A}OPR}SPRABERRY\n"
+)
+
+
+def _cli_status(root: Path, out: Path, *extra: str):
+    from typer.testing import CliRunner
+
+    from worldenergydata.cli.commands.texas_rrc import app
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "snapshot-status",
+            "--root",
+            str(root),
+            "--as-of",
+            "2026-07-01",
+            "--output",
+            str(out),
+            *extra,
+        ],
+    )
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    return result, manifest
+
+
+@pytest.mark.parametrize("bad", ["NaN", "nan", "1.5", "1e3", "x"])
+@pytest.mark.parametrize("count_rows", [True, False])
+def test_a_first_record_with_a_malformed_volume_is_not_fresh(tmp_path, bad, count_rows):
+    row = GOOD_LEASE_ROW.replace("}1000}", f"}}{bad}}}")
+    root = _snapshot(
+        tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": LEASE_HEADER + "\n" + row}
+    )
+    with pytest.raises(SnapshotFormatError):
+        next(PDQLoader().iter_local_snapshot(root))
+    manifest = module_status(build_inventory(root, count_rows), "2026-07-01")[
+        "manifest"
+    ]
+    assert manifest["status"] == "error"
+    assert manifest["freshness_status"] == "missing"
+    assert "LEASE_OIL_PROD_VOL" in manifest["production_table_problem"]
+
+
+def test_check_tables_failure_reaches_the_written_status(tmp_path):
+    """The reviewer's repro: one NaN lease row, --check-tables --output."""
+    row = GOOD_LEASE_ROW.replace("}1000}", "}NaN}")
+    root = _snapshot(
+        tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": LEASE_HEADER + "\n" + row}
+    )
+    result, manifest = _cli_status(root, tmp_path / "out", "--check-tables")
+    assert result.exit_code == 0, result.output
+    assert manifest["status"] == "error"
+    assert manifest["freshness_status"] == "missing"
+    assert manifest["production_table_problem"]
+
+
+def test_a_malformed_later_volume_fails_only_the_full_check(tmp_path):
+    """Counting does not parse volumes; --check-tables does and must fail."""
+    lease = (
+        LEASE_HEADER + "\n" + GOOD_LEASE_ROW + GOOD_LEASE_ROW.replace("}1000}", "}NaN}")
+    )
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": lease})
+    result, manifest = _cli_status(root, tmp_path / "out", "--check-tables")
+    assert result.exit_code == 0, result.output
+    assert manifest["status"] == "error"
+    assert (
+        "malformed volumes in LEASE_OIL_PROD_VOL"
+        in manifest["production_table_problem"]
+    )
+
+
+def test_a_ragged_later_line_fails_counting(tmp_path):
+    """The reviewer's second repro: a valid row, then ``G}08}054321``."""
+    lease = LEASE_HEADER + "\n" + GOOD_LEASE_ROW + "G}08}054321\n"
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": lease})
+    manifest = module_status(build_inventory(root), "2026-07-01")["manifest"]
+    assert manifest["status"] == "error"
+    assert "line 3: 3 fields, header has 16" in manifest["production_table_problem"]
+    assert manifest["record_count"] is None
+    result, written = _cli_status(root, tmp_path / "out", "--check-tables")
+    assert result.exit_code == 0, result.output
+    assert written["status"] == "error"
+
+
+def test_count_data_rows_refuses_a_non_int_width():
+    import io
+
+    from worldenergydata.texas_rrc.local_snapshot import _count_data_rows
+
+    for bad in (True, np.int32(3), 3.0, float("nan"), np.timedelta64(3), "3", 0):
+        with pytest.raises(TypeError):
+            _count_data_rows(io.BytesIO(b"a}b}c\n"), bad)
+    assert _count_data_rows(io.BytesIO(b"a}b}c\n\r\nd}e}f"), 3) == 2
+
+
+# Point 2: a blank or malformed volume makes the table's total unknown.
+@pytest.mark.parametrize(
+    "rows, expected",
+    [
+        ([""], None),
+        (["", "500"], None),
+        (["NaN", "500"], None),
+        (["500", "-20"], 480),
+    ],
+)
+def test_table_sum_is_unknown_when_a_volume_is_missing(tmp_path, rows, expected):
+    lease = (
+        LEASE_HEADER
+        + "\n"
+        + "".join(GOOD_LEASE_ROW.replace("}1000}", f"}}{value}}}") for value in rows)
+    )
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": lease})
+    result = check_pdq_table(
+        root / "raw/production/pdq/PDQ_DSV.zip", "OG_LEASE_CYCLE_DATA_TABLE"
+    )
+    assert result["volumes"]["LEASE_OIL_PROD_VOL"]["sum"] == expected
+    assert result["volumes"]["LEASE_GAS_PROD_VOL"]["sum"] == 0
+
+
+# Point 3: an archive without usable date-range metadata gives an error status.
+def _matching_manifest(root: Path) -> None:
+    archive = root / "raw/production/pdq/PDQ_DSV.zip"
+    data = archive.read_bytes()
+    (root / "manifests/production_pdq-20260630T155507Z.json").write_text(
+        json.dumps(
+            {
+                "source_id": "production_pdq",
+                "status": "downloaded",
+                "retrieved_at": "2026-06-30T15:55:07Z",
+                "byte_size": len(data),
+                "checksum_sha256": hashlib.sha256(data).hexdigest(),
+            }
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    "members, problem",
+    [
+        ({}, "not in PDQ_DSV.zip"),
+        (
+            {"OG_LEASE_CYCLE_DATA_TABLE.dsv": LEASE_HEADER + "\n" + GOOD_LEASE_ROW},
+            "no table GP_DATE_RANGE_CYCLE_DATA_TABLE",
+        ),
+        (
+            {
+                "OG_LEASE_CYCLE_DATA_TABLE.dsv": LEASE_HEADER + "\n" + GOOD_LEASE_ROW,
+                "GP_DATE_RANGE_CYCLE_DATA_TABLE.dsv": "",
+            },
+            "empty date-range table",
+        ),
+    ],
+)
+def test_an_archive_without_date_range_reports_an_error(tmp_path, members, problem):
+    root = _snapshot(tmp_path)
+    _replace_archive(root, members)
+    _matching_manifest(root)
+    result, manifest = _cli_status(root, tmp_path / "out", "--check-tables")
+    assert result.exit_code == 0, result.output
+    assert manifest["status"] == "error"
+    assert manifest["freshness_status"] == "missing"
+    assert problem in manifest["production_table_problem"]
+    assert manifest["newest_production_month"] is None

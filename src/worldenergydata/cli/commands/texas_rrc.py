@@ -2180,12 +2180,21 @@ def snapshot_status(
         from worldenergydata.texas_rrc.local_snapshot import (
             CHECKED_TABLES,
             PDQ_ARCHIVE_RELATIVE,
+            SnapshotFormatError,
             check_pdq_table,
             resolve_raw_root,
         )
 
         archive = resolve_raw_root(root) / PDQ_ARCHIVE_RELATIVE
-        inventory["checks"] = [check_pdq_table(archive, t) for t in CHECKED_TABLES]
+        inventory["checks"] = []
+        for name in CHECKED_TABLES if archive.is_file() else ():
+            # A missing table or a ragged line is recorded; module_status
+            # turns a failed lease-table check into an error status.
+            try:
+                inventory["checks"].append(check_pdq_table(archive, name))
+            except (KeyError, SnapshotFormatError) as exc:
+                problem = str(exc.args[0] if exc.args else exc)
+                inventory["checks"].append({"table": name, "problem": problem})
     status = module_status(inventory, day)["manifest"]
     table = Table(title="Texas RRC local snapshot", header_style="bold cyan")
     for column in ("Source", "Files", "Bytes", "Newest file (UTC)"):

@@ -86,7 +86,9 @@ files were not available for this change.
 
 Missing values: the PDQ manual allows blank volumes. A blank volume, or a field
 month with no local row, is kept as unknown (`null`): it is never read as zero,
-and no difference is computed against it. None of the 84 field months or 28
+and no difference is computed against it. In a `--check-tables` result a
+column's `sum` is `null` when any of its values is blank or not a whole number;
+the published sums have no such value (every `blank` and `not_whole` is 0). None of the 84 field months or 28
 state months in `published_check.json` has a blank or missing local value.
 
 ## Freshness
@@ -103,9 +105,15 @@ is today's UTC date. A report day before retrieval (for example
 
 A successful check requires `PDQ_DSV.zip` with the lease table
 `OG_LEASE_CYCLE_DATA_TABLE`, all columns required by `PDQLoader` and at least
-one data row. Even `--no-count-rows` skips blank lines and checks the first
-record's width. It leaves the count unknown and cannot be used with `--output`.
-A missing or unusable table gives `error` and `missing`. The manifest records
+one data row, and a date-range table `GP_DATE_RANGE_CYCLE_DATA_TABLE` with a
+row. Both modes check the first lease record's width and parse its four volumes
+as the loader does. Counting also refuses any lease line whose field count
+differs from the header. `--no-count-rows` leaves the count unknown and cannot
+be used with `--output`. With `--check-tables`, a lease check that finds a
+malformed volume, reads a different row count or cannot read the table makes
+the status an error. A volume that is malformed after the first record is
+found only by `--check-tables`. A missing or unusable table gives `error` and
+`missing`. The manifest records
 the reason in `production_table_problem`.
 
 The inventory uses the newest dated production download matching the archive.
