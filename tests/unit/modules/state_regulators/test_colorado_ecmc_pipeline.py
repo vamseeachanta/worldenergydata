@@ -51,6 +51,9 @@ def test_download_source_writes_bytes_and_response_metadata(tmp_path, monkeypatc
         def __exit__(self, exc_type, exc, tb):
             return False
 
+        def getcode(self):
+            return 200
+
         def read(self, size=-1):
             if self._used:
                 return b""
