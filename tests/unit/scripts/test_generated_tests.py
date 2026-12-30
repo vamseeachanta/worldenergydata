@@ -336,6 +336,22 @@ def test_compare_result_refuses_a_missing_or_reshaped_result(actual):
         generated_tests.compare_result(values[actual], expected)
 
 
+@pytest.mark.parametrize("mask", ["partial", "all"])
+@pytest.mark.parametrize("side", ["actual", "expected"])
+def test_compare_result_refuses_masked_arrays(mask, side):
+    import numpy as np
+
+    complete = np.array([1.0, 2.0, 3.0])
+    missing = (
+        np.ma.masked_invalid([1.0, np.nan, 3.0])
+        if mask == "partial"
+        else np.ma.masked_all(complete.shape)
+    )
+    actual, expected = (missing, complete) if side == "actual" else (complete, missing)
+    with pytest.raises(AssertionError):
+        generated_tests.compare_result(actual, expected)
+
+
 @pytest.mark.parametrize("dtype", ["int32", "int64"])
 def test_compare_result_accepts_numpy_integer_scalars(dtype):
     import numpy as np

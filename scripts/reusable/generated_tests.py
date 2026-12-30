@@ -435,10 +435,11 @@ class Column(Numeric):
 
 
 def compare_result(actual, expected):
-    """Compare results exactly: scalars, dataclass fields, NaNs and frames.
+    """Compare scalar, array, dataclass and DataFrame results exactly.
 
-    Arrays must match the expected shape and dtype; no broadcasting. Scalars
-    must share the expected NumPy dtype kind (bool, int, float, complex ...).
+    Neither result may contain masked entries. Matching NaNs are allowed.
+    Arrays must match in shape and dtype. Scalars must share a dtype kind,
+    treating signed and unsigned integers alike.
     """
     import numpy as np
     import pandas as pd
@@ -450,6 +451,9 @@ def compare_result(actual, expected):
     elif isinstance(expected, pd.DataFrame):
         pd.testing.assert_frame_equal(actual, expected, check_exact=True)
     else:
+        # NumPy equality ignores masked positions, even in strict mode.
+        assert not np.ma.is_masked(actual), "masked actual result"
+        assert not np.ma.is_masked(expected), "masked expected result"
         # NumPy's dtype kind keeps a bool, complex or timedelta64 from
         # standing in for an integer; signed and unsigned ints are one kind.
         kinds = [
