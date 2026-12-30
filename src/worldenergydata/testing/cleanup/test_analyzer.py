@@ -33,36 +33,47 @@ class TestAnalyzer:
         self.redundant_tests: List[str] = []
 
     def analyze(self, *, obsolete_tests: list[str] | tuple[str, ...] = ()) -> Dict:
-        """Analyze the suite with an optional list or tuple of exact file::test IDs.
+        """Analyze test_*.py modules once per physical file.
 
-        Report each physical module once. Only unambiguous top-level tests in
-        singly discovered files are eligible. Paths through symlinks or junctions
-        and files with multiple hard links are never eligible.
+        obsolete_tests must be a list or tuple of exact file::test_name strings
+        for unambiguous top-level synchronous tests. Hard links, repeated paths,
+        symlinks and their targets (including linked directories) are ineligible.
         """
         if not isinstance(obsolete_tests, (list, tuple)):
             raise TypeError("obsolete_tests must be a list or tuple of test IDs")
 
-        # Count every route before rejecting aliases. A junction does not
-        # increase the target's hard-link count, even if we walk it twice.
-        paths_by_file = defaultdict(list)
-        for path in self.test_dir.rglob("test_*.py"):
+        # A link can have another name (e.g. active_test.py) or point to a
+        # directory that rglob won't descend into. Never follow it to find IDs.
+        modules = {}
+        protected = set()
+        for path in self.test_dir.rglob("*"):
             try:
+                if path.is_symlink():
+                    protected.add(path.resolve(strict=True))
+                    continue
+                if not path.match("test_*.py"):
+                    continue
                 info = path.stat()
-            except OSError as exc:
+            except (OSError, RuntimeError) as exc:
                 logger.error(f"Error identifying {path}: {exc}")
                 continue
-            paths_by_file[info.st_dev, info.st_ino].append(path)
+            # Junctions may also expose the same module through multiple paths.
+            key = info.st_dev, info.st_ino
+            if key in modules:
+                protected.add(modules[key].absolute())
+            else:
+                modules[key] = path
 
-        self.test_files = []
+        self.test_files = list(modules.values())
         self.test_methods = {}
         self.duplicate_tests = []
         self.obsolete_tests = []
         self.redundant_tests = []
         eligible = set()
-        for paths in paths_by_file.values():
-            self.test_files.append(paths[0])
-            ids = self._analyze_file(paths[0])
-            if len(paths) == 1:
+        for path in self.test_files:
+            ids = self._analyze_file(path)
+            absolute = path.absolute()
+            if absolute not in protected and protected.isdisjoint(absolute.parents):
                 eligible.update(ids)
 
         selection = EnumRule("obsolete_tests", eligible)

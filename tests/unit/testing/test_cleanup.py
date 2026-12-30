@@ -84,6 +84,56 @@ def test_direct_archive_only_writes_for_selected_tests(tmp_path):
     assert cleaner.cleanup_log == [f"Archived: {selected}"]
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks may require privileges")
+@pytest.mark.parametrize("direct", [False, True])
+@pytest.mark.parametrize("alias", ["test_active.py", "active_test.py", "linked_suite"])
+def test_archive_rejects_target_of_test_symlink(tmp_path, direct, alias):
+    suite = tmp_path / "suite"
+    suite.mkdir()
+    source = suite / "test_old.py"
+    original = b"def test_depth(): assert 1200 <= 500\ndef test_ok(): assert True\n"
+    source.write_bytes(original)
+    active = tmp_path / alias
+    if alias == "linked_suite":
+        active.symlink_to(suite, target_is_directory=True)
+        active = active / source.name
+    else:
+        active.symlink_to(source)
+    assert source.stat().st_nlink == 1
+
+    other = tmp_path / "test_other.py"
+    other.write_bytes(original)
+    ids = [f"{other}::test_depth", f"{source}::test_depth"]
+    with pytest.raises(ValueError, match="^obsolete_tests"):
+        if direct:
+            Cleaner(tmp_path).archive_tests(ids)
+        else:
+            analyze_and_cleanup(tmp_path, False, obsolete_tests=ids)
+
+    assert not (tmp_path / "archived_tests").exists()
+    assert other.read_bytes() == source.read_bytes() == active.read_bytes() == original
+    namespace = {}
+    exec(active.read_bytes(), namespace)
+    with pytest.raises(AssertionError):
+        namespace["test_depth"]()
+
+
+def test_direct_archive_rejects_hard_link_outside_suite(tmp_path):
+    suite = tmp_path / "suite"
+    suite.mkdir()
+    source = suite / "test_old.py"
+    original = b"def test_depth(): assert 1200 <= 500\ndef test_ok(): assert True\n"
+    source.write_bytes(original)
+    active = tmp_path / "test_active.py"
+    active.hardlink_to(source)
+    cleaner = Cleaner(suite)
+    with pytest.raises(ValueError, match="^obsolete_tests"):
+        cleaner.archive_tests([f"{source}::test_depth"])
+    assert source.read_bytes() == active.read_bytes() == original
+    assert not cleaner.archive_dir.exists()
+    assert cleaner.cleanup_log == []
+
+
 def test_archive_rejects_hard_links_before_any_writes(tmp_path):
     selected = tmp_path / "test_old.py"
     active = tmp_path / "test_active.py"
