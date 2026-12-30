@@ -94,8 +94,16 @@ def read_source(path, source_id):
     return frame
 
 
-def normalize(frame, source_id):
-    """Normalize the two public schemas without deduplication or date filtering."""
+def normalize(frame: pd.DataFrame, source_id: str) -> pd.DataFrame:
+    """Normalize a Canadian TSB or historical DLP CSV frame from read_source.
+
+    Keep every row. Missing dates, invalid date text and standalone clocks
+    have no incident month. Missing casualty counts remain unknown.
+    """
+    if not isinstance(frame, pd.DataFrame):
+        raise ValueError("Expected an incident DataFrame")
+    if not isinstance(source_id, str) or source_id not in REQUIRED_COLUMNS:
+        raise ValueError("Unknown incident source")
     tsb = source_id == "canadian_tsb"
 
     def column(name, default=""):
@@ -107,7 +115,7 @@ def normalize(frame, source_id):
     dates = frame["OccDate" if tsb else "Date"].astype("string")
     # A clock alone would otherwise inherit today's date from the parser.
     clock = dates.str.fullmatch(
-        r"\s*\d{1,2}(?::[\d:.]+|\s*[ap]\.?m)[a-z.\s]*(?:[+-]\d{1,2}(?::?\d{2})?)?\s*",
+        r"\s*\d{1,2}(?::[\d:.,]+|\s*[ap]\.?m)[a-z.\s]*(?:[+-]\d{1,2}(?::?\d{2})?)?\s*",
         case=False,
     )
 

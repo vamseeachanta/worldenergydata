@@ -1030,6 +1030,44 @@ def test_time_only_has_no_incident_month(sinkings, clock):
     assert list(report.analyze_founderings(frame)["by_month"]) == ["2020-01"]
 
 
+def test_decimal_comma_clock_has_no_incident_month(sinkings, tmp_path):
+    sinkings["OccDate"] = ["2020-01-01", "13:50:00,123"]
+    sinkings["TotalDeaths"] = [2, 1]
+    path = tmp_path / "occurrence.csv"
+    sinkings.to_csv(path, index=False)
+    inputs = module("incident_inputs")
+    source = inputs.read_source(path, "canadian_tsb")
+    data = inputs.analyse_frames({"canadian_tsb": source})
+    report = module("generate_incident_report")
+    foundering = report.analyze_founderings(data["foundering"])
+    fatality = report.analyze_fatalities(data["fatality"])
+
+    assert foundering["total_fatalities"] == fatality["total_deaths"] == 3
+    expected = {"2020-01": {"incident_id": 1, "fatalities": 2}}
+    assert foundering["by_month"] == fatality["by_month"] == expected
+
+
+def test_normalize_requires_a_frame_and_known_source(sinkings):
+    import numpy as np
+
+    normalize = module("incident_inputs").normalize
+    for invalid in (
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "s"),
+        np.datetime64("2020-01-01"),
+        1j,
+        "unknown",
+    ):
+        with pytest.raises(ValueError, match="source"):
+            normalize(sinkings, invalid)
+        with pytest.raises(ValueError, match="DataFrame"):
+            normalize(invalid, "canadian_tsb")
+
+
 @pytest.mark.parametrize("action", ["fetch", "verify"])
 def test_header_only_source_cannot_establish_agreement(inputs, action, monkeypatch):
     root, manifest_path, manifest = inputs
