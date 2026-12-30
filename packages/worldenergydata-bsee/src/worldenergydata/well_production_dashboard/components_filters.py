@@ -5,11 +5,13 @@ This module provides quality filtering, date filtering, and filter chain functio
 """
 
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
+
+from worldenergydata.validation.rules import ValidationRules
 
 from .components_base import (
     DASH_AVAILABLE,
@@ -22,35 +24,39 @@ from .components_base import (
 logger = logging.getLogger(__name__)
 
 
-def _observation_times(column: pd.Series, local: bool = False) -> pd.Series:
-    """Parse observation times into naive timestamps, one value at a time.
+def _observation_time(value, *, utc: bool = False) -> pd.Timestamp:
+    """Parse one recorded date, returning wall time for selection or UTC for age.
 
-    Values may be ISO text, ``date``/``datetime``/``pd.Timestamp`` or
-    ``np.datetime64``, mixing UTC offsets, offset-free text and date-only text.
-    Missing values become NaT. Booleans, numbers, timedelta, complex and
-    malformed text raise ValueError. A value with an offset keeps its own
-    wall-clock time (its calendar day as recorded) or, with ``local=True``, is
-    converted to this machine's local time so elapsed ages are correct.
+    Accept date, datetime, Timestamp, datetime64 or complete ISO date/timestamp
+    text. Missing observations are NaT. For elapsed time only, an offset-free
+    observation uses the local offset at that date, including the fold.
     """
-    if pd.api.types.is_datetime64_dtype(column):
-        return column  # Already naive timestamps.
+    if isinstance(value, str):
+        value = value.strip()
+        # Require a recorded date even for text pandas treats as "today".
+        calendar = value.partition("T")[0].partition(" ")[0]
+        if not ValidationRules._is_date_string(calendar):
+            raise ValueError(f"Invalid observation date: {value!r}")
+        stamp = pd.to_datetime(value, format="ISO8601", errors="raise")
+    elif isinstance(value, (date, np.datetime64)):
+        stamp = pd.Timestamp(value)
+    elif (
+        value is None
+        or value is pd.NA
+        or (isinstance(value, (float, np.floating)) and np.isnan(value))
+    ):
+        return pd.NaT
+    else:
+        raise ValueError(f"Invalid observation date: {value!r}")
 
-    def parse(value):
-        if pd.api.types.is_scalar(value) and not isinstance(
-            value, (bool, np.bool_, np.timedelta64)
-        ):
-            if isinstance(value, (str, date, np.datetime64)) or pd.isna(value):
-                stamp = pd.Timestamp(value)
-                if pd.isna(stamp) or stamp.tzinfo is None:
-                    return stamp
-                if local:
-                    return pd.Timestamp(datetime.fromtimestamp(stamp.timestamp()))
-                return stamp.tz_localize(None)
-        raise ValueError(f"Dates must be dates, timestamps or date text: {value!r}")
-
-    return pd.Series(
-        [parse(value) for value in column], index=column.index, dtype="datetime64[ns]"
-    )
+    if pd.isna(stamp):
+        return pd.NaT
+    if not utc:
+        return stamp.tz_localize(None)
+    if stamp.tzinfo is None:
+        local = stamp.to_pydatetime(warn=False).astimezone()
+        stamp = stamp.tz_localize(local.tzinfo)
+    return stamp.tz_convert(timezone.utc)
 
 
 class QualityFilter:
@@ -201,10 +207,10 @@ class DateRangeSelector:
         start_date: date | str | None,
         end_date: date | str | None,
     ) -> pd.DataFrame:
-        """Select observations from ``start_date`` through ``end_date``.
+        """Select DataFrame rows from ``start_date`` through ``end_date``.
 
-        Bounds are ``date``, ``datetime``/``pd.Timestamp`` or text that
-        ``pd.Timestamp`` parses. Either bound may be ``None`` to leave it open.
+        Bounds are ``date``, ``datetime``/``pd.Timestamp`` or complete ISO
+        dates or timestamps. Either bound may be ``None`` to leave it open.
         A calendar date (a ``date`` that is not a ``datetime``, or
         ISO date-only text such as ``"2024-01-02"``) includes that whole final
         day. A ``datetime``, ``pd.Timestamp`` or text with a time is an exact
@@ -214,20 +220,22 @@ class DateRangeSelector:
         The ``date`` column may mix ISO dates and timestamps. With an active
         bound, missing dates are excluded and other non-date values raise.
         """
+        if not isinstance(data, pd.DataFrame):
+            raise ValueError("Expected a DataFrame of observations")
         if start_date is None and end_date is None:
             return data.copy()
-        if "date" not in data.columns:
-            return data.iloc[:0].copy()
 
-        dates = _observation_times(data["date"])
+        dates = data["date"] if "date" in data else pd.Series(pd.NaT, index=data.index)
+        if not pd.api.types.is_datetime64_dtype(dates):
+            dates = pd.to_datetime(dates.map(_observation_time))
 
         def bound(value):
             if not isinstance(value, (str, date)):
                 raise ValueError(f"Invalid date bound: {value!r}")
-            stamp = pd.Timestamp(value)
+            stamp = _observation_time(value)
             if pd.isna(stamp):
                 raise ValueError(f"Invalid date bound: {value!r}")
-            return stamp.tz_localize(None)  # Wall-clock time, as for observations.
+            return stamp
 
         if end_date is None:
             return data[dates >= bound(start_date)].copy()
@@ -248,22 +256,28 @@ class DateRangeSelector:
         return data[mask].copy()
 
     def calculate_freshness(self, data: pd.DataFrame) -> Dict[str, Any]:
-        """Calculate data freshness metrics."""
+        """Age the latest non-future update in a DataFrame by elapsed UTC days.
+
+        Use last_updated or, if absent, date. Both accept the observation
+        types in _observation_time. Missing observations give no evidence.
+        """
+        if not isinstance(data, pd.DataFrame):
+            raise ValueError("Expected a DataFrame of observations")
         if "last_updated" not in data.columns and "date" not in data.columns:
             return {"days_old": -1, "freshness_score": 0, "status": "unknown"}
 
         # Use last_updated if available, otherwise use date
         date_col = "last_updated" if "last_updated" in data.columns else "date"
-        updates = _observation_times(data[date_col], local=True)
-        now = datetime.now()
-        latest_date = updates[updates <= now].max()
+        now = datetime.now(timezone.utc)
+        updates = (_observation_time(value, utc=True) for value in data[date_col])
+        latest_date = max((stamp for stamp in updates if stamp <= now), default=pd.NaT)
 
         if pd.isna(latest_date):
             return {"days_old": -1, "freshness_score": 0, "status": "unknown"}
 
         days_old = (now - latest_date).days
 
-        # Calculate freshness score (100 = today, 0 = 30+ days old)
+        # Each complete day costs 3.33 points, down to a floor of zero.
         freshness_score = max(0, min(100, 100 - (days_old * 3.33)))
 
         # Determine status
@@ -340,13 +354,14 @@ class DataFreshnessIndicator:
             "stale": 30,  # 30 days
         }
 
-    def calculate_age(self, last_update: datetime) -> Dict[str, Any]:
-        """Calculate data age from last update."""
-        if not isinstance(last_update, datetime):
-            last_update = pd.to_datetime(last_update)
+    def calculate_age(self, last_update: date | np.datetime64 | str) -> Dict[str, Any]:
+        """Age one nonmissing date, timestamp or complete ISO date/time in UTC."""
+        update = _observation_time(last_update, utc=True)
+        if pd.isna(update):
+            raise ValueError("A recorded update time is required")
 
-        age = datetime.now(last_update.tzinfo) - last_update
-        if pd.isna(age) or age < timedelta(0):
+        age = datetime.now(timezone.utc) - update
+        if age < timedelta(0):
             return {"days": -1, "hours": 0, "status": "unknown", "last_update": None}
         days = age.days
         hours = age.seconds // 3600
@@ -364,7 +379,7 @@ class DataFreshnessIndicator:
             "days": days,
             "hours": hours,
             "status": status,
-            "last_update": last_update.isoformat(),
+            "last_update": update.isoformat(),
         }
 
     def get_freshness_color(self, days_old: int) -> str:

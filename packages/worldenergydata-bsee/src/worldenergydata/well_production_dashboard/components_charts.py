@@ -11,6 +11,10 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from worldenergydata.bsee.analysis.well_data_verification.quality import (
+    _is_finite_real_number,
+)
+
 from .components_base import PLOTLY_AVAILABLE, go
 
 logger = logging.getLogger(__name__)
@@ -109,13 +113,37 @@ class WellChartLibrary:
         return fig
 
     def create_waterfall_chart(self, data: pd.DataFrame) -> Any:
-        """Create waterfall chart for production changes."""
+        """Plot signed changes for a DataFrame with datetime dates and oil.
+
+        Oil measurements are finite real numbers or numeric text. Missing
+        observations remain gaps in the initial bar and adjacent differences.
+        """
+        if not isinstance(data, pd.DataFrame):
+            raise ValueError("Expected a DataFrame of observations")
         if not PLOTLY_AVAILABLE:
             return {"type": "waterfall", "data": data.to_dict()}
 
-        # Calculate changes
         if "oil" in data.columns:
-            values = data["oil"].to_numpy(dtype=float)
+            if (
+                "date" not in data
+                or not pd.api.types.is_datetime64_any_dtype(data["date"])
+                or data["date"].isna().any()
+            ):
+                raise ValueError("Each waterfall row needs a recorded datetime")
+
+            # Convert only measurements. In particular, a column of NaT must
+            # never become the integer sentinel for a missing timestamp.
+            oil = data["oil"]
+            values = np.full(len(oil), np.nan)
+            for position in np.flatnonzero(oil.notna()):
+                value = oil.iat[position]
+                if isinstance(value, str):
+                    value = pd.to_numeric(value, errors="raise")
+                if isinstance(value, np.timedelta64) or not _is_finite_real_number(
+                    value
+                ):
+                    raise ValueError(f"Invalid oil measurement: {value!r}")
+                values[position] = value
             changes = np.diff(values)
 
             fig = go.Figure(

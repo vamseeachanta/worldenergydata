@@ -4,6 +4,7 @@ import json
 import os
 import stat
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -563,3 +564,195 @@ def test_numpy_anomaly_threshold():
         pd.Series([100] * 10 + [200])
     )
     assert flags == [False] * 10 + [True]
+
+
+@pytest.mark.parametrize(
+    "clock", ["00:00", "12:30:00-05:00", "today", "2024-02-01T05:30+00:70"]
+)
+def test_update_requires_calendar_date(clock):
+    frame = pd.DataFrame({"date": ["2024-01-01", clock]})
+    with pytest.raises(ValueError):
+        DateRangeSelector().calculate_freshness(frame)
+
+
+def test_time_only_export_rejected(manager, tmp_path):
+    frame = pd.DataFrame(
+        {
+            "well_id": ["A", "B"],
+            "date": ["2024-01-01", "00:00"],
+            "oil_production": [100, 300],
+        }
+    )
+    today = datetime.now().date()
+    config = ExportConfiguration(formats=["json"], date_range=(today, today))
+    with pytest.raises(ValueError):
+        manager.export_batch({"well_data": frame}, str(tmp_path / "clock"), config)
+    assert not (tmp_path / "clock.json").exists()
+
+
+def test_time_only_bounds_rejected():
+    with pytest.raises(ValueError):
+        DateRangeSelector().filter_by_date_range(pd.DataFrame(), None, "00:00")
+    for bounds in [("00:00", None), (None, "00:00")]:
+        with pytest.raises(ValueError):
+            DateRangeSelector().filter_by_date_range(_noon_frame(), *bounds)
+
+
+@pytest.mark.parametrize(
+    "now,update,days,score,status,color",
+    [
+        ("2026-11-01T06:45Z", "2026-11-01T01:15-06:00", -1, 0, "unknown", "secondary"),
+        ("2026-11-02T14:00Z", "2026-10-31T08:30-05:00", 2, 93.34, "recent", "warning"),
+        ("2026-03-09T12:00Z", "2026-03-07T06:30-06:00", 1, 96.67, "fresh", "success"),
+    ],
+)
+@pytest.mark.parametrize("badge", [False, True])
+def test_elapsed_freshness_across_dst(
+    monkeypatch, now, update, days, score, status, color, badge
+):
+    from worldenergydata.well_production_dashboard import components_filters
+
+    chicago = ZoneInfo("America/Chicago")
+    instant = pd.Timestamp(now).to_pydatetime()
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            if tz is None:
+                return instant.astimezone(chicago).replace(tzinfo=None)
+            return instant.astimezone(tz)
+
+        @classmethod
+        def fromtimestamp(cls, stamp, tz=None):
+            if tz is None:
+                return datetime.fromtimestamp(stamp, chicago).replace(tzinfo=None)
+            return datetime.fromtimestamp(stamp, tz)
+
+    monkeypatch.setattr(components_filters, "datetime", Clock)
+    if badge:
+        local = Clock.fromisoformat(update).astimezone(chicago)
+        indicator = DataFreshnessIndicator()
+        result = indicator.create_freshness_badge(local)
+        assert (result["status"], result["color"]) == (status, color)
+        assert indicator.calculate_age(local)["days"] == days
+    else:
+        frame = pd.DataFrame({"last_updated": [update]})
+        info = DateRangeSelector().calculate_freshness(frame)
+        assert (info["days_old"], info["freshness_score"], info["status"]) == (
+            days,
+            score,
+            status,
+        )
+
+
+def test_freshness_input_domain():
+    indicator = DataFreshnessIndicator()
+    selector = DateRangeSelector()
+    for value in [
+        "00:00",
+        "bad",
+        True,
+        np.bool_(False),
+        np.int32(1),
+        np.ma.masked,
+        np.timedelta64(1, "s"),
+        timedelta(days=1),
+        1 + 2j,
+    ]:
+        with pytest.raises(ValueError):
+            indicator.calculate_age(value)
+        with pytest.raises(ValueError):
+            selector.calculate_freshness(
+                pd.DataFrame({"last_updated": [value]}, dtype=object)
+            )
+    for missing in [None, pd.NA, pd.NaT, np.nan]:
+        with pytest.raises(ValueError):
+            indicator.calculate_age(missing)
+        frame = pd.DataFrame({"last_updated": [missing, missing]})
+        assert selector.calculate_freshness(frame)["status"] == "unknown"
+
+
+@pytest.mark.parametrize(
+    "oil,bars",
+    [
+        ([100, pd.NA, 130], [100, None, None]),
+        ([pd.NA, np.int32(110), 100], [None, None, -10]),
+        ([100, 110, pd.NA], [100, 10, None]),
+        ([pd.NA] * 3, [None] * 3),
+        ([pd.NaT] * 3, [None] * 3),
+    ],
+)
+def test_nullable_waterfall(oil, bars):
+    frame = pd.DataFrame({"date": pd.date_range("2024-01-01", periods=3), "oil": oil})
+    figure = WellChartLibrary().create_waterfall_chart(frame)
+    assert json.loads(figure.to_json())["data"][0]["y"] == bars
+
+
+def test_waterfall_measurements():
+    for bad in [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.timedelta64(1, "D"),
+        timedelta(days=1),
+        datetime(2024, 1, 1),
+        np.datetime64("2024-01-01"),
+        1 + 2j,
+        "bad",
+        "",
+        np.inf,
+    ]:
+        frame = pd.DataFrame(
+            {"date": pd.date_range("2024-01-01", periods=1), "oil": [bad]}
+        )
+        with pytest.raises(ValueError):
+            WellChartLibrary().create_waterfall_chart(frame)
+    frame = pd.DataFrame(
+        {
+            "date": pd.date_range("2024-01-01", periods=5),
+            "oil": [np.nan, "110", np.int32(100), None, 120],
+        }
+    )
+    figure = WellChartLibrary().create_waterfall_chart(frame)
+    assert json.loads(figure.to_json())["data"][0]["y"] == [None, None, -10, None, None]
+
+
+def test_waterfall_requires_dated_rows():
+    for bad in [
+        pd.NaT,
+        True,
+        np.bool_(False),
+        np.int32(1),
+        np.timedelta64(1, "D"),
+        np.ma.masked,
+        np.nan,
+        None,
+        1 + 2j,
+        "bad",
+    ]:
+        with pytest.raises(ValueError):
+            WellChartLibrary().create_waterfall_chart(
+                pd.DataFrame({"date": [bad], "oil": [100]})
+            )
+
+
+def test_dashboard_requires_dataframes():
+    selector = DateRangeSelector()
+    for bad in [
+        None,
+        np.nan,
+        np.int32(3),
+        np.bool_(True),
+        True,
+        np.ma.masked,
+        datetime(2024, 1, 1),
+        np.timedelta64(1, "D"),
+        1 + 2j,
+        "bad",
+    ]:
+        with pytest.raises(ValueError):
+            selector.calculate_freshness(bad)
+        with pytest.raises(ValueError):
+            selector.filter_by_date_range(bad, None, None)
+        with pytest.raises(ValueError):
+            WellChartLibrary().create_waterfall_chart(bad)
