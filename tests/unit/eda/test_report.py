@@ -414,6 +414,23 @@ def test_missing_artifacts_remain_not_evaluated(tmp_path, relative):
     assert f"| rtl | NOT_EVALUATED | {relative} (missing) | unavailable |" in text
 
 
+def test_windows_invalid_name_for_dangling_relative_link(tmp_path, monkeypatch):
+    link = tmp_path / "dangling.v"
+    link.symlink_to("absent/input.v")
+    path = manifest(tmp_path, artifacts={"rtl": {"path": link.name}})
+    resolve = Path.resolve
+
+    def windows_resolve(self, strict=False):
+        if self == link and strict:
+            error = OSError("invalid name")
+            error.winerror = 123
+            raise error
+        return resolve(self, strict=strict)
+
+    monkeypatch.setattr(Path, "resolve", windows_resolve)
+    assert "| rtl | NOT_EVALUATED | dangling.v (missing)" in report.build_report(path)
+
+
 def test_valid_artifact_symlink_is_hashed(tmp_path):
     (tmp_path / "input.v").write_bytes(HASH_INPUT)
     (tmp_path / "linked.v").symlink_to("input.v")

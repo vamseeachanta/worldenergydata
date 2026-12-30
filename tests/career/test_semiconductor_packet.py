@@ -137,6 +137,8 @@ def test_source_userinfo_is_rejected_before_rendering(packet, userinfo):
     "url",
     [
         "https://example.invalid/docs",
+        "https://example.invalid:8443/docs",
+        "https://[2001:db8::1]:443/docs",
         "https://example.invalid/docs?contact=public%40example.invalid",
         "https://example.invalid/docs@revision",
     ],
@@ -176,6 +178,57 @@ def test_role_templates_reference_verified_claims(packet):
         assert role["claims"]
         assert set(role["claims"]) <= claims
         assert role["gap"]
+
+
+@pytest.mark.parametrize("target", ["input.json", "evidence.html"])
+@pytest.mark.parametrize("alias", ["direct", "symlink", "hardlink"])
+def test_cli_preserves_inputs(packet, tmp_path, monkeypatch, target, alias):
+    module = builder()
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    for artifact in packet["artifacts"]:
+        if artifact["paths"]:
+            artifact["paths"] = ["evidence.html"]
+    (tmp_path / "evidence.html").write_text("original evidence")
+    data = tmp_path / "input.json"
+    data.write_text(json.dumps(packet))
+    original = tmp_path / target
+    before = original.read_bytes()
+    output = tmp_path / "report.html"
+    if alias == "symlink":
+        output.symlink_to(original)
+    elif alias == "hardlink":
+        output.hardlink_to(original)
+    else:
+        output = original
+    monkeypatch.setattr(
+        sys, "argv", [str(SCRIPT), "--data", str(data), "--output", str(output)]
+    )
+    with pytest.raises(SystemExit) as error:
+        module.main()
+    assert error.value.code == 2
+    assert original.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "authority",
+    [
+        "example.invalid ",
+        "exam\tple.invalid",
+        ":443",
+        "example.invalid:bad",
+        "example.invalid:65536",
+        "192.0.2.999",
+        "example.invalid:",
+        "example.invalid\\other",
+        "example.invalid%20",
+        "bad..invalid",
+        "bad|name.invalid",
+    ],
+)
+def test_invalid_source_authority_is_rejected(packet, authority):
+    packet["sources"][0]["url"] = f"https://{authority}/docs"
+    with pytest.raises(ValueError):
+        builder().validate(packet, ROOT)
 
 
 def test_cli_writes_report_outside_repository(tmp_path):

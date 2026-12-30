@@ -9,8 +9,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 from html import escape
+from ipaddress import IPv4Address
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -22,13 +24,37 @@ RESEARCHED = "concept researched"
 PENDING = "NOT_EVALUATED"
 
 
+def _valid_host(host: str) -> bool:
+    if ":" in host:
+        # urlsplit validates bracketed IPv6 addresses. Exclude zone identifiers.
+        return "%" not in host
+    name = host.encode("idna").decode("ascii").removesuffix(".")
+    if name.rsplit(".", 1)[-1].isdigit():
+        IPv4Address(name)  # A numeric final label must form a valid IPv4 address.
+        return True
+    return len(name) <= 253 and all(
+        re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?", label)
+        for label in name.split(".")
+    )
+
+
 def validate(packet: dict, root: Path) -> None:
     """Reject unsupported claims and evidence paths outside the checkout."""
     root = root.resolve()
     sources = {}
     for source in packet["sources"]:
-        parsed = urlsplit(source["url"])
-        if parsed.scheme != "https" or not parsed.netloc or parsed.username is not None:
+        url = source["url"]
+        parsed = urlsplit(url)
+        host = parsed.hostname
+        if (
+            parsed.scheme != "https"
+            or not host
+            or parsed.username is not None
+            or any(char in url for char in "\r\n\t")
+            or parsed.netloc.endswith(":")
+            or parsed.port == 0  # Access also rejects malformed and out-of-range ports.
+            or not _valid_host(host)
+        ):
             raise ValueError("sources must use public HTTPS URLs")
         if source["id"] in sources:
             raise ValueError("duplicate source")
@@ -239,9 +265,14 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=REPORT)
     args = parser.parse_args()
     packet = json.loads(args.data.read_text(encoding="utf-8"))
-    content = render(packet, ROOT, args.output.resolve(), args.data.resolve())
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(content, encoding="utf-8")
+    output = args.output.resolve()
+    content = render(packet, ROOT, output, args.data)
+    if output.exists():
+        evidence = (ROOT / name for a in packet["artifacts"] for name in a["paths"])
+        if output.samefile(args.data) or any(output.samefile(p) for p in evidence):
+            parser.error("--output would overwrite the input or an evidence file")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(content, encoding="utf-8")
 
 
 if __name__ == "__main__":

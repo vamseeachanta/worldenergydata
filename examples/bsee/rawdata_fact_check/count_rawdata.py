@@ -16,6 +16,8 @@ Counting rules
   gives no readable requested spud date are left out and counted in ``no_spud_date``
   across all years. Eligible rows without an API well number are excluded and counted
   as rows (not wells) in ``no_api_well_number``.
+- Non-finite depths are excluded from water-depth statistics and counted in
+  ``nonfinite_water_depth``. The permits still count toward rig totals.
 - Rig types: JACKUP, DRILLSHIP, SEMISUBMERSIBLE, DP SEMISUBMERSIBLE, PLATFORM and
   SUBMERSIBLE are named after trimming and upper-casing RIG_TYPE_CODE.
   Every other value, including a blank or unknown code, is grouped as "Other", and the
@@ -39,12 +41,13 @@ import csv
 import hashlib
 import io
 import json
+import math
 import re
 import statistics
 import sys
 import urllib.request
 import zipfile
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 FILES = {
@@ -53,6 +56,18 @@ FILES = {
 }
 APD_MEMBER = "mv_apd_main_all.txt"
 INV_MEMBER = "mv_acc_investigations.txt"
+REQUIRED_FIELDS = {
+    APD_MEMBER: {
+        "SN_APD",
+        "API_WELL_NUMBER",
+        "PERMIT_TYPE",
+        "REGION_CODE",
+        "REQ_SPUD_DATE",
+        "RIG_TYPE_CODE",
+        "WATER_DEPTH",
+    },
+    INV_MEMBER: {"DATE_OCCURRED", "PANEL_DISTRICT", "STATUS"},
+}
 
 # RIG_TYPE_CODE value -> label; every other value is grouped as "Other"
 MAJOR = {
@@ -70,7 +85,14 @@ DATE = re.compile(r"\s*(\d{1,2})/(\d{1,2})/(\d{4})")
 def mdy(text):
     """Return (year, month, day) from an m/d/yyyy string, or None."""
     m = DATE.match(text or "")
-    return (int(m.group(3)), int(m.group(1)), int(m.group(2))) if m else None
+    if not m:
+        return None
+    month, day, year = map(int, m.groups())
+    try:
+        date(year, month, day)
+    except ValueError:
+        return None
+    return year, month, day
 
 
 def fetch(data_dir: Path) -> dict:
@@ -102,7 +124,16 @@ def read_member(zip_path: Path, member: str) -> list[dict]:
         if len(names) != 1:
             raise SystemExit(f"{member} not found once in {zip_path.name}: {names}")
         raw = zf.read(names[0]).decode("utf-8-sig", errors="replace")
-    return list(csv.DictReader(io.StringIO(raw, newline="")))
+    reader = csv.DictReader(io.StringIO(raw, newline=""))
+    fields = reader.fieldnames or []
+    if any(fields.count(key) != 1 for key in REQUIRED_FIELDS[member]):
+        raise SystemExit(f"{member}: missing or duplicate required column")
+    rows = []
+    for row in reader:
+        if None in row or None in row.values():
+            raise SystemExit(f"{member}: wrong field count on line {reader.line_num}")
+        rows.append(row)
+    return rows
 
 
 def is_gulf_new_well(row: dict) -> bool:
@@ -137,6 +168,7 @@ def count_permits(permits: list[dict], first_year: int, last_year: int) -> dict:
     depth = collections.defaultdict(list)
     other_codes = collections.Counter()
     no_spud_date = 0
+    nonfinite_water_depth = 0
     for r in permits:
         d = mdy(r["REQ_SPUD_DATE"])
         if not d:
@@ -149,7 +181,11 @@ def count_permits(permits: list[dict], first_year: int, last_year: int) -> dict:
         if label == "Other":
             other_codes[r["RIG_TYPE_CODE"].strip().upper() or "(blank)"] += 1
         if r["WATER_DEPTH"].strip():
-            depth[label].append(float(r["WATER_DEPTH"]))
+            value = float(r["WATER_DEPTH"])
+            if math.isfinite(value):
+                depth[label].append(value)
+            else:
+                nonfinite_water_depth += 1
     rows = [
         {"year": y, "total": sum(table[y].values()), **{k: table[y][k] for k in LABELS}}
         for y in years
@@ -170,6 +206,7 @@ def count_permits(permits: list[dict], first_year: int, last_year: int) -> dict:
         "totals": totals,
         "all": sum(totals.values()),
         "water_depth": water,
+        "nonfinite_water_depth": nonfinite_water_depth,
         "other_grouped": dict(other_codes),
         "no_spud_date": no_spud_date,
     }
