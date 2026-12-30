@@ -179,6 +179,30 @@ def test_radius_beyond_up_to_endpoint_is_a_coverage_gap(crane_bundle, radius):
     )
 
 
+@pytest.mark.parametrize(
+    "vessel, radius, evaluation, capacity",
+    [("THIALF", 31.2, "NOT_EVALUATED", None), ("AEGIR", 30, "MATCH", 750)],
+)
+def test_up_to_rating_with_omitted_lower_bound(
+    bundle, vessel, radius, evaluation, capacity
+):
+    rating = next(
+        row
+        for row in bundle["cranes"]
+        if row["vessel_name"] == vessel and row["radius_kind"] == "up_to"
+    )
+    del rating["radius_min_m"]
+    result = screen(
+        bundle,
+        vessel_name=vessel,
+        crane=rating["crane"],
+        mode=rating["mode"],
+        radius_m=radius,
+    )
+    assert result["evaluation"] == evaluation
+    assert result["capacity_t"] == capacity
+
+
 def test_up_to_rating_does_not_exclude_a_separate_printed_point(crane_bundle):
     """The 60 t point at 30 m qualifies independently of the unbounded rating."""
     crane_bundle["cranes"][0].update(radius_kind="up_to", radius_min_m=None)

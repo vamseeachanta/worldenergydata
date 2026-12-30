@@ -58,14 +58,7 @@ class DataValidator:
 
         # Convert data to consistent format
         if isinstance(data, pd.DataFrame):
-            if not data.columns.is_unique:
-                duplicate = data.columns[data.columns.duplicated()][0]
-                error = ValidationError("Duplicate column", field=str(duplicate))
-                self.errors.append(error)
-                if self.strict:
-                    raise error
-                return False, self.errors
-            records = data.to_dict("records")
+            records = self._dataframe_records(data)
         elif isinstance(data, dict):
             records = [data]
             logger.info(f"[DEBUG] Dict input wrapped in list. Input: {data}")
@@ -94,6 +87,19 @@ class DataValidator:
                         raise
 
         return len(self.errors) == 0, self.errors
+
+    def _dataframe_records(self, data: pd.DataFrame) -> List[Dict]:
+        """Reject ambiguous columns and preserve rows even without columns."""
+        if not data.columns.is_unique:
+            duplicate = data.columns[data.columns.duplicated()][0]
+            error = ValidationError("Duplicate column", field=str(duplicate))
+            self.errors.append(error)
+            if self.strict:
+                raise error
+            return []
+        if data.columns.empty:
+            return [{} for _ in data.index]
+        return data.to_dict("records")
 
     def _validate_record(self, record: Dict[str, Any], row_idx: int):
         """Validate a single record."""

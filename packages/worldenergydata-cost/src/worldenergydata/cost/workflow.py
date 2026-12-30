@@ -1,5 +1,6 @@
 """Engine router for the offline disclosure benchmarking report."""
 
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +39,8 @@ class CostWorkflow:
             raise ValueError(f"Unsupported cost analysis type: {analysis_type}")
 
         report_date = cfg["report"]["report_date"]
+        if isinstance(report_date, date):
+            report_date = report_date.isoformat()
         result_folder = Path(cfg["Analysis"]["result_folder"])
         outputs = write_report(result_folder, report_date)
         cfg["cost"] = {

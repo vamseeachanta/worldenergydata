@@ -15,7 +15,7 @@ from datetime import date
 from itertools import pairwise
 from statistics import mean, median, stdev
 
-from .validation import validate_cases
+from .validation import check_limits, validate_cases
 
 SIGNALS = ("underperformance", "decline", "step_change", "idle", "erratic")
 CAUSE_NOTE = (
@@ -95,9 +95,7 @@ def _check_policy(config: dict) -> None:
         _number(config["min_prior_rate_bopd"], "min_prior_rate_bopd")
         _number(config["concentration_weight"], "concentration_weight")
         _text(config["policy_source"], "policy_source")
-        for name in ("min_recall", "max_false_positive_rate"):
-            if _number(config["validation"][name], name) > 1:
-                raise ValueError("validation proportion exceeds one")
+        check_limits(config["validation"])
     except (KeyError, TypeError) as exc:
         raise ValueError("missing or malformed required policy input") from exc
 
@@ -209,7 +207,12 @@ def _signal(
     value: float | None, threshold: float, weight: float, **evidence: object
 ) -> dict:
     evaluated = value is not None
-    triggered = evaluated and value > 0 and value >= threshold
+    # Subtraction in a fractional deficit can round an inclusive tie down.
+    triggered = (
+        evaluated
+        and value > 0
+        and (value >= threshold or math.isclose(value, threshold, rel_tol=1e-14))
+    )
     return {
         "status": "EVALUATED" if evaluated else "NOT_EVALUATED",
         "value": value,
@@ -420,7 +423,7 @@ def _rank_operators(registry: dict, wells: list[dict], rows: list[dict], config:
         )
     )
     for rank, row in enumerate(operators, start=1):
-        row["rank"] = rank
+        row["rank"] = rank if row["score"] is not None else None
     return operators
 
 
@@ -466,15 +469,12 @@ def run_screen(data: dict, config: dict) -> dict:
     alternate_operator_map = {row["operator_no"]: row for row in alternate_operators}
     for row in operators:
         other = alternate_operator_map[row["operator_no"]]
+        both_scored = other["score"] is not None and row["score"] is not None
         row["sensitivity"] = {
             "score": other["score"],
             "rank": other["rank"],
-            "rank_delta": other["rank"] - row["rank"],
-            "score_delta": (
-                other["score"] - row["score"]
-                if other["score"] is not None and row["score"] is not None
-                else None
-            ),
+            "rank_delta": other["rank"] - row["rank"] if both_scored else None,
+            "score_delta": other["score"] - row["score"] if both_scored else None,
         }
     return {
         "config": deepcopy(config),

@@ -102,7 +102,7 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <p>For the differing case, an explicit exclusive-boundary check is required before acceptance under the public example's contract [2]. The module result is left unchanged in this analysis.</p>
 </section>
 <section class="report-section" id="validation"><h2>7 Validation evidence</h2>
-<p>The repository's existing tests are used as evidence of checked software behaviour. The recorded focused execution passed 466 tests with 0 failures; the file-level counts and fingerprints are listed in the appendix [3].</p>
+<p>The repository's existing tests are used as evidence of checked software behaviour. The recorded focused execution passed 468 tests with 0 failures; the file-level counts and fingerprints are listed in the appendix [3].</p>
 <p>Existing tests cover schema construction, exception context, result aggregation, required fields, type and range checks, text and date checks, cross-field relationships, file inputs and schema management. The public demonstration contains illustrative energy records; it is not a measured benchmark. No field-measurement acceptance benchmark is established by the inspected validation package, its focused tests or its demonstration [3].</p>
 <p>Report tests compare every tagged worked-example number and the embedded chart data with fresh module calls. Separate literal anchors check the lower boundary, upper-bound discrepancy and total accepted and rejected counts. The headline accepted count is recomputed from the displayed inputs. Integer comparisons are exact; displayed percentages use a half-unit tolerance in the last displayed digit.</p>
 <p>The generated report is compared with a fresh build using displayed precision. Calculation-source fingerprints detect a change requiring regeneration. These tests establish calculation consistency and the stated boundary cases; they do not establish general conformance or engineering acceptance.</p>
@@ -142,8 +142,8 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <li><code>src/worldenergydata/validation/exceptions.py</code>: <code>9676536386c4d0fe6026c2785f62b63921cc64997c67b9a377c5f0215e0be621</code>.</li>
 <li><code>src/worldenergydata/validation/rules.py</code>: <code>603cdedb371cfbbbc7b8140bdef4905713e2734debf47c4c9383f80197f2892b</code>.</li>
 <li><code>src/worldenergydata/validation/schema.py</code>: <code>c431e115da9530f1bd6f81fb42c679761d2b720d1c7bfa9c93cc0f054dc921e7</code>.</li>
-<li><code>src/worldenergydata/validation/schemas.py</code>: <code>24d370b47bc021849f1816d8902a10b6c046cba0f5630744809c2b5b1922b86d</code>.</li>
-<li><code>src/worldenergydata/validation/validators.py</code>: <code>43548c2c51a0cb4d6d4606b0d70757466c040efb4619147903ee8fba00dc88b1</code>.</li></ul></details>
+<li><code>src/worldenergydata/validation/schemas.py</code>: <code>5cdf223bd586cbc5570cea3d6cf01bca07264c8041a66f4ef98cd1c3d992ff07</code>.</li>
+<li><code>src/worldenergydata/validation/validators.py</code>: <code>a046bdf47e090dd0601eb75d30ea7b24939642dab487e57a49644c541ceb4d1d</code>.</li></ul></details>
 </section>
 <section class="report-section" id="appendix"><h2>10 Appendix</h2>
 <p>The data register and quality evidence are recorded here to bound the conclusions. Counts describe the recorded focused execution, rather than an estimate of repository-wide test coverage.</p>
@@ -164,7 +164,7 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <tr><td>Hand-calculated boundaries</td><td>3</td><td><code>9f2bbbd2307092a9787dee4c2962cd78f5a09300023419220bec92a1b7e5e980</code></td></tr>
 <tr><td>Static and wrapper rules</td><td>182</td><td><code>a78084dd8a1bc1062190428c6c83ebc4e9d5143fdd300aee1aa778b756cf25ea</code></td></tr>
 <tr><td>Dataclass schemas</td><td>31</td><td><code>1f7b51df21e29ca172803edd4bdcaea0a263a99c526bd4ef3292562b241299e9</code></td></tr>
-<tr><td>Object schemas</td><td>65</td><td><code>86482cc95ea2015b242f8c5b036c6644219549a6c78ff7440d2f2b1664ef0e47</code></td></tr>
+<tr><td>Object schemas</td><td>67</td><td><code>72dae42139f100c187fd052e9f21ffc67d8061c2dac1ff6462cc5e1ecacc076d</code></td></tr>
 <tr><td>Record validators</td><td>63</td><td><code>237862b757aef8de0aed90e6c1e46fec87fb64b347146b6bd87f255fd520a19e</code></td></tr></tbody></table>
 <p>Table 10.1. Existing validation tests; every listed test passed.</p>
 <p>The module import, public-example calculation, literal anchors, number consistency, report rebuild, section links, inlined stylesheet and text checks are exercised by the report tests. Embedded controls are exercised without a browser: chart details, revision filtering, comment saving, loading and invalid-file handling are checked. The complete repository suite is outside the focused module scope. Browser rendering and native file-picker behaviour require manual review. Field-data acceptance remains NOT_EVALUATED because measured reference data are absent.</p>
