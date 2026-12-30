@@ -6,9 +6,8 @@ all component modules and manages layout, callbacks, and filter application.
 """
 
 import logging
-from typing import Any, Dict, Optional
-
 from numbers import Real
+from typing import Any, Dict, Optional
 
 import numpy as np
 import pandas as pd

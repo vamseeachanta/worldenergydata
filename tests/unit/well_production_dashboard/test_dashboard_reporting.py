@@ -511,9 +511,10 @@ def test_offsets_keep_local_calendar_day():
     selector = DateRangeSelector()
     assert selector.filter_by_date_range(frame, None, "2024-12-31")["oil"].sum() == 210
     assert selector.filter_by_date_range(frame, "2025-01-01", None).empty
-    assert selector.filter_by_date_range(frame, "2024-06-30", "2024-06-30")[
-        "oil"
-    ].sum() == 110
+    assert (
+        selector.filter_by_date_range(frame, "2024-06-30", "2024-06-30")["oil"].sum()
+        == 110
+    )
 
 
 def test_freshness_with_mixed_offsets():
