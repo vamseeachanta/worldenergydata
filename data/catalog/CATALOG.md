@@ -119,7 +119,7 @@ Historical counts come from earlier inventories.
 | `facility_specs/curated/tlp_basic_info.csv` | not established | draft / withheld | unknown |
 | `fields_international/curated/fields.csv` | 73 | draft | current 2026-12-16 |
 | `frontier_basins/curated/frontier_discoveries.csv` | 51 | draft | stale 2026-06-26 |
-| `hse/equipment_failures/offshore_equipment_failures.csv` | 1,069 | draft | current 2026-12-19 |
+| `hse/equipment_failures/offshore_equipment_failures.csv` | 477 | draft | current 2026-12-19 |
 | `hse/incident_statistics/annual_counts.csv` | 200 | draft | current 2026-12-18 |
 | `hse/incident_statistics/fatalities.csv` | 20 | draft | current 2026-12-18 |
 | `hse/incident_statistics/fatalities.json` | 20 | draft | current 2026-12-18 |
