@@ -6,8 +6,8 @@ Minimal vertical slice mirroring the merged Norway (#716) / Spain (#763) chains:
 chain plumbing, not a Canada investment NPV headline.
 
 Explicit field-concept overrides (#815) select dry-tree GBS or FPSO/subsea
-buckets even in shallow water. Royalty and OPEX remain generic bucket defaults,
-not Canada fiscal terms; host CAPEX retains the engine's MM/USD unit defect.
+buckets even in shallow water. Royalty and OPEX use generic bucket defaults.
+The engine converts host CAPEX from millions of USD to USD.
 Unmapped fields retain depth classification or the missing-depth default;
 ``dev_system_source`` records the selection method in the result and metrics.
 """
@@ -33,8 +33,8 @@ from worldenergydata.production.unified.query import ProductionQuery
 
 _ECONOMICS_LIMITATIONS = (
     "Royalty and OPEX are generic bucket defaults, not Canada fiscal terms.",
-    "Host CAPEX uses MM inputs emitted in a USD-labelled metric without conversion; "
-    "these outputs are not a qualified USD capital valuation.",
+    "Host CAPEX is converted from millions of USD (MM USD) to USD. "
+    "These outputs are not a qualified USD capital valuation.",
 )
 
 

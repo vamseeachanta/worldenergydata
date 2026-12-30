@@ -11,7 +11,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pandas as pd
-from pydantic import ValidationError
+from pydantic import InstanceOf, ValidationError, validate_call
 
 from ..constants import (
     SourceReliability,
@@ -83,7 +83,7 @@ class TerminalLoader:
 
         Raises:
             FileNotFoundError: If the data file does not exist.
-            ValueError: If file format is not supported.
+            ValueError: If the format is unsupported or an alias or target ID repeats.
         """
         self.logger.info("Loading terminal data from %s", self.file_path)
 
@@ -158,8 +158,11 @@ class TerminalLoader:
             )
         return status == "verified" or self.include_unverified
 
-    def _drop_alias_rows(self, terminals: list[LNGTerminal]) -> list[LNGTerminal]:
-        """Drop parsed terminals that repeat a plant another terminal carries.
+    @validate_call(config={"strict": True})
+    def _drop_alias_rows(
+        self, terminals: list[InstanceOf[LNGTerminal]]
+    ) -> list[LNGTerminal]:
+        """Resolve plant aliases in a list of parsed LNGTerminal instances.
 
         PLANT_ALIASES maps a second seed ID to the cost-linked ID of the same
         plant (#2345). Loading both would count the plant's capacity twice,
@@ -167,11 +170,16 @@ class TerminalLoader:
         rejected target never takes a valid alias with it. IDs are compared
         after parsing, so surrounding whitespace cannot hide a pair.
 
-        When the alias cites ``status`` and the target does not, the
-        alias's status and that citation move to the target, so a verified
-        status (Kribi's ``decommissioned``) is not lost with the row.
+        Carry over cited status when the target does not cite it, and
+        cited capacity when the target has no value. Reject repeated alias
+        or target IDs before merging so row order cannot select a capacity.
         """
-        by_id = {t.terminal_id: t for t in terminals}
+        by_id = {}
+        for terminal in terminals:
+            tid = terminal.terminal_id
+            if tid in by_id and (tid in PLANT_ALIASES or tid in PLANT_ALIASES.values()):
+                raise ValueError(f"Duplicate terminal_id: {tid}")
+            by_id[tid] = terminal
         repeats = {
             alias: target
             for alias, target in PLANT_ALIASES.items()
@@ -180,7 +188,7 @@ class TerminalLoader:
         if not repeats:
             return terminals
         merged = {
-            target: self._carry_status(by_id[target], by_id[alias])
+            target: self._carry_verified_fields(by_id[target], by_id[alias])
             for alias, target in repeats.items()
         }
         self.logger.warning(
@@ -195,22 +203,30 @@ class TerminalLoader:
         ]
 
     @staticmethod
-    def _carry_status(target: LNGTerminal, alias: LNGTerminal) -> LNGTerminal:
-        """Give *target* the alias's status when only the alias cites it."""
-
-        def cites_status(terminal: LNGTerminal) -> bool:
-            return any("status" in s.fields_sourced for s in terminal.sources)
-
-        if not cites_status(alias) or cites_status(target):
+    def _carry_verified_fields(target: LNGTerminal, alias: LNGTerminal) -> LNGTerminal:
+        """Copy only the alias fields and citations used by the target."""
+        updates = {}
+        citations = []
+        for source in alias.sources:
+            fields = []
+            if "status" in source.fields_sourced and not any(
+                "status" in s.fields_sourced for s in target.sources
+            ):
+                fields.append("status")
+                updates["status"] = alias.status
+            if (
+                target.capacity_mtpa is None
+                and alias.capacity_mtpa is not None
+                and "capacity_mtpa" in source.fields_sourced
+            ):
+                fields.append("capacity_mtpa")
+                updates["capacity_mtpa"] = alias.capacity_mtpa
+            if fields:
+                citations.append(source.model_copy(update={"fields_sourced": fields}))
+        if not updates:
             return target
-        citations = [
-            s.model_copy(update={"fields_sourced": ["status"]})
-            for s in alias.sources
-            if "status" in s.fields_sourced
-        ]
-        return target.model_copy(
-            update={"status": alias.status, "sources": [*target.sources, *citations]}
-        )
+        updates["sources"] = [*target.sources, *citations]
+        return target.model_copy(update=updates)
 
     def _row_to_terminal(self, row: pd.Series) -> LNGTerminal:
         """Convert a DataFrame row to an LNGTerminal instance.
@@ -233,6 +249,8 @@ class TerminalLoader:
             # fields the source states, with the date it was opened.
             verified = self._get_optional_str(row, "verified_fields") or ""
             sourced_fields = [f for f in verified.split(";") if f]
+            if pd.isna(row.get("capacity_mtpa")):
+                sourced_fields = [f for f in sourced_fields if f != "capacity_mtpa"]
             accessed = self._get_optional_str(row, "source_accessed_date")
             if accessed:
                 access_date = date.fromisoformat(accessed)
