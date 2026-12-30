@@ -61,3 +61,19 @@ by the production-name reference. No well-download mapping is qualified for
 `6E`, `7B`, `7C` or `8A`; these names produce a validation error before any
 filtered request. They remain valid production names. CLI district input and
 endpoint lookup share the validator's case and whitespace normalization.
+
+## Local snapshot, offline
+
+`worldenergydata.texas_rrc.local_snapshot` reads a raw snapshot folder (`--root`,
+then `WED_TEXAS_RRC_ROOT`, then `<data root>/modules/texas_rrc`) without the network.
+Units and API numbers follow the Commission's PDQ and Wellbore Query manuals.
+`PDQLoader().iter_local_snapshot()` streams lease-month rows from `PDQ_DSV.zip`.
+
+- `worldenergydata texas-rrc snapshot-status [--check-tables] --output data/modules/texas_rrc`
+  writes the inventory, record count, raw files date and freshness the scorecard reads.
+- `worldenergydata texas-rrc refresh-capped -s wellbore_query -s drilling_permits --output-root DIR`
+  reads each file's listed size first and refuses anything above 2 GiB (the PDQ dump is 3.43 GB).
+- `worldenergydata texas-rrc check-published --field 85280300 --start 202401 --end 202604`
+  compares fields and state totals with the Commission's published figures.
+
+Measured results and what is not checked: `data/modules/texas_rrc/README.md`.
