@@ -66,7 +66,7 @@ def test_hydrate_low_for_warm_shallow_dead_oil():
         name="WarmOil",
         water_depth_m=60.0,
         fluid_type=FluidType.OIL,
-        gor_scf_stb=50.0,
+        gor_scf_stb=0.0,  # dead oil: gas in solution counts as gas (#2951)
     )
     risk = screen_hydrate_risk(c, TH)
     assert risk.severity == RiskSeverity.LOW
@@ -93,7 +93,9 @@ def test_hydrate_warm_gassy_field_not_escalated_by_offset_or_sour():
     )
     risk = screen_hydrate_risk(c, TH)
     assert risk.metrics["subcooling_c"] <= 0
-    assert risk.severity == RiskSeverity.LOW
+    # Not escalated, and not LOW either: no water content or hydrate curve (#2951).
+    assert risk.severity == RiskSeverity.NOT_EVALUATED
+    assert not risk.drivers
 
 
 # --------------------------------------------------------------------------- #
@@ -148,7 +150,7 @@ def test_slugging_low_for_short_oil_line():
     c = FieldConcept(
         name="Stable",
         fluid_type=FluidType.OIL,
-        gor_scf_stb=100.0,
+        gor_scf_stb=0.0,  # dead oil; GOR 100 is NOT_EVALUATED (#2951)
         distance_to_host_km=2.0,
         plateau_rate_boed=60000.0,
     )
