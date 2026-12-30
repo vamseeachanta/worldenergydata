@@ -393,7 +393,7 @@ def test_write_recomputes_derived_columns(tmp_path):
 
 @pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.name)
 def test_tables_stay_out_of_the_field_crosswalk(spec):
-    """The field crosswalk treats any curated PROJECT or PROJECT_ID column as an offshore project."""
+    """The field crosswalk reserves PROJECT and PROJECT_ID for offshore projects."""
     for name in (spec.csv, spec.sources_csv):
         header, _ = read(name)
         assert not {"PROJECT", "PROJECT_ID"} & set(header), name
