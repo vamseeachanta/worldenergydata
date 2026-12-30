@@ -900,28 +900,40 @@ def test_name_resolves_all_integer_ids_without_matching_invalid_aliases(manager)
 
 
 @pytest.mark.parametrize(
-    "dates,hour",
+    "dates,latest_time",
     [
-        (["2024-01", "2024-02"], 0),
-        (["1/1/2024", "2/1/2024"], 0),
-        (["01/01/2024 08:00:00", "02/01/2024 08:00:00"], 8),
+        (["2024-01", "2024-02"], (0, 0)),
+        (["1/1/2024", "2/1/2024"], (0, 0)),
+        (["01/01/2024 08:00:00", "02/01/2024 08:00:00"], (8, 0)),
+        (["1/1/2024 8:00:00 AM", "2/1/2024 1:15:00 PM"], (13, 15)),
+        (["2024/01/01", "2024/02/01"], (0, 0)),
+        (["2024-1-1", "2024-2-1"], (0, 0)),
     ],
 )
-def test_production_date_formats(manager, tmp_path, dates, hour):
-    frame = pd.DataFrame(
-        {"well_id": ["W1", "W1"], "date": dates, "oil_production": [100, 300]}
+def test_production_date_formats(tmp_path, dates, latest_time):
+    from worldenergydata.well_production_dashboard.well_production import (
+        WellDashboardConfig,
+        WellProductionDashboard,
     )
+
+    dashboard = WellProductionDashboard(
+        WellDashboardConfig(title="Production", enable_verification=False)
+    )
+    dashboard.load_well_data(
+        pd.DataFrame(
+            {"well_id": ["W1", "W1"], "date": dates, "oil_production": [100, 300]}
+        )
+    )
+    frame = dashboard.get_well_data("W1")
     bounds = (datetime(2023, 12, 1), datetime(2024, 3, 1))
     selector = DateRangeSelector()
     pd.testing.assert_frame_equal(selector.filter_by_date_range(frame, *bounds), frame)
-    latest = pd.DataFrame({"date": [datetime(2024, 2, 1, hour)]})
+    latest = pd.DataFrame({"date": [datetime(2024, 2, 1, *latest_time)]})
     assert selector.calculate_freshness(frame) == selector.calculate_freshness(latest)
     config = ExportConfiguration(
         formats=["json"], date_range=bounds, include_verification=False
     )
-    (result,) = manager.export_batch(
-        {"well_data": frame}, str(tmp_path / "dates"), config
-    )
+    (result,) = dashboard.export_dashboard(str(tmp_path / "dates"), config)
     assert result.success, result.error_message
     report = json.loads((tmp_path / "dates.json").read_text())
     assert report["summary"]["total_production_oil"] == 400

@@ -32,26 +32,32 @@ def _observation_time(value, *, local_zone: tzinfo | None = None) -> pd.Timestam
     """Parse one recorded date, returning wall time for selection or UTC for age.
 
     Accept date, datetime, Timestamp, datetime64, YYYY-MM (first day),
-    and ISO or US M/D/YYYY dates with optional times and offsets. Missing
-    observations are NaT. Pass None for wall time or a tzinfo for UTC
-    conversion, preserving the local fold.
+    YYYYMMDD, YYYY-M-D, YYYY/M/D and US M/D/YYYY. Dates may include an
+    ISO clock and offset. US dates also accept h:mm[:ss] AM/PM. Bare times and
+    non-date values raise ValueError. Missing observations return NaT.
+    Pass None for wall time or a tzinfo for UTC, preserving the local fold.
     """
     if local_zone is not None and not isinstance(local_zone, tzinfo):
         raise ValueError("Expected a local time zone")
     if isinstance(value, str):
         value = value.strip()
-        # Normalize only the calendar part. One strict parser handles the
-        # time and offset without inferring today's date for a bare clock.
+        # Require a calendar before parsing the clock. A bare time would
+        # otherwise silently acquire today's date.
         calendar = value.partition("T")[0].partition(" ")[0]
-        if "/" in calendar:
+        if "/" in calendar[:3]:
             day = datetime.strptime(calendar, "%m/%d/%Y").date().isoformat()
-        elif len(value) == 7 and value[4] == "-":
-            day = value + "-01"
-        else:
-            day = calendar
-        if not ValidationRules._is_date_string(day):
-            raise ValueError(f"Invalid observation date: {value!r}")
-        stamp = pd.to_datetime(day + value[len(calendar) :], format="ISO8601")
+            value = day + value[len(calendar) :]
+        elif not ValidationRules._is_date_string(calendar):
+            # The ISO parser handles unpadded fields and month precision,
+            # but also accepts a bare year. Require at least a month.
+            layout = "%Y-%m" if len(value) == 7 else "%Y-%m-%d"
+            datetime.strptime(calendar.replace("/", "-"), layout)
+
+        fmt = "ISO8601"
+        if value.upper().endswith((" AM", " PM")):
+            clock = "%I:%M:%S" if value.count(":") == 2 else "%I:%M"
+            fmt = f"%Y-%m-%d {clock} %p"
+        stamp = pd.to_datetime(value, format=fmt)
     elif isinstance(value, (date, np.datetime64)):
         stamp = pd.Timestamp(value)
     elif (
