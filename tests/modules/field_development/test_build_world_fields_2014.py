@@ -154,19 +154,86 @@ def test_rebuild_applies_snapshot_corrections_before_publication():
     assert out.WATER_DEPTH_M.tolist() == ["", "152", "", ""]
     assert out.COUNTRY_CODE.tolist() == ["NG", "BR", "GH", "GB"]
     assert out.DISCOVERY_YEAR.iloc[-1] == "1975"
-    facilities = builder._read(builder.OUT / "world_facilities_2014.csv").rename(
-        columns={
-            "SOURCE_PROJECT_ID": "FACILITY_ID",
-            "STATUS": "CURRENT_STATUS",
-            "BLOCK": "LOCATION",
-        }
+    disputed = (
+        source.iloc[[0] * 4]
+        .reset_index(drop=True)
+        .assign(
+            FIELD_KEY=["OGF-0264", "OGF-0414", "OGF-1246", "OGF-1836"],
+            WATER_DEPTH_M=["371", "2200", "1495", "640"],
+        )
     )
-    facilities = facilities[facilities.FACILITY_KEY == "OGP-0006"].assign(
-        COUNTRY="Niger", COUNTRY_CODE="NE", WATER_DEPTH_M="900", SERVED_PROJECT_ID="708"
+    assert not builder.build_fields(
+        disputed, pd.DataFrame(columns=LINK_COLUMNS)
+    ).WATER_DEPTH_M.any()
+    congo = source.iloc[:3].assign(
+        FIELD_KEY=["OGF-0158", "OGF-1995", "OGF-2041"], COUNTRY="DRC", COUNTRY_CODE="CD"
     )
-    corrected = builder.build_facilities(facilities)
-    assert corrected.COUNTRY.tolist() == ["Nigeria"]
-    assert corrected.WATER_DEPTH_M.tolist() == [""]
+    corrected = builder.build_fields(congo, pd.DataFrame(columns=LINK_COLUMNS))
+    assert corrected.COUNTRY.tolist() == ["Congo"] * 3
+    assert corrected.COUNTRY_CODE.tolist() == ["CG"] * 3
+
+
+def test_world_match_requires_a_project_identifier():
+    keys = pd.Series(["OGF-2149"])
+    links = pd.DataFrame(
+        [("OGF-2149", "world_project", "", "matched")], columns=LINK_COLUMNS
+    )
+    for bad in [*BAD, "", "   ", "None", "null", "N/A", ";;", "a\x00b"]:
+        with pytest.raises(ValueError, match="project ID"):
+            builder.confirmation(
+                links.assign(PUBLIC_ID=pd.Series([bad], dtype=object)), keys
+            )
+    with pytest.raises(ValueError, match="PUBLIC_ID"):
+        builder.confirmation(links.drop(columns="PUBLIC_ID"), keys)
+    valid = links.assign(FIELD_KEY="OGF-2031", PUBLIC_ID="Verdande")
+    assert builder.confirmation(valid, keys).CONFIRMATION.tolist() == ["not_confirmed"]
+    for project in ("Johan Castberg (Skrugard)", np.int32(42)):
+        valid = links.assign(FIELD_KEY="F", PUBLIC_ID=project)
+        assert builder.confirmation(valid, pd.Series(["F"])).CONFIRMATION.tolist() == [
+            "confirmed"
+        ]
+
+
+def test_public_build_neither_needs_nor_writes_facilities(tmp_path):
+    fields = (
+        builder._read(builder.OUT / "world_fields_2014.csv")
+        .tail(1)
+        .rename(
+            columns={
+                "SOURCE_PROJECT_ID": "FIELD_ID",
+                "STATUS": "CURRENT_STATUS",
+                "HOST_TYPE": "PROJECT_HOST_TYPES",
+            }
+        )
+    )
+    fields.to_csv(tmp_path / "fields.csv", index=False)
+    pd.DataFrame(columns=LINK_COLUMNS).to_csv(tmp_path / "links.csv", index=False)
+    export = tmp_path / "empty.csv"
+    export.write_text("BOEM_FIELD,WDEP\n")
+    out = tmp_path / "out"
+    assert (
+        builder.main(
+            [
+                "--source",
+                str(tmp_path),
+                "--out",
+                str(out),
+                "--retrieved",
+                "2026-12-30",
+                "--sodir-facilities",
+                str(export),
+                "--sodir-wellbores",
+                str(export),
+                "--atlas-sands",
+                str(export),
+            ]
+        )
+        == 0
+    )
+    assert {p.name for p in out.iterdir()} == {
+        "world_fields_2014.csv",
+        "world_fields_2014_depth_check.csv",
+    }
 
 
 def test_source_ids_and_years_reject_wrong_scalar_types():
@@ -219,3 +286,48 @@ def test_loader_rejects_embedded_garbage_and_invalid_dates(tmp_path):
         (None, None),
         (None, None),
     ]
+
+
+def test_invalid_inputs_cannot_reach_public_output():
+    fields = builder._read(builder.OUT / "world_fields_2014.csv").head(1)
+    for bad in [*BAD[:12], "", "  ", "bad\x00value"]:
+        for column in ("FIELD_KEY", "SOURCE_URL", "SNAPSHOT_DATE"):
+            with pytest.raises(ValueError):
+                builder.validate(
+                    fields.assign(**{column: pd.Series([bad], dtype=object)})
+                )
+        with pytest.raises(ValueError):
+            builder.main([bad])
+        if bad is not None:
+            with pytest.raises(ValueError):
+                subseaiq._load_facility_picks(bad)
+        assert not subseaiq._is_gom(bad)
+    with pytest.raises(ValueError):
+        builder.validate(fields.drop(columns="SOURCE_URL"))
+
+
+def test_compiled_text_columns_reject_non_csv_values():
+    fields = (
+        builder._read(builder.OUT / "world_fields_2014.csv")
+        .head(1)
+        .rename(
+            columns={
+                "SOURCE_PROJECT_ID": "FIELD_ID",
+                "STATUS": "CURRENT_STATUS",
+                "HOST_TYPE": "PROJECT_HOST_TYPES",
+            }
+        )
+    )
+    for column in (
+        "COUNTRY",
+        "COUNTRY_CODE",
+        "FIELD_NAME",
+        "BLOCK",
+        "PROJECT_HOST_TYPES",
+    ):
+        for bad in [*BAD[:12], "bad\x00value"]:
+            with pytest.raises(ValueError):
+                builder.build_fields(
+                    fields.assign(**{column: pd.Series([bad], dtype=object)}),
+                    pd.DataFrame(columns=LINK_COLUMNS),
+                )

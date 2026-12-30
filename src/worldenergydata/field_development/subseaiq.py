@@ -13,9 +13,9 @@ The crosswalk parses the first ``BLOCK`` into an area and block number
 A BOEM field may span several blocks, and names can recur on other leases.
 
 By default the readers use the public 2014 world field list,
-``data/modules/offshore_assets/curated/world_fields_2014.csv`` with
-``world_facilities_2014.csv``: compiled by AceEngineer from public web pages,
-every row citing its subseaiq.com page, snapshot 7 August 2014. The public
+``data/modules/offshore_assets/curated/world_fields_2014.csv``, compiled by AceEngineer
+from public web pages, each row citing its subseaiq.com page,
+snapshot 7 August 2014. The public
 table leaves suspect depths blank. ``WORLDENERGYDATA_OFFSHORE_ASSETS_DIR`` or
 ``WORLDENERGYDATA_PRIVATE_DATA_DIR`` selects a private catalog instead
 (``curated/fields.csv`` and ``curated/production_facilities.csv``).
@@ -94,7 +94,6 @@ if not (PUBLIC_CURATED / "world_fields_2014.csv").is_file():
             PUBLIC_CURATED = Path(entry.locate()).parent
             break
 PUBLIC_FIELDS = PUBLIC_CURATED / "world_fields_2014.csv"
-PUBLIC_FACILITIES = PUBLIC_CURATED / "world_facilities_2014.csv"
 PUBLIC_SOURCE = (
     "AceEngineer 2014 world field list (public web pages, subseaiq.com, "
     "snapshot 2014-08-07)"
@@ -133,13 +132,28 @@ def _row_id(row: dict) -> str:
 
 
 def _is_gom(row: dict) -> bool:
-    """Accept CSV rows with explicit Y, else require US and a Gulf block."""
+    """Accept a CSV dict with text flag Y or, absent a flag, US and a Gulf block."""
+    if not isinstance(row, dict):
+        return False
     if "US_GOM_FLAG" in row:
         flag = row["US_GOM_FLAG"]
         return _has_text(flag) and flag.strip() == "Y"
     country, block = row.get("COUNTRY_CODE"), row.get("BLOCK")
     if not (_has_text(country) and country.strip() == "US" and _has_text(block)):
         return False
+    # These complete snapshot labels identify a Gulf area but do not pass
+    # the strict block parser. Never infer a numeric match from a qualifier.
+    if block.strip().upper() in {
+        "GARDEN BANKS 344 EAST",
+        "GARDEN BANKS 344 WEST",
+        "GALVESTON AREA 277L",
+        "LLOYD RIDGE 1/2",
+        "GREEN CANYON 823 / GREEN CANYON 867",
+        "MISSISSIPPI CANYON 519 (WELL #1), 563",
+        "MISSISSIPPI CANYON 519 (WELL #2)",
+        "GREEN CANYON 727/728",
+    }:
+        return True
     # State lease, shortened canyon name and High Island A blocks have no
     # ordinary numeric BOEM key. Do not invent a key for these rows.
     first = block.upper().split(",")[0].strip()
@@ -296,7 +310,9 @@ def _float(text: object) -> Optional[float]:
 def _load_facility_picks(
     facilities_csv: Optional[Path] = None,
 ) -> dict[str, tuple[Optional["ConceptType"], Optional[str]]]:
-    """Map project id → (concept_type, operator) from the facility table.
+    """Read a nonblank CSV path (str or Path), or None for a private setting.
+
+    Without either input there are no operator or concept labels.
 
     A field may have several facilities; the concept is chosen by
     :data:`_CONCEPT_PRIORITY` (subsea-tieback wins — the field ties back to a host).
@@ -307,7 +323,7 @@ def _load_facility_picks(
     elif _private_selected():
         path = _curated_dir() / "production_facilities.csv"
     else:
-        path = PUBLIC_FACILITIES
+        return {}
     picks: dict[str, tuple[Optional[ConceptType], Optional[str]]] = {}
     by_field: dict[str, list[tuple[int, ConceptType, Optional[str]]]] = {}
     with open(path, newline="", encoding="utf-8") as fh:
@@ -339,6 +355,8 @@ def load_subseaiq_fields(
             by project ID and resolves US regions from BLOCK for host matching.
             False retains COUNTRY for callers with their own block evidence.
         facilities_csv: Same path rules for production_facilities.csv.
+            No companion is bundled. With no path or private setting, operator
+            and concept remain absent even when resolving regions.
 
     Returns:
         One :class:`FieldConcept` per field (rows with an empty name are skipped).
@@ -373,11 +391,7 @@ def iter_field_blocks(
     path = _curated_fields_path(csv_path)
     public = path.resolve() == PUBLIC_FIELDS.resolve()
     source = PUBLIC_SOURCE if public else PRIVATE_SOURCE
-    picks = {}
-    if enrich_facilities and (
-        facilities_csv is not None or public or _private_selected()
-    ):
-        picks = _load_facility_picks(facilities_csv)
+    picks = _load_facility_picks(facilities_csv) if enrich_facilities else {}
     with open(path, newline="", encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
             name = (row.get("FIELD_NAME") or "").strip()

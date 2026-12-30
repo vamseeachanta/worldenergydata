@@ -1,7 +1,7 @@
 # World field list of 2014
 
-**The 7 August 2014 snapshot contains 2,149 fields in 83 countries and 836
-facilities.** Of the 1,727 fields with a usable catalogue depth, 240 can be
+**The 7 August 2014 snapshot contains 2,149 fields in 82 countries.**
+Of the 1,723 fields with a usable catalogue depth, 240 can be
 compared with regulator depths. Of those, 203 (84.6%) agree within 5%.
 The comparison covers Norway and the US Gulf. It cannot establish accuracy
 elsewhere or current engineering conditions.
@@ -9,13 +9,12 @@ elsewhere or current engineering conditions.
 | Table | Rows | Contents |
 |---|---:|---|
 | [Fields](world_fields_2014.csv) | 2,149 | Name, location, depth in metres, fluid, dates, host type and public matches |
-| [Facilities](world_facilities_2014.csv) | 836 | Name, operator, host type, location, depth in metres, fluid and status dates |
 | [Depth check](world_fields_2014_depth_check.csv) | 240 | Catalogue depth, regulator depth, basis, source and difference |
 
 ## Origin and limits
 
-AceEngineer compiled facts from public web pages. Each field and facility
-cites its historical subseaiq.com address in `SOURCE_URL`. `SNAPSHOT_DATE`
+AceEngineer compiled facts from public web pages. Each field cites
+its historical subseaiq.com address in `SOURCE_URL`. `SNAPSHOT_DATE`
 dates the collection and `STATUS_AS_OF` dates the page's information when
 known. The original pages are no longer reliably accessible. Treat
 uncorroborated transcriptions as unverified. The corrections and public
@@ -23,25 +22,38 @@ matches below are later annotations.
 
 The [owner's decision of 30 December 2026](https://github.com/vamseeachanta/worldenergydata/issues/2954#issuecomment-8206602962)
 authorizes the abstracted field list. No other licence is claimed. The raw
-export, descriptions, costs, pictures, contacts, host register, rigs, jackups,
-centroids, coverage summary and crosswalks are excluded.
+export, production facilities, host register, rigs, jackups, centroids,
+coverage summary and historical crosswalks remain withheld. The field list
+retains project host categories. It contains no facility records or operators.
+
+The separate facility table lacks explicit publication clearance. Its
+depths need independent review before reuse. Five rows span three project IDs absent
+from the field list. Two IDs each occur twice and the third occurs once.
+These rows cannot be assigned to a field by project ID.
 
 ## Corrections and missing depths
 
-Sources below were checked on 30 December 2026. The builder leaves disputed
-water depths blank instead of substituting well depths or estimates. This
-accounts for nine of the 422 missing field depths. The screen included
-every field at or above 3,000 m and all facilities at that threshold.
+The builder leaves disputed water depths blank. Of 426 missing values,
+413 were absent and 13 were withheld after review. The screen included
+every field at or above 3,000 m. Source checks are dated 30 December 2026.
+The four new exclusions and three country changes below were checked
+against the linked publications. Earlier checks rely on the prior review.
 
 | Row | Decision and evidence |
 |---|---|
-| Aje, OGF-0022 and OGP-0006 | Use Nigeria (NG) and retain YFP. The [OML 113 agreement](https://www.sec.gov/Archives/edgar/data/1029023/000119312504197144/dex102.htm) names the operator in §8.1.9. Neither 914 m nor 900 m was verified. |
+| Maari, OGF-1246 | Withhold 1,495 m. [OMV](https://www.omv.com/en/media/press-releases/2014/first-oil-from-the-maari-growth-project) reports 100 m. |
+| Ceiba, OGF-0414 | Withhold 2,200 m. [Oil & Gas Journal](https://www.ogj.com/general-interest/news/55360028/panoro-to-acquire-non-operated-interest-in-assets-offshore-equatorial-guinea-from-kosmos) reports 600–800 m. |
+| Blackbird, OGF-0264 | Withhold 371 m. The [UK development record](https://assets.publishing.service.gov.uk/media/5a74b7cbed915d502d6ca6b4/NexenBlackbird.pdf#page=1) gives 110 m. |
+| St. Malo, OGF-1836 | Withhold 640 m. [Statoil](https://www.sec.gov/Archives/edgar/data/1140625/000114062512000033/sto_20-f11.htm) places the field in Walker Ridge 678 at about 2,000 m. |
+| Azurite, OGF-0158 and Turquoise Marine, OGF-1995 | [Azurite](https://www.offshore-mag.com/vessels/article/16787245/worlds-first-fdpso-leaves-yard) and [Turquoise Marine](https://www.ogj.com/exploration-development/discoveries/article/17277761/murphy-oil-makes-oil-find-off-congo-brazzaville) are on Mer Profonde Sud in the Republic of Congo. Use Congo (CG) per [UN M49](https://unstats.un.org/unsd/methodology/m49/overview/). |
+| Viodo, OGF-2041 | Use Congo (CG). [Pharos](https://www.pharos.energy/investors/press-releases/new-exploitation-permits-offshore-congo-brazzaville/) places Marine XI off Congo-Brazzaville. |
+| Aje, OGF-0022 | Use Nigeria (NG). The 914 m field depth remains unverified. |
 | Huna, OGF-0943 | Use Brazil (BR). [JOGMEC, p. 5](https://journal.jogmec.go.jp/content/300521100.pdf#page=5) identifies Huna in BM-C-42 at 152 m. |
 | Crawford, OGF-0502 | Use 1975 for discovery. [Petrofac](https://www.investegate.co.uk/announcement/rns/petrofac-ltd---pfc/re-investment-in-oil-field/1255150) identifies well 9/28-2 and production from 1989. |
 | Alvheim, OGF-0058 | Withhold 410 m. The Sodir fixed-facility median is 124 m. A feet error is plausible since 410 ft converts to 125.0 m. |
 | Dahoma, OGF-0531 | [Tullow](https://www.tullowoil.com/media/press-releases/dahoma-1-exploration-well-results/) gives 4,390 m total depth and 1,564 m of water. |
 | Oki East, OGF-1485 | [ERHC](https://www.sec.gov/Archives/edgar/data/799235/000114036110001461/ex99_1.htm) gives 12,600 ft total depth (3,840.5 m) and 6,800 ft of water (2,072.6 m). |
-| Yosemite, OGF-2122 | Withhold 3,414 m. [MMS, Deepwater Gulf of Mexico 2004](https://www.boem.gov/sites/default/files/boem-newsroom/Library/Publications/2004/2004-021.pdf) lists 4,150 ft (1,264.9 m) at GC516. |
+| Yosemite, OGF-2122 | Withhold 3,414 m. [MMS, 2008 table](https://www.boem.gov/sites/default/files/boem-newsroom/Library/Publications/2008/2008-013.pdf#page=96) lists 4,150 ft (1,264.9 m) at GC516. |
 | Benjarong, OGF-0234 | Withhold 3,220 m. [FAO, p. 347](https://www.fao.org/4/an020e/an020e.pdf#page=347) describes the shallow Gulf of Thailand. The exact well depth remains unverified. |
 | San Marcos, OGF-1703 | Withhold 4,326 m. The [BSEE borehole export](https://www.data.bsee.gov/Well/Files/BoreholeRawData.zip) records 4,323 ft (1,317.7 m) for API 608174126700, MC983, in 2013. |
 | Papa, OGF-1544 and Kina, OGF-1082 | Withhold both 3,000 m values. [ESRF, p. 7](https://esrf.or.tz/wp-content/uploads/2021/05/Discussion051.pdf#page=7) lists Papa-1 at 2,138 m. Kina's depth remains unverified. |
@@ -51,7 +63,9 @@ every field at or above 3,000 m and all facilities at that threshold.
 
 Candidates come from Sodir, BOEM and the repository's world projects table.
 Names within a country and US block references provide candidates. A name
-alone can refer to a different lease or discovery. The 34 retained world
+alone can refer to a different lease or discovery. The builder rejects
+matched project links without a project name or positive identifier. It
+does not independently determine project identity. The 34 retained world
 project names have country counterparts in the cost register and regional
 staging tables. Project phases and the original compiled links have not
 been independently reconstructed.
@@ -98,8 +112,9 @@ depth for the percentage. The inclusive 5% test uses unrounded depths.
 
 `load_subseaiq_fields()` uses the public tables in the checkout or installed
 wheel. Missing and rejected depths become `None`. With `enrich_facilities=True`,
-`SOURCE_PROJECT_ID` joins to facilities. A custom field file needs a companion
-file or a configured private catalogue for enrichment. Either
+the loader resolves US regions from strictly parsed Gulf blocks. Joining
+operators and concepts by project ID requires a separate `facilities_csv` or
+a configured private catalogue with `production_facilities.csv`. Either
 `WORLDENERGYDATA_OFFSHORE_ASSETS_DIR` or `WORLDENERGYDATA_PRIVATE_DATA_DIR`
 selects a private catalogue.
 
@@ -108,13 +123,19 @@ it requires a US country code and a recognized Gulf area. The 318 rows include
 [SE](https://www.data.boem.gov/Main/HtmlPage.aspx?page=boreholeFields),
 High Island A blocks, [Louisiana State 340](https://www.sec.gov/Archives/edgar/data/64279/000006427910000027/exhibit99_1.htm)
 and [Mississippi 431](https://deepgulfenergy.com/project/son-of-bluto-2/).
-Geographic inclusion alone does not assign a BOEM field code.
+Of 332 US rows, 307 have a recognized numeric Gulf key and 11 have
+geographic evidence only. The latter include eight qualified labels in
+Garden Banks, Galveston, Lloyd Ridge, Green Canyon and Mississippi Canyon.
+These labels identify the area but stay unparsed for matching, as do the
+three other exceptions. The crosswalk excludes 14 non-Gulf rows.
 
 See the [schema](../schema.yaml) and `scripts/field_development/build_world_fields_2014.py`.
-A full rebuild requires the original compiled CSVs. This revision replayed
-their published columns and candidate outcomes, then recomputed the depth
-check from the three regulator exports. The public tables cannot recover
-unpublished candidate details.
+A full rebuild requires compiled `fields.csv` and `links.csv` plus the three
+regulator exports. The builder writes only the field list and depth check.
+This revision replayed published field columns and accepted outcomes.
+None of the seven corrected rows appears in the prior regulator comparison,
+which is unchanged. The original candidates and raw transcriptions remain
+unverified.
 
 ## Continual improvement
 

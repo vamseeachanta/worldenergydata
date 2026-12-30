@@ -54,12 +54,13 @@ def test_wheel_ships_dem_tile_manifest(tmp_path: Path):
         "schema.yaml",
         "curated/WORLD_FIELDS_2014.md",
         "curated/world_fields_2014.csv",
-        "curated/world_facilities_2014.csv",
         "curated/world_fields_2014_depth_check.csv",
     )
     (tmp_path / assets / "curated").mkdir(parents=True)
     for name in public:
         shutil.copy(root / assets / name, tmp_path / assets / name)
+    # A stale copy in the build tree must not enter the distribution.
+    (tmp_path / assets / "curated/world_facilities_2014.csv").write_text("stale")
     subprocess.run(
         [
             sys.executable,
@@ -71,6 +72,9 @@ def test_wheel_ships_dem_tile_manifest(tmp_path: Path):
     )
     (wheel,) = (tmp_path / "dist").glob("*.whl")
     with ZipFile(wheel) as archive:
+        assert not any(
+            path.endswith("/world_facilities_2014.csv") for path in archive.namelist()
+        )
         member = (package / DEM_TILE_MANIFEST_PATH.name).as_posix()
         assert archive.read(member) == DEM_TILE_MANIFEST_PATH.read_bytes()
         for name in public:

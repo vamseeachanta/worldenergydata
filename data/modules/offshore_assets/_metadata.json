@@ -3,18 +3,18 @@
   "generated_at": "2026-12-30T00:00:00+00:00",
   "last_refresh": null,
   "record_count": null,
-  "file_count": 22,
-  "total_size_bytes": 656308,
+  "file_count": 23,
+  "total_size_bytes": 506086,
   "source_url": null,
   "format": ".csv,.md,.yaml",
   "has_external_data": false,
   "external_data_root": null,
-  "provenance": "2014 world field and facility snapshot compiled by AceEngineer from public web pages. Each row cites its historical subseaiq.com address. See curated/WORLD_FIELDS_2014.md for the publication decision of 30 Dec 2026, corrections, omitted depths and later regulator checks. Other historical scrape payloads and the unverified jackup replacement are withheld from public distribution. Independent regulator datasets retain their own source records. Independent support fleet facts cite operator sources per row.",
+  "provenance": "2014 world field list compiled by AceEngineer from public web pages. Each row cites its historical subseaiq.com address. See curated/WORLD_FIELDS_2014.md for the publication decision of 30 Dec 2026, corrections, omitted depths and later regulator checks. Production facilities, other historical scrape payloads and the unverified jackup replacement are withheld from public distribution. Independent regulator datasets retain their own source records. Independent support fleet facts cite operator sources per row.",
   "files": [
     {
       "name": "README.md",
       "path": "README.md",
-      "size_bytes": 5620,
+      "size_bytes": 5561,
       "modified": "2026-12-30"
     },
     {
@@ -50,7 +50,7 @@
     {
       "name": "WORLD_FIELDS_2014.md",
       "path": "curated/WORLD_FIELDS_2014.md",
-      "size_bytes": 8245,
+      "size_bytes": 10369,
       "modified": "2026-12-30"
     },
     {
@@ -74,6 +74,12 @@
     {
       "name": "drilling_rigs.csv.md",
       "path": "curated/drilling_rigs.csv.md",
+      "size_bytes": 261,
+      "modified": "2026-10-29"
+    },
+    {
+      "name": "fields.csv.md",
+      "path": "curated/fields.csv.md",
       "size_bytes": 261,
       "modified": "2026-10-29"
     },
@@ -102,6 +108,12 @@
       "modified": "2026-12-18"
     },
     {
+      "name": "production_facilities.csv.md",
+      "path": "curated/production_facilities.csv.md",
+      "size_bytes": 261,
+      "modified": "2026-10-29"
+    },
+    {
       "name": "subseaiq_bsee_block_crosswalk.csv.md",
       "path": "curated/subseaiq_bsee_block_crosswalk.csv.md",
       "size_bytes": 261,
@@ -120,15 +132,9 @@
       "modified": "2026-12-16"
     },
     {
-      "name": "world_facilities_2014.csv",
-      "path": "curated/world_facilities_2014.csv",
-      "size_bytes": 150856,
-      "modified": "2026-12-30"
-    },
-    {
       "name": "world_fields_2014.csv",
       "path": "curated/world_fields_2014.csv",
-      "size_bytes": 394624,
+      "size_bytes": 394535,
       "modified": "2026-12-30"
     },
     {
@@ -140,7 +146,7 @@
     {
       "name": "schema.yaml",
       "path": "schema.yaml",
-      "size_bytes": 35021,
+      "size_bytes": 33157,
       "modified": "2026-12-30"
     }
   ],
@@ -166,6 +172,12 @@
       "loader": "worldenergydata.field_development.data_availability.load_withheld_dataset"
     },
     {
+      "name": "fields.csv",
+      "status": "withheld",
+      "notice": "curated/fields.csv.md",
+      "loader": "worldenergydata.field_development.data_availability.load_withheld_dataset"
+    },
+    {
       "name": "host_facilities.csv",
       "status": "withheld",
       "notice": "curated/host_facilities.csv.md",
@@ -175,6 +187,12 @@
       "name": "jackups.csv",
       "status": "withheld",
       "notice": "curated/jackups.csv.md",
+      "loader": "worldenergydata.field_development.data_availability.load_withheld_dataset"
+    },
+    {
+      "name": "production_facilities.csv",
+      "status": "withheld",
+      "notice": "curated/production_facilities.csv.md",
       "loader": "worldenergydata.field_development.data_availability.load_withheld_dataset"
     },
     {

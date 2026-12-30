@@ -12,7 +12,9 @@ inputs, and compare its ranked picks to what was actually built.
 This is a *calibration* tool, not a unit of business logic: it measures how often
 the heuristics' top pick (and top-k) match reality, and exposes the confusion
 pattern so the priors can be tuned. The benchmark defaults to the public 2014
-field and facility snapshot unless a private catalogue is selected.
+field list, which has no bundled facility labels or host registry. For a
+historical back-test, select a private catalogue with those inputs or pass
+labelled fields directly.
 Mechanics are tested with synthetic inputs; historical accuracy is not
 established by those tests.
 
@@ -131,7 +133,7 @@ def compare_enrichment(
 
     Both runs retain the supplied label unless satellite name and location match.
     Pass fields with independently known pre-decision host distance and capacity.
-    The default catalog lacks these measurements, so both runs score alike.
+    The public list lacks these measurements and the required host registry.
     """
     if fields is None:
         fields = load_subseaiq_fields(enrich_facilities=True)

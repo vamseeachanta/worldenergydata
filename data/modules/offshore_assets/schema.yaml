@@ -1,7 +1,7 @@
 module: offshore_assets
-description: Offshore asset schemas. The 2014 world field and facility tables are
-  public; the other historical scrape payloads (hosts, rigs, jackups, centroids, coverage,
-  crosswalks) are withheld pending redistribution-terms review.
+description: Offshore asset schemas. The 2014 field list and depth comparison are
+  public. The raw export, production facilities and other historical payloads
+  remain withheld pending redistribution review.
 datasets:
 - name: entity_registry.csv
   path: <output-dir>/entity_registry.csv
@@ -985,7 +985,7 @@ datasets:
     required: false
   - name: HOST_TYPE
     type: string
-    description: Host types of facility rows on the same project, semicolon separated
+    description: Project host types in the field list, semicolon separated
     unit: ''
     required: false
   - name: CONFIRMATION
@@ -1019,90 +1019,6 @@ datasets:
   - name: BOEM_FIELD_CODE
     type: string
     description: Matched BOEM field name code, semicolon separated
-    unit: ''
-    required: false
-  - name: SOURCE_URL
-    type: string
-    description: Cited subseaiq.com page
-    unit: ''
-    required: true
-  - name: SNAPSHOT_DATE
-    type: date
-    description: Snapshot date, 2014-08-07 on every row
-    unit: ''
-    required: true
-- name: world_facilities_2014.csv
-  path: data/modules/offshore_assets/curated/world_facilities_2014.csv
-  format: csv
-  description: Production facilities of 2014 on the projects of world_fields_2014.csv;
-    same origin, basis and snapshot. Join on SOURCE_PROJECT_ID.
-  status: curated
-  as_of: '2014-08-07'
-  schema_version: 1
-  columns:
-  - name: FACILITY_KEY
-    type: string
-    description: AceEngineer key, OGP-NNNN, unique
-    unit: ''
-    required: true
-  - name: SOURCE_PROJECT_ID
-    type: integer
-    description: Project id in the cited page address
-    unit: ''
-    required: true
-  - name: FACILITY_NAME
-    type: string
-    description: Facility name as of 2014
-    unit: ''
-    required: true
-  - name: HOST_TYPE
-    type: string
-    description: Host type, for example FPSO, SPAR, TLP, FIXED PLATFORM
-    unit: ''
-    required: false
-  - name: OPERATOR
-    type: string
-    description: Operating company as of 2014
-    unit: ''
-    required: false
-  - name: COUNTRY
-    type: string
-    description: Country after documented corrections
-    unit: ''
-    required: true
-  - name: COUNTRY_CODE
-    type: string
-    description: ISO 3166-1 alpha-2
-    unit: ''
-    required: false
-  - name: BLOCK
-    type: string
-    description: Licence or block as written in 2014
-    unit: ''
-    required: false
-  - name: WATER_DEPTH_M
-    type: number
-    description: Catalogue water depth, blank if missing or quarantined
-    unit: m
-    required: false
-  - name: FLUID
-    type: string
-    description: Main fluid
-    unit: ''
-    required: false
-  - name: STATUS
-    type: string
-    description: Status as of STATUS_AS_OF
-    unit: ''
-    required: false
-  - name: STATUS_SINCE_YEAR
-    type: integer
-    description: Year the status began
-    unit: year
-    required: false
-  - name: STATUS_AS_OF
-    type: date
-    description: Date the cited page gave for its data (YYYY-MM-DD)
     unit: ''
     required: false
   - name: SOURCE_URL
@@ -1209,6 +1125,10 @@ withheld_datasets:
   status: withheld
   notice: curated/drilling_rigs.csv.md
   loader: worldenergydata.field_development.data_availability.load_withheld_dataset
+- name: fields.csv
+  status: withheld
+  notice: curated/fields.csv.md
+  loader: worldenergydata.field_development.data_availability.load_withheld_dataset
 - name: host_facilities.csv
   status: withheld
   notice: curated/host_facilities.csv.md
@@ -1216,6 +1136,10 @@ withheld_datasets:
 - name: jackups.csv
   status: withheld
   notice: curated/jackups.csv.md
+  loader: worldenergydata.field_development.data_availability.load_withheld_dataset
+- name: production_facilities.csv
+  status: withheld
+  notice: curated/production_facilities.csv.md
   loader: worldenergydata.field_development.data_availability.load_withheld_dataset
 - name: bsee_field_crosswalk.csv
   status: withheld

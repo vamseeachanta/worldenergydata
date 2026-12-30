@@ -53,10 +53,10 @@ diagram-as-code pipeline. ~70 sourced references + an uncertainty-flags section.
 
 - BSEE asset data (`data/modules/bsee/`), vessel fleet (`vessel_fleet/`), subsea
   hardware catalogs (`subsea/`), public FDP costs (`cost/`).
-- **World field list of 2014** (`data/modules/offshore_assets/curated/world_fields_2014.csv`
-  and `world_facilities_2014.csv`, public): 2,149 fields and 836 facilities,
-  snapshot 7 August 2014 with documented corrections, compiled by AceEngineer from
-  public web pages, each row citing its subseaiq.com page. See
+- **World field list of 2014** (`data/modules/offshore_assets/curated/world_fields_2014.csv`)
+  covers 2,149 fields in 82 countries with 1,723 usable water depths.
+  AceEngineer compiled the 7 August 2014 snapshot from public web pages.
+  Each row cites its historical subseaiq.com address. See
   [the notes](../../../data/modules/offshore_assets/curated/WORLD_FIELDS_2014.md)
   for its origin, the check against public lists and the depth check against
   Sodir and BOEM. The Gulf crosswalk selects 318 rows by explicit flag
@@ -66,7 +66,9 @@ diagram-as-code pipeline. ~70 sourced references + an uncertainty-flags section.
 
 `subseaiq.load_subseaiq_fields()` reads the public 2014 table with no setting.
 It returns `None` for missing or quarantined depths. The installed wheel
-includes the tables. Pass `facilities_csv` to enrich an independent field file.
+includes the field list and depth check. Production facilities remain withheld.
+To add concepts and operators, pass `enrich_facilities=True` and a separate
+`facilities_csv`, or configure a private catalog with a companion file.
 To read a private catalog instead, set
 `WORLDENERGYDATA_OFFSHORE_ASSETS_DIR=/path/to/private/offshore_assets`
 or set its parent with `WORLDENERGYDATA_PRIVATE_DATA_DIR=/path/to/private`.

@@ -2,7 +2,7 @@
 version: 1.0.0
 report_date: '2026-12-30'
 total_modules: 20
-total_datasets: 229
+total_datasets: 231
 modules:
   bsee:
     module: bsee
@@ -2042,6 +2042,20 @@ modules:
       update_frequency: on_demand
       owner_job: Offshore reference rights review
       article_series: Offshore system
+    - name: fields
+      path: data/modules/offshore_assets/curated/fields.csv
+      format: csv
+      description: Fields
+      row_count: null
+      source: curated/fields.csv.md
+      last_refreshed: null
+      status: draft
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+      owner_job: Offshore reference rights review
+      article_series: Offshore system
     - name: world_fields_2014
       path: data/modules/offshore_assets/curated/world_fields_2014.csv
       format: csv
@@ -2051,8 +2065,8 @@ modules:
       last_refreshed: '2026-12-30'
       status: draft
       availability: tracked
-      known_gaps: '2014 snapshot with documented corrections. 422 fields lack a usable depth. 1,725 have no candidate. Original pages are unverified.'
-      license: 'Compiled by AceEngineer from public web pages. Basis: owner statement of 30 Dec 2026 that we abstracted the data and hold full rights. No other licence claimed.'
+      known_gaps: '2014 snapshot with documented corrections. 426 fields lack a usable depth. 1,725 have no candidate. Original pages are unverified.'
+      license: 'Compiled by AceEngineer from public web pages. Basis: owner statement of 30 Dec 2026 that the abstracted field list may be published. No other licence claimed.'
       update_frequency: static
       owner_job: scripts/field_development/build_world_fields_2014.py
       article_series: Offshore system
@@ -2084,19 +2098,19 @@ modules:
       update_frequency: on_demand
       owner_job: Offshore reference rights review
       article_series: Offshore system
-    - name: world_facilities_2014
-      path: data/modules/offshore_assets/curated/world_facilities_2014.csv
+    - name: production_facilities
+      path: data/modules/offshore_assets/curated/production_facilities.csv
       format: csv
-      description: Production facilities as of 2014 on the projects of the world field list
-      row_count: 836
-      source: 'SOURCE_URL (subseaiq.com page, snapshot 2014-08-07) per row; curated/WORLD_FIELDS_2014.md'
-      last_refreshed: '2026-12-30'
+      description: Production facilities
+      row_count: null
+      source: curated/production_facilities.csv.md
+      last_refreshed: null
       status: draft
-      availability: tracked
-      known_gaps: '2014 snapshot with documented corrections. Operator and status may have changed since.'
-      license: 'Compiled by AceEngineer from public web pages. Basis: owner statement of 30 Dec 2026 that we abstracted the data and hold full rights. No other licence claimed.'
-      update_frequency: static
-      owner_job: scripts/field_development/build_world_fields_2014.py
+      availability: withheld
+      known_gaps: Redistribution review pending. Notice only.
+      license: Unverified
+      update_frequency: on_demand
+      owner_job: Offshore reference rights review
       article_series: Offshore system
     - name: world_fields_2014_depth_check
       path: data/modules/offshore_assets/curated/world_fields_2014_depth_check.csv

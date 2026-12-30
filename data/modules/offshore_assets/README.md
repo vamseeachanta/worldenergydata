@@ -2,10 +2,10 @@
 
 ## World field list of 2014 (public)
 
-[Fields](curated/world_fields_2014.csv) | [Facilities](curated/world_facilities_2014.csv) | [Depth check](curated/world_fields_2014_depth_check.csv) | [Notes](curated/WORLD_FIELDS_2014.md) | [Schema](schema.yaml)
+[Fields](curated/world_fields_2014.csv) | [Depth check](curated/world_fields_2014_depth_check.csv) | [Notes](curated/WORLD_FIELDS_2014.md) | [Schema](schema.yaml)
 
-The 7 August 2014 snapshot has 2,149 fields in 83 countries and 836 facilities.
-After screening, 1,727 fields have a water depth. Public lists confirm 279
+The 7 August 2014 snapshot has 2,149 fields in 82 countries.
+After screening, 1,723 fields have a water depth. Public lists confirm 279
 fields. Of 240 regulator comparisons, 203 (84.6%) agree within 5%.
 
 AceEngineer compiled the facts from public pages. Each row carries its
@@ -16,8 +16,8 @@ and remaining uncertainties.
 ## Withheld
 
 The rest of the historical offshore asset data set is held privately pending
-redistribution-terms review: host, rig, jackup, centroid, coverage and
-crosswalk payloads are withheld from this public tree. Notices beside the
+redistribution review. The raw fields, production facilities, hosts, rigs,
+jackups, centroids, coverage and crosswalks remain withheld. Notices beside the
 former CSV locations identify the unavailable inputs.
 
 The later contractor jackup replacement is also withheld: retained input bytes,

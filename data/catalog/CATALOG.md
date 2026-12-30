@@ -180,14 +180,15 @@ Historical counts come from earlier inventories.
 | `offshore_assets/curated/country_centroids.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/coverage_summary.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/drilling_rigs.csv` | not established | draft / withheld | unknown |
+| `offshore_assets/curated/fields.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/host_facilities.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/jackups.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/lt_reserves_discovery.csv` | 11 | draft | current 2026-12-18 |
 | `offshore_assets/curated/lt_reserves_discrepancies.csv` | 3 | draft | current 2026-12-18 |
+| `offshore_assets/curated/production_facilities.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/subseaiq_bsee_block_crosswalk.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/subseaiq_hosts.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/support_fleet.csv` | 30 | curated | current 2026-12-16 |
-| `offshore_assets/curated/world_facilities_2014.csv` | 836 | draft | static 2026-12-30 |
 | `offshore_assets/curated/world_fields_2014.csv` | 2,149 | draft | static 2026-12-30 |
 | `offshore_assets/curated/world_fields_2014_depth_check.csv` | 240 | draft | on_demand 2026-12-30 |
 | `offshore_value_chain/curated/company_financials.csv` | 159 | draft | current 2026-12-18 |

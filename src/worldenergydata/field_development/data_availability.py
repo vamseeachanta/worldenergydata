@@ -3,14 +3,19 @@
 from pathlib import Path
 from typing import NoReturn
 
+from worldenergydata.field_development.catalog_validation_common import require
+from worldenergydata.field_development.site_environment import _has_text
+
 ROOT = Path(__file__).resolve().parents[3]
 CURATED = ROOT / "data/modules/offshore_assets/curated"
 WITHHELD_DATASETS = (
     "country_centroids.csv",
     "coverage_summary.csv",
     "drilling_rigs.csv",
+    "fields.csv",
     "host_facilities.csv",
     "jackups.csv",
+    "production_facilities.csv",
     "bsee_field_crosswalk.csv",
     "subseaiq_hosts.csv",
     "subseaiq_bsee_block_crosswalk.csv",
@@ -33,14 +38,23 @@ def load_withheld_dataset(name: str) -> NoReturn:
     )
 
 
-def require_available_source(path: Path) -> Path:
+def require_available_source(path: str | Path) -> Path:
     """Reject a bundled legacy path even if a stale copy has been restored.
 
+    Accept a Path or nonblank string without NUL characters.
     An explicit external input remains readable for private use or independently
     sourced collections. Its path does not establish redistribution permission.
     """
+    require(
+        isinstance(path, (str, Path))
+        and _has_text(str(path))
+        and "\x00" not in str(path),
+        "expected a nonblank source path",
+    )
     path = Path(path)
     withheld = [(CURATED / name).resolve() for name in WITHHELD_DATASETS]
+    # Reject stale copies of the withdrawn companion to the public field list.
+    withheld.append((CURATED / "world_facilities_2014.csv").resolve())
     withheld.extend(
         (ROOT / name).resolve()
         for name in (

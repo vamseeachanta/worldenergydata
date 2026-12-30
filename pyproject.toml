@@ -218,7 +218,6 @@ worldenergydata = "worldenergydata.cli.main:app"
 [tool.setuptools.data-files]
 "share/worldenergydata/offshore_assets/curated" = [
     "data/modules/offshore_assets/curated/world_fields_2014.csv",
-    "data/modules/offshore_assets/curated/world_facilities_2014.csv",
     "data/modules/offshore_assets/curated/world_fields_2014_depth_check.csv",
     "data/modules/offshore_assets/curated/WORLD_FIELDS_2014.md",
 ]

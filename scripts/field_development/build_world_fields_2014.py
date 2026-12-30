@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the public 2014 world field and facility tables and their depth check.
+"""Build the public 2014 world field list and its depth check.
 
 Inputs are supplied as paths; nothing is read from a default private location.
 
@@ -8,7 +8,7 @@ Inputs are supplied as paths; nothing is read from a default private location.
         --sodir-wellbores wellbore_exploration_all.csv \\
         --atlas-sands 2024sands.csv --retrieved YYYY-MM-DD
 
-``DIR`` holds the compiled ``fields.csv``, ``facilities.csv`` and ``links.csv``.
+``DIR`` holds the compiled ``fields.csv`` and ``links.csv``.
 The Sodir files are the FactPages CSV exports ``facility_fixed`` and
 ``wellbore_exploration_all``; the sands file is the ``2024sands`` export of the
 BSEE 2024 Atlas (``scripts/bsee/fetch_sands_atlas.py --manifest-only``).
@@ -47,11 +47,15 @@ QUARANTINED_DEPTHS = {
     "OGF-0022",  # Aje
     "OGF-0058",  # Alvheim
     "OGF-0234",  # Benjarong
+    "OGF-0264",  # Blackbird
+    "OGF-0414",  # Ceiba
     "OGF-0531",  # Dahoma
     "OGF-1082",  # Kina
+    "OGF-1246",  # Maari
     "OGF-1485",  # Oki East
     "OGF-1544",  # Papa
     "OGF-1703",  # San Marcos
+    "OGF-1836",  # St. Malo
     "OGF-2122",  # Yosemite
 }
 DISPUTED_MATCHES = {"OGF-0574", "OGF-0894", "OGF-2031"}  # Diamond, Hassel, Verdande
@@ -81,23 +85,6 @@ FIELD_COLUMNS = [
     "SOURCE_URL",
     "SNAPSHOT_DATE",
 ]
-FACILITY_COLUMNS = [
-    "FACILITY_KEY",
-    "SOURCE_PROJECT_ID",
-    "FACILITY_NAME",
-    "HOST_TYPE",
-    "OPERATOR",
-    "COUNTRY",
-    "COUNTRY_CODE",
-    "BLOCK",
-    "WATER_DEPTH_M",
-    "FLUID",
-    "STATUS",
-    "STATUS_SINCE_YEAR",
-    "STATUS_AS_OF",
-    "SOURCE_URL",
-    "SNAPSHOT_DATE",
-]
 CHECK_COLUMNS = [
     "FIELD_KEY",
     "FIELD_NAME",
@@ -115,6 +102,18 @@ CHECK_COLUMNS = [
 ]
 #: Order of precedence when a field has links of several kinds.
 CONFIRMATION_ORDER = ("confirmed", "later_phase_only", "doubtful", "not_confirmed")
+MISSING_PROJECT_IDS = {
+    "nan",
+    "none",
+    "null",
+    "n/a",
+    "na",
+    "nat",
+    "inf",
+    "infinity",
+    "true",
+    "false",
+}
 LIST_NAMES = {
     "sodir_field": "Sodir field",
     "sodir_discovery": "Sodir discovery",
@@ -132,13 +131,47 @@ def _join(values) -> str:
 
 
 def confirmation(links: pd.DataFrame, keys: pd.Series) -> pd.DataFrame:
-    """Classify text field keys using the compiled CSV link columns, possibly empty."""
+    """Classify nonblank text keys from a link frame, including header-only CSVs.
+
+    Matched IDs are positive Sodir integers, BOEM codes or project names
+    (printable text starting with a letter) or positive project numbers.
+    """
     require(
-        keys.map(_has_text).all() and links.FIELD_KEY.map(_has_text).all(),
+        isinstance(keys, pd.Series) and isinstance(links, pd.DataFrame),
+        "expected keys and links",
+    )
+    require(
+        {"FIELD_KEY", "PUBLIC_LIST", "PUBLIC_ID", "STATUS"} <= set(links),
+        "expected link columns including PUBLIC_ID",
+    )
+    require(
+        all(
+            _has_text(v) and v.isprintable()
+            for series in (keys, links.FIELD_KEY)
+            for v in series
+        ),
         "missing field key",
     )
     for link in links[links.STATUS == "matched"].itertuples(index=False):
-        require(link.PUBLIC_LIST in LIST_NAMES, "unknown public list")
+        require(
+            _has_text(link.PUBLIC_LIST) and link.PUBLIC_LIST in LIST_NAMES,
+            "unknown public list",
+        )
+        if link.PUBLIC_LIST == "world_project":
+            project = link.PUBLIC_ID
+            if pd.api.types.is_integer(project) and str(project).isdecimal():
+                project = str(project)
+            require(_has_text(project), "missing world project ID")
+            project = project.strip()
+            require(
+                project.isprintable()
+                and ";" not in project
+                and project.casefold() not in MISSING_PROJECT_IDS
+                and (
+                    project[0].isalpha() or (project.isdecimal() and int(project) > 0)
+                ),
+                "invalid world project ID",
+            )
         if link.PUBLIC_LIST.startswith("sodir"):
             require(
                 (_has_text(link.PUBLIC_ID) or pd.api.types.is_integer(link.PUBLIC_ID))
@@ -198,27 +231,37 @@ def confirmation(links: pd.DataFrame, keys: pd.Series) -> pd.DataFrame:
 
 
 def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
-    """Project the compiled text rows and links. Missing or unsafe depths stay blank."""
-    out = pd.DataFrame(
-        {
-            "FIELD_KEY": fields.FIELD_KEY,
-            "SOURCE_PROJECT_ID": fields.FIELD_ID,
-            "FIELD_NAME": fields.FIELD_NAME,
-            "OTHER_NAMES": fields.OTHER_NAMES,
-            "COUNTRY": fields.COUNTRY,
-            "COUNTRY_CODE": fields.COUNTRY_CODE,
-            "BLOCK": fields.BLOCK,
-            "WATER_DEPTH_M": fields.get("WATER_DEPTH_M", ""),
-            "FLUID": fields.FLUID,
-            "STATUS": fields.CURRENT_STATUS,
-            "STATUS_AS_OF": fields.STATUS_AS_OF,
-            "DISCOVERY_YEAR": fields.DISCOVERY_YEAR,
-            "FIRST_PRODUCTION_YEAR": fields.FIRST_PRODUCTION_YEAR,
-            "HOST_TYPE": fields.PROJECT_HOST_TYPES,
-            "SOURCE_URL": fields.SOURCE_URL,
-            "SNAPSHOT_DATE": fields.SNAPSHOT_DATE,
+    """Read compiled CSV frames, with optional finite positive metre depths.
+
+    Years are blank or 1900–2099, project IDs positive integers (including
+    NumPy integers or decimal text). Other source columns are CSV strings.
+    """
+    require(isinstance(fields, pd.DataFrame), "expected a field table")
+    out = fields.rename(
+        columns={
+            "FIELD_ID": "SOURCE_PROJECT_ID",
+            "CURRENT_STATUS": "STATUS",
+            "PROJECT_HOST_TYPES": "HOST_TYPE",
         }
     )
+    columns = [c for c in FIELD_COLUMNS if c not in LINK_COLUMNS]
+    require(
+        out.columns.is_unique and set(columns) - {"WATER_DEPTH_M"} <= set(out),
+        "missing or duplicate field column",
+    )
+    out = out.reindex(columns=columns, fill_value="")
+    for column in columns:
+        if column in {
+            "SOURCE_PROJECT_ID",
+            "WATER_DEPTH_M",
+            "DISCOVERY_YEAR",
+            "FIRST_PRODUCTION_YEAR",
+        }:
+            continue
+        require(
+            all(isinstance(v, str) and v.isprintable() for v in out[column]),
+            f"invalid {column}",
+        )
     require(
         all(
             (_has_text(v) or pd.api.types.is_integer(v))
@@ -243,6 +286,10 @@ def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
         "NG",
     ]
     out.loc[out.FIELD_KEY == "OGF-0943", ["COUNTRY", "COUNTRY_CODE"]] = ["Brazil", "BR"]
+    out.loc[
+        out.FIELD_KEY.isin({"OGF-0158", "OGF-1995", "OGF-2041"}),
+        ["COUNTRY", "COUNTRY_CODE"],
+    ] = ["Congo", "CG"]
     out.loc[out.FIELD_KEY == "OGF-0502", "DISCOVERY_YEAR"] = "1975"
     out["WATER_DEPTH_M"] = out.WATER_DEPTH_M.where(
         out.WATER_DEPTH_M.map(_float).notna() & ~out.FIELD_KEY.isin(QUARANTINED_DEPTHS),
@@ -250,55 +297,6 @@ def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
     )
     out = out.merge(confirmation(links, out.FIELD_KEY), on="FIELD_KEY", how="left")
     return out.fillna("")[FIELD_COLUMNS]
-
-
-def build_facilities(facilities: pd.DataFrame) -> pd.DataFrame:
-    """Project facility CSV rows with matching project IDs and optional positive depths."""
-    require(
-        all(
-            (_has_text(v) or pd.api.types.is_integer(v))
-            and str(v).isdecimal()
-            and int(v) > 0
-            for column in ("FACILITY_ID", "SERVED_PROJECT_ID")
-            for v in facilities[column]
-        ),
-        "invalid facility project ID",
-    )
-    require(
-        all(
-            (isinstance(v, str) and v == "")
-            or (_year(v) is not None and len(str(v)) == 4)
-            for v in facilities.STATUS_SINCE_YEAR
-        ),
-        "invalid STATUS_SINCE_YEAR",
-    )
-    if (facilities.FACILITY_ID != facilities.SERVED_PROJECT_ID).any():
-        raise ValueError("facility rows must carry their own project id")
-    out = pd.DataFrame(
-        {
-            "FACILITY_KEY": facilities.FACILITY_KEY,
-            "SOURCE_PROJECT_ID": facilities.FACILITY_ID,
-            "FACILITY_NAME": facilities.FACILITY_NAME,
-            "HOST_TYPE": facilities.HOST_TYPE,
-            "OPERATOR": facilities.OPERATOR,
-            "COUNTRY": facilities.COUNTRY,
-            "COUNTRY_CODE": facilities.COUNTRY_CODE,
-            "BLOCK": facilities.LOCATION,
-            "WATER_DEPTH_M": facilities.get("WATER_DEPTH_M", ""),
-            "FLUID": facilities.FLUID,
-            "STATUS": facilities.CURRENT_STATUS,
-            "STATUS_SINCE_YEAR": facilities.STATUS_SINCE_YEAR,
-            "STATUS_AS_OF": facilities.STATUS_AS_OF,
-            "SOURCE_URL": facilities.SOURCE_URL,
-            "SNAPSHOT_DATE": facilities.SNAPSHOT_DATE,
-        }
-    )[FACILITY_COLUMNS]
-    aje = out.FACILITY_KEY == "OGP-0006"
-    out.loc[aje, ["COUNTRY", "COUNTRY_CODE"]] = ["Nigeria", "NG"]
-    out["WATER_DEPTH_M"] = out.WATER_DEPTH_M.where(
-        out.WATER_DEPTH_M.map(_float).notna() & ~aje, ""
-    )
-    return out
 
 
 def _positive(series: pd.Series) -> pd.Series:
@@ -425,20 +423,44 @@ def depth_check(
     return pd.DataFrame(rows, columns=CHECK_COLUMNS)
 
 
-def validate(fields: pd.DataFrame, facilities: pd.DataFrame) -> None:
-    for name, table, key in (
-        ("fields", fields, "FIELD_KEY"),
-        ("facilities", facilities, "FACILITY_KEY"),
-    ):
-        if not table[key].is_unique:
-            raise ValueError(f"{name}: duplicate {key}")
-        if set(table.SNAPSHOT_DATE) != {SNAPSHOT}:
-            raise ValueError(f"{name}: every row must carry snapshot {SNAPSHOT}")
-        if not table.SOURCE_URL.str.startswith(SOURCE_PREFIX).all():
-            raise ValueError(f"{name}: every row must cite {SOURCE_PREFIX}")
+def validate(fields: pd.DataFrame) -> None:
+    """Require nonempty rows with unique printable keys, snapshot and project URLs."""
+    require(
+        isinstance(fields, pd.DataFrame) and not fields.empty, "expected field rows"
+    )
+    require(
+        {"FIELD_KEY", "SNAPSHOT_DATE", "SOURCE_URL"} <= set(fields),
+        "missing field provenance",
+    )
+    require(
+        all(_has_text(v) and v.isprintable() for v in fields.FIELD_KEY)
+        and fields.FIELD_KEY.is_unique,
+        "missing or duplicate FIELD_KEY",
+    )
+    require(
+        fields.SNAPSHOT_DATE.map(_has_text).all()
+        and fields.SNAPSHOT_DATE.eq(SNAPSHOT).all(),
+        f"expected snapshot {SNAPSHOT}",
+    )
+    require(
+        fields.SOURCE_URL.map(_has_text).all()
+        and fields.SOURCE_URL.str.fullmatch(
+            re.escape(SOURCE_PREFIX) + r"data/Project\.aspx\?project_id=[1-9][0-9]*"
+        ).all(),
+        f"every row must cite {SOURCE_PREFIX}",
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Accept nonblank CLI strings without NULs, or None for process arguments."""
+    require(
+        argv is None
+        or (
+            isinstance(argv, list)
+            and all(_has_text(arg) and "\x00" not in arg for arg in argv)
+        ),
+        "expected CLI arguments",
+    )
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--source", type=Path, required=True)
     parser.add_argument("--sodir-facilities", type=Path, required=True)
@@ -451,8 +473,7 @@ def main(argv: list[str] | None = None) -> int:
     fields = build_fields(
         _read(args.source / "fields.csv"), _read(args.source / "links.csv")
     )
-    facilities = build_facilities(_read(args.source / "facilities.csv"))
-    validate(fields, facilities)
+    validate(fields)
     depths = regulator_depths(
         _read(args.sodir_facilities, encoding="utf-8-sig"),
         _read(args.sodir_wellbores, encoding="utf-8-sig"),
@@ -461,9 +482,6 @@ def main(argv: list[str] | None = None) -> int:
     check = depth_check(fields, depths, args.retrieved)
     args.out.mkdir(parents=True, exist_ok=True)
     fields.to_csv(args.out / "world_fields_2014.csv", index=False, lineterminator="\n")
-    facilities.to_csv(
-        args.out / "world_facilities_2014.csv", index=False, lineterminator="\n"
-    )
     check.to_csv(
         args.out / "world_fields_2014_depth_check.csv",
         index=False,
@@ -472,7 +490,6 @@ def main(argv: list[str] | None = None) -> int:
     within = (check.WITHIN_5_PCT == "Y").sum()
     print(
         f"fields={len(fields)} with_depth={(fields.WATER_DEPTH_M != '').sum()} "
-        f"facilities={len(facilities)} "
         + " ".join(
             f"{s}={(fields.CONFIRMATION == s).sum()}" for s in CONFIRMATION_ORDER
         )
