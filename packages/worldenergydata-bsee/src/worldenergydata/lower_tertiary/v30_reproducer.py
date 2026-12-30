@@ -7,7 +7,7 @@ ABOUTME: Uses V30 assumptions and methodology for WRK-009 repeatability verifica
 from __future__ import annotations
 
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date
 from pathlib import Path
 
@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from worldenergydata.bsee.analysis.annual_duration_summary import _label
+from worldenergydata.bsee.analysis.annual_duration_summary import _integer, _label
 from worldenergydata.bsee.data.production_duplicates import check_production_duplicates
 from worldenergydata.common.data_resolver import get_module_data_safe
 from worldenergydata.common.logging import get_logger
@@ -147,9 +147,31 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
 def load_ogor_archives(directory: Path, start_year: int, end_year: int) -> pd.DataFrame:
     """Load production from explicit BSEE OGOR delimited zip files.
 
-    Reads yearly OGOR-A archives, parses the fixed-width CSV, and returns
-    a DataFrame with normalised LEASE_NUMBER, MON_O_PROD_VOL, and date.
+    Read available yearly ZIPs from a directory Path for the inclusive
+    integer year range. Normalize LEASE_NUMBER, MON_O_PROD_VOL and date.
     """
+    if not isinstance(directory, Path):
+        raise TypeError("OGOR directory must be a Path")
+    start_year = _integer(start_year, "start_year")
+    end_year = _integer(end_year, "end_year")
+    paths = (
+        directory / f"ogora{year}delimit.zip"
+        for year in range(start_year, end_year + 1)
+    )
+    return load_ogor_files(path for path in paths if path.exists())
+
+
+def load_ogor_files(paths: Iterable[Path], *, oil_policy: str = "v30") -> pd.DataFrame:
+    """Read an iterable of OGOR-A ZIP Paths, including the rolling release.
+
+    The default 'v30' policy applies the historical blank-oil rule. 'uptime'
+    preserves oil, gas and days as text for validation before rounding.
+    """
+    if _label(oil_policy, "oil_policy") not in ("v30", "uptime"):
+        raise ValueError("expected v30 or uptime oil_policy")
+    converters = {"MON_O_PROD_VOL": str}
+    if oil_policy == "uptime":
+        converters.update(MON_G_PROD_VOL=str, DAYS_ON_PROD=str)
     column_names = [
         "LEASE_NUMBER",
         "COMPLETION_NAME",
@@ -173,10 +195,9 @@ def load_ogor_archives(directory: Path, start_year: int, end_year: int) -> pd.Da
     ]
 
     frames: list[pd.DataFrame] = []
-    for year in range(start_year, end_year + 1):
-        zip_path = directory / f"ogora{year}delimit.zip"
-        if not zip_path.exists():
-            continue
+    for zip_path in paths:
+        if not isinstance(zip_path, Path):
+            raise TypeError("OGOR archive must be a Path")
         with zipfile.ZipFile(zip_path, "r") as archive:
             parts = []
             for member in archive.infolist():
@@ -194,9 +215,10 @@ def load_ogor_archives(directory: Path, start_year: int, end_year: int) -> pd.Da
                         },
                         # Raw text: the default NA rules would turn NULL,
                         # NaN or <NA> into a missing value and so into 0 bbl.
-                        converters={"MON_O_PROD_VOL": str},
+                        converters=converters,
                     )
-                frame["MON_O_PROD_VOL"] = _parse_oil_volume(frame["MON_O_PROD_VOL"])
+                if oil_policy == "v30":
+                    frame["MON_O_PROD_VOL"] = _parse_oil_volume(frame["MON_O_PROD_VOL"])
                 logger.info(
                     "%s / %s: %d rows", zip_path.name, member.filename, len(frame)
                 )

@@ -685,7 +685,7 @@ abandonment costs.</p>
 <p class="signoff">{esc(SIGNOFF)}</p>
 <h2 id="references">References</h2>
 <ol class="references">
-<li>BOEM (2016). <a href="{BOEM}">Gulf of Mexico OCS Oil and Gas Lease Sales 2017-2022, Final EIS, Volume I</a>, OCS EIS/EA BOEM 2016-018. Section 3.1.3.5, pp. 3-37 and 3-38.</li>
+<li>BOEM (2016). <a href="{BOEM}">Gulf of Mexico OCS Oil and Gas Lease Sales 2017-2022, Draft EIS, Volume I</a>, OCS EIS/EA BOEM 2016-018. Section 3.1.3.5, pp. 3-37 and 3-38.</li>
 <li>BSEE / ICF International (July 2015). <a href="{TAP738}">Decommissioning Methodology and Cost Evaluation</a>, TAP-738. Pages 5-21, 6-9 and 8-12 to 8-19.</li>
 <li>BOEM / Northern Economics (May 2012). <a href="{MAGPLAN}">MAG-PLAN Alaska Update</a>, BOEM 2011-059. Section 3.5.5.4, p. 108.</li>
 <li>BSEE / TSB Offshore (February 2015). <a href="{PACIFIC}">Decommissioning Cost Update for Pacific OCS Region Facilities, Volume 2</a>. Appendix 2, p. A-2 (rigless durations behind Figure 6).</li>

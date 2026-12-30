@@ -2,7 +2,7 @@
 version: 1.0.0
 report_date: '2026-12-30'
 total_modules: 21
-total_datasets: 231
+total_datasets: 236
 modules:
   bsee:
     module: bsee
@@ -284,6 +284,66 @@ modules:
       update_frequency: static
       article_series: Lower Tertiary
       owner_job: scripts/bsee/extract_directional_survey_validation.py
+    - name: gulf_uptime_annual
+      path: data/modules/bsee/gulf_uptime/annual.csv
+      format: csv
+      description: Well uptime percentiles by year, depth, tree and scenario
+      row_count: 792
+      source: gulf_uptime/sources.csv
+      last_refreshed: '2026-12-30'
+      status: draft
+      availability: tracked
+      known_gaps: The 2026 data end in September. Some bands have few wells.
+      update_frequency: on_demand
+      owner_job: scripts/bsee/build_gulf_uptime.py
+    - name: gulf_uptime_depth
+      path: data/modules/bsee/gulf_uptime/depth.csv
+      format: csv
+      description: Whole-window well uptime and pooled days by depth, tree, first observed production period and scenario
+      row_count: 279
+      source: gulf_uptime/sources.csv
+      last_refreshed: '2026-12-30'
+      status: draft
+      availability: tracked
+      known_gaps: Some groups cover fewer than five surface leases. Production before January 2005 is unobserved.
+      update_frequency: on_demand
+      owner_job: scripts/bsee/build_gulf_uptime.py
+    - name: gulf_uptime_overall
+      path: data/modules/bsee/gulf_uptime/overall.csv
+      format: csv
+      description: Well uptime percentiles by tree and scenario
+      row_count: 9
+      source: gulf_uptime/sources.csv
+      last_refreshed: '2026-12-30'
+      status: draft
+      availability: tracked
+      known_gaps: Depth mixes differ. Do not use all-depth results to compare trees. Storm exclusions can remove entire wells.
+      update_frequency: on_demand
+      owner_job: scripts/bsee/build_gulf_uptime.py
+    - name: gulf_uptime_sources
+      path: data/modules/bsee/gulf_uptime/sources.csv
+      format: csv
+      description: BSEE input addresses and archive digests
+      row_count: 24
+      source: gulf_uptime/README.md
+      last_refreshed: '2026-12-30'
+      status: draft
+      availability: tracked
+      known_gaps: The rolling production file and well reports change over time.
+      update_frequency: on_demand
+      owner_job: scripts/bsee/build_gulf_uptime.py
+    - name: gulf_uptime_wells
+      path: data/modules/bsee/gulf_uptime/wells.csv
+      format: csv
+      description: US Gulf oil and gas producing days by API well number
+      row_count: 10162
+      source: gulf_uptime/sources.csv
+      last_refreshed: '2026-12-30'
+      status: draft
+      availability: tracked
+      known_gaps: Tree labels are inferred. Overlapping completions can understate producing days.
+      update_frequency: on_demand
+      owner_job: scripts/bsee/build_gulf_uptime.py
     - name: activity_1997_2025
       path: data/modules/bsee/jackup_liftboat_activity/activity_1997_2025.csv.gz
       format: csv.gz
