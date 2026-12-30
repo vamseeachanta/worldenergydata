@@ -1,12 +1,15 @@
 # World projects table
 
 **The table contains 257 project records across 43 country entries.**
-Of these, 166 have a published cost and 163 have a US dollar value. The build
-joins six duplicate pairs among 80 register rows and 183 staging rows.
+Of the 166 records with a published cost, 163 have a US dollar value.
+Sources reported 108 costs in USD. The build converted 55 others at annual
+average exchange rates. It joins six duplicate pairs among 80 register rows
+and 183 staging rows.
 It retains all 263 source keys for [#2954](https://github.com/vamseeachanta/worldenergydata/issues/2954), step 1.
 
-Programme totals can cover several investment decisions or overlap individual
-phases. The record count cannot establish how many decisions were made.
+Seven programme totals can cover several investment decisions or overlap
+individual phases. The decision year (`FID_YEAR`) is blank on 64 records.
+The record count cannot establish how many decisions were made.
 
 ```bash
 python -m worldenergydata.cost.world_projects            # rebuild the three tables
@@ -83,9 +86,12 @@ and the build is then run again. Current readers of `sanctioned_projects.csv` an
 - **Gross or net.** `COST_GROSS_NET` is `gross`, `net`, or blank when the source
   does not say, or says both. The staging `CAPEX_SCOPE` column is read first,
   then the basis text. Phrases such as "gross not stated" or "gross = net" are
-  ignored. A named partner share counts as net, including the Pluto water
-  handling module under [Woodside’s reporting convention](https://www.aspecthuntley.com.au/asxdata/20180719/pdf/02000729.pdf#page=5).
-  There are 137 gross costs, 6 net and 23 unclassified.
+  ignored. A named partner share counts as net. In
+  [Woodside’s second quarter 2018 report](https://www.woodside.com/docs/default-source/investor-documents/quarterly-and-half-yearly-pdfs-and-data-tables/19-07-2018-second-quarter-2018-report6e46e0809497497ba5e529698ccf1359.pdf),
+  PDF page 5 (printed page 4) gives the Pluto water handling cost. PDF page 18
+  (printed page 17) says figures represent Woodside’s share unless stated
+  otherwise. The table therefore counts WP-00154 as net. Of the 166 published
+  costs, 137 are gross, 6 are net and 23 are unclassified.
 - **LNG plant.** `COST_INCLUDES_LNG_PLANT` is `True` when the cost text puts
   liquefaction, an LNG train or plant, an FLNG unit or mtpa capacity inside the
   cost, and the clause does not exclude it. Ten costs are marked. Barossa is not
