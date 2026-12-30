@@ -31,7 +31,7 @@ import os
 import re
 import zipfile
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping, Sequence
 
@@ -800,6 +800,9 @@ def _day(value: str | None) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
+_DATE_ONLY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
 def snapshot_freshness(
     raw_files_date: str | None,
     as_of: str,
@@ -808,19 +811,25 @@ def snapshot_freshness(
     """Return (``fresh``/``stale``/``missing``/``unavailable``, age in days).
 
     Never ``fresh`` when the raw files are older than the interval. A
-    snapshot retrieved after ``as_of`` cannot describe that day: the result
-    is ``unavailable`` with the (negative) age.
+    date-only ``as_of`` (``YYYY-MM-DD``) is the whole UTC day: a snapshot
+    retrieved at any time that day is in time for it, with age 0. The age is
+    the whole days from the retrieval to 00:00 UTC of ``as_of``, never below
+    0. A snapshot retrieved after ``as_of`` (after the end of a date-only
+    day) cannot describe that day: the result is ``unavailable`` with the
+    (negative) age.
 
     Accepted input: ``raw_files_date`` ISO 8601 text or ``None``; ``as_of``
-    ISO 8601 text; ``interval_days`` a whole number >= 0 (``int`` or a NumPy
-    integer). Booleans, ``np.timedelta64``, floats, NaN, None for ``as_of``,
-    datetime and complex values raise ``TypeError``; malformed text raises
-    ``ValueError``.
+    non-empty ISO 8601 text; ``interval_days`` a whole number >= 0 (``int``
+    or a NumPy integer). Booleans, ``np.timedelta64``, floats, NaN, None for
+    ``as_of``, datetime and complex values raise ``TypeError``; empty or
+    malformed text raises ``ValueError``.
     """
     if raw_files_date is not None and not isinstance(raw_files_date, str):
         raise TypeError("raw_files_date must be ISO 8601 text or None")
     if not isinstance(as_of, str):
         raise TypeError("as_of must be ISO 8601 text")
+    if not as_of.strip():
+        raise ValueError("as_of must not be empty")
     if not isinstance(interval_days, (int, np.integer)) or isinstance(
         interval_days, (bool, np.bool_, np.timedelta64)
     ):
@@ -832,18 +841,43 @@ def snapshot_freshness(
     if files_day is None:
         return "missing", None
     age = (report_day - files_day).days
-    if report_day < files_day:
+    if _DATE_ONLY.fullmatch(as_of):
+        # A date-only report day ends at 00:00 UTC of the next day.
+        too_late = files_day >= report_day + timedelta(days=1)
+    else:
+        too_late = files_day > report_day
+    if too_late:
         return "unavailable", age
+    age = max(age, 0)
     return ("fresh" if age <= interval_days else "stale"), age
+
+
+LEASE_TABLE = "OG_LEASE_CYCLE_DATA_TABLE"
+
+
+def _lease_table_problem(inventory: Mapping[str, Any]) -> str | None:
+    """Why the dump cannot count as production, or ``None`` when it can."""
+    pdq = inventory["sources"]["production_pdq"].get("pdq")
+    if pdq is None:
+        return None
+    table = next(
+        (t for t in pdq.get("tables", []) if t.get("table") == LEASE_TABLE), None
+    )
+    if table is None:
+        return f"{LEASE_TABLE} not in PDQ_DSV.zip"
+    if "data_rows" in table and not table["data_rows"]:
+        return f"{LEASE_TABLE} has no data rows"
+    return None
 
 
 def module_status(inventory: Mapping[str, Any], as_of: str) -> dict[str, Any]:
     """Return ``_metadata.json`` and ``manifest.json`` payloads for the scorecard.
 
     The dates are the raw files' own dates, never the time this ran.
-    ``success`` needs both a ``downloaded`` production manifest and the
-    ``PDQ_DSV.zip`` archive on disk; otherwise the status is ``error`` and
-    freshness is ``missing``. A snapshot retrieved after ``as_of`` is
+    ``success`` needs a ``downloaded`` production manifest and the
+    ``PDQ_DSV.zip`` archive on disk holding ``OG_LEASE_CYCLE_DATA_TABLE``
+    with more than zero data rows when rows were counted; otherwise the
+    status is ``error`` and freshness is ``missing``. A snapshot retrieved after ``as_of`` is
     ``unavailable`` and also ``error``.
 
     Accepted input: ``inventory`` as ``build_inventory`` returns it;
@@ -851,7 +885,8 @@ def module_status(inventory: Mapping[str, Any], as_of: str) -> dict[str, Any]:
     """
     pdq_source = inventory["sources"]["production_pdq"]
     pdq_manifest = inventory.get("manifests", {}).get("production_pdq", {})
-    archive_present = "pdq" in pdq_source
+    lease_problem = _lease_table_problem(inventory)
+    archive_present = "pdq" in pdq_source and lease_problem is None
     downloaded = pdq_manifest.get("status") == "downloaded"
     retrieved = pdq_manifest.get("retrieved_at") if downloaded else None
     # The manifest's retrieval time survives a copy; a file time may not.
@@ -886,7 +921,8 @@ def module_status(inventory: Mapping[str, Any], as_of: str) -> dict[str, Any]:
             f"{newest_month[:4]}-{newest_month[4:]}" if newest_month else None
         ),
         "source_extract_date": date_range.get("OIL_EXTRACT_DATE"),
-        "production_archive_present": archive_present,
+        "production_archive_present": "pdq" in pdq_source,
+        "production_table_problem": lease_problem,
         "freshness_status": status,
         "age_days": age,
         "as_of": as_of,
@@ -900,7 +936,13 @@ def write_module_status(
     output_dir: Path | str,
     as_of: str,
 ) -> dict[str, Path]:
-    """Write ``raw_inventory.json``, ``_metadata.json`` and ``manifest.json``."""
+    """Write ``raw_inventory.json``, ``_metadata.json`` and ``manifest.json``.
+
+    Refused (``ValueError``) when rows were not counted: the files would
+    replace the published record count with ``null``.
+    """
+    if inventory.get("rows_counted") is not True:
+        raise ValueError("write_module_status needs an inventory with rows counted")
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     status = module_status(inventory, as_of)

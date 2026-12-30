@@ -6,6 +6,7 @@
   "module": "texas_rrc",
   "newest_production_month": "2026-04",
   "production_archive_present": true,
+  "production_table_problem": null,
   "raw_files_date": "2026-06-30T15:55:07Z",
   "record_count": 78399639,
   "refresh_interval_basis": "PDQ dump: last Saturday each month (RRC data-sets page)",

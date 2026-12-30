@@ -93,11 +93,17 @@ state months in `published_check.json` has a blank or missing local value.
 The PDQ dump is updated on the "last Saturday each month" (data-sets page).
 Two last Saturdays are 28 or 35 days apart, so the refresh interval is 35 days.
 The scorecard ages the source from the raw files' retrieval date, never from
-the time a command ran. On 2026-12-29 the files are 181 days old: **stale**.
-`success` needs both a downloaded production manifest and `PDQ_DSV.zip` on
-disk; without either, the status is `error` and freshness `missing`. A report
-day before the retrieval (for example `--as-of 2026-03-31` on the June files)
-gives `unavailable`, not fresh.
+the time a command ran. The age is the whole days from the retrieval
+(2026-06-30T15:55:07Z) to 00:00 UTC of the report day, so on 2026-12-29 the
+files are 181 days old: **stale**. A date-only report day is the whole UTC day:
+a snapshot retrieved that day is fresh with age 0, and the default report day
+is today's UTC date. `success` needs a downloaded production manifest and
+`PDQ_DSV.zip` on disk holding `OG_LEASE_CYCLE_DATA_TABLE` with more than zero
+counted rows; otherwise the status is `error` and freshness `missing`
+(`production_table_problem` says why when the table is the cause). A report
+day before the retrieval day (for example `--as-of 2026-03-31` on the June
+files) gives `unavailable`, not fresh. `--output` is refused with
+`--no-count-rows`, so the written record count is never replaced by `null`.
 The Commission's current PDQ file is 3.43 GB (listed 12/27/26), above the
 2 GiB download limit, so no small download brings production up to date.
 `texas-rrc refresh-capped` brings the wellbore file (474.45 MB, 2 Dec 2026) and
@@ -107,8 +113,11 @@ the daily permits file (about 2 MB) up to date, and refuses the PDQ file.
 
 `published_check.json` compares three fields, January 2024 to April 2026, with the
 Commission's web query (live database), and state totals with "Texas Monthly
-Oil & Gas Production". The local values are the June 2026 extract, so recent
-months are low by the reports received since then.
+Oil & Gas Production". The local values are the June 2026 extract. Recent
+months are lower than published, by more in 2026 than in 2024. The cause is
+assumed, not confirmed, to be reports received since the extract: no
+report-level comparison was made, and Eagleville 2024-01 is 0.68 % higher
+locally, which late reports do not explain.
 
 | Field (number) | Month | Oil, local BBL | Oil, published BBL | Difference |
 |---|---|---:|---:|---:|

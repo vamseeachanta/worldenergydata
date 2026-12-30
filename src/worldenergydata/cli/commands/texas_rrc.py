@@ -19,7 +19,7 @@ Examples:
 
 import csv
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import List, Optional
@@ -2134,7 +2134,8 @@ def validate_api(
 
 
 def _today() -> str:
-    return datetime.now().astimezone().date().isoformat()
+    """Today's UTC date: retrieval times in the manifests are UTC."""
+    return datetime.now(timezone.utc).date().isoformat()
 
 
 @app.command("snapshot-status")
@@ -2167,6 +2168,12 @@ def snapshot_status(
         write_module_status,
     )
 
+    if output is not None and not count_rows:
+        console.print(
+            "[red]Error:[/red] --output needs counted rows; without them the "
+            "written record_count would be null. Drop --no-count-rows."
+        )
+        raise typer.Exit(2)
     day = as_of or _today()
     inventory = build_inventory(root, count_rows=count_rows)
     if check_tables:
@@ -2205,6 +2212,8 @@ def snapshot_status(
     freshness = status["freshness_status"]
     if freshness == "unavailable":
         detail = f"snapshot retrieved {status['raw_files_date']}, after {day}"
+    elif freshness == "missing" and status["production_table_problem"]:
+        detail = status["production_table_problem"]
     elif freshness == "missing":
         detail = (
             "no downloaded production manifest with PDQ_DSV.zip on disk"

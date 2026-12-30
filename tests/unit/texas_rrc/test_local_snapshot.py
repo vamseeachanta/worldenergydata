@@ -506,3 +506,171 @@ def test_cli_reports_missing_and_unavailable_snapshots(tmp_path):
     assert future.exit_code == 0, future.output
     assert "unavailable" in future.output
     assert "-92 days old" not in future.output
+
+
+# --- second-reader round 3 -------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("files_date", "as_of", "expected"),
+    [
+        # Retrieved during the report day: in time, age 0 (point 1).
+        ("2026-06-30T15:55:07Z", "2026-06-30", ("fresh", 0)),
+        ("2026-06-30T00:00:00Z", "2026-06-30", ("fresh", 0)),
+        ("2026-06-30T23:59:59Z", "2026-06-30", ("fresh", 0)),
+        # 00:00 UTC of the next day is after the report day.
+        ("2026-07-01T00:00:00Z", "2026-06-30", ("unavailable", -1)),
+        # A report time, not a date, is exact.
+        ("2026-06-30T15:55:07Z", "2026-06-30T15:00:00Z", ("unavailable", -1)),
+        ("2026-06-30T15:55:07Z", "2026-06-30T16:00:00Z", ("fresh", 0)),
+        # The committed age stays 181 (whole days to 00:00 UTC of 29 Dec).
+        ("2026-06-30T15:55:07Z", "2026-12-29", ("stale", 181)),
+    ],
+)
+def test_a_snapshot_checked_on_its_download_day_is_in_time(files_date, as_of, expected):
+    assert snapshot_freshness(files_date, as_of) == expected
+
+
+@pytest.mark.parametrize("as_of", ["", "   "])
+def test_freshness_refuses_empty_report_day(as_of):
+    with pytest.raises(ValueError):
+        snapshot_freshness("2026-11-24", as_of)
+
+
+def test_same_day_module_status_is_success(tmp_path):
+    manifest = module_status(build_inventory(_snapshot(tmp_path)), "2026-06-30")[
+        "manifest"
+    ]
+    assert manifest["status"] == "success"
+    assert manifest["freshness_status"] == "fresh"
+    assert manifest["age_days"] == 0
+
+
+def test_evening_run_west_of_greenwich_uses_the_utc_day(tmp_path, monkeypatch):
+    """Point 1: 22:54 on 29 Dec in Chicago is 04:54Z on 30 Dec."""
+    import time
+
+    from typer.testing import CliRunner
+
+    import worldenergydata.cli.commands.texas_rrc as cli
+
+    real = datetime
+    instant = real(2026, 12, 30, 4, 54, 4, tzinfo=__import__("datetime").timezone.utc)
+
+    class FrozenDatetime(real):
+        @classmethod
+        def now(cls, tz=None):
+            return (
+                instant.astimezone(tz)
+                if tz
+                else instant.astimezone().replace(tzinfo=None)
+            )
+
+    monkeypatch.setenv("TZ", "America/Chicago")
+    time.tzset()
+    try:
+        monkeypatch.setattr(cli, "datetime", FrozenDatetime)
+        assert cli._today() == "2026-12-30"
+        root = _snapshot(tmp_path)
+        (root / "manifests" / "production_pdq-20261230T045404Z.json").write_text(
+            json.dumps(
+                {
+                    "source_id": "production_pdq",
+                    "status": "downloaded",
+                    "retrieved_at": "2026-12-30T04:54:04Z",
+                }
+            )
+        )
+        out = tmp_path / "out"
+        result = CliRunner().invoke(
+            cli.app, ["snapshot-status", "--root", str(root), "--output", str(out)]
+        )
+        assert result.exit_code == 0, result.output
+        assert "unavailable" not in result.output
+        manifest = json.loads((out / "manifest.json").read_text())
+        assert manifest["status"] == "success"
+        assert manifest["freshness_status"] == "fresh"
+        assert manifest["age_days"] == 0
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+
+def _replace_archive(root: Path, members: dict[str, str]) -> None:
+    archive = root / "raw/production/pdq/PDQ_DSV.zip"
+    archive.unlink()
+    with zipfile.ZipFile(archive, "w") as zf:
+        for name, text in members.items():
+            zf.writestr(name, text)
+
+
+def test_a_dump_without_the_lease_table_is_not_success(tmp_path):
+    """Point 2: only the date-range table is not a production snapshot."""
+    root = _snapshot(tmp_path)
+    _replace_archive(
+        root,
+        {
+            "GP_DATE_RANGE_CYCLE_DATA_TABLE.dsv": (
+                "OLDEST_PROD_CYCLE_YEAR_MONTH}NEWEST_PROD_CYCLE_YEAR_MONTH}"
+                "NEWEST_SCHED_CYCLE_YEAR_MONTH}GAS_EXTRACT_DATE}OIL_EXTRACT_DATE\n"
+                "199301}202604}202607}18-JUN-26}18-JUN-26\n"
+            )
+        },
+    )
+    for count_rows in (True, False):
+        manifest = module_status(build_inventory(root, count_rows), "2026-07-01")[
+            "manifest"
+        ]
+        assert manifest["status"] == "error"
+        assert manifest["freshness_status"] == "missing"
+        assert manifest["record_count"] is None
+        assert "not in PDQ_DSV.zip" in manifest["production_table_problem"]
+
+
+def test_a_header_only_lease_table_is_not_success(tmp_path):
+    """Point 2: zero counted lease rows is not a production snapshot."""
+    root = _snapshot(tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": LEASE_HEADER + "\n"})
+    manifest = module_status(build_inventory(root), "2026-07-01")["manifest"]
+    assert manifest["status"] == "error"
+    assert manifest["freshness_status"] == "missing"
+    assert manifest["record_count"] == 0
+    assert "no data rows" in manifest["production_table_problem"]
+
+
+def test_a_full_dump_has_no_table_problem(tmp_path):
+    manifest = module_status(build_inventory(_snapshot(tmp_path)), "2026-07-01")[
+        "manifest"
+    ]
+    assert manifest["status"] == "success"
+    assert manifest["production_table_problem"] is None
+
+
+def test_uncounted_inventory_is_not_written(tmp_path):
+    """Point 2: writing would replace the published count with null."""
+    inventory = build_inventory(_snapshot(tmp_path), count_rows=False)
+    with pytest.raises(ValueError):
+        write_module_status(inventory, tmp_path / "out", "2026-07-01")
+    assert not (tmp_path / "out" / "manifest.json").exists()
+
+
+def test_cli_refuses_output_without_counted_rows(tmp_path):
+    from typer.testing import CliRunner
+
+    from worldenergydata.cli.commands.texas_rrc import app
+
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "_metadata.json").write_text('{"record_count": 78399639}\n')
+    result = CliRunner().invoke(
+        app,
+        [
+            "snapshot-status",
+            "--root",
+            str(_snapshot(tmp_path)),
+            "--no-count-rows",
+            "--output",
+            str(out),
+        ],
+    )
+    assert result.exit_code == 2
+    assert json.loads((out / "_metadata.json").read_text())["record_count"] == 78399639

@@ -2453,7 +2453,7 @@ modules:
       last_refreshed: '2026-06-30'
       status: draft
       availability: withheld
-      known_gaps: 3.68 GB raw file kept outside git. raw_inventory.json counts 78,399,639 lease-month rows. Recent months lack late reports; see published_check.json.
+      known_gaps: 3.68 GB raw file kept outside git. raw_inventory.json counts 78,399,639 lease-month rows. Recent months are lower than published; assumed (not confirmed) to be late reports; see published_check.json.
     - name: raw_inventory
       path: data/modules/texas_rrc/raw_inventory.json
       format: json
@@ -2474,7 +2474,7 @@ modules:
       last_refreshed: null
       status: draft
       availability: tracked
-      known_gaps: Published figures read 2026-12-29 from the live database; differences in recent months are late reports, not loader errors.
+      known_gaps: Published figures read 2026-12-29 from the live database; the larger shortfalls in recent months are assumed (not confirmed by a report-level comparison) to be late reports; Eagleville 2024-01 is 0.68 % higher locally, which late reports do not explain.
   vessel_fleet:
     module: vessel_fleet
     owner_job: Historical fleet review
