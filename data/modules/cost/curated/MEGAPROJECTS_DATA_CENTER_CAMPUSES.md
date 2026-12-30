@@ -51,7 +51,7 @@ Site records can combine buildings or closely grouped campuses when the develope
 | `CAPEX_INCLUDES_IT` | `true` when the stated investment includes the IT equipment (accelerators, servers), `false` when the source says it does not, blank when the source does not say. |
 | `LATITUDE`, `LONGITUDE`, `LOCATION_PRECISION`, `COORD_SOURCE` | Approximate map point for the named town, county or region, its precision and where it came from. |
 | `VERIFIED` | `true` when every figure in the row has an opened source that holds it. |
-| `CAPEX_COVERS_CAPACITY` | `false` when the capex is for a different or unstated capacity than `PLANNED_CAPACITY_MW` (another phase, another MW figure or another basis); `true` when a source ties the two; blank when not reviewed. Set only with a capex and a capacity. |
+| `CAPEX_COVERS_CAPACITY` | Use `true` when a source ties the investment to the recorded MW. Use `false` for a different phase, MW figure or power basis, or when the investment has no usable capacity. Leave blank for unreviewed or assumed matches. Record assumptions in `CAPEX_SCOPE`. Set the flag only when both investment and capacity are present. |
 | `COST_PER_MW_MM` | Announced millions divided by reported MW, rounded to two decimals. Missing inputs, or `CAPEX_COVERS_CAPACITY` = `false`, leave a blank. |
 
 Before comparing cost per MW, align currency, year, load definition and scope. A total including accelerators or several years of grid spending can dominate a construction comparison. Contracted delivery can differ from installed capacity. Applied Digital reports contracted critical IT load and lease revenues separately [1].
@@ -162,7 +162,9 @@ Of 108 records, 58 now have an investment figure, up from 50. These include 54 i
 
 Six campuses have a `CAPEX_INCLUDES_IT` flag. Four include IT equipment and two exclude it. The two new flags cover SoftBank Tomakomai, where the subsidy covers servers, and Start Campus Sines, where the chief executive described more than EUR 8.5 billion in construction alone. Of the eight new investment figures, only Tomakomai has a flag. A blank leaves the scope unknown.
 
-**Table 3. New investments with a matching capacity**
+**Table 3. Cost per MW for four new investments with assumed capacity matches**
+
+Each rate assumes the investment covers exactly the MW shown. The sources report the amounts and capacities without confirming that match. Delta Forge 1 uses initial IT load, Delta Forge 2 uses leased IT load, Nebius uses full buildout capacity and Project Sail uses estimated site demand.
 
 | Campus | Investment, USD million | MW | USD million per MW |
 |---|---:|---:|---:|

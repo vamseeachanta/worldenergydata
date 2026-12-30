@@ -838,6 +838,10 @@ def test_energy_industry_every_figure_has_a_field_level_source():
         "Sponsor 30% share",
         "Project financing for the plant",
         "Partner's 30 percent interest",
+        "Partner’s interest",
+        "Sponsor’s 30% of the cost",
+        "Partner's portion only",
+        "Shareholder contribution",
         "Loans for the project",
         "Equity interest of the owner",
         "Stake of the state utility",
@@ -932,6 +936,38 @@ def test_capex_covers_capacity_domain(overrides):
     assert any("CAPEX_COVERS_CAPACITY" in e for e in errors), errors
     with pytest.raises(ValueError, match="CAPEX_COVERS_CAPACITY"):
         mp.derive_data_center(row)
+
+
+@pytest.mark.parametrize(
+    "campus, rate",
+    [
+        ("delta_forge_1", "12.00"),
+        ("delta_forge_2", "15.65"),
+        ("nebius_schuylkill_pa", "10.83"),
+        ("project_sail_coweta_ga", "18.89"),
+    ],
+)
+def test_campus_rates_disclose_assumed_capacity_matches(campus, rate):
+    rows = {r["CAMPUS_ID"]: r for r in mp.load_data_center_campuses(ROOT)}
+    row = rows[campus]
+    assert row["COST_PER_MW_MM"] == rate
+    assert row["CAPEX_COVERS_CAPACITY"] == ""
+    assert "assumed" in row["CAPEX_SCOPE"].lower()
+
+
+@pytest.mark.parametrize(
+    "project",
+    [
+        "coastal_virginia_offshore_wind",
+        "keeyask",
+        "hinkley_point_c",
+        "talara_refinery_modernisation",
+        "shetland_hvdc_link",
+    ],
+)
+def test_financing_treatment_requires_evidence_for_both_costs(project):
+    rows = {r["MEGAPROJECT_ID"]: r for r in mp.load_energy_industry_projects(ROOT)}
+    assert rows[project]["FINANCING_COSTS"] == "not_stated"
 
 
 def test_tomakomai_server_cost_has_field_level_evidence():
@@ -1093,7 +1129,7 @@ def test_energy_scope_check_requires_csv_inputs(value):
         mp._energy_industry_errors([], rid, dict(row, COST_SCOPE=value))
 
 
-@pytest.mark.parametrize("scope", ["NaN", "None", "???", "123"])
+@pytest.mark.parametrize("scope", ["NaN", "None", "???", "123", "n/a"])
 def test_energy_industry_refuses_invalid_scope_text(scope):
     row = ei_row(COST_SCOPE=scope)
     assert any("COST_SCOPE" in e for e in mp._row_errors(mp.ENERGY_INDUSTRY, row))

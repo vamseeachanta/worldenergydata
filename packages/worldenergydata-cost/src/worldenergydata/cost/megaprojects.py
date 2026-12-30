@@ -284,7 +284,9 @@ CURRENCY = re.compile(r"^[A-Z]{3}$")
 # Check the entire scope for shares. Exclusions apply only to the loan check.
 PARTNER_SHARE = re.compile(
     r"\b(?:shares?|stakes?|equity (?:portion|interest)"
-    r"|(?:working|ownership|participating|partner'?s?|sponsor'?s?) interest"
+    r"|(?:working|ownership|participating) interest"
+    r"|(?:partner|sponsor)'?s? (?:interest|portion)"
+    r"|^shareholder contributions?"
     r"|\d+(?:\.\d+)?\s*(?:%|percent|per cent)\s*(?:interest|equity|share|stake)"
     r"|(?:operator|partner|sponsor)(?:'s)?\s+\d+(?:\.\d+)?\s*(?:%|percent|per cent)"
     r"\s+of (?:the )?(?:project )?costs?)\b",
@@ -862,7 +864,11 @@ def _lng_financing_errors(errors: list[str], rid: str, row: dict[str, str]) -> N
 
 
 def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) -> None:
-    """Append to a list for a text project ID and its complete CSV row of strings."""
+    """Append errors for a matching text project ID and complete energy CSV row.
+
+    Supply a list of messages and a dictionary of CSV strings. Optional blanks
+    are empty strings. COST_SCOPE must describe the whole project or construction.
+    """
     if not isinstance(errors, list) or not isinstance(rid, str):
         raise TypeError("expected an error list and a project ID string")
     if not isinstance(row, dict) or not all(isinstance(v, str) for v in row.values()):
@@ -906,8 +912,8 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
         errors.append(
             f"{rid}: bad COST_SCOPE_CLASS (whole project or construction only)"
         )
-    scope = re.sub(r"[-\s]+", " ", row["COST_SCOPE"])
-    if scope.casefold() in {"nan", "none", "null"} or not any(
+    scope = re.sub(r"[-\s]+", " ", row["COST_SCOPE"].replace("’", "'"))
+    if scope.casefold() in {"nan", "none", "null", "n/a"} or not any(
         c.isalpha() for c in scope
     ):
         errors.append(f"{rid}: COST_SCOPE must describe the project cost")
