@@ -1,11 +1,14 @@
 """Contracts for the MCP-ready ``cost_escalation_factor`` tool (issue 2378)."""
 
+import datetime
 import hashlib
 import importlib.util
 import json
 import math
+from fractions import Fraction
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from worldenergydata.cost.escalation import CostEscalator
@@ -107,6 +110,65 @@ def test_bad_amount_refused_with_field_name(amount):
     ],
 )
 def test_malformed_payload_refused_with_field_name(payload, field):
+    with pytest.raises(McpInputError) as error:
+        mcp_tool(payload)
+    assert error.value.field == field
+
+
+@pytest.mark.parametrize("kind", [np.int64, np.int32, np.uint32])
+def test_numpy_integer_inputs_match_plain_int(kind):
+    # Issue 2654: NumPy integers were refused where the same int passed.
+    plain = call(2010, 2020, 1_000_000)
+    result = call(kind(2010), kind(2020), kind(1_000_000))
+    assert result == plain
+    assert type(result["input"]["base_year"]) is int
+    json.dumps(result, allow_nan=False)
+
+
+def test_numpy_float_amount_matches_plain_float():
+    assert call(2010, 2020, np.float32(1.5e6)) == call(2010, 2020, 1.5e6)
+
+
+@pytest.mark.parametrize(
+    "amount",
+    [
+        np.bool_(True),
+        np.float64("nan"),
+        np.timedelta64(5, "D"),
+        np.datetime64("2020-01-01"),
+        np.complex128(1),
+        1j,
+        np.ma.masked,
+        datetime.timedelta(days=1),
+        np.timedelta64(5, "ns"),
+        pytest.param(Fraction(10**400), id="fraction-1e400"),
+        pytest.param(10**400, id="int-1e400"),
+    ],
+)
+def test_unusual_amount_refused_with_field_name(amount):
+    with pytest.raises(McpInputError) as error:
+        mcp_tool({"amount_usd": amount, "base_year": 2010, "target_year": 2020})
+    assert error.value.field == "amount_usd"
+
+
+@pytest.mark.parametrize("field", ["base_year", "target_year"])
+@pytest.mark.parametrize(
+    "year",
+    [
+        np.bool_(True),
+        np.timedelta64(2015, "ns"),
+        np.timedelta64("NaT", "ns"),
+        np.float64(2015.0),
+        np.float64("nan"),
+        np.datetime64("2015"),
+        complex(2015),
+        np.ma.masked,
+        None,
+        datetime.date(2015, 1, 1),
+    ],
+)
+def test_unusual_year_refused_with_field_name(field, year):
+    payload = {"amount_usd": 1.0, "base_year": 2010, "target_year": 2020, field: year}
     with pytest.raises(McpInputError) as error:
         mcp_tool(payload)
     assert error.value.field == field

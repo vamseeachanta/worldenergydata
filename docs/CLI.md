@@ -227,28 +227,27 @@ Initialize database schema.
 --force, -f               Force recreation of existing database
 --db-url TEXT             Database connection URL
 --dev-mode                Use SQLite schema for development
---dry-run                 Print SQL without executing
+--dry-run                 Preview the SQLite path without changing any files
 --verbose, -v             Enable verbose output
 
 # Examples
 worldenergydata marine-safety db init
 worldenergydata marine-safety db init --force
-worldenergydata marine-safety db init --db-url postgresql://user:pass@localhost/marine
+worldenergydata marine-safety db init --force --dry-run
 worldenergydata marine-safety db init --dev-mode --db-url sqlite:///marine_safety.db
 ```
 
 #### `marine-safety db migrate`
 
-Run database migrations.
+Migrate an existing database to the current schema. The command rejects a
+specific target version.
 
 ```bash
 # Options
---target-version INTEGER  Target migration version
 --dry-run                 Show migration plan without executing
 
 # Examples
 worldenergydata marine-safety db migrate
-worldenergydata marine-safety db migrate --target-version 5
 worldenergydata marine-safety db migrate --dry-run
 ```
 
@@ -269,25 +268,30 @@ worldenergydata marine-safety stats --verbose
 
 ### `marine-safety export`
 
-Export incident data.
+Export incidents from an existing database, newest first. Supply dates as
+`YYYY-MM-DD` in chronological order. Both bounds include the whole calendar
+day as recorded, including timestamps. Omit either bound to leave it open.
+
+The command replaces the output even when no incidents match. An empty CSV
+contains the column headers and an empty JSON file contains `[]`. The output
+must point to a different file from the incident database.
 
 ```bash
 # Arguments
-FORMAT                    Export format (csv, json, excel, parquet)
+FORMAT                    Export format (csv, json)
 
 # Options
 --output, -o PATH         Output file path (required)
 --source, -s [all|uscg|ntsb|bsee|maib|tsb]  Data source [default: all]
---start-date TEXT         Start date filter (YYYY-MM-DD)
---end-date TEXT           End date filter (YYYY-MM-DD)
---limit INTEGER           Limit number of records
+--start-date TEXT         First calendar day to include (YYYY-MM-DD)
+--end-date TEXT           Last calendar day to include (YYYY-MM-DD)
+--limit INTEGER           Positive maximum number of matching incidents
 --verbose, -v             Enable verbose output
 
 # Examples
 worldenergydata marine-safety export csv --output incidents.csv
 worldenergydata marine-safety export json --output incidents.json --source uscg
-worldenergydata marine-safety export excel --output report.xlsx --start-date 2020-01-01
-worldenergydata marine-safety export parquet --output data.parquet --limit 1000
+worldenergydata marine-safety export json -o incidents.json --start-date 2024-02-29 --end-date 2024-02-29
 ```
 
 ### `marine-safety analyze`
@@ -571,15 +575,25 @@ Texas Railroad Commission production and permit data.
 | Command | Safety | Description |
 |---------|--------|-------------|
 | `worldenergydata texas-rrc --help` | `bounded-safe` | Show available commands |
-| `worldenergydata texas-rrc fetch` | `network-required` | Download RRC data |
+| `worldenergydata texas-rrc collect --types production` | `network-required` | Download bulk production without district or date filters |
+| `worldenergydata texas-rrc analyze` | `data-required` | Summarize one local production CSV by district in a new JSON report |
 
 ```bash
 # Safety: bounded-safe
 worldenergydata texas-rrc --help
 
 # Safety: network-required
-worldenergydata texas-rrc fetch
+worldenergydata texas-rrc collect --types production
+
+# Safety: data-required
+worldenergydata texas-rrc analyze --data-path ./data/texas_rrc --district 08 -o ./reports/texas_rrc
 ```
+
+Analysis expects one UTF-8 `*production*.csv` with unique normalized headers,
+a district column (`district` or `district_name`) and a recognized production
+volume column such as `Oil (BBL)` or `Gas (MCF)`. Rows must match the header
+width. Explicitly blank volumes retain the processor's zero convention.
+Omit `--district` to include unclassified production under JSON `null`.
 
 ---
 
@@ -737,3 +751,7 @@ Most commands support multiple output formats:
 - [README.md](../README.md) - Project overview
 - [MIGRATION_GUIDE.md](MIGRATION_GUIDE.md) - Migration from old structure
 - [src/worldenergydata/README.md](../src/worldenergydata/README.md) - Package structure
+
+## Continual improvement
+
+Keep CLI examples under test as command names and supported formats evolve.

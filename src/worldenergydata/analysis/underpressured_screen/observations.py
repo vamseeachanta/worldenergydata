@@ -190,4 +190,8 @@ def _read_source_warnings(quality_path: str | None) -> list[str]:
 def _truthy(series: pd.Series) -> pd.Series:
     if pd.api.types.is_bool_dtype(series):
         return series.fillna(False)
-    return series.fillna("").astype(str).str.lower().isin({"1", "true", "yes"})
+    # A missing flag can promote integer 1 to floating-point 1.0.
+    numeric = series.eq(1).fillna(False)
+    if pd.api.types.is_numeric_dtype(series):
+        return numeric
+    return numeric | series.astype("string").str.lower().isin({"1", "true", "yes"})

@@ -7,15 +7,19 @@ ABOUTME: Uses V30 assumptions and methodology for WRK-009 repeatability verifica
 from __future__ import annotations
 
 import zipfile
+from collections.abc import Mapping
+from datetime import date
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import yaml
 
+from worldenergydata.bsee.analysis.annual_duration_summary import _label
 from worldenergydata.bsee.data.production_duplicates import check_production_duplicates
 from worldenergydata.common.data_resolver import get_module_data_safe
 from worldenergydata.common.logging import get_logger
+from worldenergydata.common.validation import validate_date_format
 from worldenergydata.private_data import fdas_v30_dir
 
 logger = get_logger(__name__)
@@ -136,7 +140,12 @@ def _parse_oil_volume(raw: pd.Series) -> pd.Series:
 
 
 def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.DataFrame:
-    """Load production from BSEE OGOR delimited zip files.
+    """Load production from the configured BSEE OGOR directory."""
+    return load_ogor_archives(OGOR_ZIP_DIR, start_year, end_year)
+
+
+def load_ogor_archives(directory: Path, start_year: int, end_year: int) -> pd.DataFrame:
+    """Load production from explicit BSEE OGOR delimited zip files.
 
     Reads yearly OGOR-A archives, parses the fixed-width CSV, and returns
     a DataFrame with normalised LEASE_NUMBER, MON_O_PROD_VOL, and date.
@@ -165,7 +174,7 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
 
     frames: list[pd.DataFrame] = []
     for year in range(start_year, end_year + 1):
-        zip_path = OGOR_ZIP_DIR / f"ogora{year}delimit.zip"
+        zip_path = directory / f"ogora{year}delimit.zip"
         if not zip_path.exists():
             continue
         with zipfile.ZipFile(zip_path, "r") as archive:
@@ -236,19 +245,20 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
 
 
 def _lease_to_development(leases_df: pd.DataFrame) -> dict[str, str]:
-    """Return LEASE_NUM -> DEV_NAME, refusing blank or conflicting names.
+    """Map nonblank text LEASE_NUM to trimmed nonblank text DEV_NAME.
 
     A lease under two developments would otherwise go to whichever row came
     last, and a lease without a development would lose its production.
     """
+    if not isinstance(leases_df, pd.DataFrame):
+        raise ValueError("leases_df must be a DataFrame")
     missing = [c for c in ("LEASE_NUM", "DEV_NAME") if c not in leases_df.columns]
     if missing:
         raise ValueError(f"lease table has no {', '.join(missing)} column")
-    names = leases_df["DEV_NAME"].astype("string").str.strip()
-    blank = names.isna() | names.eq("")
-    if blank.any():
-        leases = leases_df.loc[blank, "LEASE_NUM"].astype(str).tolist()
-        raise ValueError(f"leases without a development name: {leases}")
+    names = []
+    for lease, name in zip(leases_df["LEASE_NUM"], leases_df["DEV_NAME"]):
+        _label(lease, "LEASE_NUM")
+        names.append(_label(name, f"DEV_NAME for {lease}").strip())
     pairs = pd.DataFrame({"lease": leases_df["LEASE_NUM"], "dev": names})
     pairs = pairs.drop_duplicates()
     conflicts = pairs[pairs["lease"].duplicated(keep=False)]
@@ -334,15 +344,54 @@ def load_v50_kc_baseline() -> dict:
     return out
 
 
-def _build_first_oil_map(baseline: dict) -> dict[str, pd.Timestamp]:
-    """Extract first_oil dates per development display name from baseline."""
-    first_oil_map: dict[str, pd.Timestamp] = {}
-    for proj_data in baseline["projects"].values():
-        if proj_data.get("first_oil"):
-            first_oil_map[proj_data["display_name"]] = pd.Timestamp(
-                proj_data["first_oil"]
-            )
-    return first_oil_map
+def _build_first_oil_map(
+    baseline: dict, first_oil_overrides: dict[str, str] | None = None
+) -> dict[str, pd.Timestamp]:
+    """Resolve first oil by trimmed, nonblank display name.
+
+    Baseline projects may omit first_oil, use null for no cutoff, or supply a
+    YYYY-MM-DD string or YAML calendar date. Overrides require YYYY-MM-DD text.
+    The shared date validator accepts years 1900 through 2100.
+    Each mapping must agree internally before overrides replace baseline dates.
+    """
+    if not isinstance(baseline, Mapping) or not isinstance(
+        baseline["projects"], Mapping
+    ):
+        raise ValueError("baseline must contain a projects mapping")
+    if first_oil_overrides is None:
+        first_oil_overrides = {}
+    if not isinstance(first_oil_overrides, Mapping):
+        raise ValueError("first_oil_overrides must be a mapping")
+
+    projects = []
+    for project in baseline["projects"].values():
+        if not isinstance(project, Mapping):
+            raise ValueError("baseline projects must be mappings")
+        projects.append((project.get("display_name"), project.get("first_oil")))
+
+    result: dict[str, pd.Timestamp] = {}
+    for source, entries in (
+        ("baseline", projects),
+        ("overrides", first_oil_overrides.items()),
+    ):
+        dates = {}
+        for key, value in entries:
+            name = _label(key, "display_name").strip()
+            if source == "baseline":
+                if value is None:
+                    continue
+                # YAML can load a calendar date. Reject datetime subclasses.
+                if type(value) is date:
+                    value = value.isoformat()
+            text = _label(value, f"first_oil for {name}")
+            if len(text) != 10 or not validate_date_format(text, "%Y-%m-%d")[0]:
+                raise ValueError(f"first_oil for {name} must be YYYY-MM-DD")
+            cutoff = pd.Timestamp(text)
+            if name in dates and dates[name] != cutoff:
+                raise ValueError(f"conflicting first_oil dates for {name}")
+            dates[name] = cutoff
+        result.update(dates)
+    return result
 
 
 def reproduce_v30_production(
@@ -356,13 +405,16 @@ def reproduce_v30_production(
     Parameters
     ----------
     end_date : str | None
-        Optional upper date bound (YYYY-MM-DD format). When *None* (default),
+        Optional upper date bound (YYYY-MM-DD, 1900 through 2100). By default,
         uses the original V30 window ending 2025-05-31. When provided, uses
         that date as the upper bound instead.
     first_oil_overrides : dict, optional
-        Mapping of development display name -> corrected first_oil date string.
-        Applied on top of golden baseline dates to fix known errors without
-        modifying the golden baseline itself.
+        Nonblank development names mapped to YYYY-MM-DD dates. Names are
+        trimmed and conflicting dates within either mapping raise ValueError.
+    leases_df : DataFrame, optional
+        Lease table with LEASE_NUM and DEV_NAME columns. Defaults to V30 leases.
+    baseline : dict, optional
+        Projects as described by _build_first_oil_map. Defaults to V30.
 
     Returns a dict keyed by development display name, each containing:
       - total_oil_bbl: cumulative oil barrels
@@ -371,30 +423,22 @@ def reproduce_v30_production(
       - last_date: latest production date
       - monthly_production: DataFrame with date, oil_bbl columns
     """
+    upper_date = "2025-05-31" if end_date is None else _label(end_date, "end_date")
+    if len(upper_date) != 10 or not validate_date_format(upper_date, "%Y-%m-%d")[0]:
+        raise ValueError("end_date must be YYYY-MM-DD")
+    baseline = load_golden_baseline() if baseline is None else baseline
+    first_oil_map = _build_first_oil_map(baseline, first_oil_overrides)
     leases_df = load_v30_leases() if leases_df is None else leases_df
-    end_year = 2025
-    if end_date is not None:
-        end_year = max(2025, int(end_date[:4]))
+    end_year = max(2025, int(upper_date[:4]))
     ogor_df = load_ogor_production(start_year=2000, end_year=end_year)
 
     # Apply V30 time window: the V30 production data covers Sep 2000 through
     # May 2025 (the latest OGOR data FDAS had when building V30).
-    upper_date = end_date if end_date is not None else "2025-05-31"
     ogor_df = ogor_df[
         (ogor_df["date"] >= "2000-09-01") & (ogor_df["date"] <= upper_date)
     ]
 
     dev_production = aggregate_production_by_development(ogor_df, leases_df)
-
-    # Load per-development first_oil dates from golden baseline to exclude
-    # pre-first-oil test/exploration production that FDAS excluded in V30.
-    baseline = load_golden_baseline() if baseline is None else baseline
-    first_oil_map = _build_first_oil_map(baseline)
-
-    # Apply corrected first_oil dates (preserves golden baseline untouched)
-    if first_oil_overrides:
-        for dev_name, date_str in first_oil_overrides.items():
-            first_oil_map[dev_name] = pd.Timestamp(date_str)
 
     results: dict[str, dict] = {}
     for dev_name, monthly_df in dev_production.items():
@@ -445,7 +489,7 @@ if __name__ == "__main__":
     logger.info("-" * 75)
 
     for _proj_id, proj_data in baseline["projects"].items():
-        dev_name = proj_data["display_name"]
+        dev_name = proj_data["display_name"].strip()
         expected = proj_data["total_oil_bbl"]
 
         if dev_name in results:
