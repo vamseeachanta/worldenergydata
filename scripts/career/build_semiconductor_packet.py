@@ -32,7 +32,8 @@ def _valid_host(host: str) -> bool:
     for label in name.split("."):
         if label.startswith("xn--"):
             try:
-                # The codec decodes the Punycode and re-encodes it (UTS #46 4.1).
+                # The codec decodes Punycode (UTS #46 section 4, Convert/Validate)
+                # and checks that the result re-encodes to the same label.
                 label.encode("ascii").decode("idna")
             except UnicodeError:
                 return False
