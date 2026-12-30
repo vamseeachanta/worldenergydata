@@ -108,3 +108,27 @@ def test_cli_does_not_count_a_fixture_through_a_junction(tmp_path, monkeypatch):
     assert "Synthetic fixture" in output
     assert "packaged" not in output and "1 record" not in output
     assert "not established" in output
+
+
+@pytest.mark.parametrize("linked", ["landman", "worldenergydata"])
+def test_status_rejects_external_package_directory(tmp_path, monkeypatch, linked):
+    from worldenergydata.landman import fixtures
+
+    package = tmp_path / "src/worldenergydata/landman/fixtures"
+    directory = next(parent for parent in package.parents if parent.name == linked)
+    directory.parent.mkdir(parents=True)
+    external = tmp_path / "external"
+    external.mkdir()
+    try:
+        directory.symlink_to(external, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"Cannot create test symlink: {exc}")
+    package.mkdir(parents=True)
+    (package / "county_records_v1.json").write_text(
+        '{"mode": "fixture-only", "records": [{}]}'
+    )
+    monkeypatch.setattr(fixtures, "files", lambda package_name: package)
+    result = CliRunner().invoke(app, ["status", "--data-path", str(tmp_path)])
+    assert result.exit_code == 0
+    assert "packaged" not in result.output
+    assert fixtures.county_fixture_count() is None
