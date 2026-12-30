@@ -81,8 +81,10 @@ does not stop at the first one.
 | `SOURCE_PRIORITY` | `press_release`, `regulator_document`, `sec_filing`, `trade_press`, and so on. |
 | `NOTES` | Field-level sources (`FIELD=url`), scope caveats and second-source checks. |
 
-Table 2. `CAPEX_LOCAL` and `CURRENCY` are missing from the Americas file. The
-loader reads its USD column as `capex_announced` with currency `USD`.
+Table 2. `CAPEX_LOCAL` and `CURRENCY` are missing from the Americas file.
+In every tranche, a missing, blank or `not public` local amount makes the
+loader use any stated USD amount as `capex_announced` with currency `USD`,
+even when the local currency column is populated.
 
 ## Second-source checks
 

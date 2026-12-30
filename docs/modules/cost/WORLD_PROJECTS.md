@@ -68,34 +68,42 @@ and the build is then run again. Current readers of `sanctioned_projects.csv` an
 - **Permanent id.** `PROJECT_ID` (`WP-00001` onwards) is stored in
   `world_project_ids.csv` against every source row of the project. A rebuild
   reuses the stored ids, a new row gets the next free number, and an id is never
-  reused. A split that would assign one id to separate records stops both
-  rebuild and `--check` before output. Resolve the source discrepancy or assign
-  distinct ids in a reviewed ledger correction.
+  reused. Only a first build without either generated table can start with
+  no ledger entries. Restore a missing or empty ledger from version control
+  if either table exists. Conflicting ids for one source key or a split that
+  would give one id to separate records stop both rebuild and `--check`
+  before output. Resolve the discrepancy in a reviewed ledger correction.
 - **Cost as published.** `COST_PUBLISHED_MM`, `COST_CURRENCY`,
   `COST_STATEMENT_YEAR` and `COST_SCOPE` / `COST_BASIS` are kept as the source
   gives them. `COST_STATEMENT_YEAR_BASIS` is `stated`, `held_decision` (from
   `sanctioned_project_cost_years.csv`) or `fid_year_fallback`, the same choice
   the escalation code makes. `COST_USD_MM_STATED` keeps a USD figure that the
-  source itself printed beside a local-currency figure.
+  source itself printed beside a local-currency figure. If `CAPEX_LOCAL` is
+  blank, marked `not public` or absent, the loader uses any stated USD
+  amount as the published cost in USD. No exchange rate applies.
 - **US dollars.** A USD cost is copied (`published_usd`). Any other currency is
   converted at the yearly average rate of its statement year
   (`fx_annual_average`). `FX_USD_PER_UNIT`, `FX_SERIES`, `FX_SOURCE_URL` and
   `FX_ACCESSED_DATE` record the rate used. `COST_USD_MM_2026` restates the USD
-  value to 2026 with the existing `CostEscalator`; for the register rows it
-  equals `CAPEX_USD_MM_2026` in `sanctioned_projects_2026.csv`.
+  value to 2026 with the existing `CostEscalator`. For the 67 costs sourced
+  from the register, the result matches `CAPEX_USD_MM_2026` in
+  `sanctioned_projects_2026.csv`. Balder’s sanctioned cost comes from staging.
 - **Gross or net.** `COST_GROSS_NET` is `gross`, `net`, or blank when the source
   does not say, or says both. The staging `CAPEX_SCOPE` column is read first,
-  then the basis text. Phrases such as "gross not stated" or "gross = net" are
-  ignored. A named partner share counts as net. In
-  [Woodside’s second quarter 2018 report](https://www.woodside.com/docs/default-source/investor-documents/quarterly-and-half-yearly-pdfs-and-data-tables/19-07-2018-second-quarter-2018-report6e46e0809497497ba5e529698ccf1359.pdf),
+  then the basis text. Phrases such as "gross not stated", "net basis not
+  stated" and "gross = net" are ignored. A named partner share counts as net.
+  WP-00154 records
+  [Woodside’s second quarter 2018 report](https://www.woodside.com/docs/default-source/investor-documents/quarterly-and-half-yearly-pdfs-and-data-tables/19-07-2018-second-quarter-2018-report6e46e0809497497ba5e529698ccf1359.pdf).
+  The following page references are assumed from the announcement copy.
   PDF page 5 (printed page 4) gives the Pluto water handling cost. PDF page 18
   (printed page 17) says figures represent Woodside’s share unless stated
   otherwise. The table therefore counts WP-00154 as net. Of the 166 published
   costs, 137 are gross, 6 are net and 23 are unclassified.
 - **LNG plant.** `COST_INCLUDES_LNG_PLANT` is `True` when the cost text puts
   liquefaction, an LNG train or plant, an FLNG unit or mtpa capacity inside the
-  cost, and the clause does not exclude it. Ten costs are marked. Barossa is not
-  marked, because its cost excludes the Darwin LNG life extension.
+  cost, and the clause does not exclude it. A decimal capacity such as
+  13.1 mtpa stays in the same clause as its exclusion. Ten costs are marked.
+  Barossa excludes the Darwin LNG life extension and is unmarked.
 - **Blank stays blank.** A value the source does not give is left empty. No
   estimate fills a gap. The builder rejects malformed or nonfinite numeric
   cells and nonpositive FX rates. Optional absent quantities, blank cells

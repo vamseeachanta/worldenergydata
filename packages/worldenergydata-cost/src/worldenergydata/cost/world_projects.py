@@ -43,6 +43,7 @@ from worldenergydata.cost.sanctioned_register import (
     STAGING_DIR,
     TRANCHES,
     RegisterRow,
+    _float,
     _int,
     load_register,
 )
@@ -273,16 +274,8 @@ def _fmt(value: float | int) -> str:
 
 def _num_text(value: str) -> str:
     """Parse a decimal CSV cell, with blanks and 'not public' denoting absence."""
-    if not isinstance(value, str):
-        raise ValueError("expected a numeric CSV cell")
-    text = value.strip()
-    if not text or text.lower() == "not public":
-        return ""
-    if not re.fullmatch(
-        r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", text
-    ):
-        raise ValueError(f"expected a finite decimal quantity, got {value!r}")
-    return _fmt(float(text.replace(",", "")))
+    number = _float(value)
+    return "" if number is None else _fmt(number)
 
 
 def _year(value: str) -> int | None:
@@ -376,8 +369,7 @@ def _staging_actuals(root: Path) -> dict[tuple[str, str], str]:
     for tranche, name in TRANCHES.items():
         with (root / STAGING_DIR / name).open(encoding="utf-8-sig", newline="") as h:
             for record in csv.DictReader(h):
-                # The shared loader strips commas before parsing. Check grouping
-                # before a malformed cell can turn into a different number.
+                # Validate even fields that a joined row might not use.
                 for column in (
                     *QUANTITY_COLUMNS,
                     "FIRST_OIL_YEAR",
@@ -462,7 +454,7 @@ _EXCLUDED = re.compile(r"exclud|not in scope|outside", re.IGNORECASE)
 
 _NOT_A_BASIS = re.compile(
     r"\bnot (?:a )?(?:calculated )?(?:gross|net)\b|"
-    r"gross(?:\s*/\s*net)?(?: basis)?(?: is)? not stated|gross\s*/\s*net|"
+    r"\b(?:gross|net)(?: basis)?(?: is)? not stated\b|gross\s*/\s*net|"
     r"gross\s*=\s*net|net gross-up|gross-up",
     re.IGNORECASE,
 )
@@ -478,6 +470,7 @@ def _basis(text: str) -> str:
 def gross_or_net(text: str, basis: str = "") -> str:
     """``gross``, ``net`` or blank when the scope text does not say, or says both.
 
+    Both inputs accept NUL-free text, including blanks.
     ``text`` is the scope (the staging ``CAPEX_SCOPE`` column, which exists to
     say gross or net); ``basis`` is read only when the scope is silent.
 
@@ -504,8 +497,11 @@ def gross_or_net(text: str, basis: str = "") -> str:
 
 
 def includes_lng_plant(text: str) -> bool:
-    """True when a clause of the cost text puts an LNG plant inside the cost."""
-    for clause in re.split(r"[.;|()]", text):
+    """Read NUL-free scope text, including blank text and decimal capacities."""
+    if not isinstance(text, str) or "\x00" in text:
+        raise ValueError("expected scope text")
+    # A period between digits belongs to the capacity, not a new clause.
+    for clause in re.split(r"[;|()]|(?<!\d)\.|\.(?!\d)", text):
         if _LNG_PLANT.search(clause) and not _EXCLUDED.search(clause):
             return True
     return False
@@ -1041,14 +1037,40 @@ def coverage_markdown(projects: Sequence[dict[str, str]]) -> str:
 
 
 def read_ledger(path: Path) -> dict[str, str]:
+    """Read a ledger Path with at most one permanent ID per source key."""
+    if not isinstance(path, Path) or "\x00" in str(path):
+        raise TypeError("expected a ledger Path")
+    ledger: dict[str, str] = {}
     if not path.exists():
-        return {}
-    with path.open(encoding="utf-8", newline="") as handle:
-        return {r["SOURCE_KEY"]: r["PROJECT_ID"] for r in csv.DictReader(handle)}
+        return ledger
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        rows = csv.DictReader(handle)
+        if rows.fieldnames is not None and rows.fieldnames != list(ID_COLUMNS):
+            raise ValueError(f"{path}: invalid ledger header")
+        for row in rows:
+            key, pid = row["SOURCE_KEY"], row["PROJECT_ID"]
+            if None in row or not key or not key.strip() or "\x00" in key or not pid:
+                raise ValueError(f"{path}:{rows.line_num}: invalid ledger entry")
+            if key in ledger and ledger[key] != pid:
+                raise ValueError(
+                    f"conflicting ledger IDs for {key}: {ledger[key]} and {pid}"
+                )
+            ledger[key] = pid
+    return ledger
 
 
 def build(root: Path | str = ".") -> Tables:
+    """Build from a repository Path or nonblank path string, without writing."""
+    if (
+        not isinstance(root, (Path, str))
+        or not str(root).strip()
+        or "\x00" in str(root)
+    ):
+        raise ValueError("expected a repository path")
     root = Path(root)
+    ledger = read_ledger(root / IDS_CSV)
+    if not ledger and any((root / path).exists() for path in (PROJECTS_CSV, JOINS_CSV)):
+        raise ValueError(f"missing or empty ledger: restore {root / IDS_CSV}")
     sources = register_sources(root)
     actuals = _staging_actuals(root)
     sources += [
@@ -1061,9 +1083,7 @@ def build(root: Path | str = ".") -> Tables:
         result = calculator.factor(year)
         return usd * result.factor, result.factor, result.index_used
 
-    return merge(
-        sources, FxRates.from_csv(root / FX_CSV), read_ledger(root / IDS_CSV), escalate
-    )
+    return merge(sources, FxRates.from_csv(root / FX_CSV), ledger, escalate)
 
 
 def _csv_text(rows: Iterable[dict[str, str]], columns: Sequence[str]) -> str:

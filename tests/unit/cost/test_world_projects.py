@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 
 from worldenergydata.cost import world_projects as wp
-from worldenergydata.cost.sanctioned_register import TRANCHES, load_register
+from worldenergydata.cost.sanctioned_register import TRANCHES, _row, load_register
 
 ROOT = Path(__file__).resolve().parents[3]
 CURATED = ROOT / "data/modules/cost/curated"
@@ -442,17 +442,120 @@ def test_identifiers_are_names_and_explicit_phase_ranges_survive():
     )
 
 
-def test_split_rejected_before_output_with_real_ledger(tmp_path):
+@pytest.fixture
+def project_root(tmp_path):
+    """A first build has sources but no outputs."""
     for path in [
         wp.REGISTER_CSV,
         wp.INDICES_CSV,
         wp.STATEMENT_YEARS_CSV,
-        wp.IDS_CSV,
         wp.FX_CSV,
         *(wp.STAGING_DIR / name for name in TRANCHES.values()),
     ]:
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, tmp_path / path)
+    (tmp_path / wp.WORLD).mkdir()
+    return tmp_path
+
+
+@pytest.mark.parametrize("missing", ["", "not public", None])
+def test_usd_fallback_keeps_dollars(project_root, missing):
+    path = project_root / wp.STAGING_DIR / TRANCHES["asia-pacific-caspian"]
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    project = "B-147 field development"
+    if missing is None:
+        for row in rows:
+            del row["CAPEX_LOCAL"]
+    else:
+        next(r for r in rows if r["PROJECT"] == project)["CAPEX_LOCAL"] = missing
+    path.write_text(wp._csv_text(rows, list(rows[0])), encoding="utf-8")
+    args = ["--root", str(project_root)]
+    assert wp.main(args) == wp.main([*args, "--check"]) == 0
+    with (project_root / wp.PROJECTS_CSV).open(encoding="utf-8") as handle:
+        cost = next(r for r in csv.DictReader(handle) if r["PROJECT"] == project)
+    assert cost["COST_CURRENCY"] == "USD"
+    assert cost["COST_PUBLISHED_MM"] == cost["COST_USD_MM"] == "82"
+    assert cost["COST_USD_METHOD"] == "published_usd"
+    assert cost["COST_USD_MM_STATED"] == cost["FX_SERIES"] == ""
+    assert float(cost["COST_USD_MM_2026"]) == pytest.approx(
+        82 * float(cost["ESCALATION_FACTOR"])
+    )
+
+
+@pytest.mark.parametrize("damage", ["conflict", "missing", "empty", "header"])
+def test_damaged_ledger_stops_before_writing(project_root, damage):
+    for output in (wp.PROJECTS_CSV, wp.JOINS_CSV):
+        shutil.copyfile(ROOT / output, project_root / output)
+    path = project_root / wp.IDS_CSV
+    if damage == "conflict":
+        path.write_text(
+            (ROOT / wp.IDS_CSV).read_text()
+            + "WP-00258,staging:asia-pacific-caspian:Sole gas project (upstream)\n"
+        )
+    elif damage != "missing":
+        path.write_text("PROJECT_ID,SOURCE_KEY\n" if damage == "header" else "")
+    outputs = project_root / wp.WORLD
+    before = {p: p.read_bytes() for p in outputs.iterdir()}
+    for flags in ([], ["--check"]):
+        with pytest.raises(ValueError, match="ledger"):
+            wp.main(["--root", str(project_root), *flags])
+        assert {p: p.read_bytes() for p in outputs.iterdir()} == before
+
+
+def test_scope_exclusion_survives_decimal_capacity():
+    text = "EXCLUDES onshore 2-train 13.1 mtpa liquefaction plant at Afungi"
+    assert not wp.includes_lng_plant(text)
+    assert wp.includes_lng_plant(text + ". Includes a separate LNG train")
+
+
+def test_net_basis_denial_is_not_evidence_of_net_cost():
+    assert wp.gross_or_net("Stage 1 only; net basis not stated by source") == ""
+    assert wp.gross_or_net("", "net basis is not stated") == ""
+    assert wp.gross_or_net("net not stated", "gross") == "gross"
+
+
+@pytest.mark.parametrize("cell", ["1,2", "1_0"])
+def test_malformed_local_cost_cannot_override_usd(cell):
+    with pytest.raises(ValueError, match="finite"):
+        _row("americas", {"CAPEX_LOCAL": cell, "SANCTIONED_CAPEX_USD_MM": "82"})
+
+
+def test_csv_scope_and_ledger_input_domains():
+    for bad in (
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        float("nan"),
+        None,
+        np.int32(3),
+        timedelta(days=1),
+        datetime(2025, 1, 1),
+        np.timedelta64(2, "D"),
+        np.datetime64("2025"),
+        3j,
+        np.complex64(1),
+        "bad\x00text",
+    ):
+        with pytest.raises((TypeError, ValueError)):
+            _row("americas", {"CAPEX_LOCAL": bad})
+        with pytest.raises((TypeError, ValueError)):
+            _row(bad, {})
+        with pytest.raises((TypeError, ValueError)):
+            wp.includes_lng_plant(bad)
+        with pytest.raises((TypeError, ValueError)):
+            wp.gross_or_net(bad)
+        with pytest.raises((TypeError, ValueError)):
+            wp.gross_or_net("", bad)
+        with pytest.raises((TypeError, ValueError)):
+            wp.read_ledger(bad)
+        with pytest.raises((TypeError, ValueError)):
+            wp.build(bad)
+
+
+def test_split_rejected_before_output_with_real_ledger(project_root):
+    tmp_path = project_root
+    shutil.copyfile(ROOT / wp.IDS_CSV, tmp_path / wp.IDS_CSV)
     path = tmp_path / wp.STAGING_DIR / TRANCHES["asia-pacific-caspian"]
     with path.open(encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle))

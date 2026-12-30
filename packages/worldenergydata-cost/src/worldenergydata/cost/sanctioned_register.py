@@ -171,16 +171,25 @@ def _blank(value: str | None) -> bool:
     return not text or text.lower() == NOT_PUBLIC
 
 
-def _float(value: str | None) -> float | None:
-    if _blank(value):
+def _float(value: str) -> float | None:
+    """Parse a nonnegative finite decimal CSV cell. Blanks and 'not public' mean absent."""
+    if not isinstance(value, str):
+        raise ValueError("expected a numeric CSV cell")
+    text = value.strip()
+    if _blank(text):
         return None
-    number = float(str(value).strip().replace(",", ""))
+    if not re.fullmatch(
+        r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", text
+    ):
+        raise ValueError(f"expected a finite decimal quantity, got {value!r}")
+    number = float(text.replace(",", ""))
     if not math.isfinite(number):
         raise ValueError(f"expected a finite number, got {value!r}")
     return number
 
 
-def _int(value: str | None) -> int | None:
+def _int(value: str) -> int | None:
+    """Parse a whole decimal CSV cell, blank or 'not public'."""
     number = _float(value)
     if number is None:
         return None
@@ -204,28 +213,38 @@ def _text(record: dict[str, str], column: str) -> str:
 
 
 def _row(tranche: str, record: dict[str, str]) -> RegisterRow:
-    """Parse a nonblank tranche name and a dictionary of CSV text fields."""
-    if not isinstance(tranche, str) or _blank(tranche):
+    """Parse a nonblank tranche and NUL-free CSV text, with optional columns.
+
+    A missing local amount leaves only the published USD figure, regardless
+    of the currency column that described the local amount.
+    """
+    if not isinstance(tranche, str) or _blank(tranche) or "\x00" in tranche:
         raise ValueError("expected a nonblank tranche name")
     if not isinstance(record, dict):
         raise TypeError("expected a CSV record")
-    usd = _float(record.get("SANCTIONED_CAPEX_USD_MM"))
-    local = _float(record.get("CAPEX_LOCAL"))
+    if any(
+        not isinstance(cell, str) or "\x00" in cell
+        for pair in record.items()
+        for cell in pair
+    ):
+        raise ValueError("expected text column names and CSV cells")
+    usd = _float(record.get("SANCTIONED_CAPEX_USD_MM", ""))
+    local = _float(record.get("CAPEX_LOCAL", ""))
     currency = _text(record, "CURRENCY") or None
     if local is None and usd is not None:
         # Tranche or row records the figure in USD only.
-        local, currency = usd, currency or "USD"
+        local, currency = usd, "USD"
     return RegisterRow(
         tranche=tranche,
         project=_text(record, "PROJECT"),
         operator=_text(record, "OPERATOR"),
         region=_text(record, "REGION"),
         country=_text(record, "COUNTRY"),
-        fid_year=_int(record.get("FID_YEAR")),
-        first_oil_year=_int(record.get("FIRST_OIL_YEAR")),
+        fid_year=_int(record.get("FID_YEAR", "")),
+        first_oil_year=_int(record.get("FIRST_OIL_YEAR", "")),
         capex_announced=local,
         currency=currency if local is not None else None,
-        money_year=_int(record.get("CAPEX_STATEMENT_YEAR")),
+        money_year=_int(record.get("CAPEX_STATEMENT_YEAR", "")),
         capex_usd_mm=usd,
         capex_scope=_text(record, "CAPEX_SCOPE"),
         capex_basis=_text(record, "CAPEX_BASIS"),
@@ -244,7 +263,7 @@ def _row(tranche: str, record: dict[str, str]) -> RegisterRow:
         scope_is_offshore_only=_bool(record.get("SCOPE_IS_OFFSHORE_ONLY")),
         notes=_text(record, "NOTES"),
         quantities={
-            attr: _float(record.get(column))
+            attr: _float(record.get(column, ""))
             for column, attr in QUANTITY_COLUMNS.items()
         },
     )
