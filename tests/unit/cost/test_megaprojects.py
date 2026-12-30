@@ -939,8 +939,15 @@ def test_round_2_rows():
         "partially_operating",
         "2026-03",
     )
-    # 11,650e6 / 2,600 MW = 4,480,769; 11,650 / 9,800 - 1 = 18.9 %
-    assert (cvow["COST_PER_UNIT"], cvow["COST_GROWTH_PCT"]) == ("4480769", "18.9")
+    # Q3 Form 10-Q, Note 10. 11,700e6 / 2,600 MW and (11,700 / 9,800 - 1) * 100.
+    assert cvow["LATEST_COST_MM"] == "11700"
+    assert (cvow["COST_PER_UNIT"], cvow["COST_GROWTH_PCT"]) == ("4500000", "19.4")
+    assert any(
+        source["MEGAPROJECT_ID"] == cvow["MEGAPROJECT_ID"]
+        and source["URL"].endswith("/000119312526440697/d-20260930.htm")
+        and {"LATEST_COST_MM", "FINANCING_COSTS"} <= set(source["SUPPORTS"].split(";"))
+        for source in mp.load_sources(mp.ENERGY_INDUSTRY, ROOT)
+    )
     assert cvow["SCHEDULE_SLIP_MONTHS"] == ""  # planned date is completion
     # 2017-07 -> 2020-09 = 38; 2016 -> 2016 = 0; 2023 -> 2025 = 24 (year)
     assert ei["muskrat_falls"]["SCHEDULE_SLIP_MONTHS"] == "38"
@@ -1023,3 +1030,54 @@ def test_energy_industry_refuses_malformed_text(column, text):
         assert mp._row_errors(mp.ENERGY_INDUSTRY, row)
     except ValueError:
         pass
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        "Cost excluding financing for sponsor 30% share",
+        "Sponsor 30%interest excluding financing costs",
+        "Construction financing-package",
+        "Financing   package excluding fees",
+    ],
+)
+def test_energy_scope_cannot_hide_financing_or_shares(scope):
+    with pytest.raises(ValueError, match="COST_SCOPE"):
+        mp.validate(mp.ENERGY_INDUSTRY, [ei_row(COST_SCOPE=scope)], [ei_source()])
+
+
+@pytest.mark.parametrize("value", NOT_TEXT + [np.datetime64("2026-01-01")], ids=repr)
+def test_validate_requires_csv_text_for_project_and_source(value):
+    for field in ("SIZE", "COST_SCOPE", "LATEST_COST_DATE", "STARTUP_ACTUAL"):
+        row = ei_row()
+        row[field] = value
+        with pytest.raises(ValueError, match=field):
+            mp.validate(mp.ENERGY_INDUSTRY, [row], [ei_source()])
+    with pytest.raises(ValueError, match="QUOTE"):
+        mp.validate(mp.ENERGY_INDUSTRY, [ei_row()], [ei_source(QUOTE=value)])
+
+
+def test_validate_missing_size_column():
+    rows = [ei_row(), ei_row(MEGAPROJECT_ID="second")]
+    for row in rows:
+        del row["SIZE"]
+    with pytest.raises(ValueError, match="SIZE"):
+        mp.validate(
+            mp.ENERGY_INDUSTRY, rows, [ei_source(), ei_source(MEGAPROJECT_ID="second")]
+        )
+
+
+@pytest.mark.parametrize(
+    "column, value",
+    [
+        ("SIZE", "1_600"),
+        ("LATEST_COST_MM", "12_000"),
+        ("STARTUP_ACTUAL", "2019-０６"),
+        ("ANNOUNCED_COST_MONEY_YEAR", "02010"),
+    ],
+)
+def test_validate_refuses_malformed_numeric_text(column, value):
+    row = ei_row()
+    row[column] = value
+    with pytest.raises(ValueError, match=column):
+        mp.validate(mp.ENERGY_INDUSTRY, [row], [ei_source()])

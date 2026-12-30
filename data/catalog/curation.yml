@@ -1,6 +1,6 @@
 # Module defaults apply unless overridden by a dataset. See CURATION.md.
 version: 1.0.0
-report_date: '2026-12-29'
+report_date: '2026-12-30'
 total_modules: 20
 total_datasets: 230
 modules:
@@ -944,7 +944,7 @@ modules:
       description: Other large energy and industry projects with cost at approval and latest or final cost
       row_count: 63
       source: curated/megaprojects_energy_industry_projects_sources.csv
-      last_refreshed: '2026-12-29'
+      last_refreshed: '2026-12-30'
       status: draft
       availability: tracked
       known_gaps: Public sample. Money years and financing treatment differ by project; read COST_SCOPE and NOTES before comparing.
@@ -953,9 +953,9 @@ modules:
       path: data/modules/cost/curated/megaprojects_energy_industry_projects_sources.csv
       format: csv
       description: Evidence for other large energy and industry projects
-      row_count: 319
+      row_count: 320
       source: URL and ACCESSED_DATE
-      last_refreshed: '2026-12-29'
+      last_refreshed: '2026-12-30'
       status: draft
       availability: tracked
       known_gaps: Two references could not be opened; each figure also has an opened source.

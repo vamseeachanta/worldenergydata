@@ -1,8 +1,8 @@
 # Other large energy and industry projects
 
-The [project table](megaprojects_energy_industry_projects.csv) holds 63 projects approved in 2000 or later. They span seven kinds and 27 countries or cross-border pairs. Every row has a size and unit, an approval date, a start year, a cost at approval and a latest or final cost, each with currency and money year. The [source register](megaprojects_energy_industry_projects_sources.csv) has 319 references. Of these, 312 were opened on 29 December 2026 and 5 on 30 December 2026. The other two could not be opened, and each figure they support also has an opened source.
+The [project table](megaprojects_energy_industry_projects.csv) holds 63 projects approved in 2000 or later. They span seven kinds and 27 countries or cross-border pairs. Every row has a size and unit, an approval date, a start year, a cost at approval and a latest or final cost, each with currency and money year. The [source register](megaprojects_energy_industry_projects_sources.csv) has 320 references. Of these, 311 were opened on 29 December 2026 and 7 on 30 December 2026. The other two could not be opened, and each figure they support also has an opened source.
 
-## 1. Coverage on 29 December 2026
+## 1. Coverage on 30 December 2026
 
 **Table 1. Projects by kind**
 
@@ -29,10 +29,10 @@ The table is a public sample, not a census. It favours projects whose owners, re
 | `MEGAPROJECT_ID`, `MEGAPROJECT`, `KIND`, `COUNTRY`, `OWNER` | Stable key, public name, one of the seven kinds, host country (a cross-border link names both, e.g. `France and Ireland`) and owner or sponsors. |
 | `SIZE`, `SIZE_UNIT` | `MW` for generation, link transfer capacity or electrolyser input; `bbl/d` for refinery crude throughput; `ktpa` for product capacity (ethylene, polymers, ammonia, urea, hydrogen); `MtCO2/yr` for capture or injection capacity. |
 | `APPROVAL_DATE`, `APPROVAL_YEAR`, `APPROVAL_EVENT` | Date and year of the final investment decision or binding approval, and what the event was (owner decision, cabinet sanction, regulator approval, lender board approval). |
-| `STARTUP_PLANNED`, `STARTUP_ACTUAL`, `STARTUP_EXPECTED` | Start planned at approval, actual first power or operation, and the latest expected start for unfinished projects. One of actual or expected is required. Planned and actual name the same milestone: when the plan gives completion and only first power has happened, the plan goes in `NOTES` (Coastal Virginia). An actual start may not lie after today, and none may lie before approval. |
+| `STARTUP_PLANNED`, `STARTUP_ACTUAL`, `STARTUP_EXPECTED` | Start planned at approval, actual date for the same milestone (first power, operation or full commissioning), and the latest expected milestone for unfinished projects. One of actual or expected is required. When the plan gives completion and only first power has happened, the plan goes in `NOTES` (Coastal Virginia). An actual start may not lie after today, and none may lie before approval. |
 | `ANNOUNCED_COST_*` | Cost at approval: millions of the stated currency, ISO currency code, money year and whether the figure is approximate. |
 | `LATEST_COST_*`, `LATEST_COST_DATE`, `LATEST_COST_IS_FINAL` | Latest published or final cost, with the date it was published. Final is allowed only for an operating project whose source states a final, actual or completion cost. The cost date may not lie before the approval date (compared at the shorter precision) or after today. |
-| `COST_SCOPE`, `COST_SCOPE_CLASS` | What both figures cover. `whole_project` or `construction_only`. A partner's share, a loan or a financing package is never a cost. The validator rejects scope text with share or stake wording ("30% share", "partner's 30 percent interest", "share of"), or loan and financing wording ("loan", "loans", "credit facility", "financing package", "project financing", "financing for"). A clause that names what is left out ("excluding the federal loan guarantee", "excluding financing") is ignored. The check reads wording only, so a cost must still be read against its source. |
+| `COST_SCOPE`, `COST_SCOPE_CLASS` | What both figures cover. `whole_project` or `construction_only`. A partner's share, a loan or a financing package is never a cost. The validator rejects scope text with share or stake wording ("30% share", "partner's 30 percent interest", "share of"), or loan and financing wording ("loan", "loans", "credit facility", "financing package", "project financing", "financing for"). The validator skips explicit exclusions such as "excluding the federal loan guarantee" or "excluding financing costs" and still checks the rest of the sentence. The check reads wording only, so a cost must still be read against its source. |
 | `FINANCING_COSTS` | Whether the pair includes interest during construction: `included`, `excluded` or `not_stated`. |
 | `STATUS`, `NOTES` | `operating`, `partially_operating`, `under_construction`, `suspended` or `cancelled`, and qualifications such as differing price bases. |
 
@@ -40,6 +40,7 @@ The table is a public sample, not a census. It favours projects whose owners, re
 
 ## 3. Read before comparing
 
+- **Coastal Virginia Offshore Wind.** [Dominion’s Q3 2026 filing, Note 10](https://www.sec.gov/Archives/edgar/data/715957/000119312526440697/d-20260930.htm) reports approximately USD 11.7 billion excluding financing. The [earnings call](https://www.tradingkey.com/news/transcripts/262261526-) gives USD 11.65 billion for the same budget. The table uses the filing’s rounded estimate, which gives USD 4,500,000 per MW and 19.4% provisional growth against USD 9.8 billion. The approval announcement does not specify how it treats financing.
 - **Money years differ.** The money year is the year the figure was stated unless the source names a price base. Hinkley Point C's GBP 18 bn is in 2016 prices and its GBP 35 bn in 2015 prices. Flamanville 3 compares EUR 3.3 bn (2005 euros) with EUR 13.2 bn (2015 euros), both excluding interest. The audit court's EUR 23.7 bn including interest is in the notes only.
 - **Financing is kept consistent within each pair.** Muskrat Falls uses CAD 6.2 bn and CAD 10.18 bn, both excluding financing. The figures including financing are in the notes.
 - **Unit changes only.** Indian and Bangladeshi figures are converted from crore (ten million) to millions. CF Industries' expansion size converts 2.1 million short tons of ammonia to 1,905 ktpa. Urea plants are listed under hydrogen and ammonia with their urea output as size.
@@ -47,5 +48,7 @@ The table is a public sample, not a census. It favours projects whose owners, re
 - **Upper and lower bounds.** "More than" or "within" figures (Duqm, Sasol Lake Charles, HURL Sindri) are flagged as estimates and keep the stated bound.
 
 ## 4. Validation
+
+`validate` takes a table specification and two lists of CSV row dictionaries, one for projects and one for sources. Supply every input and source column as text. Use an empty string for an optional blank. Costs and sizes must be positive finite numbers without grouping separators. Reporting years have four digits. Planned and actual starts use `YYYY` or `YYYY-MM`.
 
 Run `python -m worldenergydata.cost.megaprojects` to validate all three tables, or add `--write` to recompute the derived columns after editing. `tests/unit/cost/test_megaprojects.py` checks the schema, the required fields, the field-level citations and the derived values. It also checks that the table has at least 60 projects across six kinds and 20 countries.
