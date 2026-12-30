@@ -328,11 +328,13 @@ def _offline_sources(monkeypatch, inputs, **empty):
         },
         "value": [value for _, value in cpi],
     }
-    monkeypatch.setattr(build_norway, "_export", lambda table: exports[table].copy())
+    responses = {
+        build_norway.FACTPAGES.format(name): frame.to_csv(index=False).encode()
+        for name, frame in exports.items()
+    }
+    responses[build_norway.CPI] = json.dumps(payload).encode()
     monkeypatch.setattr(
-        build_norway,
-        "urlopen",
-        lambda url, timeout: io.BytesIO(json.dumps(payload).encode()),
+        build_norway, "urlopen", lambda url, timeout: io.BytesIO(responses[url])
     )
 
 
@@ -361,7 +363,55 @@ def test_refresh_keeps_snapshot_when_a_source_is_empty(
         assert (tmp_path / f"{name}.csv").read_text() == "saved\n"
 
 
+@pytest.mark.parametrize("existing", [True, False])
+def test_refresh_rolls_back_if_second_replace_fails(
+    tmp_path, monkeypatch, inputs, existing
+):
+    if existing:
+        _offline_sources(monkeypatch, inputs)
+        refresh(tmp_path)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    inputs["investment"].loc[1, "prfInvestmentsMillNOK"] = 8
+    _offline_sources(monkeypatch, inputs)
+    replace = build_norway.os.replace
+
+    def locked_annual(source, destination):
+        if destination == tmp_path / "investment_yearly.csv":
+            # The first replacement really happened before the simulated lock.
+            assert (tmp_path / "fields.csv").read_bytes() != before.get("fields.csv")
+            raise PermissionError("annual table open")
+        replace(source, destination)
+
+    monkeypatch.setattr(build_norway.os, "replace", locked_annual)
+    with pytest.raises(PermissionError, match="annual table open"):
+        refresh(tmp_path)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize("amount", [None, np.nan, True, np.inf, "bad", 1j])
+def test_refresh_keeps_snapshot_without_valid_investments(
+    tmp_path, monkeypatch, inputs, amount
+):
+    for name in ("fields.csv", "investment_yearly.csv"):
+        (tmp_path / name).write_bytes((FOLDER / name).read_bytes())
+    inputs["investment"]["prfInvestmentsMillNOK"] = amount
+    _offline_sources(monkeypatch, inputs)
+    with pytest.raises(ValueError, match="prfInvestmentsMillNOK.*snapshot kept"):
+        refresh(tmp_path)
+    for name in ("fields.csv", "investment_yearly.csv"):
+        assert (tmp_path / name).read_bytes() == (FOLDER / name).read_bytes()
+
+
+def test_refresh_refuses_absent_investment_column(tmp_path, monkeypatch, inputs):
+    inputs["investment"] = inputs["investment"].drop(columns="prfInvestmentsMillNOK")
+    _offline_sources(monkeypatch, inputs)
+    with pytest.raises(ValueError, match="prfInvestmentsMillNOK.*snapshot kept"):
+        refresh(tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
 def test_refresh_replaces_both_tables_from_full_sources(tmp_path, monkeypatch, inputs):
+    inputs["investment"].loc[1, "prfInvestmentsMillNOK"] = np.nan
     (tmp_path / "fields.csv").write_text("saved\n")
     _offline_sources(monkeypatch, inputs)
     refresh(tmp_path)
@@ -370,7 +420,10 @@ def test_refresh_replaces_both_tables_from_full_sources(tmp_path, monkeypatch, i
         "investment_yearly.csv",
     ]
     assert pd.read_csv(tmp_path / "fields.csv").field_id.tolist() == [7, 8]
-    assert len(pd.read_csv(tmp_path / "investment_yearly.csv")) == 10
+    annual = pd.read_csv(tmp_path / "investment_yearly.csv")
+    assert len(annual) == 10
+    assert annual.nominal_mnok.iloc[0] == 0
+    assert pd.isna(annual.nominal_mnok.iloc[1])
 
 
 def test_report_refuses_tables_without_comparable_fields(tmp_path):
@@ -381,8 +434,26 @@ def test_report_refuses_tables_without_comparable_fields(tmp_path):
         report(tmp_path)
 
 
-@pytest.mark.parametrize("folder", [None, True, 3, ""])
-def test_refresh_and_report_refuse_non_paths(folder):
+@pytest.mark.parametrize(
+    "folder",
+    [
+        None,
+        True,
+        np.bool_(False),
+        3,
+        np.int32(2),
+        np.nan,
+        np.ma.masked,
+        np.timedelta64(1, "D"),
+        np.datetime64("2025-01-01"),
+        1j,
+        "",
+        "  ",
+        "bad\0path",
+    ],
+)
+def test_refresh_and_report_refuse_non_paths(folder, monkeypatch):
+    monkeypatch.setattr(build_norway, "urlopen", None)
     for function in (refresh, report):
         with pytest.raises(TypeError, match="path"):
             function(folder)

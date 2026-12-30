@@ -85,8 +85,11 @@ measure forecast accuracy at sanction.
 From the repository root with the project environment active, run
 `python scripts/field_development/build_norway.py` to fetch all five sources.
 Use `--output DIRECTORY` to compare a refresh with this snapshot.
-A refresh stops without writing if any source returns no records, and
-replaces the two CSVs only after both are written in full.
+A refresh stops before writing if a source has no records or the investment
+column is absent, entirely blank or contains invalid amounts. Individual
+blanks and published zeros are preserved. Both CSVs are staged in the output
+directory. If the second replacement fails, the builder restores the previous
+`fields.csv` or removes the newly created one on a first run.
 Run `python scripts/field_development/build_norway.py --check` to repeat the
 counts and cost check offline from the two CSVs. The check stops if
 any held-out fit would have fewer than three independent training fields.

@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 
 import numpy as np
@@ -47,13 +49,20 @@ def _export(table: str) -> pd.DataFrame:
 
 
 def _folder(folder: str | os.PathLike) -> Path:
-    if not isinstance(folder, (str, os.PathLike)) or not str(folder).strip():
+    """Accept nonblank text paths, including PathLike[str], without NULs."""
+    if isinstance(folder, os.PathLike):
+        folder = os.fspath(folder)
+    if not isinstance(folder, str) or not folder.strip() or "\0" in folder:
         raise TypeError(f"folder must be a path, not {folder!r}")
     return Path(folder)
 
 
 def refresh(folder: str | os.PathLike) -> None:
-    """Fetch all five sources. Replace neither table unless every one has rows."""
+    """Refresh a directory given as a nonblank, NUL-free str or PathLike[str].
+
+    Require all five sources and at least one finite investment amount.
+    Individual blanks, signed amounts and reported zeros are valid.
+    """
     folder = _folder(folder)
     read_on = datetime.now(timezone.utc).date()
     with urlopen(CPI, timeout=60) as response:
@@ -72,17 +81,41 @@ def refresh(folder: str | os.PathLike) -> None:
     empty = [name for name, table in tables.items() if table.empty]
     if empty or not cpi:
         raise ValueError(f"no records in {empty or ['CPI']}; snapshot kept")
+    amounts = tables["field_investment_yearly"].get("prfInvestmentsMillNOK")
+    if (
+        amounts is None
+        or amounts.isna().all()
+        or not (
+            pd.api.types.is_integer_dtype(amounts)
+            or pd.api.types.is_float_dtype(amounts)
+        )
+        or not np.isfinite(amounts.dropna()).all()
+    ):
+        raise ValueError("missing or invalid prfInvestmentsMillNOK; snapshot kept")
     fields, annual = build_tables(*tables.values(), cpi, read_on=read_on)
     if fields.empty or annual.empty:
         raise ValueError("no investment fields built; snapshot kept")
     folder.mkdir(parents=True, exist_ok=True)
-    staged = []
-    for frame, name in [(fields, "fields"), (annual, "investment_yearly")]:
-        path = folder / f"{name}.csv.tmp"
-        frame.round(6).to_csv(path, index=False, lineterminator="\n")
-        staged.append(path)
-    for path in staged:
-        os.replace(path, path.with_suffix(""))
+    fields_path = folder / "fields.csv"
+    annual_path = folder / "investment_yearly.csv"
+    # Stage on the destination filesystem so each rename is atomic. Only
+    # fields needs a backup: a failed second rename leaves annual untouched.
+    with TemporaryDirectory(dir=folder) as staging:
+        stage = Path(staging)
+        for frame, path in ((fields, fields_path), (annual, annual_path)):
+            frame.round(6).to_csv(stage / path.name, index=False, lineterminator="\n")
+        backup = stage / "previous.csv"
+        if fields_path.exists():
+            shutil.copy2(fields_path, backup)
+        os.replace(stage / fields_path.name, fields_path)
+        try:
+            os.replace(stage / annual_path.name, annual_path)
+        except BaseException:
+            if backup.exists():
+                os.replace(backup, fields_path)
+            else:
+                fields_path.unlink()
+            raise
 
 
 def held_out_errors(
