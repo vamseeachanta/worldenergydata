@@ -5,8 +5,8 @@
 [Fields](curated/world_fields_2014.csv) | [Depth check](curated/world_fields_2014_depth_check.csv) | [Notes](curated/WORLD_FIELDS_2014.md) | [Schema](schema.yaml)
 
 The 7 August 2014 snapshot has 2,149 fields in 82 countries.
-After screening, 1,722 fields have a water depth. First production
-years are withheld. Public lists confirm 279
+After screening, 1,718 fields have a water depth. Fluid, discovery
+year and first production year are withheld. Public lists confirm 279
 fields. Of 240 regulator comparisons, 203 (84.6%) agree within 5%.
 
 AceEngineer compiled the facts from public pages. Each row carries its

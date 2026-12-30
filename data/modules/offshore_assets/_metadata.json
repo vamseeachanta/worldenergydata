@@ -4,7 +4,7 @@
   "last_refresh": null,
   "record_count": null,
   "file_count": 23,
-  "total_size_bytes": 502656,
+  "total_size_bytes": 488978,
   "source_url": null,
   "format": ".csv,.md,.yaml",
   "has_external_data": false,
@@ -14,7 +14,7 @@
     {
       "name": "README.md",
       "path": "README.md",
-      "size_bytes": 5598,
+      "size_bytes": 5623,
       "modified": "2026-12-30"
     },
     {
@@ -50,7 +50,7 @@
     {
       "name": "WORLD_FIELDS_2014.md",
       "path": "curated/WORLD_FIELDS_2014.md",
-      "size_bytes": 12027,
+      "size_bytes": 14646,
       "modified": "2026-12-30"
     },
     {
@@ -134,7 +134,7 @@
     {
       "name": "world_fields_2014.csv",
       "path": "curated/world_fields_2014.csv",
-      "size_bytes": 389568,
+      "size_bytes": 373523,
       "modified": "2026-12-30"
     },
     {
@@ -146,7 +146,7 @@
     {
       "name": "schema.yaml",
       "path": "schema.yaml",
-      "size_bytes": 32999,
+      "size_bytes": 32722,
       "modified": "2026-12-30"
     }
   ],

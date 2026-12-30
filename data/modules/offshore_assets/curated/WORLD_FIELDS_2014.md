@@ -1,14 +1,14 @@
 # World field list of 2014
 
 **The 7 August 2014 snapshot contains 2,149 fields in 82 countries.**
-Of the 1,722 fields with a usable catalogue depth, 240 can be
+Of the 1,718 fields with a usable catalogue depth, 240 can be
 compared with regulator depths. Of those, 203 (84.6%) agree within 5%.
 The comparison covers Norway and the US Gulf. It cannot establish accuracy
 elsewhere or current engineering conditions.
 
 | Table | Rows | Contents |
 |---|---:|---|
-| [Fields](world_fields_2014.csv) | 2,149 | Name, location, depth in metres, fluid, status, discovery year, host type and public matches |
+| [Fields](world_fields_2014.csv) | 2,149 | Name, location, depth in metres, status, host type and public matches |
 | [Depth check](world_fields_2014_depth_check.csv) | 240 | Catalogue depth, regulator depth, basis, source and difference |
 
 ## Origin and limits
@@ -31,14 +31,25 @@ independent review of their depths before any future release.
 
 ## Corrections and missing depths
 
-The builder leaves disputed water depths blank. Of 427 missing values,
-413 were absent and 14 were withheld after review. The screen included
+The builder leaves disputed water depths blank. Of 431 missing values,
+413 were absent and 18 were withheld after review. The screen included
 every field at or above 3,000 m. Source checks are dated 30 December 2026.
-Kaliakra, Zapffe and the first-production evidence were checked against
-the linked publications on 30 December 2026. Earlier rows rely on prior reviews.
+The first eight rows below are this revision's corrections, taken from the
+second reader's review of 30 December 2026 (sources linked there, assumed,
+not reopened by the worker). Kaliakra, Zapffe and the first-production
+evidence were checked against the linked publications on 30 December 2026.
+Earlier rows rely on prior reviews.
 
 | Row | Decision and evidence |
 |---|---|
+| Causeway, OGF-0410 | Withhold 107 m. The [Ithaca comparative assessment, p. 4](https://assets.publishing.service.gov.uk/media/63989cfe8fa8f5530be30059/Ithaca_Causeway-Fionn_Comparative_Assessment.pdf#page=4) gives 161 m. |
+| Columbus, OGF-0469 | Withhold 369 m. The [UK development record, p. 1](https://assets.publishing.service.gov.uk/media/5a7f4b8540f0b6230268ea1a/SericaColumbus.pdf#page=1) gives 85 m. |
+| Corallina, OGF-0480 | Withhold 340 m. The [environment plan, p. 9](https://docs.nopsema.gov.au/A680636#page=9) gives about 410 m. |
+| Fyne, OGF-0760 | Withhold 283 m. The [DECC Pathfinder, p. 6](https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/237843/decc_pathfinder_2013.pdf#page=6) gives 90 m. |
+| Brynhild (Nemo), OGF-0327 | Use Norway (NO). [Norwegian Petroleum](https://www.norskpetroleum.no/en/facts/field/brynhild/) places the 1992 discovery, well 7/7-2, in PL148. It stays separate from Brynhild, OGF-0326. |
+| Marram, OGF-1305 | Use UK (GB). The [operator's filing](https://data.fca.org.uk/artefacts/NSM/RNS/5015689.html) places the 1993 discovery in UK waters. |
+| North Morecambe, OGF-1453 | Use UK (GB). [Spirit Energy, p. 7](https://assets.publishing.service.gov.uk/media/6a96b70801bbff0bf8f97c13/Spirit_Energy_Ospar_2025_Environmental_Performance_Review.pdf#page=7) places the Morecambe hub in the UK East Irish Sea. |
+| Whitbeck, OGF-2095 | Use UK (GB). The [P1547 relinquishment report, p. 2](https://datanstauthority.blob.core.windows.net/external/relinqs/P1547.pdf#page=2) identifies UKCS well 110/3b-6a. |
 | Kaliakra, OGF-1032 | Withhold 650 m. [GSP Offshore](https://www.gspoffshore.com/about-gsp) laid the Galata platform to Kaliakra 2 wellhead line in 36–80 m of water. [Offshore](https://www.offshore-mag.com/regional-reports/article/16761114/global-ep) gives 650 m for the Obzor No. 1 well in the separate Kaliakra 99 block. |
 | Zapffe, OGF-2134 | Use Norway (NO). The [Sodir well release](https://factpages.sodir.no/pbl/wellbore_press_releases/6728-7121-9-1.pdf) places dry well 7121/9-1 in PL 518 in the Barents Sea at 310 m. The [PL 518 relinquishment report](https://factpages.sodir.no/pbl/licence_status_reports/17654970_Relinquishment_report_PL_518_518B.pdf) names it the Zapffe well. |
 | Maari, OGF-1246 | Withhold 1,495 m. [OMV](https://www.omv.com/en/media/press-releases/2014/first-oil-from-the-maari-growth-project) reports 100 m. |
@@ -49,7 +60,6 @@ the linked publications on 30 December 2026. Earlier rows rely on prior reviews.
 | Viodo, OGF-2041 | Use Congo (CG). [Pharos](https://www.pharos.energy/investors/press-releases/new-exploitation-permits-offshore-congo-brazzaville/) places Marine XI off Congo-Brazzaville. |
 | Aje, OGF-0022 | Use Nigeria (NG). The 914 m field depth remains unverified. |
 | Huna, OGF-0943 | Use Brazil (BR). [JOGMEC, p. 5](https://journal.jogmec.go.jp/content/300521100.pdf#page=5) identifies Huna in BM-C-42 at 152 m. |
-| Crawford, OGF-0502 | Use 1975 for discovery. [Petrofac](https://www.investegate.co.uk/announcement/rns/petrofac-ltd---pfc/re-investment-in-oil-field/1255150) identifies well 9/28-2 and production from 1989. |
 | Alvheim, OGF-0058 | Withhold 410 m. The Sodir fixed-facility median is 124 m. A feet error is plausible since 410 ft converts to 125.0 m. |
 | Dahoma, OGF-0531 | [Tullow](https://www.tullowoil.com/media/press-releases/dahoma-1-exploration-well-results/) gives 4,390 m total depth and 1,564 m of water. |
 | Oki East, OGF-1485 | [ERHC](https://www.sec.gov/Archives/edgar/data/799235/000114036110001461/ex99_1.htm) gives 12,600 ft total depth (3,840.5 m) and 6,800 ft of water (2,072.6 m). |
@@ -59,7 +69,24 @@ the linked publications on 30 December 2026. Earlier rows rely on prior reviews.
 | Papa, OGF-1544 and Kina, OGF-1082 | Withhold both 3,000 m values. [ESRF, p. 7](https://esrf.or.tz/wp-content/uploads/2021/05/Discussion051.pdf#page=7) lists Papa-1 at 2,138 m. Kina's depth remains unverified. |
 | Altair, OGF-0056 and Diamond, OGF-0574 | Retain 3,300 m and 3,042 m. The [Altair prospect report](https://petronorep.com/media/aptnhgxe/2014-04-22-competent-persons-report-april-2014.pdf#page=52) gives 3,300 m. [MMS](https://www.boem.gov/sites/default/files/boem-newsroom/Press-Releases/2009/press0505.pdf) lists Diamond at 9,975 ft (3,040.4 m). |
 
-## First production years withheld
+## Fluid and years withheld
+
+The table publishes no fluid, discovery year or first production year.
+The loader returns `None` for `fluid_type` and `year_first_oil`.
+
+The fluid label marks known oil fields as gas: Alma and Galia, Avaldsnes,
+Balnaves, Barra (Melville), Cyrus, Duart, Bittern and Laminaria
+([UK significant discoveries, 2016](https://assets.publishing.service.gov.uk/media/5a80e749e5274a2e87dbc793/Significant_Discoveries_August_2016.pdf);
+[Geoscience Australia](https://www.ga.gov.au/bigobj/GA6111.pdf#page=63)).
+The 1,609 populated labels could not all be screened against regulator records.
+
+The discovery year can be a later appraisal or production date. Wenlock
+shows 2007, its first production; its
+[decommissioning programme, p. 8](https://assets.publishing.service.gov.uk/media/621630bae90e0710ad0e3e93/Wenlock_DP.pdf#page=8)
+gives discovery in 1974. Alma shows 1990 against 1971, Fyne 2008 against
+1986, Thebaud 1998 against 1972 and Seven Seas 2007 against 1991. The
+1,317 populated years could not all be checked. These sources are cited
+from the second reader's review (assumed, not reopened by the worker).
 
 The catalogue's first production year often dates a project phase or a
 restart, not the field's first oil. Examples: Heather shows 2013, but its
@@ -71,7 +98,7 @@ reports both on stream in August 2003. Elgin and Franklin show 2013, the
 after the 2012 shutdown. Sleipner East shows 1998, but
 [Norwegian Petroleum](https://www.norskpetroleum.no/en/facts/field/sleipner-ost/)
 gives 23 August 1993. The 698 published years could not all be checked, so
-the column is withheld. The loader returns `None` for `year_first_oil`.
+the column is withheld.
 
 ## Check against public lists
 
@@ -147,12 +174,13 @@ See the [schema](../schema.yaml) and `scripts/field_development/build_world_fiel
 A full rebuild requires compiled `fields.csv` and `links.csv` plus the three
 regulator exports. The builder writes only the field list and depth check.
 This revision replayed published field columns and accepted outcomes.
-None of the corrected rows (Kaliakra, Zapffe and the seven earlier ones)
-appears in the regulator comparison, which is unchanged. The original candidates and raw transcriptions remain
+None of the corrected rows (the eight above, Kaliakra, Zapffe and the
+seven earlier ones) appears in the regulator comparison, which is unchanged. The original candidates and raw transcriptions remain
 unverified.
 
 ## Continual improvement
 
 Retain evidence for each candidate decision and independently verify the
-remaining missing depths and the prospect history of Hassel. Restore first
-production years only from regulator or operator records, field by field.
+remaining missing depths and the prospect history of Hassel. Restore fluid,
+discovery and first production years only from regulator or operator
+records, field by field.

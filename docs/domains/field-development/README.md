@@ -54,9 +54,9 @@ diagram-as-code pipeline. ~70 sourced references + an uncertainty-flags section.
 - BSEE asset data (`data/modules/bsee/`), vessel fleet (`vessel_fleet/`), subsea
   hardware catalogs (`subsea/`), public FDP costs (`cost/`).
 - **World field list of 2014** (`data/modules/offshore_assets/curated/world_fields_2014.csv`)
-  covers 2,149 fields in 82 countries with 1,722 usable water depths.
-  First production years are withheld because the catalogue year often
-  dates a project phase or restart.
+  covers 2,149 fields in 82 countries with 1,718 usable water depths.
+  Fluid, discovery year and first production year are withheld: reviews
+  found oil fields labelled gas and production dates in both year columns.
   AceEngineer compiled the 7 August 2014 snapshot from public web pages.
   Each row cites its historical subseaiq.com address. See
   [the notes](../../../data/modules/offshore_assets/curated/WORLD_FIELDS_2014.md)

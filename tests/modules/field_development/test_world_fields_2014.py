@@ -71,7 +71,7 @@ def no_private_setting(monkeypatch):
 
 def test_row_counts(fields, check):
     assert len(fields) == 2149
-    assert sum(bool(r["WATER_DEPTH_M"]) for r in fields) == 1722
+    assert sum(bool(r["WATER_DEPTH_M"]) for r in fields) == 1718
     assert len({r["COUNTRY_CODE"] for r in fields if r["COUNTRY_CODE"]}) == 82
     assert len(check) == 240
 
@@ -143,7 +143,7 @@ def test_default_loader_needs_no_setting(no_private_setting):
     loaded = subseaiq.load_subseaiq_fields()
     assert len(loaded) == 2149
     assert {f.data_source for f in loaded} == {subseaiq.PUBLIC_SOURCE}
-    assert sum(f.water_depth_m is not None for f in loaded) == 1722
+    assert sum(f.water_depth_m is not None for f in loaded) == 1718
     enriched = subseaiq.load_subseaiq_fields(enrich_facilities=True)
     assert all(f.operator is None and f.concept_type is None for f in enriched)
     assert next(f for f in enriched if f.name == "Phobos").region == "Gulf of Mexico"
@@ -232,7 +232,11 @@ def test_quarantine_reaches_loader_and_comparison(fields, check, no_private_sett
         "Alvheim",
         "Benjarong",
         "Blackbird",
+        "Causeway",
         "Ceiba",
+        "Columbus",
+        "Corallina",
+        "Fyne",
         "Maari",
         "St. Malo",
         "Dahoma",
@@ -262,17 +266,25 @@ def test_countries_and_chronology(fields):
     assert all(r["COUNTRY_CODE"] != "CD" for r in fields)
     huna = by_key["OGF-0943"]
     assert (huna["COUNTRY"], huna["COUNTRY_CODE"]) == ("Brazil", "BR")
-    assert by_key["OGF-0502"]["DISCOVERY_YEAR"] == "1975"
+    for key in ("OGF-1305", "OGF-1453", "OGF-2095"):  # East Irish Sea, UKCS
+        assert (by_key[key]["COUNTRY"], by_key[key]["COUNTRY_CODE"]) == ("UK", "GB")
+    nemo, brynhild = by_key["OGF-0327"], by_key["OGF-0326"]
+    assert (nemo["COUNTRY"], nemo["COUNTRY_CODE"]) == ("Norway", "NO")
+    assert nemo["CONFIRMATION"] == "not_confirmed"
+    assert brynhild["SODIR_DISCOVERY_ID"] == "18212532"
     zapffe = by_key["OGF-2134"]
     assert (zapffe["COUNTRY"], zapffe["COUNTRY_CODE"]) == ("Norway", "NO")
     assert by_key["OGF-1032"]["WATER_DEPTH_M"] == ""
 
 
-def test_first_production_years_are_withheld(fields, no_private_setting):
+def test_fluid_and_years_are_withheld(fields, no_private_setting):
     # The catalogue year often dates a phase or restart: Heather 2013 vs 1978.
-    assert "FIRST_PRODUCTION_YEAR" not in fields[0]
+    # Wenlock's discovery year 2007 is its first production; Alma is oil, not gas.
+    for column in ("FIRST_PRODUCTION_YEAR", "DISCOVERY_YEAR", "FLUID"):
+        assert column not in fields[0]
     loaded = subseaiq.load_subseaiq_fields()
     assert all(f.year_first_oil is None for f in loaded)
+    assert all(f.fluid_type is None for f in loaded)
     assert next(f for f in loaded if f.name == "Zapffe").region == "Norway"
 
 

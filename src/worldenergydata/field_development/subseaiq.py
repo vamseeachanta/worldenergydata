@@ -399,12 +399,6 @@ def iter_field_blocks(
                 continue
             fid = _row_id(row)
             concept_type, operator = picks.get(fid, (None, None))
-            fluid = row.get("RESERVE_TYPE")
-            if fluid is None:
-                fluid = (row.get("FLUID") or "").replace("_", "/")
-            first_oil = row.get("PRODUCTION_START")
-            if first_oil is None:
-                first_oil = row.get("FIRST_PRODUCTION_YEAR")
             block = (row.get("BLOCK") or "").strip()
             region = row.get("COUNTRY") or None
             if enrich_facilities:
@@ -414,9 +408,9 @@ def iter_field_blocks(
                 operator=operator,
                 region=region,
                 water_depth_m=_float(row.get("WATER_DEPTH_M")),
-                fluid_type=_fluid_from_reserve_type(fluid),
+                fluid_type=_fluid_from_reserve_type(row.get("RESERVE_TYPE", "")),
                 concept_type=concept_type,
-                year_first_oil=_year(first_oil),
+                year_first_oil=_year(row.get("PRODUCTION_START")),
                 data_source=source,
             )
 

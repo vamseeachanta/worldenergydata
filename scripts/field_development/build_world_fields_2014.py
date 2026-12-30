@@ -29,7 +29,7 @@ import pandas as pd
 from worldenergydata.field_development.catalog_validation_common import require
 from worldenergydata.field_development.catalog_validation_evidence import validate_date
 from worldenergydata.field_development.site_environment import _has_text
-from worldenergydata.field_development.subseaiq import _float, _year
+from worldenergydata.field_development.subseaiq import _float
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "data/modules/offshore_assets/curated"
@@ -48,8 +48,12 @@ QUARANTINED_DEPTHS = {
     "OGF-0058",  # Alvheim
     "OGF-0234",  # Benjarong
     "OGF-0264",  # Blackbird
+    "OGF-0410",  # Causeway
     "OGF-0414",  # Ceiba
+    "OGF-0469",  # Columbus
+    "OGF-0480",  # Corallina
     "OGF-0531",  # Dahoma
+    "OGF-0760",  # Fyne
     "OGF-1032",  # Kaliakra
     "OGF-1082",  # Kina
     "OGF-1246",  # Maari
@@ -58,6 +62,19 @@ QUARANTINED_DEPTHS = {
     "OGF-1703",  # San Marcos
     "OGF-1836",  # St. Malo
     "OGF-2122",  # Yosemite
+}
+#: Countries corrected from regulator or operator records.
+COUNTRY_FIXES = {
+    "OGF-0022": ("Nigeria", "NG"),  # Aje
+    "OGF-0158": ("Congo", "CG"),  # Azurite
+    "OGF-0327": ("Norway", "NO"),  # Brynhild (Nemo), PL148
+    "OGF-0943": ("Brazil", "BR"),  # Huna
+    "OGF-1305": ("UK", "GB"),  # Marram
+    "OGF-1453": ("UK", "GB"),  # North Morecambe
+    "OGF-1995": ("Congo", "CG"),  # Turquoise Marine
+    "OGF-2041": ("Congo", "CG"),  # Viodo
+    "OGF-2095": ("UK", "GB"),  # Whitbeck
+    "OGF-2134": ("Norway", "NO"),  # Zapffe
 }
 DISPUTED_MATCHES = {"OGF-0574", "OGF-0894", "OGF-2031"}  # Diamond, Hassel, Verdande
 LINK_COLUMNS = [
@@ -76,10 +93,8 @@ FIELD_COLUMNS = [
     "COUNTRY_CODE",
     "BLOCK",
     "WATER_DEPTH_M",
-    "FLUID",
     "STATUS",
     "STATUS_AS_OF",
-    "DISCOVERY_YEAR",
     "HOST_TYPE",
     *LINK_COLUMNS,
     "SOURCE_URL",
@@ -233,10 +248,11 @@ def confirmation(links: pd.DataFrame, keys: pd.Series) -> pd.DataFrame:
 def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
     """Read compiled CSV frames, with optional finite positive metre depths.
 
-    Discovery years are blank or 1900–2099, project IDs positive integers
-    (including NumPy integers or decimal text). Other source columns are CSV
-    strings. A source FIRST_PRODUCTION_YEAR is withheld, not validated: it
-    often dates a project phase or restart rather than the field's first oil.
+    Project IDs are positive integers (including NumPy integers or decimal
+    text). Other published source columns are printable CSV strings. Source
+    FLUID, DISCOVERY_YEAR and FIRST_PRODUCTION_YEAR are withheld, not
+    validated: reviews found oil fields labelled gas and production dates in
+    both chronology columns, and the rest cannot all be checked.
     """
     require(isinstance(fields, pd.DataFrame), "expected a field table")
     out = fields.rename(
@@ -253,7 +269,7 @@ def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
     )
     out = out.reindex(columns=columns, fill_value="")
     for column in columns:
-        if column in {"SOURCE_PROJECT_ID", "WATER_DEPTH_M", "DISCOVERY_YEAR"}:
+        if column in {"SOURCE_PROJECT_ID", "WATER_DEPTH_M"}:
             continue
         require(
             all(isinstance(v, str) and v.isprintable() for v in out[column]),
@@ -268,26 +284,8 @@ def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
         ),
         "invalid field project ID",
     )
-    require(
-        all(
-            (isinstance(v, str) and v == "")
-            or (_year(v) is not None and len(str(v)) == 4)
-            for v in out.DISCOVERY_YEAR
-        ),
-        "invalid DISCOVERY_YEAR",
-    )
-    out["DISCOVERY_YEAR"] = out.DISCOVERY_YEAR.astype(str)
-    out.loc[out.FIELD_KEY == "OGF-0022", ["COUNTRY", "COUNTRY_CODE"]] = [
-        "Nigeria",
-        "NG",
-    ]
-    out.loc[out.FIELD_KEY == "OGF-0943", ["COUNTRY", "COUNTRY_CODE"]] = ["Brazil", "BR"]
-    out.loc[out.FIELD_KEY == "OGF-2134", ["COUNTRY", "COUNTRY_CODE"]] = ["Norway", "NO"]
-    out.loc[
-        out.FIELD_KEY.isin({"OGF-0158", "OGF-1995", "OGF-2041"}),
-        ["COUNTRY", "COUNTRY_CODE"],
-    ] = ["Congo", "CG"]
-    out.loc[out.FIELD_KEY == "OGF-0502", "DISCOVERY_YEAR"] = "1975"
+    for key, country in COUNTRY_FIXES.items():
+        out.loc[out.FIELD_KEY == key, ["COUNTRY", "COUNTRY_CODE"]] = list(country)
     out["WATER_DEPTH_M"] = out.WATER_DEPTH_M.where(
         out.WATER_DEPTH_M.map(_float).notna() & ~out.FIELD_KEY.isin(QUARANTINED_DEPTHS),
         "",

@@ -954,15 +954,6 @@ datasets:
     description: Catalogue water depth, blank if missing or quarantined
     unit: m
     required: false
-  - name: FLUID
-    type: string
-    description: Main fluid
-    unit: ''
-    required: false
-    enum:
-    - oil
-    - gas
-    - oil_gas
   - name: STATUS
     type: string
     description: Status as of STATUS_AS_OF
@@ -972,11 +963,6 @@ datasets:
     type: date
     description: Date the cited page gave for its data (YYYY-MM-DD)
     unit: ''
-    required: false
-  - name: DISCOVERY_YEAR
-    type: integer
-    description: Discovery year after documented corrections
-    unit: year
     required: false
   - name: HOST_TYPE
     type: string

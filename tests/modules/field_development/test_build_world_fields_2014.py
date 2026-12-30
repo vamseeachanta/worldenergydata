@@ -148,12 +148,35 @@ def test_rebuild_applies_snapshot_corrections_before_publication():
         drop=True
     )
     source.WATER_DEPTH_M = ["914", "152", "4390", "nan"]
-    source.DISCOVERY_YEAR = ["1996", "2010", "", "2007"]
+    source["DISCOVERY_YEAR"] = ["1996", "2010", "", "2007"]
+    source["FLUID"] = ["oil", "gas", "", "oil_gas"]
     source.COUNTRY_CODE = ["NE", "US", "GH", "GB"]
     out = builder.build_fields(source, pd.DataFrame(columns=LINK_COLUMNS))
     assert out.WATER_DEPTH_M.tolist() == ["", "152", "", ""]
     assert out.COUNTRY_CODE.tolist() == ["NG", "BR", "GH", "GB"]
-    assert out.DISCOVERY_YEAR.iloc[-1] == "1975"
+    assert not {"DISCOVERY_YEAR", "FLUID"} & set(out)
+    review5 = (
+        source.iloc[[0] * 7]
+        .reset_index(drop=True)
+        .assign(
+            FIELD_KEY=[
+                "OGF-0410",
+                "OGF-0469",
+                "OGF-0480",
+                "OGF-0760",
+                "OGF-0327",
+                "OGF-1305",
+                "OGF-2095",
+            ],
+            WATER_DEPTH_M=["107", "369", "340", "283", "82", "16", "1,050.5"],
+            COUNTRY=["UK", "UK", "Australia", "UK", "UK", "Ireland", "Ireland"],
+            COUNTRY_CODE=["GB", "GB", "AU", "GB", "GB", "IE", "IE"],
+        )
+    )
+    fixed = builder.build_fields(review5, pd.DataFrame(columns=LINK_COLUMNS))
+    assert fixed.WATER_DEPTH_M.tolist() == ["", "", "", "", "82", "16", "1,050.5"]
+    assert fixed.COUNTRY_CODE.tolist() == ["GB", "GB", "AU", "GB", "NO", "GB", "GB"]
+    assert fixed.COUNTRY.tolist()[4:] == ["Norway", "UK", "UK"]
     disputed = (
         source.iloc[[0] * 4]
         .reset_index(drop=True)
@@ -282,14 +305,22 @@ def test_source_ids_and_years_reject_wrong_scalar_types():
         )
     )
     links = pd.DataFrame(columns=LINK_COLUMNS)
-    for key in ("FIELD_ID", "DISCOVERY_YEAR"):
-        for bad in BAD:
-            with pytest.raises(ValueError):
-                builder.build_fields(fields.assign(**{key: bad}), links)
+    for bad in BAD:
+        with pytest.raises(ValueError):
+            builder.build_fields(fields.assign(FIELD_ID=bad), links)
+        # Withheld, so even malformed source fluid and years cannot leak.
+        withheld = builder.build_fields(
+            fields.assign(
+                DISCOVERY_YEAR=pd.Series([bad], dtype=object),
+                FLUID=pd.Series([bad], dtype=object),
+            ),
+            links,
+        )
+        assert not {"DISCOVERY_YEAR", "FLUID"} & set(withheld)
     typed = builder.build_fields(
         fields.assign(FIELD_ID=np.int32(720), DISCOVERY_YEAR=np.int32(1997)), links
     )
-    assert str(typed.DISCOVERY_YEAR.iloc[0]) == "1997"
+    assert typed.SOURCE_PROJECT_ID.tolist() == [720]
 
 
 def test_invalid_regulator_ids_cannot_confirm_or_join():
@@ -310,7 +341,7 @@ def test_invalid_regulator_ids_cannot_confirm_or_join():
 def test_loader_rejects_embedded_garbage_and_invalid_dates(tmp_path):
     path = tmp_path / "fields.csv"
     path.write_text(
-        "FIELD_NAME,WATER_DEPTH_M,FIRST_PRODUCTION_YEAR\n"
+        "FIELD_NAME,WATER_DEPTH_M,PRODUCTION_START\n"
         "Good,1.5,2014-08-07\nBad,nan,bad2012year\nBroken,0,2013-02-29\n"
     )
     loaded = subseaiq.load_subseaiq_fields(path)
