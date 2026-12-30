@@ -184,6 +184,35 @@ def test_archive_requires_schema_and_complete_rows(tmp_path, member, fields):
             rawdata.read_member(path, member)
 
 
+@pytest.mark.parametrize(
+    "raw",
+    [
+        'DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,DISTRICT,"Pending\n'
+        "1/2/2024,DISTRICT,Pending\n",
+        'DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,DISTRICT,"Pend"ing\n',
+        '"DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,DISTRICT,Pending\n',
+    ],
+)
+def test_malformed_quoting_is_rejected(tmp_path, raw):
+    path = tmp_path / "fixture.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(rawdata.INV_MEMBER, raw)
+    with pytest.raises(SystemExit, match="malformed CSV"):
+        rawdata.read_member(path, rawdata.INV_MEMBER)
+
+
+def test_quoted_newline_in_field_is_still_read(tmp_path):
+    path = tmp_path / "fixture.zip"
+    raw = (
+        'DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,"A\nB",Pending\n'
+        "1/2/2024,DISTRICT,Pending\n"
+    )
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(rawdata.INV_MEMBER, raw)
+    rows = rawdata.read_member(path, rawdata.INV_MEMBER)
+    assert [row["PANEL_DISTRICT"] for row in rows] == ["A\nB", "DISTRICT"]
+
+
 @pytest.mark.parametrize("bad_depth", ["NaN", "Infinity", "-Infinity"])
 def test_nonfinite_depths_are_counted_but_excluded_from_statistics(bad_depth):
     rows = [

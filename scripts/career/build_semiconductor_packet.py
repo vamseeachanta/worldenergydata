@@ -28,7 +28,14 @@ def _valid_host(host: str) -> bool:
     if ":" in host:
         # urlsplit validates bracketed IPv6 addresses. Exclude zone identifiers.
         return "%" not in host
-    name = host.encode("idna").decode("ascii").removesuffix(".")
+    name = host.encode("idna").decode("ascii").removesuffix(".").lower()
+    for label in name.split("."):
+        if label.startswith("xn--"):
+            try:
+                # The codec decodes the Punycode and re-encodes it (UTS #46 4.1).
+                label.encode("ascii").decode("idna")
+            except UnicodeError:
+                return False
     if name.rsplit(".", 1)[-1].isdigit():
         IPv4Address(name)  # A numeric final label must form a valid IPv4 address.
         return True
@@ -44,6 +51,8 @@ def validate(packet: dict, root: Path) -> None:
     sources = {}
     for source in packet["sources"]:
         url = source["url"]
+        if not isinstance(url, str):
+            raise ValueError("sources must use public HTTPS URLs")
         parsed = urlsplit(url)
         host = parsed.hostname
         if (

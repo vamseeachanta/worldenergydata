@@ -124,15 +124,21 @@ def read_member(zip_path: Path, member: str) -> list[dict]:
         if len(names) != 1:
             raise SystemExit(f"{member} not found once in {zip_path.name}: {names}")
         raw = zf.read(names[0]).decode("utf-8-sig", errors="replace")
-    reader = csv.DictReader(io.StringIO(raw, newline=""))
-    fields = reader.fieldnames or []
-    if any(fields.count(key) != 1 for key in REQUIRED_FIELDS[member]):
-        raise SystemExit(f"{member}: missing or duplicate required column")
-    rows = []
-    for row in reader:
-        if None in row or None in row.values():
-            raise SystemExit(f"{member}: wrong field count on line {reader.line_num}")
-        rows.append(row)
+    # strict=True raises csv.Error on bad quoting, e.g. an unterminated field.
+    reader = csv.DictReader(io.StringIO(raw, newline=""), strict=True)
+    try:
+        fields = reader.fieldnames or []
+        if any(fields.count(key) != 1 for key in REQUIRED_FIELDS[member]):
+            raise SystemExit(f"{member}: missing or duplicate required column")
+        rows = []
+        for row in reader:
+            if None in row or None in row.values():
+                raise SystemExit(
+                    f"{member}: wrong field count on line {reader.line_num}"
+                )
+            rows.append(row)
+    except csv.Error as exc:
+        raise SystemExit(f"{member}: malformed CSV: {exc}") from exc
     return rows
 
 

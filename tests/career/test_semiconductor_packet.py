@@ -141,6 +141,8 @@ def test_source_userinfo_is_rejected_before_rendering(packet, userinfo):
         "https://[2001:db8::1]:443/docs",
         "https://example.invalid/docs?contact=public%40example.invalid",
         "https://example.invalid/docs@revision",
+        "https://xn--bcher-kva.de/docs",
+        "https://docs.xn--bcher-kva.de/docs",
     ],
 )
 def test_public_sources_without_userinfo_remain_supported(packet, url):
@@ -223,11 +225,26 @@ def test_cli_preserves_inputs(packet, tmp_path, monkeypatch, target, alias):
         "example.invalid%20",
         "bad..invalid",
         "bad|name.invalid",
+        "xn--0.pt",
+        "XN--0.pt",
+        "xn--abc-.example",
+        "xn--a.example",
+        "xn--bcher-kvb.de",
+        "docs.xn--0.pt",
     ],
 )
 def test_invalid_source_authority_is_rejected(packet, authority):
     packet["sources"][0]["url"] = f"https://{authority}/docs"
     with pytest.raises(ValueError):
+        builder().validate(packet, ROOT)
+
+
+@pytest.mark.parametrize(
+    "url", [None, float("nan"), True, 1, b"https://example.invalid/docs", ["x"]]
+)
+def test_non_text_source_url_is_rejected(packet, url):
+    packet["sources"][0]["url"] = url
+    with pytest.raises(ValueError, match="public HTTPS"):
         builder().validate(packet, ROOT)
 
 
