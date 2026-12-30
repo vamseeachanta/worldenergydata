@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import datetime
+import re
 import runpy
 import shutil
 from pathlib import Path
@@ -74,17 +75,20 @@ def _countries(values):
 
 def test_energy_industry_country_counts_in_docs():
     """README and Table 1 count countries, splitting cross-border pairs (29 and 11)."""
-    import re
-
     rows = mp.load_energy_industry_projects(ROOT)
     total = len(_countries(r["COUNTRY"] for r in rows))
-    readme = (ROOT / "data" / "modules" / "cost" / "README.md").read_text(encoding="utf-8")
-    line = next(x for x in readme.splitlines() if "megaprojects_energy_industry_projects.csv" in x)
+    readme = (ROOT / "data" / "modules" / "cost" / "README.md").read_text(
+        encoding="utf-8"
+    )
+    table = "megaprojects_energy_industry_projects.csv"
+    line = next(x for x in readme.splitlines() if table in x)
     assert re.search(rf"\b{total} countries\b", line), (total, line)
-    doc = (CURATED / "MEGAPROJECTS_ENERGY_INDUSTRY_PROJECTS.md").read_text(encoding="utf-8")
-    kinds = {r["KIND"] for r in rows}
-    for kind in kinds:
-        cells = next(x for x in doc.splitlines() if x.startswith(f"| {kind} |")).split("|")
+    doc = (CURATED / "MEGAPROJECTS_ENERGY_INDUSTRY_PROJECTS.md").read_text(
+        encoding="utf-8"
+    )
+    for kind in {r["KIND"] for r in rows}:
+        row = next(x for x in doc.splitlines() if x.startswith(f"| {kind} |"))
+        cells = row.split("|")
         n = len(_countries(r["COUNTRY"] for r in rows if r["KIND"] == kind))
         assert int(cells[3]) == n, (kind, cells[3], n)
 
