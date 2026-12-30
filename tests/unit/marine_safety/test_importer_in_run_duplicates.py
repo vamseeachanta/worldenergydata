@@ -254,6 +254,35 @@ def test_equivalent_imo_coordinates_and_zero_signs_count_once(tmp_path, test_ses
 
 
 @pytest.mark.parametrize(
+    "first, second",
+    [
+        ("90,-60", "90.00000006,-60"),  # rounds to 90.0000000, then clamped
+        ("90,-60", "95,-60"),
+        ("-90,-60", "-91,-60"),
+        ("40,180", "40,181"),
+        ("40,-180", "40,-180.5"),
+    ],
+)
+def test_imo_coordinates_clamped_to_a_limit_count_once(
+    tmp_path, test_session, first, second
+):
+    # The cleaner stores an out-of-range coordinate as the limit itself.
+    header = "DATE,VESSEL_NAME,CASUALTY_TYPE,LATITUDE,LONGITUDE,FATALITIES\n"
+    source = tmp_path / "imo.csv"
+    source.write_text(
+        f"{header}2025-04-01,Alpha,Collision,{first},3\n"
+        f"2025-04-01,Alpha,Collision,{second},3\n"
+    )
+    stats = IMOGISISImporter(source, test_session).import_data()
+    fatalities = sum(row.fatalities for row in test_session.query(Incident))
+    assert (stats["imported"], stats["duplicates"], fatalities) == (1, 1, 3)
+    # The partner in a separate import is a duplicate too.
+    source.write_text(f"{header}2025-04-01,Alpha,Collision,{second},3\n")
+    replay = IMOGISISImporter(source, test_session).import_data()
+    assert (replay["imported"], replay["duplicates"]) == (0, 1)
+
+
+@pytest.mark.parametrize(
     "second",
     [
         "2025-04-01,Alpha,Collision,40,-60,4,Port",  # different fatality count

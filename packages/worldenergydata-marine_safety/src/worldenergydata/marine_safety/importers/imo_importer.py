@@ -124,11 +124,14 @@ _CLEANED_FIELDS = {
     "longitude": Decimal,
 }
 
+_COORD_SCALE = Decimal("1E-7")  # scale of Location.latitude and longitude
+
 
 def _row_id(populated: Dict[str, str], parsed: Dict[str, Any]) -> str:
     """Hash every populated field, using stored values for numbers and dates.
 
-    So 3, 3.0, 03 and "3 " (or -0 and 0) give one ID, while any other
+    So 3, 3.0, 03 and "3 " (or -0 and 0) give one ID, and so do 90 and 95
+    latitude (both stored as 90.0000000), while any other
     field, including unmapped details, counts by its stripped text.
     """
     used = {}
@@ -140,6 +143,9 @@ def _row_id(populated: Dict[str, str], parsed: Dict[str, Any]) -> str:
         target = FIELD_MAPPINGS.get(field)
         if target in _CLEANED_FIELDS and used[target] == field:
             cleaned = parsed[target]
+            if isinstance(cleaned, Decimal):
+                # Stored as Numeric(10, 7); the cleaner clamps to a bare limit.
+                cleaned = cleaned.quantize(_COORD_SCALE)
             row[field] = str(abs(cleaned) if cleaned == 0 else cleaned)
         else:
             row[field] = value.strip()
