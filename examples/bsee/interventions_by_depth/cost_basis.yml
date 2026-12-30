@@ -29,7 +29,7 @@ sources:
     url: https://www.bsee.gov/sites/bsee.gov/files/technology-assessment-program-tap/735ab.pdf
     retrieval_date: '2026-11-12'
   boem2016:
-    title: Gulf of Mexico OCS Oil and Gas Lease Sales 2017-2022, Final EIS, Volume I, BOEM 2016-018
+    title: Gulf of Mexico OCS Oil and Gas Lease Sales 2017-2022, Draft EIS, Volume I, BOEM 2016-018
     publisher: BOEM
     date: '2016'
     url: https://www.boem.gov/sites/default/files/environmental-stewardship/Environmental-Assessment/NEPA/BOEM-EIS-2016-018-v1.pdf
@@ -70,7 +70,7 @@ scenarios:
       asset: rigless platform spread
       applicability: Shelf; source case 50-400 ft (15-122 m)
       citation:
-        title: Gulf of Mexico OCS Oil and Gas Lease Sales 2017-2022, Final EIS, Volume I, BOEM 2016-018
+        title: Gulf of Mexico OCS Oil and Gas Lease Sales 2017-2022, Draft EIS, Volume I, BOEM 2016-018
         publisher: BOEM
         date: '2016'
         url: https://www.boem.gov/sites/default/files/environmental-stewardship/Environmental-Assessment/NEPA/BOEM-EIS-2016-018-v1.pdf
@@ -221,8 +221,8 @@ scenarios:
         url: https://www.bsee.gov/sites/bsee.gov/files/technology-assessment-program-tap/735ab.pdf
         retrieval_date: '2026-11-12'
         location: Appendix 2, p.A-2 (PDF p.5), Days/Well 3, 4, 5, 8
-      interpretation: Pacific trouble-free rigless duration choices 3 / 4 / 8 days; transferred to Gulf
-        spread. Casing-jack transfer is a scenario assumption.
+      interpretation: 'Pacific rigless scenarios by complexity: 3 / 4 / 8 days; transferred to Gulf spread.
+        Casing-jack transfer is a scenario assumption.'
     mobilisation:
       value: 75486
       unit: USD/event
@@ -266,8 +266,8 @@ scenarios:
         url: https://www.bsee.gov/sites/bsee.gov/files/technology-assessment-program-tap/735ab.pdf
         retrieval_date: '2026-11-12'
         location: Appendix 2, p.A-2 (PDF p.5), Days/Well 3, 4, 5, 8
-      interpretation: Pacific trouble-free rigless duration choices 3 / 4 / 8 days; transferred to Gulf
-        spread. Casing-jack transfer is a scenario assumption.
+      interpretation: 'Pacific rigless scenarios by complexity: 3 / 4 / 8 days; transferred to Gulf spread.
+        Casing-jack transfer is a scenario assumption.'
     mobilisation:
       value: 75486
       unit: USD/event
@@ -311,8 +311,8 @@ scenarios:
         url: https://www.bsee.gov/sites/bsee.gov/files/technology-assessment-program-tap/735ab.pdf
         retrieval_date: '2026-11-12'
         location: Appendix 2, p.A-2 (PDF p.5), Days/Well 3, 4, 5, 8
-      interpretation: Pacific trouble-free rigless duration choices 3 / 4 / 8 days; transferred to Gulf
-        spread. Casing-jack transfer is a scenario assumption.
+      interpretation: 'Pacific rigless scenarios by complexity: 3 / 4 / 8 days; transferred to Gulf spread.
+        Casing-jack transfer is a scenario assumption.'
     mobilisation:
       value: 75486
       unit: USD/event
@@ -357,7 +357,7 @@ scenarios:
       asset: platform casing-jack spread
       applicability: Platform-based spread; source casing-jack case above 400 ft; shelf example
       citation:
-        title: Gulf of Mexico OCS Oil and Gas Lease Sales 2017-2022, Final EIS, Volume I, BOEM 2016-018
+        title: Gulf of Mexico OCS Oil and Gas Lease Sales 2017-2022, Draft EIS, Volume I, BOEM 2016-018
         publisher: BOEM
         date: '2016'
         url: https://www.boem.gov/sites/default/files/environmental-stewardship/Environmental-Assessment/NEPA/BOEM-EIS-2016-018-v1.pdf
@@ -508,8 +508,8 @@ scenarios:
         url: https://www.bsee.gov/sites/bsee.gov/files/technology-assessment-program-tap/735ab.pdf
         retrieval_date: '2026-11-12'
         location: Appendix 2, p.A-2 (PDF p.5), Days/Well 3, 4, 5, 8
-      interpretation: Pacific trouble-free rigless duration choices 3 / 4 / 8 days; transferred to Gulf
-        spread. Casing-jack transfer is a scenario assumption.
+      interpretation: 'Pacific rigless scenarios by complexity: 3 / 4 / 8 days; transferred to Gulf spread.
+        Casing-jack transfer is a scenario assumption.'
     mobilisation:
       value: 75486
       unit: USD/event
@@ -553,8 +553,8 @@ scenarios:
         url: https://www.bsee.gov/sites/bsee.gov/files/technology-assessment-program-tap/735ab.pdf
         retrieval_date: '2026-11-12'
         location: Appendix 2, p.A-2 (PDF p.5), Days/Well 3, 4, 5, 8
-      interpretation: Pacific trouble-free rigless duration choices 3 / 4 / 8 days; transferred to Gulf
-        spread. Casing-jack transfer is a scenario assumption.
+      interpretation: 'Pacific rigless scenarios by complexity: 3 / 4 / 8 days; transferred to Gulf spread.
+        Casing-jack transfer is a scenario assumption.'
     mobilisation:
       value: 75486
       unit: USD/event
@@ -598,8 +598,8 @@ scenarios:
         url: https://www.bsee.gov/sites/bsee.gov/files/technology-assessment-program-tap/735ab.pdf
         retrieval_date: '2026-11-12'
         location: Appendix 2, p.A-2 (PDF p.5), Days/Well 3, 4, 5, 8
-      interpretation: Pacific trouble-free rigless duration choices 3 / 4 / 8 days; transferred to Gulf
-        spread. Casing-jack transfer is a scenario assumption.
+      interpretation: 'Pacific rigless scenarios by complexity: 3 / 4 / 8 days; transferred to Gulf spread.
+        Casing-jack transfer is a scenario assumption.'
     mobilisation:
       value: 75486
       unit: USD/event
@@ -647,7 +647,7 @@ scenarios:
       applicability: Subsea access; duration cases 7 / 10.5 / 14 days, not depth-specific; not all wells
         in a depth band
       citation:
-        title: Gulf of Mexico OCS Oil and Gas Lease Sales 2017-2022, Final EIS, Volume I, BOEM 2016-018
+        title: Gulf of Mexico OCS Oil and Gas Lease Sales 2017-2022, Draft EIS, Volume I, BOEM 2016-018
         publisher: BOEM
         date: '2016'
         url: https://www.boem.gov/sites/default/files/environmental-stewardship/Environmental-Assessment/NEPA/BOEM-EIS-2016-018-v1.pdf
