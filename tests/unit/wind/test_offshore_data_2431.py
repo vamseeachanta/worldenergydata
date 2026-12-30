@@ -110,6 +110,30 @@ def test_irena_needs_transmission_evidence_even_if_exclusions_are_resolved(input
     assert rows[-1]["strict_scope_usd_per_kw"] == cb.UNKNOWN
 
 
+@pytest.mark.parametrize(
+    "figure_id",
+    [
+        "IRENA_global_2024 ",
+        " irena_global_2024",
+        "IRENA_GLOBAL_2024\t",
+        "\uff29RENA_global_2024",
+    ],
+)
+def test_irena_identifier_variants_still_need_transmission_evidence(inputs, figure_id):
+    fig = deepcopy(inputs["figures"][2])
+    fig["scope_steps"] = [dict(step, action="none") for step in fig["scope_steps"][:3]]
+    fig["id"] = figure_id
+    rows = cb.build_cost_basis(dict(inputs, figures=[fig]))
+    assert rows[-1]["strict_scope_usd_per_kw"] == cb.UNKNOWN
+
+
+@pytest.mark.parametrize("figure_id", ["IRENA_global_2024\u200b", "IRENA\x00global"])
+def test_unprintable_figure_identifier_is_refused(inputs, figure_id):
+    fig = dict(inputs["figures"][2], id=figure_id)
+    with pytest.raises(cb.BasisError, match="identity"):
+        cb.build_cost_basis(dict(inputs, figures=[fig]))
+
+
 @pytest.mark.parametrize("name", ["Construction financing", " construction FINANCING "])
 def test_duplicate_scope_deduction_is_refused(inputs, name):
     fig = inputs["figures"][0]

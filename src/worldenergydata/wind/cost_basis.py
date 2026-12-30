@@ -19,6 +19,7 @@ from decimal import Decimal
 from math import isfinite, isnan
 from numbers import Integral, Real
 from pathlib import Path
+from unicodedata import normalize
 
 from worldenergydata.wiki_publication import _text as _valid_text
 
@@ -91,15 +92,23 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
 
     Years are positive integers. Costs, indices and rates must be positive,
     adjustments nonnegative (see ``_number``). Identifiers, labels and sources
-    are nonblank UTF-8 text. Each scope step needs a distinct name unless
-    it reports missing evidence. Unidentified unsourced steps retain the
-    subtotal and never establish a strict cost.
+    are nonblank UTF-8 text; the identifier must be printable apart from
+    whitespace. The IRENA transmission requirement matches the identifier after
+    NFKC normalization, ignoring case and differences in whitespace. Each
+    scope step needs a distinct name unless it reports missing evidence.
+    Unidentified unsourced steps retain the subtotal and never establish a
+    strict cost.
     """
     if not all(isinstance(arg, dict) for arg in (fig, target, indices, fx)):
         raise BasisError("expected figure, target, price indices and exchange rates")
     if not all(
         _valid_text(fig.get(key)) for key in ("id", "label", "currency", "unit")
     ):
+        raise BasisError("invalid figure identity or units")
+    # Compare identifiers without case or whitespace differences, so a variant
+    # spelling of the IRENA identifier cannot skip its transmission evidence.
+    figure_key = " ".join(normalize("NFKC", fig["id"]).split()).casefold()
+    if not figure_key.isprintable():
         raise BasisError("invalid figure identity or units")
     if not isinstance(fig.get("scope_steps"), (list, tuple)):
         raise BasisError("expected a list of scope steps")
@@ -139,7 +148,7 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
         )
     )
     required = {"lease price", "construction financing", "decommissioning"}
-    if fig["id"] == "IRENA_global_2024":
+    if figure_key == "irena_global_2024":
         required.add("transmission assets")
     seen = set()
     for item in fig["scope_steps"]:
