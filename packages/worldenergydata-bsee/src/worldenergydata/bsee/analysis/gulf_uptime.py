@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from worldenergydata.bsee.analysis.intervention.well_inventory_by_band import (
+    BAND_LABELS,
     classify_modu_band,
 )
 from worldenergydata.bsee.analysis.uptime import (
@@ -80,7 +81,9 @@ def _well_info(boreholes, reports):
     info.loc[stub, "tree_basis"] = "borehole"
     info.loc[stub & reported, "tree_basis"] = "both"
     info.loc[conflict, "tree_basis"] = "conflict"
-    return info[["REGION_CODE", "depth_band", "tree", "tree_basis"]]
+    lease = bore.get("SURF_LEASE_NUMBER", pd.Series(dtype="string"))
+    info["surface_lease"] = lease.astype("string").str.strip().replace("", pd.NA)
+    return info[["REGION_CODE", "depth_band", "tree", "tree_basis", "surface_lease"]]
 
 
 def well_months(production):
@@ -137,18 +140,59 @@ def _long_shut_ins(panel):
 def _rates(panel, keys):
     """Ratio of sums for each well's retained months, including idle years."""
     totals = panel.groupby(keys).agg(
-        days=("DAYS_ON_PROD", "sum"), calendar=("calendar_days", "sum")
+        producing_days=("DAYS_ON_PROD", "sum"), calendar_days=("calendar_days", "sum")
     )
-    return (100 * totals.days / totals.calendar).rename("uptime_pct").reset_index()
+    totals["producing_days"] = totals.producing_days.astype("int64")
+    totals["uptime_pct"] = 100 * totals.producing_days / totals.calendar_days
+    return totals.reset_index()
 
 
-def _summary(rates, keys, scenario):
-    group = rates.groupby(keys).uptime_pct
-    table = group.quantile([0.1, 0.5, 0.9]).unstack()
+def _summary(rates, keys, scenario, *, include_days=False):
+    group = rates.groupby(keys, observed=True)
+    table = group.uptime_pct.quantile([0.1, 0.5, 0.9]).unstack()
     table.columns = ["p10_pct", "median_pct", "p90_pct"]
     table.insert(0, "wells", group.size())
     table.insert(0, "scenario", scenario)
+    table["leases"] = group.surface_lease.nunique()
+    table["small_sample"] = table.leases.lt(5)
+    if include_days:
+        table["producing_days"] = group.producing_days.sum()
+        table["calendar_days"] = group.calendar_days.sum()
+        table["pooled_pct"] = 100 * table.producing_days / table.calendar_days
     return table.reset_index()
+
+
+def _first_period(first_month):
+    """Separate wells already producing at the start of the observation window."""
+    period = pd.cut(
+        first_month.str[:4].astype(int),
+        bins=[2004, 2009, 2014, 2019, 2024, np.inf],
+        labels=["2005-02_to_2009-12", "2010-2014", "2015-2019", "2020-2024", "2025+"],
+    ).astype("string")
+    return period.mask(first_month.eq("2005-01"), "2005-01")
+
+
+def _by_depth(rates, scenario):
+    # Each well contributes once within a period. The two totals overlap.
+    later = rates[rates.first_period.ne("2005-01")]
+    groups = pd.concat(
+        [
+            rates.assign(first_period="all"),
+            later.assign(first_period="after_2005-01"),
+            rates,
+        ],
+        ignore_index=True,
+    )
+    groups["first_period"] = pd.Categorical(
+        groups.first_period,
+        categories=["all", "after_2005-01", *sorted(rates.first_period.unique())],
+    )
+    groups["depth_band"] = pd.Categorical(
+        groups.depth_band, categories=[*BAND_LABELS, "unknown"]
+    )
+    return _summary(
+        groups, ["first_period", "depth_band", "tree"], scenario, include_days=True
+    )
 
 
 def analyse(production, boreholes, reports):
@@ -157,6 +201,12 @@ def analyse(production, boreholes, reports):
 
 
 def analyse_months(monthly, boreholes, reports):
+    """Keep the original three-table interface for callers with monthly rows."""
+    tables = uptime_tables(monthly, boreholes, reports)
+    return tables["wells"], tables["annual"], tables["overall"]
+
+
+def uptime_tables(monthly, boreholes, reports):
     """Accept pre-aggregated yearly chunks to keep memory use bounded."""
     info = _well_info(boreholes, reports)
     region = monthly[API].map(info.REGION_CODE)
@@ -191,22 +241,31 @@ def analyse_months(monthly, boreholes, reports):
     wells["low_confidence"] = (
         wells.missing_months / wells.months > _LOW_CONFIDENCE_MISSING_FRACTION
     )
+    labels["surface_lease"] = info.surface_lease
+    labels["first_period"] = _first_period(windows.first_month)
     storms = panel.date.isin(pd.to_datetime(list(STORMS), format="%Y-%m"))
     scenarios = {
         "all": panel,
         "no_storms": panel[~storms],
         "split_12m": panel[~_long_shut_ins(panel)],
     }
-    annual, overall = [], []
+    annual, overall, depth = [], [], []
     for name, sample in scenarios.items():
         if sample.empty:
             continue
         years = _rates(sample, [API, "year"]).join(labels, on=API)
         annual.append(_summary(years, ["tree", "depth_band", "year"], name))
-        rates = wells if name == "all" else _rates(sample, [API]).join(labels, on=API)
+        totals = (
+            wells[["producing_days", "calendar_days", "uptime_pct"]]
+            if name == "all"
+            else _rates(sample, [API]).set_index(API)
+        )
+        rates = totals.join(labels)
         overall.append(_summary(rates, ["tree"], name))
-    return (
-        wells.reset_index(),
-        pd.concat(annual, ignore_index=True),
-        pd.concat(overall, ignore_index=True),
-    )
+        depth.append(_by_depth(rates, name))
+    return {
+        "wells": wells.reset_index(),
+        "annual": pd.concat(annual, ignore_index=True),
+        "overall": pd.concat(overall, ignore_index=True),
+        "depth": pd.concat(depth, ignore_index=True),
+    }

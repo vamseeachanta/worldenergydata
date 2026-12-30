@@ -11,9 +11,7 @@ A, B, C, D = "177000000001", "177000000002", "177000000003", "177000000004"
 FIXTURE = Path(__file__).resolve().parents[3] / "fixtures/bsee/gulf_uptime"
 
 
-def analyse(rows, boreholes=(), reports=()):
-    from worldenergydata.bsee.analysis.gulf_uptime import analyse as calculate
-
+def inputs(rows, boreholes, reports):
     prod = pd.DataFrame(
         rows,
         columns=[API, "date", "MON_O_PROD_VOL", "MON_G_PROD_VOL", "DAYS_ON_PROD"],
@@ -32,7 +30,84 @@ def analyse(rows, boreholes=(), reports=()):
             "SUBSEA_TREE_HEIGHT_AML",
         ],
     )
-    return calculate(prod, bore, eor)
+    return prod, bore, eor
+
+
+def analyse(rows, boreholes=(), reports=()):
+    from worldenergydata.bsee.analysis.gulf_uptime import analyse as calculate
+
+    return calculate(*inputs(rows, boreholes, reports))
+
+
+def dry_tables(rows, leases):
+    from worldenergydata.bsee.analysis.gulf_uptime import uptime_tables, well_months
+
+    prod, bore, reports = inputs(
+        rows,
+        [(api, "G", 5000, "N") for api in leases],
+        [(api, "COM", "NO", None) for api in leases],
+    )
+    bore["SURF_LEASE_NUMBER"] = bore[API].map(leases)
+    return uptime_tables(well_months(prod), bore, reports)
+
+
+def test_count_distinct_surface_leases_of_retained_wells_and_flag_below_five():
+    leases = {
+        A: " G00001 ",
+        B: "G00001",
+        C: "G00002",
+        D: "G00003",
+        "177000000005": "G00004",
+        "177000000006": "G00005",
+        "177000000007": " ",
+    }
+    rows = [
+        (api, "2005-08" if lease == "G00005" else "2005-07", 1, 0, 31)
+        for api, lease in leases.items()
+    ]
+    tables = dry_tables(rows, leases)
+    for table in (
+        tables["depth"].query("first_period == 'all'"),
+        tables["annual"],
+        tables["overall"],
+    ):
+        cases = table.set_index("scenario")
+        assert cases.loc["all", ["wells", "leases", "small_sample"]].tolist() == [
+            7,
+            5,
+            False,
+        ]
+        assert cases.loc["no_storms", ["wells", "leases", "small_sample"]].tolist() == [
+            6,
+            4,
+            True,
+        ]
+
+
+def test_first_production_groups_keep_original_starts_and_pool_retained_days():
+    rows = [(A, "2005-01", 1, 0, 31), (A, "2006-02", 1, 0, 28)]
+    rows += [(A, f"2005-{m:02}", 0, 0, 0) for m in range(2, 13)]
+    rows += [(A, "2006-01", 0, 0, 0), (B, "2005-02", 0, 1, 14)]
+    # Removing July leaves this well with only a 2020 observation.
+    rows += [(C, "2019-07", 1, 0, 31), (C, "2020-01", 1, 0, 31)]
+    depth = dry_tables(rows, {A: "G001", B: "G001", C: "G002"})["depth"]
+    periods = depth.query("scenario == 'no_storms'").set_index("first_period")
+    assert periods.wells.to_dict() == {
+        "all": 3,
+        "after_2005-01": 2,
+        "2005-01": 1,
+        "2005-02_to_2009-12": 1,
+        "2015-2019": 1,
+    }
+    assert periods.loc["2005-01", "calendar_days"] == 424 - 61
+    assert periods.loc["after_2005-01", "pooled_pct"] == pytest.approx(4500 / 212)
+    assert periods.loc["after_2005-01", "median_pct"] == pytest.approx(
+        (50 + 3100 / 184) / 2
+    )
+    split = depth.query("scenario == 'split_12m'").set_index("first_period")
+    assert split.loc["2005-01", "calendar_days"] == 59
+    assert split.loc["all", "pooled_pct"] == pytest.approx(13500 / (59 + 28 + 215))
+    assert split.loc["all", "median_pct"] == 50
 
 
 def test_gas_only_leap_month_overlap_and_trailing_shut_in():
@@ -177,6 +252,15 @@ def test_real_archives_preserve_leading_zero_and_current_year(tmp_path):
     assert wells.loc["177084052803", "producing_days"] == 196
     assert pd.read_csv(out / "annual.csv").year.unique().tolist() == [2026]
     assert len(pd.read_csv(out / "overall.csv")) == 9
+    depth = pd.read_csv(out / "depth.csv")
+    wet_band = depth.query(
+        "tree == 'subsea' and depth_band == 'band_3000_5000' and first_period == 'all'"
+    ).set_index("scenario")
+    assert set(wet_band.index) == {"all", "no_storms", "split_12m"}
+    assert wet_band.wells.eq(1).all()
+    assert wet_band.producing_days.eq(72).all()
+    assert wet_band.calendar_days.eq(181).all()
+    assert wet_band.pooled_pct.tolist() == pytest.approx([7200 / 181] * 3)
 
 
 def test_missing_year_stops_the_build(tmp_path):
@@ -258,3 +342,49 @@ def test_published_snapshot_has_one_row_per_key_and_reconciles():
     assert overall.query("scenario == 'all'").set_index("tree").loc[
         "dry", "median_pct"
     ] == pytest.approx(wells.query("tree == 'dry'").uptime_pct.median())
+
+
+def test_published_depth_groups_reconcile_to_wells_and_scenario_totals():
+    folder = FIXTURE.parents[3] / "data/modules/bsee/gulf_uptime"
+    depth = pd.read_csv(folder / "depth.csv")
+    wells = pd.read_csv(folder / "wells.csv")
+    overall = pd.read_csv(folder / "overall.csv")
+    bands = ["depth_band", "tree"]
+    assert not depth.duplicated(["scenario", "first_period", *bands]).any()
+    assert depth.small_sample.equals(depth.leases.lt(5))
+    assert depth.leases.between(1, depth.wells).all()
+    assert depth.pooled_pct.tolist() == pytest.approx(
+        100 * depth.producing_days / depth.calendar_days, abs=0.000001
+    )
+    baseline = depth[depth.scenario == "all"]
+    for period, sample in [
+        ("all", wells),
+        ("after_2005-01", wells[wells.first_month > "2005-01"]),
+    ]:
+        actual = baseline[baseline.first_period == period].set_index(bands)
+        assert actual.wells.sum() == len(sample)
+        for key, group in sample.groupby(bands):
+            row = actual.loc[key]
+            assert row.wells == len(group)
+            assert row.producing_days == group.producing_days.sum()
+            assert row.calendar_days == group.calendar_days.sum()
+            rates = 100 * group.producing_days / group.calendar_days
+            assert [row.p10_pct, row.median_pct, row.p90_pct] == pytest.approx(
+                rates.quantile([0.1, 0.5, 0.9]).tolist(), abs=0.000001
+            )
+    all_starts = depth[depth.first_period == "all"]
+    deepest = all_starts.query(
+        "scenario == 'all' and depth_band == 'band_5000_10000' and tree == 'dry'"
+    )
+    assert (deepest.wells.item(), deepest.leases.item()) == (30, 5)
+    keys = ["scenario", "tree"]
+    pd.testing.assert_series_equal(
+        all_starts.groupby(keys).wells.sum(), overall.set_index(keys).wells.sort_index()
+    )
+    periods = depth[~depth.first_period.isin(["all", "after_2005-01"])]
+    keys = ["scenario", *bands]
+    counts = ["wells", "producing_days", "calendar_days"]
+    pd.testing.assert_frame_equal(
+        periods.groupby(keys)[counts].sum(),
+        all_starts.set_index(keys)[counts].sort_index(),
+    )

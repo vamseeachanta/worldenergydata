@@ -1,27 +1,128 @@
-# How often US Gulf wells produced
+# US Gulf well uptime by water depth and tree
 
-**Median uptime was 74.64% for dry-tree wells and 81.39% for subsea wells.**
-From January 2005 through September 2026, 10,162 wells reported oil or gas
-production in the US federal Gulf. Of these, 4,111 had no clear tree label.
-The last year covers nine months.
+**Median uptime was higher for dry wells in two water-depth bands and
+for subsea wells in the other two.** Dry and subsea medians were 81.4%
+and 77.0% in 500–3,000 ft of water, then 82.5% and 83.3% in 3,000–5,000 ft.
+In the latter band the 10th percentile (P10) differed more than the
+medians did, at 61.6% for dry wells and 43.6% for subsea wells.
 
-| Tree | Wells | P10 | Median | P90 | Median without selected storm months | Median with separate producing periods |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Dry | 5,137 | 36.41% | 74.64% | 90.65% | 75.62% | 79.39% |
-| Subsea | 914 | 43.90% | 81.39% | 95.12% | 82.61% | 83.35% |
-| Unlabelled | 4,111 | 25.43% | 71.74% | 91.21% | 72.63% | 76.24% |
+**Do not use the all-depth medians of 74.64% dry and 81.39% subsea to
+compare trees.** The depth mixes differ. Of 5,137 dry wells, 4,607 were
+in less than 500 ft of water. Only 62 of 914 subsea wells were that shallow.
 
-As a historical check, these observed medians of 74.64% and 81.39% are below
-the roughly 98% dry and 90% subsea uptime modelled for six wells in 4,000 ft
-of water in [BSEE TAP 331ab, tables 2 and 4 (2001)](https://www.bsee.gov/sites/bsee.gov/files/tap-technical-assessment-program/331ab.pdf).
+## Whole-window uptime within each depth band
 
-[Wells](wells.csv) gives each well's full window. [Annual results](annual.csv)
-give the count and percentiles by tree, water depth band and year for each
-scenario. [Overall results](overall.csv) give each well one vote over its
-whole window. All percentages, counts, bands, flags and tree labels are
-derived from the published fields below. The groups differ in depth and
-coverage. For example, 4,607 dry wells and 62 subsea wells were in less
-than 500 ft of water.
+These results cover January 2005 through September 2026, including all
+months in each well's observed window. Each well counts once for P10,
+the median and P90. Pooled uptime divides total producing days by total
+calendar days, giving longer windows more weight. Each upper depth limit
+starts the next band.
+
+| Water depth (ft) | Tree | Wells | Leases | P10 | Median | P90 | Pooled |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Under 500 | Dry | 4,607 | 1,161 | 35.8% | 73.8% | 90.0% | 69.7% |
+| Under 500 | Subsea | 62 | 60 | 49.9% | 77.4% | 91.2% | 72.2% |
+| 500–3,000 | Dry | 358 | 35 | 35.5% | 81.4% | 93.7% | 73.9% |
+| 500–3,000 | Subsea | 218 | 103 | 42.7% | 77.0% | 93.1% | 70.6% |
+| 3,000–5,000 | Dry | 142 | 15 | 61.6% | 82.5% | 92.6% | 78.3% |
+| 3,000–5,000 | Subsea | 285 | 93 | 43.6% | 83.3% | 95.8% | 73.3% |
+| 5,000–10,000 | Dry | 30 | 5 | 65.6% | 91.2% | 95.0% | 84.9% |
+| 5,000–10,000 | Subsea | 349 | 98 | 46.0% | 84.5% | 95.3% | 76.6% |
+
+The deepest 30 dry wells span just five surface leases. A lease count
+cannot tell us how many host facilities served these wells. The data
+cannot establish whether differences arose from repair access, reservoir
+conditions, host facilities, well age or tree design. **They tell us
+nothing about safety.**
+
+## Wells first observed producing after January 2005
+
+Wells producing in January 2005 may already have been online for years.
+Excluding them leaves 21 dry wells on four leases in the deepest band,
+a **small sample**. The remaining wells could also have produced before
+the data window and restarted later.
+
+| Water depth (ft) | Tree | Wells | Leases | P10 | Median | P90 | Pooled |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Under 500 | Dry | 2,715 | 868 | 35.4% | 75.0% | 91.2% | 70.7% |
+| Under 500 | Subsea | 38 | 37 | 51.6% | 76.0% | 88.5% | 70.9% |
+| 500–3,000 | Dry | 210 | 24 | 41.5% | 84.5% | 94.8% | 75.8% |
+| 500–3,000 | Subsea | 158 | 77 | 44.6% | 77.3% | 93.1% | 70.5% |
+| 3,000–5,000 | Dry | 109 | 13 | 60.3% | 82.3% | 93.9% | 79.3% |
+| 3,000–5,000 | Subsea | 254 | 84 | 45.6% | 84.7% | 95.9% | 75.6% |
+| 5,000–10,000 | Dry | 21 | 4† | 78.1% | 92.9% | 96.4% | 91.0% |
+| 5,000–10,000 | Subsea | 330 | 95 | 47.7% | 85.2% | 95.5% | 77.7% |
+
+† **Small sample** means fewer than five distinct surface leases in that
+group. We count nonblank `SURF_LEASE_NUMBER` values from the
+[BSEE boreholes](https://www.data.bsee.gov/Well/Borehole/FieldDefinitions.aspx)
+among wells with retained calendar days. Every well in this snapshot has
+a surface lease. One lease can contribute to more than one group.
+
+## First observed production period
+
+We use each well's first observed month with positive oil or gas volume.
+BSEE defines [`FIRST_PROD_DATE`](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorA)
+for a lease. It cannot date an individual well's first production. We keep
+the original start month across scenarios. Later starts have less time
+to accumulate production history.
+
+In 5,000–10,000 ft every dry-tree period is a small sample. For 2020–2024
+starts the medians were 83.9% dry and 92.6% subsea, with just eight dry
+wells on four leases. A dash means no qualifying wells.
+
+<details>
+<summary>Median uptime, wells and surface leases by start period († small sample)</summary>
+
+| Water depth (ft) | First observed | Dry median | Dry wells / leases | Subsea median | Subsea wells / leases |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Under 500 | Jan 2005 | 72.1% | 1,892 / 705 | 78.5% | 24 / 24 |
+| Under 500 | Feb 2005–Dec 2009 | 71.4% | 1,708 / 732 | 76.0% | 32 / 31 |
+| Under 500 | 2010–2014 | 79.4% | 691 / 280 | 81.2% | 5 / 5 |
+| Under 500 | 2015–2019 | 79.2% | 196 / 80 | 73.6% | 1 / 1† |
+| Under 500 | 2020–2024 | 90.0% | 93 / 37 | — | — |
+| Under 500 | Jan 2025–Sep 2026 | 92.2% | 27 / 17 | — | — |
+| 500–3,000 | Jan 2005 | 76.3% | 148 / 26 | 76.0% | 60 / 41 |
+| 500–3,000 | Feb 2005–Dec 2009 | 80.1% | 108 / 21 | 76.0% | 63 / 43 |
+| 500–3,000 | 2010–2014 | 80.6% | 34 / 12 | 73.4% | 41 / 26 |
+| 500–3,000 | 2015–2019 | 90.5% | 42 / 13 | 74.6% | 30 / 17 |
+| 500–3,000 | 2020–2024 | 95.3% | 24 / 6 | 88.6% | 18 / 12 |
+| 500–3,000 | Jan 2025–Sep 2026 | 78.4% | 2 / 2† | 92.7% | 6 / 6 |
+| 3,000–5,000 | Jan 2005 | 82.6% | 33 / 9 | 64.3% | 31 / 24 |
+| 3,000–5,000 | Feb 2005–Dec 2009 | 80.2% | 51 / 10 | 79.9% | 62 / 36 |
+| 3,000–5,000 | 2010–2014 | 82.1% | 18 / 8 | 79.0% | 36 / 22 |
+| 3,000–5,000 | 2015–2019 | 85.9% | 17 / 5 | 83.3% | 66 / 30 |
+| 3,000–5,000 | 2020–2024 | 88.1% | 17 / 4† | 90.3% | 70 / 31 |
+| 3,000–5,000 | Jan 2025–Sep 2026 | 92.1% | 6 / 3† | 93.2% | 20 / 16 |
+| 5,000–10,000 | Jan 2005 | 82.4% | 9 / 2† | 65.7% | 19 / 11 |
+| 5,000–10,000 | Feb 2005–Dec 2009 | 93.2% | 5 / 1† | 78.3% | 63 / 30 |
+| 5,000–10,000 | 2010–2014 | 93.8% | 1 / 1† | 83.3% | 54 / 29 |
+| 5,000–10,000 | 2015–2019 | 93.4% | 2 / 1† | 82.3% | 104 / 47 |
+| 5,000–10,000 | 2020–2024 | 83.9% | 8 / 4† | 92.6% | 70 / 31 |
+| 5,000–10,000 | Jan 2025–Sep 2026 | 93.9% | 5 / 2† | 86.0% | 39 / 22 |
+
+</details>
+
+## How to read the tables
+
+[Whole-window results by depth](depth.csv) give the well and lease counts,
+small-sample flag, percentiles, both day totals and pooled percentage for
+each tree label under all three scenarios. Select one `scenario` and one
+`first_period`. The `all` and `after_2005-01` rows overlap. Only the six
+individual periods partition the wells. The last period (`2025+`) ends
+in September 2026. Empty groups have no row.
+
+[Wells](wells.csv) covers 10,162 producing wells in the US federal Gulf.
+The 4,111 wells without a clear tree label stay separate in the CSVs.
+[Annual results](annual.csv) use the production year, which can differ
+from the start year. [All-depth results](overall.csv) describe each
+population's own mix of depths. All percentages, counts, bands, flags
+and tree labels are derived from the published fields below.
+
+For historical context, [BSEE TAP 331ab, tables 2 and 4 (2001)](https://www.bsee.gov/sites/bsee.gov/files/tap-technical-assessment-program/331ab.pdf)
+modelled roughly 98% dry and 90% subsea uptime for six wells in 4,000 ft
+of water. That model estimates lost production from equipment failures.
+These records measure days with production across many operating conditions.
 
 ## How days count
 
@@ -78,6 +179,11 @@ stays unknown.
 
 ## Two separate checks
 
+In 3,000–5,000 ft the dry and subsea medians were 83.4% and 84.2%
+when selected storm months were excluded. Separating long shut-ins
+instead gave 84.8% and 84.6%. Both checks cover the same 142 dry wells
+on 15 leases and 285 subsea wells on 93 leases in that band.
+
 **Storm months** (`no_storms`). Remove the following 14 whole months from
 both counts, keeping the original endpoints. This selected set covers major
 Gulf disruptions in [EIA's production history](https://www.eia.gov/todayinenergy/detail.php?id=41613)
@@ -130,6 +236,12 @@ exactly requires matching archives. The rolling file changes as months
 arrive and the script rejects a different year. The small offline fixture
 in `tests/fixtures/bsee/gulf_uptime/` contains the 2026 OGOR-A records
 for three wells and the matching borehole and report columns.
+
+On 30 December 2026 we replaced the headline based on `overall.csv`
+(`scenario=all`, `median_pct`) with the within-band comparisons in
+`depth.csv` (`scenario=all`, `first_period=all`). The depth mix made
+the previous headline misleading. The individual well results and
+the original percentiles are unchanged.
 
 ## Continual improvement
 

@@ -38,6 +38,7 @@ Historical counts come from earlier inventories.
 | `bsee/fieldreserves/appendbdelimit.zip` | not established | draft / external | current 2026-10-12 |
 | `bsee/fieldreserves/mastproddelimit.zip` | 4,044 | draft / external | current 2026-10-12 |
 | `bsee/gulf_uptime/annual.csv` | 792 | draft | on_demand 2026-12-30 |
+| `bsee/gulf_uptime/depth.csv` | 279 | draft | on_demand 2026-12-30 |
 | `bsee/gulf_uptime/overall.csv` | 9 | draft | on_demand 2026-12-30 |
 | `bsee/gulf_uptime/sources.csv` | 24 | draft | on_demand 2026-12-30 |
 | `bsee/gulf_uptime/wells.csv` | 10,162 | draft | on_demand 2026-12-30 |

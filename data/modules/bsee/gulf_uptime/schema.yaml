@@ -6,6 +6,8 @@ domains:
   tree_basis: [eor, borehole, both, conflict, insufficient]
   depth_band: [shelf_lt_500, band_500_3000, band_3000_5000, band_5000_10000, band_gt_10000, unknown]
   scenario: [all, no_storms, split_12m]
+  # The first two selections overlap. The other six partition the window.
+  first_period: [all, after_2005-01, '2005-01', 2005-02_to_2009-12, 2010-2014, 2015-2019, 2020-2024, '2025+']
   month: YYYY-MM
   percent: decimal from 0 to 100
   count: nonnegative integer
@@ -34,6 +36,17 @@ tables:
       p10_pct: percent
       median_pct: percent
       p90_pct: percent
+      leases: count  # Distinct nonblank SURF_LEASE_NUMBER values
+      small_sample: boolean  # Fewer than five surface leases
+  depth.csv:
+    key: [first_period, depth_band, tree, scenario]
+    columns:
+      <<: *distribution
+      first_period: first_period
+      depth_band: depth_band
+      producing_days: count
+      calendar_days: count
+      pooled_pct: percent  # 100 * producing_days / calendar_days
   annual.csv:
     key: [tree, depth_band, year, scenario]
     columns:

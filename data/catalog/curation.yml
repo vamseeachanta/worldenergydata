@@ -2,7 +2,7 @@
 version: 1.0.0
 report_date: '2026-12-30'
 total_modules: 20
-total_datasets: 232
+total_datasets: 233
 modules:
   bsee:
     module: bsee
@@ -296,6 +296,18 @@ modules:
       known_gaps: The 2026 data end in September. Some bands have few wells.
       update_frequency: on_demand
       owner_job: scripts/bsee/build_gulf_uptime.py
+    - name: gulf_uptime_depth
+      path: data/modules/bsee/gulf_uptime/depth.csv
+      format: csv
+      description: Whole-window well uptime and pooled days by depth, tree, first observed production period and scenario
+      row_count: 279
+      source: gulf_uptime/sources.csv
+      last_refreshed: '2026-12-30'
+      status: draft
+      availability: tracked
+      known_gaps: Some groups cover fewer than five surface leases. Production before January 2005 is unobserved.
+      update_frequency: on_demand
+      owner_job: scripts/bsee/build_gulf_uptime.py
     - name: gulf_uptime_overall
       path: data/modules/bsee/gulf_uptime/overall.csv
       format: csv
@@ -305,7 +317,7 @@ modules:
       last_refreshed: '2026-12-30'
       status: draft
       availability: tracked
-      known_gaps: Well windows vary in length. Storm exclusions can remove entire wells.
+      known_gaps: Depth mixes differ. Do not use all-depth results to compare trees. Storm exclusions can remove entire wells.
       update_frequency: on_demand
       owner_job: scripts/bsee/build_gulf_uptime.py
     - name: gulf_uptime_sources

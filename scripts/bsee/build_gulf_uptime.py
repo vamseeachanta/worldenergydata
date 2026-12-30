@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 
 from worldenergydata.bsee.analysis.completion_intervention.activity import read_archive
-from worldenergydata.bsee.analysis.gulf_uptime import analyse_months, well_months
+from worldenergydata.bsee.analysis.gulf_uptime import uptime_tables, well_months
 from worldenergydata.bsee.borehole_status_fetch import fetch_file
 from worldenergydata.bsee.data.refresh.url_registry import (
     BSEE_BASE_URL,
@@ -60,25 +60,21 @@ def build(raw_dir, output, *, years=YEARS, download=False):
             chunks.append(_year(path, key))
         else:
             tables.update(read_archive(path, [key]))
-    wells, annual, overall = analyse_months(
+    results = uptime_tables(
         pd.concat(chunks, ignore_index=True),
         tables["mv_boreholes_all"],
         tables["mv_eor_mainquery"],
     )
     output.mkdir(parents=True, exist_ok=True)
-    for name, table in (
-        ("wells", wells),
-        ("annual", annual),
-        ("overall", overall),
-        ("sources", pd.DataFrame(sources)),
-    ):
+    results["sources"] = pd.DataFrame(sources)
+    for name, table in results.items():
         table.to_csv(
             output / f"{name}.csv",
             index=False,
             float_format="%.6f",
             lineterminator="\n",
         )
-    print(overall.to_string(index=False))
+    print(results["depth"].query("first_period == 'all'").to_string(index=False))
 
 
 if __name__ == "__main__":
