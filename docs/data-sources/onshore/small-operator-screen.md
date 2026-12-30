@@ -98,8 +98,9 @@ increasing idle duration, then identifier. Each signal reports its measured valu
 threshold, weight, contribution, peer count and comparator when applicable.
 No enabled triggered signal means `candidate: false`. A row with no evaluable
 signals is NOT_EVALUATED; partial evidence is exposed through `signals_evaluated`.
-Operator scores with no evaluable wells are null. Evaluated operators sort by
-decreasing score, with identifier as tie breaker; unevaluated operators sort last.
+Operators with no evaluated wells appear last with null score and rank.
+Only scored operators count toward the ranking, ordered by decreasing score
+then identifier. Rank changes are null unless both policies give a score.
 The operator mean uses evaluated wells only; its count and inventory coverage
 must be read alongside the score. HHI describes the **supplied eligible inventory**,
 not an inferred full portfolio. It supplies service concentration context, not
@@ -169,11 +170,13 @@ in the repository.
 
 ## BSEE OGOR-A input
 
-The screen ranks wells and operators but needs well-attributed production.
-BSEE OGOR-A reports monthly volumes per completion with API well number,
-operator of record (`OPERATOR_NUM`, `SORT_NAME`) and BOEM field code. This
-makes it the public source in the repository that meets the input contract.
-The Texas PDQ table does not, because it reports by lease. `ogor_input.py` reads
+The [BSEE OGOR-A layout](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorA)
+defines monthly volumes per completion and `FIRST_PROD_DATE` per lease.
+The screen requires the layout's 12-digit API well number on every row
+through the cutoff and on every supplied well date. It rejects shorter or
+longer identifiers so a completion cannot split a well's production history.
+The lease date cannot establish a well's vintage. The Texas PDQ table reports production
+by lease. `ogor_input.py` reads
 columns in the order of `OGOR_COLUMN_NAMES` from the existing loader
 `worldenergydata.bsee.data.sources.bin.ogor_production_loader`. A frame from
 `load_ogor_bin` and headerless `ogora*delimit` extracts both work.
@@ -182,12 +185,45 @@ columns in the order of `OGOR_COLUMN_NAMES` from the existing loader
 | --- | --- |
 | `well_key` | `API_WELL_NUMBER`; completions and producing intervals in a month are summed. An exact copy of a record is dropped and counted; the same record (lease, API, completion, month, producing interval, unit agreement and suffix, product code) with different values is rejected (PRO-140). |
 | `production[].oil_bbl` | `MON_O_PROD_VOL` (stock-tank barrels per month). A blank value means missing and an unreported month is absent. Rows after `as_of` are dropped. |
-| well selection | Any row at or before `as_of` with `PRODUCT_CODE` in `products` (default `O`). That well's other rows, such as shut-in zeros coded `U`, are kept so idle months stay visible. |
-| `operator_no`, `operator_name` | From the latest row at or before `as_of`, as reported. They are not reconciled across mergers or name changes. |
-| `field_key` | `BSEE:` + `BOEM_FIELD`. A well reported under two field codes gets no field and is excluded. |
-| `first_production_year` | The earliest `FIRST_PROD_DATE` across completions. A blank or post-cutoff date is excluded as `missing_field_or_vintage`. |
+| well selection | A row through `as_of` must have a `PRODUCT_CODE` in `products` (default `O`). The screen keeps that well's other rows, including reported zeros. The [BSEE field reference](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorAFields) lists codes `G`, `O`, `S`, `T` and `U`. |
+| `operator_no`, `operator_name` | The latest month through `as_of` must have one `OPERATOR_NUM` (00001–99999). The name comes from `SORT_NAME`. |
+| `field_key` | `BSEE:` + `BOEM_FIELD`. A well needs exactly one distinct field code through the cutoff to enter the peer pool. |
+| `first_production_year` | A missing well date, a date after the cutoff month or a date contradicted by earlier production gives `missing_field_or_vintage`. The well still contributes to production totals. |
 | `depth_ft` | Absent; OGOR-A has no depth. Use `depth_band_ft: null` in both peer policies. |
-| registry `well_count_total` | Number of screened wells in the supplied extract. It is not the company's full portfolio. |
+| registry `well_count_total` | Number of product-selected wells in the extract before field and vintage exclusions. It is not the company's full portfolio. |
+
+The converter trims field codes and ignores blanks, nulls, `NaT` and the
+[pandas CSV missing markers](https://pandas.pydata.org/pandas-docs/version/2.3/reference/api/pandas.read_csv.html)
+such as `<NA>`, `NULL` and `nan`, regardless of case. Field codes can be
+text or integers. The cleaned code must be printable, no longer than eight
+characters and free of double quotes. A well without a field code still
+contributes to the registry and production totals.
+If all fields are missing, no wells qualify and validation is `NOT_EVALUATED`.
+
+Both commands read independent well dates from `data.well_first_production_dates`
+in the policy JSON and include that file in the input digest. Use 12-digit
+API strings as keys and `YYYYMMDD` calendar dates as values. The converter
+also checks nonblank lease dates for calendar validity. The BSEE layout and
+field reference were checked on 2026-12-28.
+
+When pandas infers numeric columns, the converter accepts integral
+`YYYYMMDD` dates and restores leading zeros on integral operator numbers
+from 1 through 99999 before comparing operators. Text must retain all
+eight date digits or five operator digits. Fractional values and decimal
+text such as `20210301.0` are invalid.
+
+The screen treats any positive oil or gas volume on a completion through the
+cutoff as evidence that its API had produced by that month. This check uses
+all supplied history, even when another completion has a missing volume.
+A zero or missing volume supplies no evidence. Any day in the first observed
+producing month is consistent with monthly data. The extract may start late,
+so the screen never fills in a well date from that month.
+
+In the synthetic sample, `{"608000000001": "20210301"}` puts the well in
+five-year bucket `floor(2021 / 5) = 404`. Adding a 155 bbl completion in
+December 2019 contradicts that date and excludes the well from scoring.
+A verified December 2019 start puts it in bucket `floor(2019 / 5) = 403`
+with zero peers. In both cases the sample validation gate is `NOT_EVALUATED`.
 
 Artificial-lift candidacy is **not evaluated**. OGOR-A has a `WELL_STAT_CD`.
 However, the repository has no sourced decoding of its lift-type codes. Guessing
@@ -200,8 +236,8 @@ PYTHONPATH=src uv run python -m worldenergydata.analysis.small_operator_screen \
   --output "$TMPDIR/ogor-screen.json" --report "$TMPDIR/ogor-top.md" --top 10
 ```
 
-`--input` then supplies `config` and any optional `pressure` or
-`validation_cases`. `--report` writes the top wells and operators.
+`--input` then supplies `config` and optional `well_first_production_dates`,
+`pressure` or `validation_cases` under `data`. `--report` writes the top wells and operators.
 Each signal cell reads `value ≥/< threshold → +contribution`, followed by the
 inputs behind it: the well's own value, the peer median and the peer count. For
 idle, it shows the prior rate.
@@ -223,35 +259,27 @@ are not reviewed acceptance limits.
 Peers: same BOEM field, 10-year first-production bucket, minimum 2 peers.
 Sensitivity: 5-year bucket. Operator size band: 1–50 supplied wells.
 
-### Top rows: public Julia extract (WR627)
+### Public Julia extract (WR627)
 
-The provenance-tracked extract `data/economics/julia_life_to_date/raw/` holds
-public OGOR-A rows for one deepwater field, 2015-01 to 2026-06. The operator is
-shown as BSEE reports it. With a single operator, this run shows the inputs
-behind each row. It is **not** a small-operator finding, and the size band was
-widened to include this operator. Cutoff 2026-06; rates are calendar-day bopd.
+The example policy supplies five **inferred** well vintages. In the
+[BSEE extract](../../../data/economics/julia_life_to_date/sources.json)
+retrieved 2026-10-14, each producing API has one distinct nonblank lease date and
+its month matches that API's first observed oil and gas. The example uses
+those dates for grouping only. Monthly volumes cannot verify the exact day.
 
-| Rank | Well | Score | Underperformance | Decline excess | Step-change excess | CV excess |
-| ---: | --- | ---: | --- | --- | --- | --- |
-| 1 | 608124003301 | 0 | 0.21 < 0.40 (own 2269.27, peer median 2877.73, n=3) | 0 (own 0.02, median 0.05) | 0 (own 0.15, median 0.17) | 0 (own 0.08, median 0.09) |
-| 2 | 608124009400 | 0 | 0.21 < 0.40 (own 2282.57, peer median 2877.73, n=3) | 0 (own −0.53, median 0.05) | 0.02 (own 0.17, median 0.15) | 0.06 (own 0.14, median 0.08) |
-| 3 | 608124010800 | 0 | 0 (own 7863.97, peer median 2282.57, n=3) | 0.08 (own 0.11, median 0.02) | 0 (own 0.13, median 0.17) | 0 (own 0.07, median 0.09) |
-| 4 | 608124011101 | 0 | 0 (own 2877.73, peer median 2282.57, n=3) | 0.03 (own 0.05, median 0.02) | 0.03 (own 0.18, median 0.15) | 0.01 (own 0.09, median 0.08) |
-| 5 | 608124012701 | 0 | NOT_EVALUATED: 0 peers | NOT_EVALUATED | NOT_EVALUATED | NOT_EVALUATED |
-
-No well meets a threshold, so there are no candidates. Well 5 first produced in
-2020. That puts it alone in the 202 decade bucket, so it has no peers. This is
-the bucket-boundary effect described above, and it is not a finding about the
-well. Operator 00276 (EXXON MOBIL CORPORATION as reported) has 5 wells, all in
-one field: HHI 1.00, mean well score 0, operator score 1.00. Ranks do not change
-under the 5-year sensitivity buckets.
+All five wells enter the screen through June 2026. Four have enough peers
+and score zero. The 2020 well has no peers in its decade. The operator
+scores 0 + 1.00 field HHI = 1.00. Without the supplied dates, all five
+wells are excluded and the [operator page](operator-onepager.md) shows
+“not ranked” with the same production totals.
 
 ### Top rows: fixed test sample
 
 `tests/unit/analysis/fixtures/ogor_small_sample.csv` is a synthetic extract in
-OGOR-A layout with fictional operators. The hand calculations are in the test
-module docstring. Cutoff 2024-03, 3-month lookback, the same thresholds as the
-synthetic worked example, and an idle threshold of 1 month.
+OGOR-A layout with fictional operators. The test module supplies the synthetic
+well dates in `WELL_DATES` and gives the hand calculations in its docstring.
+The sample uses a March 2024 cutoff, three months of history and the synthetic
+worked example thresholds, with an idle threshold of one month.
 
 | Rank | Well | Operator | Score | Triggered signals and inputs |
 | ---: | --- | --- | ---: | --- |
@@ -317,3 +345,8 @@ performance measurement before bulk deployment.
   lease-based production key and well-count metadata.
 - Issues #1127 (2026), #1126 (2026), #709 and #710: signal requirements,
   attribution boundary, pressure schema and validation-gate precedent.
+
+## Continual improvement
+
+Check coverage and validation against independently dated well histories and
+documented rework cases as those records become available.

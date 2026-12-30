@@ -15,9 +15,15 @@ CURATED = DATA_DIR / "curated"
 UNKNOWN = "not established"
 
 # Other seed identifiers for the same facility. Never sum these rows.
-PLANT_ALIASES = {
+COST_PLANT_ALIASES = {
     "ras_laffan_lng_qat": "qatar_lng_ras_laffan_ex_qatargas_and_ras",
     "kribi_flng_cmr": "cameroon_flng_hilli_episeyo_kribi",
+}
+
+# Singapore is an import terminal absent from the cost plant inventory.
+PLANT_ALIASES = {
+    **COST_PLANT_ALIASES,
+    "singapore_lng_slng_sgp": "singapore_lng_sgp",
 }
 
 # These IDs identify a different slice of the site or a larger project.
@@ -34,6 +40,8 @@ OTHER_SCOPE = {
     "plaquemines_p2",
     "lng_canada_p2",
     "southern_energy",
+    "yamal_lng",
+    "eca_lng_p1",
 }
 
 
@@ -96,7 +104,7 @@ def compare(cost: Path):
         for terminal in seed:
             tid = terminal["terminal_id"]
             if table == "plants":
-                keys = [PLANT_ALIASES[tid]] if tid in PLANT_ALIASES else []
+                keys = [COST_PLANT_ALIASES[tid]] if tid in COST_PLANT_ALIASES else []
                 if tid in inventory:
                     keys.append(tid)
             else:
@@ -104,7 +112,9 @@ def compare(cost: Path):
             for key in keys:
                 target = inventory[key]
                 scope = "same facility"
-                if table == "plants" and key != tid:
+                if terminal["verification_status"] == "unverified":
+                    scope = UNKNOWN
+                elif table == "plants" and key != tid:
                     scope = "alias"
                 elif table == "projects" and key in OTHER_SCOPE:
                     scope = "different scope"
