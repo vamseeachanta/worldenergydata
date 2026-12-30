@@ -8,10 +8,10 @@ Writes ``data/modules/cost/curated/cost_component_timeseries.csv`` and
 ``sanctioned_projects.csv`` from the imported research records, then appends the
 FRED reference series (CPI / PPI / Brent / WTI) pulled live.
 On reruns, keep hand-curated records and add only missing seed entries.
-Within a series, source and segment, a sourced row can match one seed by
-quote or value. Currency and figure type do not split a series here, so a
-reclassified row still replaces its seed. When only one record has a
-segment, its quote and value must both match a unique seed.
+Within a series and source, a sourced row can match one seed by quote or
+value in the same segment. Across different or missing segment labels,
+the quote and value must together identify a unique seed. Currency and
+figure type do not split a series here.
 Only real prices distinguish basis years. Unsourced rows never replace seeds.
 Only fetched FRED series-years replace existing observations.
 
@@ -141,8 +141,9 @@ def _observation_key(row: CostObservation) -> tuple:
 def main() -> int:
     """Reseed from validated cost records and CSVs with the required headers.
 
-    Takes no arguments. Existing files may have no rows, and the segment
-    column may be entirely blank. A missing file is seeded from scratch.
+    Takes no arguments. Existing files may have no rows. Segment labels are
+    optional text and the entire column may be blank. A missing file is
+    seeded from scratch.
     """
     curated = curated_dir(PROJECT_ROOT)
 
@@ -201,9 +202,7 @@ def main() -> int:
             exact = [
                 r
                 for r in group
-                if (row.segment is None or r.segment is None)
-                and r.quoted_text == row.quoted_text
-                and r.value == row.value
+                if r.quoted_text == row.quoted_text and r.value == row.value
             ]
             if len(exact) == 1:
                 group.remove(exact[0])

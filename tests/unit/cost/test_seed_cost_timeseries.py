@@ -163,11 +163,40 @@ def test_reclassified_held_row_does_not_restore_its_seed(
 
 
 @pytest.mark.parametrize(
+    "rate, segment, expected",
+    [
+        (416000, "Harsh Environment", (455000 + 416000) / 2),
+        (376000, "deepwater", (467000 + 376000 + 361000) / 3),
+    ],
+)
+def test_reclassified_segment_keeps_one_rate(offline_seed, rate, segment, expected):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    component = CostComponent.RIG_DAY_RATE_SEMI
+    row = next(r for r in rows if r.component == component and r.value == rate)
+    rows[rows.index(row)] = row.model_copy(update={"segment": segment})
+    write_timeseries_csv(rows, path)
+
+    for _ in range(2):
+        assert seed.main() == 0
+        result = read_timeseries_csv(path)
+        if row.year == 2026:
+            means = annual_means(
+                result, component, figure_types=FIXTURE_LENS, region="North Sea"
+            )
+        else:
+            means = annual_means(result, component)
+        assert means[row.year] == expected
+        assert result == rows
+
+
+@pytest.mark.parametrize(
     "edit",
     [
         {"segment": None, "quoted_text": "Other fixture"},
         {"segment": None, "value": 396000},
-        {"segment": "other"},
+        {"segment": "other", "quoted_text": "Other fixture"},
+        {"segment": "other", "value": 396000},
     ],
 )
 def test_segment_fallback_preserves_distinct_fixtures(offline_seed, edit):
