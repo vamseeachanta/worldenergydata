@@ -13,6 +13,7 @@ were deleted on 20 December 2026. See [what is wrong](#what-is-wrong-with-curren
 | Folder | Content | Use it for |
 | --- | --- | --- |
 | `borehole_status/` | Borehole status for selected leases, with source digests. See its [README](borehole_status/README.md) | Analysis |
+| [Gulf uptime](gulf_uptime/README.md) | Producing days and uptime by water depth, tree and first observed production period | Analysis |
 | `leases/` | Lease terms, owners and operators, with source digests. See its [README](leases/README.md) | Analysis |
 | `atlas/2023/`, `atlas/2024/` | BOEM sands atlas: plays and chronozones | Analysis |
 | `fieldreserves/` | Manifest and layout of the BOEM field reserves tables | Reference |
@@ -61,3 +62,8 @@ python scripts/refresh_bsee_all.py
 
 Sources: <https://www.data.bsee.gov> and <https://www.data.boem.gov>. US government
 data, public domain. BSEE rebuilds the well files every day.
+
+## Continual improvement
+
+Track how often well, lease and production records still match after each
+BSEE refresh. Keep dated source digests so revisions can be traced.
