@@ -61,15 +61,20 @@ def _calendar_dates(value: str, fmt: Optional[DateFormat] = None) -> set[datetim
 
 
 def _timestamp(value: str) -> datetime:
-    """Parse YYYY-MM-DD and HH:MM:SS text with optional fraction and Z or ±HH:MM."""
-    # fromisoformat normalizes invalid offsets such as +00:60 to +01:00.
+    """Parse date and time text through seconds, with optional Z or ±HH:MM.
+
+    Accept a space or T separator and at most six fractional second digits.
+    """
+    # fromisoformat truncates submicroseconds and normalizes offsets like +00:60.
     if not isinstance(value, str) or not re.fullmatch(
-        r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?"
+        r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d{1,6})?"
         r"(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?",
         value,
         re.ASCII,
     ):
-        raise ValueError("Expected a timestamp with seconds and a valid UTC offset")
+        raise ValueError(
+            "Expected a timestamp through microseconds with a valid UTC offset"
+        )
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 

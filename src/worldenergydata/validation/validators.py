@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import pandas as pd
 import yaml
 
-from .exceptions import RequiredFieldError, ValidationError
+from .exceptions import DataTypeError, RequiredFieldError, ValidationError
 from .rules import CrossFieldRules, CustomValidators, ValidationRules
 from .schema import DateFormat
 from .schemas import DataType, FieldSchema, ValidationSchema
@@ -102,7 +102,10 @@ class DataValidator:
         return data.to_dict("records")
 
     def _validate_record(self, record: Dict[str, Any], row_idx: int):
-        """Validate a single record."""
+        """Validate a record dict at a nonnegative Python or NumPy integer index."""
+        ValidationRules.validate_data_type(record, "record", DataType.OBJECT)
+        if not pd.api.types.is_integer(row_idx) or row_idx < 0:
+            raise DataTypeError("Expected a nonnegative integer row index")
         logger.info(f"\n[DEBUG] _validate_record() called for row {row_idx}")
         logger.info(f"[DEBUG] Record keys: {list(record.keys())}")
 
@@ -128,7 +131,11 @@ class DataValidator:
             field_schemas = self.schema.fields
         for field_schema in field_schemas:
             field_name = field_schema.name
-            value = record.get(field_name)
+            # Missing required keys were reported above. Only supplied keys
+            # have a value to check against the field's nullable policy.
+            if field_name not in record:
+                continue
+            value = record[field_name]
             logger.info(
                 f"[DEBUG] Validating field: {field_name}, value: {value} (type: {type(value).__name__})"  # noqa: E501
             )

@@ -400,7 +400,7 @@ schema.add_field(FieldSchema(
 accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <p>The displayed bound symbols are supplied from the public example. The complete calculation is identified in the reference register [3].</p>
 <h3>4.2 Other output interface</h3>
-<p>Direct rule and predefined data-frame validators return a result object with errors, warnings, information and metadata. That interface differs from the record validator's tuple and exception interface. Its generic schema validate method returns an empty result; adding fields alone does not execute field checks through that method [3].</p>
+<p>The generic <code>schemas.ValidationSchema.validate</code> method runs field checks and returns a validation result. Use <code>DataValidator.validate</code> to run dictionary-based cross-field rules after the field checks pass [3].</p>
 </section>
 <section class="report-section" id="method"><h2>5 Theory and method</h2>
 <p>Range validation is performed by testing an inequality after field type checking. The finite numeric input is denoted x, the lower bound L and the upper bound U; all have the same units [2].</p>
@@ -436,8 +436,9 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <p>Use is limited to contracts whose checks have been exercised explicitly. The following controls are derived from the implementation and the public range criteria [2, 3].</p>
 <h3>8.1 Limits of use</h3>
 <p>Both schema enumerations reach the inclusive range check. The generic schema also runs field checks. Regression tests exercise both interfaces [3].</p>
-<p>Direct range checks accept finite numbers and numeric text. Omit an unused limit and supply each active limit as a finite number. Booleans, nulls, non-finite numbers and malformed text fail the check. The record validator handles missing values in optional nullable fields before checking their types and ranges. Timestamp parsing checks the UTC offset before comparing dates [3].</p>
-<p>Range checks do not convert units. A missing required key can produce multiple errors. The record validator ignores unknown cross-field rule types and stores precision, scale, default values and named custom-validator declarations without enforcing them.</p>
+<p>Direct range checks accept finite numbers and numeric text. Omit an unused limit and supply each active limit as a finite number. Booleans, nulls, non-finite numbers and malformed text fail the check. The record validator skips absent optional keys. An explicit null passes only for an optional, nullable field [3].</p>
+<p>Timestamp text requires a calendar date, a space or T and a clock time through seconds. An optional fraction can contain one to six digits. The parser checks the UTC offset when present and rejects finer precision before comparison to avoid truncation [3].</p>
+<p>Range checks do not convert units. The record validator ignores unknown cross-field rule types and stores precision, scale, default values and named custom-validator declarations without enforcing them.</p>
 <p>Object-style cross-field rules in predefined data-frame schemas differ from the dictionary rules expected by the record validator. Several predefined column names and metadata field names also differ. File extension support does not establish data-contract compatibility; file workflows are not qualified by this example. Dataset values are logged by the existing validator, so logging configuration is part of application data handling.</p>
 <h3>8.2 Recommendations</h3>
 <ol><li>Use the demonstrated schema imports and add an application regression that rejects a value outside each supplied limit. Unify the schema enumeration before documenting the two interfaces as interchangeable [3].</li>
