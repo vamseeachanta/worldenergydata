@@ -8,7 +8,7 @@
     "pyyaml": "6.0.3"
   },
   "code_and_basis_sha256": {
-    "examples/bsee/interventions_by_depth/README.md": "14cedd1acf40c619000ae3855f4e94e3bcddfa981b7b7a73851ab6a1234377c7",
+    "examples/bsee/interventions_by_depth/README.md": "7e8cdd2688772be86f3f9adc544a89b42a4cd30b00d3179d35e1c1ffbf56b903",
     "examples/bsee/interventions_by_depth/build_article.py": "233eb3bad0d4384c6713788e59d8268e7abc6f1c4dba2807f2acb04c7a907ab6",
     "examples/bsee/interventions_by_depth/build_cost_basis.py": "7cf6f524bb5345d1af9cf4eb723caaef101bd5905863bd9cde870e8857bb1c76",
     "examples/bsee/interventions_by_depth/charts_r8.py": "9b1cec2b66216866274865ba3b92e2511ed2630d84b933281d796179e66a1f93",
@@ -30,7 +30,7 @@
     "examples/bsee/interventions_by_depth/verify_cost_sources.py": "a213275d3601830fd295bfa582cf7cc51b1905ec46d2bd87fe12cb7a31b26436",
     "examples/bsee/interventions_by_depth/verify_outputs.py": "f31bc75c68a27ee6a20c39efa44fcab4092a3f0ab6fda419e8f82d23f983110b",
     "examples/bsee/interventions_by_depth/well_life_cycle.py": "c64a58c531f02dbecac16544559dabf8657ef48146d0e19cb2eba620061488c0",
-    "examples/bsee/interventions_by_depth/write_results_note.py": "55d4651fdc057b4772852ddaed3916a3953034f31ce84476dd65f94ce63744f8",
+    "examples/bsee/interventions_by_depth/write_results_note.py": "0344d1f06b952f3d8f1d84d56633fc9ef430e2b08771ceca9eb1e50811b16d91",
     "tests/unit/bsee/test_interventions_by_depth.py": "2a60fcafd0a0ab8ae2b392ed3066d4d4f4811ab4c71aff768cdb11ecc409553e",
     "tests/unit/bsee/test_interventions_report.py": "0caea1ec13ad4b9816abad1a167b26f956673c4d15959a2472407d48087cc080",
     "tests/unit/bsee/test_well_life_cycle.py": "a1da2a1eb8cd153388f2eb26c916e461db01abb75c89043fcf0b01e13deb08cd"
