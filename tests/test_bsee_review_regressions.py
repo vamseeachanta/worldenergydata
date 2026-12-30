@@ -130,6 +130,61 @@ def test_ingest_provenance_survives_catalog_regeneration(
     )
 
 
+def test_survey_point_coordinates_and_legacy_current_aliases(workspace):
+    source, project, current = workspace
+    header = (
+        "API_WELL_NUMBER,INCL_ANG_DEG_VAL,INCL_ANG_MIN_VAL,SURVEY_POINT_MD,"
+        "WELL_N_S_CODE,DIR_DEG_VAL,DIR_MINS_VAL,WELL_E_W_CODE,SURVEY_POINT_TVD,"
+        "DELTA_X,DELTA_Y,SURF_LONGITUDE,SURF_LATITUDE\n"
+    )
+    surface = "177000002801,0,0,1607,S,0,0,E,1607,0,0,-93.593366,29.649836\n"
+    point = "177000002801,1,0,9161,S,43,0,W,8860,-.00435,-.00345,-93.597716,29.646386\n"
+    (current / "well_directional_surveys.csv").write_text(header + surface)
+    write_zip(
+        source,
+        "zip/directional_survey/dsptsdelimit.zip",
+        {"dsptsdelimit.txt": surface + point},
+    )
+    (record,) = ingest(
+        source, project, current, ["directional_survey"], date(2026, 11, 13)
+    )
+    data = pd.read_csv(project / record["path"])
+    assert list(data.columns[-2:]) == [
+        "SURVEY_POINT_LONGITUDE",
+        "SURVEY_POINT_LATITUDE",
+    ]
+    assert record["duplicate_rows"] == 1
+    assert data["SURVEY_POINT_MD"].tolist() == [9161]
+    assert data.iloc[0, -2:].tolist() == pytest.approx(
+        [-93.593366 - 0.00435, 29.649836 - 0.00345]
+    )
+
+
+def test_pickle_datetime_deduplication_is_chunk_independent(workspace):
+    source, project, current = workspace
+    folder = source / "bin/war"
+    folder.mkdir(parents=True)
+    frame = pd.DataFrame(
+        {
+            "SN_WAR": [-432663, -432990],
+            "WAR_START_DT": pd.to_datetime(["2026-11-12 00:00", "2026-11-13 12:30"]),
+        }
+    )
+    frame.to_pickle(folder / "war.bin")
+    frame.to_csv(current / "war.csv", index=False)
+    for size in (2, 1):
+        (record,) = ingest(
+            source,
+            project,
+            current,
+            ["war"],
+            date(2026, 11, 13),
+            chunk_size=size,
+            trust_pickles=True,
+        )
+        assert (record["duplicate_rows"], record["row_count"]) == (2, 0)
+
+
 def test_manifest_upserts_dates_without_losing_previous_snapshots(workspace):
     source, project, current = workspace
     write_zip(source, "bin/war/raw.zip", {"table.txt": "ID\n01\n"})
@@ -176,6 +231,11 @@ def test_committed_manifests_retain_all_recorded_exports_without_payloads(worksp
         target.write_bytes(manifest.read_bytes())
     catalog = generate_catalog(project, module_filter="bsee", dry_run=True)
     records = catalog["modules"]["bsee"]["datasets"]
+    points = next(r for r in records if r["name"] == "dsptsdelimit")
+    assert [c["name"] for c in points["columns"][-2:]] == [
+        "SURVEY_POINT_LONGITUDE",
+        "SURVEY_POINT_LATITUDE",
+    ]
     assert len(records) == 13
     assert sum(r["row_count"] for r in records) == 11948059
     assert sum(r["measured_size_bytes"] for r in records) == 2017902020
