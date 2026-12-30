@@ -352,3 +352,21 @@ def test_build_infrastructure_access_metrics_preserves_gis_only_fields():
         ("08", "00040001"),
         ("09", "00030001"),
     )
+
+
+def test_wider_search_preserves_25_mile_caveat():
+    from worldenergydata.texas_rrc.infrastructure.access_metrics import (
+        InfrastructureAccessInputs,
+        build_infrastructure_access_metrics,
+    )
+
+    pipeline = PipelineGisRecord(
+        "far", "001", ((-102.0, 31.45), (-102.0, 31.5)), "pipeline001.zip"
+    )
+    inputs = InfrastructureAccessInputs(
+        _field_development(), _lifecycle(), _well_gis(), (pipeline,), ()
+    )
+    metrics = build_infrastructure_access_metrics(inputs, nearby_radius_miles=40)
+    field = metrics.set_index("field_number").loc["00010001"]
+    assert 25 < field["nearest_pipeline_distance_miles"] < 40
+    assert "no_pipeline_within_25_miles" in field["source_caveats"]

@@ -84,6 +84,10 @@ def build_infrastructure_access_metrics(
     nearby_radius_miles: float = 25.0,
 ) -> pd.DataFrame:
     """Join field-development, lifecycle, wells, and pipelines into metrics."""
+    if not math.isfinite(nearby_radius_miles) or nearby_radius_miles < 25.0:
+        raise ValueError(
+            "Pipeline screening requires a finite radius of at least 25 miles"
+        )
     field_rows = _field_rows(inputs.field_development)
     lifecycle_rows = _lifecycle_rows(inputs.lifecycle)
     wells_by_api = _wells_by_api(inputs.well_gis)
@@ -156,7 +160,7 @@ def _record_for_field(
         key=lambda item: item.distance_miles,
         default=None,
     )
-    if nearest is None or nearest.distance_miles > nearby_radius_miles:
+    if nearest is None or nearest.distance_miles > 25.0:
         caveats.append("no_pipeline_within_25_miles")
     access_class = _access_class(None if nearest is None else nearest.distance_miles)
     return {

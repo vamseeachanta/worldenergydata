@@ -1097,14 +1097,16 @@ modules:
         type: string
         description: ''
         unit: ''
-      - name: SURF_LONGITUDE
+      - name: SURVEY_POINT_LONGITUDE
         type: string
         description: ''
         unit: degrees
-      - name: SURF_LATITUDE
+        stored_name: SURF_LONGITUDE
+      - name: SURVEY_POINT_LATITUDE
         type: string
         description: ''
         unit: degrees
+        stored_name: SURF_LATITUDE
       row_count: 4925141
       source_row_count: 4925141
       duplicate_rows: 0

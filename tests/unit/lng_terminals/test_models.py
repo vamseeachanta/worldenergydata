@@ -43,7 +43,8 @@ class TestEnums:
     def test_terminal_status_values(self):
         assert TerminalStatus.OPERATIONAL.value == "operational"
         assert TerminalStatus.MOTHBALLED.value == "mothballed"
-        assert len(TerminalStatus) == 6
+        assert TerminalStatus.UNKNOWN.value == "unknown"
+        assert len(TerminalStatus) == 7
 
     def test_pipeline_type_values(self):
         assert PipelineType.FEED_GAS.value == "feed_gas"
