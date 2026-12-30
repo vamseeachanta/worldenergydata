@@ -1,0 +1,2949 @@
+{
+  "as_of": "2026-12-29",
+  "fields": [
+    {
+      "casinghead_mcf": {
+        "difference": -23576,
+        "difference_pct": -0.01,
+        "local": 163478427,
+        "published": 163502003
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 383,
+        "published": 383
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 19046,
+        "published": 19046
+      },
+      "in_local_snapshot": true,
+      "month": "202401",
+      "oil_bbl": {
+        "difference": -16288,
+        "difference_pct": -0.03,
+        "local": 55902706,
+        "published": 55918994
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -34533,
+        "difference_pct": -0.02,
+        "local": 161671636,
+        "published": 161706169
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 287,
+        "published": 287
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 15102,
+        "published": 15102
+      },
+      "in_local_snapshot": true,
+      "month": "202402",
+      "oil_bbl": {
+        "difference": -30186,
+        "difference_pct": -0.05,
+        "local": 55205628,
+        "published": 55235814
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -131217,
+        "difference_pct": -0.07,
+        "local": 177552180,
+        "published": 177683397
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 352,
+        "published": 352
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 17042,
+        "published": 17042
+      },
+      "in_local_snapshot": true,
+      "month": "202403",
+      "oil_bbl": {
+        "difference": -112679,
+        "difference_pct": -0.19,
+        "local": 59477785,
+        "published": 59590464
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -197971,
+        "difference_pct": -0.11,
+        "local": 175021176,
+        "published": 175219147
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 204,
+        "published": 204
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 19749,
+        "published": 19749
+      },
+      "in_local_snapshot": true,
+      "month": "202404",
+      "oil_bbl": {
+        "difference": -138106,
+        "difference_pct": -0.24,
+        "local": 58468681,
+        "published": 58606787
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -1597216,
+        "difference_pct": -0.88,
+        "local": 179615474,
+        "published": 181212690
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 212,
+        "published": 212
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 16719,
+        "published": 16719
+      },
+      "in_local_snapshot": true,
+      "month": "202405",
+      "oil_bbl": {
+        "difference": -28157,
+        "difference_pct": -0.05,
+        "local": 59910494,
+        "published": 59938651
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -293902,
+        "difference_pct": -0.16,
+        "local": 180042819,
+        "published": 180336721
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 164,
+        "published": 164
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 28639,
+        "published": 28639
+      },
+      "in_local_snapshot": true,
+      "month": "202406",
+      "oil_bbl": {
+        "difference": -122792,
+        "difference_pct": -0.21,
+        "local": 58058018,
+        "published": 58180810
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -294165,
+        "difference_pct": -0.16,
+        "local": 189142876,
+        "published": 189437041
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 153,
+        "published": 153
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 12333,
+        "published": 12333
+      },
+      "in_local_snapshot": true,
+      "month": "202407",
+      "oil_bbl": {
+        "difference": -103272,
+        "difference_pct": -0.17,
+        "local": 59257423,
+        "published": 59360695
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -312197,
+        "difference_pct": -0.16,
+        "local": 191968039,
+        "published": 192280236
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 194,
+        "published": 194
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 43696,
+        "published": 43696
+      },
+      "in_local_snapshot": true,
+      "month": "202408",
+      "oil_bbl": {
+        "difference": -119629,
+        "difference_pct": -0.2,
+        "local": 59898964,
+        "published": 60018593
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -299224,
+        "difference_pct": -0.16,
+        "local": 185970107,
+        "published": 186269331
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 566,
+        "published": 566
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 129731,
+        "published": 129731
+      },
+      "in_local_snapshot": true,
+      "month": "202409",
+      "oil_bbl": {
+        "difference": -100005,
+        "difference_pct": -0.17,
+        "local": 57587552,
+        "published": 57687557
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -216515,
+        "difference_pct": -0.11,
+        "local": 193341512,
+        "published": 193558027
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 844,
+        "published": 844
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 131437,
+        "published": 131437
+      },
+      "in_local_snapshot": true,
+      "month": "202410",
+      "oil_bbl": {
+        "difference": -84092,
+        "difference_pct": -0.14,
+        "local": 60282565,
+        "published": 60366657
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -115482,
+        "difference_pct": -0.06,
+        "local": 187474862,
+        "published": 187590344
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 525,
+        "published": 525
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 100356,
+        "published": 100356
+      },
+      "in_local_snapshot": true,
+      "month": "202411",
+      "oil_bbl": {
+        "difference": -67623,
+        "difference_pct": -0.12,
+        "local": 58536996,
+        "published": 58604619
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -286529,
+        "difference_pct": -0.15,
+        "local": 195119876,
+        "published": 195406405
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 833,
+        "published": 833
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 118581,
+        "published": 118581
+      },
+      "in_local_snapshot": true,
+      "month": "202412",
+      "oil_bbl": {
+        "difference": -73676,
+        "difference_pct": -0.12,
+        "local": 60076350,
+        "published": 60150026
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -265565,
+        "difference_pct": -0.14,
+        "local": 192191142,
+        "published": 192456707
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 914,
+        "published": 914
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 117166,
+        "published": 117166
+      },
+      "in_local_snapshot": true,
+      "month": "202501",
+      "oil_bbl": {
+        "difference": -60422,
+        "difference_pct": -0.1,
+        "local": 59510913,
+        "published": 59571335
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -452122,
+        "difference_pct": -0.26,
+        "local": 173556461,
+        "published": 174008583
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 647,
+        "published": 647
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 117133,
+        "published": 117133
+      },
+      "in_local_snapshot": true,
+      "month": "202502",
+      "oil_bbl": {
+        "difference": -197228,
+        "difference_pct": -0.37,
+        "local": 53762446,
+        "published": 53959674
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -563999,
+        "difference_pct": -0.29,
+        "local": 193746551,
+        "published": 194310550
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 900,
+        "published": 900
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 125397,
+        "published": 125397
+      },
+      "in_local_snapshot": true,
+      "month": "202503",
+      "oil_bbl": {
+        "difference": -262179,
+        "difference_pct": -0.44,
+        "local": 59892560,
+        "published": 60154739
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -546100,
+        "difference_pct": -0.28,
+        "local": 191141748,
+        "published": 191687848
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 719,
+        "published": 719
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 118562,
+        "published": 118562
+      },
+      "in_local_snapshot": true,
+      "month": "202504",
+      "oil_bbl": {
+        "difference": -177348,
+        "difference_pct": -0.3,
+        "local": 58815044,
+        "published": 58992392
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -703918,
+        "difference_pct": -0.35,
+        "local": 201416756,
+        "published": 202120674
+      },
+      "condensate_bbl": {
+        "difference": 12,
+        "difference_pct": 1.62,
+        "local": 751,
+        "published": 739
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 134929,
+        "published": 134929
+      },
+      "in_local_snapshot": true,
+      "month": "202505",
+      "oil_bbl": {
+        "difference": -422799,
+        "difference_pct": -0.7,
+        "local": 59716682,
+        "published": 60139481
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -841291,
+        "difference_pct": -0.42,
+        "local": 199294294,
+        "published": 200135585
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 964,
+        "published": 964
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 131401,
+        "published": 131401
+      },
+      "in_local_snapshot": true,
+      "month": "202506",
+      "oil_bbl": {
+        "difference": -619167,
+        "difference_pct": -1.04,
+        "local": 59032874,
+        "published": 59652041
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -858081,
+        "difference_pct": -0.41,
+        "local": 207834333,
+        "published": 208692414
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 955,
+        "published": 955
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 127235,
+        "published": 127235
+      },
+      "in_local_snapshot": true,
+      "month": "202507",
+      "oil_bbl": {
+        "difference": -600335,
+        "difference_pct": -0.98,
+        "local": 60441224,
+        "published": 61041559
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -783097,
+        "difference_pct": -0.38,
+        "local": 207282827,
+        "published": 208065924
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 1337,
+        "published": 1337
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 120980,
+        "published": 120980
+      },
+      "in_local_snapshot": true,
+      "month": "202508",
+      "oil_bbl": {
+        "difference": -673535,
+        "difference_pct": -1.11,
+        "local": 59973535,
+        "published": 60647070
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -1216531,
+        "difference_pct": -0.6,
+        "local": 201729716,
+        "published": 202946247
+      },
+      "condensate_bbl": {
+        "difference": -3,
+        "difference_pct": -0.23,
+        "local": 1275,
+        "published": 1278
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 187002,
+        "published": 187002
+      },
+      "in_local_snapshot": true,
+      "month": "202509",
+      "oil_bbl": {
+        "difference": -885520,
+        "difference_pct": -1.5,
+        "local": 58090302,
+        "published": 58975822
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -2095265,
+        "difference_pct": -1.0,
+        "local": 207245784,
+        "published": 209341049
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 1246,
+        "published": 1246
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": -97,
+        "difference_pct": -0.05,
+        "local": 182084,
+        "published": 182181
+      },
+      "in_local_snapshot": true,
+      "month": "202510",
+      "oil_bbl": {
+        "difference": -1621101,
+        "difference_pct": -2.62,
+        "local": 60242083,
+        "published": 61863184
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -2506304,
+        "difference_pct": -1.21,
+        "local": 204828451,
+        "published": 207334755
+      },
+      "condensate_bbl": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 1293,
+        "published": 1293
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 192132,
+        "published": 192132
+      },
+      "in_local_snapshot": true,
+      "month": "202511",
+      "oil_bbl": {
+        "difference": -1997004,
+        "difference_pct": -3.29,
+        "local": 58676166,
+        "published": 60673170
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -2663349,
+        "difference_pct": -1.25,
+        "local": 210140260,
+        "published": 212803609
+      },
+      "condensate_bbl": {
+        "difference": -12,
+        "difference_pct": -0.93,
+        "local": 1276,
+        "published": 1288
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 204510,
+        "published": 204510
+      },
+      "in_local_snapshot": true,
+      "month": "202512",
+      "oil_bbl": {
+        "difference": -2112429,
+        "difference_pct": -3.42,
+        "local": 59700035,
+        "published": 61812464
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -3147294,
+        "difference_pct": -1.57,
+        "local": 197576611,
+        "published": 200723905
+      },
+      "condensate_bbl": {
+        "difference": 21,
+        "difference_pct": 1.51,
+        "local": 1416,
+        "published": 1395
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 168560,
+        "published": 168560
+      },
+      "in_local_snapshot": true,
+      "month": "202601",
+      "oil_bbl": {
+        "difference": -2555272,
+        "difference_pct": -4.35,
+        "local": 56195894,
+        "published": 58751166
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -3911495,
+        "difference_pct": -2.06,
+        "local": 186358397,
+        "published": 190269892
+      },
+      "condensate_bbl": {
+        "difference": -176,
+        "difference_pct": -16.89,
+        "local": 866,
+        "published": 1042
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 148299,
+        "published": 148299
+      },
+      "in_local_snapshot": true,
+      "month": "202602",
+      "oil_bbl": {
+        "difference": -3023346,
+        "difference_pct": -5.41,
+        "local": 52829198,
+        "published": 55852544
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -5629666,
+        "difference_pct": -2.57,
+        "local": 213031876,
+        "published": 218661542
+      },
+      "condensate_bbl": {
+        "difference": 15,
+        "difference_pct": 1.17,
+        "local": 1292,
+        "published": 1277
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": 0,
+        "difference_pct": 0.0,
+        "local": 157268,
+        "published": 157268
+      },
+      "in_local_snapshot": true,
+      "month": "202603",
+      "oil_bbl": {
+        "difference": -3628582,
+        "difference_pct": -5.95,
+        "local": 57373828,
+        "published": 61002410
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -19108572,
+        "difference_pct": -8.98,
+        "local": 193624446,
+        "published": 212733018
+      },
+      "condensate_bbl": {
+        "difference": -155,
+        "difference_pct": -13.27,
+        "local": 1013,
+        "published": 1168
+      },
+      "field_name": "SPRABERRY (TREND AREA)",
+      "field_no": "85280300",
+      "gas_well_gas_mcf": {
+        "difference": -5560,
+        "difference_pct": -3.66,
+        "local": 146523,
+        "published": 152083
+      },
+      "in_local_snapshot": true,
+      "month": "202604",
+      "oil_bbl": {
+        "difference": -6768338,
+        "difference_pct": -11.46,
+        "local": 52297233,
+        "published": 59065571
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 129419,
+        "difference_pct": 0.36,
+        "local": 36231397,
+        "published": 36101978
+      },
+      "condensate_bbl": {
+        "difference": -22089,
+        "difference_pct": -0.18,
+        "local": 12135931,
+        "published": 12158020
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -187371,
+        "difference_pct": -0.22,
+        "local": 86495530,
+        "published": 86682901
+      },
+      "in_local_snapshot": true,
+      "month": "202401",
+      "oil_bbl": {
+        "difference": 15185,
+        "difference_pct": 0.1,
+        "local": 14926615,
+        "published": 14911430
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 136030,
+        "difference_pct": 0.39,
+        "local": 34895406,
+        "published": 34759376
+      },
+      "condensate_bbl": {
+        "difference": -23621,
+        "difference_pct": -0.2,
+        "local": 11639281,
+        "published": 11662902
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -183560,
+        "difference_pct": -0.23,
+        "local": 80281195,
+        "published": 80464755
+      },
+      "in_local_snapshot": true,
+      "month": "202402",
+      "oil_bbl": {
+        "difference": 15746,
+        "difference_pct": 0.11,
+        "local": 14134493,
+        "published": 14118747
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 129512,
+        "difference_pct": 0.35,
+        "local": 37147086,
+        "published": 37017574
+      },
+      "condensate_bbl": {
+        "difference": -12139,
+        "difference_pct": -0.1,
+        "local": 12164452,
+        "published": 12176591
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -192828,
+        "difference_pct": -0.22,
+        "local": 89280196,
+        "published": 89473024
+      },
+      "in_local_snapshot": true,
+      "month": "202403",
+      "oil_bbl": {
+        "difference": 10772,
+        "difference_pct": 0.07,
+        "local": 15290927,
+        "published": 15280155
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 130567,
+        "difference_pct": 0.36,
+        "local": 36287757,
+        "published": 36157190
+      },
+      "condensate_bbl": {
+        "difference": -20974,
+        "difference_pct": -0.17,
+        "local": 12083841,
+        "published": 12104815
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -229647,
+        "difference_pct": -0.26,
+        "local": 87585397,
+        "published": 87815044
+      },
+      "in_local_snapshot": true,
+      "month": "202404",
+      "oil_bbl": {
+        "difference": 20,
+        "difference_pct": 0.0,
+        "local": 14871943,
+        "published": 14871923
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -208315,
+        "difference_pct": -0.55,
+        "local": 37369155,
+        "published": 37577470
+      },
+      "condensate_bbl": {
+        "difference": -29973,
+        "difference_pct": -0.24,
+        "local": 12279467,
+        "published": 12309440
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -151628,
+        "difference_pct": -0.17,
+        "local": 90314780,
+        "published": 90466408
+      },
+      "in_local_snapshot": true,
+      "month": "202405",
+      "oil_bbl": {
+        "difference": 3590,
+        "difference_pct": 0.02,
+        "local": 15464853,
+        "published": 15461263
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 125421,
+        "difference_pct": 0.34,
+        "local": 37130365,
+        "published": 37004944
+      },
+      "condensate_bbl": {
+        "difference": -20034,
+        "difference_pct": -0.16,
+        "local": 12397584,
+        "published": 12417618
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -141332,
+        "difference_pct": -0.16,
+        "local": 88720767,
+        "published": 88862099
+      },
+      "in_local_snapshot": true,
+      "month": "202406",
+      "oil_bbl": {
+        "difference": -908,
+        "difference_pct": -0.01,
+        "local": 14900440,
+        "published": 14901348
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 133934,
+        "difference_pct": 0.35,
+        "local": 38117339,
+        "published": 37983405
+      },
+      "condensate_bbl": {
+        "difference": -9814,
+        "difference_pct": -0.08,
+        "local": 12763292,
+        "published": 12773106
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -149745,
+        "difference_pct": -0.16,
+        "local": 93496681,
+        "published": 93646426
+      },
+      "in_local_snapshot": true,
+      "month": "202407",
+      "oil_bbl": {
+        "difference": 1106,
+        "difference_pct": 0.01,
+        "local": 14987362,
+        "published": 14986256
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 106732,
+        "difference_pct": 0.27,
+        "local": 39202969,
+        "published": 39096237
+      },
+      "condensate_bbl": {
+        "difference": -110497,
+        "difference_pct": -0.86,
+        "local": 12721976,
+        "published": 12832473
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -115451,
+        "difference_pct": -0.12,
+        "local": 95882863,
+        "published": 95998314
+      },
+      "in_local_snapshot": true,
+      "month": "202408",
+      "oil_bbl": {
+        "difference": 13908,
+        "difference_pct": 0.09,
+        "local": 15210451,
+        "published": 15196543
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 121799,
+        "difference_pct": 0.31,
+        "local": 38986701,
+        "published": 38864902
+      },
+      "condensate_bbl": {
+        "difference": -29878,
+        "difference_pct": -0.24,
+        "local": 12317636,
+        "published": 12347514
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -151378,
+        "difference_pct": -0.16,
+        "local": 91950272,
+        "published": 92101650
+      },
+      "in_local_snapshot": true,
+      "month": "202409",
+      "oil_bbl": {
+        "difference": 13863,
+        "difference_pct": 0.09,
+        "local": 15030318,
+        "published": 15016455
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 146745,
+        "difference_pct": 0.37,
+        "local": 40195744,
+        "published": 40048999
+      },
+      "condensate_bbl": {
+        "difference": -19738,
+        "difference_pct": -0.15,
+        "local": 13194761,
+        "published": 13214499
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": 31404,
+        "difference_pct": 0.03,
+        "local": 99315959,
+        "published": 99284555
+      },
+      "in_local_snapshot": true,
+      "month": "202410",
+      "oil_bbl": {
+        "difference": 15137,
+        "difference_pct": 0.1,
+        "local": 15610283,
+        "published": 15595146
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 143639,
+        "difference_pct": 0.37,
+        "local": 38719887,
+        "published": 38576248
+      },
+      "condensate_bbl": {
+        "difference": -21904,
+        "difference_pct": -0.18,
+        "local": 12219383,
+        "published": 12241287
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -8566,
+        "difference_pct": -0.01,
+        "local": 92415473,
+        "published": 92424039
+      },
+      "in_local_snapshot": true,
+      "month": "202411",
+      "oil_bbl": {
+        "difference": 13789,
+        "difference_pct": 0.09,
+        "local": 14980161,
+        "published": 14966372
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 144964,
+        "difference_pct": 0.37,
+        "local": 38960803,
+        "published": 38815839
+      },
+      "condensate_bbl": {
+        "difference": -18514,
+        "difference_pct": -0.15,
+        "local": 12358800,
+        "published": 12377314
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": 47912,
+        "difference_pct": 0.05,
+        "local": 95640808,
+        "published": 95592896
+      },
+      "in_local_snapshot": true,
+      "month": "202412",
+      "oil_bbl": {
+        "difference": 13311,
+        "difference_pct": 0.09,
+        "local": 15053867,
+        "published": 15040556
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 136371,
+        "difference_pct": 0.36,
+        "local": 38131050,
+        "published": 37994679
+      },
+      "condensate_bbl": {
+        "difference": -30689,
+        "difference_pct": -0.26,
+        "local": 11975467,
+        "published": 12006156
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -101920,
+        "difference_pct": -0.11,
+        "local": 92800320,
+        "published": 92902240
+      },
+      "in_local_snapshot": true,
+      "month": "202501",
+      "oil_bbl": {
+        "difference": 9190,
+        "difference_pct": 0.06,
+        "local": 14904827,
+        "published": 14895637
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 105903,
+        "difference_pct": 0.3,
+        "local": 35659497,
+        "published": 35553594
+      },
+      "condensate_bbl": {
+        "difference": -30612,
+        "difference_pct": -0.27,
+        "local": 11116649,
+        "published": 11147261
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -179784,
+        "difference_pct": -0.21,
+        "local": 85873270,
+        "published": 86053054
+      },
+      "in_local_snapshot": true,
+      "month": "202502",
+      "oil_bbl": {
+        "difference": 10724,
+        "difference_pct": 0.08,
+        "local": 13702687,
+        "published": 13691963
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 103666,
+        "difference_pct": 0.26,
+        "local": 39292565,
+        "published": 39188899
+      },
+      "condensate_bbl": {
+        "difference": -33050,
+        "difference_pct": -0.26,
+        "local": 12824323,
+        "published": 12857373
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -288507,
+        "difference_pct": -0.3,
+        "local": 97163722,
+        "published": 97452229
+      },
+      "in_local_snapshot": true,
+      "month": "202503",
+      "oil_bbl": {
+        "difference": -12748,
+        "difference_pct": -0.08,
+        "local": 15233463,
+        "published": 15246211
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 89001,
+        "difference_pct": 0.23,
+        "local": 38903969,
+        "published": 38814968
+      },
+      "condensate_bbl": {
+        "difference": -36513,
+        "difference_pct": -0.29,
+        "local": 12532563,
+        "published": 12569076
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -214465,
+        "difference_pct": -0.22,
+        "local": 96177404,
+        "published": 96391869
+      },
+      "in_local_snapshot": true,
+      "month": "202504",
+      "oil_bbl": {
+        "difference": -25193,
+        "difference_pct": -0.16,
+        "local": 15301249,
+        "published": 15326442
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 112012,
+        "difference_pct": 0.27,
+        "local": 41487585,
+        "published": 41375573
+      },
+      "condensate_bbl": {
+        "difference": -38674,
+        "difference_pct": -0.29,
+        "local": 13351061,
+        "published": 13389735
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -198373,
+        "difference_pct": -0.19,
+        "local": 105221473,
+        "published": 105419846
+      },
+      "in_local_snapshot": true,
+      "month": "202505",
+      "oil_bbl": {
+        "difference": -9222,
+        "difference_pct": -0.06,
+        "local": 15769312,
+        "published": 15778534
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 91577,
+        "difference_pct": 0.24,
+        "local": 38409593,
+        "published": 38318016
+      },
+      "condensate_bbl": {
+        "difference": -34036,
+        "difference_pct": -0.28,
+        "local": 12003847,
+        "published": 12037883
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -178010,
+        "difference_pct": -0.19,
+        "local": 95828864,
+        "published": 96006874
+      },
+      "in_local_snapshot": true,
+      "month": "202506",
+      "oil_bbl": {
+        "difference": -4074,
+        "difference_pct": -0.03,
+        "local": 14364854,
+        "published": 14368928
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 89546,
+        "difference_pct": 0.23,
+        "local": 39651958,
+        "published": 39562412
+      },
+      "condensate_bbl": {
+        "difference": -37853,
+        "difference_pct": -0.28,
+        "local": 13251739,
+        "published": 13289592
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -222564,
+        "difference_pct": -0.21,
+        "local": 104847604,
+        "published": 105070168
+      },
+      "in_local_snapshot": true,
+      "month": "202507",
+      "oil_bbl": {
+        "difference": -7050,
+        "difference_pct": -0.05,
+        "local": 14513465,
+        "published": 14520515
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 91491,
+        "difference_pct": 0.23,
+        "local": 39917820,
+        "published": 39826329
+      },
+      "condensate_bbl": {
+        "difference": -47587,
+        "difference_pct": -0.36,
+        "local": 13094493,
+        "published": 13142080
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -181840,
+        "difference_pct": -0.17,
+        "local": 104976065,
+        "published": 105157905
+      },
+      "in_local_snapshot": true,
+      "month": "202508",
+      "oil_bbl": {
+        "difference": -12995,
+        "difference_pct": -0.09,
+        "local": 14557105,
+        "published": 14570100
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 11272,
+        "difference_pct": 0.03,
+        "local": 38836862,
+        "published": 38825590
+      },
+      "condensate_bbl": {
+        "difference": -66593,
+        "difference_pct": -0.54,
+        "local": 12173668,
+        "published": 12240261
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -181821,
+        "difference_pct": -0.18,
+        "local": 98537240,
+        "published": 98719061
+      },
+      "in_local_snapshot": true,
+      "month": "202509",
+      "oil_bbl": {
+        "difference": -70367,
+        "difference_pct": -0.48,
+        "local": 14497573,
+        "published": 14567940
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -319646,
+        "difference_pct": -0.79,
+        "local": 40112350,
+        "published": 40431996
+      },
+      "condensate_bbl": {
+        "difference": -50811,
+        "difference_pct": -0.42,
+        "local": 12140745,
+        "published": 12191556
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -841015,
+        "difference_pct": -0.87,
+        "local": 96243395,
+        "published": 97084410
+      },
+      "in_local_snapshot": true,
+      "month": "202510",
+      "oil_bbl": {
+        "difference": -275030,
+        "difference_pct": -1.79,
+        "local": 15094379,
+        "published": 15369409
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -913559,
+        "difference_pct": -2.31,
+        "local": 38700758,
+        "published": 39614317
+      },
+      "condensate_bbl": {
+        "difference": -462841,
+        "difference_pct": -3.86,
+        "local": 11518695,
+        "published": 11981536
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -2315296,
+        "difference_pct": -2.39,
+        "local": 94543982,
+        "published": 96859278
+      },
+      "in_local_snapshot": true,
+      "month": "202511",
+      "oil_bbl": {
+        "difference": -584687,
+        "difference_pct": -3.94,
+        "local": 14269060,
+        "published": 14853747
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -994585,
+        "difference_pct": -2.49,
+        "local": 38979320,
+        "published": 39973905
+      },
+      "condensate_bbl": {
+        "difference": -853233,
+        "difference_pct": -6.75,
+        "local": 11781847,
+        "published": 12635080
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -4724304,
+        "difference_pct": -4.66,
+        "local": 96621186,
+        "published": 101345490
+      },
+      "in_local_snapshot": true,
+      "month": "202512",
+      "oil_bbl": {
+        "difference": -602809,
+        "difference_pct": -4.07,
+        "local": 14214086,
+        "published": 14816895
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -1533898,
+        "difference_pct": -4.09,
+        "local": 35972191,
+        "published": 37506089
+      },
+      "condensate_bbl": {
+        "difference": -738638,
+        "difference_pct": -6.0,
+        "local": 11571534,
+        "published": 12310172
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -4416219,
+        "difference_pct": -4.44,
+        "local": 94999927,
+        "published": 99416146
+      },
+      "in_local_snapshot": true,
+      "month": "202601",
+      "oil_bbl": {
+        "difference": -859410,
+        "difference_pct": -6.15,
+        "local": 13110816,
+        "published": 13970226
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -1545468,
+        "difference_pct": -4.25,
+        "local": 34811131,
+        "published": 36356599
+      },
+      "condensate_bbl": {
+        "difference": -1108110,
+        "difference_pct": -9.68,
+        "local": 10336651,
+        "published": 11444761
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -6192491,
+        "difference_pct": -6.68,
+        "local": 86479515,
+        "published": 92672006
+      },
+      "in_local_snapshot": true,
+      "month": "202602",
+      "oil_bbl": {
+        "difference": -948703,
+        "difference_pct": -7.22,
+        "local": 12195028,
+        "published": 13143731
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -1978080,
+        "difference_pct": -4.86,
+        "local": 38682612,
+        "published": 40660692
+      },
+      "condensate_bbl": {
+        "difference": -1345227,
+        "difference_pct": -10.98,
+        "local": 10906708,
+        "published": 12251935
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -8265633,
+        "difference_pct": -8.27,
+        "local": 91716040,
+        "published": 99981673
+      },
+      "in_local_snapshot": true,
+      "month": "202603",
+      "oil_bbl": {
+        "difference": -1164834,
+        "difference_pct": -8.11,
+        "local": 13191766,
+        "published": 14356600
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -4792031,
+        "difference_pct": -12.04,
+        "local": 35005330,
+        "published": 39797361
+      },
+      "condensate_bbl": {
+        "difference": -2298843,
+        "difference_pct": -18.97,
+        "local": 9821731,
+        "published": 12120574
+      },
+      "field_name": "PHANTOM (WOLFCAMP)",
+      "field_no": "71052900",
+      "gas_well_gas_mcf": {
+        "difference": -18352432,
+        "difference_pct": -19.08,
+        "local": 77839519,
+        "published": 96191951
+      },
+      "in_local_snapshot": true,
+      "month": "202604",
+      "oil_bbl": {
+        "difference": -2245659,
+        "difference_pct": -16.31,
+        "local": 11524837,
+        "published": 13770496
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 109061,
+        "difference_pct": 0.96,
+        "local": 11453024,
+        "published": 11343963
+      },
+      "condensate_bbl": {
+        "difference": -72074,
+        "difference_pct": -6.1,
+        "local": 1109083,
+        "published": 1181157
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -132070,
+        "difference_pct": -2.6,
+        "local": 4956859,
+        "published": 5088929
+      },
+      "in_local_snapshot": true,
+      "month": "202401",
+      "oil_bbl": {
+        "difference": 62633,
+        "difference_pct": 0.68,
+        "local": 9211281,
+        "published": 9148648
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -179007,
+        "difference_pct": -1.56,
+        "local": 11263942,
+        "published": 11442949
+      },
+      "condensate_bbl": {
+        "difference": -60191,
+        "difference_pct": -5.32,
+        "local": 1071306,
+        "published": 1131497
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -134682,
+        "difference_pct": -2.55,
+        "local": 5146600,
+        "published": 5281282
+      },
+      "in_local_snapshot": true,
+      "month": "202402",
+      "oil_bbl": {
+        "difference": -287,
+        "difference_pct": -0.0,
+        "local": 9190744,
+        "published": 9191031
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -601749,
+        "difference_pct": -4.67,
+        "local": 12280063,
+        "published": 12881812
+      },
+      "condensate_bbl": {
+        "difference": -57267,
+        "difference_pct": -4.28,
+        "local": 1279511,
+        "published": 1336778
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -133576,
+        "difference_pct": -2.08,
+        "local": 6299790,
+        "published": 6433366
+      },
+      "in_local_snapshot": true,
+      "month": "202403",
+      "oil_bbl": {
+        "difference": -72238,
+        "difference_pct": -0.74,
+        "local": 9754532,
+        "published": 9826770
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 102442,
+        "difference_pct": 0.81,
+        "local": 12749491,
+        "published": 12647049
+      },
+      "condensate_bbl": {
+        "difference": -52035,
+        "difference_pct": -3.98,
+        "local": 1255288,
+        "published": 1307323
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -100701,
+        "difference_pct": -1.64,
+        "local": 6026567,
+        "published": 6127268
+      },
+      "in_local_snapshot": true,
+      "month": "202404",
+      "oil_bbl": {
+        "difference": 48131,
+        "difference_pct": 0.48,
+        "local": 10097744,
+        "published": 10049613
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 119407,
+        "difference_pct": 0.88,
+        "local": 13682975,
+        "published": 13563568
+      },
+      "condensate_bbl": {
+        "difference": -56758,
+        "difference_pct": -4.3,
+        "local": 1264428,
+        "published": 1321186
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -119475,
+        "difference_pct": -1.87,
+        "local": 6260590,
+        "published": 6380065
+      },
+      "in_local_snapshot": true,
+      "month": "202405",
+      "oil_bbl": {
+        "difference": 56424,
+        "difference_pct": 0.53,
+        "local": 10622021,
+        "published": 10565597
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 113067,
+        "difference_pct": 0.84,
+        "local": 13607040,
+        "published": 13493973
+      },
+      "condensate_bbl": {
+        "difference": -52521,
+        "difference_pct": -4.56,
+        "local": 1100268,
+        "published": 1152789
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -113156,
+        "difference_pct": -1.95,
+        "local": 5690333,
+        "published": 5803489
+      },
+      "in_local_snapshot": true,
+      "month": "202406",
+      "oil_bbl": {
+        "difference": 52302,
+        "difference_pct": 0.5,
+        "local": 10553624,
+        "published": 10501322
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 120484,
+        "difference_pct": 0.87,
+        "local": 13979008,
+        "published": 13858524
+      },
+      "condensate_bbl": {
+        "difference": -50933,
+        "difference_pct": -4.6,
+        "local": 1055243,
+        "published": 1106176
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -120574,
+        "difference_pct": -2.09,
+        "local": 5640774,
+        "published": 5761348
+      },
+      "in_local_snapshot": true,
+      "month": "202407",
+      "oil_bbl": {
+        "difference": 54893,
+        "difference_pct": 0.52,
+        "local": 10674442,
+        "published": 10619549
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 128170,
+        "difference_pct": 0.93,
+        "local": 13934765,
+        "published": 13806595
+      },
+      "condensate_bbl": {
+        "difference": -46468,
+        "difference_pct": -4.58,
+        "local": 968978,
+        "published": 1015446
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -122297,
+        "difference_pct": -2.23,
+        "local": 5361795,
+        "published": 5484092
+      },
+      "in_local_snapshot": true,
+      "month": "202408",
+      "oil_bbl": {
+        "difference": 46470,
+        "difference_pct": 0.43,
+        "local": 10894696,
+        "published": 10848226
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 36352,
+        "difference_pct": 0.27,
+        "local": 13506184,
+        "published": 13469832
+      },
+      "condensate_bbl": {
+        "difference": -49713,
+        "difference_pct": -5.24,
+        "local": 898376,
+        "published": 948089
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -130233,
+        "difference_pct": -2.61,
+        "local": 4862111,
+        "published": 4992344
+      },
+      "in_local_snapshot": true,
+      "month": "202409",
+      "oil_bbl": {
+        "difference": -34038,
+        "difference_pct": -0.32,
+        "local": 10462702,
+        "published": 10496740
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 134271,
+        "difference_pct": 0.95,
+        "local": 14341441,
+        "published": 14207170
+      },
+      "condensate_bbl": {
+        "difference": -47153,
+        "difference_pct": -4.32,
+        "local": 1043844,
+        "published": 1090997
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -134399,
+        "difference_pct": -2.55,
+        "local": 5127893,
+        "published": 5262292
+      },
+      "in_local_snapshot": true,
+      "month": "202410",
+      "oil_bbl": {
+        "difference": 49507,
+        "difference_pct": 0.45,
+        "local": 10974877,
+        "published": 10925370
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 130669,
+        "difference_pct": 1.0,
+        "local": 13196122,
+        "published": 13065453
+      },
+      "condensate_bbl": {
+        "difference": -45086,
+        "difference_pct": -4.22,
+        "local": 1023934,
+        "published": 1069020
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -130866,
+        "difference_pct": -2.57,
+        "local": 4967764,
+        "published": 5098630
+      },
+      "in_local_snapshot": true,
+      "month": "202411",
+      "oil_bbl": {
+        "difference": 45091,
+        "difference_pct": 0.46,
+        "local": 9881683,
+        "published": 9836592
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 159771,
+        "difference_pct": 1.22,
+        "local": 13307088,
+        "published": 13147317
+      },
+      "condensate_bbl": {
+        "difference": -43962,
+        "difference_pct": -4.07,
+        "local": 1037403,
+        "published": 1081365
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -129810,
+        "difference_pct": -2.47,
+        "local": 5122484,
+        "published": 5252294
+      },
+      "in_local_snapshot": true,
+      "month": "202412",
+      "oil_bbl": {
+        "difference": 44207,
+        "difference_pct": 0.44,
+        "local": 10112918,
+        "published": 10068711
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 151042,
+        "difference_pct": 1.2,
+        "local": 12747606,
+        "published": 12596564
+      },
+      "condensate_bbl": {
+        "difference": -44642,
+        "difference_pct": -3.53,
+        "local": 1221601,
+        "published": 1266243
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -121761,
+        "difference_pct": -2.07,
+        "local": 5759029,
+        "published": 5880790
+      },
+      "in_local_snapshot": true,
+      "month": "202501",
+      "oil_bbl": {
+        "difference": 46598,
+        "difference_pct": 0.46,
+        "local": 10184279,
+        "published": 10137681
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 152616,
+        "difference_pct": 1.31,
+        "local": 11834208,
+        "published": 11681592
+      },
+      "condensate_bbl": {
+        "difference": -37880,
+        "difference_pct": -2.9,
+        "local": 1266768,
+        "published": 1304648
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -115574,
+        "difference_pct": -1.83,
+        "local": 6191971,
+        "published": 6307545
+      },
+      "in_local_snapshot": true,
+      "month": "202502",
+      "oil_bbl": {
+        "difference": 40718,
+        "difference_pct": 0.44,
+        "local": 9311085,
+        "published": 9270367
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 156764,
+        "difference_pct": 1.19,
+        "local": 13370372,
+        "published": 13213608
+      },
+      "condensate_bbl": {
+        "difference": -39009,
+        "difference_pct": -2.93,
+        "local": 1294209,
+        "published": 1333218
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -120160,
+        "difference_pct": -1.78,
+        "local": 6639860,
+        "published": 6760020
+      },
+      "in_local_snapshot": true,
+      "month": "202503",
+      "oil_bbl": {
+        "difference": 42620,
+        "difference_pct": 0.42,
+        "local": 10231744,
+        "published": 10189124
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 126876,
+        "difference_pct": 0.96,
+        "local": 13321053,
+        "published": 13194177
+      },
+      "condensate_bbl": {
+        "difference": -39179,
+        "difference_pct": -3.12,
+        "local": 1217061,
+        "published": 1256240
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -117571,
+        "difference_pct": -1.89,
+        "local": 6115709,
+        "published": 6233280
+      },
+      "in_local_snapshot": true,
+      "month": "202504",
+      "oil_bbl": {
+        "difference": 39329,
+        "difference_pct": 0.38,
+        "local": 10279193,
+        "published": 10239864
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 127358,
+        "difference_pct": 0.95,
+        "local": 13496880,
+        "published": 13369522
+      },
+      "condensate_bbl": {
+        "difference": -41410,
+        "difference_pct": -3.06,
+        "local": 1311426,
+        "published": 1352836
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -116580,
+        "difference_pct": -1.8,
+        "local": 6348860,
+        "published": 6465440
+      },
+      "in_local_snapshot": true,
+      "month": "202505",
+      "oil_bbl": {
+        "difference": 41426,
+        "difference_pct": 0.41,
+        "local": 10128500,
+        "published": 10087074
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 112939,
+        "difference_pct": 0.88,
+        "local": 12894333,
+        "published": 12781394
+      },
+      "condensate_bbl": {
+        "difference": -38415,
+        "difference_pct": -2.51,
+        "local": 1494277,
+        "published": 1532692
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -107274,
+        "difference_pct": -1.46,
+        "local": 7231547,
+        "published": 7338821
+      },
+      "in_local_snapshot": true,
+      "month": "202506",
+      "oil_bbl": {
+        "difference": 38525,
+        "difference_pct": 0.4,
+        "local": 9607357,
+        "published": 9568832
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 356045,
+        "difference_pct": 2.68,
+        "local": 13620983,
+        "published": 13264938
+      },
+      "condensate_bbl": {
+        "difference": -37156,
+        "difference_pct": -2.45,
+        "local": 1478983,
+        "published": 1516139
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -125582,
+        "difference_pct": -1.61,
+        "local": 7675622,
+        "published": 7801204
+      },
+      "in_local_snapshot": true,
+      "month": "202507",
+      "oil_bbl": {
+        "difference": 88300,
+        "difference_pct": 0.9,
+        "local": 9934611,
+        "published": 9846311
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 383217,
+        "difference_pct": 2.89,
+        "local": 13651707,
+        "published": 13268490
+      },
+      "condensate_bbl": {
+        "difference": -33097,
+        "difference_pct": -2.2,
+        "local": 1469980,
+        "published": 1503077
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -93520,
+        "difference_pct": -1.14,
+        "local": 8083258,
+        "published": 8176778
+      },
+      "in_local_snapshot": true,
+      "month": "202508",
+      "oil_bbl": {
+        "difference": 33107,
+        "difference_pct": 0.34,
+        "local": 9652777,
+        "published": 9619670
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 331709,
+        "difference_pct": 2.66,
+        "local": 12798055,
+        "published": 12466346
+      },
+      "condensate_bbl": {
+        "difference": -30548,
+        "difference_pct": -2.16,
+        "local": 1386055,
+        "published": 1416603
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -96175,
+        "difference_pct": -1.24,
+        "local": 7656853,
+        "published": 7753028
+      },
+      "in_local_snapshot": true,
+      "month": "202509",
+      "oil_bbl": {
+        "difference": 30504,
+        "difference_pct": 0.34,
+        "local": 9010242,
+        "published": 8979738
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 407270,
+        "difference_pct": 3.14,
+        "local": 13393620,
+        "published": 12986350
+      },
+      "condensate_bbl": {
+        "difference": -34995,
+        "difference_pct": -2.59,
+        "local": 1315120,
+        "published": 1350115
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -111845,
+        "difference_pct": -1.16,
+        "local": 9550682,
+        "published": 9662527
+      },
+      "in_local_snapshot": true,
+      "month": "202510",
+      "oil_bbl": {
+        "difference": 34699,
+        "difference_pct": 0.39,
+        "local": 8938808,
+        "published": 8904109
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 358404,
+        "difference_pct": 2.94,
+        "local": 12536238,
+        "published": 12177834
+      },
+      "condensate_bbl": {
+        "difference": -34539,
+        "difference_pct": -2.87,
+        "local": 1170500,
+        "published": 1205039
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -106663,
+        "difference_pct": -1.16,
+        "local": 9126243,
+        "published": 9232906
+      },
+      "in_local_snapshot": true,
+      "month": "202511",
+      "oil_bbl": {
+        "difference": 34547,
+        "difference_pct": 0.4,
+        "local": 8636664,
+        "published": 8602117
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 377229,
+        "difference_pct": 3.15,
+        "local": 12371085,
+        "published": 11993856
+      },
+      "condensate_bbl": {
+        "difference": -35777,
+        "difference_pct": -3.05,
+        "local": 1137700,
+        "published": 1173477
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -110894,
+        "difference_pct": -1.25,
+        "local": 8786177,
+        "published": 8897071
+      },
+      "in_local_snapshot": true,
+      "month": "202512",
+      "oil_bbl": {
+        "difference": -14598,
+        "difference_pct": -0.17,
+        "local": 8555326,
+        "published": 8569924
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 203276,
+        "difference_pct": 1.71,
+        "local": 12115772,
+        "published": 11912496
+      },
+      "condensate_bbl": {
+        "difference": -38836,
+        "difference_pct": -3.38,
+        "local": 1108471,
+        "published": 1147307
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -95218,
+        "difference_pct": -1.13,
+        "local": 8363364,
+        "published": 8458582
+      },
+      "in_local_snapshot": true,
+      "month": "202601",
+      "oil_bbl": {
+        "difference": -304137,
+        "difference_pct": -3.43,
+        "local": 8564542,
+        "published": 8868679
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 87278,
+        "difference_pct": 0.81,
+        "local": 10847230,
+        "published": 10759952
+      },
+      "condensate_bbl": {
+        "difference": -59927,
+        "difference_pct": -5.58,
+        "local": 1014588,
+        "published": 1074515
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -114114,
+        "difference_pct": -1.6,
+        "local": 7039730,
+        "published": 7153844
+      },
+      "in_local_snapshot": true,
+      "month": "202602",
+      "oil_bbl": {
+        "difference": -307206,
+        "difference_pct": -3.87,
+        "local": 7630457,
+        "published": 7937663
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": 144398,
+        "difference_pct": 1.19,
+        "local": 12256257,
+        "published": 12111859
+      },
+      "condensate_bbl": {
+        "difference": -121935,
+        "difference_pct": -9.71,
+        "local": 1134442,
+        "published": 1256377
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -244305,
+        "difference_pct": -3.09,
+        "local": 7667869,
+        "published": 7912174
+      },
+      "in_local_snapshot": true,
+      "month": "202603",
+      "oil_bbl": {
+        "difference": -385452,
+        "difference_pct": -4.33,
+        "local": 8510172,
+        "published": 8895624
+      }
+    },
+    {
+      "casinghead_mcf": {
+        "difference": -1077296,
+        "difference_pct": -8.97,
+        "local": 10931148,
+        "published": 12008444
+      },
+      "condensate_bbl": {
+        "difference": -264819,
+        "difference_pct": -19.75,
+        "local": 1076144,
+        "published": 1340963
+      },
+      "field_name": "EAGLEVILLE (EAGLE FORD-1)",
+      "field_no": "27135700",
+      "gas_well_gas_mcf": {
+        "difference": -734900,
+        "difference_pct": -9.44,
+        "local": 7048881,
+        "published": 7783781
+      },
+      "in_local_snapshot": true,
+      "month": "202604",
+      "oil_bbl": {
+        "difference": -1410851,
+        "difference_pct": -16.04,
+        "local": 7386149,
+        "published": 8797000
+      }
+    }
+  ],
+  "fields_source": "https://webapps2.rrc.texas.gov/EWA/productionQueryAction.do",
+  "statewide": [
+    {
+      "gas_mcf": {
+        "difference": -115090,
+        "difference_pct": -0.01,
+        "local": 1048062281,
+        "published": 1048177371
+      },
+      "month": "202401",
+      "oil_bbl": {
+        "difference": -13090,
+        "difference_pct": -0.01,
+        "local": 165824239,
+        "published": 165837329
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -128526,
+        "difference_pct": -0.01,
+        "local": 1004192820,
+        "published": 1004321346
+      },
+      "month": "202402",
+      "oil_bbl": {
+        "difference": -26066,
+        "difference_pct": -0.02,
+        "local": 160918532,
+        "published": 160944598
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -300168,
+        "difference_pct": -0.03,
+        "local": 1080661004,
+        "published": 1080961172
+      },
+      "month": "202403",
+      "oil_bbl": {
+        "difference": -156722,
+        "difference_pct": -0.09,
+        "local": 172892390,
+        "published": 173049112
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -471865,
+        "difference_pct": -0.05,
+        "local": 1037311630,
+        "published": 1037783495
+      },
+      "month": "202404",
+      "oil_bbl": {
+        "difference": -205490,
+        "difference_pct": -0.12,
+        "local": 169078829,
+        "published": 169284319
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -2983924,
+        "difference_pct": -0.28,
+        "local": 1076710221,
+        "published": 1079694145
+      },
+      "month": "202405",
+      "oil_bbl": {
+        "difference": -82513,
+        "difference_pct": -0.05,
+        "local": 176223098,
+        "published": 176305611
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -104610,
+        "difference_pct": -0.01,
+        "local": 1055484454,
+        "published": 1055589064
+      },
+      "month": "202406",
+      "oil_bbl": {
+        "difference": -165017,
+        "difference_pct": -0.1,
+        "local": 171796724,
+        "published": 171961741
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": 619910,
+        "difference_pct": 0.06,
+        "local": 1089042074,
+        "published": 1088422164
+      },
+      "month": "202407",
+      "oil_bbl": {
+        "difference": -132088,
+        "difference_pct": -0.07,
+        "local": 176048682,
+        "published": 176180770
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -539242,
+        "difference_pct": -0.05,
+        "local": 1108105627,
+        "published": 1108644869
+      },
+      "month": "202408",
+      "oil_bbl": {
+        "difference": -209755,
+        "difference_pct": -0.12,
+        "local": 178675800,
+        "published": 178885555
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -440701,
+        "difference_pct": -0.04,
+        "local": 1074837794,
+        "published": 1075278495
+      },
+      "month": "202409",
+      "oil_bbl": {
+        "difference": -142535,
+        "difference_pct": -0.08,
+        "local": 173533874,
+        "published": 173676409
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -397316,
+        "difference_pct": -0.04,
+        "local": 1123002922,
+        "published": 1123400238
+      },
+      "month": "202410",
+      "oil_bbl": {
+        "difference": -135317,
+        "difference_pct": -0.07,
+        "local": 181130265,
+        "published": 181265582
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -1013089,
+        "difference_pct": -0.09,
+        "local": 1083152393,
+        "published": 1084165482
+      },
+      "month": "202411",
+      "oil_bbl": {
+        "difference": -153007,
+        "difference_pct": -0.09,
+        "local": 173768087,
+        "published": 173921094
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -769331,
+        "difference_pct": -0.07,
+        "local": 1125790728,
+        "published": 1126560059
+      },
+      "month": "202412",
+      "oil_bbl": {
+        "difference": -136378,
+        "difference_pct": -0.08,
+        "local": 176867434,
+        "published": 177003812
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -565807,
+        "difference_pct": -0.05,
+        "local": 1112302659,
+        "published": 1112868466
+      },
+      "month": "202501",
+      "oil_bbl": {
+        "difference": -133946,
+        "difference_pct": -0.08,
+        "local": 172643569,
+        "published": 172777515
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -1093679,
+        "difference_pct": -0.11,
+        "local": 1013023030,
+        "published": 1014116709
+      },
+      "month": "202502",
+      "oil_bbl": {
+        "difference": -315191,
+        "difference_pct": -0.2,
+        "local": 157961083,
+        "published": 158276274
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -1180206,
+        "difference_pct": -0.1,
+        "local": 1124674031,
+        "published": 1125854237
+      },
+      "month": "202503",
+      "oil_bbl": {
+        "difference": -383560,
+        "difference_pct": -0.22,
+        "local": 177226126,
+        "published": 177609686
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -1265870,
+        "difference_pct": -0.11,
+        "local": 1104978885,
+        "published": 1106244755
+      },
+      "month": "202504",
+      "oil_bbl": {
+        "difference": -343884,
+        "difference_pct": -0.2,
+        "local": 173728195,
+        "published": 174072079
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -2306276,
+        "difference_pct": -0.2,
+        "local": 1156113952,
+        "published": 1158420228
+      },
+      "month": "202505",
+      "oil_bbl": {
+        "difference": -634918,
+        "difference_pct": -0.35,
+        "local": 178524652,
+        "published": 179159570
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -1939622,
+        "difference_pct": -0.17,
+        "local": 1116616467,
+        "published": 1118556089
+      },
+      "month": "202506",
+      "oil_bbl": {
+        "difference": -849565,
+        "difference_pct": -0.49,
+        "local": 172073595,
+        "published": 172923160
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -3434048,
+        "difference_pct": -0.29,
+        "local": 1169856358,
+        "published": 1173290406
+      },
+      "month": "202507",
+      "oil_bbl": {
+        "difference": -849771,
+        "difference_pct": -0.47,
+        "local": 179337886,
+        "published": 180187657
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -4911513,
+        "difference_pct": -0.42,
+        "local": 1176956144,
+        "published": 1181867657
+      },
+      "month": "202508",
+      "oil_bbl": {
+        "difference": -971218,
+        "difference_pct": -0.54,
+        "local": 178026709,
+        "published": 178997927
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -5593198,
+        "difference_pct": -0.49,
+        "local": 1136790245,
+        "published": 1142383443
+      },
+      "month": "202509",
+      "oil_bbl": {
+        "difference": -1197757,
+        "difference_pct": -0.7,
+        "local": 171102719,
+        "published": 172300476
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -8765426,
+        "difference_pct": -0.76,
+        "local": 1149591522,
+        "published": 1158356948
+      },
+      "month": "202510",
+      "oil_bbl": {
+        "difference": -2151565,
+        "difference_pct": -1.21,
+        "local": 174976189,
+        "published": 177127754
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -13182744,
+        "difference_pct": -1.16,
+        "local": 1126456795,
+        "published": 1139639539
+      },
+      "month": "202511",
+      "oil_bbl": {
+        "difference": -3493414,
+        "difference_pct": -2.02,
+        "local": 169076568,
+        "published": 172569982
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -23154732,
+        "difference_pct": -1.95,
+        "local": 1165811241,
+        "published": 1188965973
+      },
+      "month": "202512",
+      "oil_bbl": {
+        "difference": -4838920,
+        "difference_pct": -2.73,
+        "local": 172656099,
+        "published": 177495019
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -23640225,
+        "difference_pct": -2.05,
+        "local": 1128473136,
+        "published": 1152113361
+      },
+      "month": "202601",
+      "oil_bbl": {
+        "difference": -5925406,
+        "difference_pct": -3.47,
+        "local": 164974581,
+        "published": 170899987
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -30099291,
+        "difference_pct": -2.81,
+        "local": 1041275864,
+        "published": 1071375155
+      },
+      "month": "202602",
+      "oil_bbl": {
+        "difference": -7119129,
+        "difference_pct": -4.46,
+        "local": 152567788,
+        "published": 159686917
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -57037749,
+        "difference_pct": -4.79,
+        "local": 1134106476,
+        "published": 1191144225
+      },
+      "month": "202603",
+      "oil_bbl": {
+        "difference": -10519193,
+        "difference_pct": -6.02,
+        "local": 164324014,
+        "published": 174843207
+      }
+    },
+    {
+      "gas_mcf": {
+        "difference": -102068702,
+        "difference_pct": -8.89,
+        "local": 1045708797,
+        "published": 1147777499
+      },
+      "month": "202604",
+      "oil_bbl": {
+        "difference": -23293189,
+        "difference_pct": -13.76,
+        "local": 145978639,
+        "published": 169271828
+      }
+    }
+  ],
+  "statewide_source": "https://www.rrc.texas.gov/oil-and-gas/research-and-statistics/production-data/texas-monthly-oil-gas-production/"
+}

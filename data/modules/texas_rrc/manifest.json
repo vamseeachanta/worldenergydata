@@ -1,0 +1,14 @@
+{
+  "age_days": 181,
+  "as_of": "2026-12-29",
+  "freshness_status": "stale",
+  "last_success_ts": "2026-06-30T15:55:07Z",
+  "module": "texas_rrc",
+  "newest_production_month": "2026-04",
+  "raw_files_date": "2026-06-30T15:55:07Z",
+  "record_count": 78399639,
+  "refresh_interval_basis": "PDQ dump: last Saturday each month (RRC data-sets page)",
+  "refresh_interval_days": 35,
+  "source_extract_date": "18-JUN-26",
+  "status": "success"
+}

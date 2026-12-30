@@ -64,6 +64,10 @@ def _freshness_status(
         if scheduler_status != "success":
             return "stale"
         last_success = _parse_datetime(scheduler_manifest.get("last_success_ts"))
+        # A run can succeed on old files; then the files' own date decides.
+        raw_files = _parse_datetime(scheduler_manifest.get("raw_files_date"))
+        if raw_files and (last_success is None or raw_files < last_success):
+            last_success = raw_files
         interval_days = int(scheduler_manifest.get("refresh_interval_days") or 7)
         report_dt = _parse_datetime(f"{report_date}T00:00:00+00:00")
         if last_success and report_dt:
@@ -218,6 +222,7 @@ def build_scorecard(
             "last_refresh": metadata.get("last_refresh"),
             "scheduler_last_success_ts": scheduler_manifest.get("last_success_ts"),
             "refresh_interval_days": scheduler_manifest.get("refresh_interval_days"),
+            "raw_files_date": scheduler_manifest.get("raw_files_date"),
         }
 
     return {
@@ -236,8 +241,9 @@ def write_markdown(scorecard: dict[str, Any], output_path: Path) -> None:
         f"# Data Freshness Scorecard — {scorecard['report_date']}",
         "",
         "| Module | Catalog Status | Freshness | Datasets | Records | Last Refresh | "
-        "Scheduler Success | Snapshot retrieval (UTC) | Fixture Readiness |",
-        "|---|---|---|---:|---:|---|---|---|---|",
+        "Scheduler Success | Raw files date | Snapshot retrieval (UTC) | "
+        "Fixture Readiness |",
+        "|---|---|---|---:|---:|---|---|---|---|---|",
     ]
     for module_id, entry in sorted(scorecard["modules"].items()):
         snapshots = [
@@ -248,7 +254,7 @@ def write_markdown(scorecard: dict[str, Any], output_path: Path) -> None:
         lines.append(
             "| {module} | {catalog_status} | {freshness_status} | {dataset_count} | "
             "{record_count} | {last_refresh} | {scheduler_last_success_ts} | "
-            "{snapshots} | {fixture_readiness} |".format(
+            "{raw_files_date} | {snapshots} | {fixture_readiness} |".format(
                 snapshots=", ".join(snapshots),
                 module=module_id,
                 catalog_status=entry["catalog_status"],
@@ -257,6 +263,7 @@ def write_markdown(scorecard: dict[str, Any], output_path: Path) -> None:
                 record_count=entry["record_count"],
                 last_refresh=entry.get("last_refresh") or "",
                 scheduler_last_success_ts=entry.get("scheduler_last_success_ts") or "",
+                raw_files_date=entry.get("raw_files_date") or "",
                 fixture_readiness=entry.get("fixture_readiness", "none"),
             )
         )

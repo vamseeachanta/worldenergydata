@@ -14,7 +14,8 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "bsee": {
       "module": "bsee",
@@ -27,7 +28,8 @@
       "record_count": 2043054,
       "last_refresh": "2026-12-18T20:08:31.961132+00:00",
       "scheduler_last_success_ts": "2026-12-18T20:08:31.961132+00:00",
-      "refresh_interval_days": 7
+      "refresh_interval_days": 7,
+      "raw_files_date": null
     },
     "canada": {
       "module": "canada",
@@ -40,7 +42,8 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "common": {
       "module": "common",
@@ -53,7 +56,8 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "cost": {
       "module": "cost",
@@ -66,7 +70,8 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "eia_us": {
       "module": "eia_us",
@@ -79,7 +84,8 @@
       "record_count": 789493,
       "last_refresh": "2026-12-18T20:17:39.458204+00:00",
       "scheduler_last_success_ts": "2026-12-18T20:17:39.458204+00:00",
-      "refresh_interval_days": 30
+      "refresh_interval_days": 30,
+      "raw_files_date": null
     },
     "fdas": {
       "module": "fdas",
@@ -92,7 +98,8 @@
       "record_count": 0,
       "last_refresh": "2026-05-15",
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "frontier_basins": {
       "module": "frontier_basins",
@@ -105,7 +112,8 @@
       "record_count": 0,
       "last_refresh": "2026-06-26",
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "hse": {
       "module": "hse",
@@ -118,7 +126,8 @@
       "record_count": 482663,
       "last_refresh": "2026-12-18T19:57:11.043408+00:00",
       "scheduler_last_success_ts": "2026-12-18T19:57:11.109712+00:00",
-      "refresh_interval_days": 7
+      "refresh_interval_days": 7,
+      "raw_files_date": null
     },
     "landman": {
       "module": "landman",
@@ -131,7 +140,8 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "lng_terminals": {
       "module": "lng_terminals",
@@ -144,7 +154,8 @@
       "record_count": 227,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "lower_tertiary": {
       "module": "lower_tertiary",
@@ -157,7 +168,8 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "marine_safety": {
       "module": "marine_safety",
@@ -170,7 +182,8 @@
       "record_count": 0,
       "last_refresh": "2026-05-15",
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "metocean": {
       "module": "metocean",
@@ -183,7 +196,8 @@
       "record_count": 48,
       "last_refresh": "2026-12-18T19:57:18.072067+00:00",
       "scheduler_last_success_ts": "2026-12-18T19:57:18.097232+00:00",
-      "refresh_interval_days": 1
+      "refresh_interval_days": 1,
+      "raw_files_date": null
     },
     "mexico_cnh": {
       "module": "mexico_cnh",
@@ -196,7 +210,8 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "oil_price": {
       "module": "oil_price",
@@ -209,7 +224,8 @@
       "record_count": 800,
       "last_refresh": "2026-12-18",
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "pipeline": {
       "module": "pipeline",
@@ -222,7 +238,8 @@
       "record_count": 0,
       "last_refresh": "2026-10-26",
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "pipeline_safety": {
       "module": "pipeline_safety",
@@ -235,7 +252,8 @@
       "record_count": 0,
       "last_refresh": "2026-05-15",
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "production": {
       "module": "production",
@@ -248,7 +266,8 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "reporting": {
       "module": "reporting",
@@ -261,7 +280,8 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "safety_analysis": {
       "module": "safety_analysis",
@@ -274,7 +294,8 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "safety_analysis_infra": {
       "module": "safety_analysis_infra",
@@ -287,7 +308,8 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "scheduler": {
       "module": "scheduler",
@@ -300,7 +322,8 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "sodir": {
       "module": "sodir",
@@ -313,7 +336,8 @@
       "record_count": 11864,
       "last_refresh": "2026-12-18T20:02:12.864098+00:00",
       "scheduler_last_success_ts": "2026-12-18T20:02:12.864419+00:00",
-      "refresh_interval_days": 1
+      "refresh_interval_days": 1,
+      "raw_files_date": null
     },
     "subsea": {
       "module": "subsea",
@@ -326,7 +350,8 @@
       "record_count": 0,
       "last_refresh": "2026-05-15",
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "testing": {
       "module": "testing",
@@ -339,20 +364,22 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "texas_rrc": {
       "module": "texas_rrc",
       "catalog_status": "runtime_fetched",
-      "freshness_status": "missing",
+      "freshness_status": "stale",
       "fixture_readiness": "none",
       "in_scheduler": false,
       "public_cli": true,
       "dataset_count": 0,
-      "record_count": 0,
-      "last_refresh": null,
-      "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "record_count": 78399639,
+      "last_refresh": "2026-06-30T15:55:07Z",
+      "scheduler_last_success_ts": "2026-06-30T15:55:07Z",
+      "refresh_interval_days": 35,
+      "raw_files_date": "2026-06-30T15:55:07Z"
     },
     "ukcs": {
       "module": "ukcs",
@@ -365,7 +392,8 @@
       "record_count": 2782,
       "last_refresh": "2026-12-18T19:57:08.626854+00:00",
       "scheduler_last_success_ts": "2026-12-18T19:57:08.632041+00:00",
-      "refresh_interval_days": 30
+      "refresh_interval_days": 30,
+      "raw_files_date": null
     },
     "validation": {
       "module": "validation",
@@ -378,7 +406,8 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "vessel_fleet": {
       "module": "vessel_fleet",
@@ -391,7 +420,8 @@
       "record_count": 214,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "vessel_hull_models": {
       "module": "vessel_hull_models",
@@ -404,7 +434,8 @@
       "record_count": 0,
       "last_refresh": "2026-05-15",
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "well_production_dashboard": {
       "module": "well_production_dashboard",
@@ -417,7 +448,8 @@
       "record_count": 0,
       "last_refresh": null,
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     },
     "wind": {
       "module": "wind",
@@ -430,7 +462,8 @@
       "record_count": 77839,
       "last_refresh": "2026-12-18",
       "scheduler_last_success_ts": null,
-      "refresh_interval_days": null
+      "refresh_interval_days": null,
+      "raw_files_date": null
     }
   },
   "snapshots": {

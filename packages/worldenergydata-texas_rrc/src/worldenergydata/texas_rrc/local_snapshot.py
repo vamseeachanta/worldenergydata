@@ -1,0 +1,850 @@
+"""Read a local Texas RRC raw snapshot without the network.
+
+The raw snapshot is the folder the ``texas-rrc refresh`` command fills
+(``raw/production/pdq/PDQ_DSV.zip``, ``raw/wellbore/query/*.csv``,
+``raw/permits/drilling/daf420.dat``, ``raw/completions/*.zip``,
+``raw/gis/{wells,pipelines}/*.zip`` and ``manifests/*.json``). Nothing here
+writes into that folder.
+
+Field definitions come from the Commission's own manuals, opened on 2026-12-29:
+
+* PDQ: "Production Data Query Dump" manual,
+  https://www.rrc.texas.gov/media/50ypu2cg/pdq-dump-user-manual.pdf
+  (SHA-256 ``a24a6b5e...04fbf4d2``; no edition date is printed in it).
+* Wellbore: "RRC Online Oil and Gas Queries, Wellbore Query Data", revised
+  11/01/2013,
+  https://www.rrc.texas.gov/media/di1mm5or/og_wellbore_ewadefinitionmanual2013-10-30_subscription.pdf
+  (SHA-256 ``b6ad3c85...08655264``).
+
+Page numbers below are PDF pages.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import os
+import re
+import zipfile
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterable, Iterator, Mapping, Sequence
+
+PDQ_MANUAL_URL = "https://www.rrc.texas.gov/media/50ypu2cg/pdq-dump-user-manual.pdf"
+PDQ_MANUAL_SHA256 = "a24a6b5e5daf9863b82b579924b485de573b94e0d2da439695b72e8b04fbf4d2"
+WELLBORE_MANUAL_URL = (
+    "https://www.rrc.texas.gov/media/di1mm5or/"
+    "og_wellbore_ewadefinitionmanual2013-10-30_subscription.pdf"
+)
+WELLBORE_MANUAL_SHA256 = (
+    "b6ad3c8556c45555d054f9b86d0dce77593147390c0ccce1ed12ac5708655264"
+)
+DATA_SETS_PAGE_URL = (
+    "https://www.rrc.texas.gov/resource-center/research/"
+    "data-sets-available-for-download/"
+)
+
+# PDQ manual page 4: "Export Format  Delimited Text with } as the delimiter".
+PDQ_DELIMITER = "}"
+PDQ_ARCHIVE_RELATIVE = Path("raw") / "production" / "pdq" / "PDQ_DSV.zip"
+ROOT_ENV_VAR = "WED_TEXAS_RRC_ROOT"
+
+
+@dataclass(frozen=True)
+class FieldDefinition:
+    """One source column, its unit and where the source defines it."""
+
+    column: str
+    unit: str
+    definition: str
+    manual: str
+    page: int
+
+
+def _volume(column: str, unit: str, text: str, page: int) -> FieldDefinition:
+    return FieldDefinition(column, unit, text, PDQ_MANUAL_URL, page)
+
+
+# Units are the source's words; "BBL" is the 42-gallon barrel, "MCF" is
+# thousand cubic feet. Only these columns are read as volumes.
+PDQ_VOLUME_FIELDS: dict[str, FieldDefinition] = {
+    item.column: item
+    for item in (
+        _volume(
+            "LEASE_OIL_PROD_VOL",
+            "BBL",
+            "The amount of oil in BBL produced by lease as reported by the "
+            "operator on a production report.",
+            39,
+        ),
+        _volume(
+            "LEASE_GAS_PROD_VOL",
+            "MCF",
+            "The amount of gas in MCF produced by lease as reported by the "
+            "operator on a production report.",
+            37,
+        ),
+        _volume(
+            "LEASE_COND_PROD_VOL",
+            "BBL",
+            "The amount of condensate oil in BBL produced by lease.",
+            34,
+        ),
+        _volume(
+            "LEASE_CSGD_PROD_VOL",
+            "MCF",
+            "The amount of casinghead gas in MCF produced by lease.",
+            36,
+        ),
+        _volume(
+            "FIELD_OIL_PROD_VOL",
+            "BBL",
+            "The amount of oil in BBL produced by field.",
+            29,
+        ),
+        _volume(
+            "FIELD_COND_PROD_VOL",
+            "BBL",
+            "The amount of condensate oil in BBL produced by field.",
+            29,
+        ),
+        _volume(
+            "FIELD_CSGD_PROD_VOL",
+            "MCF",
+            "The amount of casinghead gas in MCF produced by field.",
+            30,
+        ),
+        _volume(
+            "FIELD_GAS_PROD_VOL",
+            "MCF",
+            "The amount of gas in MCF produced by field.",
+            30,
+        ),
+        _volume(
+            "DIST_OIL_PROD_VOL",
+            "BBL",
+            "The amount of oil in BBL produced by district.",
+            28,
+        ),
+        _volume(
+            "DIST_COND_PROD_VOL",
+            "BBL",
+            "The amount of condensate oil in BBL produced by district.",
+            27,
+        ),
+        _volume(
+            "DIST_CSGD_PROD_VOL",
+            "MCF",
+            "The amount of casinghead gas in MCF produced by district.",
+            27,
+        ),
+        _volume(
+            "DIST_GAS_PROD_VOL",
+            "MCF",
+            "The amount of gas in MCF produced by district.",
+            27,
+        ),
+    )
+}
+
+PDQ_IDENTIFIER_FIELDS: dict[str, FieldDefinition] = {
+    item.column: item
+    for item in (
+        FieldDefinition(
+            "API_COUNTY_CODE",
+            "3-digit code",
+            "Code that identifies the county in which an oil or gas well is "
+            "located. The county code is based on 3-digit numbers.",
+            PDQ_MANUAL_URL,
+            22,
+        ),
+        FieldDefinition(
+            "API_UNIQUE_NO",
+            "5-digit number",
+            "An API number is an 8-digit number made up of a 3-digit county "
+            "code and a 5-digit unique number. There is no duplication of API "
+            "numbers.",
+            PDQ_MANUAL_URL,
+            22,
+        ),
+        FieldDefinition(
+            "LEASE_NO",
+            "identifier",
+            "RRC-assigned number representing the lease; unique within district.",
+            PDQ_MANUAL_URL,
+            38,
+        ),
+        FieldDefinition(
+            "CYCLE_YEAR_MONTH",
+            "YYYYMM",
+            "This represents the production month and year in YYYYMM format.",
+            PDQ_MANUAL_URL,
+            27,
+        ),
+        FieldDefinition(
+            "OIL_GAS_CODE",
+            "O or G",
+            "Code that denotes Oil or Gas (O= Oil and G= Gas).",
+            PDQ_MANUAL_URL,
+            41,
+        ),
+    )
+}
+
+# Wellbore manual pages 3-5, "File Definitions": the CSV has no header row;
+# these are data fields 1 to 59 in order.
+WELLBORE_COLUMNS: tuple[str, ...] = (
+    "DISTRICT",
+    "COUNTY_CODE",
+    "API_NO",
+    "COUNTY_NAME",
+    "OIL_GAS_CODE",
+    "LEASE_NAME",
+    "FIELD_NUMBER",
+    "FIELD_NAME",
+    "LEASE_NUMBER",
+    "WELL_NO_DISPLAY",
+    "OIL_UNIT_NUMBER",
+    "OPERATOR_NAME",
+    "OPERATOR_NUMBER",
+    "WB_WATER_LAND_CODE",
+    "MULTI_COMP_FLAG",
+    "API_DEPTH",
+    "WB_SHUT_IN_DATE",
+    "WB_14B2_FLAG",
+    "WELL_TYPE_NAME",
+    "WL_SHUT_IN_DATE",
+    "PLUG_DATE",
+    "PLUG_LEASE_NAME",
+    "PLUG_OPERATOR_NAME",
+    "RECENT_PERMIT",
+    "RECENT_PERMIT_LEASE_NAME",
+    "RECENT_PERMIT_OPERATOR_NO",
+    "ON_SCHEDULE",
+    "OG_WELLBORE_EWA_ID",
+    "W2-G1_FILED_DATE",
+    "W2_G1_DATE",
+    "COMPLETION_DATE",
+    "W3_FILE_DATE",
+    "CREATED_BY",
+    "CREATED_DT",
+    "MODIFIED_BY",
+    "MODIFIED_DT",
+    "WELL_NO",
+    "P5_RENEWAL_MONTH",
+    "P5_RENEWAL_YEAR",
+    "P5_ORG_STATUS",
+    "CURR_INACT_YRS",
+    "CURR_INACT_MOS",
+    "WL_14B2_EXT_STATUS",
+    "WL_14B2_MECH_INTEG",
+    "WL_14B2_PLG_ORD_SF",
+    "WL_14B2_POLLUTION",
+    "WL_14B2_FLDOPS_HOLD",
+    "WL_14B2_H15_PROB",
+    "WL_14B2_H15_DELQ",
+    "WL_14B2_OPER_DELQ",
+    "WL_14B2_DIST_SFP",
+    "WL_14B2_DIST_SF_CLNUP",
+    "WL_14B2_DIST_ST_PLG",
+    "WL_14B2_GOOD_FAITH",
+    "WL_14B2_WELL_OTHER",
+    "SURF_EQP_VIOL",
+    "W3X_VIOL",
+    "H15_STATUS_CODE",
+    "ORIG_COMPLETION_DT",
+)
+
+WELLBORE_FIELD_NOTES: dict[str, FieldDefinition] = {
+    "API_NO": FieldDefinition(
+        "API_NO",
+        "8-digit identifier",
+        "The 8 digit API stored by the Railroad Commission. The first three "
+        "digits represent the county code and the last five digits represent "
+        "the well. The RRC API number does not include the first 2 digits for "
+        "the state.",
+        WELLBORE_MANUAL_URL,
+        8,
+    ),
+    "API_DEPTH": FieldDefinition(
+        "API_DEPTH",
+        "unknown (the manual states no unit)",
+        "Total well(bore) depth. Maximum depth of a well(bore).",
+        WELLBORE_MANUAL_URL,
+        8,
+    ),
+}
+
+TEXAS_STATE_API_CODE = "42"
+_API8 = re.compile(r"\d{8}")
+
+
+class SnapshotFormatError(ValueError):
+    """A raw file does not match the layout its manual describes."""
+
+
+def resolve_raw_root(root: Path | str | None = None) -> Path:
+    """Return the Texas RRC snapshot folder.
+
+    Order: the argument, then ``WED_TEXAS_RRC_ROOT``, then
+    ``<data root>/modules/texas_rrc`` from the shared data resolver.
+    """
+    if root is not None:
+        return Path(root)
+    env_root = os.environ.get(ROOT_ENV_VAR)
+    if env_root:
+        return Path(env_root)
+    from worldenergydata.common.data_resolver import get_data_root_safe
+
+    return get_data_root_safe() / "modules" / "texas_rrc"
+
+
+def rrc_api_number(county_code: str, unique_no: str) -> str:
+    """Join PDQ ``API_COUNTY_CODE`` and ``API_UNIQUE_NO`` into the 8-digit RRC API.
+
+    PDQ manual page 22: 3-digit county code plus 5-digit unique number.
+    """
+    county = (county_code or "").strip()
+    unique = (unique_no or "").strip()
+    if not (county.isdigit() and len(county) == 3):
+        raise SnapshotFormatError(f"API county code must be 3 digits: {county!r}")
+    if not (unique.isdigit() and len(unique) == 5):
+        raise SnapshotFormatError(f"API unique number must be 5 digits: {unique!r}")
+    return county + unique
+
+
+def api10_from_rrc(api8: str) -> str:
+    """Prefix the Texas state code 42 to an 8-digit RRC API (wellbore manual p. 8)."""
+    value = (api8 or "").strip()
+    if not _API8.fullmatch(value):
+        raise SnapshotFormatError(f"RRC API number must be 8 digits: {value!r}")
+    return TEXAS_STATE_API_CODE + value
+
+
+def parse_volume(column: str, value: str | None) -> int | None:
+    """Return a PDQ volume as a whole number, ``None`` when blank.
+
+    The manual types every volume column as ``NUMBER (9)``; anything that is
+    not a whole number is a format error, not a value to coerce.
+    """
+    if column not in PDQ_VOLUME_FIELDS:
+        raise KeyError(f"{column} is not a PDQ volume column with a known unit")
+    if value is None or not value.strip():
+        return None
+    text = value.strip()
+    if not re.fullmatch(r"-?\d{1,9}", text):
+        raise SnapshotFormatError(f"{column} is not a whole number: {value!r}")
+    return int(text)
+
+
+def volume_unit(column: str) -> str:
+    """Return the source's unit for a PDQ volume column."""
+    return PDQ_VOLUME_FIELDS[column].unit
+
+
+def _table_member(archive: zipfile.ZipFile, table: str) -> str:
+    wanted = table.upper().removesuffix(".DSV")
+    for name in archive.namelist():
+        if Path(name).stem.upper() == wanted:
+            return name
+    raise KeyError(f"PDQ archive has no table {table}")
+
+
+def iter_pdq_rows(
+    archive_path: Path | str,
+    table: str,
+    columns: Sequence[str] | None = None,
+) -> Iterator[dict[str, str]]:
+    """Stream rows of one PDQ table as text dicts, one row at a time.
+
+    The members are up to 12.8 GB uncompressed, so nothing is read whole.
+    A row with a different number of fields from the header is refused.
+    """
+    with zipfile.ZipFile(archive_path) as archive:
+        member = _table_member(archive, table)
+        with archive.open(member) as raw:
+            text = io.TextIOWrapper(raw, encoding="latin-1", newline="")
+            reader = csv.reader(text, delimiter=PDQ_DELIMITER, quoting=csv.QUOTE_NONE)
+            header = next(reader, None)
+            if not header:
+                return
+            if columns:
+                missing = [c for c in columns if c not in header]
+                if missing:
+                    raise SnapshotFormatError(
+                        f"{member} lacks columns: {', '.join(missing)}"
+                    )
+            index = {name: position for position, name in enumerate(header)}
+            wanted = list(columns) if columns else header
+            for line_no, row in enumerate(reader, start=2):
+                if not row:
+                    continue
+                if len(row) != len(header):
+                    raise SnapshotFormatError(
+                        f"{member} line {line_no}: {len(row)} fields, "
+                        f"header has {len(header)}"
+                    )
+                yield {name: row[index[name]] for name in wanted}
+
+
+def pdq_header(archive_path: Path | str, table: str) -> list[str]:
+    """Return the header row of one PDQ table."""
+    with zipfile.ZipFile(archive_path) as archive:
+        with archive.open(_table_member(archive, table)) as raw:
+            first = io.TextIOWrapper(raw, encoding="latin-1").readline()
+    return first.rstrip("\r\n").split(PDQ_DELIMITER)
+
+
+def pdq_date_range(archive_path: Path | str) -> dict[str, str]:
+    """Return the single row of ``GP_DATE_RANGE_CYCLE_DATA_TABLE``.
+
+    It names the oldest and newest production month and the extract dates.
+    """
+    rows = iter_pdq_rows(archive_path, "GP_DATE_RANGE_CYCLE_DATA_TABLE")
+    for row in rows:
+        if any(value.strip() for value in row.values()):
+            return {key: value.strip() for key, value in row.items()}
+    raise SnapshotFormatError("PDQ archive has an empty date-range table")
+
+
+def field_month_volumes(
+    archive_path: Path | str,
+    field_numbers: Iterable[str],
+    months: Iterable[str],
+) -> dict[tuple[str, str], dict[str, int]]:
+    """Return field-level volumes from ``OG_FIELD_CYCLE_DATA_TABLE``.
+
+    Keys are ``(FIELD_NO, CYCLE_YEAR_MONTH)``; values hold oil and condensate
+    in BBL and casinghead and gas-well gas in MCF, as published.
+    """
+    fields = {str(item) for item in field_numbers}
+    wanted_months = {str(item) for item in months}
+    volume_columns = (
+        "FIELD_OIL_PROD_VOL",
+        "FIELD_CSGD_PROD_VOL",
+        "FIELD_GAS_PROD_VOL",
+        "FIELD_COND_PROD_VOL",
+    )
+    result: dict[tuple[str, str], dict[str, int]] = {}
+    rows = iter_pdq_rows(
+        archive_path,
+        "OG_FIELD_CYCLE_DATA_TABLE",
+        ("FIELD_NO", "FIELD_NAME", "CYCLE_YEAR_MONTH", *volume_columns),
+    )
+    for row in rows:
+        if (
+            row["FIELD_NO"] not in fields
+            or row["CYCLE_YEAR_MONTH"] not in wanted_months
+        ):
+            continue
+        key = (row["FIELD_NO"], row["CYCLE_YEAR_MONTH"])
+        totals = result.setdefault(key, {column: 0 for column in volume_columns})
+        for column in volume_columns:
+            totals[column] += parse_volume(column, row[column]) or 0
+    return result
+
+
+def _iso_mtime(path: Path) -> str:
+    stamp = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+    return stamp.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _count_lines(stream: io.BufferedIOBase) -> int:
+    count = 0
+    last = b""
+    while chunk := stream.read(16 * 1024 * 1024):
+        count += chunk.count(b"\n")
+        last = chunk[-1:]
+    if last and last != b"\n":
+        count += 1
+    return count
+
+
+def _pdq_inventory(path: Path, count_rows: bool) -> dict[str, Any]:
+    tables = []
+    with zipfile.ZipFile(path) as archive:
+        for info in sorted(archive.infolist(), key=lambda item: item.filename):
+            with archive.open(info) as raw:
+                header = raw.readline().decode("latin-1").rstrip("\r\n")
+                entry: dict[str, Any] = {
+                    "table": Path(info.filename).stem,
+                    "uncompressed_bytes": info.file_size,
+                    "member_date": datetime(*info.date_time).strftime(
+                        "%Y-%m-%dT%H:%M:%S"
+                    ),
+                    "columns": header.split(PDQ_DELIMITER),
+                }
+                if count_rows:
+                    entry["data_rows"] = _count_lines(raw)
+            entry["volume_units"] = {
+                column: PDQ_VOLUME_FIELDS[column].unit
+                for column in entry["columns"]
+                if column in PDQ_VOLUME_FIELDS
+            }
+            tables.append(entry)
+    return {"tables": tables, "date_range": pdq_date_range(path)}
+
+
+_MODIFIED_DT = WELLBORE_COLUMNS.index("MODIFIED_DT")
+
+
+def _record_day(value: str) -> str | None:
+    """``01-DEC-20 03.11.10.000000 AM`` -> ``2020-12-01``."""
+    try:
+        return datetime.strptime(value[:9], "%d-%b-%y").date().isoformat()
+    except ValueError:
+        return None
+
+
+def _wellbore_inventory(path: Path, count_rows: bool) -> dict[str, Any]:
+    """Rows of the header-less wellbore CSV, checked against its 59 fields.
+
+    ``newest_modified_dt`` is the newest record date inside the file: a
+    file fetched today can still hold an old extract.
+    """
+    width = len(WELLBORE_COLUMNS)
+    rows = 0
+    widths: dict[int, int] = {}
+    bad_api = 0
+    newest: str | None = None
+    first_fields = 0
+    with path.open("r", encoding="latin-1", newline="") as stream:
+        for row in csv.reader(stream):
+            rows += 1
+            if rows == 1:
+                first_fields = len(row)
+            widths[len(row)] = widths.get(len(row), 0) + 1
+            if len(row) == width:
+                if not _API8.fullmatch(row[2]):
+                    bad_api += 1
+                day = _record_day(row[_MODIFIED_DT])
+                if day and (newest is None or day > newest):
+                    newest = day
+            if not count_rows:
+                break
+    result: dict[str, Any] = {
+        "header_row": False,
+        "columns_expected": width,
+        "first_row_fields": first_fields,
+    }
+    if count_rows:
+        result.update(
+            {
+                "csv_rows": rows,
+                "rows_with_59_fields": widths.get(width, 0),
+                "row_widths": {str(k): v for k, v in sorted(widths.items())},
+                "rows_with_api_not_8_digits": bad_api,
+                "newest_modified_dt": newest,
+            }
+        )
+    return result
+
+
+def _plain_file(path: Path, root: Path, count_rows: bool) -> dict[str, Any]:
+    entry: dict[str, Any] = {
+        "path": path.relative_to(root).as_posix(),
+        "bytes": path.stat().st_size,
+        "modified_utc": _iso_mtime(path),
+    }
+    if count_rows and path.suffix.lower() == ".dat":
+        with path.open("rb") as stream:
+            entry["lines"] = _count_lines(stream)
+    return entry
+
+
+def _manifest_summary(root: Path) -> dict[str, dict[str, Any]]:
+    """Newest successful manifest per source, paths made relative."""
+    newest: dict[str, dict[str, Any]] = {}
+    manifest_dir = root / "manifests"
+    if not manifest_dir.is_dir():
+        return newest
+    for path in sorted(manifest_dir.glob("*.json")):
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        source_id = payload.get("source_id")
+        if not source_id:
+            continue
+        record = {
+            "manifest": path.name,
+            "status": payload.get("status"),
+            "retrieved_at": payload.get("retrieved_at"),
+            "byte_size": payload.get("byte_size"),
+            "checksum_sha256": payload.get("checksum_sha256"),
+            "refresh_cadence": payload.get("refresh_cadence"),
+            "artifacts": len(payload.get("artifacts") or []),
+            "error": "present" if payload.get("error") else None,
+        }
+        previous = newest.get(source_id)
+        if previous is None or (
+            record["status"] == "downloaded"
+            and (
+                previous["status"] != "downloaded"
+                or (record["retrieved_at"] or "") > (previous["retrieved_at"] or "")
+            )
+        ):
+            newest[source_id] = record
+    return newest
+
+
+SOURCE_FOLDERS: dict[str, Path] = {
+    "production_pdq": Path("raw/production/pdq"),
+    "wellbore_query": Path("raw/wellbore/query"),
+    "drilling_permits": Path("raw/permits/drilling"),
+    "completion_data": Path("raw/completions"),
+    "well_gis_layers": Path("raw/gis/wells"),
+    "pipeline_gis_layers": Path("raw/gis/pipelines"),
+}
+
+
+def build_inventory(
+    root: Path | str | None = None,
+    count_rows: bool = True,
+) -> dict[str, Any]:
+    """Describe a local snapshot: files, dates, record counts and tables.
+
+    All paths in the result are relative to the snapshot folder, so the
+    result can be published without naming a machine.
+    """
+    base = resolve_raw_root(root)
+    if not base.is_dir():
+        raise FileNotFoundError(f"Texas RRC snapshot folder not found: {base}")
+    sources: dict[str, Any] = {}
+    for source_id, relative in SOURCE_FOLDERS.items():
+        folder = base / relative
+        files = (
+            sorted(p for p in folder.glob("*") if p.is_file())
+            if folder.is_dir()
+            else []
+        )
+        entry: dict[str, Any] = {
+            "folder": relative.as_posix(),
+            "file_count": len(files),
+            "bytes": sum(p.stat().st_size for p in files),
+            "oldest_file_utc": min((_iso_mtime(p) for p in files), default=None),
+            "newest_file_utc": max((_iso_mtime(p) for p in files), default=None),
+        }
+        if len(files) <= 5:
+            entry["files"] = [_plain_file(p, base, count_rows) for p in files]
+        if source_id == "production_pdq" and files:
+            entry["pdq"] = _pdq_inventory(files[0], count_rows)
+        if source_id == "wellbore_query" and files:
+            entry["wellbore"] = _wellbore_inventory(files[0], count_rows)
+        sources[source_id] = entry
+    return {
+        "schema": "texas_rrc_raw_inventory/1",
+        "snapshot_root": "texas_rrc (path withheld; set WED_TEXAS_RRC_ROOT)",
+        "pdq_manual": {"url": PDQ_MANUAL_URL, "sha256": PDQ_MANUAL_SHA256},
+        "wellbore_manual": {
+            "url": WELLBORE_MANUAL_URL,
+            "sha256": WELLBORE_MANUAL_SHA256,
+        },
+        "sources": sources,
+        "manifests": _manifest_summary(base),
+        "rows_counted": count_rows,
+    }
+
+
+def production_record_count(inventory: Mapping[str, Any]) -> int | None:
+    """Lease-month production rows (``OG_LEASE_CYCLE_DATA_TABLE``)."""
+    pdq = inventory.get("sources", {}).get("production_pdq", {}).get("pdq", {})
+    for table in pdq.get("tables", []):
+        if table["table"] == "OG_LEASE_CYCLE_DATA_TABLE":
+            return table.get("data_rows")
+    return None
+
+
+CHECKED_TABLES = (
+    "OG_DISTRICT_CYCLE_DATA_TABLE",
+    "OG_FIELD_CYCLE_DATA_TABLE",
+    "OG_WELL_COMPLETION_DATA_TABLE",
+    "OG_LEASE_CYCLE_DATA_TABLE",
+)
+
+
+def check_pdq_table(archive_path: Path | str, table: str) -> dict[str, Any]:
+    """Read every row of one table and check it against the manual.
+
+    Volumes must be whole numbers (``NUMBER (9)``); negatives and blanks are
+    counted, not dropped. In ``OG_WELL_COMPLETION_DATA_TABLE`` every
+    ``API_COUNTY_CODE``/``API_UNIQUE_NO`` pair must form an 8-digit RRC API.
+    """
+    header = pdq_header(archive_path, table)
+    volumes = [column for column in header if column in PDQ_VOLUME_FIELDS]
+    has_api = {"API_COUNTY_CODE", "API_UNIQUE_NO"} <= set(header)
+    columns = tuple(volumes) + (("API_COUNTY_CODE", "API_UNIQUE_NO") if has_api else ())
+    rows = 0
+    stats = {column: {"blank": 0, "negative": 0, "not_whole": 0} for column in volumes}
+    sums = {column: 0 for column in volumes}
+    api_bad = 0
+    api_seen: set[str] = set()
+    api_duplicates = 0
+    for row in iter_pdq_rows(archive_path, table, columns or None):
+        rows += 1
+        for column in volumes:
+            try:
+                value = parse_volume(column, row[column])
+            except SnapshotFormatError:
+                stats[column]["not_whole"] += 1
+                continue
+            if value is None:
+                stats[column]["blank"] += 1
+            else:
+                if value < 0:
+                    stats[column]["negative"] += 1
+                sums[column] += value
+        if has_api:
+            try:
+                api = rrc_api_number(row["API_COUNTY_CODE"], row["API_UNIQUE_NO"])
+            except SnapshotFormatError:
+                api_bad += 1
+            else:
+                if api in api_seen:
+                    api_duplicates += 1
+                api_seen.add(api)
+    result: dict[str, Any] = {
+        "table": table,
+        "rows": rows,
+        "volumes": {
+            column: {**stats[column], "sum": sums[column], "unit": volume_unit(column)}
+            for column in volumes
+        },
+    }
+    if has_api:
+        result["api"] = {
+            "invalid": api_bad,
+            "distinct": len(api_seen),
+            "repeated_rows": api_duplicates,
+        }
+    return result
+
+
+# RRC data-sets page (read 2026-12-29): the PDQ dump is updated on the "Last
+# Saturday each month". Two last Saturdays are 28 or 35 days apart, so the
+# snapshot is overdue once it is more than 35 days old.
+PDQ_REFRESH_INTERVAL_DAYS = 35
+
+
+def _day(value: str | None) -> datetime | None:
+    if not value:
+        return None
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
+def snapshot_freshness(
+    raw_files_date: str | None,
+    as_of: str,
+    interval_days: int = PDQ_REFRESH_INTERVAL_DAYS,
+) -> tuple[str, int | None]:
+    """Return (``fresh``/``stale``/``missing``, age in days) on ``as_of``.
+
+    Never ``fresh`` when the raw files are older than the interval.
+    """
+    files_day = _day(raw_files_date)
+    if files_day is None:
+        return "missing", None
+    age = (_day(as_of) - files_day).days
+    return ("fresh" if age <= interval_days else "stale"), age
+
+
+def module_status(inventory: Mapping[str, Any], as_of: str) -> dict[str, Any]:
+    """Return ``_metadata.json`` and ``manifest.json`` payloads for the scorecard.
+
+    The dates are the raw files' own dates, never the time this ran.
+    """
+    pdq_source = inventory["sources"]["production_pdq"]
+    pdq_manifest = inventory.get("manifests", {}).get("production_pdq", {})
+    retrieved = pdq_manifest.get("retrieved_at")
+    # The manifest's retrieval time survives a copy; a file time may not.
+    raw_files_date = retrieved or pdq_source.get("newest_file_utc")
+    date_range = pdq_source.get("pdq", {}).get("date_range", {})
+    newest_month = date_range.get("NEWEST_PROD_CYCLE_YEAR_MONTH")
+    status, age = snapshot_freshness(raw_files_date, as_of)
+    records = production_record_count(inventory)
+    total_bytes = sum(item["bytes"] for item in inventory["sources"].values())
+    file_count = sum(item["file_count"] for item in inventory["sources"].values())
+    metadata = {
+        "module": "texas_rrc",
+        "last_refresh": retrieved,
+        "record_count": records,
+        "record_count_basis": "data rows of OG_LEASE_CYCLE_DATA_TABLE in PDQ_DSV.zip",
+        "file_count": file_count,
+        "total_size_bytes": total_bytes,
+        "source_url": DATA_SETS_PAGE_URL,
+    }
+    manifest = {
+        "module": "texas_rrc",
+        "status": "success" if pdq_manifest.get("status") == "downloaded" else "error",
+        "last_success_ts": retrieved,
+        "raw_files_date": raw_files_date,
+        "refresh_interval_days": PDQ_REFRESH_INTERVAL_DAYS,
+        "refresh_interval_basis": "PDQ dump: last Saturday each month (RRC data-sets page)",
+        "newest_production_month": (
+            f"{newest_month[:4]}-{newest_month[4:]}" if newest_month else None
+        ),
+        "source_extract_date": date_range.get("OIL_EXTRACT_DATE"),
+        "freshness_status": status,
+        "age_days": age,
+        "as_of": as_of,
+        "record_count": records,
+    }
+    return {"metadata": metadata, "manifest": manifest}
+
+
+def write_module_status(
+    inventory: Mapping[str, Any],
+    output_dir: Path | str,
+    as_of: str,
+) -> dict[str, Path]:
+    """Write ``raw_inventory.json``, ``_metadata.json`` and ``manifest.json``."""
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    status = module_status(inventory, as_of)
+    paths = {
+        "inventory": out / "raw_inventory.json",
+        "metadata": out / "_metadata.json",
+        "manifest": out / "manifest.json",
+    }
+    payloads = {
+        "inventory": inventory,
+        "metadata": status["metadata"],
+        "manifest": status["manifest"],
+    }
+    for key, path in paths.items():
+        path.write_text(
+            json.dumps(payloads[key], indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+    return paths
+
+
+__all__ = [
+    "CHECKED_TABLES",
+    "check_pdq_table",
+    "DATA_SETS_PAGE_URL",
+    "PDQ_REFRESH_INTERVAL_DAYS",
+    "module_status",
+    "snapshot_freshness",
+    "write_module_status",
+    "FieldDefinition",
+    "PDQ_IDENTIFIER_FIELDS",
+    "PDQ_MANUAL_URL",
+    "PDQ_VOLUME_FIELDS",
+    "SnapshotFormatError",
+    "WELLBORE_COLUMNS",
+    "WELLBORE_FIELD_NOTES",
+    "WELLBORE_MANUAL_URL",
+    "api10_from_rrc",
+    "build_inventory",
+    "field_month_volumes",
+    "iter_pdq_rows",
+    "parse_volume",
+    "pdq_date_range",
+    "pdq_header",
+    "production_record_count",
+    "resolve_raw_root",
+    "rrc_api_number",
+    "volume_unit",
+]

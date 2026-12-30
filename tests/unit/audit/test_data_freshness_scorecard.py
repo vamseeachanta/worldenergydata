@@ -97,6 +97,56 @@ def test_build_scorecard_rejects_non_success_scheduler_manifest(tmp_path: Path):
     assert scorecard["modules"]["bsee"]["freshness_status"] == "stale"
 
 
+def _write_texas_manifest(root: Path, last_success: str, raw_files: str) -> None:
+    folder = root / "data" / "modules" / "texas_rrc"
+    folder.mkdir(parents=True)
+    (folder / "_metadata.json").write_text(json.dumps({"record_count": 78399639}))
+    (folder / "manifest.json").write_text(
+        json.dumps(
+            {
+                "status": "success",
+                "last_success_ts": last_success,
+                "raw_files_date": raw_files,
+                "refresh_interval_days": 35,
+            }
+        )
+    )
+
+
+def test_old_raw_files_are_stale_even_after_a_recent_run(tmp_path: Path):
+    """A run that succeeds today on June files must not read as fresh."""
+    _write_project(tmp_path)
+    _write_texas_manifest(tmp_path, "2026-12-28T00:00:00Z", "2026-06-30T15:55:07Z")
+
+    texas = build_scorecard(tmp_path, report_date="2026-12-29")["modules"]["texas_rrc"]
+
+    assert texas["freshness_status"] == "stale"
+    assert texas["raw_files_date"] == "2026-06-30T15:55:07Z"
+    assert texas["record_count"] == 78399639
+    assert texas["refresh_interval_days"] == 35
+
+
+def test_raw_files_within_interval_are_fresh(tmp_path: Path):
+    _write_project(tmp_path)
+    _write_texas_manifest(tmp_path, "2026-12-28T00:00:00Z", "2026-11-24T00:00:00Z")
+
+    texas = build_scorecard(tmp_path, report_date="2026-12-29")["modules"]["texas_rrc"]
+
+    assert texas["freshness_status"] == "fresh"
+
+
+def test_committed_texas_row_reports_its_raw_files():
+    root = Path(__file__).resolve().parents[3]
+    scorecard = json.loads((root / "data/freshness-scorecard.json").read_text())
+    texas = scorecard["modules"]["texas_rrc"]
+    manifest = json.loads((root / "data/modules/texas_rrc/manifest.json").read_text())
+
+    assert texas["freshness_status"] == "stale"
+    assert texas["raw_files_date"] == manifest["raw_files_date"]
+    assert texas["record_count"] == manifest["record_count"] == 78399639
+    assert texas["refresh_interval_days"] == 35
+
+
 def test_main_writes_json_and_markdown_outputs(tmp_path: Path):
     _write_project(tmp_path)
     report_path = tmp_path / "docs" / "reports" / "scorecard.md"
@@ -332,7 +382,7 @@ def test_committed_scorecard_row_schema_and_fixture_consistency():
             "refresh_interval_days",
         }
     )
-    fixture_keys = legacy_keys | {"fixture_readiness"}
+    fixture_keys = legacy_keys | {"fixture_readiness", "raw_files_date"}
     row_schemas = {frozenset(entry) for entry in scorecard["modules"].values()}
 
     # The committed scorecard was regenerated with fixture readiness on every

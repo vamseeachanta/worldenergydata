@@ -1,0 +1,116 @@
+# Texas Railroad Commission (RRC): local snapshot status
+
+The raw files are not in git. This folder holds only what was measured from them,
+so the freshness scorecard can report the source truthfully.
+
+| File | What it holds | Written by |
+|---|---|---|
+| `raw_inventory.json` | Files, sizes, dates, PDQ tables with row counts and columns, table checks | `worldenergydata texas-rrc snapshot-status --check-tables --output data/modules/texas_rrc` |
+| `manifest.json` | Raw files date, refresh interval, freshness on `as_of` | same command |
+| `_metadata.json` | Record count and its basis | same command |
+| `published_check.json` | Local PDQ beside the Commission's published figures | `worldenergydata texas-rrc check-published ...` |
+
+The snapshot folder is found from `--root`, then `WED_TEXAS_RRC_ROOT`, then
+`<data root>/modules/texas_rrc`. Paths in these files are relative to it.
+
+## Source
+
+- Publisher: Railroad Commission of Texas, "Data Sets Available for Download",
+  <https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/>
+  (read 2026-12-29). The page says the data sets "are available from the Railroad
+  Commission of Texas at free of charge"; it names no licence.
+- Field definitions: PDQ Dump manual,
+  <https://www.rrc.texas.gov/media/50ypu2cg/pdq-dump-user-manual.pdf>
+  (SHA-256 `a24a6b5e…04fbf4d2`), and Wellbore Query Data manual (revised 11/01/2013),
+  <https://www.rrc.texas.gov/media/di1mm5or/og_wellbore_ewadefinitionmanual2013-10-30_subscription.pdf>
+  (SHA-256 `b6ad3c85…08655264`). Both were opened on 2026-12-29.
+
+## What the snapshot holds (measured 2026-12-29)
+
+| Source | Files | Fetched (UTC) | Content date | Records |
+|---|---:|---|---|---|
+| Production Data Query dump `PDQ_DSV.zip` (3,679,665,630 bytes, 16 tables) | 1 | 2026-06-30 | production 1993-01 to 2026-04; extract 18 Jun 2026 | 78,399,639 lease-month rows |
+| Wellbore query CSV (no header row, 59 fields) | 1 | 2026-07-01 | newest record modified 2020-12-01 | 1,310,371 rows of 59 fields; 21 other lines |
+| Drilling permits daily `daf420.dat` | 1 | 2026-07-01 | permits of late June 2026 | 32,154 lines |
+| Completions daily zip `06-29-2026.zip` | 1 | 2026-07-01 | 29 Jun 2026 | not parsed; its manifest records an error |
+| Well GIS layers by county | 255 | 2026-07-01 | 1 Jul 2026 | not parsed |
+| Pipeline GIS layers by county | 255 | 2026-07-01 | 1 Jul 2026 | not parsed |
+
+The wellbore file is the undated `OG_WELLBORE_EWA_Report.csv` the Commission
+last changed in December 2020, not a monthly file. Its newest `MODIFIED_DT` is
+2020-12-01.
+
+PDQ tables (data rows): `OG_LEASE_CYCLE_DATA_TABLE` 78,399,639;
+`OG_COUNTY_LEASE_CYCLE_DATA_TABLE` 76,288,595; `OG_LEASE_CYCLE_DISP_DATA_TABLE`
+48,332,344; `OG_FIELD_CYCLE_DATA_TABLE` 11,163,614; `OG_OPERATOR_CYCLE_DATA_TABLE`
+3,713,277; `OG_SUMMARY_MASTER_LARGE_DATA_TABLE` 1,130,103;
+`OG_SUMMARY_ONSHORE_LEASE_DATA_TABLE` 1,121,337; `OG_WELL_COMPLETION_DATA_TABLE`
+819,469; `OG_REGULATORY_LEASE_DW_DATA_TABLE` 547,604; `OG_COUNTY_CYCLE_DATA_TABLE`
+243,342; `OG_OPERATOR_DW_DATA_TABLE` 78,158; `OG_FIELD_DW_DATA_TABLE` 65,826;
+`OG_DISTRICT_CYCLE_DATA_TABLE` 5,239; `GP_COUNTY_DATA_TABLE` 277;
+`GP_DISTRICT_DATA_TABLE` 14; `GP_DATE_RANGE_CYCLE_DATA_TABLE` 1.
+
+## Units and identifiers
+
+- Volumes, as the PDQ manual defines them: oil and condensate in BBL, gas-well gas
+  and casinghead gas in MCF (manual pp. 26-39). The dump has no water volume.
+- Every one of the 78.4 million lease rows, 11.2 million field rows and 5,239
+  district rows carries whole, non-negative volumes, none blank. Lease, field and
+  district sums agree exactly: 26,305,637,221 BBL oil, 4,638,543,828 BBL
+  condensate, 197,729,631,931 MCF gas-well gas, 64,842,891,943 MCF casinghead gas.
+- API numbers: `API_COUNTY_CODE` (3 digits) plus `API_UNIQUE_NO` (5 digits) form
+  the 8-digit RRC API (PDQ manual p. 22); `42` in front gives the 10-digit API
+  (wellbore manual p. 8). All 819,469 well-completion rows pass, with 681,481
+  distinct APIs. All wellbore rows carry an 8-digit `API_NO`.
+- `API_DEPTH` has no unit in the wellbore manual. Its unit is unknown here;
+  feet is likely but is an inference.
+
+## Freshness
+
+The PDQ dump is updated on the "last Saturday each month" (data-sets page).
+Two last Saturdays are 28 or 35 days apart, so the refresh interval is 35 days.
+The scorecard ages the source from the raw files' retrieval date, never from
+the time a command ran. On 2026-12-29 the files are 181 days old: **stale**.
+The Commission's current PDQ file is 3.43 GB (listed 12/27/26), above the
+2 GiB download limit, so no small download brings production up to date.
+`texas-rrc refresh-capped` brings the wellbore file (474.45 MB, 2 Dec 2026) and
+the daily permits file (about 2 MB) up to date, and refuses the PDQ file.
+
+## Published-figure check (2026-12-29)
+
+`published_check.json` compares three fields, January 2024 to April 2026, with the
+Commission's web query (live database), and state totals with "Texas Monthly
+Oil & Gas Production". The local values are the June 2026 extract, so recent
+months are low by the reports received since then.
+
+| Field (number) | Month | Oil, local BBL | Oil, published BBL | Difference |
+|---|---|---:|---:|---:|
+| Spraberry (Trend Area), district 08 (85280300) | 2024-01 | 55,902,706 | 55,918,994 | -0.03 % |
+| Spraberry (Trend Area), district 08 (85280300) | 2026-01 | 56,195,894 | 58,751,166 | -4.35 % |
+| Phantom (Wolfcamp) (71052900) | 2024-01 | 14,926,615 | 14,911,430 | +0.10 % |
+| Phantom (Wolfcamp) (71052900) | 2026-01 | 13,110,816 | 13,970,226 | -6.15 % |
+| Eagleville (Eagle Ford-1) (27135700) | 2024-01 | 9,211,281 | 9,148,648 | +0.68 % |
+| Eagleville (Eagle Ford-1) (27135700) | 2026-01 | 8,564,542 | 8,868,679 | -3.43 % |
+| State total, oil and condensate | 2024-01 | 165,824,239 | 165,837,329 | -0.01 % |
+| State total, oil and condensate | 2026-04 | 145,978,639 | 169,271,828 | -13.76 % |
+
+Not checked: single wells (PDQ is reported by lease, not by well), the
+disposition table, and the GIS, permit and completion files.
+
+## Other state regulators (unchanged)
+
+Oklahoma OCC, Kansas KGS and Colorado ECMC stay as they are. Each would need the
+same four steps to count as loaded: an inventory of its raw files with record
+counts; a loader checked against the regulator's field descriptions; a
+`manifest.json` with the raw files' date and the publisher's refresh interval;
+and a check against figures the regulator publishes.
+
+- Oklahoma OCC: raw folder holds one completions/wells/formations workbook
+  (76 MB) and its data dictionary, fetched 2026-07-03. Needs a check against the
+  dictionary, the publisher's update cadence, and a production source (none held).
+- Kansas KGS: statewide well list (44 MB zip) and proration pressures, fetched
+  2026-07-02. Needs the KGS cadence, a production source (lease production is
+  not held), and a check against KGS published totals.
+- Colorado ECMC: only facility-detail test pages and source-discovery outputs,
+  fetched 2026-07-04. The register lists monthly production CSVs that are not
+  held; they need downloading first, with a size limit, then the same checks.

@@ -1,0 +1,729 @@
+{
+  "checks": [
+    {
+      "rows": 5239,
+      "table": "OG_DISTRICT_CYCLE_DATA_TABLE",
+      "volumes": {
+        "DIST_COND_PROD_VOL": {
+          "blank": 0,
+          "negative": 0,
+          "not_whole": 0,
+          "sum": 4638543828,
+          "unit": "BBL"
+        },
+        "DIST_CSGD_PROD_VOL": {
+          "blank": 0,
+          "negative": 0,
+          "not_whole": 0,
+          "sum": 64842891943,
+          "unit": "MCF"
+        },
+        "DIST_GAS_PROD_VOL": {
+          "blank": 0,
+          "negative": 0,
+          "not_whole": 0,
+          "sum": 197729631931,
+          "unit": "MCF"
+        },
+        "DIST_OIL_PROD_VOL": {
+          "blank": 0,
+          "negative": 0,
+          "not_whole": 0,
+          "sum": 26305637221,
+          "unit": "BBL"
+        }
+      }
+    },
+    {
+      "rows": 11163614,
+      "table": "OG_FIELD_CYCLE_DATA_TABLE",
+      "volumes": {
+        "FIELD_COND_PROD_VOL": {
+          "blank": 0,
+          "negative": 0,
+          "not_whole": 0,
+          "sum": 4638543828,
+          "unit": "BBL"
+        },
+        "FIELD_CSGD_PROD_VOL": {
+          "blank": 0,
+          "negative": 0,
+          "not_whole": 0,
+          "sum": 64842891943,
+          "unit": "MCF"
+        },
+        "FIELD_GAS_PROD_VOL": {
+          "blank": 0,
+          "negative": 0,
+          "not_whole": 0,
+          "sum": 197729631931,
+          "unit": "MCF"
+        },
+        "FIELD_OIL_PROD_VOL": {
+          "blank": 0,
+          "negative": 0,
+          "not_whole": 0,
+          "sum": 26305637221,
+          "unit": "BBL"
+        }
+      }
+    },
+    {
+      "api": {
+        "distinct": 681481,
+        "invalid": 0,
+        "repeated_rows": 137988
+      },
+      "rows": 819469,
+      "table": "OG_WELL_COMPLETION_DATA_TABLE",
+      "volumes": {}
+    },
+    {
+      "rows": 78399639,
+      "table": "OG_LEASE_CYCLE_DATA_TABLE",
+      "volumes": {
+        "LEASE_COND_PROD_VOL": {
+          "blank": 0,
+          "negative": 0,
+          "not_whole": 0,
+          "sum": 4638543828,
+          "unit": "BBL"
+        },
+        "LEASE_CSGD_PROD_VOL": {
+          "blank": 0,
+          "negative": 0,
+          "not_whole": 0,
+          "sum": 64842891943,
+          "unit": "MCF"
+        },
+        "LEASE_GAS_PROD_VOL": {
+          "blank": 0,
+          "negative": 0,
+          "not_whole": 0,
+          "sum": 197729631931,
+          "unit": "MCF"
+        },
+        "LEASE_OIL_PROD_VOL": {
+          "blank": 0,
+          "negative": 0,
+          "not_whole": 0,
+          "sum": 26305637221,
+          "unit": "BBL"
+        }
+      }
+    }
+  ],
+  "manifests": {
+    "completion_data": {
+      "artifacts": 0,
+      "byte_size": 0,
+      "checksum_sha256": null,
+      "error": "present",
+      "manifest": "completion_data-20260701T003655Z.json",
+      "refresh_cadence": "nightly",
+      "retrieved_at": "2026-07-01T00:36:55Z",
+      "status": "error"
+    },
+    "drilling_permits": {
+      "artifacts": 0,
+      "byte_size": 2612359,
+      "checksum_sha256": "8ab26249e5d64889b2cbbb7eeaef86ce2b92673b4d8f33491a3c90b4572c355f",
+      "error": null,
+      "manifest": "drilling_permits-20260701T003648Z.json",
+      "refresh_cadence": "nightly",
+      "retrieved_at": "2026-07-01T00:36:48Z",
+      "status": "downloaded"
+    },
+    "pipeline_gis_layers": {
+      "artifacts": 255,
+      "byte_size": 192860905,
+      "checksum_sha256": null,
+      "error": null,
+      "manifest": "pipeline_gis_layers-20260701T191945Z.json",
+      "refresh_cadence": "twice_weekly",
+      "retrieved_at": "2026-07-01T19:19:45Z",
+      "status": "downloaded"
+    },
+    "production_pdq": {
+      "artifacts": 0,
+      "byte_size": 3679665630,
+      "checksum_sha256": "c1cf3a8a9d129596b31c9b9484e44f9d835960058442cd55d5b3613a2d7d0e1e",
+      "error": null,
+      "manifest": "production_pdq-20260630T155507Z.json",
+      "refresh_cadence": "monthly_last_saturday",
+      "retrieved_at": "2026-06-30T15:55:07Z",
+      "status": "downloaded"
+    },
+    "well_gis_layers": {
+      "artifacts": 255,
+      "byte_size": 176334332,
+      "checksum_sha256": null,
+      "error": null,
+      "manifest": "well_gis_layers-20260701T191109Z.json",
+      "refresh_cadence": "twice_weekly",
+      "retrieved_at": "2026-07-01T19:11:09Z",
+      "status": "downloaded"
+    },
+    "wellbore_query": {
+      "artifacts": 0,
+      "byte_size": 479101960,
+      "checksum_sha256": "8c30d00cd9a583876036357385863482d173d4012d88e432f6bdc1956cc29065",
+      "error": null,
+      "manifest": "wellbore_query-20260701T003612Z.json",
+      "refresh_cadence": "monthly_beginning",
+      "retrieved_at": "2026-07-01T00:36:12Z",
+      "status": "downloaded"
+    }
+  },
+  "pdq_manual": {
+    "sha256": "a24a6b5e5daf9863b82b579924b485de573b94e0d2da439695b72e8b04fbf4d2",
+    "url": "https://www.rrc.texas.gov/media/50ypu2cg/pdq-dump-user-manual.pdf"
+  },
+  "rows_counted": true,
+  "schema": "texas_rrc_raw_inventory/1",
+  "snapshot_root": "texas_rrc (path withheld; set WED_TEXAS_RRC_ROOT)",
+  "sources": {
+    "completion_data": {
+      "bytes": 174415,
+      "file_count": 1,
+      "files": [
+        {
+          "bytes": 174415,
+          "modified_utc": "2026-07-01T00:37:21Z",
+          "path": "raw/completions/06-29-2026.zip"
+        }
+      ],
+      "folder": "raw/completions",
+      "newest_file_utc": "2026-07-01T00:37:21Z",
+      "oldest_file_utc": "2026-07-01T00:37:21Z"
+    },
+    "drilling_permits": {
+      "bytes": 2612359,
+      "file_count": 1,
+      "files": [
+        {
+          "bytes": 2612359,
+          "lines": 32154,
+          "modified_utc": "2026-07-01T00:36:55Z",
+          "path": "raw/permits/drilling/daf420.dat"
+        }
+      ],
+      "folder": "raw/permits/drilling",
+      "newest_file_utc": "2026-07-01T00:36:55Z",
+      "oldest_file_utc": "2026-07-01T00:36:55Z"
+    },
+    "pipeline_gis_layers": {
+      "bytes": 192860905,
+      "file_count": 255,
+      "folder": "raw/gis/pipelines",
+      "newest_file_utc": "2026-07-01T19:32:17Z",
+      "oldest_file_utc": "2026-07-01T19:19:52Z"
+    },
+    "production_pdq": {
+      "bytes": 3679665630,
+      "file_count": 1,
+      "files": [
+        {
+          "bytes": 3679665630,
+          "modified_utc": "2026-06-30T15:59:26Z",
+          "path": "raw/production/pdq/PDQ_DSV.zip"
+        }
+      ],
+      "folder": "raw/production/pdq",
+      "newest_file_utc": "2026-06-30T15:59:26Z",
+      "oldest_file_utc": "2026-06-30T15:59:26Z",
+      "pdq": {
+        "date_range": {
+          "GAS_EXTRACT_DATE": "18-JUN-26",
+          "NEWEST_PROD_CYCLE_YEAR_MONTH": "202604",
+          "NEWEST_SCHED_CYCLE_YEAR_MONTH": "202607",
+          "OIL_EXTRACT_DATE": "18-JUN-26",
+          "OLDEST_PROD_CYCLE_YEAR_MONTH": "199301"
+        },
+        "tables": [
+          {
+            "columns": [
+              "COUNTY_NO",
+              "COUNTY_FIPS_CODE",
+              "COUNTY_NAME",
+              "DISTRICT_NO",
+              "DISTRICT_NAME",
+              "ON_SHORE_FLAG",
+              "ONSHORE_ASSC_CNTY_FLAG"
+            ],
+            "data_rows": 277,
+            "member_date": "2026-06-26T18:05:02",
+            "table": "GP_COUNTY_DATA_TABLE",
+            "uncompressed_bytes": 7323,
+            "volume_units": {}
+          },
+          {
+            "columns": [
+              "OLDEST_PROD_CYCLE_YEAR_MONTH",
+              "NEWEST_PROD_CYCLE_YEAR_MONTH",
+              "NEWEST_SCHED_CYCLE_YEAR_MONTH",
+              "GAS_EXTRACT_DATE",
+              "OIL_EXTRACT_DATE"
+            ],
+            "data_rows": 1,
+            "member_date": "2026-06-26T18:05:02",
+            "table": "GP_DATE_RANGE_CYCLE_DATA_TABLE",
+            "uncompressed_bytes": 163,
+            "volume_units": {}
+          },
+          {
+            "columns": [
+              "DISTRICT_NO",
+              "DISTRICT_NAME",
+              "OFFICE_PHONE_NO",
+              "OFFICE_LOCATION"
+            ],
+            "data_rows": 14,
+            "member_date": "2026-06-26T18:05:02",
+            "table": "GP_DISTRICT_DATA_TABLE",
+            "uncompressed_bytes": 433,
+            "volume_units": {}
+          },
+          {
+            "columns": [
+              "COUNTY_NO",
+              "DISTRICT_NO",
+              "CYCLE_YEAR",
+              "CYCLE_MONTH",
+              "CYCLE_YEAR_MONTH",
+              "CNTY_OIL_PROD_VOL",
+              "CNTY_OIL_ALLOW",
+              "CNTY_OIL_ENDING_BAL",
+              "CNTY_GAS_PROD_VOL",
+              "CNTY_GAS_ALLOW",
+              "CNTY_GAS_LIFT_INJ_VOL",
+              "CNTY_COND_PROD_VOL",
+              "CNTY_COND_LIMIT",
+              "CNTY_COND_ENDING_BAL",
+              "CNTY_CSGD_PROD_VOL",
+              "CNTY_CSGD_LIMIT",
+              "CNTY_CSGD_GAS_LIFT",
+              "CNTY_OIL_TOT_DISP",
+              "CNTY_GAS_TOT_DISP",
+              "CNTY_COND_TOT_DISP",
+              "CNTY_CSGD_TOT_DISP",
+              "COUNTY_NAME",
+              "DISTRICT_NAME",
+              "OIL_GAS_CODE"
+            ],
+            "data_rows": 243342,
+            "member_date": "2026-06-26T18:05:06",
+            "table": "OG_COUNTY_CYCLE_DATA_TABLE",
+            "uncompressed_bytes": 14839766,
+            "volume_units": {}
+          },
+          {
+            "columns": [
+              "OIL_GAS_CODE",
+              "DISTRICT_NO",
+              "LEASE_NO",
+              "CYCLE_YEAR",
+              "CYCLE_MONTH",
+              "COUNTY_NO",
+              "OPERATOR_NO",
+              "FIELD_NO",
+              "CYCLE_YEAR_MONTH",
+              "FIELD_TYPE",
+              "GAS_WELL_NO",
+              "PROD_REPORT_FILED_FLAG",
+              "CNTY_LSE_OIL_PROD_VOL",
+              "CNTY_LSE_OIL_ALLOW",
+              "CNTY_LSE_OIL_ENDING_BAL",
+              "CNTY_LSE_GAS_PROD_VOL",
+              "CNTY_LSE_GAS_ALLOW",
+              "CNTY_LSE_GAS_LIFT_INJ_VOL",
+              "CNTY_LSE_COND_PROD_VOL",
+              "CNTY_LSE_COND_LIMIT",
+              "CNTY_LSE_COND_ENDING_BAL",
+              "CNTY_LSE_CSGD_PROD_VOL",
+              "CNTY_LSE_CSGD_LIMIT",
+              "CNTY_LSE_CSGD_GAS_LIFT",
+              "CNTY_LSE_OIL_TOT_DISP",
+              "CNTY_LSE_GAS_TOT_DISP",
+              "CNTY_LSE_COND_TOT_DISP",
+              "CNTY_LSE_CSGD_TOT_DISP",
+              "DISTRICT_NAME",
+              "LEASE_NAME",
+              "OPERATOR_NAME",
+              "FIELD_NAME",
+              "COUNTY_NAME"
+            ],
+            "data_rows": 76288595,
+            "member_date": "2026-06-26T18:20:30",
+            "table": "OG_COUNTY_LEASE_CYCLE_DATA_TABLE",
+            "uncompressed_bytes": 12639622812,
+            "volume_units": {}
+          },
+          {
+            "columns": [
+              "DISTRICT_NO",
+              "CYCLE_YEAR",
+              "CYCLE_MONTH",
+              "CYCLE_YEAR_MONTH",
+              "DISTRICT_NAME",
+              "DIST_OIL_PROD_VOL",
+              "DIST_GAS_PROD_VOL",
+              "DIST_COND_PROD_VOL",
+              "DIST_CSGD_PROD_VOL"
+            ],
+            "data_rows": 5239,
+            "member_date": "2026-06-26T18:05:02",
+            "table": "OG_DISTRICT_CYCLE_DATA_TABLE",
+            "uncompressed_bytes": 267744,
+            "volume_units": {
+              "DIST_COND_PROD_VOL": "BBL",
+              "DIST_CSGD_PROD_VOL": "MCF",
+              "DIST_GAS_PROD_VOL": "MCF",
+              "DIST_OIL_PROD_VOL": "BBL"
+            }
+          },
+          {
+            "columns": [
+              "DISTRICT_NO",
+              "FIELD_NO",
+              "CYCLE_YEAR",
+              "CYCLE_MONTH",
+              "CYCLE_YEAR_MONTH",
+              "DISTRICT_NAME",
+              "FIELD_NAME",
+              "FIELD_OIL_PROD_VOL",
+              "FIELD_GAS_PROD_VOL",
+              "FIELD_COND_PROD_VOL",
+              "FIELD_CSGD_PROD_VOL"
+            ],
+            "data_rows": 11163614,
+            "member_date": "2026-06-26T18:06:36",
+            "table": "OG_FIELD_CYCLE_DATA_TABLE",
+            "uncompressed_bytes": 691641136,
+            "volume_units": {
+              "FIELD_COND_PROD_VOL": "BBL",
+              "FIELD_CSGD_PROD_VOL": "MCF",
+              "FIELD_GAS_PROD_VOL": "MCF",
+              "FIELD_OIL_PROD_VOL": "BBL"
+            }
+          },
+          {
+            "columns": [
+              "FIELD_NO",
+              "FIELD_NAME",
+              "DISTRICT_NO",
+              "DISTRICT_NAME",
+              "FIELD_CLASS",
+              "FIELD_H2S_FLAG",
+              "FIELD_MANUAL_REV_FLAG",
+              "WILDCAT_FLAG",
+              "O_DERIVED_RULE_TYPE_CODE",
+              "G_DERIVED_RULE_TYPE_CODE",
+              "O_RESCIND_DT",
+              "G_RESCIND_DT",
+              "O_SALT_DOME_FLAG",
+              "G_SALT_DOME_FLAG",
+              "O_OFFSHORE_CODE",
+              "G_OFFSHORE_CODE",
+              "O_DONT_PERMIT",
+              "G_DONT_PERMIT",
+              "O_NOA_MAN_REV_RULE",
+              "G_NOA_MAN_REV_RULE",
+              "O_COUNTY_NO",
+              "G_COUNTY_NO",
+              "O_DISCOVERY_DT",
+              "G_DISCOVERY_DT",
+              "O_SCHED_REMARKS",
+              "G_SCHED_REMARKS",
+              "O_COMMENTS",
+              "G_COMMENTS",
+              "CREATE_BY",
+              "CREATE_DT",
+              "MODIFY_BY",
+              "MODIFY_DT"
+            ],
+            "data_rows": 65826,
+            "member_date": "2026-06-26T18:05:04",
+            "table": "OG_FIELD_DW_DATA_TABLE",
+            "uncompressed_bytes": 7855350,
+            "volume_units": {}
+          },
+          {
+            "columns": [
+              "OIL_GAS_CODE",
+              "DISTRICT_NO",
+              "LEASE_NO",
+              "CYCLE_YEAR",
+              "CYCLE_MONTH",
+              "CYCLE_YEAR_MONTH",
+              "LEASE_NO_DISTRICT_NO",
+              "OPERATOR_NO",
+              "FIELD_NO",
+              "FIELD_TYPE",
+              "GAS_WELL_NO",
+              "PROD_REPORT_FILED_FLAG",
+              "LEASE_OIL_PROD_VOL",
+              "LEASE_OIL_ALLOW",
+              "LEASE_OIL_ENDING_BAL",
+              "LEASE_GAS_PROD_VOL",
+              "LEASE_GAS_ALLOW",
+              "LEASE_GAS_LIFT_INJ_VOL",
+              "LEASE_COND_PROD_VOL",
+              "LEASE_COND_LIMIT",
+              "LEASE_COND_ENDING_BAL",
+              "LEASE_CSGD_PROD_VOL",
+              "LEASE_CSGD_LIMIT",
+              "LEASE_CSGD_GAS_LIFT",
+              "LEASE_OIL_TOT_DISP",
+              "LEASE_GAS_TOT_DISP",
+              "LEASE_COND_TOT_DISP",
+              "LEASE_CSGD_TOT_DISP",
+              "DISTRICT_NAME",
+              "LEASE_NAME",
+              "OPERATOR_NAME",
+              "FIELD_NAME"
+            ],
+            "data_rows": 78399639,
+            "member_date": "2026-06-26T18:20:56",
+            "table": "OG_LEASE_CYCLE_DATA_TABLE",
+            "uncompressed_bytes": 12756221666,
+            "volume_units": {
+              "LEASE_COND_PROD_VOL": "BBL",
+              "LEASE_CSGD_PROD_VOL": "MCF",
+              "LEASE_GAS_PROD_VOL": "MCF",
+              "LEASE_OIL_PROD_VOL": "BBL"
+            }
+          },
+          {
+            "columns": [
+              "OIL_GAS_CODE",
+              "DISTRICT_NO",
+              "LEASE_NO",
+              "CYCLE_YEAR",
+              "CYCLE_MONTH",
+              "OPERATOR_NO",
+              "FIELD_NO",
+              "CYCLE_YEAR_MONTH",
+              "LEASE_OIL_DISPCD00_VOL",
+              "LEASE_OIL_DISPCD01_VOL",
+              "LEASE_OIL_DISPCD02_VOL",
+              "LEASE_OIL_DISPCD03_VOL",
+              "LEASE_OIL_DISPCD04_VOL",
+              "LEASE_OIL_DISPCD05_VOL",
+              "LEASE_OIL_DISPCD06_VOL",
+              "LEASE_OIL_DISPCD07_VOL",
+              "LEASE_OIL_DISPCD08_VOL",
+              "LEASE_OIL_DISPCD09_VOL",
+              "LEASE_OIL_DISPCD99_VOL",
+              "LEASE_GAS_DISPCD01_VOL",
+              "LEASE_GAS_DISPCD02_VOL",
+              "LEASE_GAS_DISPCD03_VOL",
+              "LEASE_GAS_DISPCD04_VOL",
+              "LEASE_GAS_DISPCD05_VOL",
+              "LEASE_GAS_DISPCD06_VOL",
+              "LEASE_GAS_DISPCD07_VOL",
+              "LEASE_GAS_DISPCD08_VOL",
+              "LEASE_GAS_DISPCD09_VOL",
+              "LEASE_GAS_DISPCD99_VOL",
+              "LEASE_COND_DISPCD00_VOL",
+              "LEASE_COND_DISPCD01_VOL",
+              "LEASE_COND_DISPCD02_VOL",
+              "LEASE_COND_DISPCD03_VOL",
+              "LEASE_COND_DISPCD04_VOL",
+              "LEASE_COND_DISPCD05_VOL",
+              "LEASE_COND_DISPCD06_VOL",
+              "LEASE_COND_DISPCD07_VOL",
+              "LEASE_COND_DISPCD08_VOL",
+              "LEASE_COND_DISPCD99_VOL",
+              "LEASE_CSGD_DISPCDE01_VOL",
+              "LEASE_CSGD_DISPCDE02_VOL",
+              "LEASE_CSGD_DISPCDE03_VOL",
+              "LEASE_CSGD_DISPCDE04_VOL",
+              "LEASE_CSGD_DISPCDE05_VOL",
+              "LEASE_CSGD_DISPCDE06_VOL",
+              "LEASE_CSGD_DISPCDE07_VOL",
+              "LEASE_CSGD_DISPCDE08_VOL",
+              "LEASE_CSGD_DISPCDE99_VOL",
+              "DISTRICT_NAME",
+              "LEASE_NAME",
+              "OPERATOR_NAME",
+              "FIELD_NAME"
+            ],
+            "data_rows": 48332344,
+            "member_date": "2026-06-26T18:18:06",
+            "table": "OG_LEASE_CYCLE_DISP_DATA_TABLE",
+            "uncompressed_bytes": 9251913833,
+            "volume_units": {}
+          },
+          {
+            "columns": [
+              "OPERATOR_NO",
+              "CYCLE_YEAR",
+              "CYCLE_MONTH",
+              "CYCLE_YEAR_MONTH",
+              "OPERATOR_NAME",
+              "OPER_OIL_PROD_VOL",
+              "OPER_GAS_PROD_VOL",
+              "OPER_COND_PROD_VOL",
+              "OPER_CSGD_PROD_VOL"
+            ],
+            "data_rows": 3713277,
+            "member_date": "2026-06-26T18:05:32",
+            "table": "OG_OPERATOR_CYCLE_DATA_TABLE",
+            "uncompressed_bytes": 201306847,
+            "volume_units": {}
+          },
+          {
+            "columns": [
+              "OPERATOR_NO",
+              "OPERATOR_NAME",
+              "P5_STATUS_CODE",
+              "P5_LAST_FILED_DT",
+              "OPERATOR_TAX_CERT_FLAG",
+              "OPERATOR_SB639_FLAG",
+              "FA_OPTION_CODE",
+              "RECORD_STATUS_CODE",
+              "EFILE_STATUS_CODE",
+              "EFILE_EFFECTIVE_DT",
+              "CREATE_BY",
+              "CREATE_DT",
+              "MODIFY_BY",
+              "MODIFY_DT"
+            ],
+            "data_rows": 78158,
+            "member_date": "2026-06-26T18:05:04",
+            "table": "OG_OPERATOR_DW_DATA_TABLE",
+            "uncompressed_bytes": 6836741,
+            "volume_units": {}
+          },
+          {
+            "columns": [
+              "OIL_GAS_CODE",
+              "DISTRICT_NO",
+              "LEASE_NO",
+              "DISTRICT_NAME",
+              "LEASE_NAME",
+              "OPERATOR_NO",
+              "OPERATOR_NAME",
+              "FIELD_NO",
+              "FIELD_NAME",
+              "WELL_NO",
+              "LEASE_OFF_SCHED_FLAG",
+              "LEASE_SEVERANCE_FLAG"
+            ],
+            "data_rows": 547604,
+            "member_date": "2026-06-26T18:05:08",
+            "table": "OG_REGULATORY_LEASE_DW_DATA_TABLE",
+            "uncompressed_bytes": 52793215,
+            "volume_units": {}
+          },
+          {
+            "columns": [
+              "OIL_GAS_CODE",
+              "DISTRICT_NO",
+              "LEASE_NO",
+              "OPERATOR_NO",
+              "FIELD_NO",
+              "CYCLE_YEAR_MONTH_MIN",
+              "CYCLE_YEAR_MONTH_MAX",
+              "DISTRICT_NAME",
+              "LEASE_NAME",
+              "OPERATOR_NAME",
+              "FIELD_NAME"
+            ],
+            "data_rows": 1130103,
+            "member_date": "2026-06-26T18:05:14",
+            "table": "OG_SUMMARY_MASTER_LARGE_DATA_TABLE",
+            "uncompressed_bytes": 120110001,
+            "volume_units": {}
+          },
+          {
+            "columns": [
+              "OIL_GAS_CODE",
+              "DISTRICT_NO",
+              "LEASE_NO",
+              "OPERATOR_NO",
+              "FIELD_NO",
+              "CYCLE_YEAR_MONTH_MIN",
+              "CYCLE_YEAR_MONTH_MAX",
+              "LEASE_NAME",
+              "OPERATOR_NAME",
+              "FIELD_NAME"
+            ],
+            "data_rows": 1121337,
+            "member_date": "2026-06-26T18:05:14",
+            "table": "OG_SUMMARY_ONSHORE_LEASE_DATA_TABLE",
+            "uncompressed_bytes": 115820298,
+            "volume_units": {}
+          },
+          {
+            "columns": [
+              "OIL_GAS_CODE",
+              "DISTRICT_NO",
+              "LEASE_NO",
+              "WELL_NO",
+              "API_COUNTY_CODE",
+              "API_UNIQUE_NO",
+              "ONSHORE_ASSC_CNTY",
+              "DISTRICT_NAME",
+              "COUNTY_NAME",
+              "OIL_WELL_UNIT_NO",
+              "WELL_ROOT_NO",
+              "WELLBORE_SHUTIN_DT",
+              "WELL_SHUTIN_DT",
+              "WELL_14B2_STATUS_CODE",
+              "WELL_SUBJECT_14B2_FLAG",
+              "WELLBORE_LOCATION_CODE"
+            ],
+            "data_rows": 819469,
+            "member_date": "2026-06-26T18:05:10",
+            "table": "OG_WELL_COMPLETION_DATA_TABLE",
+            "uncompressed_bytes": 58429189,
+            "volume_units": {}
+          }
+        ]
+      }
+    },
+    "well_gis_layers": {
+      "bytes": 176334332,
+      "file_count": 255,
+      "folder": "raw/gis/wells",
+      "newest_file_utc": "2026-07-01T19:19:45Z",
+      "oldest_file_utc": "2026-07-01T19:11:21Z"
+    },
+    "wellbore_query": {
+      "bytes": 479101960,
+      "file_count": 1,
+      "files": [
+        {
+          "bytes": 479101960,
+          "modified_utc": "2026-07-01T00:36:48Z",
+          "path": "raw/wellbore/query/OG_WELLBORE_EWA_Report.csv"
+        }
+      ],
+      "folder": "raw/wellbore/query",
+      "newest_file_utc": "2026-07-01T00:36:48Z",
+      "oldest_file_utc": "2026-07-01T00:36:48Z",
+      "wellbore": {
+        "columns_expected": 59,
+        "csv_rows": 1310392,
+        "first_row_fields": 59,
+        "header_row": false,
+        "newest_modified_dt": "2020-12-01",
+        "row_widths": {
+          "0": 3,
+          "1": 13,
+          "59": 1310371,
+          "93": 1,
+          "95": 4
+        },
+        "rows_with_59_fields": 1310371,
+        "rows_with_api_not_8_digits": 0
+      }
+    }
+  },
+  "wellbore_manual": {
+    "sha256": "b6ad3c8556c45555d054f9b86d0dce77593147390c0ccce1ed12ac5708655264",
+    "url": "https://www.rrc.texas.gov/media/di1mm5or/og_wellbore_ewadefinitionmanual2013-10-30_subscription.pdf"
+  }
+}
