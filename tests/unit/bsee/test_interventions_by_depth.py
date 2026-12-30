@@ -936,7 +936,11 @@ def test_utc_designators_keep_local_day_and_never_mix_timezones():
     assert dates(clocks).isna().all()
 
 
-def test_mixed_utc_suffixes_keep_all_approvals(tmp_path):
+@pytest.mark.parametrize(
+    "stamp",
+    ["2025-06-01T12:00:00+00", "12:00:00 UTC 06/01/2025", "20250601T120000Z"],
+)
+def test_mixed_utc_suffixes_keep_all_approvals(tmp_path, stamp):
     import count_interventions as ci
 
     from tests.unit.bsee import interventions_archives as fixture
@@ -947,7 +951,7 @@ def test_mixed_utc_suffixes_keep_all_approvals(tmp_path):
     main["ACC_STATUS_DATE"] = pd.to_datetime(
         main.ACC_STATUS_DATE, format="%m/%d/%Y"
     ).dt.strftime("%Y-%m-%dT12:00:00Z")
-    main.loc[2, "ACC_STATUS_DATE"] = "2025-06-01T12:00:00+00"
+    main.loc[2, "ACC_STATUS_DATE"] = stamp
     _replace_archive(data, fixture.APM, members)
     out = tmp_path / "output"
     ci.run(data, out)
@@ -956,3 +960,52 @@ def test_mixed_utc_suffixes_keep_all_approvals(tmp_path):
     counts = pd.read_csv(out / "counts_by_year_band_group.csv")
     work = counts.year.eq(2025) & counts.group.eq("workover and recompletion")
     assert counts.loc[work, "permits"].sum() == 1
+
+
+def test_mixed_timestamp_layouts_preserve_written_day():
+    from count_interventions import dates
+
+    values = pd.Series(
+        [
+            "2025-06-02T12:00:00Z",
+            "12:00:00 UTC 06/01/2025",
+            "20250601T233000-0500",
+            "00:30:00+05:30 06/02/2025",
+            "20250601T120000Z",
+            "06/02/2025",
+        ],
+        index=[3, 2, 3, 0, 4, 1],
+    )
+    expected = pd.Series(
+        pd.to_datetime(
+            [
+                "2025-06-02",
+                "2025-06-01",
+                "2025-06-01",
+                "2025-06-02",
+                "2025-06-01",
+                "2025-06-02",
+            ]
+        ),
+        index=values.index,
+    )
+    pd.testing.assert_series_equal(dates(values), expected)
+
+
+def test_zoned_clocks_and_invalid_timestamps_have_no_calendar_day():
+    from count_interventions import dates
+
+    values = pd.Series(
+        [
+            "12:00 UTC+00:00",
+            "12:00:00 GMT-05:00",
+            "12:00:00.123 UTC+0000",
+            "2025-02-29T12:00:00Z",
+            "2025-06-01T12:00:00+2400",
+            "2025-06-01T12:00:00+05:99",
+            "12:00:00-1265 06/01/2025",
+            "bad 06/01/2025",
+            "2025-06",
+        ]
+    )
+    assert dates(values).isna().all()

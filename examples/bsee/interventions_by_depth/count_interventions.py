@@ -15,9 +15,11 @@ import json
 import math
 import re
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
+from dateutil.parser import parse
 
 # Load the existing leaf utility without executing the data package's eager
 # imports of unrelated scrapers and assetutilities. This example is repo-local.
@@ -67,32 +69,34 @@ def band_from_feet(value):
 
 
 def dates(series):
-    """Normalize BSEE date or timestamp text in a Series. Invalid cells become NaT."""
+    """Return naive midnights for a Series of BSEE date or timestamp strings.
+
+    Require a complete numeric or named-month date, with an optional clock
+    on either side. Missing, non-text and invalid cells give NaT.
+    """
     if not isinstance(series, pd.Series):
         raise TypeError("expected a Series of BSEE date strings")
-    # Pandas supplies today's date for clocks and interprets numbers as Unix
-    # nanoseconds. Match the whole clock so a date on either side survives.
-    text = (
-        series.map(lambda v: v if isinstance(v, str) else None)
-        .astype("string")
-        .str.strip()
-    )
-    clock = text.str.fullmatch(
-        r"(?i)\d{1,2}(?::\d{1,2}(?::\d{1,2}(?:[.,]\d+)?)?)?(?:\s*[ap]\.?m\.?)?"
-        r"(?:\s*(?:[a-z]+|[+-]\d{2}(?::?\d{2})?))?",
-        na=False,
-    )
-    text = text.where(text.str.contains(r"\d", na=False) & ~clock)
-    # Keep the local calendar day: drop every zone designator that follows a
-    # clock (Z, a 1-5 letter abbreviation such as UTC or GMT, or a +HH, +HHMM
-    # or +HH:MM offset), so no cell is parsed timezone-aware and none is shifted.
-    text = text.str.replace(
-        r"(\d:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:\s*[AaPp]\.?[Mm]\.?)?)\s*"
-        r"(?:(?![AaPp]\.?[Mm]\.?$)[A-Za-z]{1,5}|[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)$",
-        r"\1",
-        regex=True,
-    )
-    return pd.to_datetime(text, format="mixed", errors="coerce").dt.normalize()
+    text = series.map(lambda v: v.strip() if isinstance(v, str) else None)
+    # Parse distinct stamps independently. A complete date is invariant to
+    # the parser's defaults. Change all three fields to catch partial dates
+    # and clocks with or without zones, without relying on today's date.
+    days = {}
+    for stamp in text.dropna().unique():
+        # dateutil carries excess offset minutes into hours. Check them
+        # before parsing, excluding the year in M-D-YYYY dates.
+        if re.search(r"(?<!-\d)(?<!-\d\d)[+-]\d\d:?[6-9]\d\b", stamp):
+            continue
+        try:
+            local = parse(
+                stamp, default=datetime(2000, 1, 1), tzinfos=lambda name, offset: offset
+            )
+            local.utcoffset()  # Validate the offset without converting to UTC.
+            other = parse(stamp, default=datetime(2004, 2, 2), ignoretz=True)
+        except (ValueError, OverflowError):
+            continue
+        if local.date() == other.date():
+            days[stamp] = local.date()
+    return pd.to_datetime(text.map(days), errors="coerce")
 
 
 def read_table(data_dir, archive, member, columns=None, encoding="cp1252"):
