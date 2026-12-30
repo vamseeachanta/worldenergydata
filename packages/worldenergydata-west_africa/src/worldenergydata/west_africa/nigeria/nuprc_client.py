@@ -459,7 +459,8 @@ def _parse_blend_rows_from_table(
 # A comma is read only as a thousands separator in groups of three, with a
 # dot as the decimal point. Other commas ("12,5", "1.234,5") are ambiguous
 # and are not guessed: stripping them read "12,5" kbd as 125 kbd.
-_COMMA_GROUPED = re.compile(r"^\d{1,3}(?:,\d{3})+(?:\.\d+)?$")
+# A leading zero makes "0,125" ambiguous even with three digits after the comma.
+_COMMA_GROUPED = re.compile(r"^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$")
 
 
 def _parse_volume(volume_raw: str) -> float:
