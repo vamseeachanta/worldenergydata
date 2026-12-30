@@ -49,8 +49,11 @@ def discover_resources(payload: dict) -> Discovery:
     package = payload["result"]
     if not isinstance(package.get("id"), str) or not package["id"].strip():
         raise ValueError("CKAN package id is required")
+    items = package.get("resources", [])
+    if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+        raise ValueError("CKAN resources must be an array of objects")
     resources = []
-    for item in package.get("resources", []):
+    for item in items:
         if str(item.get("format", "")).casefold() != "csv":
             continue
         url = item.get("url", "")
@@ -59,7 +62,7 @@ def discover_resources(payload: dict) -> Discovery:
         size = item.get("size")
         if type(size) is not int or size < 0:
             size = None
-        if not item.get("id"):
+        if not isinstance(item.get("id"), str) or not item["id"].strip():
             raise ValueError("CSV resource id is required")
         resources.append(Resource(item["id"], url, size))
     resources.sort(
