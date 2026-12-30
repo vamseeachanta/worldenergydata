@@ -39,6 +39,8 @@ from math import fsum, isfinite
 from numbers import Real
 from typing import Literal, cast
 
+import numpy as np
+
 Denominator = Literal["md", "tvd"]
 
 REFERENCE_BAND = {
@@ -63,9 +65,16 @@ DEPTH_COLUMNS = {"md": "MAX_BH_TOTAL_MD", "tvd": "MAX_WELL_BORE_TVD"}
 
 
 def _valid_number(value: object, *, depth: bool = False) -> bool:
-    if isinstance(value, bool) or not isinstance(value, Real):
+    """Accept finite nonnegative real scalars. The bool flag requires positive depth."""
+    if not isinstance(depth, bool):
         return False
-    number = float(value)
+    # NumPy durations are Real too, and nanoseconds even convert to float.
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
+        return False
+    try:
+        number = float(value)
+    except OverflowError:
+        return False
     return isfinite(number) and (number > 0 if depth else number >= 0)
 
 
