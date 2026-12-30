@@ -34,9 +34,8 @@ independent review of their depths before any future release.
 The builder leaves disputed water depths blank. Of 431 missing values,
 413 were absent and 18 were withheld after review. The screen included
 every field at or above 3,000 m. Source checks are dated 30 December 2026.
-The first eight rows below are this revision's corrections, taken from the
-second reader's review of 30 December 2026 (sources linked there, assumed,
-not reopened by the worker). Kaliakra, Zapffe and the first-production
+The first eight rows below are this revision's corrections. Their sources
+were opened and the quoted figures read on 30 December 2026. Kaliakra, Zapffe and the first-production
 evidence were checked against the linked publications on 30 December 2026.
 Earlier rows rely on prior reviews.
 
@@ -74,19 +73,22 @@ Earlier rows rely on prior reviews.
 The table publishes no fluid, discovery year or first production year.
 The loader returns `None` for `fluid_type` and `year_first_oil`.
 
-The fluid label marks known oil fields as gas: Alma and Galia, Avaldsnes,
-Balnaves, Barra (Melville), Cyrus, Duart, Bittern and Laminaria
-([UK significant discoveries, 2016](https://assets.publishing.service.gov.uk/media/5a80e749e5274a2e87dbc793/Significant_Discoveries_August_2016.pdf);
-[Geoscience Australia](https://www.ga.gov.au/bigobj/GA6111.pdf#page=63)).
-The 1,609 populated labels could not all be screened against regulator records.
+The fluid label marks known oil fields as gas. The
+[UK significant discoveries list, 2016](https://assets.publishing.service.gov.uk/media/5a80e749e5274a2e87dbc793/Significant_Discoveries_August_2016.pdf)
+classifies Alma, Barra, Cyrus and Duart as oil and Bittern as oil and gas.
+[Geoscience Australia](https://www.ga.gov.au/bigobj/GA6111.pdf#page=63)
+calls Laminaria an oil field. Galia, Avaldsnes and Balnaves were reported as
+oil in review (assumed, not checked here). The 1,609 populated labels could
+not all be screened against regulator records.
 
 The discovery year can be a later appraisal or production date. Wenlock
 shows 2007, its first production; its
 [decommissioning programme, p. 8](https://assets.publishing.service.gov.uk/media/621630bae90e0710ad0e3e93/Wenlock_DP.pdf#page=8)
-gives discovery in 1974. Alma shows 1990 against 1971, Fyne 2008 against
-1986, Thebaud 1998 against 1972 and Seven Seas 2007 against 1991. The
-1,317 populated years could not all be checked. These sources are cited
-from the second reader's review (assumed, not reopened by the worker).
+gives discovery in 1974. In the UK list, Alma shows 1990 against
+August 1971, Fyne 2008 against December 1986 and Seven Seas 2007 against
+May 1991. Geoscience Australia gives October 1994 for Laminaria (1995 in
+the table). Thebaud (1998 against 1972) was reported in review (assumed,
+not checked here). The 1,317 populated years could not all be checked.
 
 The catalogue's first production year often dates a project phase or a
 restart, not the field's first oil. Examples: Heather shows 2013, but its
