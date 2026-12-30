@@ -50,6 +50,11 @@ modules:
     license: "US Government Public Domain"
     default_update_frequency: quarterly
     datasets:
+      gulf_uptime:
+        source_url: https://www.data.bsee.gov/Main/OGOR-A.aspx
+        update_frequency: on_demand
+        refresh_command: python scripts/bsee/build_gulf_uptime.py --download --raw-dir <new_directory>
+        notes: "OGOR-A, boreholes and end-of-operations reports. See data/modules/bsee/gulf_uptime/sources.csv for inputs and README.md for the observation window."
       well_data:
         source_url: https://www.data.bsee.gov/Well/Files/APDRawData.zip
       production:

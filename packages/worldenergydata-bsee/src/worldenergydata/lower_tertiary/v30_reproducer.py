@@ -7,7 +7,7 @@ ABOUTME: Uses V30 assumptions and methodology for WRK-009 repeatability verifica
 from __future__ import annotations
 
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date
 from pathlib import Path
 
@@ -145,6 +145,15 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
     Reads yearly OGOR-A archives, parses the fixed-width CSV, and returns
     a DataFrame with normalised LEASE_NUMBER, MON_O_PROD_VOL, and date.
     """
+    paths = (
+        OGOR_ZIP_DIR / f"ogora{year}delimit.zip"
+        for year in range(start_year, end_year + 1)
+    )
+    return load_ogor_archives(path for path in paths if path.exists())
+
+
+def load_ogor_archives(paths: Iterable[Path]) -> pd.DataFrame:
+    """Read explicit OGOR-A files, including the unsuffixed current release."""
     column_names = [
         "LEASE_NUMBER",
         "COMPLETION_NAME",
@@ -168,10 +177,7 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
     ]
 
     frames: list[pd.DataFrame] = []
-    for year in range(start_year, end_year + 1):
-        zip_path = OGOR_ZIP_DIR / f"ogora{year}delimit.zip"
-        if not zip_path.exists():
-            continue
+    for zip_path in paths:
         with zipfile.ZipFile(zip_path, "r") as archive:
             parts = []
             for member in archive.infolist():

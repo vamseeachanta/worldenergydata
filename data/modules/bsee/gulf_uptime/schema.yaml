@@ -1,0 +1,47 @@
+# Every row uses the same snapshot, recorded in sources.csv and the catalog.
+retrieved_on: '2026-12-30'
+nullable: []
+domains:
+  tree: [dry, subsea, unlabelled]
+  tree_basis: [eor, borehole, both, conflict, insufficient]
+  depth_band: [shelf_lt_500, band_500_3000, band_3000_5000, band_5000_10000, band_gt_10000, unknown]
+  scenario: [all, no_storms, split_12m]
+  month: YYYY-MM
+  percent: decimal from 0 to 100
+  count: nonnegative integer
+tables:
+  wells.csv:
+    key: [API_WELL_NUMBER]
+    columns:
+      API_WELL_NUMBER: string of 12 digits
+      depth_band: depth_band
+      tree: tree
+      tree_basis: tree_basis
+      first_month: month
+      last_month: month
+      months: count
+      missing_months: count
+      producing_days: count
+      calendar_days: count
+      uptime_pct: percent
+      low_confidence: boolean
+  overall.csv:
+    key: [tree, scenario]
+    columns: &distribution
+      tree: tree
+      scenario: scenario
+      wells: count
+      p10_pct: percent
+      median_pct: percent
+      p90_pct: percent
+  annual.csv:
+    key: [tree, depth_band, year, scenario]
+    columns:
+      <<: *distribution
+      depth_band: depth_band
+      year: integer calendar year
+  sources.csv:
+    key: [source_url]
+    columns:
+      source_url: HTTPS URL
+      sha256: 64 lowercase hexadecimal characters
