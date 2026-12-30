@@ -1,13 +1,22 @@
 """Small offline FactPages exports with deliberately misleading field names."""
 
+import io
+import json
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
 
-from scripts.field_development.build_norway import held_out_errors, parse_cpi, report
+from scripts.field_development import build_norway
+from scripts.field_development.build_norway import (
+    held_out_errors,
+    parse_cpi,
+    refresh,
+    report,
+)
 from worldenergydata.sodir.field_development import build_tables
 
 FOLDER = Path(__file__).resolve().parents[3] / "data/modules/field_development/norway"
@@ -217,3 +226,163 @@ def test_snapshot_reports_complete_and_partial_results_separately(capsys):
     assert "105 complete" in full and "45.4%" in full and "63.5%" in full
     assert "121 including incomplete" in partial
     assert "46.4%" in partial and "60.1%" in partial
+
+
+def _five_fields():
+    return pd.DataFrame(
+        {
+            "field_id": range(1, 6),
+            "water_depth_m": [10, 20, 10, 20, 20],
+            "recoverable_mmboe_hindsight": [1, 1, 2, 2, 4],
+            "through_plus3_real_mnok": [1, 2, 2, 4, 80],
+        }
+    )
+
+
+def test_holdout_refuses_fits_without_enough_training_fields(inputs):
+    # One eligible field leaves an empty training set. lstsq then returns
+    # zeros and the old code reported a 98% error against a 1 MNOK guess.
+    with pytest.raises(ValueError, match="training"):
+        held_out_errors(build_tables(**inputs)[0])
+    collinear = _five_fields().assign(water_depth_m=10)
+    with pytest.raises(ValueError, match="collinear"):
+        held_out_errors(collinear)
+
+
+def test_holdout_drops_missing_values_in_nullable_columns():
+    default = held_out_errors(pd.read_csv(FOLDER / "fields.csv"))
+    nullable = held_out_errors(
+        pd.read_csv(FOLDER / "fields.csv", dtype_backend="numpy_nullable")
+    )
+    assert len(nullable) == len(default) == 105
+    pd.testing.assert_frame_equal(nullable, default, check_index_type=False)
+    fields = _five_fields()
+    fields.loc[5] = [6, 20, None, 7]
+    fields = fields.astype("Int64")
+    assert held_out_errors(fields).index.tolist() == [1, 2, 3, 4, 5]
+
+
+def test_holdout_accepts_int32_and_skips_nan():
+    fields = _five_fields().astype(np.int32)
+    expected = held_out_errors(_five_fields())
+    pd.testing.assert_frame_equal(
+        held_out_errors(fields), expected, check_index_type=False
+    )
+    fields = _five_fields()
+    fields.loc[5] = [6, 20, np.nan, 7]
+    assert fields.recoverable_mmboe_hindsight.dtype == float
+    fields["field_id"] = fields.field_id.astype(int)
+    pd.testing.assert_frame_equal(held_out_errors(fields), expected)
+
+
+@pytest.mark.parametrize(
+    "column",
+    [
+        [True] * 5,
+        [1j] * 5,
+        pd.to_datetime(["2020"] * 5),
+        pd.to_timedelta([1] * 5, unit="D"),
+        [np.timedelta64(1, "D")] * 5,
+        ["1", "2", "3", "4", "x"],
+        [None] * 5,
+        [1, 2, 3, 4, np.inf],
+    ],
+)
+def test_holdout_refuses_values_that_are_not_real_numbers(column):
+    fields = _five_fields()
+    fields["water_depth_m"] = pd.Series(column, dtype=None)
+    with pytest.raises(ValueError):
+        held_out_errors(fields)
+
+
+@pytest.mark.parametrize("target", [None, True, 3, "missing"])
+def test_holdout_refuses_unknown_target(target):
+    with pytest.raises(ValueError, match="target"):
+        held_out_errors(_five_fields(), target)
+
+
+def test_holdout_refuses_missing_or_duplicate_field_ids():
+    fields = _five_fields().astype({"field_id": float})
+    fields.loc[0, "field_id"] = np.nan
+    with pytest.raises(ValueError, match="missing key"):
+        held_out_errors(fields)
+    fields.loc[0, "field_id"] = 2
+    with pytest.raises(ValueError, match="duplicate"):
+        held_out_errors(fields)
+
+
+def _offline_sources(monkeypatch, inputs, **empty):
+    exports = {
+        "field_investment_yearly": inputs["investment"],
+        "field_reserves": inputs["reserves"],
+        "facility_fixed": inputs["facilities"],
+        "field_production_yearly": inputs["production"],
+    }
+    for name in empty:
+        exports[name] = exports[name].iloc[:0]
+    cpi = sorted(inputs["cpi"].items())
+    payload = {
+        "dimension": {
+            "Tid": {"category": {"index": {str(y): i for i, (y, _) in enumerate(cpi)}}},
+            "ContentsCode": {"category": {"index": {"KpiAar": 0}}},
+        },
+        "value": [value for _, value in cpi],
+    }
+    monkeypatch.setattr(build_norway, "_export", lambda table: exports[table].copy())
+    monkeypatch.setattr(
+        build_norway,
+        "urlopen",
+        lambda url, timeout: io.BytesIO(json.dumps(payload).encode()),
+    )
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        "field_investment_yearly",
+        "field_reserves",
+        "facility_fixed",
+        "field_production_yearly",
+    ],
+)
+def test_refresh_keeps_snapshot_when_a_source_is_empty(
+    tmp_path, monkeypatch, inputs, table
+):
+    for name in ("fields", "investment_yearly"):
+        (tmp_path / f"{name}.csv").write_text("saved\n")
+    _offline_sources(monkeypatch, inputs, **{table: True})
+    with pytest.raises(ValueError, match="snapshot kept"):
+        refresh(tmp_path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "fields.csv",
+        "investment_yearly.csv",
+    ]
+    for name in ("fields", "investment_yearly"):
+        assert (tmp_path / f"{name}.csv").read_text() == "saved\n"
+
+
+def test_refresh_replaces_both_tables_from_full_sources(tmp_path, monkeypatch, inputs):
+    (tmp_path / "fields.csv").write_text("saved\n")
+    _offline_sources(monkeypatch, inputs)
+    refresh(tmp_path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "fields.csv",
+        "investment_yearly.csv",
+    ]
+    assert pd.read_csv(tmp_path / "fields.csv").field_id.tolist() == [7, 8]
+    assert len(pd.read_csv(tmp_path / "investment_yearly.csv")) == 10
+
+
+def test_report_refuses_tables_without_comparable_fields(tmp_path):
+    for name in ("fields", "investment_yearly"):
+        header = pd.read_csv(FOLDER / f"{name}.csv", nrows=0)
+        header.to_csv(tmp_path / f"{name}.csv", index=False)
+    with pytest.raises(ValueError):
+        report(tmp_path)
+
+
+@pytest.mark.parametrize("folder", [None, True, 3, ""])
+def test_refresh_and_report_refuse_non_paths(folder):
+    for function in (refresh, report):
+        with pytest.raises(TypeError, match="path"):
+            function(folder)

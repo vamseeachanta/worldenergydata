@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import urlopen
@@ -11,7 +12,7 @@ from urllib.request import urlopen
 import numpy as np
 import pandas as pd
 
-from worldenergydata.sodir.field_development import build_tables
+from worldenergydata.sodir.field_development import _check_key, build_tables
 
 OUTPUT = Path(__file__).resolve().parents[2] / "data/modules/field_development/norway"
 FACTPAGES = (
@@ -45,43 +46,104 @@ def _export(table: str) -> pd.DataFrame:
         return pd.read_csv(response, encoding="utf-8-sig")
 
 
-def refresh(folder: Path) -> None:
+def _folder(folder: str | os.PathLike) -> Path:
+    if not isinstance(folder, (str, os.PathLike)) or not str(folder).strip():
+        raise TypeError(f"folder must be a path, not {folder!r}")
+    return Path(folder)
+
+
+def refresh(folder: str | os.PathLike) -> None:
+    """Fetch all five sources. Replace neither table unless every one has rows."""
+    folder = _folder(folder)
     read_on = datetime.now(timezone.utc).date()
     with urlopen(CPI, timeout=60) as response:
         cpi = parse_cpi(json.load(response))
-    fields, annual = build_tables(
-        _export("field_investment_yearly"),
-        _export("field_reserves"),
-        _export("facility_fixed"),
-        _export("field_production_yearly"),
-        cpi,
-        read_on=read_on,
-    )
+    tables = {
+        name: _export(name)
+        for name in (
+            "field_investment_yearly",
+            "field_reserves",
+            "facility_fixed",
+            "field_production_yearly",
+        )
+    }
+    # An outage or a changed query can return a header without records. Stop
+    # before writing, so the saved snapshot is never replaced by empty tables.
+    empty = [name for name, table in tables.items() if table.empty]
+    if empty or not cpi:
+        raise ValueError(f"no records in {empty or ['CPI']}; snapshot kept")
+    fields, annual = build_tables(*tables.values(), cpi, read_on=read_on)
+    if fields.empty or annual.empty:
+        raise ValueError("no investment fields built; snapshot kept")
     folder.mkdir(parents=True, exist_ok=True)
+    staged = []
     for frame, name in [(fields, "fields"), (annual, "investment_yearly")]:
-        frame.round(6).to_csv(folder / f"{name}.csv", index=False, lineterminator="\n")
+        path = folder / f"{name}.csv.tmp"
+        frame.round(6).to_csv(path, index=False, lineterminator="\n")
+        staged.append(path)
+    for path in staged:
+        os.replace(path, path.with_suffix(""))
 
 
 def held_out_errors(
     fields: pd.DataFrame, target: str = "through_plus3_real_mnok"
 ) -> pd.DataFrame:
-    """Leave each field out of both fits. Return absolute errors as fractions."""
+    """Leave each field out of both fits. Return absolute errors as fractions.
+
+    ``fields`` needs a unique, non-missing ``field_id`` and real numeric volume,
+    depth and ``target`` columns (NumPy or nullable pandas integers or floats).
+    Missing values and values <= 0 drop that field. Boolean, complex, datetime,
+    timedelta, text and infinite values are refused. Every holdout needs at
+    least three training fields of full rank for the three-term regression.
+    """
+    if not isinstance(fields, pd.DataFrame):
+        raise TypeError("fields must be a DataFrame")
+    if not isinstance(target, str) or target not in fields:
+        raise ValueError(f"target must name a column, not {target!r}")
+    _check_key(fields, "field_id")
     columns = ["recoverable_mmboe_hindsight", "water_depth_m", target]
-    values = fields.set_index("field_id", verify_integrity=True)[columns]
-    values = values.loc[(values > 0).all(axis=1)]
-    volume, depth, cost = values.to_numpy(dtype=float).T
+    arrays = []
+    for column in columns:
+        series = fields[column]
+        kinds = pd.api.types
+        if (
+            not kinds.is_numeric_dtype(series)
+            or kinds.is_bool_dtype(series)
+            or kinds.is_complex_dtype(series)
+        ):
+            raise ValueError(f"{column} must be real numbers, not {series.dtype}")
+        # Nullable columns hold pd.NA, which comparisons skip rather than
+        # reject. Turn every missing entry into NaN before testing positivity.
+        array = series.astype("Float64").to_numpy(dtype=float, na_value=np.nan)
+        if np.isinf(array).any():
+            raise ValueError(f"{column} has infinite values")
+        arrays.append(array)
+    values = np.column_stack(arrays)
+    keep = (values > 0).all(axis=1)  # NaN > 0 is False
+    index = pd.Index(fields.field_id[keep], name="field_id")
+    volume, depth, cost = values[keep].T
     design = np.column_stack((np.ones(len(cost)), np.log(volume), np.log(depth)))
     errors = []
     for i in range(len(cost)):
         train = np.arange(len(cost)) != i
+        # An empty or collinear training set gives no meaningful fit.
+        width = design.shape[1]
+        if train.sum() < width or np.linalg.matrix_rank(design[train]) < width:
+            raise ValueError(
+                f"holding out field {index[i]} leaves {train.sum()} training "
+                "fields, too few or collinear for the regression"
+            )
         beta = np.linalg.lstsq(design[train], np.log(cost[train]), rcond=None)[0]
         regression = np.exp(design[i] @ beta)
         per_boe = volume[i] * np.median(cost[train] / volume[train])
         errors.append((abs(regression / cost[i] - 1), abs(per_boe / cost[i] - 1)))
-    return pd.DataFrame(errors, index=values.index, columns=["regression", "per_boe"])
+    return pd.DataFrame(
+        errors, index=index, columns=["regression", "per_boe"], dtype=float
+    )
 
 
-def report(folder: Path) -> None:
+def report(folder: str | os.PathLike) -> None:
+    folder = _folder(folder)
     fields = pd.read_csv(folder / "fields.csv")
     annual = pd.read_csv(folder / "investment_yearly.csv")
     matched = fields.query("recoverable_mmboe_hindsight > 0 and water_depth_m > 0")
@@ -103,6 +165,8 @@ def report(folder: Path) -> None:
         ("complete", held_out_errors(fields)),
         ("including incomplete", held_out_errors(fields, "available_real_mnok")),
     ):
+        if errors.empty:
+            raise ValueError(f"no {label} histories to compare")
         print(
             f"{len(errors)} {label} histories, held-out median absolute "
             f"percentage error {errors.regression.median():.1%} for log regression "

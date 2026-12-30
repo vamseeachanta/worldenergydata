@@ -56,10 +56,14 @@ Of the 142 IDs, 141 show positive spend. HUGIN SATELLITTER has only zeros
 and zero recoverable volume. Twelve IDs lack positive facility depths.
 
 The join gives 122 producing fields with positive volume and depth.
-BALDER started production in 1991 and first shows positive spend in 1995,
-leaving zero through 1994. Counting positive spending through year three
-wherever available gives 121. Fifteen fields still lack the end of the
-window and GRANE lacks 1997 and 1998. Their full-window costs stay blank.
+BALDER's first positive output is 0.129 million Sm³ oe in 1991, which
+sets its `first_production_year`. That was test output from the Petrojarl 1
+production ship ([Norwegian Petroleum Museum](https://www.norskolje.museum.no/wp-content/uploads/2016/02/3467_4ab0bdf25ed942b6a08bd4a8980794c4.pdf#page=3)).
+The field came on stream in 1999 and has been producing since 2 October
+1999 ([Sodir field page](https://factpages.sodir.no/en/field/PageView/All/43562)).
+Its first positive spend is in 1995, so its window through 1994 sums to zero.
+Counting positive spending through year three wherever available gives 121.
+Fifteen fields still lack the end of the window and GRANE lacks 1997 and 1998. Their full-window costs stay blank.
 
 For each field in turn, hold it out and fit ordinary least squares to log
 real cost using an intercept, log recoverable volume and log depth. Compare
@@ -81,8 +85,11 @@ measure forecast accuracy at sanction.
 From the repository root with the project environment active, run
 `python scripts/field_development/build_norway.py` to fetch all five sources.
 Use `--output DIRECTORY` to compare a refresh with this snapshot.
+A refresh stops without writing if any source returns no records, and
+replaces the two CSVs only after both are written in full.
 Run `python scripts/field_development/build_norway.py --check` to repeat the
-counts and cost check offline from the two CSVs.
+counts and cost check offline from the two CSVs. The check stops if
+any held-out fit would have fewer than three independent training fields.
 
 ## Continual improvement
 
