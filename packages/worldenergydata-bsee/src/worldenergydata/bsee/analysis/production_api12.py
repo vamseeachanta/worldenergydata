@@ -555,22 +555,21 @@ class ProductionAPI12Analysis:
     def extract_block_mapping(self, cfg):
         """Extract block to API12 well mapping from configuration."""
         mapping = {}
+        assigned = {}
         for group in cfg.get("data", {}).get("groups", []):
-            block_ids = []
-            block_id = (
-                group["bottom_block"].get("number")
-                if group["bottom_block"] is not None
-                else None
-            )
-            if block_id is not None:
-                block_ids.append(block_id)
-            api12s = group.get("api12", [])
-            for block in block_ids:
-                block_str = str(block)
-                api12_strs = [str(api12) for api12 in api12s]
-                mapping[block_str] = list(
-                    dict.fromkeys(mapping.get(block_str, []) + api12_strs)
-                )
+            number = (group["bottom_block"] or {}).get("number")
+            if number is None:
+                continue
+            block = str(number)
+            wells = mapping.setdefault(block, [])
+            for api in map(str, group.get("api12", [])):
+                if api not in assigned:
+                    assigned[api] = block
+                    wells.append(api)
+                elif assigned[api] != block:
+                    raise ValueError(
+                        f"API {api} assigned to blocks {assigned[api]} and {block}"
+                    )
         return mapping
 
     def convert_block_to_field(self, df_block: pd.DataFrame) -> pd.DataFrame:

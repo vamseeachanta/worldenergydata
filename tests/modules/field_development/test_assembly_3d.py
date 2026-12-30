@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 # Skip the whole module (incl. the cadquery-importing modules under test) if the
@@ -163,3 +164,68 @@ def test_manifold_step_export(tmp_path: Path):
     out = export_manifold_step(assy, tmp_path / "manifold.step")
     assert out.exists() and out.stat().st_size > 0
     assert "ISO-10303" in out.read_text(encoding="utf-8", errors="ignore")[:200]
+
+
+@pytest.mark.parametrize("count", [-2, 0, True, 2.5])
+@pytest.mark.parametrize("operation", [mooring_total_length_m, build_mooring_spread])
+def test_mooring_requires_positive_integer(operation, count):
+    with pytest.raises(ValueError, match="n_lines"):
+        operation(count, 10, -10, 310, 410)
+
+
+@pytest.mark.parametrize("operation", [mooring_total_length_m, build_mooring_spread])
+@pytest.mark.parametrize(
+    "geometry",
+    [
+        (10, -10, 310, -410),
+        (10, -10, 310, 5),
+        (10, -10, 310, 10),
+        (-10, -10, 310, 410),
+        (10, -10, -310, 410),
+        (10, 1, 310, 0),
+    ],
+)
+def test_impossible_mooring_geometry(operation, geometry):
+    with pytest.raises(ValueError):
+        operation(4, *geometry)
+
+
+@pytest.mark.parametrize("depth", [math.nan, math.inf])
+def test_mooring_finite_depth(depth):
+    with pytest.raises(ValueError):
+        mooring_total_length_m(4, 10, -10, 310, depth)
+
+
+def test_mooring_four_500_m_lines():
+    assert mooring_total_length_m(4, 10, -10, 310, 410) == 2000
+
+
+@pytest.mark.parametrize("diameter", [True, 0, math.inf])
+def test_invalid_mooring_diameter(diameter):
+    with pytest.raises(ValueError, match="diameter"):
+        build_mooring_spread(4, 10, -10, 310, 410, diameter)
+
+
+def test_mooring_distinguishes_numpy_counts_from_durations():
+    args = [np.int32(x) for x in (4, 10, -10, 310, 410)]
+    assert mooring_total_length_m(*args) == 2000
+    assert mooring_total_length_m(*args[:-1], np.uint32(410)) == 2000
+    for invalid in (
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        True,
+        np.bool_(True),
+        np.nan,
+        np.ma.masked,
+        None,
+        1j,
+        "1",
+    ):
+        for index in range(len(args)):
+            bad = args.copy()
+            bad[index] = invalid
+            for operation in (mooring_total_length_m, build_mooring_spread):
+                with pytest.raises(ValueError):
+                    operation(*bad)
+        with pytest.raises(ValueError, match="diameter"):
+            build_mooring_spread(*args, line_diameter_m=invalid)

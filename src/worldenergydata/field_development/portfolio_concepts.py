@@ -145,7 +145,7 @@ def concept_for(field_id: str) -> Optional[FieldConcept]:
     rejected (→ ``None``).
     """
     if field_id == "julia":
-        concept: Optional[FieldConcept] = _JULIA
+        concept: Optional[FieldConcept] = _JULIA.model_copy(deep=True)
     elif field_id in _RESEARCH_NAME:
         concept = _load_research_concept(_RESEARCH_NAME[field_id])
     else:
