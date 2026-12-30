@@ -368,6 +368,42 @@ def _overlaps(matrix: dict) -> list[tuple[str, str]]:
     ]
 
 
+@pytest.mark.parametrize("fast", [False, True])
+def test_audit_suite_covers_the_always_on_curation_test_once(fast):
+    matrix = selector.to_matrix(
+        ["tests/unit/audit/test_curation_report.py"], ROOT, fast=fast
+    )
+    targets = [t for shard in matrix["include"] for t in shard["targets"].split()]
+    assert "tests/unit/audit" in targets
+    assert not _overlaps(matrix)
+
+
+def test_matrix_requires_relative_paths_directory_and_boolean_mode(tmp_path):
+    import numpy as np
+
+    invalid_values = (
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.int32(1),
+        np.timedelta64(1, "s"),
+        np.datetime64("2020-01-01"),
+        1j,
+        "../outside",
+    )
+    for invalid in invalid_values:
+        with pytest.raises(ValueError, match="fast"):
+            selector.to_matrix([], tmp_path, fast=invalid)
+    for invalid in (True, *invalid_values):
+        with pytest.raises(ValueError, match="changed"):
+            selector.to_matrix(invalid, tmp_path)
+        with pytest.raises(ValueError, match="changed"):
+            selector.to_matrix([invalid], tmp_path)
+        with pytest.raises(ValueError, match="root"):
+            selector.to_matrix([], invalid)
+
+
 def test_no_selected_test_path_runs_in_two_shards():
     """Slots, the remaining matrix and the PR gate never repeat a test path."""
     files = subprocess.run(
