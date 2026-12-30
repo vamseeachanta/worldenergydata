@@ -109,6 +109,12 @@ Setup: DuckDB 2.0.1, Python 3.12, a 4-vCPU sandbox, best of 5 runs.
 | same | PA/TA boreholes | 34,378 | 34,378 | yes | | |
 | Status-code counts (pandas `read_csv` + `value_counts`) | 10 codes, 57,533 rows | identical dict | identical dict | yes | 0.258 | 0.071 |
 
+To check the mixed-region fixture with DuckDB installed, run
+`python -m pytest -v tests/unit/oss_pilots/test_duckdb_bsee_wells_pilot.py -k "abandon_context or status_counts"`.
+Both SQL comparisons passed with DuckDB 2.0.1. After trimming whitespace and excluding one blank status,
+DuckDB and pandas counted 3 PA, 1 TA, 1 COM and 1 ST. Including the Pacific TA gives
+(3 + 1) / 6 × 100 = 66.7% to one decimal place, matching `compute_abandon_context`.
+
 The published abandon page (`reports/lower_tertiary/lifecycle/norms/abandon.html`) labels its result
 as Gulf-only (33,688 of 57,278, or 58.8 %). It uses an earlier snapshot. Both engines agree on the
 current file, and the pilot does not rebuild the page. Whether to refresh the page is a separate decision.
