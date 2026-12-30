@@ -172,7 +172,9 @@ def _load_bundle(bundle_dir: Path) -> dict[str, Any]:
     return {
         "context": _read_json(required["context"]),
         "summary": _read_json(required["summary"]),
-        "structures": pd.read_csv(required["structures"]),
+        "structures": pd.read_csv(
+            required["structures"], dtype={"structure_name": "string"}
+        ),
         "pipeline_segments": pd.read_csv(required["pipeline_segments"], dtype="string"),
         "appurtenances": pd.read_csv(
             required["appurtenances"], dtype={"segment_number": "string"}
