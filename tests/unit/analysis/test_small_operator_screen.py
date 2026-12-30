@@ -569,8 +569,53 @@ def test_missing_vintage_excluded_and_inventory_mismatch_rejected():
         run_screen(data, config())
 
 
-def test_validation_pass_missing_well_and_duplicate():
-    """TP=1,TN=1 gives recall=1,FPR=0; unknown case cannot pass."""
+def test_inclusive_deficit_threshold_changes_validation_outcome():
+    data, policy = inputs(), config()
+    data["wells"] = [
+        well("a", [8] * 3),
+        well("b", [5] * 3, "op-b"),
+        well("c", [15] * 3, "op-b"),
+    ]
+    data["validation_cases"] = [
+        {"well_key": "a", "known_good": False, "source": "Synthetic control"},
+        {"well_key": "b", "known_good": True, "source": "Synthetic positive"},
+    ]
+    policy["thresholds"]["underperformance"] = 0.2
+    result = run_screen(data, policy)
+    assert target(result)["score"] == 1
+    assert result["validation"]["false_positive_rate"] == 1
+    assert result["validation"]["status"] == "FAIL"
+    policy["thresholds"]["underperformance"] = 0.20000000001
+    assert target(run_screen(data, policy))["score"] == 0
+
+
+@pytest.mark.parametrize("prediction", ["False", math.nan, 1, None])
+def test_nonboolean_prediction_cannot_pass(prediction):
+    rows, cases = _validation_inputs()
+    rows[0]["candidate"] = prediction
+    gate = validate_cases(rows, cases, config()["validation"])
+    assert gate["status"] == "NOT_EVALUATED"
+    assert gate["unevaluated_cases"] == ["a"]
+
+
+def test_duplicate_prediction_cannot_override_control():
+    rows, cases = _validation_inputs()
+    rows.insert(0, {**rows[1], "candidate": True})
+    for ordered in (rows, rows[::-1]):
+        with pytest.raises(ValueError, match="duplicate"):
+            validate_cases(ordered, cases, config()["validation"])
+
+
+@pytest.mark.parametrize("limit", ["min_recall", "max_false_positive_rate"])
+@pytest.mark.parametrize("value", [5, -0.1, math.inf, math.nan, True])
+def test_direct_validation_rejects_invalid_proportions(limit, value):
+    rows, cases = _validation_inputs()
+    rows[1]["candidate"] = True
+    with pytest.raises(ValueError, match=limit):
+        validate_cases(rows, cases, {**config()["validation"], limit: value})
+
+
+def _validation_inputs():
     rows = [
         {"well_key": "a", "candidate": True, "status": "EVALUATED"},
         {"well_key": "b", "candidate": False, "status": "EVALUATED"},
@@ -579,6 +624,12 @@ def test_validation_pass_missing_well_and_duplicate():
         {"well_key": "a", "known_good": True, "source": "Synthetic positive"},
         {"well_key": "b", "known_good": False, "source": "Synthetic control"},
     ]
+    return rows, cases
+
+
+def test_validation_pass_missing_well_and_duplicate():
+    """TP=1,TN=1 gives recall=1,FPR=0; unknown case cannot pass."""
+    rows, cases = _validation_inputs()
     assert validate_cases(rows, cases, config()["validation"])["status"] == "PASS"
     cases[1]["well_key"] = "missing"
     assert validate_cases(rows, cases, config()["validation"])["status"] == (
