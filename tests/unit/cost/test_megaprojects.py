@@ -1417,3 +1417,98 @@ def test_validate_refuses_malformed_numeric_text(column, value):
     row[column] = value
     with pytest.raises(ValueError, match=column):
         mp.validate(mp.ENERGY_INDUSTRY, [row], [ei_source()])
+
+
+# --- second reader, round 5 (30 Dec 2026) -----------------------------------
+
+
+def _table(spec, project):
+    rows = mp.load_table(spec, ROOT)
+    sources = mp.load_sources(spec, ROOT)
+    row = next(r for r in rows if r[spec.key] == project)
+    mp.validate(spec, rows, sources)
+    return rows, sources, row
+
+
+@pytest.mark.parametrize(
+    "amount, scope, growth",
+    [
+        # Sempra Q1 2023 results, page 5: USD 13 bn capex, 6.8 bn debt, 6.2 bn equity.
+        ("6800", "non-recourse project-level debt", "91.2"),
+        ("6200", "project-level equity", "109.7"),
+    ],
+)
+def test_lng_refuses_standalone_debt_or_equity_as_cost(amount, scope, growth):
+    rows, sources, row = _table(mp.LNG, "port_arthur_lng_p1")
+    row.update(ANNOUNCED_COST_MM=amount, COST_SCOPE=scope)
+    row.update(mp.derive_lng(row))
+    assert row["COST_GROWTH_PCT"] == growth
+    with pytest.raises(ValueError, match="port_arthur_lng_p1: COST_SCOPE"):
+        mp.validate(mp.LNG, rows, sources)
+
+
+@pytest.mark.parametrize("scope", ["Non-recourse debt", "Project-level equity"])
+def test_energy_refuses_standalone_debt_or_equity_as_cost(scope):
+    rows, sources, row = _table(mp.ENERGY_INDUSTRY, "neom_green_hydrogen")
+    # NEOM: USD 6.1 bn financing within USD 8.4 bn investment.
+    row.update(ANNOUNCED_COST_MM="6100", COST_SCOPE=scope)
+    row.update(mp.derive_energy_industry(row))
+    assert row["COST_GROWTH_PCT"] == "48.3"  # (9046 / 6100 - 1) x 100
+    with pytest.raises(ValueError, match="neom_green_hydrogen: COST_SCOPE"):
+        mp.validate(mp.ENERGY_INDUSTRY, rows, sources)
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        "SHEPD portion of project cost (17.4%)",
+        "SHEPD 17.4% portion",
+        "Owner portion",
+        "17,4% of the link",
+        ".5% of total cost",
+        "Phase cost, 99.9 per cent",
+    ],
+)
+def test_energy_refuses_fractional_portion_as_whole_project(scope):
+    rows, sources, row = _table(mp.ENERGY_INDUSTRY, "shetland_hvdc_link")
+    row.update(LATEST_COST_MM="103.42", COST_SCOPE=scope)
+    row.update(mp.derive_energy_industry(row))
+    assert (row["COST_PER_UNIT"], row["COST_GROWTH_PCT"]) == ("172367", "-83.9")
+    with pytest.raises(ValueError, match="shetland_hvdc_link: COST_SCOPE"):
+        mp.validate(mp.ENERGY_INDUSTRY, rows, sources)
+
+
+@pytest.mark.parametrize(
+    "spec, row_factory, scope",
+    [
+        (mp.ENERGY_INDUSTRY, "ei", "Whole plant including debt service reserve"),
+        (mp.ENERGY_INDUSTRY, "ei", "100.0% of the project cost"),
+        (mp.LNG, "lng", "Total project cost including financing costs"),
+    ],
+)
+def test_whole_project_totals_with_financing_terms_still_pass(spec, row_factory, scope):
+    if row_factory == "ei":
+        assert mp._row_errors(spec, ei_row(COST_SCOPE=scope)) == []
+    else:
+        row = lng_row(COST_SCOPE=scope, FINANCING_COSTS="included")
+        row.update(mp.derive_lng(row))
+        assert not [e for e in mp._row_errors(spec, row) if "COST_SCOPE" in e]
+
+
+@pytest.mark.parametrize(
+    "project, field, value, evidence",
+    [
+        # NHPC Q2 FY27 call, 5 Nov 2026, p3: last unit by June 2027.
+        ("subansiri_lower", "STARTUP_EXPECTED", "2027-06", "17945705960.pdf"),
+        # Equinor, 14 Nov 2022: first turbine produced power on 13 November.
+        ("hywind_tampen", "STARTUP_ACTUAL", "2022-11", "first-power-from-hywind"),
+    ],
+)
+def test_energy_milestones_use_latest_specific_source(project, field, value, evidence):
+    spec = mp.ENERGY_INDUSTRY
+    row = next(r for r in mp.load_table(spec, ROOT) if r[spec.key] == project)
+    assert row[field] == value
+    sources = [s for s in mp.load_sources(spec, ROOT) if s[spec.key] == project]
+    backing = [s["URL"] for s in sources if field in s["SUPPORTS"].split(";")]
+    assert backing and all(evidence in url for url in backing), backing
+    assert "Q3 2022" not in row["NOTES"] and "December 2026" not in row["NOTES"]

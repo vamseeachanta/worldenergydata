@@ -282,18 +282,16 @@ PUBLISHED = re.compile(r"^\d{4}(?:-\d{2}(?:-\d{2})?)?$")
 CURRENCY = re.compile(r"^[A-Z]{3}$")
 SCOPE_SEPARATORS = re.compile(r"[-\s]+")
 SCOPE_PLACEHOLDERS = {"nan", "none", "null", "n/a", "true", "false"}
-# A cost net of a partner's stake still describes only part of the project.
-# Check the entire scope, regardless of who pays. Allow "100% of" and avoid
-# matching the decimal tail of "100.0%" as a separate percentage.
+# A cost net of a partner's stake, or one party's portion, describes only part
+# of the project. Check the entire scope, regardless of who pays.
 PARTNER_SHARE = re.compile(
-    r"\b(?:shares?|stakes?|equity (?:portion|interest)"
-    r"|(?:working|ownership|participating) interest"
-    r"|(?:partner|sponsor)(?:'s?|s'?)? (?:interest|portion)"
-    r"|contributions?"
-    r"|(?<!\.)(?!100(?:\.0+)?\s*(?:%|per ?cent)\s*of\b)"
-    r"\d+(?:\.\d+)?\s*(?:%|per ?cent)\s*(?:of|interest|equity|share|stake))\b",
+    r"\b(?:shares?|stakes?|portions?|contributions?"
+    r"|(?:working|ownership|participating) interests?"
+    r"|(?:partner|sponsor)(?:'s?|s'?)? interests?)\b",
     re.I,
 )
+# Any percentage other than 100 marks a fraction of the project.
+PERCENT = re.compile(r"(?<!\d)(\d+(?:\.\d+)?)\s*(?:%|per ?cent)", re.I)
 # Strip only the excluded item. A share later in the sentence still matters.
 EXCLUDED_CLAUSE = re.compile(
     r"\b(?:excluding|excludes?|exclusive of|net of|without) (?:the )?"
@@ -308,8 +306,11 @@ FINANCING_COMPONENT = re.compile(
     r"financing(?! packages?\b))\b",
     re.I,
 )
+# Debt and equity are how a project is funded, never what it costs. A debt
+# service reserve is a cost item inside some project totals.
 LOAN_OR_PACKAGE = re.compile(
-    r"\b(?:loans?|credit facilit(?:y|ies)|debt packages?|financ(?:e|ing)|proxy for cost)\b",
+    r"\b(?:loans?|credit facilit(?:y|ies)|debt(?! service reserves?\b)|equity"
+    r"|financ(?:e|ing)|proxy for cost)\b",
     re.I,
 )
 MENTIONS_FINANCING = re.compile(
@@ -881,7 +882,8 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
 
     Supply a list of messages and a dictionary of CSV strings. Optional blanks
     are empty strings. COST_SCOPE must describe the whole project or construction
-    across all owners. Financing may be part of that cost.
+    across all owners. Financing may be part of that cost. A portion, share,
+    contribution, debt or equity amount, or any percentage other than 100, fails.
     """
     if not isinstance(errors, list) or not all(isinstance(e, str) for e in errors):
         raise TypeError("expected a list of error strings")
@@ -933,8 +935,13 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
     scope = SCOPE_SEPARATORS.sub(" ", row["COST_SCOPE"].replace("’", "'")).strip()
     if scope.casefold() in SCOPE_PLACEHOLDERS or not any(c.isalpha() for c in scope):
         errors.append(f"{rid}: COST_SCOPE must describe the project cost")
-    if PARTNER_SHARE.search(scope) or LOAN_OR_PACKAGE.search(
-        FINANCING_COMPONENT.sub("", EXCLUDED_CLAUSE.sub("", scope))
+    fraction = any(float(p) != 100 for p in PERCENT.findall(scope))
+    if (
+        fraction
+        or PARTNER_SHARE.search(scope)
+        or LOAN_OR_PACKAGE.search(
+            FINANCING_COMPONENT.sub("", EXCLUDED_CLAUSE.sub("", scope))
+        )
     ):
         errors.append(
             f"{rid}: COST_SCOPE must cover the project. Move a partner share or a loan "
