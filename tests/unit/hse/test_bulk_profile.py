@@ -345,6 +345,7 @@ def test_successful_index_is_marked_complete(tmp_path, rows):
 @pytest.mark.parametrize(
     "content, encoding, error",
     [
+        (b'id,extra\na,b"\n', "latin-1", ValueError),
         (b"id,extra\na\n", "latin-1", ValueError),
         (b"", "latin-1", ValueError),
         (b"id,extra\na,\xff\n", "utf-8", UnicodeDecodeError),
@@ -417,6 +418,29 @@ def test_absent_inputs_fail_without_creating_index(tmp_path, missing_dir):
     with pytest.raises(FileNotFoundError, match="No OSHA violation fragments"):
         profile(raw, tmp_path / "index.sqlite")
     assert not (tmp_path / "index.sqlite").exists()
+
+
+@pytest.mark.parametrize("suffix", ["-journal", "-wal", "-shm"])
+def test_existing_companion_index_is_preserved(tmp_path, suffix):
+    write_csv(tmp_path, "osha_violation0.csv", [ROW])
+    companion = tmp_path / ("profile.sqlite" + suffix)
+    assert profile(tmp_path, companion)["index_complete"]
+    before = companion.read_bytes()
+    with pytest.raises(FileExistsError):
+        profile(tmp_path, tmp_path / "profile.sqlite")
+    assert companion.read_bytes() == before
+    assert not (tmp_path / "profile.sqlite").exists()
+
+
+def test_plain_utf8_rejects_bom_before_comparing_rows(tmp_path):
+    fields = ["standard", *KEY, "issuance_date"]
+    rows = [["19100147", "0317000001", "01001A", "2024-01-02"]]
+    write_csv(tmp_path, "osha_violation0.csv", rows, fields)
+    write_csv(tmp_path, "osha_violation1.csv", rows, fields, encoding="utf-8-sig")
+    with pytest.raises(ValueError, match="byte-order mark"):
+        profile(tmp_path, tmp_path / "plain.sqlite", encoding="utf-8")
+    result = profile(tmp_path, tmp_path / "sig.sqlite", encoding="utf-8-sig")
+    assert result["unique_rows"] == result["duplicate_rows"] == 1
 
 
 def test_existing_index_is_never_overwritten(tmp_path):

@@ -1399,7 +1399,7 @@ modules:
       format: inventory
       description: Recreational boating accident reports (BARD), 1995 to 2012
       row_count: 63340
-      source: https://www.uscgboating.org/statistics/accident_statistics.php
+      source: https://github.com/data-liberation-project/boating-accident-reports-1995-2012-muckrock
       license: See source_inventory.yml terms for uscg_boating_accidents
       last_refreshed: '2025-10-05'
       status: draft

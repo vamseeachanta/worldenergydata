@@ -39,6 +39,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import re
 import sqlite3
 from datetime import date
@@ -149,6 +150,19 @@ def _select_fragments(raw_dir, pattern):
     return [path for _, _, path in sorted(matches)]
 
 
+def _checked_lines(stream):
+    """Reject quotes inside bare fields, which csv.reader accepts even in strict mode."""
+    quoted = False
+    for line in stream:
+        for quotes in re.finditer(r'"+', line):
+            if not quoted and quotes.start() and line[quotes.start() - 1] != ",":
+                raise csv.Error("quote in unquoted field")
+            # Pairs escape a literal quote. An odd run opens or closes the field.
+            if len(quotes.group()) % 2:
+                quoted = not quoted
+        yield line
+
+
 def _profile_file(path, index, file_number, spec, encoding):
     before = path.stat()
     item = dict.fromkeys(
@@ -162,7 +176,7 @@ def _profile_file(path, index, file_number, spec, encoding):
         with io.TextIOWrapper(
             io.BufferedReader(reader), encoding=encoding, newline=""
         ) as stream:
-            rows = csv.reader(stream, strict=True)
+            rows = csv.reader(_checked_lines(stream), strict=True)
             columns = next(rows, [])
             if (
                 not columns
@@ -170,7 +184,7 @@ def _profile_file(path, index, file_number, spec, encoding):
                 or len(set(columns)) != len(columns)
             ):
                 raise ValueError(f"Invalid header in fragment {file_number + 1}")
-            if columns[0].startswith("ï»¿"):
+            if columns[0].startswith(("ï»¿", "\ufeff")):
                 raise ValueError(
                     f"Fragment {file_number + 1} starts with a UTF-8 byte-order "
                     "mark; rerun with --encoding utf-8-sig"
@@ -238,6 +252,11 @@ def profile_fragments(
     paths = _select_fragments(raw_dir, spec["pattern"])
     if not paths:
         raise FileNotFoundError(f"No OSHA {table} fragments found")
+    # SQLite may recover or delete a companion even for a newly created database.
+    for suffix in ("-journal", "-wal", "-shm"):
+        companion = index_db.with_name(index_db.name + suffix)
+        if os.path.lexists(companion):
+            raise FileExistsError(f"Occupied SQLite companion: {companion}")
     # Exclusive creation prevents a mistaken scratch path from replacing data.
     with index_db.open("xb"):
         pass

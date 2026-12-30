@@ -16,9 +16,9 @@ from collections.abc import Callable
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import unquote, urljoin, urlsplit
-from urllib.robotparser import RobotFileParser
 
 import httpx
+from scrapy.robotstxt import ProtegoRobotParser
 
 
 def file_record(
@@ -116,7 +116,7 @@ class CitizenFetcher:
         self.client, self.user_agent = client, user_agent
         self.sleep, self.clock = sleep, clock
         self.last_request: dict[str, float] = {}
-        self.policies: dict[str, RobotFileParser | FetchError | None] = {}
+        self.policies: dict[str, ProtegoRobotParser | FetchError | None] = {}
 
     def _get(self, url: str) -> httpx.Response:
         host = urlsplit(url).hostname or ""
@@ -162,6 +162,10 @@ class CitizenFetcher:
                     ) from exc
                 url = target
                 continue
+            if response.status_code == 206 or "Content-Range" in response.headers:
+                raise FetchError(
+                    "failed", "unsolicited partial response", url, response
+                )
             return response
         raise FetchError("failed", "redirect limit exceeded", url)
 
@@ -173,12 +177,12 @@ class CitizenFetcher:
         policy = self.policies[origin]
         if isinstance(policy, FetchError):
             raise FetchError(policy.status, str(policy), url)
-        if policy is not None and not policy.can_fetch(self.user_agent, url):
+        if policy is not None and not policy.allowed(url, self.user_agent):
             raise FetchError(
                 "disallowed_by_robots", f"disallowed by {origin}/robots.txt", url
             )
 
-    def _robots_policy(self, origin: str) -> RobotFileParser | FetchError | None:
+    def _robots_policy(self, origin: str) -> ProtegoRobotParser | FetchError | None:
         url = origin + "/robots.txt"
         try:
             response = self._request(url, robots=True)
@@ -195,9 +199,7 @@ class CitizenFetcher:
             return FetchError(
                 "robots_unavailable", f"robots.txt returned HTTP {code}", url, response
             )
-        parser = RobotFileParser(url)
-        parser.parse(response.text.splitlines())
-        return parser
+        return ProtegoRobotParser(response.content, spider=None)
 
     def fetch(self, url: str) -> httpx.Response:
         response = self._request(url)
@@ -213,8 +215,31 @@ class CitizenFetcher:
         return response
 
 
+def _check_investigations(zipped: zipfile.ZipFile) -> None:
+    from worldenergydata.hse.report_index import parse_incidents
+
+    names = [
+        name
+        for name in zipped.namelist()
+        if name.rsplit("/", 1)[-1].lower() == "mv_acc_investigations.txt"
+    ]
+    if len(names) != 1:
+        raise ValueError("expected one mv_acc_investigations.txt member")
+    incidents = parse_incidents(zipped.read(names[0]), names[0])
+    if not any(incident.date for incident in incidents):
+        raise ValueError("no dated investigation records")
+
+
+def _reject_constant(value: str) -> None:
+    raise ValueError(f"invalid JSON constant: {value}")
+
+
 def check_content(
-    payload: bytes, expect: str, encoding: str = "utf-8-sig"
+    payload: bytes,
+    expect: str,
+    encoding: str = "utf-8-sig",
+    *,
+    require_investigations: bool = False,
 ) -> list[dict[str, Any]]:
     """Light format checks, including ZIP integrity and header-excluded row counts."""
     if expect in {"zip", "xlsx"}:
@@ -231,6 +256,8 @@ def check_content(
                 "xl/workbook.xml",
             } <= set(zipped.namelist()):
                 raise ValueError("expected an XLSX workbook")
+            if require_investigations:
+                _check_investigations(zipped)
             members = []
             for member in zipped.infolist():
                 record: dict[str, Any] = {
@@ -256,7 +283,7 @@ def check_content(
     if expect == "html" and not html:
         raise ValueError("expected HTML markup")
     if expect == "json":
-        json.loads(text)
+        json.loads(text, parse_constant=_reject_constant)
     if expect == "csv":
         if not text or html or "\0" in text:
             raise ValueError("expected delimited text")

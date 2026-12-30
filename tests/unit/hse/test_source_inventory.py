@@ -179,3 +179,19 @@ def test_sources_not_held_carry_no_count() -> None:
     for s in _sources():
         if s["held"] == "no":
             assert "held_records" not in s, s["id"]
+
+
+def test_boating_csv_cites_the_conversion_and_its_terms() -> None:
+    source = next(s for s in _sources() if s["id"] == "uscg_boating_accidents")
+    release = (
+        "https://github.com/data-liberation-project/"
+        "boating-accident-reports-1995-2012-muckrock"
+    )
+    catalog = yaml.safe_load(
+        (REPO / "data/catalog/curation.yml").read_text(encoding="utf-8")
+    )
+    datasets = catalog["modules"]["hse"]["datasets"]
+    entry = next(d for d in datasets if d["name"] == source["id"])
+    assert source["url"] == entry["source"] == release
+    assert "public domain" in source["terms"] and "CC0" in source["terms"]
+    assert f"[`uscg_boating_accidents`]({release})" in DOC.read_text(encoding="utf-8")

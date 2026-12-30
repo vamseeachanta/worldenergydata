@@ -14,7 +14,7 @@ import time
 import zipfile
 from collections import Counter
 from collections.abc import Callable, Iterable
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
@@ -341,7 +341,10 @@ def _downloads(
             record = file_record(url, timestamp or _utc(), response)
             record["encoding"] = response.encoding or "utf-8-sig"
             record["members"] = check_content(
-                response.content, source.expect, record["encoding"]
+                response.content,
+                source.expect,
+                record["encoding"],
+                require_investigations=source.id == "bsee_incident_investigations",
             )
             record["status"] = "success"
             payloads[url] = response.content
@@ -442,6 +445,24 @@ def _store(
     return outputs
 
 
+@contextmanager
+def _publication_lock(root: Path, source_id: str):
+    """Keep the same lock file across runs. Closing it releases the OS lock."""
+    path = _contained(root, f"{source_id}/.refresh.lock")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a+b") as lock:
+        if os.name == "nt":
+            import msvcrt
+
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def _run_source(
     source: SourceConfig,
     root: Path,
@@ -462,7 +483,7 @@ def _run_source(
         "terms_url": source.terms_url,
         "urls": list(source.urls),
     }
-    outputs: dict[Path, bytes] = {}
+    payloads: dict[str, bytes] = {}
     try:
         if not source.enabled:
             manifest["status"] = "skipped_disabled"
@@ -472,8 +493,6 @@ def _run_source(
             _manual(source, root, manifest)
         else:
             payloads = _downloads(source, fetcher, manifest, timestamp)
-            if manifest["status"] == "success":
-                outputs = _store(source, root, manifest, payloads)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         manifest.update(status="failed", reason=str(exc))
         for record in manifest["files"]:
@@ -482,9 +501,14 @@ def _run_source(
     manifest["rows"] = sum(
         m.get("rows", 0) for r in manifest["files"] for m in r.get("members", [])
     )
-    if not dry_run:
+    if dry_run:
+        return manifest
+    with _publication_lock(root, source.id):
         path = _contained(root, f"{source.id}/{month}/manifest.json")
         try:
+            outputs = {}
+            if manifest["status"] == "success":
+                outputs = _store(source, root, manifest, payloads)
             outputs[path] = _json_bytes(manifest)
             if manifest["status"] in {"success", "unchanged"}:
                 if month >= _latest(root, source.id).get("month", ""):
@@ -492,7 +516,7 @@ def _run_source(
                         manifest
                     )
             _commit(outputs)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, KeyError, TypeError) as exc:
             manifest.update(status="failed", reason=str(exc))
             for record in manifest["files"]:
                 record.pop("path", None)
@@ -570,7 +594,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--config", type=Path, default=Path("config/hse/monthly_sources.yml")
     )
-    parser.add_argument("--output-root", type=Path)
+    parser.add_argument("--output-root")
     parser.add_argument("--source", action="extend", nargs="+", dest="only")
     parser.add_argument("--month")
     parser.add_argument("--dry-run", action="store_true")

@@ -2,7 +2,7 @@
 
 ## Summary
 
-On 21 December 2026 the inventory covers 38 sources. We hold 8 in full and 5 in part or as links. Of the 38 sources, 11 have monthly refreshes, 9 need a manual download and 11 await an access or terms decision.
+On 30 December 2026 the inventory covers 38 sources. We hold 8 in full and 5 in part or as links. Of the 38 sources, 11 have monthly refreshes, 9 need a manual download and 11 await an access or terms decision.
 
 ## Revision history
 
@@ -58,7 +58,7 @@ a maintainer in a browser.
 | [`phmsa_pipeline_incidents`](https://www.phmsa.dot.gov/data-and-statistics/pipeline/distribution-transmission-gathering-lng-and-liquid-accident-and-incident-data) | US Pipeline and Hazardous Materials Safety Administration (PHMSA) | blocked | partial | 2795 | 2017-01-09 | manual | 2026-05-05 | none |
 | [`uscg_misle`](https://www.dco.uscg.mil/Our-Organization/Assistant-Commandant-for-Prevention-Policy-CG-5P/Inspections-Compliance-CG-5PC-/Office-of-Investigations-Casualty-Analysis/Marine-Casualty-and-Pollution-Data-for-Researchers/) | US Coast Guard | blocked | no | - | - | manual | none | none |
 | [`uscg_cgmix`](https://cgmix.uscg.mil/IIR/IIRSearch.aspx) | US Coast Guard | public_docs | partial | 15 (u) | 2024-10-12 | none | not confirmed | none |
-| [`uscg_boating_accidents`](https://www.uscgboating.org/statistics/accident_statistics.php) | US Coast Guard | public_bulk | yes | 63340 (u) | 2012-12-31 | none | 2025-10-05 | none |
+| [`uscg_boating_accidents`](https://github.com/data-liberation-project/boating-accident-reports-1995-2012-muckrock) | US Coast Guard | public_bulk | yes | 63340 (u) | 2012-12-31 | none | 2025-10-05 | none |
 | [`noaa_incident_news`](https://incidentnews.noaa.gov/) | US NOAA Office of Response and Restoration | public_bulk | yes | 4797 (u) | 2025-09-29 | none | 2025-10-05 | none |
 | [`ntsb_marine`](https://www.ntsb.gov/Pages/carol.aspx) | US National Transportation Safety Board | login | no | - | - | manual | none | owner |
 | [`uscg_nrc`](https://nrc.uscg.mil/) | US Coast Guard National Response Center | blocked | no | - | - | manual | 2026-11-12 | none |

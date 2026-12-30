@@ -55,7 +55,7 @@ class entries contain one token each.
 ## Access rules
 
 Before a data request to an origin, the runner reads its HTTPS `robots.txt`
-with the configured identity and applies `urllib.robotparser`. A disallow rule
+with the configured identity and uses Scrapy's Protego parser. A disallow rule
 prevents the data request. HTTP 401, 403 or 429 on robots blocks that origin. Other
 4xx robots responses allow collection. Network errors and 5xx responses prevent
 collection with `robots_unavailable`.
@@ -73,8 +73,10 @@ different identity, adds browser-like headers or retries HTTP 401, 403 or 429.
 Blocked access requires a manual download permitted by the source terms or a
 decision by the data owner. It does not authorise bypassing an access control.
 
-Content is checked before retention. ZIP archives are opened and checked for
-integrity; members are never extracted. `.csv` and `.txt` member rows are counted
+The runner rejects partial responses for both robots and data requests.
+It checks ZIP integrity without extracting files. The BSEE investigations
+archive must contain one `mv_acc_investigations.txt` with at least one dated
+record readable by the report index. `.csv` and `.txt` member rows are counted
 as lines minus one header, bounded below by zero. This count does not establish
 record validity. Other formats receive a light signature or syntax check.
 
@@ -127,6 +129,7 @@ the collection scope described in [the source registry](source-registry.md).
       manifest.json
       links.json          # listing pages only
     latest.json
+    .refresh.lock         # shared by publishers for this source
   refresh-summary.json
   refresh.log             # cron wrapper only
 ```
@@ -137,6 +140,10 @@ ZIP member records include names, sizes and text row counts. Failures carry a
 reason. Retained file paths are relative to the output root.
 Listing page records have `retained: links_only` and no `path`; their digest and
 byte count describe the fetched page held in memory, not a retained HTML file.
+
+Downloads can overlap. Each publisher locks the source on disk before checking
+retained files and holds the lock through the manifest and latest updates.
+Keep the lock file in place between runs.
 
 Bulk payload files are write-once. Identical bytes reuse an existing path. If a
 month's basename already contains different bytes, the new file uses the first

@@ -985,3 +985,148 @@ def test_robots_429_blocks_all_urls_on_origin(tmp_path: Path) -> None:
     assert all(
         record["status"] == "blocked" for record in result["sources"][0]["files"]
     )
+
+
+def _publish_later_runs(tmp_path, ready):
+    def handle(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        ready.set()
+        return httpx.Response(200, content=archive("second.csv"))
+
+    for month in ("2026-11", "2026-12"):
+        assert not refresh(tmp_path, handle, month=month)["required_failures"]
+
+
+@pytest.mark.slow
+def test_overlapping_refreshes_preserve_evidence(tmp_path, monkeypatch):
+    import multiprocessing
+
+    import worldenergydata.hse.monthly_refresh as module
+
+    context = multiprocessing.get_context("spawn")
+    ready = context.Event()
+    other = context.Process(target=_publish_later_runs, args=(tmp_path, ready))
+    commit = module._commit
+
+    def overlap(outputs):
+        other.start()
+        assert ready.wait(15)
+        # Give an unlocked writer time to publish both months before this commit.
+        other.join(0.5)
+        commit(outputs)
+
+    monkeypatch.setattr(module, "_commit", overlap)
+    first = refresh(tmp_path, response_handler(archive()))
+    other.join(15)
+    assert other.exitcode == 0
+    output = tmp_path / "output"
+    latest = json.loads((output / "synthetic/latest.json").read_text())
+    assert latest["month"] == "2026-12"
+    december = json.loads((output / "synthetic/2026-12/manifest.json").read_text())
+    for manifest in (first["sources"][0], december):
+        record = manifest["files"][0]
+        assert (
+            hashlib.sha256((output / record["path"]).read_bytes()).hexdigest()
+            == record["sha256"]
+        )
+
+
+@pytest.mark.parametrize(
+    "rules,allowed",
+    [
+        ("Disallow: /*.zip$", False),
+        ("Allow: /\nDisallow: /Other/Files/", False),
+        ("Disallow: /Other/\nAllow: /Other/Files/", True),
+        ("Disallow: /*.zi$", True),
+    ],
+)
+def test_robots_specificity_and_wildcards(tmp_path, rules, allowed):
+    requested = []
+
+    def handle(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\n" + rules)
+        requested.append(request.url.path)
+        return httpx.Response(200, content=archive())
+
+    url = "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip"
+    result = refresh(tmp_path, handle, source(urls=[url]))
+    assert bool(requested) is allowed
+    assert result["counts"] == {("success" if allowed else "disallowed_by_robots"): 1}
+
+
+@pytest.mark.parametrize(
+    "member,body",
+    [
+        (None, ""),
+        ("error.html", "<html>error</html>"),
+        ("other.csv", "id,value\n1,alpha\n"),
+        ("mv_acc_investigations.txt", "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n\n"),
+        ("mv_acc_investigations.txt", "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n,,\n"),
+    ],
+)
+def test_investigations_require_data_before_advancing_latest(tmp_path, member, body):
+    def zipped(name, text):
+        stream = io.BytesIO()
+        with ZipFile(stream, "w") as z:
+            if name:
+                z.writestr("IncInvRawData/" + name, text)
+        return response_handler(stream.getvalue())
+
+    row = source(id="bsee_incident_investigations")
+    valid = zipped(
+        "mv_acc_investigations.txt",
+        "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n1/2/2024,MC 1,PANEL\n1/3/2024,MC 2,DISTRICT\n",
+    )
+    first = refresh(tmp_path, valid, row)
+    assert first["sources"][0]["rows"] == 2
+    latest = tmp_path / "output" / row["id"] / "latest.json"
+    before = latest.read_bytes()
+    result = refresh(tmp_path, zipped(member, body), row, month="2026-12")
+    assert result["required_failures"] == [row["id"]]
+    assert result["counts"] == {"unexpected_content": 1}
+    assert latest.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "partial,code", [("/robots.txt", 206), ("/panel", 206), ("/panel", 200)]
+)
+def test_partial_response_cannot_publish_links(tmp_path, partial, code):
+    def handle(request):
+        if request.url.path == partial:
+            return httpx.Response(
+                code,
+                headers={"Content-Range": "bytes 0-35/20000"},
+                content=b"<html><a href=/report.pdf>report</a>",
+            )
+        return httpx.Response(
+            404 if request.url.path == "/robots.txt" else 200,
+            text="<html><a href=/report.pdf>report</a>",
+        )
+
+    row = source(kind="listing_page", expect="html", urls=["https://example.org/panel"])
+    result = refresh(tmp_path, handle, row)
+    assert result["required_failures"] == ["synthetic"]
+    assert not list(tmp_path.rglob("links.json"))
+
+
+def test_cli_rejects_empty_output_root(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("WED_HSE_SOURCES_ROOT", str(tmp_path / "fallback"))
+    real_client = httpx.Client
+    transport = httpx.MockTransport(response_handler(archive()))
+    monkeypatch.setattr(
+        httpx, "Client", lambda **kwargs: real_client(transport=transport)
+    )
+    assert main(["--config", str(config_file(tmp_path)), "--output-root", ""]) == 2
+    assert not (tmp_path / "synthetic").exists()
+    assert not (tmp_path / "fallback").exists()
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_json_rejects_nonfinite_constants(tmp_path, constant):
+    body = ('{"total":' + constant + ',"results":[]}').encode()
+    result = refresh(tmp_path, response_handler(body), source(expect="json"))
+    assert result["counts"] == {"unexpected_content": 1}
+    assert not list(tmp_path.rglob("latest.json"))
