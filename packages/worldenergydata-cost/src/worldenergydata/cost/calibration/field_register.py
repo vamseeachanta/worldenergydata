@@ -163,11 +163,14 @@ class Project:
 
     @property
     def lead_years(self) -> int | None:
-        """Elapsed whole calendar years for dated, pre-target starts, else unknown."""
-        if self.fid is None or self.first_oil is None:
+        """Accept nonnegative whole years or None for either missing date."""
+        fid, start = self.fid, self.first_oil
+        if fid is not None:
+            fid = _number(fid, "fid", integer=True)
+        if start is not None:
+            start = _number(start, "first_oil", integer=True)
+        if fid is None or start is None:
             return None
-        fid = _number(self.fid, "fid", integer=True)
-        start = _number(self.first_oil, "first_oil", integer=True)
         return int(start) - int(fid) if fid <= start < TARGET_YEAR else None
 
 
