@@ -57,6 +57,13 @@ from worldenergydata.private_data import PrivateDataMissing
         ("GC 123 East", None),
         (np.array("AC903"), None),
         ("ß903", None),
+        ("Green Canyon 65\uff12", None),  # full-width two: not GC65 (GC652)
+        ("Green Canyon 65\u0662", None),  # Arabic-Indic two
+        ("Green Canyon 65\u00b2", None),  # superscript two
+        ("Green Canyon 254\u00e9", None),  # non-ASCII letter
+        ("Green Canyon 254\u0301", None),  # combining mark
+        ("GC65\uff12", None),
+        ("Green Canyon 65 \u2013 East", ("GC", 65)),  # separator, then text
         pytest.param("AC" + "9" * 5000, None, id="oversized-number"),
         ("PL 218 - 6706/12", None),
         ("", None),
@@ -212,6 +219,22 @@ def test_crosswalk_keys_first_block_of_annotated_gulf_rows(tmp_path):
         ("GB344", True, "block"),
         (None, False, "unparsed"),
     ]
+
+
+@pytest.mark.parametrize("digit", ["\uff12", "\u0662"])
+def test_crosswalk_refuses_unicode_digit_after_block(tmp_path, digit):
+    fields = tmp_path / "fields.csv"
+    fields.write_text(
+        "FIELD_NAME,COUNTRY,BLOCK,US_GOM_FLAG\n"
+        f"Example,US,Green Canyon 65{digit},Y\n",
+        encoding="utf-8",
+    )
+    (row,) = build_bsee_crosswalk(["GC65"], fields)
+    assert (row.bsee_block_key, row.matched, row.match_type) == (
+        None,
+        False,
+        "unparsed",
+    )
 
 
 def test_field_blocks_keep_depth_and_source_fixes(tmp_path):

@@ -25,6 +25,7 @@ from __future__ import annotations
 import csv
 import math
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional
@@ -138,11 +139,12 @@ def bsee_block_key(block: str | None) -> Optional[tuple[str, int]]:
     "Green Canyon 823 / Green Canyon 867", "Garden Banks 344 East" → first
     block). A full area name may carry an annotation after its first block;
     a two-letter code may not. Refused: non-text, a first block number
-    followed directly by a digit, a decimal point or a letter ("254.5",
-    "254A", "277L"), and any "?" before the first comma ("Alaminos Canyon
-    903?" is an uncertain designation). Zero-padding is normalized via integer
-    block numbers. Two-letter codes need a separate area lookup to establish
-    Gulf geography. Sabine Pass requires a state, e.g. "Sabine Pass LA 17".
+    followed directly by a decimal point, a Unicode letter or digit, or a
+    combining mark ("254.5", "254A", "277L", "65" + U+FF12), and any "?"
+    before the first comma ("Alaminos Canyon 903?" is an uncertain
+    designation). Zero-padding is normalized via integer block numbers.
+    Two-letter codes need a separate area lookup to establish Gulf
+    geography. Sabine Pass requires a state, e.g. "Sabine Pass LA 17".
     """
     if not _has_text(block):
         return None
@@ -150,14 +152,18 @@ def bsee_block_key(block: str | None) -> Optional[tuple[str, int]]:
     if "?" in first:  # "Alaminos Canyon 903?" is an uncertain designation.
         return None
     # Only a two-letter abbreviation can run directly into the number. The
-    # number may not run on into a digit, decimal point or letter ("254.5",
-    # "277L"); an annotation after a separator ("/298", " East") is kept.
+    # number may not run on into a decimal point, a Unicode letter or digit,
+    # or a combining mark ("254.5", "277L", "65" + U+FF12); an annotation
+    # after a separator ("/298", " East") is kept.
     match = re.match(
-        r"([A-Z]{2}|[A-Z][A-Z ]*[A-Z]\s+)([0-9]+)(?![0-9.A-Z])(.*)",
+        r"([A-Z]{2}|[A-Z][A-Z ]*[A-Z]\s+)([0-9]+)(.*)",
         first,
         re.ASCII | re.IGNORECASE | re.DOTALL,
     )
     if not match:
+        return None
+    after = match[3][:1]
+    if after and (after == "." or unicodedata.category(after)[0] in "LMN"):
         return None
     area = match[1].strip().upper()
     if len(area) == 2:
