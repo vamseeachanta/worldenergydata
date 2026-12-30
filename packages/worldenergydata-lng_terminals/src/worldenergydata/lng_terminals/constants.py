@@ -37,6 +37,7 @@ class TerminalStatus(str, Enum):
     PROPOSED = "proposed"
     DECOMMISSIONED = "decommissioned"
     MOTHBALLED = "mothballed"
+    UNKNOWN = "unknown"
 
 
 class PipelineType(str, Enum):
