@@ -26,6 +26,7 @@ import json
 import math
 import statistics
 from dataclasses import dataclass
+from datetime import date, datetime
 from pathlib import Path
 
 import yaml
@@ -189,12 +190,33 @@ def _num(v) -> float | None:
         return None
 
 
+def _mdy(v) -> date | None:
+    """Parse a workbook ``MM/DD/YYYY`` date string; anything else is ``None``.
+
+    Accepted: ``str`` exactly in ``MM/DD/YYYY`` form naming a real date.
+    Refused (returns ``None``): blanks, ``None``, numbers, booleans, NumPy
+    scalars, datetime/timedelta objects and malformed or impossible text.
+    """
+    if type(v) is not str:
+        return None
+    s = v.strip()
+    if len(s) != 10 or s[2] != "/" or s[5] != "/":
+        return None
+    try:
+        return datetime.strptime(s, "%m/%d/%Y").date()
+    except ValueError:
+        return None
+
+
 def load_lt_population(xlsx_path: str | Path, cfg: dict):
     """Load the LT wellbore population from the V30 workbook.
 
-    Returns ``(rows, exclusions)``. Rows carry per-metric values already
-    censored (non-positive or over ``max_days`` durations become ``None`` and
-    are counted). Blank/TOTALS trailer rows (no LEASE_NAME) and unmapped lease
+    Drilling days are calendar days, ``TOTAL_DEPTH_DATE - WELL_SPUD_DATE``.
+    The workbook's ``DRILLING_DAYS`` column is not read: it mixes calendar
+    and operational durations. Returns ``(rows, exclusions)``. Rows carry
+    per-metric values already censored (missing or malformed date pairs,
+    non-positive spans and spans over ``max_days`` become ``None`` and are
+    counted). Blank/TOTALS trailer rows (no LEASE_NAME) and unmapped lease
     names are dropped entirely.
     """
     import openpyxl
@@ -204,6 +226,7 @@ def load_lt_population(xlsx_path: str | Path, cfg: dict):
     exclusions = {
         "blank_or_totals": 0,
         "unmapped_lease": 0,
+        "drill_missing_dates": 0,
         "drill_nonpositive": 0,
         "drill_over_max": 0,
         "compl_nonpositive": 0,
@@ -238,7 +261,13 @@ def load_lt_population(xlsx_path: str | Path, cfg: dict):
         if field_id is None:
             exclusions["unmapped_lease"] += 1
             continue
-        drill = censor(raw[idx["DRILLING_DAYS"]], "drill")
+        spud = _mdy(raw[idx["WELL_SPUD_DATE"]])
+        td = _mdy(raw[idx["TOTAL_DEPTH_DATE"]])
+        if spud is None or td is None:
+            exclusions["drill_missing_dates"] += 1
+            drill = None
+        else:
+            drill = censor((td - spud).days, "drill")
         compl = censor(raw[idx["COMPLETION_DAYS"]], "compl")
         tvd = _num(raw[idx["MAX_WELL_BORE_TVD"]])
         per_kft = None

@@ -5,7 +5,7 @@
         "delta_play_pct": 10.9,
         "href": "norms/drill.html#anchor",
         "n": 13,
-        "play_n": 171,
+        "play_n": 162,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
@@ -49,14 +49,14 @@
     ],
     "big_foot": [
       {
-        "delta_play_pct": -22.3,
+        "delta_play_pct": -62.9,
         "href": "norms/drill.html#big_foot",
-        "n": 24,
-        "play_n": 160,
+        "n": 19,
+        "play_n": 156,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
-        "value": 36.5
+        "value": 18.0
       },
       {
         "delta_play_pct": 12.1,
@@ -99,7 +99,7 @@
         "delta_play_pct": 47.8,
         "href": "norms/drill.html#cascade_chinook",
         "n": 14,
-        "play_n": 170,
+        "play_n": 161,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
@@ -143,10 +143,10 @@
     ],
     "jack_st_malo": [
       {
-        "delta_play_pct": -28.3,
+        "delta_play_pct": -25.5,
         "href": "norms/drill.html#jack_st_malo",
-        "n": 65,
-        "play_n": 119,
+        "n": 61,
+        "play_n": 114,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
@@ -190,10 +190,10 @@
     ],
     "julia": [
       {
-        "delta_play_pct": 108.7,
+        "delta_play_pct": 111.0,
         "href": "norms/drill.html#julia",
         "n": 9,
-        "play_n": 175,
+        "play_n": 166,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
@@ -240,7 +240,7 @@
         "delta_play_pct": -21.3,
         "href": "norms/drill.html#kaskida",
         "n": 7,
-        "play_n": 177,
+        "play_n": 168,
         "stage": "drill",
         "state": "low_n",
         "unit": "days",
@@ -274,10 +274,10 @@
     ],
     "north_platte": [
       {
-        "delta_play_pct": 0.0,
+        "delta_play_pct": 1.1,
         "href": "norms/drill.html#north_platte",
         "n": 12,
-        "play_n": 172,
+        "play_n": 163,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
@@ -311,10 +311,10 @@
     ],
     "shenandoah": [
       {
-        "delta_play_pct": 50.0,
+        "delta_play_pct": 51.6,
         "href": "norms/drill.html#shenandoah",
         "n": 17,
-        "play_n": 167,
+        "play_n": 158,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
@@ -358,10 +358,10 @@
     ],
     "stones": [
       {
-        "delta_play_pct": 54.3,
+        "delta_play_pct": 56.0,
         "href": "norms/drill.html#stones",
         "n": 21,
-        "play_n": 163,
+        "play_n": 154,
         "stage": "drill",
         "state": "ok",
         "unit": "days",
@@ -512,7 +512,7 @@
         "metric": {
           "aggregation": "median",
           "basis": "calendar_days",
-          "n": 171,
+          "n": 162,
           "population": "xlsx_wellbores",
           "value": 46.0
         },
@@ -530,7 +530,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 9.2,
+      "delta_play_pct": 10.3,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -546,9 +546,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 171,
+          "n": 162,
           "population": "xlsx_wellbores",
-          "value": 1.65
+          "value": 1.63
         },
         "reason": null,
         "status": "ok"
@@ -744,13 +744,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -22.3,
+      "delta_play_pct": -62.9,
       "field": {
         "aggregation": "median",
         "basis": "calendar_days",
-        "n": 24,
+        "n": 19,
         "population": "xlsx_wellbores",
-        "value": 36.5
+        "value": 18.0
       },
       "field_id": "big_foot",
       "field_status": "ok",
@@ -760,9 +760,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "calendar_days",
-          "n": 160,
+          "n": 156,
           "population": "xlsx_wellbores",
-          "value": 47.0
+          "value": 48.5
         },
         "reason": null,
         "status": "ok"
@@ -778,13 +778,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -5.0,
+      "delta_play_pct": -50.7,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
-        "n": 24,
+        "n": 19,
         "population": "xlsx_wellbores",
-        "value": 1.57
+        "value": 0.84
       },
       "field_id": "big_foot",
       "field_status": "ok",
@@ -794,9 +794,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 160,
+          "n": 156,
           "population": "xlsx_wellbores",
-          "value": 1.66
+          "value": 1.71
         },
         "reason": null,
         "status": "ok"
@@ -1020,7 +1020,7 @@
         "metric": {
           "aggregation": "median",
           "basis": "calendar_days",
-          "n": 170,
+          "n": 161,
           "population": "xlsx_wellbores",
           "value": 46.0
         },
@@ -1038,7 +1038,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 54.7,
+      "delta_play_pct": 54.8,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -1054,7 +1054,7 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 170,
+          "n": 161,
           "population": "xlsx_wellbores",
           "value": 1.61
         },
@@ -1264,11 +1264,11 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -28.3,
+      "delta_play_pct": -25.5,
       "field": {
         "aggregation": "median",
         "basis": "calendar_days",
-        "n": 65,
+        "n": 61,
         "population": "xlsx_wellbores",
         "value": 38.0
       },
@@ -1280,9 +1280,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "calendar_days",
-          "n": 119,
+          "n": 114,
           "population": "xlsx_wellbores",
-          "value": 53.0
+          "value": 51.0
         },
         "reason": null,
         "status": "ok"
@@ -1298,13 +1298,13 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -30.2,
+      "delta_play_pct": -21.2,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
-        "n": 65,
+        "n": 61,
         "population": "xlsx_wellbores",
-        "value": 1.36
+        "value": 1.45
       },
       "field_id": "jack_st_malo",
       "field_status": "ok",
@@ -1314,9 +1314,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 119,
+          "n": 114,
           "population": "xlsx_wellbores",
-          "value": 1.94
+          "value": 1.84
         },
         "reason": null,
         "status": "ok"
@@ -1524,7 +1524,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 108.7,
+      "delta_play_pct": 111.0,
       "field": {
         "aggregation": "median",
         "basis": "calendar_days",
@@ -1540,9 +1540,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "calendar_days",
-          "n": 175,
+          "n": 166,
           "population": "xlsx_wellbores",
-          "value": 46.0
+          "value": 45.5
         },
         "reason": null,
         "status": "ok"
@@ -1558,7 +1558,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 92.5,
+      "delta_play_pct": 92.7,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -1574,7 +1574,7 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 175,
+          "n": 166,
           "population": "xlsx_wellbores",
           "value": 1.61
         },
@@ -1800,7 +1800,7 @@
         "metric": {
           "aggregation": "median",
           "basis": "calendar_days",
-          "n": 177,
+          "n": 168,
           "population": "xlsx_wellbores",
           "value": 47.0
         },
@@ -1818,7 +1818,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -29.2,
+      "delta_play_pct": -28.8,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -1834,9 +1834,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 177,
+          "n": 168,
           "population": "xlsx_wellbores",
-          "value": 1.72
+          "value": 1.71
         },
         "reason": null,
         "status": "ok"
@@ -1996,7 +1996,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 0.0,
+      "delta_play_pct": 1.1,
       "field": {
         "aggregation": "median",
         "basis": "calendar_days",
@@ -2012,9 +2012,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "calendar_days",
-          "n": 172,
+          "n": 163,
           "population": "xlsx_wellbores",
-          "value": 46.5
+          "value": 46.0
         },
         "reason": null,
         "status": "ok"
@@ -2030,7 +2030,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": -9.3,
+      "delta_play_pct": -8.5,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -2046,9 +2046,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 172,
+          "n": 163,
           "population": "xlsx_wellbores",
-          "value": 1.68
+          "value": 1.67
         },
         "reason": null,
         "status": "ok"
@@ -2208,7 +2208,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 50.0,
+      "delta_play_pct": 51.6,
       "field": {
         "aggregation": "median",
         "basis": "calendar_days",
@@ -2224,9 +2224,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "calendar_days",
-          "n": 167,
+          "n": 158,
           "population": "xlsx_wellbores",
-          "value": 46.0
+          "value": 45.5
         },
         "reason": null,
         "status": "ok"
@@ -2242,7 +2242,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 49.0,
+      "delta_play_pct": 49.1,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -2258,7 +2258,7 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 167,
+          "n": 158,
           "population": "xlsx_wellbores",
           "value": 1.61
         },
@@ -2468,7 +2468,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 54.3,
+      "delta_play_pct": 56.0,
       "field": {
         "aggregation": "median",
         "basis": "calendar_days",
@@ -2484,9 +2484,9 @@
         "metric": {
           "aggregation": "median",
           "basis": "calendar_days",
-          "n": 163,
+          "n": 154,
           "population": "xlsx_wellbores",
-          "value": 46.0
+          "value": 45.5
         },
         "reason": null,
         "status": "ok"
@@ -2502,7 +2502,7 @@
         "status": "roadmap"
       },
       "delta_country_pct": null,
-      "delta_play_pct": 71.8,
+      "delta_play_pct": 72.0,
       "field": {
         "aggregation": "median",
         "basis": "ratio",
@@ -2518,7 +2518,7 @@
         "metric": {
           "aggregation": "median",
           "basis": "ratio",
-          "n": 163,
+          "n": 154,
           "population": "xlsx_wellbores",
           "value": 1.59
         },
@@ -2853,12 +2853,13 @@
       "blank_or_totals": 2,
       "compl_nonpositive": 31,
       "compl_over_max": 0,
-      "drill_nonpositive": 33,
-      "drill_over_max": 0,
+      "drill_missing_dates": 31,
+      "drill_nonpositive": 2,
+      "drill_over_max": 9,
       "unmapped_lease": 0
     },
     "join_coverage": 0.9821,
-    "revision_note": "2026-10-20: Refresh benchmark source digest after calendar-column header rename; source data cells and norm values are unchanged. 2026-12-27: Compute deltas before rounding displayed metrics.",
+    "revision_note": "2026-10-20: Refresh benchmark source digest after calendar-column header rename; source data cells and norm values are unchanged. 2026-12-27: Compute deltas before rounding displayed metrics. 2026-12-29: Drilling days are TD date minus spud date; the workbook DRILLING_DAYS column is no longer read.",
     "sources": [
       {
         "path": "docs/modules/bsee/analysis/production/FDAS_V30/drilling_and_completion_days.xlsx",

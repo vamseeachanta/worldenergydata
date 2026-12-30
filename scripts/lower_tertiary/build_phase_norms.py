@@ -377,7 +377,9 @@ def main() -> int:
             "revision_note": (
                 "2026-10-20: Refresh benchmark source digest after calendar-column "
                 "header rename; source data cells and norm values are unchanged. "
-                "2026-12-27: Compute deltas before rounding displayed metrics."
+                "2026-12-27: Compute deltas before rounding displayed metrics. "
+                "2026-12-29: Drilling days are TD date minus spud date; the "
+                "workbook DRILLING_DAYS column is no longer read."
             ),
         },
     )

@@ -283,25 +283,30 @@ def test_benchmark_digest_survives_autocrlf_checkout(tmp_path):
 
 
 def test_drill_insight_matches_published_days_per_thousand_feet():
+    # Calendar basis from the public export: spud-to-TD days, not the
+    # workbook's mixed DRILLING_DAYS column. 217 rows - 31 missing spans -
+    # 2 zero spans - 9 spans over 1,000 days = 175 wellbores.
     mod = _script("build_phase_norms")
     cfg = mod.pn.load_config()
-    wells = REPO / "reports/lower_tertiary/data/all_fields_wells.json"
-    rows = [
-        {
-            "field_id": fid,
-            "drill_days": well["drilling_days"],
-            "drill_days_per_kft": well["drilling_days"] * 1000 / well["tvd_ft"],
-        }
-        for fid, field in json.loads(wells.read_text(encoding="utf-8")).items()
-        for well in field["wells"]
-        if 0 < well["drilling_days"] <= cfg["max_days"] and well["tvd_ft"] > 0
-    ]
+    csv_path = REPO / "reports/lower_tertiary/lt_drilling_insights.csv"
+    rows = []
+    for rec in pd.read_csv(csv_path).to_dict("records"):
+        days, tvd = rec["spud_to_td_calendar_days"], rec["max_well_bore_tvd_ft"]
+        if pd.notna(days) and 0 < days <= cfg["max_days"] and tvd > 0:
+            rows.append(
+                {
+                    "field_id": cfg["lease_name_to_field"][rec["field"]],
+                    "drill_days": days,
+                    "drill_days_per_kft": days * 1000 / tvd,
+                }
+            )
+    assert len(rows) == cfg["golden"]["drill_population_n"] == 175
     entries = mod.pn.compute_norms(rows, [], cfg)
-    names = {"jack_st_malo": "Jack/St. Malo", "julia": "Julia"}
+    names = {"big_foot": "Big Foot", "julia": "Julia"}
     insight = mod.stage_insight("drill", entries, names)
     assert (
-        "Jack/St. Malo runs 30.2% below the leave-one-out play median on "
-        "days/1000 ft, while Julia sits 92.5% above it (n=65 / n=9 wells)"
+        "Big Foot runs 50.7% below the leave-one-out play median on "
+        "days/1000 ft, while Julia sits 92.7% above it (n=19 / n=9 wells)"
     ) in insight
     page = (mod.NORMS_DIR / "drill.html").read_text(encoding="utf-8")
     assert f'<div class="card thesis">{insight}</div>' in page

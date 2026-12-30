@@ -420,14 +420,14 @@
       "provenance": "Data: big_foot.yml + Chevron public disclosures + BSEE (dates to be reconciled in #375)",
       "norms": [
         {
-          "delta_play_pct": -22.3,
+          "delta_play_pct": -62.9,
           "href": "norms/drill.html#big_foot",
-          "n": 24,
-          "play_n": 160,
+          "n": 19,
+          "play_n": 156,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
-          "value": 36.5
+          "value": 18.0
         },
         {
           "delta_play_pct": 12.1,
@@ -981,7 +981,7 @@
           "delta_play_pct": 10.9,
           "href": "norms/drill.html#anchor",
           "n": 13,
-          "play_n": 171,
+          "play_n": 162,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
@@ -1460,7 +1460,7 @@
           "delta_play_pct": 47.8,
           "href": "norms/drill.html#cascade_chinook",
           "n": 14,
-          "play_n": 170,
+          "play_n": 161,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
@@ -3058,10 +3058,10 @@
       "provenance": "Facts from in-repo YAML (operator, capex $7.5B, opex $15/boe, plateau 94 mbopd, GOR 1200, status producing, data through 2024-12-31). Life-cycle dates from public sources: St. Malo discovered Oct 2003 and Jack Jul 2004 (discovery year=2003, earliest of pair); FID/sanction Oct 2010; first oil per Chevron press release Dec 2014 (\"2014-12\") — this matches the reconciled field YAML (issue 747). Water depth ~7000 ft at the FPU (Jack WR758/759 ~7000 ft, St. Malo WR678). host = Semisubmersible FPU. projected end-of-production not confidently estimable. lease year not available; no schedule-driving incident. Working interests NOT_EVALUATED: the combined co-owner split is unverified in the field YAML. Its partners_by_field references P7 (annual report, FY2014) establish separate operator interests, not a combined-field allocation or a current complete co-owner list.",
       "norms": [
         {
-          "delta_play_pct": -28.3,
+          "delta_play_pct": -25.5,
           "href": "norms/drill.html#jack_st_malo",
-          "n": 65,
-          "play_n": 119,
+          "n": 61,
+          "play_n": 114,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
@@ -3463,10 +3463,10 @@
       "provenance": "Primary facts (capex $4.7B, plateau 34 mbopd, GOR 1000, opex $18/boe, first oil, WI 50/50) from in-repo julia.yml; first oil = BSEE OGOR-A first production (2016-03) per YAML — note ExxonMobil press release states production start April 2016. Operator corrected to ExxonMobil (YAML flagged its \"Equinor\" operator field as disputed; public record = ExxonMobil-operated, Equinor/Statoil 50% partner). Discovery 2007, FID May 2013, water depth 7000+ ft, Walker Ridge blocks, and Jack/St. Malo tieback from Offshore Technology and operator/trade press. lease year and projected end-of-production not confidently sourced.",
       "norms": [
         {
-          "delta_play_pct": 108.7,
+          "delta_play_pct": 111.0,
           "href": "norms/drill.html#julia",
           "n": 9,
-          "play_n": 175,
+          "play_n": 166,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
@@ -3880,7 +3880,7 @@
           "delta_play_pct": -21.3,
           "href": "norms/drill.html#kaskida",
           "n": 7,
-          "play_n": 177,
+          "play_n": 168,
           "stage": "drill",
           "state": "low_n",
           "unit": "days",
@@ -4345,10 +4345,10 @@
       "provenance": "Basis: in-repo YAML (superseded TotalEnergies pre-FID case) reconciled against current public record. North Platte was discovered 2012 (Cobalt/Total, Garden Banks). TotalEnergies (then 60% op, Equinor 40%) withdrew Feb 2022; Shell bought 51% and took operatorship from Equinor (49%), redesigned and renamed the project \"Sparta.\" Shell took FID Dec 2023; first oil projected 2028 (left blank — not yet producing). Water depth ~4,265 ft, subsalt Wilcox, newbuild semisubmersible FPU (8 subsea wells) with ~90,000 boe/d peak (~75 mbopd oil plateau; GOR 1100 scf/bbl from YAML). LOW-CONFIDENCE: capex — YAML's $6B reflects the abandoned TotalEnergies ~$5-7B concept, not Shell's simplified Sparta scope (not publicly disclosed), so not available; opex and projected COP year not publicly defensible.",
       "norms": [
         {
-          "delta_play_pct": 0.0,
+          "delta_play_pct": 1.1,
           "href": "norms/drill.html#north_platte",
           "n": 12,
-          "play_n": 172,
+          "play_n": 163,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
@@ -5051,10 +5051,10 @@
       "provenance": "Base facts (operator, capex, plateau, GOR, data through) from in-repo YAML; discovery 2009 (Anadarko Shenandoah-1, WR52), FID/sanction Aug 2021 (Beacon+Navitas), and actual first oil (first of 4 wells online 25 Jul 2025; ramped to 100 kbopd plateau Oct 2025) from public sources — first oil corrected to 2025-07 vs YAML's placeholder 2025-10. Current WI (Beacon 31% op / Navitas 49% / HEQ 20%) post-2021 restructuring. CAPEX 1.8 is YAML-stated and largely reflects pre-development E&A spend (LOW CONFIDENCE for full development cost); OPEX and projected end-of-production, not available (not defensibly sourced); water depth ~5,800 ft.",
       "norms": [
         {
-          "delta_play_pct": 50.0,
+          "delta_play_pct": 51.6,
           "href": "norms/drill.html#shenandoah",
           "n": 17,
-          "play_n": 167,
+          "play_n": 158,
           "stage": "drill",
           "state": "ok",
           "unit": "days",
@@ -5421,10 +5421,10 @@
       "provenance": "Capex ($3.8bn), plateau (50 mbopd), GOR (850 scf/bbl), opex ($15/boe), first oil (2016-09) and status from in-repo stones.yml (Shell FPSO development config). Discovery (2005), FID/sanction (May 2013, Shell 100% owner-operator), Walker Ridge Block 508, ~9,500 ft water depth, and Turritella/Stones FPSO host (world's deepest FPSO) confirmed via Offshore Technology, Offshore Magazine, and NS Energy public sources. lease year and projected end-of-production unknown; no notable schedule-driving incident identified.",
       "norms": [
         {
-          "delta_play_pct": 54.3,
+          "delta_play_pct": 56.0,
           "href": "norms/drill.html#stones",
           "n": 21,
-          "play_n": 163,
+          "play_n": 154,
           "stage": "drill",
           "state": "ok",
           "unit": "days",

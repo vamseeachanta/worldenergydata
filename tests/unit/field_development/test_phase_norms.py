@@ -2,7 +2,9 @@
 # ABOUTME: leave-one-field-out play baselines with honest degradation states.
 
 import json
+from datetime import date, datetime, timedelta
 
+import numpy as np
 import openpyxl
 import pytest
 
@@ -41,8 +43,11 @@ CFG = {
     },
 }
 
+SPUD = date(2020, 1, 1)
+# Drilling days come from the two date columns. DRILLING_DAYS holds a
+# deliberately different value (days + 1000) so a loader reading it fails.
 XLSX_ROWS = [
-    # LEASE_NAME, API_WELL_NUMBER, DRILLING_DAYS, COMPLETION_DAYS, MAX_WELL_BORE_TVD
+    # LEASE_NAME, API_WELL_NUMBER, calendar drill days, COMPLETION_DAYS, TVD
     ("Alpha", "608100000001.0", 10, 20, 10000),
     ("Alpha", "608100000002.0", 20, 30, 20000),
     ("Beta", "608100000003.0", 30, 40, 15000),
@@ -50,28 +55,38 @@ XLSX_ROWS = [
     ("Gamma North", "608100000005.0", 50, 60, 15000),
     ("Gamma South", "608100000006.0", 60, 70, 15000),
     # censor targets:
-    ("Alpha", "608100000007.0", -5, 10, 15000),  # non-positive drill days
+    ("Alpha", "608100000007.0", -5, 10, 15000),  # TD before spud
     ("Beta", "608100000008.0", 2000, 10, 15000),  # over max_days
     ("Unknown Lease", "608100000009.0", 10, 10, 15000),  # unmapped lease
     (None, None, 99999, None, None),  # blank/TOTALS trailer analogue
 ]
+
+HEADER = [
+    "LEASE_NAME",
+    "API_WELL_NUMBER",
+    "WELL_SPUD_DATE",
+    "TOTAL_DEPTH_DATE",
+    "DRILLING_DAYS",
+    "COMPLETION_DAYS",
+    "MAX_WELL_BORE_TVD",
+]
+
+
+def _mdy(d):
+    return d.strftime("%m/%d/%Y")
 
 
 @pytest.fixture()
 def xlsx_path(tmp_path):
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.append(
-        [
-            "LEASE_NAME",
-            "API_WELL_NUMBER",
-            "DRILLING_DAYS",
-            "COMPLETION_DAYS",
-            "MAX_WELL_BORE_TVD",
-        ]
-    )
-    for row in XLSX_ROWS:
-        ws.append(row)
+    ws.append(HEADER)
+    for lease, api, days, compl, tvd in XLSX_ROWS:
+        if lease is None:
+            ws.append([None, None, None, None, days, compl, tvd])
+            continue
+        td = SPUD + timedelta(days=days)
+        ws.append([lease, api, _mdy(SPUD), _mdy(td), days + 1000, compl, tvd])
     p = tmp_path / "dc.xlsx"
     wb.save(p)
     return p
@@ -352,13 +367,58 @@ def test_intervention_delta(field, other, delta):
     assert e.delta_play_pct == delta
 
 
-def test_nonfinite_duration_excluded(xlsx_path):
+def test_drill_days_come_from_calendar_dates(xlsx_path):
+    rows, exclusions = pn.load_lt_population(xlsx_path, CFG)
+    assert [r["drill_days"] for r in rows[:6]] == [10, 20, 30, 40, 50, 60]
+    assert rows[0]["drill_days_per_kft"] == pytest.approx(1.0)
+    assert exclusions["drill_missing_dates"] == 0
+
+
+@pytest.mark.parametrize(
+    "spud",
+    [
+        None,
+        "",
+        "NaN",
+        "2020-01-01",
+        "13/01/2020",
+        "02/30/2020",
+        "1/1/2020",
+        "01/01/2020 extra",
+        True,
+        43831,
+        43831.0,
+        float("nan"),
+        np.int32(43831),
+        np.float64("nan"),
+        np.bool_(True),
+        np.timedelta64(1, "D"),
+        np.ma.masked,
+        datetime(2020, 1, 1),
+        date(2020, 1, 1),
+        timedelta(days=1),
+        1 + 2j,
+    ],
+)
+def test_workbook_date_parser_refuses_non_mdy_values(spud):
+    assert pn._mdy(spud) is None
+    assert pn._mdy(" 02/29/2020 ") == date(2020, 2, 29)
+
+
+def test_missing_dates_and_missing_columns(xlsx_path):
     wb = openpyxl.load_workbook(xlsx_path)
     wb.active["C3"] = "NaN"
-    wb.active["C4"] = 20
+    wb.active["D4"] = None
     wb.save(xlsx_path)
-    rows, _ = pn.load_lt_population(xlsx_path, CFG)
-    assert [r["drill_days"] for r in rows[:3]] == [10, None, 20]
+    rows, exclusions = pn.load_lt_population(xlsx_path, CFG)
+    assert [r["drill_days"] for r in rows[:3]] == [10, None, None]
+    assert rows[1]["compl_days"] == 30
+    assert exclusions["drill_missing_dates"] == 2
+    wb = openpyxl.load_workbook(xlsx_path)
+    wb.active.delete_cols(3)
+    wb.save(xlsx_path)
+    with pytest.raises(KeyError, match="WELL_SPUD_DATE"):
+        pn.load_lt_population(xlsx_path, CFG)
 
 
 def test_nonfinite_golden_fails():
