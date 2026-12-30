@@ -16,22 +16,24 @@ pending redistribution-terms review.
 Mechanics are tested with synthetic inputs; historical accuracy is not
 established by those tests.
 
-**Honest scope:** the enriched fields carry only water depth + fluid as inputs,
-so this measures depth/fluid-driven discrimination. ``subsea_tieback`` (a large
-share of reality) needs distance-to-host data the engine doesn't have here, so
-it is structurally under-predicted — an *input gap*, recorded in the report,
-not a tuning target.
+The default catalog supplies water depth, fluid and region. Regional affinity
+can change the ranking. Satellite label correction requires a matching name
+and the same recognized catalog location. For US rows the facility-enriched
+catalog resolves Gulf geography from a recognized area and number in BLOCK.
+The US_GOM_FLAG alone cannot establish a match with a Gulf host. An unknown
+location or a shared regional scoring preference is insufficient.
+Without an independently established host distance, a tieback is infeasible.
 """
 
 from __future__ import annotations
 
 import collections
+import math
 from dataclasses import dataclass, field
 from typing import Optional
 
 from worldenergydata.field_development.host_enrichment import (
     correct_satellite_labels,
-    enrich_concepts,
 )
 from worldenergydata.field_development.models import FieldConcept
 from worldenergydata.field_development.recommendation import recommend
@@ -66,21 +68,27 @@ def backtest_fields(
         fields: Concepts carrying a real ``concept_type`` (defaults to the
             enriched SubseaIQ catalog). Fields without a concept or water depth
             are skipped.
-        k: Top-k cutoff for the secondary accuracy metric.
-        enrich: If True, apply the SubseaIQ host-registry layer first —
-            :func:`correct_satellite_labels` (relabel mislabeled tieback
-            satellites) then :func:`enrich_concepts` (fill host-proximity,
-            reserves, well counts). See :mod:`host_enrichment`.
+        k: Positive integer cutoff for the secondary accuracy metric.
+        enrich: Correct satellite labels for caller-supplied fields using the
+            registry. The default catalog always checks for a geographic match.
+            Supply only measurements available before concept selection.
 
     Returns:
         A :class:`CalibrationReport`.
     """
+    if isinstance(k, bool) or not isinstance(k, int) or k < 1:
+        raise ValueError("k must be a positive integer")
     if fields is None:
         fields = load_subseaiq_fields(enrich_facilities=True)
+        enrich = True
     if enrich:
-        fields = enrich_concepts(correct_satellite_labels(fields))
+        fields = correct_satellite_labels(fields)
     eligible = [
-        f for f in fields if f.concept_type is not None and f.water_depth_m is not None
+        f
+        for f in fields
+        if f.concept_type is not None
+        and f.water_depth_m is not None
+        and math.isfinite(f.water_depth_m)
     ]
 
     rep = CalibrationReport(n=len(eligible), k=k)
@@ -88,7 +96,12 @@ def backtest_fields(
     for f in eligible:
         real = f.concept_type
         # Strip the answer so the engine can't see it.
-        probe = f.model_copy(update={"concept_type": None, "operator": None})
+        missing = {
+            name: None
+            for name, value in f
+            if isinstance(value, float) and not math.isfinite(value)
+        }
+        probe = f.model_copy(update={"concept_type": None, "operator": None, **missing})
         picks = [r.concept_type for r in recommend(probe)]
         if picks and picks[0] == real:
             rep.top1 += 1
@@ -111,14 +124,23 @@ def concept_recall(rep: CalibrationReport) -> dict[str, tuple[int, int]]:
     return {k: (v[0], v[1]) for k, v in out.items()}
 
 
-def compare_enrichment(k: int = 3) -> dict[str, CalibrationReport]:
-    """Back-test the default catalog with and without host enrichment.
+def compare_enrichment(
+    k: int = 3, *, fields: Optional[list[FieldConcept]] = None
+) -> dict[str, CalibrationReport]:
+    """Compare the same corrected targets with and without supplied host inputs.
 
-    Returns ``{"baseline": ..., "enriched": ...}`` so callers can report the
-    honest side-by-side effect of the SubseaIQ host-registry layer (the basin
-    prior is part of the engine itself and applies to both).
+    Both runs retain the supplied label unless satellite name and location match.
+    Pass fields with independently known pre-decision host distance and capacity.
+    The default catalog lacks these measurements, so both runs score alike.
     """
+    if fields is None:
+        fields = load_subseaiq_fields(enrich_facilities=True)
+    corrected = correct_satellite_labels(fields)
+    baseline = [
+        f.model_copy(update={"distance_to_host_km": None, "host_spare_capacity": None})
+        for f in corrected
+    ]
     return {
-        "baseline": backtest_fields(k=k, enrich=False),
-        "enriched": backtest_fields(k=k, enrich=True),
+        "baseline": backtest_fields(baseline, k=k),
+        "enriched": backtest_fields(corrected, k=k),
     }
