@@ -160,6 +160,10 @@ ERROR tests/unit/eta/test_e.py
     "listing",
     [
         PARTLY_FAILED,
+        "tests/unit/alpha/test_a.py::test_one\n"
+        "tests/unit/alpha/test_a.py::test_two\n"
+        "!!!!!!!!!!!!!!!!!!!! KeyboardInterrupt !!!!!!!!!!!!!!!!!!!!\n"
+        "2 tests collected in 0.19s\n",
         COLLECT.replace(
             "6 tests collected in 0.1s", "6 tests collected, 2 errors in 0.1s"
         ),
@@ -168,7 +172,7 @@ ERROR tests/unit/eta/test_e.py
             "ERROR tests/unit/eta/test_e.py\n6 tests collected in 0.1s",
         ),
     ],
-    ids=["pytest-output", "error-summary", "error-line"],
+    ids=["pytest-output", "keyboard-interrupt", "error-summary", "error-line"],
 )
 def test_collection_errors_are_refused(builder, listing):
     with pytest.raises(ValueError, match="collection errors"):
