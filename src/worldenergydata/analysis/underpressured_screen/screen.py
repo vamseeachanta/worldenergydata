@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import MAXYEAR, MINYEAR
 from decimal import Decimal, Inexact, localcontext
 from numbers import Integral, Real
 from pathlib import Path
@@ -89,21 +90,21 @@ def estimate_bhp(observations: pd.DataFrame, settings: dict) -> pd.DataFrame:
 
     Shut-in wellhead readings get the average-temperature-and-z static gas-column
     correction; measured BHP and non-shut-in WHP values pass through unchanged.
-    Invalid measurements or unsupported kinds yield NOT_EVALUATED.
+    Invalid measurements or unsupported kinds yield NOT_EVALUATED. Pressure
+    and depth must be finite positive real numbers; booleans, timedeltas,
+    text, None and NaN are refused, including in categorical columns.
     """
     frame = observations.copy()
-    # Empty and all-null loader columns may be object-typed. Normalize working
-    # values to floats with explicit missing values, retaining the source index.
-    depth = pd.Series(
-        frame["reference_depth_ft"].to_numpy(dtype=float, na_value=np.nan),
-        index=frame.index,
-    )
+    # Empty and all-null loader columns may be object-typed, and a one-value
+    # Parquet partition may be categorical. _positive_number refuses booleans,
+    # timedeltas, text, None, NaN and non-positive values; mapping and casting
+    # to float gives an ordinary float Series on the source index.
+    depth = frame["reference_depth_ft"].map(_positive_number).astype(float)
     pressure = frame["pressure_psia"].map(_positive_number).astype(float)
     frame["pressure_psia"] = pressure
     kind = frame["pressure_kind"].astype("string").str.strip()
     frame["pressure_kind"] = kind
     is_shut_in_whp = kind.eq("WHP_shut_in").fillna(False)
-    depth = depth.where(np.isfinite(depth) & (depth > 0))
     gas_sg = _positive_setting(settings, "gas_sg")
     z = _positive_setting(settings, "z_avg")
     temperature = _positive_setting(settings, "t_avg_rankine")
@@ -245,11 +246,19 @@ def _identified(keys: pd.Series) -> pd.Series:
 def earliest_per_well(frame: pd.DataFrame) -> pd.DataFrame:
     """One row per well: its earliest test with a usable gradient."""
     gradient = frame["bhp_gradient_psi_ft"]
-    usable = frame[
+    # Python 3.12 datetime: MINYEAR = 1 and MAXYEAR = 9999. _positive_number
+    # refuses booleans, timedeltas, text, None and NaN; categorical columns
+    # are mapped by value and cast to float before comparison.
+    years = frame["test_year"].map(_positive_number).astype(float)
+    valid = (
         _identified(frame["well_key"])
         & gradient.notna()
         & ~gradient.isin([np.inf, -np.inf])
-    ]
+        & years.between(MINYEAR, MAXYEAR)
+        & years.eq(years.round())
+    )
+    usable = frame[valid].copy()
+    usable["test_year"] = years[valid].astype(int)
     sort_columns = ["well_key", "test_year"]
     if "screen_observation_priority" in usable:
         sort_columns.append("screen_observation_priority")
