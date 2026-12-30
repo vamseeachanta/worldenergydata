@@ -22,8 +22,10 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -37,6 +39,7 @@ from worldenergydata.bsee.data.sources.bin.ogor_production_loader import (
     OGOR_COLUMN_NAMES,
 )
 
+from .test_small_operator_screen import inputs, well
 from .test_small_operator_screen_ogor import FIXTURE, config
 
 GOLDEN = Path(__file__).parent / "fixtures" / "onepager"
@@ -70,6 +73,193 @@ def _page(operator_no="00002", data=None, policy=None, sources=None):
         sources if sources is not None else [onepager.file_source(FIXTURE)],
         retrieved=None,
     )
+
+
+def test_only_well_production_enters_totals_and_trends():
+    data = inputs()
+    data["wells"][0] = well("a", [10] * 3)
+    for key, owner in (("own", "op-a"), ("peer", "op-b")):
+        lease = well(key, [100] * 3, owner)
+        data["wells"].append({**lease, "production_basis": "lease"})
+    page = _page("op-a", data, sources=[])
+    assert page["summary"]["oil_bopd_at_cutoff"] == 10
+    assert page["summary"]["oil_bbl_window"] == 910
+    assert page["summary"]["wells_reporting_at_cutoff"] == 1
+    assert page["trend"]["peer_wells"] == 2
+    assert all(row["operator_bopd"] == 10 for row in page["trend"]["rows"])
+
+
+@pytest.mark.parametrize(
+    "lease_field,fields,display",
+    [
+        ("f-a", [("f-a", 2)], "f-a (2 wells)"),
+        ("f-b", [("f-a", 1), ("f-b", 1)], "f-a (1 well), f-b (1 well)"),
+    ],
+)
+def test_lease_basis_well_stays_in_inventory_but_not_in_totals(
+    lease_field, fields, display
+):
+    """Two operator wells: one well-basis at 10 bopd, one lease-basis at 100.
+
+    Both count in the inventory; only the well-basis one feeds the totals:
+    10 bopd at cutoff and 10 x (31 + 29 + 31) = 910 bbl.
+    """
+    data = inputs()
+    data["registry"][0]["well_count_total"] = 2
+    data["wells"][0] = well("a", [10] * 3)
+    lease = well("lease", [100] * 3, field=lease_field)
+    data["wells"].append({**lease, "production_basis": "lease"})
+    page = _page("op-a", data, sources=[])
+    summary = page["summary"]
+    assert summary["wells_in_extract"] == 2
+    assert summary["fields"] == fields
+    assert display in onepager.render_markdown(page)
+    assert display in onepager.render_html(page)
+    assert page["trend"]["fields"] == ["f-a"]
+    assert summary["wells_screened"] == 1
+    assert summary["wells_excluded"] == 1
+    assert summary["oil_bopd_at_cutoff"] == 10
+    assert summary["oil_bbl_window"] == 910
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        float("nan"),
+        float("inf"),
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2024, 1, 1),
+        np.datetime64("2024-01-01"),
+        1 + 0j,
+        " ",
+    ],
+)
+def test_invalid_page_inputs_are_rejected(value):
+    data = inputs()
+    result = run_screen(data, config())
+    args = dict(data=data, result=result, operator_no="op-a", sources=[])
+    for name in ("top", "retrieved", *args):
+        with pytest.raises((TypeError, ValueError), match=name):
+            onepager.build_page(**{**args, name: value})
+
+    data["wells"][0].update(production_basis="lease", field_key=value)
+    with pytest.raises(ValueError, match="field_key"):
+        _page("op-a", data, sources=[])
+
+
+def test_page_limits_and_missing_fields():
+    data = inputs()
+    for record in data["wells"]:
+        record["field_key"] = None
+    result = run_screen(data, config())
+    for top in (np.int32(1), np.int32(5)):
+        page = onepager.build_page(data, result, "op-b", [], top=top)
+        assert page["summary"]["fields"] == [(onepager.GAP, 2)]
+        assert page["trend"]["fields"] == []
+    for top in (True, None, 0, 6, 1.5, "1"):
+        with pytest.raises((TypeError, ValueError), match="top"):
+            onepager.build_page(data, result, "op-b", [], top=top)
+
+
+def test_page_requires_screen_inputs_and_valid_source_metadata():
+    data = inputs()
+    args = dict(
+        data=data, result=run_screen(data, config()), operator_no="op-a", sources=[]
+    )
+    for name in args:
+        with pytest.raises((TypeError, ValueError), match=name):
+            onepager.build_page(**{**args, name: None})
+    with pytest.raises(TypeError, match="sources"):
+        onepager.build_page(**{**args, "sources": ["file"]})
+    with pytest.raises(ValueError, match="retrieved"):
+        onepager.build_page(**args, retrieved="2024-02-30")
+    assert (
+        onepager.build_page(**args, retrieved="2024-02-29")["retrieved"] == "2024-02-29"
+    )
+
+
+@pytest.mark.parametrize("volume", [-310, float("nan"), float("inf"), True, "310"])
+def test_missing_vintage_does_not_bypass_volume_checks(volume):
+    data = inputs()
+    extra = well("extra", [0] * 3, vintage=None)
+    extra["production"][-1]["oil_bbl"] = volume
+    data["wells"].append(extra)
+    with pytest.raises((TypeError, ValueError), match="oil_bbl"):
+        _page("op-a", data, sources=[])
+
+
+def test_duplicate_month_on_excluded_well_is_rejected():
+    data = inputs()
+    record = well("a", [0, 0, 10], vintage=None)
+    record["production"].append(record["production"][-1].copy())
+    data["wells"][0] = record
+    with pytest.raises(ValueError, match="duplicate production month"):
+        _page("op-a", data, sources=[])
+
+
+@pytest.mark.parametrize("key", ["field_key", "first_production_year"])
+def test_missing_metadata_preserves_production(key):
+    data = inputs()
+    data["wells"][0] = well("a", [10] * 3)
+    del data["wells"][0][key]
+    page = _page("op-a", data, sources=[])
+    assert page["summary"]["wells_excluded"] == 1
+    assert page["summary"]["oil_bopd_at_cutoff"] == 10
+    assert page["summary"]["oil_bbl_window"] == 910
+    data["wells"][0]["production"][-1]["oil_bbl"] = 0
+    assert _page("op-a", data, sources=[])["idle"][0]["zero_months"] == 1
+    _page("op-b", data, sources=[])  # missing metadata on another operator
+
+
+def test_idle_duration_is_separate_from_failed_prior_rate():
+    data, policy = inputs(), config()
+    data["wells"][0] = well("a", [2, 0, 0])
+    policy["min_prior_rate_bopd"] = 5
+    policy["thresholds"]["idle"] = 2
+    page = _page("op-a", data, policy, sources=[])
+    assert not page["candidates"][0]["signals"]["idle"]["triggered"]
+    assert "2 ≥ 2; prior 2.0 < 5.0 bopd" in onepager.render_markdown(page)
+    assert "2 ≥ 2; prior 2.0 &lt; 5.0 bopd" in onepager.render_html(page)
+
+
+@pytest.mark.parametrize(
+    "index,reason", [(1, "zero at cutoff, duration unknown"), (2, "cutoff oil unknown")]
+)
+def test_idle_reason_reflects_missing_production(index, reason):
+    data = inputs()
+    data["wells"][0] = well("a", [10, 10, 0])
+    data["wells"][0]["production"][index]["oil_bbl"] = None
+    page = _page("op-a", data, sources=[])
+    for text in (onepager.render_markdown(page), onepager.render_html(page)):
+        assert reason in text
+        assert "not idle at cutoff" not in text
+
+
+def test_zero_weight_trigger_still_counts_in_summary():
+    data, policy = inputs(), config()
+    data["wells"][0] = well("a", [1] * 3)
+    data["wells"].pop()
+    policy["min_peers"] = 1
+    policy["weights"]["underperformance"] = 0
+    page = _page("op-a", data, policy, sources=[])
+    assert not page["candidates"][0]["candidate"]
+    assert "| Wells at or over a threshold | 1 |" in onepager.render_markdown(page)
+
+
+def test_zero_deficit_equals_zero_threshold_without_triggering():
+    data, policy = inputs(), config()
+    data["wells"][0] = well("a", [10] * 3)
+    data["wells"].pop()
+    policy["min_peers"] = 1
+    policy["thresholds"]["underperformance"] = 0
+    page = _page("op-a", data, policy, sources=[])
+    assert page["summary"]["candidate_wells"] == 0
+    for text in (onepager.render_markdown(page), onepager.render_html(page)):
+        assert "0.00 = 0.00" in text and "positive excess required" in text
 
 
 def test_summary_figures_match_hand_calculation():

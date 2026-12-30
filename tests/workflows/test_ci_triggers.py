@@ -495,6 +495,40 @@ def _commit(root: Path, filename: str, contents: str) -> str:
     return revision
 
 
+def test_manual_dispatch_covers_changes_before_the_last_commit(tmp_path):
+    _git(tmp_path, "init", "-q")
+    _commit(tmp_path, "README.md", "base\n")
+    (tmp_path / "tests/unit/eia").mkdir(parents=True)
+    _commit(
+        tmp_path, "tests/unit/eia/test_client.py", "def test_client(): assert False\n"
+    )
+    _commit(tmp_path, "README.md", "docs only\n")
+
+    workflow = yaml.safe_load((WORKFLOWS / "domain-matrix.yml").read_text())
+    steps = workflow["jobs"]["discover"]["steps"]
+    select = next(step for step in steps if step.get("id") == "sel")
+    output = tmp_path / "output"
+    subprocess.run(
+        ["bash", "-e", "-c", select["run"]],
+        cwd=tmp_path,
+        env=dict(
+            os.environ,
+            BASE_SHA="",
+            PUSH_BEFORE="",
+            GITHUB_EVENT_NAME="workflow_dispatch",
+            RUNNER_TEMP=str(tmp_path),
+            GITHUB_OUTPUT=str(output),
+            SELECTOR=str(WORKFLOWS.parents[1] / "scripts/ci/select_test_targets.py"),
+            ENFORCE_CONTRACT="true",
+        ),
+        check=True,
+    )
+    result = dict(line.split("=", 1) for line in output.read_text().splitlines())
+    shards = json.loads(result["matrix"])["include"]
+    assert any("tests/unit/eia" in shard["targets"].split() for shard in shards)
+    assert result["scope"] == "full"
+
+
 def _fixture_history(root: Path, case: str) -> tuple[Path, str, str, str]:
     """Create diverged base/head histories, including shallow ancestry."""
     origin = root / "origin.git"

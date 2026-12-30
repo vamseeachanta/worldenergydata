@@ -2,9 +2,9 @@
 
 Each candidate cell is a rectangle of the candidate's uniform spacing about
 its centre. Reference cells are assigned to the candidate cell that contains
-their centre, and their finite depths are averaged. Cells are paired only when
-the candidate depth is finite, the cell lies inside the reference centre
-cell extent and at least ``min_valid_fraction`` of its reference cells are finite.
+their centre, and their finite, nonnegative depths are averaged. Cells are paired only when
+the candidate depth is finite and nonnegative, the cell lies inside the reference centre
+cell extent and at least ``min_valid_fraction`` of its reference cells have valid depths.
 Every excluded cell is counted by reason; nothing is filled or interpolated.
 
 The statistics describe agreement between two representations. They do not
@@ -28,14 +28,17 @@ def _uniform_step(axis: Any) -> float:
     steps = np.diff(values)
     if not np.allclose(steps, steps[0], rtol=1e-6, atol=0.0):
         raise ValueError("candidate axis spacing is not uniform")
-    return abs(float(steps[0]))
+    return abs(float(values[-1] - values[0])) / len(steps)
 
 
 def _bin(reference_axis: Any, candidate_axis: Any, step: float) -> np.ndarray:
     """Candidate index holding each reference centre, or -1 when none does."""
     candidate = np.asarray(candidate_axis, dtype=float)
     low = float(candidate.min()) - step / 2.0
-    index = np.floor((np.asarray(reference_axis, dtype=float) - low) / step)
+    # Snap roundoff at half-open edges using the same cell tolerance as _inside.
+    position = (np.asarray(reference_axis, dtype=float) - low) / step
+    nearest = np.rint(position)
+    index = np.floor(np.where(np.abs(position - nearest) <= 1e-9, nearest, position))
     index = np.where((index >= 0) & (index < len(candidate)), index, -1).astype(int)
     if candidate[0] > candidate[-1]:
         index = np.where(index >= 0, len(candidate) - 1 - index, -1)
@@ -46,10 +49,13 @@ def _inside(candidate_axis: Any, step: float, reference_axis: Any) -> np.ndarray
     """True where the candidate cell lies inside the reference cell extent."""
     centres = np.asarray(candidate_axis, dtype=float)
     reference = np.asarray(reference_axis, dtype=float)
-    half = float(np.max(np.abs(np.diff(reference)))) / 2.0
+    if reference[0] > reference[-1]:
+        reference = reference[::-1]
+    low = reference[0] - (reference[1] - reference[0]) / 2
+    high = reference[-1] + (reference[-1] - reference[-2]) / 2
     slack = 1e-9 * step
-    return (centres - step / 2.0 >= reference.min() - half - slack) & (
-        centres + step / 2.0 <= reference.max() + half + slack
+    return (centres - step / 2.0 >= low - slack) & (
+        centres + step / 2.0 <= high + slack
     )
 
 
@@ -77,6 +83,9 @@ def compare_depth_grids(
         or not 0.0 < min_valid_fraction <= 1.0
     ):
         raise ValueError("min_valid_fraction must be in (0, 1]")
+    for grid in (reference, candidate):
+        if np.asarray(grid.depth_m).dtype.kind not in "iuf":
+            raise ValueError("depths must be real numbers")
     x_step = _uniform_step(candidate.longitude)
     y_step = _uniform_step(candidate.latitude)
     ref_x = np.abs(np.diff(np.asarray(reference.longitude, dtype=float)))
@@ -98,7 +107,7 @@ def compare_depth_grids(
     depth = np.ma.asarray(reference.depth_m, dtype=float).filled(np.nan).ravel()
     keep = cell >= 0
     cell, depth = cell[keep], depth[keep]
-    finite = np.isfinite(depth)
+    finite = np.isfinite(depth) & (depth >= 0)
     total = np.bincount(cell, minlength=nx * ny)
     count = np.bincount(cell[finite], minlength=nx * ny)
     sums = np.bincount(cell[finite], weights=depth[finite], minlength=nx * ny)
@@ -109,7 +118,7 @@ def compare_depth_grids(
         & _inside(candidate.longitude, x_step, reference.longitude)[None, :]
     ).ravel()
     cand = np.ma.asarray(candidate.depth_m, dtype=float).filled(np.nan).ravel()
-    present = np.isfinite(cand)
+    present = np.isfinite(cand) & (cand >= 0)
     with np.errstate(invalid="ignore", divide="ignore"):
         covered = np.where(total > 0, count / total, 0.0) >= min_valid_fraction
         mean = sums / count
