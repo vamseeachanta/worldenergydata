@@ -1086,7 +1086,7 @@ datasets:
   - name: DIFFERENCE_PCT
     type: number
     description: DIFFERENCE_M over REGULATOR_DEPTH_M
-    unit: percent
+    unit: '%'
     required: true
   - name: WITHIN_5_PCT
     type: string
