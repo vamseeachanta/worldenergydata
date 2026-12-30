@@ -432,6 +432,51 @@ class TestWellProductionDashboard:
         with pytest.raises(ValueError, match="verified"):
             dashboard.export_dashboard((tmp_path / "dashboard").as_posix())
 
+    @pytest.mark.parametrize("date", ["12:34", "1:00 PM", "2024-01"])
+    def test_no_audit_without_calendar_date(self, dashboard, date):
+        data = pd.DataFrame(
+            {"well_id": ["W1"], "date": [date], "oil_production": [100]}
+        )
+        with pytest.raises(ValueError):
+            dashboard._verification.assess(data)
+        assert dashboard.get_audit_trail("W1").empty
+
+    @pytest.mark.parametrize(
+        "value", [pd.NaT, pd.Timestamp("2024-01-01"), pd.Timedelta(days=1)]
+    )
+    def test_no_audit_for_temporal_measurements(self, dashboard, value):
+        data = pd.DataFrame(
+            {"well_id": ["W1"], "date": ["2024-01-01"], "oil_production": [value]}
+        )
+        with pytest.raises(ValueError):
+            dashboard._verification.assess(data)
+        assert dashboard.get_audit_trail("W1").empty
+
+    @pytest.mark.parametrize("column", ["well_id", "date"])
+    def test_duplicate_text_clears_pass(self, dashboard, column):
+        data = pd.DataFrame(
+            {"well_id": ["W1"], "date": ["2024-01-01"], "oil_production": [100]}
+        )
+        dashboard.load_well_data(data)
+        assert dashboard.verify_well_data(data)["status"] == "verified"
+        duplicate = pd.concat([data, data[[column]]], axis=1)
+        assert dashboard.verify_well_data(duplicate)["status"] == "error"
+        assert dashboard.get_quality_indicators("W1")["status"] == "unverified"
+        with pytest.raises(ValueError, match="verified"):
+            dashboard._get_verification_metadata()
+
+    def test_boolean_cannot_inherit_integer_verification(self, dashboard):
+        data = pd.DataFrame(
+            {"well_id": ["W1"], "date": ["2024-01-01"], "oil_production": [True]},
+            dtype=object,
+        )
+        dashboard.load_well_data(data)
+        other = data.assign(oil_production=pd.Series([1], dtype=object))
+        assert dashboard.verify_well_data(other)["status"] == "verified"
+        assert dashboard.get_quality_indicators("W1")["status"] == "unverified"
+        with pytest.raises(ValueError, match="verified"):
+            dashboard._get_verification_metadata()
+
     def test_failed_reverification_clears_prior_status(
         self, dashboard, sample_well_data, tmp_path
     ):

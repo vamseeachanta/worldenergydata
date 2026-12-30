@@ -2,7 +2,7 @@
 
 All dates, identities and weights below are synthetic test inputs, not field
 measurements or acceptance limits. Inclusive calendar counting follows
-30 CFR 250.743(b), 2024 edition (Sunday through Saturday reporting week).
+30 CFR 250.743(a), 2024 edition (Gulf of Mexico reporting week).
 The arithmetic is written out in each test instead of calling the union engine
 to construct expected results. Fluid input validity is the contract documented
 in docs/modules/bsee/analysis/legacy_component_retirement.md (2026-10-20).
@@ -47,6 +47,21 @@ def test_fluid_max_uses_only_positive_finite_reported_values(invalid):
     row = rig_days_by_bore(war).iloc[0]
     assert row.max_drill_fluid_wgt == 14.0
     assert row.war_weeks_rejected == 1
+
+
+def test_gulf_reporting_week_source():
+    root = Path(__file__).resolve().parents[4]
+    note = root / "docs/modules/bsee/analysis/legacy_component_retirement.md"
+    for source in (note.read_text(encoding="utf-8"), __doc__):
+        assert "30 CFR 250.743(a), 2024 edition" in source
+        assert "Gulf of Mexico" in source
+
+
+def test_clock_only_war_bounds_give_no_coverage():
+    war = pd.DataFrame([[API, "12:34", "18:00", "DRL", 12.0]], columns=COLUMNS)
+    row = rig_days_by_bore(war, population=[API]).iloc[0]
+    assert pd.isna(row.drilling_days)
+    assert pd.isna(row.war_days_total)
 
 
 def test_no_valid_fluid_weight_remains_null():

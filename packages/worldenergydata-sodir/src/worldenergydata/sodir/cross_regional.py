@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from worldenergydata.common.observation_dates import has_calendar_date
 from worldenergydata.common.units import MCF_PER_BOE_REPORTING
 
 from .processors.field_processor import FieldProcessor
@@ -1168,9 +1169,7 @@ class CrossRegionalAnalyzer:
             raise ValueError("Named numeric measurement columns are required")
         if "temporal_alignment" in frame.attrs:
             raise ValueError("Temporal alignment metadata already exists")
-        if frame["date"].isna().any() or any(
-            isinstance(value, (Real, np.bool_)) for value in frame["date"]
-        ):
+        if frame["date"].isna().any() or not all(map(has_calendar_date, frame["date"])):
             raise ValueError(
                 "Dates must be explicit date values without missing entries"
             )
@@ -1196,7 +1195,7 @@ class CrossRegionalAnalyzer:
             name: (
                 (lambda values: values.sum(min_count=1))
                 if operation == "sum"
-                else "mean"
+                else operation
             )
             for name, operation in basis.items()
         }
@@ -1211,7 +1210,9 @@ class CrossRegionalAnalyzer:
         return result
 
     def align_temporal_data(self, sodir_data, bsee_data, target_freq):
-        """Align supplied observations, summing production and averaging others.
+        """Sum period production and take the final cumulative reading per bin.
+
+        Rates and other measurements use unweighted means of supplied samples.
 
         No units are inferred or converted. Missing bins, incompatible time bases
         and unequal spans are rejected; observations are not filled or truncated.
@@ -1235,9 +1236,15 @@ class CrossRegionalAnalyzer:
             or series[0].index.tz != series[1].index.tz
         ):
             raise ValueError("Measurement columns and timezone bases must agree")
-        basis = {
-            name: "sum" if "production" in name.lower() else "mean" for name in columns
-        }
+        basis = {}
+        for name in columns:
+            parts = name.lower().split("_")
+            if "cumulative" in parts:
+                basis[name] = "last"
+            elif "production" in parts and "rate" not in parts:
+                basis[name] = "sum"
+            else:
+                basis[name] = "mean"
         results = [
             self._resample_observations(frame[columns], frequency, basis)
             for frame in series

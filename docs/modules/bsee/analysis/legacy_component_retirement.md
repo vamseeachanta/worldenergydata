@@ -94,8 +94,9 @@ D = \left|\bigcup_i I_i\right|
   = \sum_{j\in\text{merged spans}} ((e_j-s_j).\mathrm{days}+1).
 $$
 
-The endpoint convention follows [30 CFR 250.743(b), 2024 edition](https://www.govinfo.gov/content/pkg/CFR-2024-title30-vol2/pdf/CFR-2024-title30-vol2-sec250-743.pdf):
-the reporting week runs Sunday through Saturday and covers at most seven
+For the Gulf of Mexico, the endpoint convention follows
+[30 CFR 250.743(a), 2024 edition](https://www.govinfo.gov/content/pkg/CFR-2024-title30-vol2/pdf/CFR-2024-title30-vol2-sec250-743.pdf).
+The reporting week runs Sunday through Saturday and covers at most seven
 calendar days. Inclusive counting makes a complete reporting week seven days.
 Unioning overlapping intervals is the analysis method, not a regulatory
 equation. Adjacent intervals can be merged without changing the set of days.

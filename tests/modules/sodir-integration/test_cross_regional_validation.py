@@ -802,6 +802,33 @@ class TestCompatibilityGuards:
         assert result == ["Operator A", "Operator Z", "Operator A"]
         assert (names, mapping) == before
 
+    @pytest.mark.parametrize("date", ["12:34", "1:00 PM", "2024-01"])
+    def test_temporal_requires_calendar_date(self, date):
+        data = pd.DataFrame({"date": [date], "oil_production": [100]})
+        with pytest.raises(ValueError):
+            CrossRegionalAnalyzer().align_temporal_data(data, data, "ME")
+
+    @pytest.mark.parametrize("opening, rates", [(100, [100, 100]), (90, [80, 120])])
+    def test_temporal_distinguishes_volumes_totals_and_rates(self, opening, rates):
+        cumulative = "cumulative_oil_production_mmbbl"
+        data = pd.DataFrame(
+            {
+                "date": ["2024-01-31", "2024-01-01"],
+                "oil_production": [10, 20],
+                cumulative: [100, opening],
+                "production_rate": rates,
+            }
+        )
+        for result in CrossRegionalAnalyzer().align_temporal_data(data, data, "ME"):
+            assert result[cumulative].tolist() == [100]
+            assert result["production_rate"].tolist() == [100]
+            assert result["oil_production"].tolist() == [30]
+            assert result.attrs["temporal_alignment"]["aggregation_basis"] == {
+                "oil_production": "sum",
+                cumulative: "last",
+                "production_rate": "mean",
+            }
+
     def test_temporal_aggregation_preserves_values_attrs_and_basis(self):
         monthly, quarterly = _compatibility_time_frames()
         before = deepcopy((monthly, quarterly))
