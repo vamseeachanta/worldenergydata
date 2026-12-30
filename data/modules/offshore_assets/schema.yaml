@@ -135,8 +135,8 @@ datasets:
     optional: true
   - name: candidate_payload
     type: dict
-    description: JSON of the original candidate row; its fingerprint must equal candidate_sha256
-      and its status must be pending or conflicting
+    description: Original pending or conflicting candidate including observation_sha256,
+      the fingerprint of the complete native field observation
     unit: ''
   - name: candidate_sha256
     type: string
@@ -209,6 +209,7 @@ datasets:
       - legacy_row_fingerprint
       - match_status
       - multiplicity
+      - observation_sha256
       - origin_entity_id
       - rationale
       - relation_type
@@ -228,6 +229,7 @@ datasets:
       value:
         entity_id: synthetic:field:alpha
         origin_entity_id: synthetic-alpha
+        observation_sha256: '1111111111111111111111111111111111111111111111111111111111111111'
         legacy_row_fingerprint: '0000000000000000000000000000000000000000000000000000000000000000'
         legacy_field_id: synthetic-legacy
         match_status: conflicting
@@ -237,7 +239,7 @@ datasets:
         rationale: synthetic candidate
         multiplicity: 1
         schema_version: 1
-      sha256: 03b973ec1b0d681c962b4265dc0cbcf20860fca65b42f418a08db62e32e5e761
+      sha256: 08b7699a7368ebff2e4043e78a88967a5c110c3ea1c9029955775bcb4eb00cad
 - name: legacy_catalog_ledger.csv
   path: <output-dir>/legacy_catalog_ledger.csv
   format: csv
