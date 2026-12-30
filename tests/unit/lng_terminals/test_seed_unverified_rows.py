@@ -1,7 +1,7 @@
 """Seed rows with no checkable source are left out of the loaded list (#2345).
 
 The issue asks for each import row to cite a page and a date, or be dropped.
-Six rows stay ``unverified`` after the source review; the CSV keeps them with
+Eight rows stay ``unverified`` after the source review; the CSV keeps them with
 their search notes, and TerminalLoader skips them unless asked.
 """
 
@@ -20,6 +20,8 @@ from worldenergydata.lng_terminals.loaders.terminal_loader import TerminalLoader
 SEED = DATA_DIR / "curated" / "terminals_seed.csv"
 
 UNVERIFIED = {
+    "fast_lng_altamira_train_2_mex",
+    "argentina_lng_phase_2_arg",
     "gta_phase_2_flng_mrt",
     "altamira_lng_fsru_mex",
     "bw_singapore_fsru_sgp",
@@ -52,28 +54,30 @@ def test_seed_loads_only_cited_rows_by_default(caplog):
     with caplog.at_level(logging.WARNING):
         ids = {t.terminal_id for t in TerminalLoader(SEED).load()}
     assert not ids & UNVERIFIED
-    # 227 rows - 6 unverified - 2 alias rows that repeat a plant.
-    assert len(ids) == 219
+    # 227 rows - 8 unverified - 3 alias rows that repeat a plant.
+    assert len(ids) == 216
     for tid in UNVERIFIED:
         assert tid in caplog.text
 
 
 def test_unverified_rows_load_when_asked():
-    ids = {t.terminal_id for t in TerminalLoader(SEED, include_unverified=True).load()}
-    assert UNVERIFIED <= ids
-    assert len(ids) == 225
+    terminals = TerminalLoader(SEED, include_unverified=True).load()
+    by_id = {t.terminal_id: t for t in terminals}
+    assert len(by_id) == 224
+    for tid in UNVERIFIED:
+        assert by_id[tid].sources[0].fields_sourced == []
 
 
 def test_unverified_capacity_is_not_counted():
-    # Altamira 5.0 MTPA (MEX), BW Singapore 3.0 (SGP), GTA Phase 2 2.5 (MRT).
     by_country = CapacityAnalysis(TerminalLoader(SEED).load()).by_country()
-    for code in ("MEX", "SGP", "MRT"):
-        everything = CapacityAnalysis(
-            TerminalLoader(SEED, include_unverified=True).load()
-        ).by_country()[code]["capacity_mtpa"]
+    everything = CapacityAnalysis(
+        TerminalLoader(SEED, include_unverified=True).load()
+    ).by_country()
+    # Mexico includes both the import FSRU and the proposed second export unit.
+    excluded = {"MEX": 5.0 + 1.4, "ARG": 12.0, "SGP": 3.0, "MRT": 2.5}
+    for code, expected in excluded.items():
         cited = by_country.get(code, {}).get("capacity_mtpa", 0.0)
-        expected = {"MEX": 5.0, "SGP": 3.0, "MRT": 2.5}[code]
-        assert everything - cited == pytest.approx(expected)
+        assert everything[code]["capacity_mtpa"] - cited == pytest.approx(expected)
 
 
 def test_status_text_is_read_without_case_or_spaces(tmp_path):
