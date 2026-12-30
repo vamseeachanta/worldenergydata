@@ -418,7 +418,7 @@ class BSEESchemas:
                 name="AREA_CODE",
                 data_type=DataType.STRING,
                 required=True,
-                # BSEE Gulf codes checked 2026-12-28. The Lease List (68) and
+                # BSEE codes checked 2026-12-30. The Lease List (68) and
                 # protraction metadata (69) share 62 codes, giving 75 in all.
                 # https://www.data.bsee.gov/Main/HtmlPage.aspx?page=leaseListFields
                 # https://www.data.bsee.gov/Mapping/Files/protclip_meta.html

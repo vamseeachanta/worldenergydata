@@ -161,6 +161,19 @@ def test_structure_style_sources_and_public_text():
         assert len(source["response_sha256"]) == 64
 
 
+def test_lease_evidence_distinguishes_published_and_inferred_codes(result):
+    from worldenergydata.validation.schema import BSEESchemas
+
+    html = builder.render(result)
+    allowed = BSEESchemas.lease_schema().get_field("AREA_CODE").allowed_values
+    assert f"{len(set(allowed))} exact two-character area codes" in html
+    assert "75 distinct codes" in html
+    assert "40 additional codes" in html
+    assert "inferred for lease use" in html
+    assert "BOTM_AREA_CODE" in html
+    assert "data/modules/bsee/current/wells/well_data.csv" in html
+
+
 def test_evidence_and_calculation_source_fingerprints():
     basis = builder.load_basis()
     assert basis["existing_tests"]["passed"] == sum(

@@ -270,7 +270,7 @@ document.getElementById('load-comments').addEventListener('change', async event 
 
 
 def render(result: dict) -> str:
-    """Write the report as a single narrative, with calculation values interpolated."""
+    """Render the result dictionary returned by calculate() as a single report."""
     basis = load_basis()
     numbers = report_numbers(result)
 
@@ -428,7 +428,8 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 </section>
 <section class="report-section" id="validation"><h2>7 Validation evidence</h2>
 <p>The repository's existing tests are used as evidence of checked software behaviour. The recorded focused execution passed {tests["passed"]} tests with {tests["failed"]} failures; the file-level counts and fingerprints are listed in the appendix [3].</p>
-<p>Existing tests cover schema construction, exception context, result aggregation, required fields, type and range checks, text and date checks, cross-field relationships, file inputs and schema management. The lease tests require an exact uppercase Gulf area code from the BSEE Lease List or protraction metadata [4]. Coverage outside the Gulf remains unverified. The public demonstration contains illustrative energy records; it is not a measured benchmark. No field-measurement acceptance benchmark is established by the inspected validation package, its focused tests or its demonstration [3].</p>
+<p>Existing tests cover schema construction, exception context, result aggregation, required fields, type and range checks, text and date checks, cross-field relationships, file inputs and schema management. The public demonstration contains illustrative energy records; it is not a measured benchmark. No field-measurement acceptance benchmark is established by the inspected validation package, its focused tests or its demonstration [3].</p>
+<p>The lease schema accepts 115 exact two-character area codes. Letters must be uppercase and digits are allowed. The two BSEE lists contain 75 distinct codes [4]. The 40 additional codes are inferred for lease use from bottomhole well locations [5]. Their official applicability to leases remains unconfirmed.</p>
 <p>Report tests compare every tagged worked-example number and the embedded chart data with fresh module calls. Separate literal anchors check the lower boundary, upper-bound discrepancy and total accepted and rejected counts. The headline accepted count is recomputed from the displayed inputs. Integer comparisons are exact; displayed percentages use a half-unit tolerance in the last displayed digit.</p>
 <p>The generated report is compared with a fresh build using displayed precision. Calculation-source fingerprints detect a change requiring regeneration. These tests establish calculation consistency and the stated boundary cases; they do not establish general conformance or engineering acceptance.</p>
 <p>Fingerprints are calculated after CRLF line endings are normalized to LF; every other source byte remains significant. Changes to any listed validation source or test file, including comment-only edits, require both the focused validation tests and the report tests even when automated path selection omits the report tests. When a test fingerprint changes, the recorded existing-test command is rerun and the per-file counts and fingerprints in <code>basis.json</code> are refreshed from the actual results before the rebuild command in Section 9 is run.</p>
@@ -456,7 +457,8 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <li>[3] Implementation: <code>src/worldenergydata/validation/</code>; main workflow: <code>validators.py</code>, <code>schemas.py</code> and <code>rules.py</code>. Alternate interface: <code>schema.py</code>. Result containers: <code>base.py</code>. Exception interface: <code>exceptions.py</code>.</li>
 <li>[3] Public illustrative energy demonstration: <code>tests/demo_validation.py</code>. Existing focused test files and their fingerprints appear in Table 10.1. Calculation consistency and literal anchors: <code>tests/unit/reports/test_validation_module_report.py</code>.</li>
 <li>[3] Report calculation: <code>scripts/build_validation_module_report.py</code>. Layout and inlined stylesheet exemplar: <code>{STYLE_SOURCE}</code>; the requested document body class is applied.</li>
-<li>[4] BSEE <a href="https://www.data.bsee.gov/Main/HtmlPage.aspx?page=leaseListFields">Lease List</a> and <a href="https://www.data.bsee.gov/Mapping/Files/protclip_meta.html">protraction metadata</a>, checked 2026-12-28. The lease schema uses the union of the two area code lists.</li></ul>
+<li>[4] BSEE <a href="https://www.data.bsee.gov/Main/HtmlPage.aspx?page=leaseListFields">Lease List</a> and <a href="https://www.data.bsee.gov/Mapping/Files/protclip_meta.html">protraction metadata</a>, checked 2026-12-30. The lists share 62 codes, giving 68 + 69 − 62 = 75 distinct codes.</li>
+<li>[5] BSEE well snapshot, <code>data/modules/bsee/current/wells/well_data.csv</code>, checked 2026-12-30. Grouping <code>BOTM_AREA_CODE</code> by <code>REGION_CODE</code> and excluding codes in [4] leaves 10 Pacific, 24 Alaska and 6 Atlantic codes. These are observations of bottomhole locations. Their use for leases is an inference.</li></ul>
 <pre>PYTHONPATH=src uv run --no-project --with pandas --with PyYAML python scripts/build_validation_module_report.py</pre>
 <p>The source receipts record the responses used to transcribe the public example; network access is not required to rebuild this report.</p>
 <details><summary>Existing-test source locators</summary><ul>{evidence_locators}</ul></details>
@@ -494,7 +496,7 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <p id="comment-status" aria-live="polite">No comments have been added.</p></aside>
 <aside id="continual-improvement"><h2>Continual improvement</h2>
 <p>Check future validation changes against independent reference cases, including
-exclusive limits and published lease area codes for additional regions.</p></aside>
+exclusive limits. Check the inferred codes against regional lease records as they become available.</p></aside>
 <script id="calculation" type="application/json">{json.dumps(result, ensure_ascii=False, allow_nan=False)}</script>
 <script id="change-data" type="application/json">{json.dumps(CHANGES, ensure_ascii=False)}</script>
 <script>{INTERACTIONS}</script>
