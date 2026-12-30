@@ -73,6 +73,12 @@ def _is_gassy(concept: FieldConcept, gor_cutoff: float) -> bool:
     return concept.gor_scf_stb is not None and concept.gor_scf_stb >= gor_cutoff
 
 
+def _dead_oil(concept: FieldConcept) -> bool:
+    """Oil stated to carry no gas (``gor_scf_stb == 0``): no gas in solution."""
+    ft = concept.fluid_type.value if concept.fluid_type is not None else None
+    return ft in (None, "oil") and concept.gor_scf_stb == 0
+
+
 def _unknown_fluid(concept: FieldConcept) -> bool:
     """Unknown GOR cannot establish gas-free oil or an unspecified fluid."""
     return concept.gor_scf_stb is None and (
@@ -97,9 +103,10 @@ def screen_hydrate_risk(
         return risk
     risk.metrics["seabed_temp_c"] = round(seabed, 2)
 
-    # Hydrates need free gas + water; dead oil with little gas is low-risk.
-    if not _is_gassy(concept, th.hydrate_gor_scf_stb):
-        risk.note = "fluid not gas-bearing — hydrate risk minimal"
+    # Hydrates need gas + water. Gas in solution counts as gas (#2951): only an
+    # explicit dead oil (gor_scf_stb == 0) has no hydrate former.
+    if _dead_oil(concept):
+        risk.note = "dead oil (gor_scf_stb = 0): no gas to form hydrates"
         return risk
 
     subcooling = th.hydrate_formation_temp_c - seabed
@@ -133,10 +140,17 @@ def screen_hydrate_risk(
                 "sour (CO2/H2S) shifts the hydrate curve / adds chemistry"
             )
 
-    risk.severity = _severity_from_points(points)
     if points == 0:
-        risk.note = "gas present but conditions outside the hydrate-stability region"
-    else:
+        # A seabed above one configured formation temperature does not establish
+        # LOW: there is no water-content input and no hydrate curve (#2951).
+        risk.severity = RiskSeverity.NOT_EVALUATED
+        risk.note = (
+            "gas present and seabed above the configured hydrate temperature; "
+            "no water content or hydrate curve is given, so LOW is not established"
+        )
+        return risk
+    risk.severity = _severity_from_points(points)
+    if points:
         risk.mitigations = [
             "thermal insulation (wet insulation / pipe-in-pipe) for cooldown time",
             "active heating (electrically-trace-heated or DEH flowline)",
@@ -221,9 +235,19 @@ def screen_slugging_risk(
         risk.note = "fluid_type or gor_scf_stb unknown — cannot screen slugging risk"
         return risk
 
-    # Slugging needs two-phase (gas+liquid) flow; near-single-phase is stable.
+    # Slugging needs two-phase (gas+liquid) flow. Only dead oil is single-phase
+    # on its inputs; gas in solution below the cutoff can come out of solution,
+    # and no bubble point or arrival pressure is given to exclude it (#2951).
+    if _dead_oil(concept):
+        risk.note = "dead oil (gor_scf_stb = 0): single-phase liquid, slugging unlikely"
+        return risk
     if not _is_gassy(concept, th.slugging_gor_scf_stb):
-        risk.note = "near single-phase flow — slugging unlikely"
+        risk.severity = RiskSeverity.NOT_EVALUATED
+        risk.note = (
+            f"gor_scf_stb below the {th.slugging_gor_scf_stb:g} scf/stb cutoff; "
+            "no bubble point or arrival pressure is given, so single-phase flow "
+            "is not established"
+        )
         return risk
 
     points = 0
