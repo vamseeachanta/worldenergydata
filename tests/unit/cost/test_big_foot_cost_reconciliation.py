@@ -11,15 +11,20 @@ import pytest
 
 
 def test_standalone_cost_package_reconciles_and_builds_trace_without_fdas():
-    # Start with a fresh module cache and only the declared workspace packages.
+    # -I ignores PYTHONPATH and -S prevents editable installs from registering
+    # import hooks for the other workspace packages. Keep third-party libraries.
+    libraries = [
+        p for p in sys.path if Path(p).name in {"site-packages", "dist-packages"}
+    ]
     script = """
+import sys
 from importlib.util import find_spec
 from pathlib import Path
-import worldenergydata
 
-worldenergydata.__path__ = [
-    f"packages/worldenergydata-{name}/src/worldenergydata" for name in ("cost", "core")
-]
+sys.path.extend(f"packages/worldenergydata-{name}/src" for name in ("cost", "core"))
+import worldenergydata
+worldenergydata.__path__ = list(worldenergydata.__path__)
+sys.path.extend(sys.argv[1:])
 assert find_spec("worldenergydata.fdas") is None
 from worldenergydata.cost.timeseries.cost_map import reconcile_big_foot_targets
 from worldenergydata.cost.timeseries.project_trace import build_big_foot_trace
@@ -32,7 +37,7 @@ assert targets["evt-000003"].target == trace["evt-000003"].money.low_value
 assert trace["evt-000004"].money is None
 """
     subprocess.run(
-        [sys.executable, "-B", "-c", script],
+        [sys.executable, "-ISB", "-c", script, *libraries],
         cwd=Path(__file__).resolve().parents[3],
         check=True,
     )
