@@ -29,7 +29,9 @@ numbers and dates as text. The expander converts CASING_SHEAR_RAM booleans
 to "True" or "False". Other boolean cells and nulls are refused. A ft_in
 value is "F ft I in" with I below 12 and a positive total.
 Batches use a temporary checkout lock to compare outputs, including previews.
-Retry after a competing writer finishes. Writes need hard-link support.
+Unchanged files, including a catalog with no additions, are checked again
+after staging and before reporting success. Retry after a competing writer
+finishes. Writes need hard-link support.
 A conflicting save stops publication. Rollback leaves edited targets in
 place and moves unchanged new files to NAME.rollback-<id>. Displaced files
 stay at NAME.displaced-<id> even when restored by hard link. Review these
@@ -394,6 +396,15 @@ def read(path):
 
 
 def build(root, data):
+    """Plan all outputs for a resolved checkout Path and reviewed batch dict.
+
+    The module help describes the observation and riser schemas and cell types.
+    """
+    require(
+        isinstance(root, Path) and root.resolve() == root and root.is_dir(),
+        "expected a resolved checkout root",
+    )
+    require(isinstance(data, dict), "expected a batch mapping")
     riser = "riser_components" in data
     fields(
         data,
@@ -446,11 +457,11 @@ def build(root, data):
     base = current(test)
     require(base in (None, checks), f"existing test differs: {test.name}")
     outputs = {test: (base, checks)}
-    if additions.tell():
-        outputs[path] = (
-            original,
-            original + ("" if original.endswith("\n") else eol) + additions.getvalue(),
-        )
+    # Even an already present row may belong to a writer that rolls back.
+    suffix = additions.getvalue()
+    if suffix and not original.endswith("\n"):
+        suffix = eol + suffix
+    outputs[path] = (original, original + suffix)
     if riser:
         loader = root / FLEET / "loaders/drilling_riser_loader.py"
         base = read(loader)
@@ -623,6 +634,7 @@ def write(root, outputs, dry):
             lock.mkdir()
             cleanup.callback(lock.rmdir)
         changes = {}
+        unchanged = {}
         for path, (base, content) in outputs.items():
             before = current(path)
             require(
@@ -631,6 +643,8 @@ def write(root, outputs, dry):
             )
             if before != content:
                 changes[path] = (before, content)
+            else:
+                unchanged[path] = content.encode("utf-8")
 
         # Stage every file before replacing any target.
         staged = {}
@@ -657,7 +671,7 @@ def write(root, outputs, dry):
                 temp,
                 before.encode("utf-8") if before is not None else None,
             )
-        publish(staged)
+        publish(staged, unchanged=unchanged)
         for path in staged:
             print(f"Updated {path.relative_to(root).as_posix()}")
     if not changes:

@@ -401,6 +401,81 @@ def test_identical_batch_after_provisional_test_rolls_back(tmp_path, monkeypatch
     assert not lock.exists()
 
 
+def test_build_reads_provisional_catalog_before_loader_failure(tmp_path, monkeypatch):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    catalog = tmp_path / RISER
+    loader = tmp_path / LOADER
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    batch = riser_batch(tmp_path, "first", "X-ONE")
+    batch["riser_components"][0]["common"]["COMPONENT_TYPE"] = "new_type"
+    first = data_batches.build(tmp_path, batch)
+    link = Path.hardlink_to
+    read_file = data_batches.read
+
+    def fail_loader(target, staged):
+        if target == loader:
+            # The second build read the catalog here, then paused until rollback.
+            provisional = read_file(catalog)
+            assert "X-ONE" in provisional and test.exists()
+            monkeypatch.setattr(
+                data_batches,
+                "read",
+                lambda p: provisional if p == catalog else read_file(p),
+            )
+            raise OSError("loader failed")
+        link(target, staged)
+
+    monkeypatch.setattr(Path, "hardlink_to", fail_loader)
+    with pytest.raises(OSError, match="loader failed"):
+        data_batches.write(tmp_path, first, dry=False)
+    second = data_batches.build(tmp_path, batch)
+    monkeypatch.undo()
+    with pytest.raises(ValueError, match="changed since"):
+        data_batches.write(tmp_path, second, dry=False)
+    assert not test.exists()
+    assert "X-ONE" not in read(catalog)
+    assert "new_type" not in read(loader)
+    data_batches.write(tmp_path, data_batches.build(tmp_path, batch), dry=False)
+    assert test.exists() and "X-ONE" in read(catalog) and "new_type" in read(loader)
+
+
+@pytest.mark.parametrize("moment", ["staging", "publication"])
+def test_edit_to_existing_test_stops_catalog_update(tmp_path, monkeypatch, moment):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    batch = riser_batch(tmp_path, "first", "X-ONE")
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    put(test, data_batches.build(tmp_path, batch)[test][1])
+    outputs = data_batches.build(tmp_path, batch)
+    catalog = tmp_path / RISER
+    original = catalog.read_bytes()
+    manual = b"def test_manual(): pass\n"
+    stage = data_batches.NamedTemporaryFile
+    link = Path.hardlink_to
+
+    def edit_during_staging(**kwargs):
+        test.write_bytes(manual)
+        return stage(**kwargs)
+
+    def edit_after_link(target, staged):
+        link(target, staged)
+        if target == catalog:
+            test.write_bytes(manual)
+
+    if moment == "staging":
+        monkeypatch.setattr(data_batches, "NamedTemporaryFile", edit_during_staging)
+    else:
+        monkeypatch.setattr(Path, "hardlink_to", edit_after_link)
+    with pytest.raises(ValueError, match=test.name):
+        data_batches.write(tmp_path, outputs, dry=False)
+    assert test.read_bytes() == manual
+    assert catalog.read_bytes() == original
+    if moment == "staging":
+        assert not list(catalog.parent.glob(f"{catalog.name}.*"))
+    assert not (tmp_path / ".data_batches.lock").exists()
+
+
 def test_edited_linked_test_stops_catalog_publication(tmp_path, monkeypatch):
     for path in (RISER, LOADER):
         put(tmp_path / path, read(ROOT / path))
@@ -825,3 +900,38 @@ def test_write_refuses_malformed_file_text(tmp_path, field):
         pair = (bad, "pass\n") if field == "base" else ("pass\n", bad)
         with pytest.raises(ValueError, match=field):
             data_batches.write(tmp_path, {path: pair}, dry=True)
+
+
+def test_build_refuses_invalid_arguments(tmp_path):
+    import datetime
+
+    import numpy as np
+
+    batch = riser_batch(tmp_path, "first", "X-ONE")
+    for value in [*unusual(), np.int32(1), datetime.datetime(2026, 1, 1)]:
+        with pytest.raises(ValueError, match="root"):
+            data_batches.build(value, batch)
+        with pytest.raises(ValueError, match="mapping"):
+            data_batches.build(tmp_path, value)
+
+
+def test_publish_refuses_invalid_unchanged_files(tmp_path):
+    import datetime
+
+    import numpy as np
+
+    from scripts.reusable._publication import publish
+
+    test = tmp_path / "test.py"
+    put(test, "pass")
+    for value in [*unusual(), np.int32(0), datetime.datetime(2026, 1, 1)]:
+        with pytest.raises(ValueError, match="unchanged"):
+            publish({}, unchanged=value)
+        if not isinstance(value, bytes):
+            with pytest.raises(ValueError, match="unchanged"):
+                publish({}, unchanged={test: value})
+        if value is not np.ma.masked:
+            with pytest.raises(ValueError, match="unchanged"):
+                publish({}, unchanged={value: b"pass"})
+    with pytest.raises(ValueError, match="unchanged"):
+        publish({test: (tmp_path / "stage", None)}, unchanged={test: b"pass"})

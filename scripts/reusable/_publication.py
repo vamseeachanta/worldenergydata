@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 from uuid import uuid4
 
 
@@ -13,12 +15,16 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def publish(staged: dict[Path, tuple[Path, bytes | None]]) -> None:
+def publish(
+    staged: dict[Path, tuple[Path, bytes | None]],
+    *,
+    unchanged: Mapping[Path, bytes] = MappingProxyType({}),
+) -> None:
     """Accept a dict of destination Paths to (staged Path, prior bytes or None).
 
-    Only an absent target has no prior bytes. Callers validate file contents
-    and hold the writer lock. Claim absent targets first. Verify both the
-    published and displaced files before reporting success.
+    Only an absent target has no prior bytes. The optional unchanged mapping
+    gives other required Paths and their exact bytes. Callers validate file
+    contents and hold the writer lock. Claim absent targets first.
     """
     require(isinstance(staged, dict), "expected staged files")
     for path, pair in staged.items():
@@ -30,6 +36,18 @@ def publish(staged: dict[Path, tuple[Path, bytes | None]]) -> None:
             and pair[0] != path
             and (pair[1] is None or isinstance(pair[1], bytes)),
             "expected a staged path and original bytes or None",
+        )
+    require(isinstance(unchanged, Mapping), "expected unchanged files")
+    for path, expected in unchanged.items():
+        require(
+            isinstance(path, Path)
+            and path not in staged
+            and isinstance(expected, bytes),
+            "expected an unchanged path and bytes",
+        )
+        require(
+            not path.is_symlink() and path.read_bytes() == expected,
+            f"{path.name} changed during staging; retry",
         )
     displaced = {}
     linked = {}
@@ -57,7 +75,7 @@ def publish(staged: dict[Path, tuple[Path, bytes | None]]) -> None:
         for path, aside in displaced.items():
             if aside.read_bytes() != staged[path][1]:
                 raise ValueError(f"{path.name} changed during publication; retry")
-        for path, expected in linked.items():
+        for path, expected in {**linked, **unchanged}.items():
             # An in-place edit changes the staging link too. Compare with the
             # bytes captured before the destination became visible.
             if path.is_symlink() or path.read_bytes() != expected:
