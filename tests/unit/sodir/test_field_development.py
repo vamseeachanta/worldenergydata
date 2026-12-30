@@ -415,7 +415,9 @@ def test_refresh_keeps_snapshot_without_valid_measurements(
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == saved
 
 
-@pytest.mark.parametrize("table,column", MEASUREMENTS)
+@pytest.mark.parametrize(
+    "table,column", [*MEASUREMENTS, ("reserves", "fldDateOffResEstDisplay")]
+)
 def test_refresh_refuses_absent_column(tmp_path, monkeypatch, inputs, table, column):
     inputs[table] = inputs[table].drop(columns=column)
     _offline_sources(monkeypatch, inputs)
@@ -595,3 +597,80 @@ def test_refresh_keeps_files_when_names_are_blank(tmp_path, monkeypatch, inputs)
         refresh(tmp_path)
     assert [p.name for p in tmp_path.iterdir()] == ["fields.csv"]
     assert (tmp_path / "fields.csv").read_bytes() == b"saved"
+
+
+@pytest.mark.parametrize("keep", [3, 9, 10])
+def test_refresh_protects_saved_field_years(tmp_path, monkeypatch, inputs, keep):
+    _offline_sources(monkeypatch, inputs)
+    refresh(tmp_path)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    # A prefix can lose whole fields. Even an equal row count can lose a year.
+    truncated = inputs["investment"].iloc[:keep].copy()
+    if keep == 10:
+        truncated.loc[0, "prfYear"] = 2016
+    inputs["investment"] = truncated
+    _offline_sources(monkeypatch, inputs)
+    with pytest.raises(ValueError, match="field-year.*snapshot kept"):
+        refresh(tmp_path)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize(
+    "column,value,lost",
+    [
+        ("fldRecoverableOE", np.int32(0), "recoverable_mmboe_hindsight"),
+        ("fldRecoverableOE", 1e-9, "recoverable_mmboe_hindsight"),
+        ("fldDateOffResEstDisplay", np.nan, "reserves_as_of"),
+    ],
+)
+def test_refresh_requires_current_reserves(
+    tmp_path, monkeypatch, inputs, column, value, lost
+):
+    reserves = inputs["reserves"]
+    reserves["fldRecoverableOE"] = reserves.fldRecoverableOE.astype(float)
+    # A single published zero and a missing date are valid alongside field 7.
+    reserves.loc[2, ["fldVersion", "fldRecoverableOE", "fldDateOffResEstDisplay"]] = [
+        2025,
+        0,
+        None,
+    ]
+    _offline_sources(monkeypatch, inputs)
+    refresh(tmp_path)
+    fields = pd.read_csv(tmp_path / "fields.csv").set_index("field_id")
+    assert fields.loc[8, "recoverable_mmboe_hindsight"] == 0
+    assert pd.isna(fields.loc[8, "reserves_as_of"])
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+
+    # A populated earlier edition cannot rescue a lost current measure.
+    reserves.loc[0, column] = value
+    _offline_sources(monkeypatch, inputs)
+    with pytest.raises(ValueError, match=f"{lost}.*snapshot kept"):
+        refresh(tmp_path)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+def test_refresh_retains_backup_if_rollback_fails(tmp_path, monkeypatch, inputs):
+    _offline_sources(monkeypatch, inputs)
+    refresh(tmp_path)
+    fields = tmp_path / "fields.csv"
+    annual = tmp_path / "investment_yearly.csv"
+    old_fields, old_annual = fields.read_bytes(), annual.read_bytes()
+    inputs["investment"].loc[1, "prfInvestmentsMillNOK"] = 8
+    _offline_sources(monkeypatch, inputs)
+    replace = build_norway.os.replace
+
+    def locked_after_first_replace(source, destination):
+        if fields.read_bytes() != old_fields:
+            raise PermissionError(f"locked {destination.name}")
+        replace(source, destination)
+
+    monkeypatch.setattr(build_norway.os, "replace", locked_after_first_replace)
+    with pytest.raises(OSError) as error:
+        refresh(tmp_path)
+    assert annual.read_bytes() == old_annual
+    assert fields.read_bytes() != old_fields
+    backups = list(tmp_path.rglob("previous.csv"))
+    assert len(backups) == 1
+    assert str(backups[0]) in str(error.value)
+    replace(backups[0], fields)
+    assert fields.read_bytes() == old_fields

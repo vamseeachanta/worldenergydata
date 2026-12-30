@@ -84,22 +84,31 @@ measure forecast accuracy at sanction.
 
 From the repository root with the project environment active, run
 `python scripts/field_development/build_norway.py` to fetch all five sources.
-Use `--output DIRECTORY` to compare a refresh with this snapshot.
+When updating an existing annual CSV, the export must retain every saved
+field number and year pair, including future zero entries. New rows and
+revised amounts are allowed. If the publisher removes a record, use
+`--output DIRECTORY` with an empty directory to review the change separately.
+A first build has no saved coverage to compare against.
+
 A refresh stops before writing if a source has no records, if any of
 `prfInvestmentsMillNOK`, `fldRecoverableOE`, `fclWaterDepth` or
 `prfPrdOeNetMillSm3` is absent or contains a nonnumeric or infinite value, or
 if any investment row lacks a nonblank `prfInformationCarrier` name. It also
 stops if the built `fields.csv` would have no value at all in
-`recoverable_mmboe_hindsight`, `water_depth_m`, `host_kind`,
-`first_production_year` or `to_date_real_mnok`. That catches a blank source
-column, a blank latest reserve edition, all-zero depths, production or
-investment, and missing facility kinds. Individual blanks and published zeros
-are allowed. Reported CPI values must be finite and positive and include the
-money year.
+`reserves_as_of`, `water_depth_m`, `host_kind`, `first_production_year` or
+`to_date_real_mnok`. The latest reserve edition must supply at least one
+estimate date and at least one positive `recoverable_mmboe_hindsight` after
+rounding to six decimal places for the investment fields. Individual missing
+dates, blank measurements and published zeros are allowed. Reported CPI
+values must be finite and positive and include the money year.
 
 Both CSVs are staged in the output directory. If the second replacement
 fails, the builder restores the previous `fields.csv` or removes the newly
-created one on a first run.
+created one on a first run. If restoration also fails, the tables can disagree.
+The error gives the path to the retained `previous.csv`. Release any locks
+and restore that file as `fields.csv` alongside the unchanged annual CSV
+before using the tables.
+
 Run `python scripts/field_development/build_norway.py --check` to repeat the
 counts and cost check offline from the two CSVs. The check stops if
 any held-out fit would have fewer than three independent training fields.

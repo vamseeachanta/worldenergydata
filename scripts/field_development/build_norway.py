@@ -8,7 +8,7 @@ import os
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import mkdtemp
 from urllib.request import urlopen
 
 import numpy as np
@@ -30,7 +30,7 @@ CPI = (
 # Derived columns that each source measure feeds. All missing means a broken
 # export, never a real state of the Norwegian shelf.
 REQUIRED = (
-    "recoverable_mmboe_hindsight",  # fldRecoverableOE, latest edition
+    "reserves_as_of",  # fldDateOffResEstDisplay, latest edition
     "water_depth_m",  # fclWaterDepth
     "host_kind",  # fclKind
     "first_production_year",  # prfPrdOeNetMillSm3
@@ -73,7 +73,8 @@ def refresh(folder: str | os.PathLike) -> None:
     Require a positive, finite CPI series and each FactPages measure as a
     column of finite integers or floats. Individual blanks, signed amounts and
     zeros are valid. Every column in ``REQUIRED`` must keep at least one value
-    after the build, or both saved files stay as they were.
+    after the build. Require positive current volume at published precision
+    and preserve every previously saved investment field-year key.
     """
     folder = _folder(folder)
     read_on = datetime.now(timezone.utc).date()
@@ -105,33 +106,57 @@ def refresh(folder: str | os.PathLike) -> None:
             or not np.isfinite(values.dropna()).all()
         ):
             raise ValueError(f"missing or invalid {column}; snapshot kept")
+    if "fldDateOffResEstDisplay" not in tables["field_reserves"]:
+        raise ValueError("missing fldDateOffResEstDisplay; snapshot kept")
     fields, annual = build_tables(*tables.values(), cpi, read_on=read_on)
-    # A blanked source column, edition or kind empties a derived column without
-    # failing the build. Compare the built tables before replacing anything.
+    # Validate the values that will actually appear in the CSV.
+    fields = fields.round(6)
     lost = [column for column in REQUIRED if fields[column].isna().all()]
+    if not fields.recoverable_mmboe_hindsight.gt(0).any():
+        lost.append("recoverable_mmboe_hindsight (positive)")
     if lost:
         raise ValueError(f"no values in {lost}; snapshot kept")
     folder.mkdir(parents=True, exist_ok=True)
     fields_path = folder / "fields.csv"
     annual_path = folder / "investment_yearly.csv"
+    if annual_path.exists():
+        keys = ["field_id", "year"]
+        saved = pd.read_csv(annual_path, usecols=keys, index_col=keys).index
+        missing = saved.difference(annual.set_index(keys).index)
+        if len(missing):
+            raise ValueError(
+                f"lost {len(missing)} investment field-years; snapshot kept"
+            )
+
     # Stage on the destination filesystem so each rename is atomic. Only
     # fields needs a backup: a failed second rename leaves annual untouched.
-    with TemporaryDirectory(dir=folder) as staging:
-        stage = Path(staging)
-        for frame, path in ((fields, fields_path), (annual, annual_path)):
-            frame.round(6).to_csv(stage / path.name, index=False, lineterminator="\n")
+    stage = Path(mkdtemp(dir=folder, prefix=".norway-"))
+    keep_backup = False
+    try:
+        for frame, path in ((fields, fields_path), (annual.round(6), annual_path)):
+            frame.to_csv(stage / path.name, index=False, lineterminator="\n")
         backup = stage / "previous.csv"
-        if fields_path.exists():
+        had_fields = fields_path.exists()
+        if had_fields:
             shutil.copy2(fields_path, backup)
         os.replace(stage / fields_path.name, fields_path)
         try:
             os.replace(stage / annual_path.name, annual_path)
         except BaseException:
-            if backup.exists():
-                os.replace(backup, fields_path)
-            else:
+            if not had_fields:
                 fields_path.unlink()
+                raise
+            try:
+                os.replace(backup, fields_path)
+            except OSError as error:
+                keep_backup = True
+                raise OSError(
+                    f"rollback failed; restore {fields_path} from {backup}"
+                ) from error
             raise
+    finally:
+        if not keep_backup:
+            shutil.rmtree(stage)
 
 
 def held_out_errors(
