@@ -9,7 +9,7 @@ import matplotlib
 import numpy as np
 import pandas as pd
 import yaml
-from count_interventions import report_years
+from count_interventions import BANDS, WELL_WORK, rate_per_100, report_years
 from estimate_costs import estimate
 from PIL import Image
 
@@ -40,9 +40,14 @@ def verify(out=ROOT / "output"):
     assert (
         counts.permits.sum() == monthly.loc[selected_months, "approved_permits"].sum()
     )
+    stock = pd.read_csv(out / "standing_wells.csv").set_index(["year", "band"])
+    assert stock.index.is_unique
+    assert set(stock.index) == {(year, band) for year in window for band in BANDS}
     assert (rates.standing_wells >= 0).all()
     for row in rates.itertuples():
-        assert row.stock_date == f"{row.year}-01-01"
+        opening = stock.loc[(row.year, row.band)]
+        assert row.stock_date == opening.stock_date == f"{row.year}-01-01"
+        assert row.standing_wells == opening.standing_wells
         groups = (
             ["workover and recompletion", "production enhancement", "other well work"]
             if row.family == "well work"
@@ -110,8 +115,22 @@ def verify(out=ROOT / "output"):
                     ]
                 )
     units = pd.read_csv(out / "unit_type_shares.csv")
-    for (_, _, _), g in units.groupby(["period", "band", "event"]):
+    expected = {}
+    for first in (last, last - 4):
+        period = str(last) if first == last else f"{first}-{last}"
+        selected = counts[counts.year.between(first, last)]
+        for event, groups in [
+            ("well work", WELL_WORK),
+            ("permanent abandonment", {"permanent abandonment"}),
+        ]:
+            totals = selected[selected.group.isin(groups)].groupby("band").permits.sum()
+            for band in BANDS:
+                expected[period, band, event] = totals.loc[band]
+    cohorts = units.groupby(["period", "band", "event"], dropna=False)
+    assert set(cohorts.groups) == set(expected)
+    for key, g in cohorts:
         total = g.approvals.sum()
+        assert total == expected[key]
         assert g.total_approvals.eq(total).all()
         if total:
             assert np.isclose(g.share_percent.sum(), 100, atol=1e-5)
@@ -161,6 +180,15 @@ def verify(out=ROOT / "output"):
     weights = pd.read_csv(out / "intervention_weight_by_year.csv")
     work = rates[rates.family.eq("well work")].groupby("year").permits.sum()
     assert weights.groupby("year").approvals.sum().reindex(work.index).equals(work)
+    opening_totals = stock.groupby("year").standing_wells.sum()
+    for row in weights.itertuples():
+        assert row.standing_wells == opening_totals.loc[row.year]
+        assert np.isclose(
+            row.per_100_standing_wells,
+            rate_per_100(row.approvals, row.standing_wells),
+            atol=1e-6,
+            equal_nan=True,
+        )
     reach = pd.read_csv(out / "life_cycle_stage_reach.csv")
     assert (reach.wells_reaching <= reach.wells).all()
     assert (reach.wells_reaching <= reach.events).all()
@@ -202,7 +230,7 @@ def verify(out=ROOT / "output"):
         with Image.open(png) as img:
             assert img.width >= 1600
     receipt = dict(
-        criteria_revision=3,
+        criteria_revision=4,
         software=dict(
             python=platform.python_version(),
             pandas=pd.__version__,
@@ -228,7 +256,7 @@ def verify(out=ROOT / "output"):
         },
         checks=[
             "all selected-year APM approvals partitioned",
-            "rates reconcile with groups and denominator",
+            "rates reconcile with groups and opening stock",
             "partial year excluded from averages",
             "cost table equals cited YAML arithmetic",
             "all cost inputs carry provenance",
@@ -238,7 +266,7 @@ def verify(out=ROOT / "output"):
             "all rate stock dates are 1 January",
             "ordered band palette contrast at least 3 to 1 on white",
             "life-cycle permits reconcile with published groups over the window",
-            "light and heavy by year partition each year's well work",
+            "annual intervention weights partition well work and rates use opening stock",
             "life-cycle well counts and histogram reconcile",
             "WAR cross-check present only with this run's verified WAR read",
             "all six figure pairs present without internal basis filenames",
@@ -246,6 +274,11 @@ def verify(out=ROOT / "output"):
         ],
         files={p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files},
     )
+    if "war_rows" in summary and not summary.get("war_calendar_days"):
+        receipt["withdrawn"] = [
+            "war_duration_crosscheck.csv and summary.json weekly episode statistics "
+            "use clock times. Rebuild from the matching archives before use."
+        ]
     (out / "verification.json").write_text(
         json.dumps(receipt, indent=2) + "\n", encoding="utf-8", newline="\n"
     )

@@ -570,3 +570,185 @@ def test_year_end_snapshot_adds_no_unobserved_year(tmp_path):
     life = json.loads((out / "life_cycle_summary.json").read_text(encoding="utf-8"))
     assert life["window"] == "2020-2026"
     assert len(receipt["checks"]) == 16
+
+
+def test_adjacent_weekly_reports_count_calendar_days(tmp_path):
+    import count_interventions as ci
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    members = fixture._members_war()
+    for key, frame in members.items():
+        members[key] = pd.concat([frame, frame.assign(SN_WAR="W2")], ignore_index=True)
+    main = members["mv_war_main"]
+    main["WAR_START_DT"] = ["04/16/2023 12:00", "04/23/2023 00:01"]
+    main["WAR_END_DT"] = ["04/22/2023", "04/29/2023"]
+    fixture.write_archive(tmp_path / fixture.WAR, members)
+    result = ci.war_crosscheck(tmp_path, fixture.boreholes(), tmp_path, 2023, 2023)
+    assert result["proxy_episodes"] == 1
+    assert result["war_calendar_days"] is True
+    assert (
+        pd.read_csv(tmp_path / "war_duration_crosscheck.csv").median_days.eq(14).all()
+    )
+
+
+def test_seven_day_median_comes_from_the_draft_eis():
+    import build_cost_basis
+
+    title = build_cost_basis.SOURCES["boem2016"]["title"]
+    assert "2016-018" in title and "Draft EIS" in title
+    assert title in (EXAMPLE / "cost_basis.yml").read_text()
+    assert (
+        "Draft EIS" in (EXAMPLE / "article/gom-well-interventions-r4.html").read_text()
+    )
+
+
+def test_platform_abandonment_duration_depends_on_complexity():
+    import build_cost_basis
+
+    scenarios = build_cost_basis.build()["scenarios"]
+    for name in ["platform_rigless_pa", "platform_casing_pa"]:
+        scenario = next(s for s in scenarios if s["scenario_id"] == name)
+        for case, days in zip(["low", "base", "high"], [3, 4, 8]):
+            duration = scenario[case]["duration"]
+            assert duration["value"] == days
+            text = duration["interpretation"]
+            assert "complexity" in text and "trouble-free" not in text
+            assert "transfer" in text
+
+
+def _replace_archive(data, archive, members):
+    from tests.unit.bsee import interventions_archives as fixture
+
+    fixture.write_archive(data / archive, members)
+    path = data / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    for entry in manifest["files"]:
+        if entry["name"] == archive:
+            entry.update(fixture.receipt(data, archive))
+    path.write_text(json.dumps(manifest))
+
+
+def test_time_only_approval_has_no_calendar_date(tmp_path):
+    import count_interventions as ci
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    data = fixture.build(tmp_path / "data")
+    members = fixture._members_apm()
+    members["mv_apm_main"].loc[2, "ACC_STATUS_DATE"] = "12:00:00"
+    _replace_archive(data, fixture.APM, members)
+    out = tmp_path / "output"
+    ci.run(data, out)
+    assert summary_of(out)["invalid_approval_dates"] == 1
+    assert pd.read_csv(out / "coverage_by_month.csv").approved_permits.sum() == 4
+
+
+def test_inventory_includes_whole_cutoff_day():
+    from tests.unit.bsee import interventions_archives as fixture
+
+    bore = fixture.boreholes(first_spud="01/01/2025 12:00")
+    bore.loc[1, "BOREHOLE_STAT_DT"] = "01/01/2025 12:00"
+    stock = standing_wells(bore, [2025]).set_index("band")
+    assert stock.loc[BANDS[0], "standing_wells"] == 0
+    assert stock.loc[BANDS[3], "standing_wells"] == 1
+
+
+def test_zero_opening_stock_has_no_intervention_rate(tmp_path):
+    import count_interventions as ci
+    import well_life_cycle
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    data = fixture.build(tmp_path / "data")
+    bore = fixture.boreholes().assign(WELL_SPUD_DATE="01/08/2024")
+    _replace_archive(data, fixture.BOREHOLE, {"mv_boreholes_all": bore})
+    out = tmp_path / "output"
+    ci.run(data, out)
+    well_life_cycle.run(data, out)
+    weights = pd.read_csv(out / "intervention_weight_by_year.csv")
+    row = weights[weights.year.eq(2024) & weights.weight.eq("light")].iloc[0]
+    assert row.approvals == 1 and row.standing_wells == 0
+    assert pd.isna(row.per_100_standing_wells)
+
+
+@pytest.mark.parametrize("change", ["rate", "stock", "missing", "rebalanced"])
+def test_verifier_reconciles_published_cohorts(output_copy, change):
+    import verify_outputs
+
+    if change == "rate":
+        path = output_copy / "intervention_weight_by_year.csv"
+        frame = pd.read_csv(path)
+        frame.loc[0, "per_100_standing_wells"] = float("inf")
+    elif change == "stock":
+        path = output_copy / "standing_wells.csv"
+        frame = pd.read_csv(path)
+        frame.loc[frame.year.eq(2025) & frame.band.eq(BANDS[0]), "standing_wells"] = (
+            2875
+        )
+    else:
+        path = output_copy / "unit_type_shares.csv"
+        frame = pd.read_csv(path)
+        cohort = (
+            frame.period.eq("2025")
+            & frame.band.eq(BANDS[0])
+            & frame.event.eq("well work")
+        )
+        if change == "missing":
+            frame = frame[~cohort]
+        else:
+            frame.loc[cohort & frame.unit_category.eq("wireline unit"), "approvals"] = 0
+            frame.loc[cohort, "total_approvals"] = 87
+            frame.loc[cohort, "share_percent"] = (
+                frame.loc[cohort, "approvals"] / 87 * 100
+            )
+    frame.to_csv(path, index=False)
+    with pytest.raises(AssertionError):
+        verify_outputs.verify(output_copy)
+
+
+@pytest.mark.parametrize("case", ["empty", "undated", "excluded", "no_bores"])
+def test_unavailable_cohort(tmp_path, case):
+    import count_interventions as ci
+    import well_life_cycle
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    data = fixture.build(tmp_path / "data")
+    out = tmp_path / "output"
+    if case == "no_bores":
+        _replace_archive(
+            data, fixture.BOREHOLE, {"mv_boreholes_all": fixture.boreholes().iloc[:0]}
+        )
+    else:
+        members = fixture._members_apm()
+        main = members["mv_apm_main"]
+        if case == "empty":
+            members["mv_apm_main"] = main.iloc[:0]
+        elif case == "undated":
+            main["ACC_STATUS_DATE"] = ""
+        else:
+            main["APM_OP_CD"] = "COMP"
+        _replace_archive(data, fixture.APM, members)
+    ci.run(data, out)
+    summary = summary_of(out)
+    if case in ("empty", "undated", "no_bores"):
+        assert summary["status"] == "insufficient inputs"
+        assert well_life_cycle.run(data, out) == summary
+    else:
+        assert summary["events_with_depth_fraction"] is None
+        well_life_cycle.run(data, out)
+
+
+def test_legacy_weekly_results_are_withdrawn(output_copy):
+    import verify_outputs
+    import write_results_note
+
+    summary = summary_of(output_copy)
+    summary.pop("war_calendar_days", None)
+    (output_copy / "summary.json").write_text(json.dumps(summary))
+    note = write_results_note.weekly_report_section(output_copy, summary, 2005, 2025)
+    assert "withdrawn" in note
+    assert f"{summary['proxy_episodes']:,}" not in note
+    verify_outputs.verify(output_copy)
+    assert json.loads((output_copy / "verification.json").read_bytes())["withdrawn"]

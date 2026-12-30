@@ -66,7 +66,13 @@ def band_from_feet(value):
 
 
 def dates(series):
-    return pd.to_datetime(series, format="mixed", errors="coerce")
+    # Pandas otherwise supplies today's date for a bare clock time.
+    clock = series.astype("string").str.match(
+        r"(?i)^\s*\d{1,2}(?::|\s*[ap]m\b)", na=False
+    )
+    return pd.to_datetime(
+        series.mask(clock), format="mixed", errors="coerce"
+    ).dt.normalize()
 
 
 def read_table(data_dir, archive, member, columns=None, encoding="cp1252"):
@@ -595,6 +601,7 @@ def war_crosscheck(data_dir, bore, out, first_year, last_full_year):
         )
     write_csv(pd.DataFrame(rows), out, "war_duration_crosscheck")
     return dict(
+        war_calendar_days=True,
         war_rows=len(war),
         selected_valid_rows=len(f),
         proxy_episodes=len(e),
@@ -724,15 +731,16 @@ def run(data_dir, out, last_full_year=None):
     (out / "manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
-    if not REQUIRED_ARCHIVES.issubset(available):
-        summary = dict(
-            status="insufficient inputs",
-            unavailable=sorted(REQUIRED_ARCHIVES - available),
-        )
+
+    def insufficient(unavailable):
+        summary = dict(status="insufficient inputs", unavailable=unavailable)
         (out / "summary.json").write_text(
             json.dumps(summary, indent=2) + "\n", encoding="utf-8", newline="\n"
         )
         return summary
+
+    if not REQUIRED_ARCHIVES.issubset(available):
+        return insufficient(sorted(REQUIRED_ARCHIVES - available))
     bore = read_table(
         data_dir,
         "BoreholeRawData.zip",
@@ -747,7 +755,11 @@ def run(data_dir, out, last_full_year=None):
             "BOREHOLE_STAT_DT",
         ],
     )
+    if bore.empty:
+        return insufficient(["borehole inventory"])
     raw, apm, region_counts, sub = classified_permits(data_dir, bore)
+    if not apm.year.notna().any():
+        return insufficient(["dated Gulf approvals"])
     # Year bounds come from the approval dates and the snapshot file date; a
     # requested last full year must be a complete year in this snapshot.
     # No claim of complete regulatory capture is made.
@@ -818,8 +830,9 @@ def run(data_dir, out, last_full_year=None):
     quality["depth_join"] = (
         apm[apm.family.ne("excluded")].depth_join.value_counts().to_dict()
     )
-    quality["events_with_depth_fraction"] = float(
-        apm.loc[apm.family.ne("excluded"), "band"].ne("no depth").mean()
+    included = apm.loc[apm.family.ne("excluded"), "band"]
+    quality["events_with_depth_fraction"] = (
+        float(included.ne("no depth").mean()) if len(included) else None
     )
     counts = grid_counts(apm, "permits", GROUPS, years)
     counts["partial_year"] = counts.year.gt(last_full_year)

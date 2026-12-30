@@ -28,6 +28,9 @@ from worldenergydata.ukcs.production.nsta_client import DEFAULT_BASE_URL, NSTACl
 from worldenergydata.ukcs.reference_chain import run_ukcs_reference_chain
 from worldenergydata.ukcs.report import build_report_facts, render_report_html
 
+# Identify the bundled example even when copied into an embedded workflow.
+_FIXTURE_SHA256 = "91119a5aedd03da2c4c628f9ad0e235522c10a4eee54a34df59360f3759bd056"
+
 # Top-level keys of the workflow file; the engine checks them before it
 # merges configuration and command-line options (#2506).
 TOP_LEVEL_KEYS = {
@@ -137,11 +140,25 @@ class Ukcs:
         if live is None:
             (name,) = frozen.bytes
             raw = _frame(frozen, name)
-            provenance, refreshed_at = "fixture", None
+            fixture = (
+                name == "sample_nsta_production.csv"
+                and frozen.sha256[name] == _FIXTURE_SHA256
+            )
+            provenance = "fixture" if fixture else "supplied_csv"
+            refreshed_at = None
             evidence = {"raw_sha256": dict(frozen.sha256)}
         else:
             limit = live["max_records_per_year"]
-            frames = [_frame(frozen, name) for name in frozen.bytes]
+            frames = []
+            for name, year in live["cache_years"].items():
+                frame = _frame(frozen, name)
+                columns = frame.columns.intersection(["Year", "PERIODYR"])
+                if columns.empty or any(
+                    not pd.to_numeric(frame[col], errors="coerce").eq(year).all()
+                    for col in columns
+                ):
+                    raise ValueError(f"{name} must contain only reporting year {year}")
+                frames.append(frame)
             raw = pd.concat(
                 [frame.head(limit) if limit else frame for frame in frames],
                 ignore_index=True,
@@ -162,6 +179,7 @@ class Ukcs:
             chain,
             provenance=provenance,
             source_url=DEFAULT_BASE_URL,
+            supplied_filename=name if provenance == "supplied_csv" else None,
             licence="NSTA Open User Licence",
             refreshed_at=refreshed_at,
             input_echo=report,
@@ -188,7 +206,7 @@ class Ukcs:
         if type(force_refresh) is not bool:
             raise ValueError("force_refresh must be a boolean")
         client = NSTAClient(cache_dir=str(cache_dir))
-        paths, timestamps = {}, {}
+        paths, timestamps, cache_years = {}, {}, {}
         for year in years:
             cache = cache_dir / f"nsta_production_{year}_monthly.csv"
             if not cache.resolve().is_relative_to(root):
@@ -202,12 +220,14 @@ class Ukcs:
                 raise ValueError("Live provenance requires a retained NSTA cache file")
             # Parse the retained bytes, rather than trusting an in-memory return.
             paths[cache.name] = cache
+            cache_years[cache.name] = year
             timestamps[cache.name] = datetime.fromtimestamp(
                 cache.stat().st_mtime, timezone.utc
             ).isoformat()
         return (
             paths,
             {
+                "cache_years": cache_years,
                 "cache_refreshed_at": timestamps,
                 "max_records_per_year": limit,
                 "force_refresh": force_refresh,
