@@ -102,6 +102,24 @@ The discovery parser classifies pressure-like values before any screen use:
 | Form 17/bradenhead pressures | Excluded annulus/compliance pressure | Never screen evidence without a later explicit contract change |
 | Form 7 production pressure columns | Implemented spine source | Empty in [#745](https://github.com/vamseeachanta/worldenergydata/issues/745) 2025+monthly live slice |
 
+## Form 7 production observations
+
+The CSV reader uses the report month's last day. For normalized tables,
+the observation builder requires a calendar date in the stated month and
+year. A clock time alone or a numeric timestamp cannot establish that date.
+
+The builder first looks for a unique API12 and facility pair. A single
+identifier can supply the well only when it selects one well and the other
+identifier finds none. Production needs a valid API12. A blank or missing
+facility allows a unique API match. A malformed identifier rules out the row.
+
+The screen adds the configured atmospheric pressure to the gas pressure
+and divides by positive true vertical depth, using measured depth when
+needed. It rejects nonfinite readings and treats zero depth as missing.
+When measured depth is positive, the screen allows true vertical depth
+to exceed it by up to 1% for rounding. Separate formations retain their
+own production.
+
 ## Production Ingest Lane (#751)
 
 The production lane is configured by:
@@ -176,3 +194,8 @@ Any future statewide run or screen activation should keep these controls:
 - keep MIT/Form 21, treatment pressure, and Form 17/bradenhead lanes excluded;
 - update the underpressured-screen contract only after pressure kind, gauge
   handling, depth reference, field join, and quality sidecars are reviewed.
+
+## Continual improvement
+
+Track ambiguous well matches separately from missing depths in future
+coverage reports so changes in identifier quality are visible.
