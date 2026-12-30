@@ -39,10 +39,15 @@ caption{caption-side:bottom;text-align:left;font-size:.9rem;padding:8px 0}code,p
  its string-array representation. The project dependency bounds are unchanged;
  select the compatible interpreter with BSEE_INGEST_PYTHON for such inputs.</td></tr>
 <tr><td>dsptsdelimit.zip</td><td>Headerless, quoted CSV; 13 fields per record.</td>
-<td>The established repository layout is used: API_WELL_NUMBER,
+<td>The <a href="https://www.data.bsee.gov/Main/HtmlPage.aspx?page=dirSurvPoints">BSEE survey point layout</a> maps to API_WELL_NUMBER,
  INCL_ANG_DEG_VAL, INCL_ANG_MIN_VAL, SURVEY_POINT_MD, WELL_N_S_CODE,
  DIR_DEG_VAL, DIR_MINS_VAL, WELL_E_W_CODE, SURVEY_POINT_TVD, DELTA_X,
- DELTA_Y, SURF_LONGITUDE and SURF_LATITUDE. The first record is retained.</td></tr>
+ DELTA_Y, SURVEY_POINT_LONGITUDE and SURVEY_POINT_LATITUDE. The last two
+ fields locate the survey point in degrees and already include the offsets
+ from the surface. The first record is retained. The current CSV and the
+ historical 2026-11-13 export used SURF_LONGITUDE and SURF_LATITUDE for these
+ points. The manifest records those original headers as <code>stored_name</code>.
+ Comparison accepts these aliases only for the complete survey schema.</td></tr>
 <tr><td>directdelimit.zip</td><td>Headerless, quoted CSV; 11 fields per record.</td>
 <td>The identifier is API_WELL_NUMBER. The other ten fields use positional names
  SOURCE_COLUMN_02 through SOURCE_COLUMN_11. Their meanings and units have not

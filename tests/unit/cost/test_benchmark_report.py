@@ -203,7 +203,10 @@ def test_public_calibration_rows_are_excluded_from_reported_observations():
     assert facts["cohorts"] == expected["cohorts"]
     assert sum(cohort["count"] for cohort in facts["cohorts"]) == len(disclosed)
     assert facts["outliers"] == expected["outliers"]
-    assert render_html(facts) == render_html(expected)
+    html = render_html(facts)
+    assert html == render_html(expected)
+    assert "amounts are generated" in html
+    assert "amounts and years are manufactured" not in html
     for row in facts["outliers"]:
         point = inputs[row["source_record_index"] - 1]
         assert point.provenance != "derived"
