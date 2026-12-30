@@ -160,6 +160,7 @@ DATA_CENTERS = TableSpec(
         "LOCATION_PRECISION",
         "COORD_SOURCE",
         "VERIFIED",
+        "CAPEX_COVERS_CAPACITY",
     ),
     derived_columns=("IT_MW", "COST_PER_MW_MM"),
 )
@@ -279,10 +280,18 @@ PERIOD = re.compile(r"^(\d{4})(?:-(\d{2}))?$")
 DAY = re.compile(r"^\d{4}-\d{2}(?:-\d{2})?$")
 PUBLISHED = re.compile(r"^\d{4}(?:-\d{2}(?:-\d{2})?)?$")
 CURRENCY = re.compile(r"^[A-Z]{3}$")
-# Scope text that signals a partner's share or a financing package, never a
-# whole-project cost. "excluding financing costs" is allowed.
+# Scope text that signals a partner's share, never a whole-project cost. Used
+# with LOAN_OR_PACKAGE on the energy table after EXCLUDED_CLAUSE is removed, so
+# "excluding financing costs" or "excluding the federal loan guarantee" pass.
 SHARE_OR_LOAN = re.compile(
-    r"\b(?:share of|stake|equity portion|loan|credit facility|debt package)\b", re.I
+    r"\b(?:share of|shares?|stakes?|equity (?:portion|interest)"
+    r"|(?:working|ownership|participating|partner'?s?|sponsor'?s?) interest"
+    r"|\d+(?:\.\d+)? ?(?:%|percent|per cent) (?:interest|share|stake))(?!\w)",
+    re.I,
+)
+# A clause that names what a cost leaves out, up to the next separator.
+EXCLUDED_CLAUSE = re.compile(
+    r"\b(?:excluding|excludes?|exclusive of|net of|without)\b[^;,.()]*", re.I
 )
 # An LNG cost is never a loan or a financing package. A total that includes
 # financing costs is allowed ("including financing and contingency"), and
@@ -444,10 +453,15 @@ def figure_1_point(row: dict[str, str]) -> dict[str, str]:
 
 
 def derive_data_center(row: dict[str, str]) -> dict[str, str]:
-    """Cost per MW in millions of the capex currency, on the stated capacity basis."""
+    """Cost per MW in millions of the capex currency, on the stated capacity basis.
+
+    No value when ``CAPEX_COVERS_CAPACITY`` is ``false``: the capex is for a
+    different or unstated capacity than the one recorded.
+    """
     capex = _num(row["ANNOUNCED_CAPEX_MM"])
     mw = _num(row["PLANNED_CAPACITY_MW"])
-    per_mw = capex / mw if capex is not None and mw else None
+    matched = row.get("CAPEX_COVERS_CAPACITY", "") != "false"
+    per_mw = capex / mw if capex is not None and mw and matched else None
     return {
         "IT_MW": (
             row["PLANNED_CAPACITY_MW"] if row.get("CAPACITY_BASIS") == "IT" else ""
@@ -571,6 +585,11 @@ def _check_date(value: str) -> None:
     date.fromisoformat(value + {4: "-01-01", 7: "-01", 10: ""}[len(value)])
 
 
+def _after_today(value: str) -> bool:
+    """True when a partial ISO date lies after today at its own precision."""
+    return bool(value) and value > date.today().isoformat()[: len(value)]
+
+
 def _check_cost(errors, rid, row, amount, currency, year, estimate):
     if row[amount]:
         if not math.isfinite(float(row[amount])) or float(row[amount]) <= 0:
@@ -684,6 +703,8 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
                 except ValueError as exc:
                     errors.append(f"{rid}: {column} {exc}")
 
+        if _after_today(row["STARTUP_ACTUAL"]):
+            errors.append(f"{rid}: STARTUP_ACTUAL is in the future")
         if row["STARTUP_ACTUAL"] and row["STATUS"] in {
             "under_construction",
             "sanctioned",
@@ -752,6 +773,15 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
             errors.append(
                 f"{rid}: CAPEX_INCLUDES_IT must be true, false or blank, with a capex"
             )
+        if row["CAPEX_COVERS_CAPACITY"] and (
+            row["CAPEX_COVERS_CAPACITY"] not in ENUMS["BOOL"]
+            or not row["ANNOUNCED_CAPEX_MM"]
+            or not row["PLANNED_CAPACITY_MW"]
+        ):
+            errors.append(
+                f"{rid}: CAPEX_COVERS_CAPACITY must be true, false or blank, "
+                "with a capex and a capacity"
+            )
         lat, lon = _num(row["LATITUDE"]), _num(row["LONGITUDE"])
         if (lat is None) != (lon is None):
             errors.append(f"{rid}: LATITUDE and LONGITUDE go together")
@@ -788,7 +818,9 @@ def _lng_financing_errors(errors: list[str], rid: str, row: dict[str, str]) -> N
             errors.append(f"{rid}: FINANCING_COSTS set without a cost")
         return
     if row["FINANCING_COSTS"] not in ENUMS["FINANCING_COSTS"]:
-        errors.append(f"{rid}: FINANCING_COSTS must be included, excluded or not_stated")
+        errors.append(
+            f"{rid}: FINANCING_COSTS must be included, excluded or not_stated"
+        )
     elif MENTIONS_FINANCING.search(row["COST_SCOPE"]) and (
         row["FINANCING_COSTS"] == "not_stated"
     ):
@@ -837,7 +869,8 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
         errors.append(
             f"{rid}: bad COST_SCOPE_CLASS (whole project or construction only)"
         )
-    if SHARE_OR_LOAN.search(row["COST_SCOPE"]):
+    scope = EXCLUDED_CLAUSE.sub("", row["COST_SCOPE"])
+    if SHARE_OR_LOAN.search(scope) or LOAN_OR_PACKAGE.search(scope):
         errors.append(
             f"{rid}: COST_SCOPE describes a partner share or a loan, not a project cost"
         )
@@ -881,8 +914,15 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
             errors.append(f"{rid}: LATEST_COST_IS_FINAL must be true or false")
         elif row["LATEST_COST_IS_FINAL"] == "true" and row["STATUS"] != "operating":
             errors.append(f"{rid}: a final cost requires an operating project")
-    if row["LATEST_COST_DATE"][:4] < row["APPROVAL_YEAR"]:
+    precision = min(len(row["LATEST_COST_DATE"]), len(row["APPROVAL_DATE"]))
+    if (
+        row["LATEST_COST_DATE"][:precision] < row["APPROVAL_DATE"][:precision]
+        or row["LATEST_COST_DATE"][:4] < row["APPROVAL_YEAR"]
+    ):
         errors.append(f"{rid}: LATEST_COST_DATE before approval")
+    for column in ("LATEST_COST_DATE", "STARTUP_ACTUAL"):
+        if _after_today(row[column]):
+            errors.append(f"{rid}: {column} is in the future")
     for prefix in ("ANNOUNCED", "LATEST"):
         _check_cost(
             errors,

@@ -1,6 +1,6 @@
 # Other large energy and industry projects
 
-The [project table](megaprojects_energy_industry_projects.csv) holds 63 projects approved in 2000 or later. They span seven kinds and 27 countries or cross-border pairs. Every row has a size and unit, an approval date, a start year, a cost at approval and a latest or final cost, each with currency and money year. The [source register](megaprojects_energy_industry_projects_sources.csv) has 314 references. Of these, 312 were opened on 29 December 2026. The other two could not be opened, and each figure they support also has an opened source.
+The [project table](megaprojects_energy_industry_projects.csv) holds 63 projects approved in 2000 or later. They span seven kinds and 27 countries or cross-border pairs. Every row has a size and unit, an approval date, a start year, a cost at approval and a latest or final cost, each with currency and money year. The [source register](megaprojects_energy_industry_projects_sources.csv) has 319 references. Of these, 312 were opened on 29 December 2026 and 5 on 30 December 2026. The other two could not be opened, and each figure they support also has an opened source.
 
 ## 1. Coverage on 29 December 2026
 
@@ -8,15 +8,15 @@ The [project table](megaprojects_energy_industry_projects.csv) holds 63 projects
 
 | Kind | Projects | Countries | Final cost published | Median cost growth, % | Range, % | With planned and actual start |
 |---|---:|---:|---:|---:|---|---:|
-| carbon_storage | 4 | 3 | 2 | 10 | -10 to 43 | 4 |
-| hv_power_link | 13 | 8 | 5 | 10 | -26 to 74 | 8 |
-| hydro_power | 11 | 7 | 3 | 55 | -12 to 378 | 6 |
-| hydrogen_ammonia | 8 | 5 | 1 | 29 | 0 to 58 | 3 |
-| nuclear_power | 8 | 6 | 2 | 64 | 0 to 300 | 4 |
-| offshore_wind | 9 | 6 | 1 | 0 | -4 to 48 | 7 |
-| refinery_petrochemical | 10 | 9 | 0 | 47 | 0 to 110 | 7 |
+| carbon_storage | 4 | 3 | 2 | 10.5 | -9.6 to 43.4 | 4 |
+| hv_power_link | 13 | 8 | 5 | 10.0 | -25.7 to 74.5 | 8 |
+| hydro_power | 11 | 7 | 3 | 55.4 | -11.5 to 378.4 | 6 |
+| hydrogen_ammonia | 8 | 5 | 1 | 28.7 | 0.0 to 58.5 | 3 |
+| nuclear_power | 8 | 6 | 2 | 63.7 | 0.0 to 300.0 | 4 |
+| offshore_wind | 9 | 6 | 1 | 0.0 | -3.8 to 48.0 | 7 |
+| refinery_petrochemical | 10 | 9 | 0 | 46.9 | 0.0 to 110.2 | 7 |
 
-Cost growth is the latest or final cost against the cost at approval, in the same currency. It is not inflation adjusted. Under status, 48 projects are operating, 5 are partially operating and 10 are under construction. For 13 projects the latest published figure repeats the approval budget, so growth of 0 % means the budget was restated, not that a final account was audited. Only 14 rows carry a cost the source calls final, actual or at completion (`LATEST_COST_IS_FINAL`). Every other growth figure is `provisional`.
+Cost growth is the latest or final cost against the cost at approval, in the same currency. It is not inflation adjusted. Medians and ranges use the stored one-decimal `COST_GROWTH_PCT`; a median of an even count is the mean of the middle two. Under status, 48 projects are operating, 6 are partially operating and 9 are under construction. For 13 projects the latest published figure repeats the approval budget, so growth of 0 % means the budget was restated, not that a final account was audited. Only 14 rows carry a cost the source calls final, actual or at completion (`LATEST_COST_IS_FINAL`). Every other growth figure is `provisional`.
 
 The table is a public sample, not a census. It favours projects whose owners, regulators, audit offices or lenders publish both figures. World Bank completion reports, the UK National Audit Office, the French Cour des comptes, Canadian provincial regulators and auditors, Indian cabinet releases and SEC filings supply many of them. Projects whose only later figures are one partner's share, a financing package or an unattributed press estimate were left out. Examples are Vogtle 3 and 4, Viking Link, Vineyard Wind 1 and the Grand Ethiopian Renaissance Dam. Carbon storage has only four rows for this reason.
 
@@ -29,10 +29,10 @@ The table is a public sample, not a census. It favours projects whose owners, re
 | `MEGAPROJECT_ID`, `MEGAPROJECT`, `KIND`, `COUNTRY`, `OWNER` | Stable key, public name, one of the seven kinds, host country (a cross-border link names both, e.g. `France and Ireland`) and owner or sponsors. |
 | `SIZE`, `SIZE_UNIT` | `MW` for generation, link transfer capacity or electrolyser input; `bbl/d` for refinery crude throughput; `ktpa` for product capacity (ethylene, polymers, ammonia, urea, hydrogen); `MtCO2/yr` for capture or injection capacity. |
 | `APPROVAL_DATE`, `APPROVAL_YEAR`, `APPROVAL_EVENT` | Date and year of the final investment decision or binding approval, and what the event was (owner decision, cabinet sanction, regulator approval, lender board approval). |
-| `STARTUP_PLANNED`, `STARTUP_ACTUAL`, `STARTUP_EXPECTED` | Start planned at approval, actual first power or operation, and the latest expected start for unfinished projects. One of actual or expected is required. |
+| `STARTUP_PLANNED`, `STARTUP_ACTUAL`, `STARTUP_EXPECTED` | Start planned at approval, actual first power or operation, and the latest expected start for unfinished projects. One of actual or expected is required. Planned and actual name the same milestone: when the plan gives completion and only first power has happened, the plan goes in `NOTES` (Coastal Virginia). An actual start may not lie after today, and none may lie before approval. |
 | `ANNOUNCED_COST_*` | Cost at approval: millions of the stated currency, ISO currency code, money year and whether the figure is approximate. |
-| `LATEST_COST_*`, `LATEST_COST_DATE`, `LATEST_COST_IS_FINAL` | Latest published or final cost, with the date it was published. Final is allowed only for an operating project whose source states a final, actual or completion cost. |
-| `COST_SCOPE`, `COST_SCOPE_CLASS` | What both figures cover. `whole_project` or `construction_only`. A partner's share, a loan or a financing package is never a cost; the validator rejects scope text that describes one. |
+| `LATEST_COST_*`, `LATEST_COST_DATE`, `LATEST_COST_IS_FINAL` | Latest published or final cost, with the date it was published. Final is allowed only for an operating project whose source states a final, actual or completion cost. The cost date may not lie before the approval date (compared at the shorter precision) or after today. |
+| `COST_SCOPE`, `COST_SCOPE_CLASS` | What both figures cover. `whole_project` or `construction_only`. A partner's share, a loan or a financing package is never a cost. The validator rejects scope text with share or stake wording ("30% share", "partner's 30 percent interest", "share of"), or loan and financing wording ("loan", "loans", "credit facility", "financing package", "project financing", "financing for"). A clause that names what is left out ("excluding the federal loan guarantee", "excluding financing") is ignored. The check reads wording only, so a cost must still be read against its source. |
 | `FINANCING_COSTS` | Whether the pair includes interest during construction: `included`, `excluded` or `not_stated`. |
 | `STATUS`, `NOTES` | `operating`, `partially_operating`, `under_construction`, `suspended` or `cancelled`, and qualifications such as differing price bases. |
 

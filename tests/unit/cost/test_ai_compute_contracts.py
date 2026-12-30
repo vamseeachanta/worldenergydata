@@ -85,7 +85,9 @@ def test_usd_cost_rows_without_a_basis(campuses):
         for r in campuses.values()
         if r["COST_PER_MW_MM"] and r["CAPEX_CURRENCY"] == "USD"
     ]
-    assert len(usd) == 29
+    # 23 on main, plus six new costs, less Polaris Forge 2 and Cheyenne, whose capex
+    # covers another capacity (CAPEX_COVERS_CAPACITY false): 23 + 6 - 2 = 27.
+    assert len(usd) == 27
     assert sum(r["CAPACITY_BASIS"] == "unspecified" for r in usd) == 6
 
 
@@ -257,16 +259,19 @@ def test_reference_class_subset_of_the_published_cost_comparison(campuses):
         and r["PLANNED_CAPACITY_MW"]
         and r["CAPEX_CURRENCY"] == "USD"
         and r["CAPEX_INCLUDES_IT"].lower() != "true"
+        and r["COST_PER_MW_MM"]
     ]
-    # Six campuses with a cost found on 29 Dec 2026 joined the 19.
-    assert len(kept) == 25
+    # Six campuses with a cost found on 29 Dec 2026 joined the 19; Polaris Forge 2
+    # and Cheyenne have no cost per MW (capex for another capacity): 19 + 6 - 2 = 23.
+    assert len(kept) == 23
     # Google Visakhapatnam and Evanston account for two of the previous seven.
     assert sum(r["CAPACITY_BASIS"] == "unspecified" for r in kept) == 5
     it_load = sorted(
         float(r["COST_PER_MW_MM"]) for r in kept if r["CAPACITY_BASIS"] == "IT"
     )
-    # Ten campuses. Delta Forge 1 is 3,600 / 300 = 12.00; Polaris Forge 2 is 3,000 / 200 = 15.00.
-    assert it_load == [6.67, 10.0, 12.0, 13.39, 15.0, 15.0, 15.65, 16.63, 17.86, 40.82]
+    # Nine campuses. Delta Forge 1 is 3,600 / 300 = 12.00; Delta Forge 2 is
+    # 3,286.5 / 210 = 15.65. Polaris Forge 2 has no value (its USD 3 bn is for 280 MW).
+    assert it_load == [6.67, 10.0, 12.0, 13.39, 15.0, 15.65, 16.63, 17.86, 40.82]
     every = sorted(float(r["COST_PER_MW_MM"]) for r in kept)
     assert every[9] == 11.11
 

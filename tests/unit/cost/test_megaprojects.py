@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import csv
+import datetime
 import runpy
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from worldenergydata.cost import megaprojects as mp
@@ -471,7 +473,8 @@ def test_website_exports(tmp_path):
             return list(csv.DictReader(f))
 
     points = records("lng_figure_1")
-    assert len(points) == 19
+    # 19 less Calcasieu Pass, whose 2019 point was a financing amount (round 2).
+    assert len(points) == 18
     assert [r["FID_YEAR"] for r in points] == sorted(r["FID_YEAR"] for r in points)
     by_id = {r[mp.LNG.key]: r for r in points}
     # Independent chart checks for funding, scope, currency and capacity differences.
@@ -822,3 +825,201 @@ def test_energy_industry_every_figure_has_a_field_level_source():
                     row["MEGAPROJECT_ID"],
                     name,
                 )
+
+
+# --- second reader, round 2 (30 Dec 2026) -----------------------------------
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        "Phase 2 financing package",
+        "Sponsor 30% share",
+        "Project financing for the plant",
+        "Partner's 30 percent interest",
+        "Loans for the project",
+        "Equity interest of the owner",
+        "Stake of the state utility",
+    ],
+)
+def test_energy_industry_scope_refuses_shares_and_financing(scope):
+    errors = mp._row_errors(mp.ENERGY_INDUSTRY, ei_row(COST_SCOPE=scope))
+    assert any("partner share or a loan" in e for e in errors), (scope, errors)
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        "Cost excluding the federal loan guarantee",
+        "Whole plant, excluding financing costs",
+        "Capital cost including interest during construction",
+        "Shared facilities and both trains",
+    ],
+)
+def test_energy_industry_scope_allows_exclusions_and_plain_scope(scope):
+    assert mp._row_errors(mp.ENERGY_INDUSTRY, ei_row(COST_SCOPE=scope)) == []
+
+
+@pytest.mark.parametrize(
+    "overrides, message",
+    [
+        (
+            {
+                "APPROVAL_DATE": "2012-12-17",
+                "APPROVAL_YEAR": "2012",
+                "LATEST_COST_DATE": "2012-12-16",
+            },
+            "LATEST_COST_DATE before approval",
+        ),
+        ({"LATEST_COST_DATE": "2010-02"}, "LATEST_COST_DATE before approval"),
+        ({"STARTUP_ACTUAL": "2999-01"}, "STARTUP_ACTUAL is in the future"),
+        ({"STARTUP_ACTUAL": "2999"}, "STARTUP_ACTUAL is in the future"),
+        ({"LATEST_COST_DATE": "2999-01-01"}, "LATEST_COST_DATE is in the future"),
+    ],
+)
+def test_energy_industry_refuses_impossible_chronology(overrides, message):
+    row = ei_row(**overrides)
+    assert any(message in e for e in mp._row_errors(mp.ENERGY_INDUSTRY, row))
+
+
+def test_energy_industry_same_month_cost_date_and_past_start_pass():
+    row = ei_row(APPROVAL_DATE="2010-03-15", LATEST_COST_DATE="2010-03")
+    assert mp._row_errors(mp.ENERGY_INDUSTRY, row) == []
+
+
+def test_lng_refuses_a_future_actual_start():
+    row = lng_row(STARTUP_ACTUAL="2999-01", STATUS="operating")
+    row.update(mp.derive_lng(row))
+    assert any("is in the future" in e for e in mp._row_errors(mp.LNG, row))
+
+
+def test_capex_for_another_capacity_gives_no_cost_per_mw():
+    row = {"ANNOUNCED_CAPEX_MM": "3000", "PLANNED_CAPACITY_MW": "200"}
+    assert mp.derive_data_center(row)["COST_PER_MW_MM"] == "15.00"
+    for flag, expected in (("false", ""), ("true", "15.00"), ("", "15.00")):
+        row["CAPEX_COVERS_CAPACITY"] = flag
+        assert mp.derive_data_center(row)["COST_PER_MW_MM"] == expected, flag
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"CAPEX_COVERS_CAPACITY": "no"},
+        {"CAPEX_COVERS_CAPACITY": "True"},
+        {
+            "CAPEX_COVERS_CAPACITY": "false",
+            "PLANNED_CAPACITY_MW": "",
+            "CAPACITY_BASIS": "",
+        },
+    ],
+)
+def test_capex_covers_capacity_domain(overrides):
+    row = dc_row(
+        ANNOUNCED_CAPEX_MM="1000",
+        CAPEX_CURRENCY="USD",
+        CAPEX_MONEY_YEAR="2025",
+        CAPEX_IS_ESTIMATE="true",
+        **overrides,
+    )
+    row.update(mp.derive_data_center(row))
+    errors = mp._row_errors(mp.DATA_CENTERS, row)
+    assert any("CAPEX_COVERS_CAPACITY" in e for e in errors), errors
+
+
+def test_round_2_rows():
+    """Values re-derived by hand from the cited sources (30 Dec 2026)."""
+    dc = {r["CAMPUS_ID"]: r for r in mp.load_data_center_campuses(ROOT)}
+    for rid in ("polaris_forge_2", "crusoe_tallgrass_cheyenne", "softbank_tomakomai"):
+        assert dc[rid]["CAPEX_COVERS_CAPACITY"] == "false", rid
+        assert dc[rid]["ANNOUNCED_CAPEX_MM"] and not dc[rid]["COST_PER_MW_MM"], rid
+    assert dc["polaris_forge_2"]["IT_MW"] == "200"
+    ei = {r["MEGAPROJECT_ID"]: r for r in mp.load_energy_industry_projects(ROOT)}
+    cvow = ei["coastal_virginia_offshore_wind"]
+    assert (cvow["STATUS"], cvow["STARTUP_ACTUAL"]) == (
+        "partially_operating",
+        "2026-03",
+    )
+    # 11,650e6 / 2,600 MW = 4,480,769; 11,650 / 9,800 - 1 = 18.9 %
+    assert (cvow["COST_PER_UNIT"], cvow["COST_GROWTH_PCT"]) == ("4480769", "18.9")
+    assert cvow["SCHEDULE_SLIP_MONTHS"] == ""  # planned date is completion
+    # 2017-07 -> 2020-09 = 38; 2016 -> 2016 = 0; 2023 -> 2025 = 24 (year)
+    assert ei["muskrat_falls"]["SCHEDULE_SLIP_MONTHS"] == "38"
+    assert ei["cf_donaldsonville_port_neal_expansion"]["SCHEDULE_SLIP_MONTHS"] == "0"
+    assert ei["neart_na_gaoithe"]["SCHEDULE_SLIP_MONTHS"] == "24"
+    assert ei["celtic_interconnector"]["STARTUP_EXPECTED"] == "2028"
+    lng = {r["LNG_PROJECT_ID"]: r for r in mp.load_lng_export_terminals(ROOT)}
+    assert lng["peru_lng"]["COST_GROWTH_PCT"] == ""
+    assert "pipeline" in lng["peru_lng"]["COST_SCOPE"]
+    cal = lng["calcasieu_pass"]
+    assert (cal["ANNOUNCED_COST_MM"], cal["LATEST_COST_MM"]) == ("", "10000")
+    assert cal["COST_PER_TPA_BASIS"] == "latest" and not cal["FIGURE_1_ORDER"]
+    cc3 = mp.figure_1_point(lng["corpus_christi_stage3"])
+    assert cc3["FID_MIN_USD_PER_TPA"] == "548"  # 5,484 / 10
+    orders = sorted(
+        int(r["FIGURE_1_ORDER"]) for r in lng.values() if r["FIGURE_1_ORDER"]
+    )
+    assert orders == list(range(1, 19))
+
+
+# Accepted input domain of the changed row functions: a mapping of column name
+# to ``str`` as the CSV reader gives it. Any other value type is refused by an
+# exception, and malformed text by an error or ValueError.
+NOT_TEXT = [
+    None,
+    True,
+    np.bool_(True),
+    float("nan"),
+    np.int32(5),
+    np.timedelta64(5, "D"),
+    1 + 2j,
+    datetime.datetime(2020, 1, 1),
+    datetime.timedelta(days=1),
+    np.ma.masked,
+]
+
+
+@pytest.mark.parametrize("value", NOT_TEXT, ids=repr)
+@pytest.mark.parametrize(
+    "column", ["SIZE", "LATEST_COST_DATE", "STARTUP_ACTUAL", "COST_SCOPE"]
+)
+def test_energy_industry_refuses_non_text(column, value):
+    row = ei_row()
+    row[column] = value
+    with pytest.raises((AttributeError, TypeError)):
+        mp._row_errors(mp.ENERGY_INDUSTRY, row)
+
+
+@pytest.mark.parametrize("value", NOT_TEXT, ids=repr)
+def test_data_center_flag_refuses_non_text(value):
+    row = dc_row()
+    row["CAPEX_COVERS_CAPACITY"] = value
+    with pytest.raises((AttributeError, TypeError)):
+        mp._row_errors(mp.DATA_CENTERS, row)
+
+
+@pytest.mark.parametrize(
+    "column, text",
+    [
+        ("SIZE", "nan"),
+        ("SIZE", "inf"),
+        ("SIZE", "True"),
+        ("SIZE", "1+2j"),
+        ("LATEST_COST_DATE", "nan"),
+        ("LATEST_COST_DATE", "2021-13"),
+        ("STARTUP_ACTUAL", "None"),
+        ("STARTUP_ACTUAL", "2020-00"),
+        ("LATEST_COST_MM", "nan"),
+        ("LATEST_COST_MM", "abc"),
+    ],
+)
+def test_energy_industry_refuses_malformed_text(column, text):
+    row = ei_row()
+    row[column] = text
+    try:
+        row.update(mp.derive_energy_industry(row))
+    except ValueError:
+        return
+    try:
+        assert mp._row_errors(mp.ENERGY_INDUSTRY, row)
+    except ValueError:
+        pass
