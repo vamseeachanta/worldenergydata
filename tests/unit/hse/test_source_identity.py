@@ -1,6 +1,6 @@
 """Authority expectations: issue 1325 (2026), Labels, and the HSE data audit.
 
-The weekly incident sources retain their identities. The monthly UK annual
+The incident holdings retain their source identities. The monthly UK annual
 tables are separate from both that job and UK enforcement notices.
 """
 
@@ -61,3 +61,9 @@ def test_documented_correction_matches_the_actual_contract():
     )
     row = next(row for row in contract["sources"] if row["module_id"] == "hse")
     assert after == {key: row[key] for key in after}
+
+
+def test_registry_distinguishes_weekly_downloads_from_manual_holdings():
+    text = " ".join((ROOT / "docs/hse/source-registry.md").read_text().split())
+    assert "The weekly incident job downloads only BSEE" in text
+    assert "OSHA and EPA updates are manual" in text

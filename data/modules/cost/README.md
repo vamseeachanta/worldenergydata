@@ -11,6 +11,7 @@ frozen assumption set rather than a sourced, time-varying basis.
 
 | File | What it is |
 |---|---|
+| [`promised_delivered.csv`](promised_delivered.csv) | Public field approvals and production through September 2026. See [host medians, exclusions and checks](../../../docs/modules/cost/PROMISED_DELIVERED.md). |
 | [`curated/abex_observations.csv`](curated/abex_observations.csv) | Deepwater BSEE lease estimates, UKCS benchmarks and field observations. See [sources and monthly refresh](curated/ABEX.md) and the [estimator comparison](../../../reports/cost/abex_comparison.md). |
 | [`curated/field_opex_observations.csv`](curated/field_opex_observations.csv) | Field, hub and basin operating costs from public disclosures, with source page, quote, currency, money year, asset and cost scope, and reported or derived (with derivation). Re-validated on read by `worldenergydata.cost.field_opex`. Holds candidate-source TODO rows only so far. See [schema and status](curated/FIELD_OPEX.md). |
 | [`curated/unit_rates.csv`](curated/unit_rates.csv) | Unit rates for line pipe, steel, installation per km, subsea hardware per unit and floaters per tonne, stored as published with a separate CPI-escalated column set (index, source and factor named). Ranges stay ranges. Re-validated on read by `worldenergydata.cost.unit_rates`. See [schema and status](curated/UNIT_RATES.md). |

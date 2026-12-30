@@ -105,6 +105,7 @@ Historical counts come from earlier inventories.
 | `cost/curated/sanctioned_projects.csv` | 80 | draft | stale 2026-07-15 |
 | `cost/curated/sanctioned_projects_2026.csv` | 83 | draft | stale 2026-07-15 |
 | `cost/curated/unit_rates.csv` | 32 | draft | stale 2026-07-15 |
+| `cost/promised_delivered.csv` | 27 | draft | static 2026-12-30 |
 | `cost/staging/africa-middle-east-2016-2026.csv` | 41 | draft | current 2026-11-12 |
 | `cost/staging/americas-2016-2026.csv` | 33 | draft | current 2026-11-12 |
 | `cost/staging/asia-pacific-caspian-2016-2026.csv` | 43 | draft | current 2026-11-12 |
