@@ -898,13 +898,13 @@ modules:
     - name: world_projects
       path: data/modules/cost/world/world_projects.csv
       format: csv
-      description: Generated world projects table, one row per investment decision
+      description: Generated world projects table, project, phase and programme records
       row_count: 257
       source: SOURCE_URL
       last_refreshed: '2026-12-29'
       status: draft
       availability: tracked
-      known_gaps: Generated from the register and staging lists. Not yet linked to fields.
+      known_gaps: Programme totals overlap phase records. Field links are pending.
     - name: world_project_joins
       path: data/modules/cost/world/world_project_joins.csv
       format: csv

@@ -1,4 +1,4 @@
-"""World projects table: one row per investment decision (#2954, step 1).
+"""World project records and programme totals (#2954, step 1).
 
 The table is generated from the curated register
 (``sanctioned_projects.csv``) and the four regional staging lists. These tests
@@ -10,8 +10,13 @@ rate, no source row is lost and a blank stays blank.
 from __future__ import annotations
 
 import csv
+import shutil
+import subprocess
+from dataclasses import replace
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from worldenergydata.cost import world_projects as wp
@@ -376,3 +381,234 @@ def test_committed_tables_are_fresh():
 def test_document_coverage_table_matches_the_table(built):
     doc = (ROOT / "docs/modules/cost/WORLD_PROJECTS.md").read_text(encoding="utf-8")
     assert wp.coverage_markdown(built.projects) in doc
+
+
+def test_partner_share_and_negated_basis(built):
+    pluto = next(r for r in built.projects if r["PROJECT_ID"] == "WP-00154")
+    assert pluto["COST_GROSS_NET"] == "net"
+    assert wp.gross_or_net("", "not a calculated gross cost") == ""
+    assert wp.gross_or_net("Partner share", "gross budget") == "net"
+    assert wp.gross_or_net("gross 100%; partner share $20m") == "gross"
+    assert wp.gross_or_net("no share specified") == ""
+    assert wp.gross_or_net("partner share, not gross") == "net"
+
+
+def test_balder_revised_plan_and_actual_start(built):
+    row = next(r for r in built.projects if r["PROJECT_ID"] == "WP-00048")
+    assert (row["PRODUCER_WELLS"], row["INJECTOR_WELLS"]) == ("14", "1")
+    assert int(row["WELL_COUNT"]) == 14 + 1
+    assert row["FIRST_OIL_YEAR"] == "2025"
+    assert "FIRST_OIL_YEAR=staging:europe:" in row["FILLED_FROM"]
+    assert "PRODUCER_WELLS=" not in row["FILLED_FROM"]
+    join = next(
+        j
+        for j in built.joins
+        if j["PROJECT_ID"] == "WP-00048" and j["DECISION"] == "joined"
+    )
+    for diff in (
+        "WELL_COUNT=15 vs 14",
+        "PRODUCER_WELLS=14 vs 13",
+        "FIRST_OIL_YEAR=2024 vs 2025",
+        "RECOVERABLE_RESOURCE_MMBOE=143 vs 136",
+    ):
+        assert diff in join["VALUE_CONFLICTS"]
+
+
+def test_incompatible_well_plans_do_not_fill_blanks():
+    primary = _source("register", "A", values={"WELL_COUNT": "7"})
+    other = _source(
+        "staging",
+        "A",
+        values={"WELL_COUNT": "5", "PRODUCER_WELLS": "4", "INJECTOR_WELLS": "1"},
+    )
+    row = _merge([primary, other]).projects[0]
+    assert row["WELL_COUNT"] == "7"
+    assert row["PRODUCER_WELLS"] == row["INJECTOR_WELLS"] == ""
+
+
+def test_identifiers_are_names_and_explicit_phase_ranges_survive():
+    for project, key in [
+        ("BM-C-33 (Raia Manta/Raia Pintada)", "bm-c-33"),
+        ("KG-DWN-98/2 Cluster-2", "kg-dwn-98/2 cluster-2"),
+        ("B-147 field development", "b-147"),
+        ("Area 1 (Amoca)", "area 1"),
+        ("Block 15-1/05", "block 15-1/05"),
+    ]:
+        assert wp.name_key(project) == (frozenset({key}), ())
+    assert wp.name_key("Mero 3")[1] == ("phase 3",)
+    assert wp.name_key("A / B (Phases 1 - 3)") == (
+        frozenset({"a", "b"}),
+        ("phase 1-3",),
+    )
+
+
+def test_split_rejected_before_output_with_real_ledger(tmp_path):
+    for path in [
+        wp.REGISTER_CSV,
+        wp.INDICES_CSV,
+        wp.STATEMENT_YEARS_CSV,
+        wp.IDS_CSV,
+        wp.FX_CSV,
+        *(wp.STAGING_DIR / name for name in TRANCHES.values()),
+    ]:
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / path, tmp_path / path)
+    path = tmp_path / wp.STAGING_DIR / TRANCHES["asia-pacific-caspian"]
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    next(r for r in rows if r["PROJECT"] == "Barossa (cost update 2024)")[
+        "FID_YEAR"
+    ] = ""
+    path.write_text(wp._csv_text(rows, list(rows[0])), encoding="utf-8")
+    for flags in ([], ["--check"]):
+        with pytest.raises(ValueError, match="WP-00055.*Barossa"):
+            wp.main(["--root", str(tmp_path), *flags])
+        assert not (tmp_path / wp.PROJECTS_CSV).exists()
+
+
+def test_invalid_rates_fail_on_load(tmp_path):
+    original = (ROOT / wp.FX_CSV).read_text()
+    path = tmp_path / "fx.csv"
+    for bad in ("NaN", "-inf", "inf", "0", "-1", "1e-320", "1_0", "oops"):
+        path.write_text(original.replace("NOK,2022,9.6138,", f"NOK,2022,{bad},"))
+        with pytest.raises(ValueError):
+            wp.FxRates.from_csv(path)
+
+
+def test_real_csv_quantity_validation_and_missing_column(tmp_path):
+    for tranche, project in [("americas", "Mero 3"), ("register", "Shenzi")]:
+        path = (
+            wp.REGISTER_CSV
+            if tranche == "register"
+            else wp.STAGING_DIR / TRANCHES[tranche]
+        )
+        dest = tmp_path / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with (ROOT / path).open(encoding="utf-8-sig", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        if tranche == "register":
+            shutil.copyfile(ROOT / wp.INDICES_CSV, tmp_path / wp.INDICES_CSV)
+            for row in rows:
+                row.pop("WATER_DEPTH_M")
+            dest.write_text(wp._csv_text(rows, list(rows[0])))
+            with pytest.raises(ValueError, match="WATER_DEPTH_M"):
+                wp.register_sources(tmp_path)
+            for row in rows:
+                row["WATER_DEPTH_M"] = ""
+        next(r for r in rows if r["PROJECT"] == project)["WATER_DEPTH_M"] = "NaN"
+        dest.write_text(wp._csv_text(rows, list(rows[0])))
+        with pytest.raises(ValueError, match="finite"):
+            if tranche == "register":
+                wp.register_sources(tmp_path)
+            else:
+                load_register(tmp_path, [tranche])
+
+
+def test_invalid_numeric_inputs_and_coverage():
+    rate = _fx().rates["NOK", 2022]
+    assert wp._fmt(np.int32(3)) == "3"
+    assert _fx().usd_per_unit("NOK", np.int32(2022))[0] == pytest.approx(1 / 9.6138)
+    for bad in [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        float("nan"),
+        None,
+        timedelta(days=2),
+        datetime(2025, 1, 1),
+        np.timedelta64(2, "D"),
+        np.datetime64("2025"),
+        1 + 2j,
+        np.complex64(3),
+        "malformed",
+        "1,2",
+        "1_0",
+    ]:
+        with pytest.raises((TypeError, ValueError)):
+            _ = replace(rate, rate=bad).usd_per_unit
+        with pytest.raises((TypeError, ValueError)):
+            _ = replace(rate, year=bad).usd_per_unit
+        with pytest.raises((TypeError, ValueError)):
+            _fx().usd_per_unit(bad, 2022)
+        with pytest.raises((TypeError, ValueError)):
+            _fx().usd_per_unit("NOK", bad)
+        if bad is not None:
+            with pytest.raises((TypeError, ValueError)):
+                _merge([_source("register", "A", fid_year=bad)])
+        with pytest.raises((TypeError, ValueError)):
+            wp._fmt(bad)
+        with pytest.raises((TypeError, ValueError)):
+            wp._num_text(bad)
+        with pytest.raises((TypeError, ValueError)):
+            wp.name_key(bad if not isinstance(bad, str) else " ")
+        with pytest.raises((TypeError, ValueError)):
+            wp.gross_or_net("gross", bad if not isinstance(bad, str) else "\x00")
+    for bad in ("NaN", "inf", "1,2", "invalid"):
+        with pytest.raises(ValueError):
+            wp._cost_fields(
+                _source("register", "A", cost_published=bad, cost_currency="USD"),
+                _fx(),
+                None,
+            )
+        with pytest.raises(ValueError):
+            _merge([_source("register", "A", values={"WATER_DEPTH_M": bad})])
+        with pytest.raises(ValueError):
+            wp.coverage_markdown([{"COUNTRY": "A", "WATER_DEPTH_M": bad}])
+    assert "| A | 1 | 0 | 0 | 0 | 0 |" in wp.coverage_markdown([{"COUNTRY": "A"}])
+
+
+def test_programme_totals_are_distinct_from_phase_records(built):
+    by_id = {r["PROJECT_ID"]: r for r in built.projects}
+    assert (
+        by_id["WP-00249"]["RECORD_SCOPE"] == "project"
+    )  # includes a drilling programme
+    for pid in ("WP-00036", "WP-00062", "WP-00113", "WP-00205"):
+        assert by_id[pid]["RECORD_SCOPE"] == "programme"
+    for pid in ("WP-00104", "WP-00105", "WP-00232"):
+        assert by_id[pid]["RECORD_SCOPE"] == "phase"
+
+
+def test_malformed_staging_text_cannot_become_a_different_number(tmp_path):
+    path = wp.STAGING_DIR / TRANCHES["americas"]
+    (tmp_path / path).parent.mkdir(parents=True)
+    for name in TRANCHES.values():
+        shutil.copyfile(ROOT / wp.STAGING_DIR / name, tmp_path / wp.STAGING_DIR / name)
+    (tmp_path / path).write_text(
+        (ROOT / path)
+        .read_text()
+        .replace("Brazil,2200,2020,2024", 'Brazil,"2,2",2020,2024')
+    )
+    with pytest.raises(ValueError, match="2,2"):
+        wp._staging_actuals(tmp_path)
+
+
+def test_supported_python_syntax(tmp_path):
+    for version in ("3.11", "3.10", "3"):
+        executable = shutil.which(f"python{version}")
+        if executable:
+            subprocess.run(
+                [
+                    executable,
+                    "-I",
+                    "-X",
+                    f"pycache_prefix={tmp_path}",
+                    "-m",
+                    "py_compile",
+                    wp.__file__,
+                ],
+                check=True,
+            )
+
+
+def test_range_qualification_and_unknown_statement_year(built):
+    barossa = next(
+        j
+        for j in built.joins
+        if j["PROJECT_ID"] == "WP-00055" and j["DECISION"] == "joined"
+    )
+    assert "upper end" in barossa["REASON"]
+    assert "4.5-4.6bn" in barossa["REASON"]
+    source = _source("register", "A", cost_published="12", cost_currency="NOK")
+    row = _merge([source]).projects[0]
+    assert row["COST_USD_MM"] == ""
+    assert "unknown year" in row["COST_USD_NOTE"]

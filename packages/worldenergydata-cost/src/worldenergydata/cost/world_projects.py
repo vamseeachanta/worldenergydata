@@ -1,4 +1,4 @@
-"""Build the world projects table: one row per investment decision (#2954, step 1).
+"""Build the world projects table: project and programme records (#2954, step 1).
 
 Inputs, all read and never changed:
 
@@ -13,12 +13,12 @@ Inputs, all read and never changed:
 Outputs, all generated under ``data/modules/cost/world/``
 (``python -m worldenergydata.cost.world_projects``):
 
-* ``world_projects.csv``: one row per investment decision, with a permanent id;
+* ``world_projects.csv``: project and programme records, with a permanent id;
 * ``world_project_joins.csv``: every duplicate joined, and every near match
   kept apart, with the reason;
 * ``world_project_ids.csv``: the append-only id ledger, source row -> id.
 
-Rules: phases of one field are separate projects. Two rows are one decision
+Rules: phases of one field are separate projects. Two rows join
 only when country, name, phase and decision year all agree; an unknown year
 never joins. The published cost, currency, statement year and scope are kept
 as published; a US dollar value is added from the yearly rate of the cost's
@@ -34,7 +34,7 @@ import re
 import sys
 import unicodedata
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from worldenergydata.cost.escalation import CostEscalator, build_projects
@@ -43,8 +43,10 @@ from worldenergydata.cost.sanctioned_register import (
     STAGING_DIR,
     TRANCHES,
     RegisterRow,
+    _int,
     load_register,
 )
+from worldenergydata.cost.scope_crosscheck import _number
 from worldenergydata.cost.timeseries.dataset import read_timeseries_csv
 
 CURATED = Path("data/modules/cost/curated")
@@ -88,6 +90,7 @@ PROJECT_COLUMNS: tuple[str, ...] = (
     "OPERATOR",
     "COUNTRY",
     "REGION",
+    "RECORD_SCOPE",
     "PHASE",
     "FID_YEAR",
     *VALUE_COLUMNS,
@@ -135,6 +138,7 @@ JOIN_COLUMNS: tuple[str, ...] = (
     "KEPT_COST",
     "OTHER_COST",
     "COST_CONFLICT",
+    "VALUE_CONFLICTS",
 )
 ID_COLUMNS: tuple[str, ...] = ("PROJECT_ID", "SOURCE_KEY")
 
@@ -156,13 +160,25 @@ class FxRate:
 
     @property
     def usd_per_unit(self) -> float:
-        value = float(self.rate)
+        """A positive, finite decimal quote for a currency and whole year."""
+        _number(self.year, "FX year", integer=True)
+        if not isinstance(self.currency, str) or not re.fullmatch(
+            "[A-Z]{3}", self.currency
+        ):
+            raise ValueError("expected a three-letter currency")
+        if not isinstance(self.rate, str) or not re.fullmatch(
+            r"[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", self.rate
+        ):
+            raise ValueError(
+                f"{self.currency} {self.year}: expected a finite decimal rate"
+            )
+        value = _number(float(self.rate), "FX rate")
         if value <= 0:
             raise ValueError(f"{self.currency} {self.year}: rate must be positive")
         if self.quote == "USD_PER_UNIT":
             return value
         if self.quote == "UNITS_PER_USD":
-            return 1.0 / value
+            return _number(1.0 / value, "inverse FX rate")
         raise ValueError(f"{self.currency} {self.year}: unknown quote {self.quote!r}")
 
 
@@ -172,27 +188,35 @@ class FxRates:
 
     @classmethod
     def from_csv(cls, path: Path | str) -> FxRates:
+        """Load a CSV path and validate every quote, including unused years."""
         rates: dict[tuple[str, int], FxRate] = {}
         with Path(path).open(encoding="utf-8", newline="") as handle:
             for record in csv.DictReader(handle):
+                year = _year(record["YEAR"])
+                if year is None:
+                    raise ValueError("missing FX year")
                 rate = FxRate(
                     currency=record["CURRENCY"],
-                    year=int(record["YEAR"]),
+                    year=year,
                     rate=record["RATE"],
                     quote=record["QUOTE"],
                     series_id=record["SERIES_ID"],
                     source_url=record["SOURCE_URL"],
                     accessed_date=record["ACCESSED_DATE"],
                 )
+                _ = rate.usd_per_unit
                 key = (rate.currency, rate.year)
                 if key in rates:
                     raise ValueError(f"duplicate FX rate {key}")
                 rates[key] = rate
         return cls(rates)
 
-    def usd_per_unit(self, currency: str, year: int | None):
-        """``(usd_per_unit, FxRate)``, or None for USD or a missing year."""
-        if currency == "USD" or year is None:
+    def usd_per_unit(self, currency: str, year: int):
+        """Look up a three-letter currency and whole year. Return None if unavailable."""
+        if not isinstance(currency, str) or not re.fullmatch("[A-Z]{3}", currency):
+            raise ValueError("expected a three-letter currency")
+        _number(year, "FX year", integer=True)
+        if currency == "USD":
             return None
         rate = self.rates.get((currency, year))
         return None if rate is None else (rate.usd_per_unit, rate)
@@ -237,29 +261,33 @@ class Source:
     def cost_label(self) -> str:
         if not self.cost_published:
             return ""
-        return f"{self.cost_published} {self.cost_currency} {self.cost_statement_year or ''}".strip()
+        year = self.cost_statement_year or ""
+        return f"{self.cost_published} {self.cost_currency} {year}".strip()
 
 
-def _fmt(value: float | int | None) -> str:
-    if value is None:
-        return ""
-    number = float(value)
-    return str(int(number)) if number.is_integer() else repr(number)
+def _fmt(value: float | int) -> str:
+    """Format a finite nonnegative real scalar, including NumPy numbers."""
+    number = _number(value, "quantity")
+    return str(int(number)) if number == int(number) else repr(number)
 
 
-def _num_text(value: str | None) -> str:
-    text = (value or "").strip()
+def _num_text(value: str) -> str:
+    """Parse a decimal CSV cell, with blanks and 'not public' denoting absence."""
+    if not isinstance(value, str):
+        raise ValueError("expected a numeric CSV cell")
+    text = value.strip()
     if not text or text.lower() == "not public":
         return ""
-    try:
-        return _fmt(float(text.replace(",", "")))
-    except ValueError:
-        return text
+    if not re.fullmatch(
+        r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", text
+    ):
+        raise ValueError(f"expected a finite decimal quantity, got {value!r}")
+    return _fmt(float(text.replace(",", "")))
 
 
-def _year(value: str | None) -> int | None:
-    text = _num_text(value)
-    return int(float(text)) if text else None
+def _year(value: str) -> int | None:
+    """Read a whole year or a blank CSV cell."""
+    return _int(_num_text(value))
 
 
 def _basis_from_note(note: str) -> str:
@@ -273,12 +301,15 @@ def _basis_from_note(note: str) -> str:
 
 
 def register_sources(root: Path) -> list[Source]:
-    """The curated register, with statement years from the escalation build."""
+    """Read the register under a repository Path with years from the escalation build."""
     path = root / REGISTER_CSV
     sidecar = root / STATEMENT_YEARS_CSV
-    escalated = build_projects(
-        path, root / INDICES_CSV, sidecar if sidecar.exists() else None
-    )
+    try:
+        escalated = build_projects(
+            path, root / INDICES_CSV, sidecar if sidecar.exists() else None
+        )
+    except KeyError as exc:
+        raise ValueError(f"{path}: missing register field {exc}") from exc
     years = {
         row["PROJECT"]: row
         for row in escalated
@@ -289,73 +320,101 @@ def register_sources(root: Path) -> list[Source]:
         for record in csv.DictReader(handle):
             cost = _num_text(record["SANCTIONED_CAPEX_USD_MM"])
             year_row = years[record["PROJECT"]]
-            out.append(
-                Source(
-                    table="register",
-                    project=record["PROJECT"].strip(),
-                    operator=record["OPERATOR"].strip(),
-                    region=record["REGION"].strip(),
-                    country=record["COUNTRY"].strip(),
-                    fid_year=_year(record["FID_YEAR"]),
-                    values={
-                        column: (
-                            _num_text(record.get(column))
-                            if column
-                            not in {"DEVELOPMENT_TYPE", "HOST_TYPE", "RISER_TYPE"}
-                            else (record.get(column) or "").strip()
-                        )
-                        for column in VALUE_COLUMNS
-                    },
-                    cost_published=cost,
-                    cost_currency="USD" if cost else "",
-                    cost_statement_year=(
-                        _year(year_row["INDEX_BASE_YEAR"]) if cost else None
-                    ),
-                    cost_statement_basis=(
-                        _basis_from_note(year_row["ESCALATION_NOTE"]) if cost else ""
-                    ),
-                    cost_scope="",
-                    cost_basis=record["CAPEX_BASIS"].strip(),
-                    cost_offshore_only=record["SCOPE_IS_OFFSHORE_ONLY"].strip(),
-                    actual_cost_usd_mm=_num_text(record["ACTUAL_COST_USD_MM"]),
-                    source_title=record["SOURCE_TITLE"].strip(),
-                    source_url=record["SOURCE_URL"].strip(),
-                    page_reference=record["PAGE_REFERENCE"].strip(),
-                    quoted_text=record["QUOTED_TEXT"].strip(),
-                    accessed_date=record["ACCESSED_DATE"].strip(),
-                    confidence=record["CONFIDENCE"].strip(),
-                    source_priority=record["SOURCE_PRIORITY"].strip(),
-                    notes=record["NOTES"].strip(),
-                )
+            source = Source(
+                table="register",
+                project=record["PROJECT"].strip(),
+                operator=record["OPERATOR"].strip(),
+                region=record["REGION"].strip(),
+                country=record["COUNTRY"].strip(),
+                fid_year=_year(record["FID_YEAR"]),
+                values={
+                    column: (
+                        _num_text(record.get(column, ""))
+                        if column not in {"DEVELOPMENT_TYPE", "HOST_TYPE", "RISER_TYPE"}
+                        else (record.get(column) or "").strip()
+                    )
+                    for column in VALUE_COLUMNS
+                },
+                cost_published=cost,
+                cost_currency="USD" if cost else "",
+                cost_statement_year=(
+                    _year(year_row["INDEX_BASE_YEAR"]) if cost else None
+                ),
+                cost_statement_basis=(
+                    _basis_from_note(year_row["ESCALATION_NOTE"]) if cost else ""
+                ),
+                cost_scope="",
+                cost_basis=record["CAPEX_BASIS"].strip(),
+                cost_offshore_only=record["SCOPE_IS_OFFSHORE_ONLY"].strip(),
+                actual_cost_usd_mm=_num_text(record["ACTUAL_COST_USD_MM"]),
+                source_title=record["SOURCE_TITLE"].strip(),
+                source_url=record["SOURCE_URL"].strip(),
+                page_reference=record["PAGE_REFERENCE"].strip(),
+                quoted_text=record["QUOTED_TEXT"].strip(),
+                accessed_date=record["ACCESSED_DATE"].strip(),
+                confidence=record["CONFIDENCE"].strip(),
+                source_priority=record["SOURCE_PRIORITY"].strip(),
+                notes=record["NOTES"].strip(),
             )
+            # The register has no separate well component columns. Read only
+            # explicit breakdowns in the held evidence that reconcile to its total.
+            values = source.values
+            split = re.search(
+                r"well_count = (\d+) producers \+ (\d+) water injector", source.notes
+            )
+            if split and values["WELL_COUNT"]:
+                if sum(map(int, split.groups())) != int(values["WELL_COUNT"]):
+                    raise ValueError(f"{source.key}: inconsistent well breakdown")
+                values["PRODUCER_WELLS"], values["INJECTOR_WELLS"] = split.groups()
+            out.append(source)
     return out
 
 
 def _staging_actuals(root: Path) -> dict[tuple[str, str], str]:
+    """Read actuals from staging CSVs under root and check raw number formats."""
     out: dict[tuple[str, str], str] = {}
     for tranche, name in TRANCHES.items():
         with (root / STAGING_DIR / name).open(encoding="utf-8-sig", newline="") as h:
             for record in csv.DictReader(h):
+                # The shared loader strips commas before parsing. Check grouping
+                # before a malformed cell can turn into a different number.
+                for column in (
+                    *QUANTITY_COLUMNS,
+                    "FIRST_OIL_YEAR",
+                    "FID_YEAR",
+                    "CAPEX_LOCAL",
+                    "SANCTIONED_CAPEX_USD_MM",
+                    "CAPEX_STATEMENT_YEAR",
+                ):
+                    _num_text(record.get(column, ""))
                 out[(tranche, record["PROJECT"].strip())] = _num_text(
-                    record.get("ACTUAL_COST_USD_MM")
+                    record.get("ACTUAL_COST_USD_MM", "")
                 )
     return out
 
 
 def staging_source(row: RegisterRow, actual_cost_usd_mm: str = "") -> Source:
-    """One staging row from the existing loader."""
+    """Map a loaded RegisterRow and an optional decimal actual-cost cell."""
+    if not isinstance(row, RegisterRow):
+        raise TypeError("expected a staging RegisterRow")
+    actual_cost_usd_mm = _num_text(actual_cost_usd_mm)
     by_attr = {attr: column for column, attr in QUANTITY_COLUMNS.items()}
     values = {column: "" for column in VALUE_COLUMNS}
     for attr, number in row.quantities.items():
-        values[by_attr[attr]] = _fmt(number)
+        if number is not None:
+            values[by_attr[attr]] = _fmt(number)
     values.update(
-        FIRST_OIL_YEAR=_fmt(row.first_oil_year),
+        FIRST_OIL_YEAR=(
+            _fmt(row.first_oil_year) if row.first_oil_year is not None else ""
+        ),
         DEVELOPMENT_TYPE=row.development_type,
         HOST_TYPE=row.host_type,
         RISER_TYPE=row.riser_type,
     )
     stated_usd = (
-        _fmt(row.capex_usd_mm) if row.has_capex and row.currency != "USD" else ""
+        _fmt(row.capex_usd_mm)
+        if row.capex_usd_mm is not None and row.has_capex and row.currency != "USD"
+        else ""
     )
     return Source(
         table=f"staging:{row.tranche}",
@@ -365,7 +424,7 @@ def staging_source(row: RegisterRow, actual_cost_usd_mm: str = "") -> Source:
         country=row.country,
         fid_year=row.fid_year,
         values=values,
-        cost_published=_fmt(row.capex_announced),
+        cost_published=_fmt(row.capex_announced) if row.has_capex else "",
         cost_currency=row.currency or "",
         cost_statement_year=row.money_year if row.has_capex else None,
         cost_statement_basis="stated" if row.has_capex and row.money_year else "",
@@ -402,6 +461,7 @@ _EXCLUDED = re.compile(r"exclud|not in scope|outside", re.IGNORECASE)
 
 
 _NOT_A_BASIS = re.compile(
+    r"\bnot (?:a )?(?:calculated )?(?:gross|net)\b|"
     r"gross(?:\s*/\s*net)?(?: basis)?(?: is)? not stated|gross\s*/\s*net|"
     r"gross\s*=\s*net|net gross-up|gross-up",
     re.IGNORECASE,
@@ -425,11 +485,19 @@ def gross_or_net(text: str, basis: str = "") -> str:
     dropped first. Text outside brackets decides; bracketed asides such as a
     partner's net share decide only when the main text is silent.
     """
+    if any(not isinstance(t, str) or "\x00" in t for t in (text, basis)):
+        raise ValueError("expected scope and basis text")
     for part in (text, basis):
         part = _NOT_A_BASIS.sub(" ", part)
         main = re.sub(r"\([^)]*\)", " ", part)
         if _GROSS.search(main) or _NET.search(main):
             return _basis(main)
+        if re.match(
+            r"^\s*(?!(?:no|unknown|unspecified)\b)[\w’']+[- ]share\b",
+            main,
+            re.IGNORECASE,
+        ):
+            return "net"
         if _GROSS.search(part) or _NET.search(part):
             return _basis(part)
     return ""
@@ -482,20 +550,35 @@ def name_key(name: str) -> tuple[frozenset[str], tuple[str, ...]]:
     Update tags such as ``(cost update 2024)`` are dropped; parentheses,
     brackets and ``incl. ...`` clauses are not part of the name; ``A / B``
     gives two aliases. Phase tags come from ``Phase N``, ``Stage N``, ``Step N``
-    anywhere in the name, or a trailing number (``Mero 3``).
+    anywhere in the name, or a standalone suffix (``Mero 3``). Hyphenated
+    identifiers and numeric block codes stay in the nonempty name.
     """
+    if not isinstance(name, str) or not name.strip() or "\x00" in name:
+        raise ValueError("expected a nonempty project name")
     text = _fold(_UPDATE_TAG.sub(" ", name))
     phases: list[str] = []
     for word, number in _PHASE.findall(text):
         kind = word if word in {"stage", "step"} else "phase"
-        phases.append(f"{kind} {re.sub(r'\s+', '', number)}")
+        number = "".join(number.split())
+        phases.append(f"{kind} {number}")
     main = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", text)
     main = re.split(r"\bincl\b", main)[0]
     main = _PHASE.sub(" ", main)
     aliases: set[str] = set()
-    for part in main.split("/"):
-        tokens = [t for t in re.findall(r"[a-z0-9]+", part) if t not in _STOPWORDS]
-        if len(tokens) > 1 and re.fullmatch(r"[0-9]+[a-z]?", tokens[-1]):
+    # A slash between digits belongs to a block code, as in KG-DWN-98/2.
+    for part in re.split(r"(?<![0-9])/|/(?![0-9])", main):
+        tokens = [
+            t
+            for t in re.findall(r"[a-z0-9]+(?:[-/][a-z0-9]+)*", part)
+            if t not in _STOPWORDS
+        ]
+        if (
+            len(tokens) > 1
+            and tokens[-2]
+            not in {"area", "block", "cluster", "licence", "license", "pod"}
+            and re.search(r"\s[0-9]+[a-z]?\s*$", part)
+            and re.fullmatch(r"[0-9]+[a-z]?", tokens[-1])
+        ):
             phases.append(f"phase {tokens.pop()}")
         if tokens:
             aliases.add(" ".join(tokens))
@@ -561,19 +644,33 @@ Escalate = Callable[[float, int], tuple[float, float, str]]
 def _cost_fields(
     source: Source, fx: FxRates, escalate: Escalate | None
 ) -> dict[str, str]:
+    """Price one Source with a rate table and optional escalation callback."""
+    if (
+        not isinstance(source, Source)
+        or not isinstance(fx, FxRates)
+        or (escalate is not None and not callable(escalate))
+    ):
+        raise TypeError("expected a Source, FX table and optional escalation function")
+    if source.cost_statement_year is not None:
+        _number(source.cost_statement_year, "statement year", integer=True)
+    amount = _num_text(source.cost_published)
     out = {
         column: ""
         for column in PROJECT_COLUMNS
         if column.startswith(("COST_", "FX_", "ESCALATION_"))
     }
     out["COST_USD_MM_2026"] = ""
-    if not source.cost_published:
+    if not amount:
         return out
     text = " | ".join(t for t in (source.cost_scope, source.cost_basis) if t)
     out.update(
-        COST_PUBLISHED_MM=source.cost_published,
+        COST_PUBLISHED_MM=amount,
         COST_CURRENCY=source.cost_currency,
-        COST_STATEMENT_YEAR=_fmt(source.cost_statement_year),
+        COST_STATEMENT_YEAR=(
+            _fmt(source.cost_statement_year)
+            if source.cost_statement_year is not None
+            else ""
+        ),
         COST_STATEMENT_YEAR_BASIS=source.cost_statement_basis,
         COST_SCOPE=source.cost_scope,
         COST_BASIS=source.cost_basis,
@@ -586,10 +683,14 @@ def _cost_fields(
     )
     usd: float | None = None
     if source.cost_currency == "USD":
-        usd = float(source.cost_published)
-        out.update(COST_USD_MM=source.cost_published, COST_USD_METHOD="published_usd")
+        usd = float(amount)
+        out.update(COST_USD_MM=amount, COST_USD_METHOD="published_usd")
     else:
-        found = fx.usd_per_unit(source.cost_currency, source.cost_statement_year)
+        found = (
+            fx.usd_per_unit(source.cost_currency, source.cost_statement_year)
+            if source.cost_statement_year is not None
+            else None
+        )
         if found is None:
             out["COST_USD_NOTE"] = (
                 f"no annual {source.cost_currency} rate for "
@@ -598,12 +699,12 @@ def _cost_fields(
             )
         else:
             per_unit, rate = found
-            usd = float(source.cost_published) * per_unit
+            usd = _number(float(amount) * per_unit, "converted USD")
             out.update(
                 COST_USD_MM=repr(usd),
                 COST_USD_METHOD="fx_annual_average",
                 COST_USD_NOTE=(
-                    f"{source.cost_published} {source.cost_currency} x "
+                    f"{amount} {source.cost_currency} x "
                     f"{per_unit!r} USD per {source.cost_currency} "
                     f"({rate.year} average, published as {rate.rate} {rate.quote})"
                 ),
@@ -621,8 +722,8 @@ def _cost_fields(
             ).lstrip("; ")
         else:
             out.update(
-                COST_USD_MM_2026=repr(value),
-                ESCALATION_FACTOR=repr(factor),
+                COST_USD_MM_2026=repr(_number(value, "escalated cost")),
+                ESCALATION_FACTOR=repr(_number(factor, "escalation factor")),
                 ESCALATION_INDEX=index,
             )
     return out
@@ -647,7 +748,61 @@ def merge(
     ledger: dict[str, str],
     escalate: Escalate | None = None,
 ) -> Tables:
-    """Join duplicates, assign ids, convert costs; ``sources`` order sets priority."""
+    """Merge ordered Source rows, a rate table and a source-key to WP id ledger.
+
+    Years are whole numbers or absent. Numeric cells are decimal text or blank.
+    An optional escalation callback returns a finite cost, factor and index name.
+    """
+    if (
+        not isinstance(sources, Sequence)
+        or isinstance(sources, (str, bytes))
+        or not isinstance(fx, FxRates)
+        or not isinstance(ledger, dict)
+        or (escalate is not None and not callable(escalate))
+    ):
+        raise TypeError("expected FX table, id ledger and optional escalation function")
+    if any(
+        not isinstance(k, str)
+        or not k.strip()
+        or not isinstance(v, str)
+        or not re.fullmatch(r"WP-[0-9]{5,}", v)
+        for k, v in ledger.items()
+    ):
+        raise ValueError("invalid source key or permanent project id")
+    checked = []
+    for source in sources:
+        if not isinstance(source, Source):
+            raise TypeError("expected Source rows")
+        if any(
+            not isinstance(t, str) or "\x00" in t
+            for t in (
+                source.table,
+                source.project,
+                source.country,
+                source.cost_currency,
+                source.cost_scope,
+                source.cost_basis,
+                source.notes,
+            )
+        ):
+            raise ValueError("expected text source fields")
+        for year in (source.fid_year, source.cost_statement_year):
+            if year is not None:
+                _number(year, "year", integer=True)
+        values = dict(source.values)
+        for column in (*QUANTITY_COLUMNS, "FIRST_OIL_YEAR"):
+            if column in values:
+                values[column] = _num_text(values[column])
+        checked.append(
+            replace(
+                source,
+                values=values,
+                cost_published=_num_text(source.cost_published),
+                cost_usd_stated=_num_text(source.cost_usd_stated),
+                actual_cost_usd_mm=_num_text(source.actual_cost_usd_mm),
+            )
+        )
+    sources = checked
     keys = [s.key for s in sources]
     if len(keys) != len(set(keys)):
         raise ValueError("source keys (table:project) must be unique")
@@ -677,6 +832,7 @@ def merge(
     ledger = dict(ledger)
     take = _next_id(ledger)
     group_id: dict[int, str] = {}
+    owners: dict[str, str] = {}
     for root in sorted(groups, key=lambda r: min(groups[r])):
         members = groups[root]
         known = {ledger[keys[m]] for m in members if keys[m] in ledger}
@@ -685,6 +841,11 @@ def merge(
                 f"rows {[keys[m] for m in members]} hold different ids {sorted(known)}"
             )
         pid = known.pop() if known else take()
+        if pid in owners:
+            raise ValueError(
+                f"ledger split {pid}: {owners[pid]} and {keys[members[0]]} require distinct ids"
+            )
+        owners[pid] = keys[members[0]]
         group_id[root] = pid
         for m in members:
             ledger[keys[m]] = pid
@@ -694,6 +855,16 @@ def merge(
         members = sorted(members)
         primary = sources[members[0]]
         others = [sources[m] for m in members[1:]]
+        phases = name_key(primary.project)[1]
+        programme = re.search(
+            r"\bprogramme\b|\bboth phases\b",
+            primary.project + " " + primary.cost_scope,
+            re.I,
+        ) or re.match(
+            r"combined investment across \w+ FIDs\b|programme total\b",
+            primary.cost_basis,
+            re.I,
+        )
         row = {column: "" for column in PROJECT_COLUMNS}
         row.update(
             PROJECT_ID=group_id[root],
@@ -702,8 +873,11 @@ def merge(
             OPERATOR=primary.operator,
             COUNTRY=primary.country,
             REGION=primary.region,
-            PHASE="; ".join(name_key(primary.project)[1]),
-            FID_YEAR=_fmt(primary.fid_year),
+            RECORD_SCOPE=(
+                "programme" if programme else ("phase" if phases else "project")
+            ),
+            PHASE="; ".join(phases),
+            FID_YEAR=_fmt(primary.fid_year) if primary.fid_year is not None else "",
             SOURCE_TABLE=primary.table,
             SOURCE_PROJECT=primary.project,
             SOURCE_TITLE=primary.source_title,
@@ -716,8 +890,35 @@ def merge(
             ACTUAL_COST_USD_MM=primary.actual_cost_usd_mm,
         )
         filled: list[str] = []
+        # Treat the total and its breakdown as one plan. A more complete
+        # source may supply the whole group only if it agrees on every held value.
+        wells = ("WELL_COUNT", "PRODUCER_WELLS", "INJECTOR_WELLS")
+        plan = primary
+        for other in others:
+            if all(
+                not plan.values.get(k) or plan.values[k] == other.values.get(k)
+                for k in wells
+            ) and any(other.values.get(k) and not plan.values.get(k) for k in wells):
+                plan = other
         for column in VALUE_COLUMNS:
+            if column in wells:
+                row[column] = plan.values.get(column, "")
+                if plan is not primary and row[column]:
+                    filled.append(f"{column}={plan.key}")
+                continue
             row[column] = primary.values.get(column, "")
+            if column == "FIRST_OIL_YEAR" and row[column]:
+                for other in others:
+                    if (
+                        other.values.get(column)
+                        and f"{row[column]} start-up guidance is superseded"
+                        in other.notes
+                        and f"FIRST_OIL_YEAR={other.values[column]}: operator confirms"
+                        in other.notes
+                    ):
+                        row[column] = other.values[column]
+                        filled.append(f"{column}={other.key}")
+                        break
             if not row[column]:
                 for other in others:
                     if other.values.get(column, ""):
@@ -745,6 +946,8 @@ def merge(
         a, b = sources[i], sources[j]
         kept, other = a, b  # a comes first in source order, so it is kept
         if decision == "joined":
+            if "upper end of range recorded" in other.cost_basis.lower():
+                reason += f" Other cost is the upper end ({other.cost_scope})."
             conflict = (
                 "yes"
                 if kept.cost_published
@@ -769,6 +972,17 @@ def merge(
                 KEPT_COST=kept.cost_label(),
                 OTHER_COST=other.cost_label(),
                 COST_CONFLICT=conflict,
+                VALUE_CONFLICTS=(
+                    "; ".join(
+                        f"{k}={kept.values[k]} vs {other.values[k]}"
+                        for k in VALUE_COLUMNS
+                        if kept.values.get(k)
+                        and other.values.get(k)
+                        and kept.values[k] != other.values[k]
+                    )
+                    if decision == "joined"
+                    else ""
+                ),
             )
         )
     joins.sort(key=lambda r: (r["DECISION"] != "joined", r["PROJECT_ID"], r["OTHER"]))
@@ -781,14 +995,28 @@ def merge(
 def coverage_markdown(projects: Sequence[dict[str, str]]) -> str:
     """Per-country counts: projects, with a cost, a volume, a depth, all three.
 
+    Rows carry country text and decimal or blank cells. Missing columns count as blank.
     A cost is a published cost in any currency. The document's coverage table
     is this text; a test keeps the two equal.
     """
+    if not isinstance(projects, Sequence) or isinstance(projects, (str, bytes)):
+        raise TypeError("expected a sequence of project rows")
     counts: dict[str, list[int]] = {}
     for row in projects:
-        cost = bool(row["COST_PUBLISHED_MM"])
-        volume = bool(row["RECOVERABLE_RESOURCE_MMBOE"])
-        depth = bool(row["WATER_DEPTH_M"])
+        if (
+            not isinstance(row, dict)
+            or not isinstance(row.get("COUNTRY"), str)
+            or not row["COUNTRY"].strip()
+        ):
+            raise ValueError("expected a project row with a country")
+        cost, volume, depth = (
+            bool(_num_text(row.get(key, "")))
+            for key in (
+                "COST_PUBLISHED_MM",
+                "RECOVERABLE_RESOURCE_MMBOE",
+                "WATER_DEPTH_M",
+            )
+        )
         entry = counts.setdefault(row["COUNTRY"], [0, 0, 0, 0, 0])
         for i, flag in enumerate(
             (True, cost, volume, depth, cost and volume and depth)

@@ -1,11 +1,12 @@
 # World projects table
 
-Issue: [#2954](https://github.com/vamseeachanta/worldenergydata/issues/2954), step 1.
+**The table contains 257 project records across 43 country entries.**
+Of these, 166 have a published cost and 163 have a US dollar value. The build
+joins six duplicate pairs among 80 register rows and 183 staging rows.
+It retains all 263 source keys for [#2954](https://github.com/vamseeachanta/worldenergydata/issues/2954), step 1.
 
-**The table has 257 investment decisions in 43 countries.** 166 have a published
-cost, and 163 of those also have a US dollar value. It is built by a script from
-the 80 projects in the curated register and the 183 rows in the four regional
-staging lists. Six rows were duplicates and were joined. No source row was lost.
+Programme totals can cover several investment decisions or overlap individual
+phases. The record count cannot establish how many decisions were made.
 
 ```bash
 python -m worldenergydata.cost.world_projects            # rebuild the three tables
@@ -19,7 +20,7 @@ python -m worldenergydata.cost.world_projects --check    # fail if a committed t
 | `curated/sanctioned_projects.csv` | Input: the curated register, read through `escalation.build_projects`, so statement years match `sanctioned_projects_2026.csv` |
 | `staging/*-2016-2026.csv` | Input: the four regional lists, read through `sanctioned_register.load_register` |
 | `curated/fx_annual_rates.csv` | Input: yearly exchange rates (see below) |
-| `world/world_projects.csv` | Output: one row per investment decision |
+| `world/world_projects.csv` | Generated project, phase and programme records |
 | `world/world_project_joins.csv` | Output: each duplicate joined, and each near match kept apart, with the reason |
 | `world/world_project_ids.csv` | Output: the id ledger, source row to `PROJECT_ID` (append-only) |
 
@@ -29,24 +30,44 @@ and the build is then run again. Current readers of `sanctioned_projects.csv` an
 
 ## Rules
 
-- **One row per investment decision.** The phases of one field are separate
-  projects. Phase tags are read from `Phase N`, `Stage N`, `Step N` or a final
-  number in the name, so Liza Phase 1 and Liza Phase 2, and Mero 3 and Mero 4,
-  stay apart.
-- **Duplicates.** Two rows are one decision only when the country, the name, the
+- **Record scope.** The inferred `RECORD_SCOPE` groups 7 programme records,
+  64 separately named phases and 186 other projects. Programme wording in the
+  name or cost scope, a budget for both phases, or an explicit combined
+  investment across decisions takes precedence over phase tags. The default
+  `project` label makes no claim about the number of decisions.
+  [Reliance and BP](https://www.ril.com/sites/default/files/2023-01/Media-Release-RIL-BP-11062019.pdf)
+  give about USD 5,000 million for KG-D6 (WP-00036) across sanctions in
+  2017, 2018 and 2019. The [Petrobras filing](https://www.sec.gov/Archives/edgar/data/1119639/000129281422001285/pbraform20f_2021.htm)
+  covers Mero 1–4 (WP-00113). Exclude such totals from single-decision
+  comparisons and never add them to overlapping rows such as Mero 3 and 4.
+- **Phase tags.** Explicit phase, stage and step labels and standalone suffixes
+  such as Mero 3 identify phases. Field and block identifiers such as B-147,
+  KG-DWN-98/2 Cluster-2 and [BM-C-33](https://www.equinor.com/news/20230508-final-investment-decision-bm-c-33-brazil)
+  stay in the name.
+- **Duplicates.** Two rows join only when the country, the name, the
   phase and the decision (FID) year all agree. If either year is unknown, the
   rows are not joined. Before names are compared, update tags such as
   `(cost update 2024)`, bracketed text, `incl. ...` clauses and common words
   (project, development, field, gas) are removed. `A / B` gives two names.
-  When rows are joined, the register row is kept. A blank field in it is filled
-  from the joined row, and `FILLED_FROM` names the field and its source row. A
-  value the kept row already holds is never overwritten. If the kept row has no
-  cost, the joined row's cost is taken whole (amount, currency, year and scope
-  together).
+  The register takes priority. Staging can supply missing fields or a missing
+  cost with its currency, year and scope together. `FILLED_FROM` identifies
+  each staging contribution. `VALUE_CONFLICTS` lists differing nonblank
+  values in register then staging order, including differences in wording.
+- **Well plans and start dates.** The total, producers and injectors come from
+  one source. A more complete plan must agree with every held well value.
+  For WP-00048, [Vår Energi’s original plan](https://varenergi.no/news/plan-to-extend-production-from-the-balder-area-in-the-north-sea-to-2045/)
+  had 13 producers and one injector. The [revision](https://varenergi.no/news/update-on-balder-x-project/)
+  has 14 producers and one injector, matching the register total of 15.
+  The build reads the explicit breakdown in the register notes and checks the sum.
+  Staging replaces a forecast only when its notes identify the superseded
+  year and operator confirmation of the replacement. Balder’s 2024 forecast
+  gave way to [first oil in June 2025](https://varenergi.no/en/operations/our-key-hubs/balder-area/).
 - **Permanent id.** `PROJECT_ID` (`WP-00001` onwards) is stored in
   `world_project_ids.csv` against every source row of the project. A rebuild
   reuses the stored ids, a new row gets the next free number, and an id is never
-  reused.
+  reused. A split that would assign one id to separate records stops both
+  rebuild and `--check` before output. Resolve the source discrepancy or assign
+  distinct ids in a reviewed ledger correction.
 - **Cost as published.** `COST_PUBLISHED_MM`, `COST_CURRENCY`,
   `COST_STATEMENT_YEAR` and `COST_SCOPE` / `COST_BASIS` are kept as the source
   gives them. `COST_STATEMENT_YEAR_BASIS` is `stated`, `held_decision` (from
@@ -62,15 +83,17 @@ and the build is then run again. Current readers of `sanctioned_projects.csv` an
 - **Gross or net.** `COST_GROSS_NET` is `gross`, `net`, or blank when the source
   does not say, or says both. The staging `CAPEX_SCOPE` column is read first,
   then the basis text. Phrases such as "gross not stated" or "gross = net" are
-  ignored. Gross and net figures are never combined: a joined row's cost
-  replaces a cost only as a whole. 138 costs are gross, 5 are net, and 23 are
-  unstated.
+  ignored. A named partner share counts as net, including the Pluto water
+  handling module under [Woodside’s reporting convention](https://www.aspecthuntley.com.au/asxdata/20180719/pdf/02000729.pdf#page=5).
+  There are 137 gross costs, 6 net and 23 unclassified.
 - **LNG plant.** `COST_INCLUDES_LNG_PLANT` is `True` when the cost text puts
   liquefaction, an LNG train or plant, an FLNG unit or mtpa capacity inside the
   cost, and the clause does not exclude it. Ten costs are marked. Barossa is not
   marked, because its cost excludes the Darwin LNG life extension.
 - **Blank stays blank.** A value the source does not give is left empty. No
-  estimate fills a gap.
+  estimate fills a gap. The builder rejects malformed or nonfinite numeric
+  cells and nonpositive FX rates. Optional absent quantities, blank cells
+  and `not public` in the regional lists contribute no coverage.
 
 ## Exchange rates
 
@@ -82,7 +105,9 @@ against the G.5A release tables of
 [2 January 2019](https://www.federalreserve.gov/releases/g5a/20190102/default.htm),
 [3 January 2022](https://www.federalreserve.gov/releases/g5a/20220103/default.htm)
 and the [current release](https://www.federalreserve.gov/releases/g5a/current/default.htm)
-(5 January 2026). Each rate is stored in the direction the Board publishes it:
+(5 January 2026). For early rupee rates the 2019 release rounds to two
+decimals. [FRED AEXINUS](https://fred.stlouisfed.org/data/AEXINUS.txt) gives the
+full precision. Each rate is stored in the direction the Board publishes it:
 USD per unit for AUD, EUR and GBP, and units per USD for INR and NOK. The code
 inverts INR and NOK. The 2026 annual average is not yet published, so the three
 Norwegian costs stated in 2026 NOK have no USD value. `COST_USD_NOTE` gives this
@@ -95,7 +120,7 @@ does not track cost inflation in the local currency.
 
 | Kept (register) | Joined (staging) | Why | Cost |
 |---|---|---|---|
-| Barossa | Barossa (cost update 2024) | Same name, country (Australia), no phase, FID 2021; the staging row says it updates the register row | Kept: USD 3,600 MM (2021). Listed: USD 4,600 MM (2024 revision) |
+| Barossa | Barossa (cost update 2024) | Same name, country (Australia), no phase, FID 2021; the staging row says it updates the register row | Kept: USD 3,600 MM (2021). The listed USD 4,600 MM is the upper end of the [2024 range of USD 4,500–4,600 MM](https://www.offshore-mag.com/regional-reports/australia-new-zealand/article/14304103/legal-challenges-raise-costs-of-barossa-offshore-gas-project) |
 | Scarborough (incl. Pluto Train 2) | Scarborough Energy Project incl. Pluto Train 2 (cost update 2024) | Same name, Australia, FID 2021; marked as an update | Kept: USD 12,000 MM. Listed: USD 12,500 MM (2024) |
 | Mozambique LNG (Area 1) | Mozambique LNG (Area 1) (cost update 2025) | Same name, Mozambique, FID 2019; marked as an update | Staging row has no number |
 | Bonga North | Bonga North (curated evidence update) | Same name, Nigeria, FID 2024; marked as an evidence update | Neither row has a number |
@@ -181,6 +206,10 @@ stricter rule above.
 
 ## Limits
 
+The build assumes the remaining historical disclosures as recorded in the
+source tables. Regeneration checks the transformation. It does not independently
+verify every historical disclosure.
+
 - The duplicate rule is strict. Two rows for one decision with different names
   (for example a field name against a block name) stay apart, and are found
   only by review of `world_project_joins.csv`.
@@ -188,3 +217,8 @@ stricter rule above.
 - Costs remain as wide as their sources: programme totals, phase costs and
   partner shares sit side by side. Use `COST_GROSS_NET`, `COST_SCOPE` and
   `COST_INCLUDES_LNG_PLANT` before comparing them.
+
+## Continual improvement
+
+Record well breakdowns, production dates and programme membership in structured
+source columns so future updates need less interpretation of source text.
