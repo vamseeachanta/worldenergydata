@@ -1,4 +1,4 @@
-"""The seed lists Ras Laffan and Kribi twice; load each plant once (#2345)."""
+"""The seed lists Ras Laffan, Kribi and Singapore twice; load each plant once (#2345)."""
 
 from __future__ import annotations
 
@@ -64,6 +64,8 @@ def test_seed_capacity_counts_each_aliased_plant_once():
     # Before the fix: QAT 186.1 (Ras Laffan 77.1 + 77.0 + NFE 32), CMR 4.8.
     assert by_country["QAT"]["capacity_mtpa"] == 109.1
     assert by_country["CMR"]["capacity_mtpa"] == 2.4
+    # SLNG reports one Jurong Island terminal with 11 MTPA peak capacity.
+    assert by_country["SGP"] == {"count": 1, "capacity_mtpa": 11.0}
 
 
 RAS_LAFFAN = ("ras_laffan_lng_qat", PLANT_ALIASES["ras_laffan_lng_qat"])

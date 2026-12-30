@@ -161,7 +161,7 @@ class TerminalLoader:
     def _drop_alias_rows(self, terminals: list[LNGTerminal]) -> list[LNGTerminal]:
         """Drop parsed terminals that repeat a plant another terminal carries.
 
-        PLANT_ALIASES maps a second seed ID to the cost-linked ID of the same
+        PLANT_ALIASES maps a second seed ID to the primary ID of the same
         plant (#2345). Loading both would count the plant's capacity twice,
         so the alias is dropped, but only once its target has parsed: a
         rejected target never takes a valid alias with it. IDs are compared
