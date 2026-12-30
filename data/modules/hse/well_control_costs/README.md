@@ -60,6 +60,11 @@ escalator's caveats, including the provisional partial-year warning.
 - Rows listed in `overlaps_with` count the same money in full or in part
   (a cumulative charge and its parts, a fine at face value and as paid, one
   settlement in two currencies). Do not add them.
+  For Macondo, [BP's 2010 charge](https://www.sec.gov/Archives/edgar/data/313807/000095012311021108/u10175e20vf.htm)
+  (`macondo-2010-c04`) includes a provision for the Clean Water Act penalty.
+  The [civil settlement](https://www.justice.gov/archives/opa/pr/us-and-five-gulf-states-reach-historic-settlement-bp-resolve-civil-lawsuit-over-deepwater)
+  (`c07`) and its penalty (`c08`) cover that same liability. Each row links
+  back to the others even though the final penalty differs from the provision.
 - `amount_basis = per_day` marks a daily rate (Elgin 2012). It is not a total.
 - The money year is the year the figure is stated in. A cumulative figure is
   recorded once, in the year it was stated.
@@ -90,16 +95,25 @@ escalator's caveats, including the provisional partial-year warning.
 
 ## Checks
 
+`load` accepts a folder `Path`. Omit it to use the default data directory.
+Each UTF-8 CSV must have the expected header in order and each nonblank
+record must have exactly that many fields. Quote fields containing commas.
+The CLI reports the file and line of a malformed row before any export.
+
 `validate`, `event_table` and `cost_table` accept a `Dataset` containing five
 lists or tuples of the corresponding records, with text in every field. Events,
-costs and sources require at least one row. Amounts and rates must be plain
+costs and sources require at least one row. Every event, cost and source ID,
+including references, must start with an ASCII letter or digit. Subsequent
+characters may also be dots, hyphens or underscores. Blank IDs and the words
+`NaN`, `None` and `null` in any case fail before uniqueness and link checks.
+Amounts and rates must be plain
 positive decimals that remain finite after scaling or inversion. Each
 non-USD cost requires one matching currency-year rate. Control dates must
 be valid calendar dates on or after the event date. Both exports call
 `validate` and reject invalid datasets before writing any rows. The optional
 project root for `cost_table` is a `Path`. Omit it to use the data resolver.
-`main` takes a sequence of text arguments and defaults to the process
-arguments. Passing `None` explicitly to either parameter is invalid.
+`main` takes a sequence of nonblank text arguments and defaults to the process
+arguments. Explicit `None` is invalid for the folder, root and argument sequence.
 An out-of-range conversion raises `ValueError`. The CLI exits with status 1
 on a validation or conversion error.
 
@@ -135,10 +149,11 @@ June 2011. Its compensation covers both seep incidents and cannot be split.
   IncInvRawData extract used for collection. Their BSEE keys remain
   unconfirmed. They cover MP 91, VR 167, EI 28 (2007), PL 10, EI 342,
   VK 900, MC 72, MC 727 and SP 28.
-- The [Taylor guarantors complaint](https://storage.courtlistener.com/recap/gov.uscourts.laed.271505/gov.uscourts.laed.271505.1.0.pdf)
-  (paragraph 73) reports **more than USD 128,367,063.57** in unreimbursed
-  removal costs and interest. `taylor-mc20-2004-c06` records that lower bound.
-  The amount recovered from the guarantors is unknown here.
+- `taylor-mc20-2004-c06` records **more than USD 128,367,063.57** in
+  unreimbursed removal costs and interest. The original collection attributes
+  this lower bound to paragraph 73 of the Taylor guarantors complaint.
+  The paragraph and exact cents remain **unconfirmed** because the complaint
+  could not be reopened. The amount recovered from the guarantors is unknown.
 - Pages that would not open were not cited. They include the Montara
   Commission of Inquiry report, the Federal Court judgment [2023] FCA 143,
   the PTTEP and KS Energy annual reports, several US Justice Department

@@ -118,7 +118,15 @@ def test_macondo_control_dates_have_distinct_evidence(dataset):
 
 @pytest.mark.parametrize(
     "charge,part",
-    [("c01", "c05"), ("c01", "c08"), ("c01", "c09"), ("c04", "c02"), ("c04", "c03")],
+    [
+        ("c01", "c05"),
+        ("c01", "c08"),
+        ("c01", "c09"),
+        ("c04", "c02"),
+        ("c04", "c03"),
+        ("c04", "c07"),
+        ("c04", "c08"),
+    ],
 )
 def test_macondo_charges_flag_components_in_both_directions(dataset, charge, part):
     rows = {r["cost_id"]: r for r in wcc.cost_table(dataset, root=ROOT)}
@@ -537,3 +545,95 @@ def test_non_text_fields_are_refused(dataset, value):
 def test_validate_refuses_a_non_dataset():
     with pytest.raises(TypeError):
         wcc.validate({"events": []})
+
+
+def test_blank_ids_cannot_move_a_cost_to_an_unrelated_event(copy):
+    _edit(copy / "events.csv", {"event_id": "bsee-20070823-mp91"}, {"event_id": ""})
+    _edit(copy / "costs.csv", {"cost_id": "bsee-20020808-gi93-c01"}, {"event_id": " "})
+    data = wcc.load(copy)
+    errors = wcc.validate(data)
+    assert any("events" in e and "event_id" in e for e in errors)
+    assert any("costs" in e and "event_id" in e for e in errors)
+    with pytest.raises(ValueError, match="event_id"):
+        wcc.event_table(data)
+
+
+@pytest.mark.parametrize("value", ["", "  ", "bad;id", "NaN"])
+def test_invalid_cost_id_without_overlaps(dataset, value):
+    costs = [
+        (
+            dataclasses.replace(c, cost_id=value)
+            if c.cost_id == "bsee-20020808-gi93-c01"
+            else c
+        )
+        for c in dataset.costs
+    ]
+    data = dataclasses.replace(dataset, costs=costs)
+    assert any("cost_id" in e for e in wcc.validate(data))
+    with pytest.raises(ValueError, match="cost_id"):
+        wcc.cost_table(data, root=ROOT)
+
+
+@pytest.mark.parametrize(
+    "source, tables",
+    [
+        ("bsee-20020808-gi93-panel", ("sources", "facts", "costs")),
+        ("fed-g5a-20060103", ("sources", "fx_rates")),
+    ],
+)
+def test_blank_source_and_matching_references_are_invalid(copy, source, tables):
+    for table in tables:
+        _edit(copy / f"{table}.csv", {"source_id": source}, {"source_id": ""})
+    errors = wcc.validate(wcc.load(copy))
+    for table in tables:
+        assert any(table in e and "source_id" in e for e in errors)
+
+
+def test_unquoted_commas_cannot_truncate_taylor_evidence(copy, capsys):
+    path = copy / "costs.csv"
+    text = path.read_text(encoding="utf-8")
+    quote = '"the Fund has incurred more than $128,367,063.57 in"'
+    line = text[: text.index(quote)].count("\n") + 1
+    message = f"costs.csv line {line}"
+    path.write_text(text.replace(quote, quote.strip('"')), encoding="utf-8")
+    with pytest.raises(ValueError, match=message):
+        wcc.load(copy)
+    assert wcc.main(["--root", str(copy.parents[3]), "--table", "costs"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert message in captured.err
+
+
+@pytest.mark.parametrize("problem", ["missing column", "short row", "unclosed quote"])
+def test_csv_structure_error_stops_cli_before_export(copy, capsys, problem):
+    path = copy / "sources.csv"
+    rows, cols = _rows(path)
+    if problem == "missing column":
+        for row in rows:
+            del row[cols[-1]]
+        _write(path, rows, cols[:-1])
+    else:
+        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+        lines[-1] = lines[-1].rsplit(",", 1)[0]
+        if problem == "unclosed quote":
+            lines[-1] += ',"'
+        path.write_text("".join(lines), encoding="utf-8")
+    assert wcc.main(["--root", str(copy.parents[3]), "--table", "events"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "sources.csv" in captured.err
+
+
+@pytest.mark.parametrize(
+    "folder", [None, False, np.bool_(False), np.int32(0), np.ma.masked, ""]
+)
+def test_invalid_folder_never_selects_default_data(folder):
+    with pytest.raises(TypeError, match="Path"):
+        wcc.load(folder)
+
+
+@pytest.mark.parametrize("root", ["", "   ", "bad\x00path"])
+def test_cli_rejects_malformed_root_text(root):
+    with pytest.raises(SystemExit) as exc:
+        wcc.main(["--root", root])
+    assert exc.value.code == 2

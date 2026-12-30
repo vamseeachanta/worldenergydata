@@ -184,19 +184,42 @@ COST_COLUMNS = tuple(f.name for f in fields(Cost)) + (
 
 
 def _read(path: Path, cls):
+    """Read a UTF-8 CSV Path with the exact header and width of its record type."""
+    if not isinstance(path, Path):
+        raise TypeError("path must be a Path")
+    if not isinstance(cls, type) or cls not in (Event, Fact, Cost, Source, FxRate):
+        raise TypeError("cls must be a well control record type")
     names = [f.name for f in fields(cls)]
     with path.open(newline="", encoding="utf-8") as fh:
-        reader = csv.DictReader(fh)
-        if reader.fieldnames != names:
-            raise ValueError(f"{path.name}: columns {reader.fieldnames} != {names}")
-        return tuple(
-            cls(**{k: (row[k] or "").strip() for k in names}) for row in reader
-        )
+        reader = csv.reader(fh, strict=True)
+        records = []
+        try:
+            header = next(reader, None)
+            if header != names:
+                raise ValueError(f"{path.name} line 1: columns {header} != {names}")
+            for row in reader:
+                if not row:
+                    continue
+                if len(row) != len(names):
+                    raise ValueError(
+                        f"{path.name} line {reader.line_num}: expected {len(names)} "
+                        f"fields, got {len(row)}"
+                    )
+                records.append(cls(*(value.strip() for value in row)))
+        except csv.Error as exc:
+            raise ValueError(f"{path.name} line {reader.line_num}: {exc}") from exc
+        return tuple(records)
 
 
-def load(folder: Path | None = None) -> Dataset:
-    """Read the five CSV files without checking them; see :func:`validate`."""
-    folder = folder or data_dir()
+def load(folder: Path | EllipsisType = ...) -> Dataset:
+    """Check CSV structure in a folder Path or the default data directory.
+
+    Use :func:`validate` to check field values and links between tables.
+    """
+    if folder is ...:
+        folder = data_dir()
+    if not isinstance(folder, Path):
+        raise TypeError("folder must be a Path")
     return Dataset(
         events=_read(folder / "events.csv", Event),
         facts=_read(folder / "facts.csv", Fact),
@@ -231,7 +254,9 @@ def validate(data: Dataset) -> list[str]:
     Accepted input: a :class:`Dataset` whose five tables are tuples or lists of
     their record type with every field a ``str`` (as :func:`load` gives).
     Any other value in a field (bool, NumPy scalar, None, NaN, datetime,
-    timedelta, complex) is reported, as is malformed text: amounts and rates
+    timedelta, complex) is reported. IDs must be nonempty ASCII tokens
+    starting with a letter or digit, with dots, hyphens and underscores
+    allowed thereafter. Null markers are invalid. Amounts and rates
     must be plain positive decimals that remain finite after scaling the
     amount or inverting a currency-per-USD rate.
     """
@@ -251,13 +276,17 @@ def validate(data: Dataset) -> list[str]:
         for i, record in enumerate(records):
             if not isinstance(record, cls):
                 return [f"{table}[{i}]: must be a {cls.__name__}"]
-            bad = [
-                f.name
-                for f in fields(cls)
-                if not isinstance(getattr(record, f.name), str)
-            ]
-            if bad:
-                return [f"{table}[{i}]: fields {bad} must be text"]
+            for field in fields(cls):
+                value = getattr(record, field.name)
+                if not isinstance(value, str):
+                    return [f"{table}[{i}]: {field.name} must be text"]
+                if field.name.endswith("_id") and (
+                    not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", value)
+                    or value.casefold() in {"nan", "none", "null"}
+                ):
+                    errors.append(f"{table}[{i}]: missing or invalid {field.name}")
+    if errors:
+        return errors
     for table, name in (
         ("events", "events.csv"),
         ("costs", "costs.csv"),
@@ -571,7 +600,10 @@ def summary(data: Dataset) -> dict:
 
 
 def main(argv: Sequence[str] | EllipsisType = ...) -> int:
-    """Accept a sequence of text arguments or use the process arguments."""
+    """Accept a sequence of nonblank CLI strings or use the process arguments.
+
+    Return 1 on malformed CSV, invalid records or a failed conversion.
+    """
     if argv is ...:
         argv = sys.argv[1:]
     if (
@@ -581,25 +613,25 @@ def main(argv: Sequence[str] | EllipsisType = ...) -> int:
     ):
         raise TypeError("argv must be a sequence of text arguments")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--root", type=Path, default=None, help="repository root")
+    parser.add_argument("--root", help="repository root")
     parser.add_argument("--table", choices=("events", "costs"), default=None)
     args = parser.parse_args(argv)
-    data = load(data_dir(args.root))
-    errors = validate(data)
-    if errors:
-        print("\n".join(errors), file=sys.stderr)
-        return 1
-    if args.table is None:
-        for key, value in summary(data).items():
-            print(f"{key}: {value}")
-        return 0
+    if args.root is not None and (not args.root.strip() or "\x00" in args.root):
+        parser.error("--root must be a nonblank path without null bytes")
+    root = Path(args.root) if args.root is not None else None
     try:
+        data = load(data_dir(root))
+        if args.table is None:
+            _checked(data)
+            for key, value in summary(data).items():
+                print(f"{key}: {value}")
+            return 0
         if args.table == "events":
             rows = event_table(data)
-        elif args.root is None:
+        elif root is None:
             rows = cost_table(data)
         else:
-            rows = cost_table(data, args.root)
+            rows = cost_table(data, root)
     except ValueError as exc:
         print(exc, file=sys.stderr)
         return 1
