@@ -131,11 +131,20 @@ def test_big_foot_rows_claim_only_what_the_sources_say():
     text = " ".join(
         r[k] for r in rows for k in ("BASIS", "SOURCE_TITLE", "QUOTED_TEXT", "NOTES")
     )
-    for claim in ("+28%", "final gross", "final grew", "vs FID"):
+    for claim in (
+        "+28%",
+        "final gross",
+        "final grew",
+        "vs FID",
+        "before drilling",
+        "no later operator restatement",
+        "no final project cost is published",
+    ):
         assert claim not in text
     platform = next(r for r in rows if r["VALUE_MM"] == "5100")
     # Chevron announced the $4bn sanction; nobody is named for the $5.1bn figure.
     assert all("Chevron" not in v for v in platform.values())
+    assert "platform ready to drill" in platform["BASIS"]
     assert "30 Apr 2015" in platform["BASIS"]
     assert "not a final project cost" in platform["BASIS"]
     with (CURATED / "cost_revision_trail_qualifiers.csv").open(encoding="utf-8") as f:

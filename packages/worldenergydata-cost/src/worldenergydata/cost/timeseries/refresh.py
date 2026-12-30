@@ -34,6 +34,8 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+import numpy as np
+
 from worldenergydata.cost.timeseries.dataset import (
     TIMESERIES_CSV,
     read_timeseries_csv,
@@ -419,13 +421,33 @@ def check_freshness(
     manifest_path: Path | None = None,
     specs: Sequence[ReferenceSeriesSpec] = REFERENCE_SERIES,
 ) -> list[str]:
-    """Offline check of the held file against its manifest; return problems."""
+    """Check Path inputs for a nonempty sequence of reference series.
+
+    Use a calendar date and a nonnegative Python or NumPy integer day limit.
+    Only the optional manifest path may be None (use the CSV's sibling).
+    """
+    if not isinstance(timeseries_path, Path) or (
+        manifest_path is not None and not isinstance(manifest_path, Path)
+    ):
+        return ["expected Path for time series and manifest"]
+    if type(today) is not date:
+        return ["expected a calendar date for today"]
+    if isinstance(max_age_days, np.integer) and max_age_days.dtype.kind in "iu":
+        max_age_days = int(max_age_days)
+    if type(max_age_days) is not int or max_age_days < 0:
+        return ["expected a nonnegative integer for max_age_days"]
+    if (
+        not isinstance(specs, Sequence)
+        or not specs
+        or not all(isinstance(spec, ReferenceSeriesSpec) for spec in specs)
+    ):
+        return ["expected reference series specifications"]
     path = manifest_path or timeseries_path.with_name(MANIFEST_NAME)
     if not path.exists():
         return [f"manifest not found: {path.name}; run the refresh"]
     try:
         retrieved, recorded = _read_manifest(path, specs)
-    except (KeyError, TypeError, ValueError) as exc:
+    except (KeyError, OSError, TypeError, ValueError) as exc:
         return [f"invalid reference manifest: {exc}"]
     problems: list[str] = []
     age = (today - retrieved).days
@@ -434,7 +456,10 @@ def check_freshness(
             f"reference series retrieved {retrieved.isoformat()}, {age} days ago "
             f"(limit {max_age_days})"
         )
-    rows = read_timeseries_csv(timeseries_path)
+    try:
+        rows = read_timeseries_csv(timeseries_path)
+    except (KeyError, OSError, TypeError, ValueError, csv.Error) as exc:
+        return [f"invalid reference CSV: {exc}"]
     for spec in specs:
         entry = recorded[spec.series_id]
         url = FRED_PAGE.format(series_id=spec.series_id)
@@ -454,6 +479,47 @@ def check_freshness(
             problems.append(
                 f"{spec.series_id}: held years, values or units differ from manifest"
             )
+        # Annual rows retain the sample count in both the note and the quote.
+        # Only observations before START_YEAR are absent from those counts.
+        first = date.fromisoformat(entry["first_observation"])
+        last = date.fromisoformat(entry["last_observation"])
+        expected_years = range(max(START_YEAR, first.year), last.year + 1)
+        if sorted(row.year for row in held) != list(expected_years):
+            problems.append(f"invalid reference manifest: {spec.series_id}: held years differ")
+            continue
+        prior_months = max(0, (START_YEAR - first.year) * 12 + 1 - first.month)
+        represented = 0
+        prefix = f"invalid reference manifest: {spec.series_id}"
+        for row in held:
+            match = re.match(
+                r"Calendar-year mean of ([1-9]|1[0-2]) monthly observations\.",
+                row.notes or "",
+            )
+            if not match:
+                problems.append(f"{prefix}: missing or invalid month count for {row.year}")
+                break
+            count = int(match[1])
+            start = first.month if row.year == first.year else 1
+            end = last.month if row.year == last.year else 12
+            if (
+                count > end - start + 1
+                or (first.year == last.year and first != last and count < 2)
+                or _complete_year(row) != (count == 12)
+                or f"({count} monthly obs)" not in (row.quoted_text or "")
+            ):
+                problems.append(f"{prefix}: inconsistent monthly coverage for {row.year}")
+                break
+            represented += count
+        else:
+            # If the series began before the table, its first observation
+            # must exist, but intervening months can be missing.
+            minimum = represented + int(prior_months > 0)
+            maximum = represented + prior_months
+            if not minimum <= entry["monthly_observations"] <= maximum:
+                problems.append(
+                    f"{prefix}: {entry['monthly_observations']} monthly observations "
+                    f"recorded, held rows require {minimum} to {maximum}"
+                )
     return problems
 
 

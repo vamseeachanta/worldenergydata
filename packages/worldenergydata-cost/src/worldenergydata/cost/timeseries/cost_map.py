@@ -9,6 +9,8 @@ from decimal import Decimal, ROUND_FLOOR
 from pathlib import Path
 from typing import Any, Literal
 
+from worldenergydata.cost.benchmarks import _positive
+
 
 @dataclass(frozen=True)
 class ComparisonBasis:
@@ -151,7 +153,11 @@ BIG_FOOT_JOINT_SCENARIOS = {
     "host_heavy": JointScenario("host_heavy", _shares("0.38 0.05 0.10 0.17 0.05 0.06 0.13 0.06")),
     "well_heavy": JointScenario("well_heavy", _shares("0.20 0.08 0.15 0.28 0.07 0.08 0.09 0.05")),
 }
-_TARGET_BASES = {("evt-000003", "sanction_estimate"): "gross project cost at Dec-2010 sanction", ("evt-000004", "final_outturn"): "approximate platform cost reported 30 Apr 2015, before drilling; not a final project cost"}
+# The platform figure (evt-000004) cannot support a gross project total.
+_TARGET_BASES = {
+    ("evt-000003", "sanction_estimate"): "gross project cost at Dec-2010 sanction",
+}
+TARGET_EVENT_IDS = tuple(event_id for event_id, _ in _TARGET_BASES)
 
 
 def _find_data_root() -> Path:
@@ -232,6 +238,9 @@ def _event_key(locator: str) -> tuple[str, str]:
 
 
 def _load_big_foot_events(data_root: Path) -> tuple[dict[str, str], ...]:
+    """Load only project targets from the curated CSV directory."""
+    if not isinstance(data_root, Path) or not data_root.is_dir():
+        raise ValueError("expected a curated directory")
     revisions = _read_csv(data_root / "cost_revision_trails.csv")
     source = {
         (row["STATEMENT_DATE"], row["KIND"]): row
@@ -241,7 +250,7 @@ def _load_big_foot_events(data_root: Path) -> tuple[dict[str, str], ...]:
     identities = _read_csv(data_root / "cost_event_identity.csv")
     rows = []
     for identity in identities:
-        if identity["OPAQUE_ID"] not in {"evt-000003", "evt-000004"}:
+        if identity["OPAQUE_ID"] not in TARGET_EVENT_IDS:
             continue
         rows.append({**source[_event_key(identity["SOURCE_RECORD_LOCATOR"])], **identity})
     return tuple(rows)
@@ -255,12 +264,18 @@ def reconcile_big_foot_targets(data_root: Path | None = None) -> dict[str, Targe
 
 
 def reconcile_target_event(event: dict[str, str], evidence: BigFootEvidence) -> TargetReconciliation:
+    """Reconcile a registered USD project target from CSV against pilot evidence."""
+    if not isinstance(event, dict) or not isinstance(evidence, BigFootEvidence):
+        raise ValueError("expected a target record and Big Foot evidence")
     basis = evidence.target_basis
     if event["CURRENCY"] != basis.currency:
         raise ValueError("incompatible target currency")
     key = event["OPAQUE_ID"], event["KIND"]
-    if _TARGET_BASES.get(key) != event["BASIS"]:
+    if key not in _TARGET_BASES or _TARGET_BASES[key] != event["BASIS"]:
         raise ValueError("incompatible target price basis")
+    if not all(isinstance(value, str) for value in event.values()):
+        raise ValueError("expected text fields from the target CSV")
+    _positive(event, "VALUE_MM")
     event_id, target = event["OPAQUE_ID"], Decimal(event["VALUE_MM"])
     accounting = reconcile_bottom_up(
         target, basis, evidence.contributions, target_event_id=event_id

@@ -175,16 +175,26 @@ def test_observed_and_allocated_values_are_visually_and_semantically_distinct(
             if row["accounting_view"] == view
         ]
         event = view.split(":")[1]
-        assert (
-            sum(selected)
-            == {"evt-000003": Decimal("4000"), "evt-000004": Decimal("5100")}[event]
-        )
+        assert event == "evt-000003"
+        assert sum(selected) == Decimal("4000")
     ge = [
         row
         for row in rows
         if row["award_id"] == "awd-000001" and row["row_kind"] == "observed_component"
     ]
-    assert len(ge) == 2 and {row["value_low_mm"] for row in ge} == {"45"}
+    assert len(ge) == 1 and {row["value_low_mm"] for row in ge} == {"45"}
+
+
+def test_published_map_has_no_platform_based_project_totals() -> None:
+    from worldenergydata.cost.timeseries.evidence_pack import TARGET_EVENT_IDS
+
+    rows = _rows(ROOT)
+    assert TARGET_EVENT_IDS == ("evt-000003",)
+    [gap] = [r for r in rows if r["total_event_id"] == "evt-000004"]
+    assert gap["row_kind"] == "trace_event"
+    assert gap["value_basis"] == "not_public"
+    assert not gap["value_low_mm"] and not gap["value_high_mm"]
+    assert "5100" not in (ROOT / HTML_REL).read_text(encoding="utf-8")
 
 
 def test_output_preserves_unknown_and_unmapped_findings(source_repo, tmp_path) -> None:

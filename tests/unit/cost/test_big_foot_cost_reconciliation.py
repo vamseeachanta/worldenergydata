@@ -217,7 +217,7 @@ def test_residual_unallocated_and_unreconciled_are_distinct():
     assert exact.unreconciled_variance == Decimal("0.004")
 
 
-def test_sanction_and_outturn_reconcile_as_distinct_total_bases():
+def test_only_the_sanction_can_be_reconciled_as_project_capex():
     from worldenergydata.cost.timeseries.cost_map import (
         load_big_foot_evidence,
         reconcile_big_foot_targets,
@@ -226,25 +226,13 @@ def test_sanction_and_outturn_reconcile_as_distinct_total_bases():
 
     results = reconcile_big_foot_targets()
 
-    assert tuple(results) == ("evt-000003", "evt-000004")
+    assert tuple(results) == ("evt-000003",)
     assert results["evt-000003"].target == Decimal("4000")
     assert (
         results["evt-000003"].target_basis == "gross project cost at Dec-2010 sanction"
     )
     assert results["evt-000003"].accounting.residual.low == Decimal("3955")
-    assert results["evt-000004"].target == Decimal("5100")
-    assert (
-        results["evt-000004"].target_basis
-        == "approximate platform cost reported 30 Apr 2015, before drilling; not a final project cost"
-    )
-    assert results["evt-000004"].accounting.residual.low == Decimal("5055")
-    outturn = results["evt-000004"]
-    assert (outturn.currency, outturn.provenance, outturn.confidence) == (
-        "USD",
-        "trade_press",
-        "low",
-    )
-    assert outturn.source_title and outturn.source_url.startswith("https://")
+    assert results["evt-000003"].source_url.startswith("https://")
     evidence = load_big_foot_evidence()
     drift = {
         "OPAQUE_ID": "evt-drift",
@@ -269,6 +257,30 @@ def test_sanction_and_outturn_reconcile_as_distinct_total_bases():
         drift["BASIS"] = basis
         with pytest.raises(ValueError, match="price basis"):
             reconcile_target_event(drift, evidence)
+
+
+def test_platform_figure_is_rejected_even_when_submitted_directly():
+    import csv
+    from pathlib import Path
+
+    from worldenergydata.cost.timeseries.cost_map import (
+        load_big_foot_evidence,
+        reconcile_target_event,
+    )
+
+    path = Path("data/modules/cost/curated/cost_revision_trails.csv")
+    with path.open(encoding="utf-8", newline="") as stream:
+        platform = next(
+            row
+            for row in csv.DictReader(stream)
+            if row["PROJECT"] == "Big Foot" and row["KIND"] == "final_outturn"
+        )
+    for basis in (platform["BASIS"], None):
+        with pytest.raises(ValueError, match="incompatible target price basis"):
+            reconcile_target_event(
+                {**platform, "OPAQUE_ID": "evt-000004", "BASIS": basis},
+                load_big_foot_evidence(),
+            )
 
 
 def test_current_evidence_vintage_is_not_backdated_to_sanction():

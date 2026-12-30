@@ -153,7 +153,7 @@ def test_component_award_is_not_treated_as_cumulative_project_spend() -> None:
     assert event.money.low_value == Decimal("45")
 
 
-def test_trade_press_outturn_retains_low_confidence() -> None:
+def test_trade_press_platform_figure_leaves_project_outturn_unavailable() -> None:
     from worldenergydata.cost.timeseries.project_trace import build_big_foot_trace
 
     event = {row.event_id: row for row in build_big_foot_trace()}["evt-000004"]
@@ -162,7 +162,9 @@ def test_trade_press_outturn_retains_low_confidence() -> None:
         "trade_press",
         "low",
     )
-    assert event.money.low_value == Decimal("5100")
+    assert event.event_type == "revision_unavailable"
+    assert event.money is None
+    assert event.evidence.derivation == "todo"
 
 
 def test_missing_years_are_not_interpolated() -> None:
@@ -212,7 +214,6 @@ def test_big_foot_trace_preserves_component_and_total_lanes() -> None:
     assert ge.money.value_basis == "point"
     assert [event.money.low_value for event in lanes["total"] if event.money] == [
         Decimal("4000"),
-        Decimal("5100"),
     ]
 
 
@@ -317,3 +318,26 @@ def test_trace_rejects_source_urls_without_http_host(url: str) -> None:
 
     with pytest.raises(ValueError, match="http host"):
         _event(evidence=evidence)
+
+
+def test_unavailable_outturn_still_requires_valid_trace_inputs():
+    from worldenergydata.cost.timeseries.project_trace import (
+        _event_from_source,
+        _read_csv,
+        _resolve_source,
+    )
+
+    root = Path("data/modules/cost/curated")
+    identity = next(
+        r
+        for r in _read_csv(root / "cost_event_identity.csv")
+        if r["OPAQUE_ID"] == "evt-000004"
+    )
+    row = _resolve_source(root, identity)
+    args = [identity, row, root, "prj-000001"]
+    for index in range(len(args)):
+        with pytest.raises((ValueError, TypeError)):
+            _event_from_source(*args[:index], None, *args[index + 1 :])
+    for amount in ("NaN", "inf", "abc", "", "-1", "0"):
+        with pytest.raises(ValueError):
+            _event_from_source(identity, {**row, "VALUE_MM": amount}, root, args[-1])

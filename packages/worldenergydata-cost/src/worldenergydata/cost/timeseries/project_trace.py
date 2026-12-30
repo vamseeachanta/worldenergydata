@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from worldenergydata.cost.benchmarks import _positive
 from worldenergydata.cost.timeseries.cost_map_schema import Evidence, MoneyInterval
 
 _PILOT_GROUP = "vg-cost-map-pilot-000001"
@@ -320,19 +321,33 @@ def _award_fields(
 def _event_from_source(
     identity: dict[str, str], row: dict[str, str], root: Path, project_id: str
 ) -> CostEvent:
+    """Resolve CSV identity and source records for a registered pilot project."""
+    if not isinstance(root, Path) or not root.is_dir():
+        raise ValueError("expected a curated directory")
+    if not all(
+        isinstance(record, dict) and all(isinstance(v, str) for v in record.values())
+        for record in (identity, row)
+    ):
+        raise ValueError("expected CSV identity and source records")
     table = identity["SOURCE_TABLE"]
     locator = identity["SOURCE_RECORD_LOCATOR"]
     if table == "contract_awards.csv":
         fields = _award_fields(identity, row, root)
     elif table == "cost_revision_trails.csv":
+        # Keep the legacy outturn locator visible without assigning the
+        # platform amount to the project or treating it as 2018 expenditure.
+        _positive(row, "VALUE_MM")
+        unavailable = identity["OPAQUE_ID"] == "evt-000004"
+        if row["CURRENCY"] != "USD":
+            raise ValueError("mixed currency or price basis in trace lane")
         fields = {
-            "event_type": row["KIND"],
+            "event_type": "revision_unavailable" if unavailable else row["KIND"],
             "lane": "total",
             "project_id": project_id,
             "award_id": None,
             "requirement_id": None,
             "effective_date": DateInterval.from_text(row["STATEMENT_DATE"]),
-            "money": _money(
+            "money": None if unavailable else _money(
                 row["VALUE_MM"],
                 value_basis="point",
                 ownership="gross",
@@ -341,7 +356,9 @@ def _event_from_source(
                 basis_year=int(row["STATEMENT_DATE"][:4]),
                 currency=row["CURRENCY"],
             ),
-            "evidence": _evidence(row, f"{table}:{locator}"),
+            "evidence": _evidence(
+                row, f"{table}:{locator}", derivation="todo" if unavailable else "disclosed"
+            ),
         }
     else:
         if "May-2015 tendon failure" not in row["NOTES"]:

@@ -36,6 +36,19 @@ de-risking, while **Martin Linge** doubled after yard and hook-up failures. USD-
 came in under. Mad Dog Phase 2 shows the
 pre-sanction lever — a redesign that cut the concept 22 → 14 → 9 $bn *before* FID.
 
+## Big Foot
+
+[Chevron sanctioned the project in December 2010](https://chevroncorp.gcs-web.com/news-releases/news-release-details/chevron-sanctions-big-foot-project-deepwater-gulf-mexico)
+at $4 billion. [Its 2011 filing](https://www.sec.gov/Archives/edgar/data/93410/000095012312002976/f60351e10vk.htm)
+dates initial development drilling to Q4 2011. The [2013 supplement, p. 14](https://www.chevron.com/-/media/shared-media/documents/chevron2013annualreportsupplement.pdf#page=16)
+estimates project costs at $5.1 billion. [Drilling Contractor on 30 April 2015](https://drillingcontractor.org/lonestar-energy-fabrication-completes-work-on-big-foot-extended-tension-leg-platform-35084)
+reports a similar approximate figure for the platform and describes its drilling
+readiness. Neither source establishes final expenditure.
+
+The legacy 2018 `final_outturn` key locates the unsupported statement. The
+cost map keeps `evt-000004` as a gap and reconciles only the sanction. The
+outturn check leaves Big Foot unevaluated. Sources checked 2026-12-30.
+
 ## Rules (mirroring the sanctioned-projects discipline)
 
 - **Currencies are never converted.** A trail lives in one currency; the reconciliation harness

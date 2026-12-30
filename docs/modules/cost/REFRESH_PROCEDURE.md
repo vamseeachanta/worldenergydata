@@ -133,8 +133,12 @@ recomputes that digest, so an edited value or unit fails the check. It also
 refuses a manifest whose counts contradict its dates: the last observation
 must be at most 120 days before retrieval, the annual row count must equal the
 years from 1998 (or the first observation, if later) to the last observation,
-and the monthly count must lie between that row count and the number of months
-from the first to the last observation. Observation dates must be the first of
+and each annual count in `NOTES` must agree with the quote, partial-year
+flag and months available in that year. The monthly total must equal the
+sum of the annual counts plus any observations before 1998. When the first
+observation predates the table, at least that month must be counted and
+each month through December 1997 can contribute at most once. Observation
+dates must be the first of
 a month in `YYYY-MM-01` form, and the retrieval date `YYYY-MM-DD`. Each
 monthly observation is validated before it is averaged. The CSV and the
 manifest are replaced as a pair; if either write fails, the previous pair is
