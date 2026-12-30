@@ -24,6 +24,7 @@ from worldenergydata.cost.data_collection.operator_statement_registry import (
 )
 from worldenergydata.cost.escalation import CostEscalator
 from worldenergydata.cost.sanctioned_register import load_register
+from worldenergydata.cost.scope_crosscheck import _number
 from worldenergydata.cost.timeseries.dataset import TIMESERIES_CSV, read_timeseries_csv
 
 LNG = {
@@ -34,6 +35,22 @@ LNG = {
 }
 CAMPUS = {"true": "campus_with_it", "false": "campus_without_it", "": "campus_unknown"}
 GROUPS = ("offshore", *LNG.values(), *CAMPUS.values())
+
+# Kept in the registers and the mixed hand checks, but not used to forecast:
+# the published cost is not comparable with the group's cost basis or size.
+NOT_COMPARABLE = {
+    "Atlantis (Phase 1)": (
+        "Pre-sanction floor estimate: BHP's May 2002 filing approves FEED and"
+        " long-lead items ahead of full sanction."
+    ),
+    "Tahiti (Phase 1)": (
+        "Investment reported by Total at first oil in May 2009, not at sanction."
+    ),
+    "Microsoft Fairwater (Mount Pleasant)": (
+        "The 7.3 billion USD covers two facilities, but the 2347 MW describes"
+        " the projected full campus."
+    ),
+}
 
 
 def _positive(value) -> bool:
@@ -241,6 +258,11 @@ def _legacy_offshore(root, directory, escalator):
                 nominal=float(r["SANCTIONED_CAPEX_USD_MM"]),
                 usd_2026=float(r["CAPEX_USD_MM_2026"]),
                 money_year=int(r["INDEX_BASE_YEAR"]),
+                money_year_basis=(
+                    "inferred from the FID year; cost statement year not established"
+                    if r["ESCALATION_NOTE"].startswith("FID year fallback")
+                    else "cost statement year"
+                ),
                 scope=r["CAPEX_BASIS"],
                 index=r["INDEX_USED"],
                 factor=float(r["ESCALATION_FACTOR"]),
@@ -291,6 +313,7 @@ def _legacy_offshore(root, directory, escalator):
             size=size,
             nominal=amount,
             money_year=r.money_year,
+            money_year_basis="cost statement year",
             usd_2026=amount * adjustment.factor,
             factor=adjustment.factor,
             index=adjustment.index_used,
@@ -408,20 +431,42 @@ def _index_sources(root, projects):
 
 
 def _summary(root, rows, group):
+    rows = [r for r in rows if r.get("group", "offshore") == group]
+    excluded = [
+        dict(
+            project=r["project"],
+            reason=NOT_COMPARABLE[r["project"]],
+            sources=r["sources"],
+        )
+        for r in rows
+        if r["project"] in NOT_COMPARABLE
+    ]
     curve = cost_curve(
         rows,
         "size",
-        lambda r: r.get("group", "offshore") == group,
+        lambda r: r["project"] not in NOT_COMPARABLE,
         cost_column="usd_2026",
     )
     if curve["count"] < 3:
-        return curve
+        return dict(curve, excluded=excluded) if excluded else curve
     projects = curve.pop("projects")
     result = {k: curve.pop(k) for k in ("label", "count", "size_range")}
     offshore = group == "offshore"
     if offshore:
         units = "MMboe", "USD/boe"
-        note = "Sanction costs. Some scopes include onshore processing or omit the gross/net basis."
+        note = (
+            "Sanction-time costs. Pre-sanction and first-oil statements are listed"
+            " under excluded. Some scopes include onshore processing or omit the"
+            " gross/net basis."
+        )
+        inferred = sum(
+            p.get("money_year_basis", "").startswith("inferred") for p in projects
+        )
+        if inferred:
+            note += (
+                f" For {inferred} of {len(projects)} the money year is the FID year"
+                " because the cost statement year is not established."
+            )
     elif group in LNG.values():
         units = "Mtpa", "USD per tonne/year"
         note = "Latest cost when available, otherwise announced. Some costs are financing proxies."
@@ -456,22 +501,35 @@ def _summary(root, rows, group):
     )
     result["index_sources"] = _index_sources(root, projects)
     result["projects"] = projects
+    if excluded:
+        result["excluded"] = excluded
     return result
 
 
 def estimate(size: float, group: str, *, root: Path = Path(".")) -> dict:
-    """Scale only a single scope's unit costs, within its observed size range."""
-    if group not in GROUPS:
+    """Scale only a single scope's unit costs, within its observed size range.
+
+    ``size`` is a finite real number, Python or NumPy, inside the group's
+    observed range including the endpoints. Booleans, NumPy booleans,
+    ``timedelta64``, datetimes, complex values, masked entries, None, NaN and
+    text are refused with ``ValueError``. ``group`` is one of ``GROUPS``.
+    """
+    if not isinstance(group, str) or group not in GROUPS:
         raise ValueError(f"unknown group {group!r}, choose from {', '.join(GROUPS)}")
+    try:
+        size = float(_number(size, "size"))
+    except (TypeError, ValueError):
+        size = None
     result = _summary(root, _load(root, group), group)
     if result["count"] < 3:
+        if size is None:
+            raise ValueError("size must be a finite number")
         return result
     low, high = result["size_range"]
-    if not _positive(size) or not low <= float(size) <= high:
+    if size is None or not low <= size <= high:
         raise ValueError(
             f"size must be in the observed range {low:g} to {high:g} {result['size_unit']}"
         )
-    size = float(size)
     result = {"size": size, **result}
     for basis in ("usd_2026", "nominal"):
         if basis in result:

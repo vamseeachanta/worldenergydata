@@ -83,12 +83,12 @@ def report():
 
 def test_offshore_hand_run_keeps_gross_phases_and_excludes_net_and_revisions(report):
     result = report["groups"]["offshore"]
-    assert result["count"] == 76
+    assert result["count"] == 74
     curve = result["usd_2026"]
-    assert [round(curve[k], 1) for k in ("p10", "p50", "p90")] == [7.6, 15.5, 26.0]
-    assert curve["validation"]["covered"] == 60
+    assert [round(curve[k], 1) for k in ("p10", "p50", "p90")] == [8.1, 15.9, 26.2]
+    assert curve["validation"]["covered"] == 58
     assert curve["validation"]["median_absolute_error_pct"] == pytest.approx(
-        28.588, abs=0.001
+        30.845, abs=0.001
     )
     names = [r["project"] for r in result["projects"]]
     assert names.count("Kraken") == 1
@@ -150,7 +150,7 @@ def test_lng_and_campus_hand_checks_are_separate_from_estimate_groups(report):
         "lng_epc_only": 2,
         "campus_with_it": 1,
         "campus_without_it": 1,
-        "campus_unknown": 20,
+        "campus_unknown": 19,
     }
     for key in ("campus_with_it", "campus_without_it", "lng_epc_only"):
         assert groups[key] == {"count": groups[key]["count"]}
@@ -200,15 +200,15 @@ def test_estimates_scale_both_curves_and_show_failure_per_basis():
         assert curve["validation"]["coverage_pct"] == pytest.approx(900 / 13)
         assert "FAIL" in curve["validation"]["status"]
     campus = cc.estimate(100, "campus_unknown", root=ROOT)
-    assert campus["usd_2026"]["validation"]["coverage_pct"] == 70
-    assert "FAIL" not in campus["usd_2026"]["validation"]["status"]
-    assert campus["nominal"]["total"]["middle"] == pytest.approx(1105.555556)
+    assert campus["usd_2026"]["validation"]["coverage_pct"] == pytest.approx(1300 / 19)
+    assert "FAIL" in campus["usd_2026"]["validation"]["status"]
+    assert campus["nominal"]["total"]["middle"] == pytest.approx(1111.111111)
 
 
 def test_size_guard_includes_endpoints_and_names_the_range():
     for size in (10, 2200):
         result = cc.estimate(size, "offshore", root=ROOT)
-        assert result["usd_2026"]["total"]["middle"] == pytest.approx(15.535568 * size)
+        assert result["usd_2026"]["total"]["middle"] == pytest.approx(15.869461 * size)
     for size in (9.9, 2201, float("nan"), float("inf"), True):
         with pytest.raises(ValueError, match=r"size.*10.*2200.*MMboe"):
             cc.estimate(size, "offshore", root=ROOT)
@@ -250,3 +250,92 @@ def test_index_sources_and_scope_notes_travel_with_the_estimate():
     }
     assert "FAIL" in result["usd_2026"]["validation"]["status"]
     assert result["nominal"]["validation"]["status"] == "PASS"
+
+
+def test_non_sanction_offshore_costs_are_listed_but_not_forecast():
+    result = cc.estimate(500, "offshore", root=ROOT)
+    names = {r["project"] for r in result["projects"]}
+    assert {"Atlantis (Phase 1)", "Tahiti (Phase 1)"}.isdisjoint(names)
+    assert result["count"] == 74
+    assert {e["project"] for e in result["excluded"]} == {
+        "Atlantis (Phase 1)",
+        "Tahiti (Phase 1)",
+    }
+    assert all(e["reason"] and e["sources"] for e in result["excluded"])
+    curve = result["usd_2026"]
+    assert [round(curve[k], 3) for k in ("p10", "p50", "p90")] == [
+        8.103,
+        15.869,
+        26.153,
+    ]
+    assert "pre-sanction" in result["note"].lower() and "first-oil" in result["note"]
+
+
+def test_campus_with_mismatched_cost_and_capacity_scope_is_not_forecast(report):
+    result = cc.estimate(100, "campus_unknown", root=ROOT)
+    assert "Microsoft Fairwater (Mount Pleasant)" not in {
+        r["project"] for r in result["projects"]
+    }
+    assert [e["project"] for e in result["excluded"]] == [
+        "Microsoft Fairwater (Mount Pleasant)"
+    ]
+    check = result["usd_2026"]["validation"]
+    assert (check["covered"], check["tested"]) == (13, 19)
+    assert "FAIL" in check["status"]
+    assert result["usd_2026"]["total"]["low"] == pytest.approx(620, abs=0.01)
+    assert "FAIL" in result["nominal"]["validation"]["status"]
+    # The mixed hand check still reproduces the 22-campus calculation.
+    assert report["checks"]["campuses"]["count"] == 22
+
+
+def test_fallback_money_years_are_marked_as_inferred():
+    rows = list(cc._load(ROOT, "offshore"))
+    frade = next(r for r in rows if r["project"] == "Frade (BC-4)")
+    assert frade["money_year"] == 2006
+    assert "inferred" in frade["money_year_basis"]
+    oda = next(r for r in rows if r["project"] == "Oda")
+    assert oda["money_year_basis"] == "cost statement year"
+    note = cc.estimate(500, "offshore", root=ROOT)["note"]
+    assert "For 32 of 74 the money year is the FID year" in note
+
+
+@pytest.mark.parametrize(
+    "size",
+    [
+        None,
+        True,
+        "500",
+        "five",
+        float("nan"),
+        complex(500, 0),
+        "np.bool_",
+        "timedelta64",
+        "datetime",
+        "masked",
+    ],
+)
+def test_size_outside_the_numeric_domain_is_refused(size):
+    import datetime as dt
+
+    import numpy as np
+
+    size = (
+        {
+            "np.bool_": np.bool_(True),
+            "timedelta64": np.timedelta64(500, "D"),
+            "datetime": dt.datetime(2026, 1, 1),
+            "masked": np.ma.masked,
+        }.get(size, size)
+        if isinstance(size, str)
+        else size
+    )
+    with pytest.raises(ValueError, match=r"size.*10.*2200.*MMboe"):
+        cc.estimate(size, "offshore", root=ROOT)
+
+
+def test_numpy_numbers_are_accepted_as_sizes():
+    import numpy as np
+
+    plain = cc.estimate(500, "offshore", root=ROOT)["usd_2026"]["total"]
+    for size in (np.int32(500), np.int64(500), np.float32(500), np.float64(500)):
+        assert cc.estimate(size, "offshore", root=ROOT)["usd_2026"]["total"] == plain
