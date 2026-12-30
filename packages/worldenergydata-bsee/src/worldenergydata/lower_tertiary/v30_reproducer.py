@@ -140,7 +140,12 @@ def _parse_oil_volume(raw: pd.Series) -> pd.Series:
 
 
 def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.DataFrame:
-    """Load production from BSEE OGOR delimited zip files.
+    """Load production from the configured BSEE OGOR directory."""
+    return load_ogor_archives(OGOR_ZIP_DIR, start_year, end_year)
+
+
+def load_ogor_archives(directory: Path, start_year: int, end_year: int) -> pd.DataFrame:
+    """Load production from explicit BSEE OGOR delimited zip files.
 
     Reads yearly OGOR-A archives, parses the fixed-width CSV, and returns
     a DataFrame with normalised LEASE_NUMBER, MON_O_PROD_VOL, and date.
@@ -169,7 +174,7 @@ def load_ogor_production(start_year: int = 2000, end_year: int = 2025) -> pd.Dat
 
     frames: list[pd.DataFrame] = []
     for year in range(start_year, end_year + 1):
-        zip_path = OGOR_ZIP_DIR / f"ogora{year}delimit.zip"
+        zip_path = directory / f"ogora{year}delimit.zip"
         if not zip_path.exists():
             continue
         with zipfile.ZipFile(zip_path, "r") as archive:

@@ -1,4 +1,4 @@
-# Dataset catalog, 2026-12-29
+# Dataset catalog, 2026-12-30
 
 See [curation records](curation.yml) for sources, licences, owners and gaps.
 Run `python scripts/curation_report.py --json` for all fields and past entries.
@@ -104,6 +104,7 @@ Historical counts come from earlier inventories.
 | `cost/curated/sanctioned_projects.csv` | 80 | draft | stale 2026-07-15 |
 | `cost/curated/sanctioned_projects_2026.csv` | 83 | draft | stale 2026-07-15 |
 | `cost/curated/unit_rates.csv` | 32 | draft | stale 2026-07-15 |
+| `cost/promised_delivered.csv` | 27 | draft | static 2026-12-30 |
 | `cost/staging/africa-middle-east-2016-2026.csv` | 41 | draft | current 2026-11-12 |
 | `cost/staging/americas-2016-2026.csv` | 33 | draft | current 2026-11-12 |
 | `cost/staging/asia-pacific-caspian-2016-2026.csv` | 43 | draft | current 2026-11-12 |
@@ -111,8 +112,8 @@ Historical counts come from earlier inventories.
 | `cost/world/world_project_ids.csv` | 263 | draft | current 2026-12-29 |
 | `cost/world/world_project_joins.csv` | 41 | draft | current 2026-12-29 |
 | `cost/world/world_projects.csv` | 257 | draft | current 2026-12-29 |
-| `eia/weekly/gas_storage_weekly.csv` | 885 | draft | current 2026-12-19 |
-| `eia/weekly/petroleum_weekly.csv` | 2,307 | draft | current 2026-12-19 |
+| `eia/weekly/gas_storage_weekly.csv` | 885 | draft | stale 2026-12-19 |
+| `eia/weekly/petroleum_weekly.csv` | 2,307 | draft | stale 2026-12-19 |
 | `facility_specs/curated/fpso_basic_info.csv` | not established | draft / withheld | unknown |
 | `facility_specs/curated/fpso_riser_info.csv` | not established | draft / withheld | unknown |
 | `facility_specs/curated/mooring_facility_matrix.csv` | 21 | draft | unknown |
