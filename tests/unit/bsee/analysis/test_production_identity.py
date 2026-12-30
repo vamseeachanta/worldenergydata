@@ -1,5 +1,8 @@
 """Two wellbores can share a name, a completion label and a reporting month."""
 
+from pathlib import Path
+
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -182,3 +185,268 @@ def test_missing_report_prevents_field_total_and_subsequent_cumulative():
     summary = analysis.production_summary_df
     assert pd.isna(summary["Production Rate, BOPD"].iloc[0])
     assert summary["CUMULATIVE_MONTLY_PRODUCTION_MMbbl"].isna().all()
+
+
+@pytest.mark.parametrize("header_type", [int, float])
+def test_numeric_api_headers_keep_gc478_oil_on_lease(header_type):
+    source = (
+        Path(__file__).resolve().parents[4]
+        / "examples/workflows/bsee-production-summary"
+    )
+    data = pd.read_csv(source / "ogora2024_GC478.csv")
+    wide = (
+        data.pivot_table(
+            index="PROD_DATE",
+            columns="API_WELL_NUMBER",
+            values="OIL_PRODUCTION",
+            aggfunc="sum",
+            fill_value=0,
+        )
+        .rename(columns=header_type)
+        .rename_axis("YearMonth")
+        .reset_index()
+    )
+    wells = data.rename(columns={"LEASE_NUMBER": "LEASE_NUM"})
+    result = aggregate_production_by_lease(wide, wells, pd.DataFrame())
+    assert result.columns.tolist() == ["YearMonth", "G35662"]
+    assert result.G35662.sum() == 10_010_908
+
+
+def test_drilling_alias_across_sheets_and_first_oil(tmp_path):
+    path = tmp_path / "days.xlsx"
+    days = pd.DataFrame({"WELL_NAME": ["A"], "DRILL_DAYS": [2], "COMP_DAYS": [1]})
+    api = "608124003301"
+    month = pd.Timestamp("2024-01-01")
+    with pd.ExcelWriter(path) as writer:
+        days.assign(
+            API_WELL_NUMBER=int(api), WELL_SPUD_DATE=month, TOTAL_DEPTH_DATE=month
+        ).to_excel(writer, sheet_name="Totals", index=False)
+        days.assign(YearMonth=month).to_excel(writer, sheet_name="Monthly", index=False)
+
+    monthly, totals = SMEDataLoader().load_drilling_completion_data(path)
+    assert monthly.API_WELL_NUMBER.tolist() == [api]
+    assert totals.WELL_NAME.tolist() == ["A"]
+    processor = DrillingCompletionProcessor()
+    records, has_monthly = processor.process_dc_totals(totals, monthly)
+    assert records == {api: (2, 1, month, month)}
+    assert has_monthly == {api: True}
+    drill, comp, _ = build_dc_day_maps(totals, monthly)
+    assert drill == {"2024-01": {api: 2}}
+    assert comp == {"2024-01": {api: 1}}
+    production = pd.DataFrame({"YearMonth": [month], "A": [31]})
+    assert processor.calculate_first_oil_dates(totals, production) == {api: month}
+
+
+def test_name_only_totals_match_monthly_api(wells):
+    monthly = wells.iloc[:1].assign(YearMonth="2024-01", DRILL_DAYS=2, COMP_DAYS=1)
+    totals = monthly.drop(columns=["YearMonth", "API_WELL_NUMBER"])
+    records, flags = DrillingCompletionProcessor().process_dc_totals(totals, monthly)
+    assert list(records) == [APIS[0]]
+    assert flags == {APIS[0]: True}
+
+
+def test_ambiguous_drilling_name_cannot_identify_monthly_days(wells):
+    monthly = pd.DataFrame(
+        {
+            "WELL_NAME": ["A"],
+            "YearMonth": ["2024-01"],
+            "DRILL_DAYS": [2],
+            "COMP_DAYS": [1],
+        }
+    )
+    with pytest.raises(ValueError, match="ambiguous.*A"):
+        build_dc_day_maps(wells, monthly)
+
+
+def test_ambiguous_production_name_cannot_identify_first_oil(wells):
+    production = pd.DataFrame({"YearMonth": ["2024-01"], "A": [31]})
+    with pytest.raises(ValueError, match="ambiguous.*A"):
+        DrillingCompletionProcessor().calculate_first_oil_dates(wells, production)
+
+
+API = "608114068000"
+JAN = pd.Timestamp("2024-01-01")
+FEB = pd.Timestamp("2024-02-01")
+
+
+def _read_days(tmp_path, *sheets):
+    path = tmp_path / "drilling.xlsx"
+    with pd.ExcelWriter(path) as writer:
+        for i, sheet in enumerate(sheets):
+            sheet.to_excel(writer, sheet_name=f"Sheet{i}", index=False)
+    return SMEDataLoader().load_drilling_completion_data(path)
+
+
+@pytest.fixture
+def well_a():
+    return pd.DataFrame({"WELL_NAME": ["A"], "DRILL_DAYS": [2], "COMP_DAYS": [1]})
+
+
+@pytest.mark.parametrize(
+    "lease, development", [("G22222", "Beta"), ("G22222", "Alpha"), ("G11111", "Beta")]
+)
+def test_conflicting_scope_keeps_name_separate(tmp_path, well_a, lease, development):
+    total = well_a.assign(
+        API=int(API),
+        LEASE_NUM="G11111",
+        DEV_NAME="Alpha",
+        WELL_SPUD_DATE=JAN,
+        TOTAL_DEPTH_DATE=JAN,
+    )
+    days = well_a.assign(
+        YearMonth=JAN, LEASE_NUM=lease, DEV_NAME=development, DRILL_DAYS=7
+    )
+    monthly, totals = _read_days(tmp_path, total, days)
+    for summary, detail in [(totals, monthly), (total, days)]:
+        records, flags = DrillingCompletionProcessor().process_dc_totals(
+            summary, detail
+        )
+        assert flags == {API: False, "A": True}
+        assert records[API][:2] == (2, 1)
+        assert records["A"][:2] == (7, 1)
+        assert build_dc_day_maps(summary, detail)[0] == {"2024-01": {"A": 7}}
+
+
+def test_scope_can_disambiguate_a_shared_name(wells):
+    monthly = pd.DataFrame(
+        {
+            "WELL": ["A"],
+            "LEASE_NUM": [np.int32(2)],
+            "YearMonth": [JAN],
+            "DRILL_DAYS": [np.int32(7)],
+            "COMP_DAYS": [0],
+        }
+    )
+    assert build_dc_day_maps(wells, monthly)[0] == {"2024-01": {APIS[1]: 7}}
+
+
+@pytest.mark.parametrize("with_api", [False, True])
+def test_split_and_combined_monthly_sheets_agree(tmp_path, well_a, with_api):
+    total = well_a.assign(API=int(API), WELL_SPUD_DATE=JAN, TOTAL_DEPTH_DATE=JAN)
+    jan = well_a.assign(YearMonth=JAN)
+    feb = well_a.assign(YearMonth=FEB, WELL_NAME="B", DRILL_DAYS=7)
+    sheets = [jan.assign(API=int(API)) if with_api else jan, feb]
+    for parts in (sheets, sheets[::-1], [pd.concat([jan, feb])]):
+        monthly, totals = _read_days(tmp_path, total, *parts)
+        records, flags = DrillingCompletionProcessor().process_dc_totals(
+            totals, monthly
+        )
+        assert flags == {API: True, "B": True}
+        assert records["B"][:2] == (7, 1)
+        assert build_dc_day_maps(totals, monthly)[0] == {
+            "2024-01": {API: 2},
+            "2024-02": {"B": 7},
+        }
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_duplicate_resolved_well_month_refused(tmp_path, well_a, reverse):
+    sheets = [
+        well_a.assign(API=int(API), YearMonth=JAN, DRILL_DAYS=3),
+        well_a.assign(YearMonth="2024-01-31"),
+    ]
+    monthly, totals = _read_days(tmp_path, *(sheets[::-1] if reverse else sheets))
+    with pytest.raises(ValueError, match=f"duplicate.*{API}.*2024-01"):
+        build_dc_day_maps(totals, monthly)
+    with pytest.raises(ValueError, match=f"duplicate.*{API}.*2024-01"):
+        DrillingCompletionProcessor().process_dc_totals(totals, monthly)
+
+
+def test_first_oil_csv_float_api(tmp_path, well_a):
+    path = tmp_path / "oil.csv"
+    pd.DataFrame({"YearMonth": [JAN], float(API): [31]}).to_csv(path, index=False)
+    prod = pd.read_csv(path, parse_dates=["YearMonth"])
+    processor = DrillingCompletionProcessor()
+    assert processor.calculate_first_oil_dates(well_a.assign(API=float(API)), prod) == {
+        API: JAN
+    }
+
+
+@pytest.mark.parametrize("header", [int(API), float(API), API + ".0"])
+def test_first_oil_prefers_api_in_either_order(well_a, header):
+    totals = well_a.assign(API=float(API))
+    prod = pd.DataFrame(
+        {
+            "YearMonth": [JAN, FEB],
+            header: np.array([31, 0], dtype=np.int32),
+            "A": [0, 31],
+        }
+    )
+    first_oil = DrillingCompletionProcessor().calculate_first_oil_dates
+    for frame in [prod, prod.iloc[:, ::-1]]:
+        assert first_oil(totals, frame) == {API: JAN}
+    prod[header] = [0, 31]
+    prod["A"] = [31, 0]
+    assert first_oil(totals, prod) == {API: FEB}
+    prod[header] = np.nan
+    assert first_oil(totals, prod) == {}
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "D"),
+        np.datetime64("2024-01-01"),
+        1 + 2j,
+        "broken",
+        np.inf,
+    ],
+)
+def test_invalid_well_inputs_refused(well_a, bad):
+    monthly = well_a.assign(YearMonth=JAN)
+    value = pd.Series([bad], dtype=object)
+    for field in ("API", "DRILL_DAYS", "COMP_DAYS", "YearMonth"):
+        if field == "YearMonth" and isinstance(bad, np.datetime64):
+            continue  # Dates are valid in the date column.
+        with pytest.raises(ValueError, match=field):
+            build_dc_day_maps(pd.DataFrame(), monthly.assign(**{field: value}))
+    prod = pd.DataFrame(
+        {"YearMonth": [JAN, FEB], "A": pd.Series([0, bad], dtype=object)}
+    )
+    with pytest.raises(ValueError, match="A"):
+        DrillingCompletionProcessor().calculate_first_oil_dates(well_a, prod)
+
+
+@pytest.mark.parametrize("field", ["LEASE_NUM", "LEASE_NAME", "DEV_NAME"])
+def test_invalid_scope_cannot_become_a_wildcard(well_a, field):
+    totals = well_a.assign(
+        API=API, LEASE_NUM="G11111", LEASE_NAME="L", DEV_NAME="Alpha"
+    )
+    for invalid in [
+        np.nan,
+        None,
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.timedelta64(1, "D"),
+        np.datetime64("2024-01-01"),
+        1 + 2j,
+        " ",
+    ]:
+        days = well_a.assign(
+            YearMonth=JAN, **{field: pd.Series([invalid], dtype=object)}
+        )
+        with pytest.raises(ValueError, match=field):
+            build_dc_day_maps(totals, days)
+
+
+def test_first_oil_keeps_text_name_ending_in_dot_zero(well_a):
+    prod = pd.DataFrame({"YearMonth": [np.int32(202401)], "A.0": [31]})
+    assert DrillingCompletionProcessor().calculate_first_oil_dates(
+        well_a.assign(WELL_NAME="A.0"), prod
+    ) == {"A.0": JAN}
+
+
+def test_unscoped_api_copy_cannot_override_a_known_lease(tmp_path, well_a):
+    total = well_a.assign(
+        API=int(API), LEASE_NUM="G11111", WELL_SPUD_DATE=JAN, TOTAL_DEPTH_DATE=JAN
+    )
+    jan = well_a.assign(API=int(API), YearMonth=JAN)
+    feb = well_a.assign(YearMonth=FEB, LEASE_NUM="G22222", DRILL_DAYS=7)
+    monthly, totals = _read_days(tmp_path, total, jan, feb)
+    assert build_dc_day_maps(totals, monthly)[0]["2024-02"] == {"A": 7}

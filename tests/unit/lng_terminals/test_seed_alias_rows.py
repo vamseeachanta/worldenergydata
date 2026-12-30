@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from worldenergydata.lng_terminals.analysis.capacity_analysis import CapacityAnalysis
+from worldenergydata.lng_terminals.analysis.timeline_analysis import TimelineAnalysis
 from worldenergydata.lng_terminals.config import DATA_DIR
 from worldenergydata.lng_terminals.cost_comparison import PLANT_ALIASES
 from worldenergydata.lng_terminals.loaders.terminal_loader import TerminalLoader
@@ -191,3 +192,31 @@ def test_kribi_keeps_its_verified_decommissioned_status():
     by_status = CapacityAnalysis(cmr).by_status()
     assert "operational" not in by_status
     assert by_status["decommissioned"] == {"count": 1, "capacity_mtpa": 2.4}
+
+
+def test_calcasieu_train_counts_only_without_plant():
+    terminals = [
+        t for t in TerminalLoader(SEED).load() if t.operator == "Venture Global LNG"
+    ]
+    train = next(
+        t
+        for t in terminals
+        if t.terminal_id == "venture_global_calcasieu_pass_train_2_usa"
+    )
+    assert CapacityAnalysis([train]).by_status()["operational"]["capacity_mtpa"] == 0.56
+    assert (
+        CapacityAnalysis(terminals).by_status()["operational"]["capacity_mtpa"] == 11.34
+    )
+
+
+def test_jaigarh_design_does_not_establish_operating_capacity():
+    terminals = [t for t in TerminalLoader(SEED).load() if t.country == "IND"]
+    by_status = CapacityAnalysis(terminals).by_status()
+    assert by_status["operational"]["capacity_mtpa"] == 58.5
+    assert by_status["unknown"]["capacity_mtpa"] == 4
+
+
+def test_gas_sul_startup_does_not_establish_planned_capacity():
+    terminals = [t for t in TerminalLoader(SEED).load() if t.country == "BRA"]
+    assert TimelineAnalysis(terminals).planned_capacity()["total_capacity_mtpa"] == 0
+    assert CapacityAnalysis(terminals).by_status()["unknown"]["capacity_mtpa"] == 6
