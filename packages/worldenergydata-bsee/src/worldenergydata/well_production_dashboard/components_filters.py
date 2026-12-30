@@ -5,11 +5,12 @@ This module provides quality filtering, date filtering, and filter chain functio
 """
 
 import logging
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
+from dateutil.tz import gettz, tzwinlocal
 
 from worldenergydata.validation.rules import ValidationRules
 
@@ -23,21 +24,27 @@ from .components_base import (
 
 logger = logging.getLogger(__name__)
 
+# Read Windows zone rules directly. Its localtime() cannot handle pre-epoch dates.
+_local_zone = tzwinlocal or gettz
 
-def _observation_time(value, *, utc: bool = False) -> pd.Timestamp:
+
+def _observation_time(value, *, local_zone: tzinfo | None = None) -> pd.Timestamp:
     """Parse one recorded date, returning wall time for selection or UTC for age.
 
-    Accept date, datetime, Timestamp, datetime64 or complete ISO date/timestamp
-    text. Missing observations are NaT. For elapsed time only, an offset-free
-    observation uses the local offset at that date, including the fold.
+    Accept date, datetime, Timestamp, datetime64, complete ISO dates and
+    timestamps, or MM/DD/YYYY. Missing observations are NaT. Pass None for
+    wall time or a tzinfo for UTC conversion, preserving the local fold.
     """
+    if local_zone is not None and not isinstance(local_zone, tzinfo):
+        raise ValueError("Expected a local time zone")
     if isinstance(value, str):
         value = value.strip()
         # Require a recorded date even for text pandas treats as "today".
         calendar = value.partition("T")[0].partition(" ")[0]
         if not ValidationRules._is_date_string(calendar):
             raise ValueError(f"Invalid observation date: {value!r}")
-        stamp = pd.to_datetime(value, format="ISO8601", errors="raise")
+        fmt = "%m/%d/%Y" if "/" in calendar else "ISO8601"
+        stamp = pd.to_datetime(value, format=fmt, errors="raise")
     elif isinstance(value, (date, np.datetime64)):
         stamp = pd.Timestamp(value)
     elif (
@@ -51,11 +58,10 @@ def _observation_time(value, *, utc: bool = False) -> pd.Timestamp:
 
     if pd.isna(stamp):
         return pd.NaT
-    if not utc:
+    if local_zone is None:
         return stamp.tz_localize(None)
     if stamp.tzinfo is None:
-        local = stamp.to_pydatetime(warn=False).astimezone()
-        stamp = stamp.tz_localize(local.tzinfo)
+        stamp = stamp.replace(tzinfo=local_zone)
     return stamp.tz_convert(timezone.utc)
 
 
@@ -210,15 +216,14 @@ class DateRangeSelector:
         """Select DataFrame rows from ``start_date`` through ``end_date``.
 
         Bounds are ``date``, ``datetime``/``pd.Timestamp`` or complete ISO
-        dates or timestamps. Either bound may be ``None`` to leave it open.
-        A calendar date (a ``date`` that is not a ``datetime``, or
-        ISO date-only text such as ``"2024-01-02"``) includes that whole final
-        day. A ``datetime``, ``pd.Timestamp`` or text with a time is an exact
+        dates or timestamps, or MM/DD/YYYY. Either bound may be ``None``
+        to leave it open. A calendar date includes that whole final day.
+        A ``datetime``, ``pd.Timestamp`` or text with a time is an exact
         cutoff, midnight included. Booleans, numbers, NaN/NaT,
         timedelta, complex and malformed text raise ValueError.
 
-        The ``date`` column may mix ISO dates and timestamps. With an active
-        bound, missing dates are excluded and other non-date values raise.
+        The ``date`` column may mix these types and NumPy datetime64 values.
+        With an active bound, missing dates are excluded and other values raise.
         """
         if not isinstance(data, pd.DataFrame):
             raise ValueError("Expected a DataFrame of observations")
@@ -241,12 +246,11 @@ class DateRangeSelector:
             return data[dates >= bound(start_date)].copy()
 
         end = bound(end_date)
-        whole_day = not isinstance(end_date, datetime)
-        if isinstance(end_date, str):
-            try:
-                date.fromisoformat(end_date.strip())
-            except ValueError:
-                whole_day = False
+        whole_day = (
+            ValidationRules._is_date_string(end_date.strip())
+            if isinstance(end_date, str)
+            else not isinstance(end_date, datetime)
+        )
         if whole_day:
             mask = dates < end + pd.DateOffset(days=1)
         else:
@@ -269,7 +273,10 @@ class DateRangeSelector:
         # Use last_updated if available, otherwise use date
         date_col = "last_updated" if "last_updated" in data.columns else "date"
         now = datetime.now(timezone.utc)
-        updates = (_observation_time(value, utc=True) for value in data[date_col])
+        zone = _local_zone()
+        updates = (
+            _observation_time(value, local_zone=zone) for value in data[date_col]
+        )
         latest_date = max((stamp for stamp in updates if stamp <= now), default=pd.NaT)
 
         if pd.isna(latest_date):
@@ -355,8 +362,8 @@ class DataFreshnessIndicator:
         }
 
     def calculate_age(self, last_update: date | np.datetime64 | str) -> Dict[str, Any]:
-        """Age one nonmissing date, timestamp or complete ISO date/time in UTC."""
-        update = _observation_time(last_update, utc=True)
+        """Age one nonmissing observation accepted by _observation_time in UTC."""
+        update = _observation_time(last_update, local_zone=_local_zone())
         if pd.isna(update):
             raise ValueError("A recorded update time is required")
 

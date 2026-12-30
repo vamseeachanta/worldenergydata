@@ -756,3 +756,91 @@ def test_dashboard_requires_dataframes():
             selector.filter_by_date_range(bad, None, None)
         with pytest.raises(ValueError):
             WellChartLibrary().create_waterfall_chart(bad)
+
+
+def test_us_calendar_export(manager, tmp_path):
+    frame = pd.DataFrame(
+        {
+            "well_id": ["W1"] * 3,
+            "date": ["12/01/2023", "01/01/2024", "02/01/2024"],
+            "oil_production": [100, 110, 120],
+        }
+    )
+    bounds = (datetime(2023, 12, 1), datetime(2024, 2, 1))
+    selected = DateRangeSelector().filter_by_date_range(frame, *bounds)
+    pd.testing.assert_frame_equal(selected, frame)
+    config = ExportConfiguration(formats=["json"], date_range=bounds)
+    (result,) = manager.export_batch({"well_data": frame}, str(tmp_path / "us"), config)
+    assert result.success, result.error_message
+    report = json.loads((tmp_path / "us.json").read_text())
+    assert report["summary"]["total_production_oil"] == 330
+
+
+def test_us_calendar_bounds_include_the_final_day():
+    selector = DateRangeSelector()
+    frame = pd.DataFrame({"date": ["02/28/2024", "2024-02-29 12:00", "03/01/2024"]})
+    selected = selector.filter_by_date_range(frame, "02/29/2024", "02/29/2024")
+    assert selected.index.tolist() == [1]
+    for invalid in ["02/29/2023", "31/12/2024", "01/01/2024extra", "00:00"]:
+        with pytest.raises(ValueError):
+            selector.filter_by_date_range(frame, invalid, None)
+
+
+def test_us_calendar_freshness():
+    selector = DateRangeSelector()
+    dates = ["12/01/2023", "01/01/2024", "02/01/2024"]
+    info = selector.calculate_freshness(pd.DataFrame({"date": dates}))
+    expected = selector.calculate_freshness(pd.DataFrame({"date": ["2024-02-01"]}))
+    assert info == expected
+
+
+@pytest.mark.parametrize("day", [datetime(1968, 6, 1), datetime(1970, 1, 1)])
+def test_historical_local_freshness(monkeypatch, day):
+    # Simulate the Windows limit on converting naive datetimes via localtime.
+    class LimitedDateTime(datetime):
+        def astimezone(self, tz=None):
+            if self.tzinfo is None and self.date() <= datetime(1970, 1, 1).date():
+                raise OSError(22, "Invalid argument")
+            return super().astimezone(tz)
+
+    original = pd.Timestamp.to_pydatetime
+
+    def limited_datetime(stamp, warn=True):
+        return LimitedDateTime.fromisoformat(original(stamp, warn=warn).isoformat())
+
+    monkeypatch.setattr(pd.Timestamp, "to_pydatetime", limited_datetime)
+    selector = DateRangeSelector()
+    current = selector.calculate_freshness(pd.DataFrame({"date": ["2024-01-01"]}))
+    frame = pd.DataFrame({"date": [day.date().isoformat(), "2024-01-01"]})
+    assert selector.calculate_freshness(frame) == current
+    assert current["status"] == "outdated"
+    badge = DataFreshnessIndicator().create_freshness_badge(day)
+    assert badge["status"] == "outdated"
+
+
+def test_observation_zone_requires_tzinfo():
+    from worldenergydata.well_production_dashboard.components_filters import (
+        _observation_time,
+    )
+
+    for invalid in [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        np.int32(1),
+        np.timedelta64(1, "h"),
+        timedelta(hours=1),
+        datetime(2024, 1, 1),
+        1j,
+        "bad",
+    ]:
+        with pytest.raises(ValueError):
+            _observation_time("2024-01-01T00:00Z", local_zone=invalid)
+
+    zone = ZoneInfo("America/Chicago")
+    for fold, hour in [(0, 6), (1, 7)]:
+        local = datetime(2026, 11, 1, 1, 15, fold=fold)
+        assert _observation_time(local, local_zone=zone) == pd.Timestamp(
+            2026, 11, 1, hour, 15, tz="UTC"
+        )
