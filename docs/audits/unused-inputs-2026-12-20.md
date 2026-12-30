@@ -88,3 +88,17 @@ Each agent-pack carries its own `Code revision` pin and a review record made at 
 | `docs/reports/2026-04-26-worldenergydata-capability-readiness-matrix.md:143`, `:220-221` | `pipeline` 43 rows of API 5L reference data. `subsea` 14 + 14 rows | `data/catalog.yaml:2489` now describes `pipeline` as a caller-input template and thickness-loss data. `subsea` is an indexed package with 178 tests | Document right as a dated record | The file states at `:9-11` that it is a historical audit. `docs/reports/2026-12-20-worldenergydata-capability-readiness-refresh.md:4` supersedes it for present readiness, and its `:110`, `:111` and `:156` give the current entries. About 35 agent-packs cite the April file as of its date | Nothing needed. A pack that cites it for present readiness should cite the 20 December refresh |
 
 *Verdicts from rerunning each statement on main 0c3fe171. "Document right at its pin" means the citation resolves at the pack's recorded `Code revision`.*
+
+## Metocean export date filters
+
+The command audit marked both date options as read. Changing one at a time with
+synthetic clients exposed a silent fallback for both NDBC and CO-OPS.
+
+| Command | Ignored when supplied alone | Previous result | Current result |
+|---|---|---|---|
+| `metocean export csv` | `--start` or `--end` | Real-time observations | Refuses the request and names both options |
+| `metocean export json` | `--start` or `--end` | Real-time observations | Refuses the request and names both options |
+
+Omit both dates for real-time data. Supply both as `YYYY-MM-DD` for a historical
+request. The client receives midnight at each bound. Equal dates are allowed.
+Both commands check the source, station ID, output path and dates before fetching.
