@@ -284,6 +284,14 @@ def test_malformed_publication_date_is_refused(date_text):
         "https://example%XZ.org/catalog",
         "https://[::1%{host}]/catalog",
         "https://[v1.{host}]/catalog",
+        "https://www.sciencebase.gov/catalog/item/{source_id}",
+        r"https://www.sciencebase.gov/catalog\item",
+        "https://www.sciencebase.gov/catalog/item/%XZ",
+        "https://www.sciencebase.gov/catalog/item/%2",
+        "https://example.org/item/%/details",
+        "https://example.org/item/%20%2G?view=full",
+        "https://example.org/item?id=%XZ",
+        "https://example.org/item#{source_id}",
     ],
 )
 def test_malformed_metadata_url_is_refused(url):
@@ -297,9 +305,12 @@ def test_malformed_metadata_url_is_refused(url):
         "https://192.0.2.1:443/catalog",
         "https://[2001:db8::1]:65535/catalog",
         "https://[v1.example:80]/catalog",
+        "https://example.org",
+        "https://example.org/catalog/%7Bsource_id%7d/%5C%20%2F",
+        "https://example.org/a:b@c/!$&'()*+,;=~?next=/x?y=%23#part/2?",
     ],
 )
-def test_valid_metadata_authority_is_preserved(url):
+def test_valid_metadata_url_is_preserved(url):
     row = _set(deepcopy(_probe_row()), ("tnm_product", "meta_url"), url)
     assert dem_tile_product_record(row)["meta_url"] == url
 

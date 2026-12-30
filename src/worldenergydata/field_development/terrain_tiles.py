@@ -63,14 +63,18 @@ _S3_MIN_PART_BYTES = 5 * 1024**2
 _S3_MAX_PART_BYTES = 5 * 1024**3
 _S3_MAX_PARTS = 10_000
 # https://www.rfc-editor.org/rfc/rfc3986.html#section-3.2.2
+_REG_NAME_CHAR = r"(?:[A-Za-z0-9._~!$&'()*+,;=-]|%[0-9A-Fa-f]{2})"
 # urlsplit checks bracketed addresses and parsed.port checks the range.
 # Match the raw authority to exclude user information and malformed escapes.
 _METADATA_AUTHORITY = re.compile(
     r"(?:"
-    r"(?:[A-Za-z0-9._~!$&'()*+,;=-]|%[0-9A-Fa-f]{2})+"  # reg-name or IPv4
+    rf"{_REG_NAME_CHAR}+"  # reg-name or IPv4
     r"|\[[A-Za-z0-9._~!$&'()*+,;=:-]+\]"  # IPv6 or IPvFuture
     r")(?::[0-9]+)?"
 )
+# RFC 3986 §§3.3–3.5. Match raw components so %2F stays segment data.
+_METADATA_PATH = re.compile(rf"(?:{_REG_NAME_CHAR}|[:@/])*")
+_METADATA_QUERY_OR_FRAGMENT = re.compile(rf"(?:{_REG_NAME_CHAR}|[:@/?])*")
 
 
 @dataclass(frozen=True)
@@ -327,6 +331,9 @@ def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
       ``meta_url`` is an HTTPS URL without whitespace or user information.
       Its host must be a nonempty RFC 3986 registered name, IPv4 address
       or bracketed IP literal. An explicit port must be decimal (0–65535).
+      The path, query and fragment must use RFC 3986 characters for each
+      component. Each percent escape requires two ASCII hex digits.
+      Valid URLs are returned unchanged.
     """
     if not isinstance(row, dict):
         raise TerrainFetchError("manifest row is not a mapping")
@@ -411,6 +418,9 @@ def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
             if (
                 parsed.scheme != "https"
                 or not _METADATA_AUTHORITY.fullmatch(parsed.netloc)
+                or not _METADATA_PATH.fullmatch(parsed.path)
+                or not _METADATA_QUERY_OR_FRAGMENT.fullmatch(parsed.query)
+                or not _METADATA_QUERY_OR_FRAGMENT.fullmatch(parsed.fragment)
                 or any(char.isspace() or ord(char) < ord(" ") for char in meta_url)
             ):
                 raise ValueError
