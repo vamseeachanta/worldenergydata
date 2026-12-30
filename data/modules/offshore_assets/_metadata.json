@@ -4,7 +4,7 @@
   "last_refresh": null,
   "record_count": null,
   "file_count": 22,
-  "total_size_bytes": 656183,
+  "total_size_bytes": 656308,
   "source_url": null,
   "format": ".csv,.md,.yaml",
   "has_external_data": false,
@@ -140,7 +140,7 @@
     {
       "name": "schema.yaml",
       "path": "schema.yaml",
-      "size_bytes": 34896,
+      "size_bytes": 35021,
       "modified": "2026-12-30"
     }
   ],

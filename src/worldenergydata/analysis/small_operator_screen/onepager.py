@@ -34,6 +34,7 @@ from pandas.api.types import is_integer
 
 from .ogor_input import OGOR_SOURCE, read_ogor_csv, screen_data_from_ogor
 from .screen import _integer, _number, _text, run_screen
+from .validation import unique_object
 
 GAP = "not captured"
 OGOR_URL = "https://www.data.bsee.gov/Main/OGOR-A.aspx"
@@ -292,7 +293,10 @@ def build_page(
             "wells_producing_at_cutoff": sum(rate > 0 for rate in reported),
             "oil_bbl_window": sum(window_bbl) if window_bbl else None,
             "rank": operator["rank"] if operator else None,
-            "operators_ranked": len(result["operators"]),
+            "in_size_band": operator is not None,
+            "operators_ranked": sum(
+                row["rank"] is not None for row in result["operators"]
+            ),
             "score": operator["score"] if operator else None,
             "field_hhi": operator["concentration"]["hhi"] if operator else None,
             "size_band": (config["min_operator_wells"], config["max_operator_wells"]),
@@ -367,12 +371,17 @@ def _signal_text(
 def _summary_rows(page: dict) -> list[tuple[str, str]]:
     summary = page["summary"]
     low, high = summary["size_band"]
-    rank = (
-        f"{summary['rank']} of {summary['operators_ranked']} "
-        f"(score {_num(summary['score'], 2)}, field HHI {_num(summary['field_hhi'], 2)})"
-        if summary["rank"] is not None
-        else f"not ranked: outside the {low}–{high} well size band of the screen policy"
-    )
+    if summary["rank"] is not None:
+        rank = (
+            f"{summary['rank']} of {summary['operators_ranked']} "
+            f"(score {_num(summary['score'], 2)}, field HHI {_num(summary['field_hhi'], 2)})"
+        )
+    elif summary["in_size_band"]:
+        rank = "not ranked: no evaluated wells"
+    else:
+        rank = (
+            f"not ranked: outside the {low}–{high} well size band of the screen policy"
+        )
     fields = summary["fields"][:MAX_FIELDS]
     more = len(summary["fields"]) - len(fields)
     field_text = ", ".join(
@@ -893,10 +902,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--pdf", action="store_true", help="also print a one-page PDF")
     args = parser.parse_args(argv)
-    payload = json.loads(args.input.read_bytes())
+    payload = json.loads(args.input.read_bytes(), object_pairs_hook=unique_object)
     data = dict(payload.get("data", {}))
     data.update(
-        screen_data_from_ogor(read_ogor_csv(args.ogor_csv), payload["config"]["as_of"])
+        screen_data_from_ogor(
+            read_ogor_csv(args.ogor_csv),
+            payload["config"]["as_of"],
+            well_first_production_dates=data.get("well_first_production_dates"),
+        )
     )
     result = run_screen(data, payload["config"])
     digest = hashlib.sha256()
