@@ -9,7 +9,6 @@ checks do not move a valid answer.
 from __future__ import annotations
 
 import math
-from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -49,6 +48,7 @@ from worldenergydata.common.legacy import wellpath_trajectory as traj
 from worldenergydata.common.legacy.data import getClosestIntegerInList
 from worldenergydata.cost.timeseries.schema import (
     CostComponent,
+    CostObservation,
     FigureType,
     Provenance,
 )
@@ -524,14 +524,15 @@ def _adapter(oil):
     return adapter
 
 
-def _cost(value, year):
-    return SimpleNamespace(
+def _cost(value: float | None, year: int) -> CostObservation:
+    # Use the schema defaults without rejecting a synthetic sourced row
+    # with value=None before it reaches annual_means.
+    return CostObservation.model_construct(
         component=CostComponent.OPEX_VARIABLE,
         value=value,
+        unit="usd_per_bbl",
         provenance=Provenance.SOURCED,
-        currency="USD",
         figure_type=FigureType.DISCLOSED_TOTAL,
-        region="global",
         year=year,
     )
 

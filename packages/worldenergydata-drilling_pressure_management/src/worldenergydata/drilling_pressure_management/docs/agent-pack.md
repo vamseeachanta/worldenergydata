@@ -10,14 +10,19 @@
 | Analysis family | EC; Python calculations gate set for a data pipeline |
 | Quality role | Calculations quality manager; data quality manager appointment pending |
 | Status | DRAFT; second-provider clearance required |
-| Evidence convention | Repository citations resolve at the code pin; execution observations are identified separately |
+| Evidence convention | Unqualified citations and execution results describe the historical code pin. Updates below give their own revisions. |
 
 ## 1. Purpose and scope
 
 The public API exposes system records, configuration records, capability records, filters, summaries and a pressure-window analyzer. [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/__init__.py:L3-L25]
 `PressureWindowAnalyzer.analyze` returns pressure arithmetic and a threshold flag; it does not launch a solver or calculate a circulating-flow loss from the supplied rate. [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L180-L214]
 The distribution declares Alpha development status; that classifier does not establish engineering validation. [packages/worldenergydata-drilling_pressure_management/pyproject.toml:L16-L24]
-The flag uses window width alone, without comparing ECD with either bound; that open failure is tracked in #1290 and engineering clearance remains open. `analyze` now requires an explicit annular loss, and type queries return the stored `multi_mode` system for each mode in its `operating_modes`. [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L180-L214] [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_systems.py:L13-L64] [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_systems.py:L183-L190]
+The flag uses window width alone, without comparing ECD with either bound. That failure remains open under #1290 and engineering clearance remains pending. [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L204-L214]
+
+SF2 was fixed in #2610 (`08839b6a6322be766f0470e3531930dbb76946c8`). Type queries include the `multi_mode` system for each listed operating mode. [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_systems.py:L13-L64] [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_systems.py:L183-L190]
+
+SF3 was fixed in #1402 (`d700998bd4e2f697c4e332e8dfcf462627e84518`). `analyze` requires explicit `annular_pressure_drop_psi` and raises `TypeError` on omission. [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L180-L208]
+
 Use the catalog as stored data and the analyzer as screening arithmetic; require source qualification and input review before operational use, under open items 1–3.
 
 ### Revision history
@@ -27,7 +32,7 @@ Use the catalog as stored data and the analyzer as screening arithmetic; require
 | 0 | 2026-10-16 | Initial cited contracts, regression examples and open items |
 | 1 | 2026-10-16 | Add missing failure modes, full test nodes and an ECD magnitude check; correct the Alpha citation and issue references |
 
-## 2. Inputs and outputs
+## 2. Inputs and outputs at the historical code pin
 
 ### Inputs
 
@@ -128,14 +133,14 @@ sweep: not run (legacy pack)
 | Metres, pounds/gallon and psi are assumed; 0.052 and 3.28084 lack independent qualification, while existing ECD tests check positivity and monotonicity | C2c checks magnitude against the written expression; C0b audits declared units; no detection check exists for pressure datum, gallon convention or independent coefficient accuracy; issue pending (3) | [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L177-L178] [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L216-L233] [tests/unit/drilling_pressure_management/test_mpd_configurations.py:L122-L150] |
 | Recursive Markdown package-data selection matches the documentation location | No detection check exists for built-wheel exclusion; issue pending (4) | [packages/worldenergydata-drilling_pressure_management/pyproject.toml:L48-L54] |
 | SF1: `mpd_required` uses only window width; ECD outside the pore/fracture bounds can accompany a false flag | No detection check exists for ECD position versus the flag; #1290; issue pending (1) | [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L204-L214] [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L235-L246] |
-| SF2: the stored `multi_mode` system is absent from all four configuration-type queries; its type is not a configuration key | No detection check exists for catalog-to-configuration type coverage; #1290; issue pending (1) | [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_systems.py:L33-L46] [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_systems.py:L174-L176] [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L249-L261] |
-| SF3: omitted `annular_pressure_drop_psi` silently adds 200.0 psi, even for static or unknown-friction input; the result does not expose the default used | No detection check exists for omitted loss or default disclosure; R1 and R2 inherit it; #1290; issue pending (1) | [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L180-L214] |
+| SF2 (historical): the stored `multi_mode` system is absent from all four configuration-type queries; its type is not a configuration key | No detection check exists for catalog-to-configuration type coverage; #1290; issue pending (1) | [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_systems.py:L33-L46] [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_systems.py:L174-L176] [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L249-L261] |
+| SF3 (historical): omitted `annular_pressure_drop_psi` silently adds 200.0 psi, even for static or unknown-friction input; the result does not expose the default used | No detection check exists for omitted loss or default disclosure; R1 and R2 inherit it; #1290; issue pending (1) | [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L180-L214] |
 | Exact-match queries given case or spelling variants for contractor, system type or rig type return empty lists, indistinguishable from a valid query with no matches | No detection check exists for normalization or query validation; issue pending (2) | [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/fleet_mpd.py:L173-L175] [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_systems.py:L174-L181] |
 | Rig `mpd_system` references and rig-type compatibility can drift without a referential integrity test | No detection check exists for catalog-id resolution and membership in `compatible_rig_types`; issue pending (2) | [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/fleet_mpd.py:L14-L26] [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_systems.py:L13-L29] |
 | Zero-default integer count dictionaries treat an absent capable count as zero; truth-value filtering trusts stored capability flags | R4 reconciles total records only; no detection check exists for absent versus false capability data; issue pending (2) | [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/fleet_mpd.py:L168-L170] [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/fleet_mpd.py:L178-L201] |
 | The 200.0 psi threshold default is a configurable software boundary without independent engineering qualification | C2b checks strict comparison only; no detection check exists for the physical threshold basis; issue pending (3) | [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L187-L188] [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L235-L246] |
 
-SF3 update after the code pin: #1402 requires explicit `annular_pressure_drop_psi`; omission raises `TypeError`. The omitted-loss statements above describe the historical code pin.
+The SF2 and SF3 rows and the input table describe the historical code pin. Section 1 cites the fixes.
 
 Sweep: 12 documented failure modes and pitfalls, including SF1–SF3 in #1290. All four package Python files were read at the code pin. The sweep found 0 swallowed exceptions, 0 record-skipping `continue` statements, 0 `return None` or literal empty-result returns on error paths, 0 external-text numeric conversions, 0 date defaults and 0 cache writes. Empty filter results, zero-default aggregation, numeric defaults and unit assumptions are covered above. Unknown index keys raise `KeyError`, rather than returning an empty result. [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_configurations.py:L249-L256] [packages/worldenergydata-drilling_pressure_management/src/worldenergydata/drilling_pressure_management/mpd_systems.py:L164-L171]
 
@@ -147,7 +152,7 @@ rg -n 'except|continue|return None|return \[\]|return \{\}|= 0(\.0)?\b|1970|int\
 rg -n 'except|continue|return|default|float\(|int\(|psi|gpm|ppg|_m\b' "$package" --glob '*.py'
 ```
 
-#1290 tracks the three confirmed analyzer/catalog failures. The other rows identify limitations and missing evidence; issue pending (1)–(5) remain drafts in section 10.
+#1290 recorded SF1–SF3. SF1 remains open. The other rows identify limitations and missing evidence; issue pending (1)–(5) remain drafts in section 10.
 
 ## 7. Lessons log
 

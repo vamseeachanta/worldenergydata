@@ -251,15 +251,35 @@ def load_subseaiq_fields(
     Returns:
         One :class:`FieldConcept` per field (rows with an empty name are skipped).
     """
+    return [
+        field
+        for _, field in iter_field_blocks(csv_path, enrich_facilities, facilities_csv)
+    ]
+
+
+def iter_field_blocks(
+    csv_path: Optional[Path] = None,
+    enrich_facilities: bool = False,
+    facilities_csv: Optional[Path] = None,
+) -> Iterable[tuple[str, FieldConcept]]:
+    """Yield the raw block and field using the load_subseaiq_fields input rules.
+
+    Paths are nonblank strings or Path objects without NUL characters.
+    None selects the configured source. Only a Python bool can enable the facility join.
+    """
     for source in (csv_path, facilities_csv):
         require(
-            source is None or isinstance(source, Path) or _has_text(source),
+            source is None
+            or (
+                isinstance(source, (str, Path))
+                and _has_text(str(source))
+                and "\x00" not in str(source)
+            ),
             "expected a nonblank CSV path",
         )
     require(isinstance(enrich_facilities, bool), "enrich_facilities must be a bool")
     path = _curated_fields_path(csv_path)
     picks = _load_facility_picks(facilities_csv) if enrich_facilities else {}
-    out: list[FieldConcept] = []
     with open(path, newline="", encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
             name = (row.get("FIELD_NAME") or "").strip()
@@ -267,22 +287,20 @@ def load_subseaiq_fields(
                 continue
             fid = (row.get("FIELD_ID") or "").strip()
             concept_type, operator = picks.get(fid, (None, None))
+            block = (row.get("BLOCK") or "").strip()
             region = row.get("COUNTRY") or None
             if enrich_facilities:
-                region = region_from_block(region, row.get("BLOCK"))
-            out.append(
-                FieldConcept(
-                    name=name,
-                    operator=operator,
-                    region=region,
-                    water_depth_m=_float(row.get("WATER_DEPTH_M")),
-                    fluid_type=_fluid_from_reserve_type(row.get("RESERVE_TYPE", "")),
-                    concept_type=concept_type,
-                    year_first_oil=_year(row.get("PRODUCTION_START")),
-                    data_source="SubseaIQ (og-website-db, ~2014)",
-                )
+                region = region_from_block(region, block)
+            yield block, FieldConcept(
+                name=name,
+                operator=operator,
+                region=region,
+                water_depth_m=_float(row.get("WATER_DEPTH_M")),
+                fluid_type=_fluid_from_reserve_type(row.get("RESERVE_TYPE", "")),
+                concept_type=concept_type,
+                year_first_oil=_year(row.get("PRODUCTION_START")),
+                data_source="SubseaIQ (og-website-db, ~2014)",
             )
-    return out
 
 
 def build_bsee_crosswalk(

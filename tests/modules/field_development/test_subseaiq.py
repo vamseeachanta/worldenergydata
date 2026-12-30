@@ -56,6 +56,7 @@ def test_invalid_catalog_arguments_are_refused_before_loading(argument, sources)
         datetime(2020, 1, 1),
         1j,
         "  ",
+        "bad\x00path",
         None if argument == "enrich_facilities" else False,
     ):
         args = {"csv_path": sources[0], "facilities_csv": sources[1], argument: invalid}

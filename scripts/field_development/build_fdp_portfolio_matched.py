@@ -23,6 +23,7 @@ from __future__ import annotations
 import html
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 from worldenergydata.field_development import build_fdp_html
@@ -37,6 +38,23 @@ OUT_DIR = Path(__file__).parents[2] / "reports" / "field_development" / "bsee_ma
 
 def _slug(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def _page_names(rows: list[PortfolioRow]) -> list[str]:
+    """Keep established links for unique names and disambiguate shared names by block."""
+    slugs = [_slug(row.match.og_field_name) for row in rows]
+    counts = Counter(slugs)
+    pages = [
+        (
+            f"{slug}-{_slug(row.match.bsee_block_code or row.match.block)}.html"
+            if counts[slug] > 1
+            else f"{slug}.html"
+        )
+        for row, slug in zip(rows, slugs)
+    ]
+    if len(set(pages)) != len(pages):
+        raise ValueError("ambiguous field page names")
+    return pages
 
 
 def _pretty(value: str | None) -> str:
@@ -55,12 +73,20 @@ def _actuals(row: PortfolioRow) -> dict:
         "Concept (as built)": _pretty(actual),
         "Engine top pick": _pretty(rec),
     }
-    if actual is not None:
+    if row.missing:
+        out["Match"] = "not scored — missing: " + "; ".join(row.missing)
+    elif actual is not None:
         out["Match"] = "✓ match" if row.is_match else "✗ differs"
     return out
 
 
 def _narrative(row: PortfolioRow) -> str:
+    """Describe a portfolio row, including failed joins with unknown actuals."""
+    if row.missing:
+        return (
+            f"This field is not scored because the catalog inputs could not be joined "
+            f"({'; '.join(row.missing)}). No recommendation is made without them."
+        )
     rec = _pretty(row.recommended.value if row.recommended else None)
     if row.actual is None:
         return (
@@ -77,10 +103,10 @@ def _narrative(row: PortfolioRow) -> str:
     )
 
 
-def _row_html(row: PortfolioRow) -> str:
+def _row_html(row: PortfolioRow, page: str) -> str:
     actual = row.actual.value if row.actual else None
     rec = row.recommended.value if row.recommended else None
-    if actual is None:
+    if row.is_match is None:
         match_cell = '<td data-sort="2" class="na">n/a</td>'
     elif row.is_match:
         match_cell = '<td data-sort="1" class="yes">Y</td>'
@@ -90,7 +116,7 @@ def _row_html(row: PortfolioRow) -> str:
     depth_sort = depth if depth is not None else -1
     depth_txt = f"{depth:g} m" if depth is not None else "—"
     return (
-        f'<tr><td><a href="{_slug(row.match.og_field_name)}.html">'
+        f'<tr><td><a href="{page}">'
         f"{html.escape(row.match.og_field_name)}</a></td>"
         f"<td>{html.escape(row.match.block or '—')}</td>"
         f"<td>{html.escape(row.match.operator or '—')}</td>"
@@ -128,14 +154,15 @@ rows.forEach(function(r){tb.appendChild(r);});});});
 
 
 def build_index(rows: list[PortfolioRow], summary: dict) -> str:
-    body = "".join(_row_html(r) for r in rows)
+    body = "".join(_row_html(r, page) for r, page in zip(rows, _page_names(rows)))
     rate = summary["top1_match_rate"]
     return f"""<!doctype html><html><head><meta charset="utf-8">
 <title>FDP Portfolio — BSEE-matched Gulf of Mexico</title>
 <style>{_INDEX_CSS}</style></head><body><div class="wrap">
 <h1>Field Development Plan Portfolio — BSEE-matched Gulf of Mexico</h1>
 <p class="sub">{summary['n_total']} SubseaIQ fields that crosswalk to a real BSEE
-block. The engine ranks concepts using available water depth, fluid and region.
+block. For joined rows the engine ranks concepts using available water depth,
+fluid and region.
 We use the host registry only to correct as-built satellite labels before
 comparing them with the engine’s top picks.</p>
 <div class="cards">
@@ -143,13 +170,16 @@ comparing them with the engine’s top picks.</p>
 <div class="v">{summary['n_total']}</div></div>
 <div class="card"><div class="k">With as-built concept</div>
 <div class="v">{summary['n_with_actual']}</div></div>
+<div class="card"><div class="k">Scored</div>
+<div class="v">{summary['n_scored']}</div></div>
 <div class="card"><div class="k">Top-1 matches</div>
 <div class="v">{summary['n_matched']}</div></div>
 <div class="card"><div class="k">Top-1 match rate</div>
 <div class="v">{rate:.0%}</div></div>
 </div>
 <p class="sub" style="font-size:12px">Click any header to sort. Match rate is over
-the {summary['n_with_actual']} fields with a recorded as-built concept.</p>
+the {summary['n_scored']} scored fields: a recorded as-built concept and a catalog
+record joined on name and block. Unjoined fields are listed as n/a.</p>
 <table><thead><tr><th>Field</th><th>Block</th><th>Operator</th>
 <th>Water depth</th><th>Concept (as built)</th><th>Engine top pick</th>
 <th>Match</th></tr></thead><tbody>{body}</tbody></table>
@@ -163,16 +193,27 @@ def main() -> None:
     rows = build_portfolio()
     summary = summarize(rows)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    for row in rows:
-        page = build_fdp_html(
-            row.concept,
-            actuals=_actuals(row),
-            narrative=_narrative(row),
-            title=f"Field Development Plan — {row.match.og_field_name}",
-        )
-        (OUT_DIR / f"{_slug(row.match.og_field_name)}.html").write_text(
-            page, encoding="utf-8"
-        )
+    for row, filename in zip(rows, _page_names(rows)):
+        title = f"Field Development Plan — {row.match.og_field_name}"
+        narrative = _narrative(row)
+        actuals = _actuals(row)
+        if row.missing:
+            # No inputs for ranking, cost estimates or a schematic.
+            facts = "".join(
+                f"<dt>{html.escape(key)}</dt><dd>{html.escape(value)}</dd>"
+                for key, value in actuals.items()
+            )
+            page = (
+                '<!doctype html><html><head><meta charset="utf-8">'
+                f"<title>{html.escape(title)}</title><style>{_INDEX_CSS}</style>"
+                f'</head><body><div class="wrap"><h1>{html.escape(title)}</h1>'
+                f"<p>{html.escape(narrative)}</p><dl>{facts}</dl></div></body></html>"
+            )
+        else:
+            page = build_fdp_html(
+                row.concept, actuals=actuals, narrative=narrative, title=title
+            )
+        (OUT_DIR / filename).write_text(page, encoding="utf-8")
     (OUT_DIR / "index.html").write_text(build_index(rows, summary), encoding="utf-8")
     (OUT_DIR / "_summary.json").write_text(
         json.dumps(summary, indent=2), encoding="utf-8"
@@ -180,7 +221,7 @@ def main() -> None:
     print(
         f"wrote {summary['n_total']} FDPs + index to {OUT_DIR} "
         f"(top-1 match {summary['top1_match_rate']:.0%} over "
-        f"{summary['n_with_actual']} fields with an as-built concept)"
+        f"{summary['n_scored']} scored fields)"
     )
 
 

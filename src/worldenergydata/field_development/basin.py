@@ -141,7 +141,7 @@ BASIN_AFFINITY: dict[str, dict[ConceptType, float]] = {
 
 def region_to_basin(region: str | None) -> str | None:
     """Map a SubseaIQ region/country to a basin archetype, or None if unmapped."""
-    if not region:
+    if not isinstance(region, str):
         return None
     return _REGION_TO_BASIN.get(region.strip().lower())
 

@@ -146,3 +146,16 @@ def test_no_operating_month_does_not_establish_npv():
     )
     with pytest.raises(ValueError, match="operating month"):
         ProductionAPI12Analysis().calculate_npv({}, subtotal)
+
+
+def test_one_well_cannot_contribute_to_multiple_blocks():
+    groups = [
+        {"bottom_block": {"number": 1}, "api12": ["A", "B"]},
+        {"bottom_block": {"number": 1}, "api12": ["C"]},
+        {"bottom_block": {"number": 2}, "api12": ["A", "B"]},
+    ]
+    production = pd.DataFrame({"date": ["2024-01"], "A": [1], "B": [2], "C": [3]})
+    with pytest.raises(ValueError, match="A.*blocks.*1.*2"):
+        ProductionAPI12Analysis().convert_well_df_to_block_df(
+            {"data": {"groups": groups}}, production
+        )

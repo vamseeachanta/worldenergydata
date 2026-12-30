@@ -21,8 +21,10 @@ data so the showcase and any coverage report share one source of truth.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 
 from worldenergydata.field_development.block import render_block_diagram
+from worldenergydata.field_development.graph import concept_to_graph
 from worldenergydata.field_development.layout import render_layout
 from worldenergydata.field_development.models import FieldConcept
 from worldenergydata.field_development.recommendation import recommend
@@ -106,6 +108,11 @@ def area_for_region(region: str | None) -> str:
 _AREA_ORDER = list(AREA_COUNTRIES.keys()) + [REST_OF_WORLD]
 
 
+def _has_depth(field: FieldConcept) -> bool:
+    depth = field.water_depth_m
+    return depth is not None and isfinite(depth) and depth >= 0
+
+
 def coverage_by_area(fields: list[FieldConcept]) -> list[AreaCoverage]:
     """Roll a list of fields up into per-area schematic-coverage counts.
 
@@ -117,7 +124,7 @@ def coverage_by_area(fields: list[FieldConcept]) -> list[AreaCoverage]:
         area = area_for_region(f.region)
         bucket = totals[area]
         bucket[0] += 1
-        if f.water_depth_m is not None:
+        if _has_depth(f):
             bucket[1] += 1
         if f.concept_type is not None:
             bucket[2] += 1
@@ -131,7 +138,7 @@ def total_coverage(fields: list[FieldConcept]) -> AreaCoverage:
     return AreaCoverage(
         area="All areas",
         total=len(fields),
-        with_depth=sum(1 for f in fields if f.water_depth_m is not None),
+        with_depth=sum(1 for f in fields if _has_depth(f)),
         with_concept=sum(1 for f in fields if f.concept_type is not None),
     )
 
@@ -229,6 +236,8 @@ def render_exemplar_card(field: FieldConcept, blurb: str) -> str:
     The engine pick is made on a label-stripped probe (the field's as-built
     ``concept_type``/``operator`` removed), so the match badge is honest.
     """
+    if not _has_depth(field):
+        field = field.model_copy(update={"water_depth_m": None})
     ranked = recommend(
         field.model_copy(update={"concept_type": None, "operator": None})
     )
@@ -236,10 +245,14 @@ def render_exemplar_card(field: FieldConcept, blurb: str) -> str:
     arch = field
     if arch.concept_type is None and rec is not None:
         arch = arch.model_copy(update={"concept_type": rec})
-    if not arch.num_wells:
-        arch = arch.model_copy(update={"num_wells": 6})
-    block_svg = render_block_diagram(arch)
-    layout_svg = render_layout(arch)
+    graph = concept_to_graph(arch, schematic_counts=False)
+    block_svg = render_block_diagram(graph)
+    layout_svg = render_layout(arch, graph)
+    wells = field.num_wells if field.num_wells is not None else "unknown"
+    trees = field.num_trees if field.num_trees is not None else "unknown"
+    counts = f" · wells {wells} · trees {trees}"
+    if field.num_trees is None and field.num_wells is not None:
+        counts += " (diagram uses well count)"
     real = field.concept_type.value if field.concept_type else "—"
     recv = rec.value if rec else "—"
     match = field.concept_type is not None and rec == field.concept_type
@@ -249,11 +262,15 @@ def render_exemplar_card(field: FieldConcept, blurb: str) -> str:
         else f'<span class="pill miss">as-built {_esc(real)} · '
         f"engine {_esc(recv)}</span>"
     )
-    depth = f"{field.water_depth_m:,.0f} m" if field.water_depth_m else "depth n/a"
+    depth = (
+        f"{field.water_depth_m:,.0f} m"
+        if field.water_depth_m is not None
+        else "depth n/a"
+    )
     return (
         f'<div class="ex"><h3>{_esc(field.name)}</h3>'
         f'<p class="meta">{_esc(field.region or "")} · {_esc(depth)} · '
-        f"as-built: {_esc(real)}</p>{pill}"
+        f"as-built: {_esc(real)}{counts}</p>{pill}"
         f'<p class="blurb">{_esc(blurb)}</p>'
         f'<div class="viz"><figure>{block_svg}'
         f"<figcaption>Subsea architecture block diagram</figcaption></figure>"
@@ -292,13 +309,17 @@ def build_showcase_html(exemplars: list[dict], fields: list[FieldConcept]) -> st
     Args:
         exemplars: ``[{area, field_name, blurb}, ...]`` curated exemplars; each is
             matched (case-insensitively) to a field in ``fields`` and skipped if
-            absent.
+            absent or ambiguous within its area.
         fields: the field catalog (drives both exemplar lookup and coverage).
     """
-    by_name = {f.name.strip().lower(): f for f in fields}
+    by_area_name: dict[tuple[str, str], FieldConcept | None] = {}
+    for field in fields:
+        key = (area_for_region(field.region).casefold(), field.name.strip().casefold())
+        by_area_name[key] = None if key in by_area_name else field
     cards = []
     for ex in exemplars:
-        f = by_name.get(ex["field_name"].strip().lower())
+        key = (ex["area"].strip().casefold(), ex["field_name"].strip().casefold())
+        f = by_area_name.get(key)
         if f is None:
             continue
         cards.append(
