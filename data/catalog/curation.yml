@@ -1026,7 +1026,7 @@ modules:
       path: data/modules/cost/curated/megaprojects_energy_industry_projects_sources.csv
       format: csv
       description: Evidence for other large energy and industry projects
-      row_count: 323
+      row_count: 326
       source: URL and ACCESSED_DATE
       last_refreshed: '2026-12-30'
       status: draft
