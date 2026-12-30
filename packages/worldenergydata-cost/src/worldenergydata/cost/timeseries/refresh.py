@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import datetime
 import hashlib
 import io
 import json
@@ -430,7 +431,7 @@ def check_freshness(
         manifest_path is not None and not isinstance(manifest_path, Path)
     ):
         return ["expected Path for time series and manifest"]
-    if type(today) is not date:
+    if type(today) is not datetime.date:
         return ["expected a calendar date for today"]
     if isinstance(max_age_days, np.integer) and max_age_days.dtype.kind in "iu":
         max_age_days = int(max_age_days)
