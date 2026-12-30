@@ -19,7 +19,7 @@ The collection owner is worldenergydata; the catalog source ID is `bsee-data-cen
 
 ## Method
 
-- Approval and weekly report timestamps use the calendar date whether the clock comes first or last. A trailing zone designator (Z, UTC, +00, +0000 or +00:00) is dropped, so the written calendar day is kept. A clock without a date is treated as missing.
+- Approval and weekly report timestamps keep the written calendar day, including compact timestamps and clocks before the date. Time zones and offsets never shift a record to another day. A clock without a complete date is treated as missing.
 - **ASSUMED - to be confirmed:** every APM main row represents an approved permit. `ACC_STATUS_DATE` is used as its approval date, consistent with the [query's Approved Date column](https://www.data.bsee.gov/Well/eWellAPM/Default.aspx); a separate approval-status field is absent. Counts require a valid date. Deduplication on `SN_APM` removes 207 repeated rows; conflicting API/date/primary-code identities fail. Different submission IDs remain separate, including repeated approvals for one well. Resubmittals and suboperations are not extra events.
 - Gulf selection uses Borehole `REGION_CODE=G`, at API12 then API10; a G-prefixed lease is a fallback only for unmatched records. Matched non-G regions cannot be overridden. API normalisation uses the existing leaf utility and retains only 10- or 12-digit identifiers.
 - Depth in feet is multiplied by exactly 0.3048. Bands are under 100 m, 100 to under 500 m, 500 to under 1,500 m, and 1,500 m and deeper; an edge enters the deeper band. Event depth uses a unique finite nonnegative API12 value then a unique API10 fallback; ambiguity remains **no depth**. Included events have 100.0% depth coverage. No-depth rows are retained in CSVs and omitted from chart legends when event counts are zero.
@@ -213,7 +213,7 @@ uv run --no-sync python examples/bsee/interventions_by_depth/estimate_costs.py -
 uv run --no-sync python examples/bsee/interventions_by_depth/plot_charts.py --out examples/bsee/interventions_by_depth/output
 uv run --no-sync python examples/bsee/interventions_by_depth/well_life_cycle.py --data-dir data/modules/bsee/zip/2026-11-13
 uv run --no-sync python examples/bsee/interventions_by_depth/plot_life_cycle.py
-uv run --no-sync python examples/bsee/interventions_by_depth/write_results_note.py --test-result '211 study and API-normalizer tests passed'
+uv run --no-sync python examples/bsee/interventions_by_depth/write_results_note.py --test-result '215 study and API-normalizer tests passed'
 uv run --no-sync python examples/bsee/interventions_by_depth/verify_outputs.py
 uv run --no-sync python examples/bsee/interventions_by_depth/build_article.py --build-commit <commit holding the data tables> --chart-commit <commit holding the charts> --code-commit <commit holding the builder and scripts (default: the last commit that changed them)>
 ```
@@ -227,7 +227,7 @@ $env:PYTHONPATH='packages/worldenergydata-bsee/src;packages/worldenergydata-core
 uv run --no-sync python -m pytest --noconftest -o addopts="" tests/unit/bsee/test_interventions_by_depth.py tests/unit/bsee/test_well_life_cycle.py tests/unit/bsee/test_interventions_report.py tests/unit/bsee/data/utils/test_api_well_normalizer.py -q
 ```
 
-Result: **211 study and API-normalizer tests passed**. Tests cover all-bore stock, date boundaries, cancelled bores, assumed standing, unit categories, archive receipts checked before every read, one event window for sidetrack and permit ages, three hand-worked cost literals read through YAML and published deepwater dry-tree pricing. Tests use no network or retained raw files. Aggregate reconciliation, input provenance, output digests and software versions are retained in [verification.json](output/verification.json).
+Result: **215 study and API-normalizer tests passed**. Tests cover all-bore stock, date boundaries, cancelled bores, assumed standing, unit categories, archive receipts checked before every read, one event window for sidetrack and permit ages, three hand-worked cost literals read through YAML and published deepwater dry-tree pricing. Tests use no network or retained raw files. Aggregate reconciliation, input provenance, output digests and software versions are retained in [verification.json](output/verification.json).
 
 ## Charts
 
