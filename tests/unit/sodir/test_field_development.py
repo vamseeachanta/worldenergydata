@@ -409,7 +409,8 @@ def test_refresh_keeps_snapshot_without_valid_measurements(
         (tmp_path / name).write_bytes(content)
     inputs[table][column] = value
     _offline_sources(monkeypatch, inputs)
-    with pytest.raises(ValueError, match=f"{column}.*snapshot kept"):
+    # All-missing columns read back as floats and fail on the built tables.
+    with pytest.raises(ValueError, match=f"({column}|no values).*snapshot kept"):
         refresh(tmp_path)
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == saved
 
@@ -430,7 +431,7 @@ def test_refresh_keeps_snapshot_when_investment_is_all_zero(
         (tmp_path / name).write_bytes(b"saved")
     inputs["investment"]["prfInvestmentsMillNOK"] = 0
     _offline_sources(monkeypatch, inputs)
-    with pytest.raises(ValueError, match="prfInvestmentsMillNOK.*snapshot kept"):
+    with pytest.raises(ValueError, match="to_date_real_mnok.*snapshot kept"):
         refresh(tmp_path)
     for name in ("fields.csv", "investment_yearly.csv"):
         assert (tmp_path / name).read_bytes() == b"saved"
@@ -501,3 +502,96 @@ def test_refresh_and_report_refuse_non_paths(folder, monkeypatch):
     for function in (refresh, report):
         with pytest.raises(TypeError, match="path"):
             function(folder)
+
+
+def _blank_2025_edition(inputs):
+    reserves = inputs["reserves"]
+    reserves.loc[reserves.fldVersion == 2025, "fldRecoverableOE"] = np.nan
+
+
+def _set(table, column, value):
+    def change(inputs):
+        inputs[table][column] = value
+
+    return change
+
+
+@pytest.mark.parametrize(
+    "change,lost",
+    [
+        (_set("reserves", "fldRecoverableOE", np.nan), "recoverable_mmboe_hindsight"),
+        (_blank_2025_edition, "recoverable_mmboe_hindsight"),
+        (_set("facilities", "fclWaterDepth", np.nan), "water_depth_m"),
+        (_set("facilities", "fclWaterDepth", 0), "water_depth_m"),
+        (_set("facilities", "fclKind", None), "host_kind"),
+        (_set("production", "prfPrdOeNetMillSm3", None), "first_production_year"),
+        (_set("production", "prfPrdOeNetMillSm3", 0), "first_production_year"),
+        (_set("investment", "prfInvestmentsMillNOK", 0), "to_date_real_mnok"),
+    ],
+)
+def test_refresh_keeps_files_when_a_derived_column_empties(
+    tmp_path, monkeypatch, inputs, change, lost
+):
+    saved = {
+        name: (FOLDER / name).read_bytes()
+        for name in ("fields.csv", "investment_yearly.csv")
+    }
+    for name, content in saved.items():
+        (tmp_path / name).write_bytes(content)
+    change(inputs)
+    _offline_sources(monkeypatch, inputs)
+    with pytest.raises(ValueError, match=f"{lost}.*snapshot kept"):
+        refresh(tmp_path)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == saved
+
+
+def test_refresh_keeps_single_blanks_zeros_and_int32(tmp_path, monkeypatch, inputs):
+    inputs["facilities"].loc[1, "fclKind"] = None
+    inputs["facilities"]["fclWaterDepth"] = inputs["facilities"].fclWaterDepth.astype(
+        np.int32
+    )
+    inputs["production"].loc[1, "prfPrdOeNetMillSm3"] = 0
+    _offline_sources(monkeypatch, inputs)
+    refresh(tmp_path)
+    fields = pd.read_csv(tmp_path / "fields.csv")
+    assert fields.host_kind.tolist()[0] == "fpso"
+    assert fields.water_depth_m.tolist()[0] == 125  # median of 100 and 150
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        None,
+        np.nan,
+        pd.NA,
+        "",
+        "  ",
+        True,
+        np.bool_(False),
+        np.int32(3),
+        1j,
+        np.timedelta64(1, "D"),
+        pd.Timestamp("2020-01-01"),
+    ],
+)
+@pytest.mark.parametrize("rows", ["one field", "every row"])
+def test_missing_investment_name_is_refused(inputs, name, rows):
+    investment = inputs["investment"]
+    which = (
+        investment.prfNpdidInformationCarrier == 7
+        if rows == "one field"
+        else slice(None)
+    )
+    investment.loc[which, "prfInformationCarrier"] = name
+    with pytest.raises(ValueError, match="missing key"):
+        build_tables(**inputs)
+
+
+def test_refresh_keeps_files_when_names_are_blank(tmp_path, monkeypatch, inputs):
+    (tmp_path / "fields.csv").write_bytes(b"saved")
+    inputs["investment"]["prfInformationCarrier"] = None
+    _offline_sources(monkeypatch, inputs)
+    with pytest.raises(ValueError, match="missing key"):
+        refresh(tmp_path)
+    assert [p.name for p in tmp_path.iterdir()] == ["fields.csv"]
+    assert (tmp_path / "fields.csv").read_bytes() == b"saved"

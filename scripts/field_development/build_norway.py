@@ -27,6 +27,16 @@ CPI = (
     "&outputFormat=json-stat2&valueCodes%5BTid%5D=*&valueCodes%5BContentsCode%5D=KpiAar"
 )
 
+# Derived columns that each source measure feeds. All missing means a broken
+# export, never a real state of the Norwegian shelf.
+REQUIRED = (
+    "recoverable_mmboe_hindsight",  # fldRecoverableOE, latest edition
+    "water_depth_m",  # fclWaterDepth
+    "host_kind",  # fclKind
+    "first_production_year",  # prfPrdOeNetMillSm3
+    "to_date_real_mnok",  # prfInvestmentsMillNOK, past nonzero year
+)
+
 
 def parse_cpi(payload: dict) -> dict[int, float]:
     """Read SSB annual averages in JSON-stat position order, skipping nulls."""
@@ -60,9 +70,10 @@ def _folder(folder: str | os.PathLike) -> Path:
 def refresh(folder: str | os.PathLike) -> None:
     """Refresh a directory given as a nonblank, NUL-free str or PathLike[str].
 
-    Require a positive, finite CPI series and at least one finite integer or
-    float in each FactPages measure. Individual blanks, signed amounts and
-    zeros are valid, but history needs a nonzero investment in a past year.
+    Require a positive, finite CPI series and each FactPages measure as a
+    column of finite integers or floats. Individual blanks, signed amounts and
+    zeros are valid. Every column in ``REQUIRED`` must keep at least one value
+    after the build, or both saved files stay as they were.
     """
     folder = _folder(folder)
     read_on = datetime.now(timezone.utc).date()
@@ -90,16 +101,16 @@ def refresh(folder: str | os.PathLike) -> None:
         values = tables[name].get(column)
         if (
             values is None
-            or values.isna().all()
             or not (kinds.is_integer_dtype(values) or kinds.is_float_dtype(values))
             or not np.isfinite(values.dropna()).all()
         ):
             raise ValueError(f"missing or invalid {column}; snapshot kept")
     fields, annual = build_tables(*tables.values(), cpi, read_on=read_on)
-    if fields.empty or annual.empty:
-        raise ValueError("no investment fields built; snapshot kept")
-    if not annual.in_history.any():
-        raise ValueError("no past nonzero prfInvestmentsMillNOK; snapshot kept")
+    # A blanked source column, edition or kind empties a derived column without
+    # failing the build. Compare the built tables before replacing anything.
+    lost = [column for column in REQUIRED if fields[column].isna().all()]
+    if lost:
+        raise ValueError(f"no values in {lost}; snapshot kept")
     folder.mkdir(parents=True, exist_ok=True)
     fields_path = folder / "fields.csv"
     annual_path = folder / "investment_yearly.csv"

@@ -114,9 +114,17 @@ def build_tables(
     *,
     read_on: date,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Return one row per investment field and one per published field-year."""
+    """Return one row per investment field and one per published field-year.
+
+    Every investment row needs a field number, a year and a nonblank name.
+    """
     _check_key(investment, CARRIER, "prfYear")
     names = investment[[CARRIER, "prfInformationCarrier"]].drop_duplicates()
+    # A name is nonblank text. Treat anything else (blank, NaN, None, numbers,
+    # booleans, dates, timedeltas) as missing, then refuse conflicts.
+    name = names.prfInformationCarrier
+    text = name.where(name.map(lambda v: isinstance(v, str) and bool(v.strip())))
+    _check_key(names.assign(prfInformationCarrier=text), *names.columns)
     _check_key(names, CARRIER)
     fields = names.set_index(CARRIER).rename_axis("field_id").sort_index()
     fields = fields.rename(columns={"prfInformationCarrier": "field_name"})
