@@ -42,8 +42,10 @@ An unknown deduction keeps the previous subtotal in `value_after` and leaves
 final row reports the strict result. Round after all calculations.
 
 The strict result requires a named step for lease price, construction financing
-and decommissioning. IRENA also requires transmission evidence. Omitting a step
-leaves the strict result unresolved. An unsourced step with a missing, null,
+and decommissioning. IRENA also requires transmission evidence. The converter
+recognizes the IRENA identifier after Unicode NFKC normalization, ignoring case
+and whitespace differences. It rejects identifiers with unprintable characters.
+Omitting a step leaves the strict result unresolved. An unsourced step with a missing, null,
 NaN or blank label appears as `not established` and keeps the subtotal.
 Every other step needs a nonblank name. The converter rejects duplicate names
 after ignoring case and differences in whitespace, and stops before writing
