@@ -31,6 +31,7 @@ from worldenergydata.validation.schemas import (
     FinancialDataSchema,
     ValidationSchema,
 )
+from worldenergydata.validation.validators import DataValidator
 
 
 # ============================================================================
@@ -361,6 +362,31 @@ class TestValidationSchemaBase:
         df = pd.DataFrame({"test": ["a", "b", "c"]})
         result = schema.validate(df)
         assert isinstance(result, ValidationResult)
+
+    def test_duplicate_columns_cannot_hide_invalid_value(self):
+        schema = ValidationSchema(name="Generic")
+        schema.add_field(FieldSchema("value", DataType.FLOAT, min_value=0))
+        frame = pd.DataFrame([[-10, 50]], columns=["value", "value"])
+
+        result = schema.validate(frame)
+
+        assert not result.is_valid
+        assert result.errors[0].field == "value"
+        assert "Duplicate column" in result.errors[0].message
+
+    def test_columnless_frame_preserves_required_field_errors(self):
+        schema = ValidationSchema(name="Generic")
+        schema.add_field(FieldSchema("value", DataType.FLOAT))
+        frame = pd.DataFrame(index=[0, 1])
+
+        result = schema.validate(frame)
+        valid, errors = DataValidator(schema, strict=False).validate(frame)
+
+        assert not result.is_valid
+        assert not valid
+        for issues in (result.errors, errors):
+            assert {e.row_index for e in issues if e.field == "value"} == {0, 1}
+        assert schema.validate(pd.DataFrame()).is_valid
 
 
 # ============================================================================

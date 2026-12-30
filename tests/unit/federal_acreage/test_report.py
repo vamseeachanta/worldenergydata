@@ -1,6 +1,10 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
+from pathlib import Path
+from threading import Event, current_thread
 
+import numpy as np
 import pytest
 
 from tests.unit.federal_acreage.fixture_paths import EXAMPLE_DIR, FIXTURE
@@ -104,3 +108,140 @@ def test_committed_outputs_match_fresh_render(tmp_path):
     outputs = write_outputs(result, tmp_path, "federal_acreage_evidence")
     for path in outputs.values():
         assert path.read_bytes() == (example / "outputs" / path.name).read_bytes()
+
+
+@pytest.fixture
+def export_results():
+    provider = FixtureRecordProvider(FIXTURE)
+    records, sources = provider.records_for_tract(provider.tract)
+    lease = records[-1]
+    tract = provider.tract.model_copy(
+        update={"aliquots": lease.aliquots, "gross_area_acres": 40.0}
+    )
+    complete = evaluate(tract, [lease], sources)
+    assert complete.screening_status == "evidence_complete"
+    assert complete.acreage.leased_acres.value == 40
+    return complete, evaluate(tract, [], sources)
+
+
+@pytest.mark.parametrize("failure", ["read_only", "replace"])
+def test_failed_export_preserves_both_outputs(
+    tmp_path, monkeypatch, failure, export_results
+):
+    complete, blocked = export_results
+    outputs = write_outputs(complete, tmp_path, "pilot")
+    before = {path: path.read_bytes() for path in outputs.values()}
+    html = outputs["report_html"]
+    if failure == "read_only":
+        html.chmod(0o444)
+    else:
+        replace = Path.replace
+
+        def fail_html(path, target):
+            if target == html:
+                raise PermissionError
+            return replace(path, target)
+
+        monkeypatch.setattr(Path, "replace", fail_html)
+    with pytest.raises(PermissionError):
+        write_outputs(blocked, tmp_path, "pilot")
+    assert {path: path.read_bytes() for path in tmp_path.iterdir()} == before
+
+
+def test_failed_export_cannot_remove_concurrent_success(
+    tmp_path, monkeypatch, export_results
+):
+    complete, blocked = export_results
+    first = current_thread()
+    json_published, second_attempted = Event(), Event()
+    mkdir, replace = Path.mkdir, Path.replace
+
+    def observe_lock(path, *args, **kwargs):
+        try:
+            return mkdir(path, *args, **kwargs)
+        except FileExistsError:
+            if current_thread() is not first and path.parent == tmp_path:
+                second_attempted.set()
+            raise
+
+    def fail_first_html(path, target):
+        if current_thread() is first and target == tmp_path / "pilot_report.html":
+            json_published.set()
+            assert second_attempted.wait(5)
+            raise PermissionError("HTML in use")
+        return replace(path, target)
+
+    def publish_complete():
+        assert json_published.wait(5)
+        outputs = write_outputs(complete, tmp_path, "pilot")
+        # On the old implementation the second writer finishes unimpeded.
+        second_attempted.set()
+        return outputs
+
+    monkeypatch.setattr(Path, "mkdir", observe_lock)
+    monkeypatch.setattr(Path, "replace", fail_first_html)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        other = executor.submit(publish_complete)
+        with pytest.raises(PermissionError, match="HTML in use"):
+            write_outputs(blocked, tmp_path, "pilot")
+        outputs = other.result(timeout=5)
+    assert json.loads(outputs["result_json"].read_text()) == complete.model_dump(
+        mode="json"
+    )
+    assert outputs["report_html"].read_text(encoding="utf-8") == render_html(complete)
+
+
+def test_failed_restore_keeps_and_reports_previous_json(
+    tmp_path, monkeypatch, export_results
+):
+    complete, blocked = export_results
+    outputs = write_outputs(complete, tmp_path, "pilot")
+    original = outputs["result_json"].read_bytes()
+    html = outputs["report_html"].read_bytes()
+    replace = Path.replace
+
+    def fail_after_json(path, target):
+        if target == outputs["report_html"] or path.name == "previous.json":
+            raise PermissionError("destination in use")
+        return replace(path, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", fail_after_json)
+        with pytest.raises(OSError) as error:
+            write_outputs(blocked, tmp_path, "pilot")
+    assert outputs["report_html"].read_bytes() == html
+    assert (
+        json.loads(outputs["result_json"].read_text())["screening_status"]
+        == "evidence_blocked"
+    )
+    backups = list(tmp_path.rglob("previous.json"))
+    assert len(backups) == 1
+    assert str(backups[0]) in str(error.value)
+    assert backups[0].read_bytes() == original
+    write_outputs(complete, tmp_path, "pilot")
+    assert backups[0].read_bytes() == original
+
+
+def test_export_refuses_invalid_inputs_before_writing(tmp_path, export_results):
+    complete, _ = export_results
+    folder = tmp_path / "uncreated"
+    for invalid in (
+        None,
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        np.int32(1),
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        1j,
+        "  ",
+    ):
+        for args in (
+            (invalid, folder, "pilot"),
+            (complete, invalid, "pilot"),
+            (complete, folder, invalid),
+        ):
+            with pytest.raises((TypeError, ValueError)):
+                write_outputs(*args)
+    assert not folder.exists()
