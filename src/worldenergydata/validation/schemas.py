@@ -161,8 +161,9 @@ class ValidationSchema:
         from .validators import DataValidator
 
         result = ValidationResult()
+        checker = DataValidator(self, strict=False)
         if isinstance(data, pd.DataFrame):
-            records = data.to_dict("records")
+            records = checker._dataframe_records(data)
         elif isinstance(data, dict):
             records = [data]
         elif isinstance(data, list) and all(isinstance(r, dict) for r in data):
@@ -174,7 +175,6 @@ class ValidationSchema:
                 rule="data_type_check",
             )
             return result
-        checker = DataValidator(self, strict=False)
         for idx, record in enumerate(records):
             checker._validate_record(record, idx)
         for error in checker.errors:

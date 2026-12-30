@@ -5,11 +5,21 @@ Implements SME V20 specific data loading logic
 """
 
 import re
+from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+import numpy as np
 import pandas as pd
 
+from worldenergydata.bsee.analysis.annual_duration_summary import (
+    _duration,
+    _integer,
+    _label,
+)
+from worldenergydata.bsee.data.utils.api_well_normalizer import (
+    normalize_api_well_number,
+)
 from worldenergydata.common.data_resolver import get_module_data
 
 from ...data.sources.bin.api_data import APIData
@@ -67,7 +77,7 @@ def pick_column(
     Returns:
         First matching column name or None
     """
-    colsU = [c.upper() for c in df.columns]
+    colsU = [c.upper() if isinstance(c, str) else None for c in df.columns]
     for k in keys:
         if k.upper() in colsU:
             return df.columns[colsU.index(k.upper())]
@@ -79,13 +89,123 @@ def pick_column(
 
 
 def well_column(df: pd.DataFrame) -> Optional[str]:
-    """Prefer a bore identifier to a display name shared by several wells."""
-    column = pick_column(df, ["API_WELL_NUMBER", "API", "WELL_NAME", "WELL"])
+    """Prefer a bore ID. Only the loader supplies a key for mixed sheets."""
+    if not isinstance(df, pd.DataFrame):
+        raise ValueError("expected a well DataFrame")
+    column = pick_column(
+        df, ["_WELL_KEY", "API_WELL_NUMBER", "API", "WELL_NAME", "WELL"]
+    )
     if column:
         blank = df[column].isna() | df[column].astype(str).str.strip().eq("")
         if blank.any():
             raise ValueError(f"missing {column} at rows {df.index[blank].tolist()}")
+        if column.upper() in ("API_WELL_NUMBER", "API"):
+            keys = normalize_api_well_number(df[column])
+            if not keys.str.fullmatch(r"[0-9]+", na=False).all():
+                raise ValueError(f"invalid {column}, expected integer well identifiers")
+        else:
+            for value in df[column]:
+                _label(value, column)
     return column
+
+
+_SCOPE = ("LEASE_NUM", "LEASE_NAME", "DEV_NAME")
+
+
+def well_aliases(*frames):
+    """Index numeric APIs by text name and optional lease/development fields.
+
+    Sheets may omit a scope column. A supplied identifier must be nonblank
+    text, or an integer for lease numbers. Validate before combining sheets.
+    """
+    aliases = {}
+    for frame in frames:
+        column = well_column(frame)
+        if not column:
+            continue
+        api = pick_column(frame, ["API_WELL_NUMBER", "API"])
+        name = pick_column(frame, ["WELL_NAME", "WELL"])
+        keys = normalize_api_well_number(frame[api]) if api else [None] * len(frame)
+        fields = [c for c in (name, *_SCOPE) if c in frame]
+        if not fields:
+            continue
+        for row, key in zip(frame[fields].to_dict("records"), keys):
+            scope = {}
+            for field in _SCOPE:
+                if field not in row:
+                    continue
+                value = row[field]
+                if column == "_WELL_KEY" and pd.isna(value):
+                    continue  # Column absent on this row's source sheet.
+                if field == "LEASE_NUM":
+                    if not isinstance(value, str):
+                        value = _integer(value, field)
+                    value = normalize_lease_number(value)
+                scope[field] = _label(value, field).strip().upper()
+            if name and pd.notna(key) and pd.notna(row[name]):
+                label = _label(row[name], name).strip()
+                # A second sheet without lease data cannot undo a known conflict.
+                known = aliases.setdefault(label, {}).setdefault(key, {})
+                for field, value in scope.items():
+                    known.setdefault(field, set()).add(value)
+    return aliases
+
+
+def resolve_well_name(name, aliases, row=None):
+    """Return the unique API consistent with every supplied scope identifier."""
+    name = _label(name, "well name").strip()
+    matches = set()
+    for key, scope in aliases.get(name, {}).items():
+        for field, known in scope.items():
+            if row is None or field not in row:
+                continue
+            value = row[field]
+            if field == "LEASE_NUM":
+                value = normalize_lease_number(value)
+            if known != {value.strip().upper()}:
+                break
+        else:
+            matches.add(key)
+    if len(matches) > 1:
+        raise ValueError(f"ambiguous well name {name!r} matches multiple APIs")
+    return next(iter(matches), None)
+
+
+def _keyed_wells(frame, aliases):
+    """Resolve well rows with finite nonnegative real days and retain names.
+
+    Only add an API for a matched name. Mixed frames use a separate key so
+    that a display name is never published as a numeric API.
+    """
+    column = well_column(frame)
+    if not column or frame.empty:
+        return frame
+    frame = frame.copy()
+    for field in ("DRILL_DAYS", "COMP_DAYS"):
+        if field in frame:
+            frame[field] = [_duration(v, field) for v in frame[field]]
+            if frame[field].isna().any():
+                raise ValueError(f"missing {field}")
+    if column == "_WELL_KEY":
+        return frame
+    if column.upper() in ("API_WELL_NUMBER", "API"):
+        keys = normalize_api_well_number(frame[column])
+    else:
+        keys = pd.Series(
+            [
+                resolve_well_name(row[column], aliases, row)
+                for row in frame.to_dict("records")
+            ],
+            index=frame.index,
+            dtype=object,
+        )
+        if keys.isna().all():
+            frame[column] = frame[column].str.strip()
+            return frame
+        if keys.isna().any():
+            frame["_WELL_KEY"] = keys.fillna(frame[column].str.strip())
+    frame["API_WELL_NUMBER"] = keys
+    return frame
 
 
 def validate_required_columns(df: pd.DataFrame, required_cols: List[str]) -> None:
@@ -107,13 +227,16 @@ def validate_required_columns(df: pd.DataFrame, required_cols: List[str]) -> Non
         raise ValueError(f"Missing required columns: {missing}")
 
 
-def validate_date_columns(df: pd.DataFrame, date_cols: List[str]) -> pd.DataFrame:
+def validate_date_columns(
+    df: pd.DataFrame, date_cols: List[str], *, strict: bool = False
+) -> pd.DataFrame:
     """
     Validate and convert date columns to datetime
 
     Args:
         df: DataFrame with date columns
         date_cols: List of column names to convert
+        strict: Require calendar dates, ISO date text or YYYYMM reporting months.
 
     Returns:
         DataFrame with converted date columns
@@ -121,7 +244,24 @@ def validate_date_columns(df: pd.DataFrame, date_cols: List[str]) -> pd.DataFram
     result = df.copy()
     for col in date_cols:
         if col in result.columns:
-            result[col] = pd.to_datetime(result[col], errors="coerce")
+            values = result[col]
+            if strict:
+                if any(not isinstance(v, (str, date, np.datetime64)) for v in values):
+                    if (
+                        col != "YearMonth"
+                        or not values.astype(str).str.fullmatch(r"[0-9]{6}").all()
+                    ):
+                        raise ValueError(f"invalid {col}")
+                text = (
+                    values.astype(str)
+                    .str.strip()
+                    .str.replace(r"^([0-9]{4})([0-9]{2})$", r"\1-\2", regex=True)
+                )
+                result[col] = pd.to_datetime(text, format="ISO8601", errors="coerce")
+                if result[col].isna().any():
+                    raise ValueError(f"invalid {col}")
+            else:
+                result[col] = pd.to_datetime(values, errors="coerce")
     return result
 
 
@@ -196,18 +336,22 @@ class SMEDataLoader:
         return prod_data
 
     def load_drilling_completion_data(
-        self, excel_path: str
+        self, excel_path: str | Path
     ) -> Tuple[pd.DataFrame, pd.DataFrame]:
         """
         Load drilling and completion data from Excel
         Returns both monthly and totals dataframes
 
         Args:
-            excel_path: Path to D&C Excel file
+            excel_path: Path to a workbook with numeric APIs or nonblank
+                well names, calendar dates and nonnegative real day counts.
+                Optional lease and development fields constrain name matches.
 
         Returns:
             Tuple of (monthly_df, totals_df)
         """
+        if not isinstance(excel_path, (str, Path)) or not str(excel_path).strip():
+            raise ValueError("expected an Excel path")
         xls = pd.ExcelFile(excel_path)
         monthly_frames = []
         totals_frames = []
@@ -233,31 +377,37 @@ class SMEDataLoader:
                 if old in df.columns and new not in df.columns:
                     df = df.rename(columns={old: new})
 
-            # Find well column
+            # Canonicalize synonyms before combining sheets with different headers.
+            for target, options in (
+                ("API_WELL_NUMBER", ["API_WELL_NUMBER", "API"]),
+                ("WELL_NAME", ["WELL_NAME", "WELL"]),
+                ("LEASE_NUM", ["LEASE_NUM", "LEASE_NUMBER"]),
+                ("LEASE_NAME", ["LEASE_NAME"]),
+                ("DEV_NAME", ["DEV_NAME", "DEVELOPMENT"]),
+            ):
+                source = pick_column(df, options)
+                if source:
+                    df.rename(columns={source: target}, inplace=True)
             well_col = well_column(df)
+            if not well_col:
+                continue
+            identifiers = ["API_WELL_NUMBER", "WELL_NAME"]
             month_col = pick_column(df, ["YEARMONTH", "MONTH", "DATE"])
 
             # Process monthly data
-            if (
-                well_col
-                and month_col
-                and "DRILL_DAYS" in df.columns
-                and "COMP_DAYS" in df.columns
-            ):
-                df[month_col] = pd.to_datetime(df[month_col], errors="coerce")
+            if month_col and "DRILL_DAYS" in df.columns and "COMP_DAYS" in df.columns:
                 df = df.rename(columns={month_col: "YearMonth"})
+                df = validate_date_columns(df, ["YearMonth"], strict=True)
                 df["YearMonth"] = df["YearMonth"].dt.to_period("M").dt.to_timestamp()
 
                 keep_cols = [
                     c
                     for c in [
                         "YearMonth",
-                        well_col,
+                        *identifiers,
                         "DRILL_DAYS",
                         "COMP_DAYS",
-                        "LEASE_NUM",
-                        "LEASE_NAME",
-                        "DEV_NAME",
+                        *_SCOPE,
                         "WELL_SPUD_DATE",
                         "TOTAL_DEPTH_DATE",
                     ]
@@ -267,8 +417,7 @@ class SMEDataLoader:
 
             # Process totals data
             if (
-                well_col
-                and "WELL_SPUD_DATE" in df.columns
+                "WELL_SPUD_DATE" in df.columns
                 and "TOTAL_DEPTH_DATE" in df.columns
                 and "DRILL_DAYS" in df.columns
             ):
@@ -276,18 +425,27 @@ class SMEDataLoader:
                 keep_cols = [
                     c
                     for c in [
-                        well_col,
+                        *identifiers,
                         "WELL_SPUD_DATE",
                         "TOTAL_DEPTH_DATE",
                         "DRILL_DAYS",
                         "COMP_DAYS",
-                        "LEASE_NUM",
-                        "LEASE_NAME",
-                        "DEV_NAME",
+                        *_SCOPE,
                     ]
                     if c in df.columns
                 ]
-                totals_frames.append(df[keep_cols].copy())
+                totals_frames.append(
+                    validate_date_columns(
+                        df[keep_cols],
+                        ["WELL_SPUD_DATE", "TOTAL_DEPTH_DATE"],
+                        strict=True,
+                    )
+                )
+
+        aliases = well_aliases(*monthly_frames, *totals_frames)
+        for sheets in (monthly_frames, totals_frames):
+            for i, frame in enumerate(sheets):
+                sheets[i] = _keyed_wells(frame, aliases)
 
         monthly = (
             pd.concat(monthly_frames, ignore_index=True)
@@ -300,10 +458,21 @@ class SMEDataLoader:
             else pd.DataFrame()
         )
 
-        # Normalize lease numbers
         for df in (monthly, totals):
-            if not df.empty and "LEASE_NUM" in df.columns:
-                df["LEASE_NUM"] = df["LEASE_NUM"].map(normalize_lease_number)
+            # A missing API here can only come from a validated name-only sheet.
+            if df.empty:
+                continue
+            if "API_WELL_NUMBER" in df and df["API_WELL_NUMBER"].isna().any():
+                df["_WELL_KEY"] = df["API_WELL_NUMBER"].fillna(
+                    df["WELL_NAME"].str.strip()
+                )
+            elif any(c in df and df[c].isna().any() for c in _SCOPE):
+                # Missing metadata from an omitted column on another sheet.
+                df["_WELL_KEY"] = df[well_column(df)]
+            if "LEASE_NUM" in df:
+                df["LEASE_NUM"] = df["LEASE_NUM"].map(
+                    normalize_lease_number, na_action="ignore"
+                )
 
         return monthly, totals
 

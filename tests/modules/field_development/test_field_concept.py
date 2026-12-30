@@ -195,3 +195,34 @@ def test_committed_json_schema_matches_model():
     assert (
         committed == build_schema()
     ), "Committed JSON schema is stale — re-run export_schema.py"
+
+
+@pytest.mark.parametrize("distance", [float("nan"), float("inf")])
+def test_sanity_rechecks_updated_tieback_distance(distance):
+    c = FieldConcept(name="T", concept_type="subsea_tieback", tieback_distance_km=30)
+    updated = c.model_copy(update={"tieback_distance_km": distance})
+    assert [v.code for v in sanity_check(updated)] == ["tieback_missing_distance"]
+
+
+@pytest.mark.parametrize(
+    "inputs,code",
+    [
+        ({"water_depth_m": 3100}, "depth_outside_host_envelope"),
+        (
+            {"water_depth_m": 800, "num_wells": 4, "num_trees": 2},
+            "wet_tree_well_tree_mismatch",
+        ),
+        ({"tree_type": "dry"}, "tree_type_concept_conflict"),
+    ],
+)
+def test_flng_sanity(inputs, code):
+    c = FieldConcept(name="X", concept_type="flng", **inputs)
+    [violation] = sanity_check(c)
+    assert violation.code == code
+    assert "ASSUMED" in violation.message
+
+
+def test_sourced_concept_rules_are_not_marked_assumed():
+    c = FieldConcept(name="X", concept_type="fpso", water_depth_m=3100)
+    [violation] = sanity_check(c)
+    assert "ASSUMED" not in violation.message

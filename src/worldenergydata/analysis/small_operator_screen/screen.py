@@ -15,7 +15,7 @@ from datetime import date
 from itertools import pairwise
 from statistics import mean, median, stdev
 
-from .validation import validate_cases
+from .validation import check_limits, validate_cases
 
 SIGNALS = ("underperformance", "decline", "step_change", "idle", "erratic")
 CAUSE_NOTE = (
@@ -95,9 +95,7 @@ def _check_policy(config: dict) -> None:
         _number(config["min_prior_rate_bopd"], "min_prior_rate_bopd")
         _number(config["concentration_weight"], "concentration_weight")
         _text(config["policy_source"], "policy_source")
-        for name in ("min_recall", "max_false_positive_rate"):
-            if _number(config["validation"][name], name) > 1:
-                raise ValueError("validation proportion exceeds one")
+        check_limits(config["validation"])
     except (KeyError, TypeError) as exc:
         raise ValueError("missing or malformed required policy input") from exc
 
@@ -209,7 +207,12 @@ def _signal(
     value: float | None, threshold: float, weight: float, **evidence: object
 ) -> dict:
     evaluated = value is not None
-    triggered = evaluated and value > 0 and value >= threshold
+    # Subtraction in a fractional deficit can round an inclusive tie down.
+    triggered = (
+        evaluated
+        and value > 0
+        and (value >= threshold or math.isclose(value, threshold, rel_tol=1e-14))
+    )
     return {
         "status": "EVALUATED" if evaluated else "NOT_EVALUATED",
         "value": value,

@@ -55,7 +55,9 @@ charged against a per-host budget. An uncached first request serves as the reach
 so there is no extra probe. A reachability failure identifies the build host by role in its runtime exception.</p>
 <p><code>objects/&lt;sha256&gt;</code> contains payload bytes. URL-keyed <code>records/</code> sidecars retain source URL,
 UTC fetch timestamp, response headers, SHA-256, size and the terms decision. Payload digest and size are verified on
-readback. <code>progress.json</code> retains completed URLs, request reservations and cooldowns. Atomic writes permit
+readback. The cache also checks the response before writing and on reuse. An old response that fails
+qualification becomes a cache miss. Fetching a replacement still requires permission and budget.
+<code>progress.json</code> retains completed URLs, request reservations and cooldowns. Atomic writes permit
 restart after interruption; corrupted cache evidence stops rather than silently becoming valid input. One writer per
 cache root is required; concurrent writers are unsupported. <code>max_response_bytes</code> defaults to 5 MiB (5,242,880 bytes), bounding memory for small records;
 large archives require a future streaming implementation. Advertised lengths above the cap are refused before reading;
@@ -126,7 +128,20 @@ The offline example reports <code>terms_permitted=false</code>; tests grant perm
 <p>Method source: these schedule and attempt equations follow directly from counting the configured gaps and attempts;
 the independent arithmetic is also written in <code>tests/unit/state_regulators/test_fetch_job.py</code>.
 The projection excludes response latency, future server limits, retry waits and later invocations needed after budget exhaustion.
-For multiple hosts, the sum of per-host projections is a conservative serial estimate, not a completion-time guarantee.</p>
+For multiple hosts the projection processes unique URLs in request order on one clock.
+Time spent waiting for one host also counts toward another host's cooldown. After a budget reduction,
+the next start waits for enough previous attempts to expire under the new limit.</p>
+<h2>Download integrity</h2>
+<p>Colorado direct downloads replace a file only after reading a nonempty HTTP 200 response without
+a range. They share the cache's checks for
+<a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.5">empty and partial responses</a> and
+<a href="https://www.rfc-editor.org/rfc/rfc9112.html#section-6.3">message lengths</a>.
+Every declared length must match the received byte count, including repeated and comma-separated values.
+The checks reject a response with both Transfer-Encoding and Content-Length. Without a declared
+length the reader relies on the transport to signal completion.</p>
+<p>For data files the cache checks for HTML after a UTF-8 byte order mark,
+<a href="https://html.spec.whatwg.org/multipage/syntax.html#writing">leading comments and whitespace</a>.
+This check cannot validate a file's full structure.</p>
 <h2>Protocol sources and limits</h2>
 <p><a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3">RFC 9110 (2022), section 10.2.3</a>
 defines Retry-After seconds or an HTTP date; section 10.1.5 defines User-Agent.
@@ -138,4 +153,7 @@ This draft is a historical protocol source, not a claim of conformance to a curr
 Vendor numerator meaning, reset units and window duration remain unverified; configured fallback assumptions do not
 establish a safe source-specific rate. No source permission, fresh reachability measurement, legacy-ingest migration,
 streaming archive support or volume collection is claimed by these offline checks.</p>
+<h2>Continual improvement</h2>
+<p>Where publishers provide checksums, compare downloads with those checksums to detect
+truncation that transport framing alone cannot reveal.</p>
 </html>
