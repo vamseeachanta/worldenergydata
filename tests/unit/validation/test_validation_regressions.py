@@ -1,6 +1,7 @@
 """Regression tests for pandas labels and the exported validation schemas."""
 
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -86,8 +87,23 @@ def test_lease_area_codes_match_bsee_sources():
     assert (len(BSEE_LEASE_LIST_CODES), len(BSEE_PROTRACTION_CODES)) == (68, 69)
     allowed = BSEESchemas.lease_schema().get_field("AREA_CODE").allowed_values
     gulf = set(BSEE_LEASE_LIST_CODES) | set(BSEE_PROTRACTION_CODES)
-    regional = set(" ".join(REGIONAL_CODES.values()).split())
     assert len(gulf) == 75
+
+    # The snapshot establishes bottomhole usage. Lease applicability is assumed.
+    wells = pd.read_csv(
+        Path(__file__).resolve().parents[3]
+        / "data/modules/bsee/current/wells/well_data.csv",
+        usecols=["REGION_CODE", "BOTM_AREA_CODE"],
+        dtype=str,
+        keep_default_na=False,
+    )
+    extra = wells[~wells["BOTM_AREA_CODE"].isin(gulf)]
+    observed = extra.groupby("REGION_CODE")["BOTM_AREA_CODE"].agg(set).to_dict()
+    assert observed == {
+        region: set(codes.split()) for region, codes in REGIONAL_CODES.items()
+    }
+    regional = set(extra["BOTM_AREA_CODE"])
+    assert len(regional) == 40
     assert len(allowed) == len(set(allowed)) == 115
     assert set(allowed) == gulf | regional
 

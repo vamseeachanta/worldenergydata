@@ -170,6 +170,11 @@ def test_lease_evidence_distinguishes_published_and_inferred_codes(result):
     assert "75 distinct codes" in html
     assert "40 additional codes" in html
     assert "inferred for lease use" in html
+    assert "Lease applicability is assumed for all 40" in html
+    assert "https://www.data.boem.gov/Well/Borehole/FieldDefinitions.aspx" in html
+    assert (
+        "https://www.data.boem.gov/Leasing/LeaseAreaBlock/FieldDefinitions.aspx" in html
+    )
     assert "BOTM_AREA_CODE" in html
     assert "data/modules/bsee/current/wells/well_data.csv" in html
 

@@ -422,8 +422,9 @@ class BSEESchemas:
                 # protraction metadata (69) share 62 codes, giving 75 in all.
                 # https://www.data.bsee.gov/Main/HtmlPage.aspx?page=leaseListFields
                 # https://www.data.bsee.gov/Mapping/Files/protclip_meta.html
-                # The last 40 codes are inferred for lease use from BOTM_AREA_CODE
-                # in data/modules/bsee/current/wells/well_data.csv (57,533 wells).
+                # Lease applicability is assumed for the last 40 codes. They occur
+                # as BOTM_AREA_CODE in data/modules/bsee/current/wells/well_data.csv
+                # (57,533 wells), which records bottomhole locations.
                 allowed_values=(
                     "AB AC AM AP AT BA BM BS CA CC CD CE CH CP CS DC DD DT EB EC EF EI "
                     "EL EW FM FP GA GB GC GH GI GV HC HE HH HI KC KW LL LP LS LU MA MC "
