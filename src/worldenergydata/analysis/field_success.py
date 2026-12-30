@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import brentq
+from scipy.special import expit
 from scipy.stats import rankdata
 
 from worldenergydata.common.units import MCF_PER_BOE_REPORTING
@@ -149,8 +151,45 @@ def _fold_weights(frame: pd.DataFrame) -> np.ndarray:
     return weights
 
 
+def _binary_errors(draws, adjustment):
+    rate = (draws.sum(axis=1, keepdims=True) - draws) / (draws.shape[1] - 1)
+    forecast = np.clip(rate + adjustment, 0, 1)
+    return ((draws - rate) ** 2).mean(axis=1), ((draws - forecast) ** 2).mean(axis=1)
+
+
+def coverage_power(n: int, covered: int, comparisons: int, odds_ratio: float) -> float:
+    """Illustrative conditional power for one complete, untied rank predictor.
+
+    Use the same leave-one-out ridge fit and Bonferroni threshold as evaluate.
+    Condition both simulations on the observed number covered. At this fixed
+    count both baseline scores are constant, so only the model error varies.
+    """
+    rng = np.random.default_rng(42)
+    ranks = np.arange(n, dtype=float)
+    weights = _fold_weights(pd.DataFrame({"price": ranks}))
+    logits = np.log(odds_ratio) * (ranks - ranks.mean()) / ranks.std()
+    intercept = brentq(lambda a: expit(a + logits).sum() - covered, -50, 50)
+    probability = expit(intercept + logits)
+
+    def gain(draws):
+        baseline, error = _binary_errors(draws, draws @ weights.T)
+        return baseline - error
+
+    y = (ranks < covered).astype(float)
+    null = rng.permuted(np.broadcast_to(y, (49999, n)), axis=1)
+    alternative = (rng.random((50000, n)) < probability).astype(float)
+    observed = gain(alternative[alternative.sum(axis=1) == covered])
+    exceed = len(null) - np.searchsorted(np.sort(gain(null)), observed - 1e-12)
+    return float(np.mean((exceed + 1) * comparisons / (len(null) + 1) <= 0.05))
+
+
 def _scores(
-    y: np.ndarray, weights: np.ndarray, permutations: int, rng, binary: bool
+    y: np.ndarray,
+    weights: np.ndarray,
+    permutations: int,
+    rng,
+    binary: bool,
+    regions: np.ndarray | None = None,
 ) -> dict:
     """Shuffle outcomes and repeat the complete prediction comparison.
 
@@ -158,7 +197,14 @@ def _scores(
     weights. Each fold median is recalculated, including for even training n.
     """
     n = len(y)
-    draws = rng.permuted(np.broadcast_to(y, (permutations + 1, n)), axis=1)
+    source = np.broadcast_to(y, (permutations + 1, n))
+    if regions is None:
+        draws = rng.permuted(source, axis=1)
+    else:
+        draws = source.copy()
+        for region in np.unique(regions):
+            mask = regions == region
+            draws[:, mask] = rng.permuted(source[:, mask], axis=1)
     draws[0] = y
     ordered = np.sort(y)
     # Deleting a value shifts each central order statistic by zero or one.
@@ -174,11 +220,9 @@ def _scores(
     if binary:
         # A hard median (0 or 1) is a weak probability forecast. Also
         # require an improvement over the training frequency under Brier loss.
-        rate = (y.sum() - draws) / (n - 1)
-        forecast = np.clip(rate + adjustment, 0, 1)
         guess = ((draws - medians) ** 2).mean(axis=1)
-        error = ((draws - forecast) ** 2).mean(axis=1)
-        base_rate_error = ((draws[0] - rate[0]) ** 2).mean()
+        baseline, error = _binary_errors(draws, adjustment)
+        base_rate_error = baseline[0]
         gain = np.minimum(guess, base_rate_error) - error
     else:
         residual = draws - medians
@@ -211,6 +255,8 @@ def evaluate(
     if permutations < 1:
         raise ValueError("need positive permutation count")
     rng = np.random.default_rng(seed)
+    # Keep the original pooled draws unchanged when adding the sensitivity.
+    within_rng = np.random.default_rng([seed, 1])
     data = data.reset_index(drop=True)
     results = []
     for group, rows in [("All", data), *data.groupby("region")]:
@@ -235,6 +281,7 @@ def evaluate(
                     guess=np.nan,
                     error=np.nan,
                     p=np.nan,
+                    p_within=np.nan,
                     base_rate_error=np.nan,
                 )
                 results.append(row)
@@ -245,11 +292,19 @@ def evaluate(
                     continue
                 if name != "joint" and name not in CATEGORICAL:
                     row["rho"] = np.corrcoef(rankdata(frame[name]), rankdata(y))[0, 1]
-                row.update(_scores(y, _fold_weights(frame), permutations, rng, binary))
+                weights = _fold_weights(frame)
+                row.update(_scores(y, weights, permutations, rng, binary))
+                if group == "All":
+                    regions = observed.loc[frame.index, "region"].to_numpy()
+                    if len(np.unique(regions)) > 1:
+                        row["p_within"] = _scores(
+                            y, weights, permutations, within_rng, binary, regions
+                        )["p"]
     result = pd.DataFrame(results)
     if result.empty:
         return result
     result["p_adjusted"] = (result.p * result.p.count()).clip(upper=1)
+    result["p_within_adjusted"] = (result.p_within * result.p.count()).clip(upper=1)
     result["verdict"] = np.where(
         (result.error < result.guess)
         & (result.error < result.base_rate_error.fillna(np.inf))

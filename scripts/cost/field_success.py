@@ -2,12 +2,16 @@
 
 From the repository root with the project environment active, run
 
-    git fetch --no-tags origin refs/pull/2955/head refs/pull/2956/head refs/pull/2980/head
+    git fetch --no-tags origin refs/pull/2956/head refs/pull/2980/head
     OPENBLAS_NUM_THREADS=1 python -m scripts.cost.field_success "$TMPDIR/fields" --fetch
 
+Add --check to compare both windows with the published counts and lengths.
 Reuse the saved directory without --fetch. outcomes.csv contains field results
 and comparisons.csv all eligible tests, including counts for absent factors.
-The heads below are fixed. Fetch those commits by ID if the branches advance.
+comparisons60.csv repeats that family with 60 months of Norwegian sales
+in the spend_* and positive_* outcomes. Both retain the original column names.
+The revisions below are fixed, including the merge of #2955. Fetch those
+commits by ID if the branches advance. Use --fetch again for pre-repair caches.
 Regulators can revise exports. The public input vintage is 30 December 2026.
 
 Production and approvals
@@ -42,14 +46,17 @@ Financial inputs
     retrieved from FRED, Federal Reserve Bank of St. Louis. Copyright IMF.
     https://fred.stlouisfed.org/series/PNGASEUUSDM
 
-    All NPVs are inferred. Average available months by year (through
+    Gross capital coverage margins are inferred. Average available months by year (through
     September in 2026), convert nominal NOK at annual rates and restate
     USD by CPI to 2024. Use WTI and Henry Hub for the Gulf, Brent and EU
     gas for Norway. Value all liquids at oil and assume one MMBtu/Mcf.
     Actual local sales terms are unknown. Use either stated budgets paid
     at approval or reported annual investments including pre-approval
-    spend, with annual discounting to approval. Exclude cost floors and
-    the revised Hanz budget. Later investments can raise field output.
+    spend, with annual discounting to approval. Hold the reported investment
+    through startup year plus four fixed when changing the sales window.
+    Price and Norwegian reserve vintages can postdate the approval month.
+    Exclude cost floors and the revised Hanz budget. Later investments
+    can raise field output.
 """
 
 from __future__ import annotations
@@ -67,6 +74,7 @@ import requests
 
 from worldenergydata.analysis.field_success import (
     MIN_FIELDS,
+    coverage_power,
     evaluate,
     paired_npv,
     production_window,
@@ -77,7 +85,7 @@ from worldenergydata.common.units import GasUnits, OilUnits
 
 COST = Path("data/modules/cost")
 HEADS = {
-    2955: "3c1a1e8b933ef53c872ada70d99f8154d0369147",
+    2955: "87045cc013b230a6fe127db10977de9a90f16fcc",
     2956: "1b29d930f36c545a742b88a780e6f85e83f2ab63",
     2980: "d7c6e56d061a3f799125d33e3a16ed71153c9122",
 }
@@ -153,7 +161,37 @@ def branch_tables():
     return register, fields, spend
 
 
-def fetch(directory, promised):
+def fetch_months(directory):
+    """Page through all Norwegian field histories, including unpromised fields."""
+    url = "https://factmaps.sodir.no/api/rest/services/DataService/Data/FeatureServer/7300/query"
+    features = []
+    while True:
+        params = dict(
+            where="prfInformationCarrierKind = 'FIELD' AND prfMonth > 0 AND prfYear >= 1992 AND prfYear <= 2026",
+            outFields="OBJECTID,prfNpdidInformationCarrier,prfYear,prfMonth,prfPrdOilNetMillSm3,prfPrdNGLNetMillSm3,prfPrdCondensateNetMillSm3,prfPrdGasNetBillSm3",
+            returnGeometry="false",
+            f="json",
+            orderByFields="OBJECTID",
+            resultOffset=len(features),
+            resultRecordCount=2000,
+        )
+        response = requests.get(url, params=params, timeout=90)
+        response.raise_for_status()
+        page = response.json()
+        batch = page.get("features")
+        if not batch or (
+            features
+            and batch[0]["attributes"]["OBJECTID"]
+            <= features[-1]["attributes"]["OBJECTID"]
+        ):
+            raise ValueError("incomplete or repeated Sodir field-month page")
+        features.extend(batch)
+        if not page.get("exceededTransferLimit"):
+            break
+    (directory / "field_months.json").write_text(json.dumps({"features": features}))
+
+
+def fetch(directory):
     """Save only regulator exports and price series, outside the checkout."""
     directory.mkdir(parents=True, exist_ok=True)
 
@@ -181,9 +219,8 @@ def fetch(directory, promised):
             id=series,
         )
 
-    codes = ",".join(promised.loc[promised.country == "Norway", "codes"])
+    fetch_months(directory)
     queries = {
-        "monthly": (7300, f"prfMonth > 0 AND prfNpdidInformationCarrier IN ({codes})"),
         "early": (7300, "prfMonth = 0 AND prfYear >= 1992 AND prfYear < 1997"),
         "yearly": (7300, "prfMonth = 0 AND prfYear >= 1997 AND prfYear <= 2010"),
         "yearly2": (7300, "prfMonth = 0 AND prfYear >= 2011 AND prfYear <= 2024"),
@@ -359,7 +396,16 @@ def norwegian_factors(directory, fields):
     return factors
 
 
-def matched_projects(directory, promised, register, norway, markets):
+def norway_months(raw):
+    monthly = products(raw)
+    monthly["code"] = raw.prfNpdidInformationCarrier.astype(str)
+    monthly["month"] = pd.PeriodIndex.from_fields(
+        year=raw.prfYear, month=raw.prfMonth, freq="M"
+    )
+    return monthly[monthly.month <= pd.Period("2026-09")]
+
+
+def matched_projects(directory, promised, register, norway, markets, norwegian_months):
     """The original promise panel. Never divide by a revised reserve."""
     gulf = register[register.REGION.str.startswith("US GOM")].copy()
     gulf["experience"] = gulf.groupby("OPERATOR").FID_YEAR.rank(method="min") - 1
@@ -374,13 +420,7 @@ def matched_projects(directory, promised, register, norway, markets):
     if codes.duplicated().any():
         raise ValueError("approval panels share a field")
     us = gulf_months(directory, codes)
-    raw = facts(directory, "monthly")
-    no = products(raw)
-    no["code"] = raw.prfNpdidInformationCarrier.astype(str)
-    no["month"] = pd.PeriodIndex.from_fields(
-        year=raw.prfYear, month=raw.prfMonth, freq="M"
-    )
-    monthly = pd.concat([us, no], ignore_index=True)
+    monthly = pd.concat([us, norwegian_months], ignore_index=True)
     monthly = monthly[monthly.month <= pd.Period("2026-09")]
     for record in promised.itertuples():
         if record.field == "Utgard":  # Norwegian production vs UK + Norwegian promise
@@ -453,7 +493,36 @@ def matched_projects(directory, promised, register, norway, markets):
         yield row
 
 
-def investment_panel(directory, norway, spend, prices):
+def equal_window(monthly, field, start, approval, costs, prices):
+    """Change only the sales horizon. An incomplete field retains its calendar row."""
+    result = dict(
+        calendar_months=np.nan,
+        spend60_fixed=np.nan,
+        spend60_real=np.nan,
+        positive60_fixed=np.nan,
+        positive60_real=np.nan,
+    )
+    rows = monthly[monthly.code == str(field)]
+    producing = (rows.liquids > 0) | (rows.gas > 0)
+    first = rows.loc[producing & (rows.month.dt.year == start), "month"].min()
+    if pd.isna(first):
+        return result
+    result["calendar_months"] = 61 - first.month
+    window = production_window(rows, str(field), str(first), 5)
+    if window is None:
+        return result
+    pair = paired_npv(approval, window.groupby(window.index.year).sum(), costs, prices)
+    if pair is not None:
+        result.update(
+            spend60_fixed=pair[0],
+            spend60_real=pair[1],
+            positive60_fixed=int(pair[0] > 0),
+            positive60_real=int(pair[1] > 0),
+        )
+    return result
+
+
+def investment_panel(directory, norway, spend, prices, monthly=None):
     """Field-matched reported investment, never combined with approval budgets."""
     raw = facts(directory, "early", "yearly", "yearly2")
     raw = raw[raw.prfInformationCarrierKind == "FIELD"].set_index(
@@ -496,6 +565,11 @@ def investment_panel(directory, norway, spend, prices):
             spend_real=pair[1],
             positive_fixed=int(pair[0] > 0),
             positive_real=int(pair[1] > 0),
+            **(
+                equal_window(monthly, field, start, int(r.approval), costs, prices)
+                if monthly is not None
+                else {}
+            ),
         )
 
 
@@ -503,11 +577,12 @@ def build(directory, promised):
     register, fields, spend = branch_tables()
     markets = {r: annual_prices(directory, r) for r in ("US Gulf", "Norway")}
     norway = norwegian_factors(directory, fields)
+    monthly = norway_months(facts(directory, "field_months"))
     projects = pd.DataFrame(
-        matched_projects(directory, promised, register, norway, markets)
+        matched_projects(directory, promised, register, norway, markets, monthly)
     )
     reported = pd.DataFrame(
-        investment_panel(directory, norway, spend, markets["Norway"])
+        investment_panel(directory, norway, spend, markets["Norway"], monthly)
     )
     # How much does using US rather than European prices change the
     # positive count for the same fields? Henry Hub starts in 1997.
@@ -533,30 +608,82 @@ def build(directory, promised):
     )
 
 
+def equal_month_scores(data, *, permutations=49999):
+    """Repeat the family, substituting 60-month sales only for reported spend."""
+    replacements = {
+        f"{measure}_{scenario}": data[f"{measure}60_{scenario}"]
+        for measure in ("spend", "positive")
+        for scenario in ("fixed", "real")
+    }
+    return evaluate(data.assign(**replacements), OUTCOMES, permutations=permutations)
+
+
+def coverage_lines(data):
+    """Format the paired coverage counts and the original window distribution."""
+    lengths = data.calendar_months.dropna()
+    yield f"{lengths.min():g} to {lengths.max():g} months (median {lengths.median():g})"
+    for title, prefix in (
+        ("60 months from startup", "positive60"),
+        ("Startup year plus four", "positive"),
+    ):
+        real, fixed = data[f"{prefix}_real"], data[f"{prefix}_fixed"]
+        if not real.notna().equals(fixed.notna()):
+            raise ValueError("unpaired price paths in coverage sample")
+        n = real.count()
+        yield f"| {title} | {int(real.sum())}/{n} | {int(fixed.sum())}/{n} |"
+
+
+def check_coverage(data, report):
+    """Reject publication drift, including missing startup dates."""
+    if not data.calendar_months.notna().equals(data.positive_real.notna()):
+        raise ValueError("missing calendar lengths in coverage sample")
+    for line in coverage_lines(data):
+        if line not in report:
+            raise ValueError(f"rebuilt coverage differs from report: {line}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--fetch", action="store_true")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="check the published coverage counts and window lengths",
+    )
     args = parser.parse_args()
     promised = pd.read_csv(COST / "promised_delivered.csv")
     if args.fetch:
-        fetch(args.directory, promised)
+        fetch(args.directory)
     data = build(args.directory, promised)
     scores = evaluate(data, OUTCOMES)
     data.to_csv(args.directory / "outcomes.csv", index=False)
     scores.to_csv(args.directory / "comparisons.csv")
+    equal_month_scores(data).to_csv(args.directory / "comparisons60.csv")
+    print_summary(data, OUTCOMES)
+    print(scores.p.count(), "comparisons")
+    print(scores.loc[scores.verdict == "shown"].to_string())
+    print(*coverage_lines(data), sep="\n")
+    if args.check:
+        check_coverage(data, Path("docs/modules/cost/FIELD_SUCCESS.md").read_text())
+    historical = data.positive_real.dropna()
+    print(
+        "Calendar power at OR 0.28",
+        coverage_power(len(historical), int(historical.sum()), scores.p.count(), 0.28),
+    )
+
+
+def print_summary(data, outcomes):
     for group, rows in [("All", data), *data.groupby("region")]:
-        for key in OUTCOMES:
+        for key in outcomes:
             values = rows[key].dropna()
             print(group, key, len(values), "fields", end=" ")
-            if len(values) and (group == "All" or len(values) >= MIN_FIELDS):
+            if len(values) >= MIN_FIELDS:
                 print(
                     "median", round(values.median(), 4), "positive", (values > 0).sum()
                 )
             else:
                 print()
-    print(scores.p.count(), "comparisons")
-    print(scores.loc[scores.verdict == "shown"].to_string())
 
 
 if __name__ == "__main__":

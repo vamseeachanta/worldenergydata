@@ -1,4 +1,6 @@
-"""Public field study. All examples are invented for these tests."""
+"""Public field study. Model fixtures are synthetic, publication checks use public data."""
+
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -261,3 +263,211 @@ def test_ogor_filters_on_field_and_preserves_distinct_intervals(tmp_path):
     assert result.code.tolist() == ["GC743"]
     assert result.oil.iloc[0] == pytest.approx(20e-6)
     assert result.gas.iloc[0] == pytest.approx(120e-6)
+
+
+def test_sixty_month_sales_keep_costs_and_reject_incomplete_windows(monkeypatch):
+    from scripts.cost import field_success as study
+
+    months = pd.period_range("2000-01", "2005-12", freq="M")
+    raw = pd.DataFrame(
+        dict(
+            prfNpdidInformationCarrier=2,
+            prfInformationCarrierKind="FIELD",
+            prfYear=months.year,
+            prfMonth=months.month,
+            prfPrdOilNetMillSm3=0.0,
+            prfPrdGasNetBillSm3=0.0,
+            prfPrdNGLNetMillSm3=0.0,
+            prfPrdCondensateNetMillSm3=0.0,
+        )
+    )
+    # December startup, reported shut-ins, final sale and a large month 61.
+    raw.loc[[11, 70, 71], "prfPrdOilNetMillSm3"] = [1, 2, 100]
+    annual = raw.groupby("prfYear", as_index=False).first()
+    annual.loc[0, "prfPrdOilNetMillSm3"] = 1
+    monkeypatch.setattr(study, "facts", lambda *_: annual)
+    norway = pd.DataFrame(
+        [
+            dict(
+                field_name="A",
+                first_production_year=2000,
+                first_spend_year=1999,
+                approval=1999,
+                size=3,
+                water_depth_m=30,
+                host="fixed",
+                distance=None,
+                experience=0,
+                reservoir=None,
+            )
+        ],
+        index=[2],
+    )
+    spend = pd.DataFrame(
+        dict(
+            field_id=2,
+            in_history=True,
+            year=range(1999, 2006),
+            nominal_mnok=[10, 0, 0, 0, 0, 0, 999],
+        )
+    )
+    prices = pd.DataFrame(dict(oil=1.0, gas=1.0, nok=1.0), index=range(1999, 2006))
+    prices.at[2005, "oil"] = 3
+
+    def run(rows):
+        monthly = study.norway_months(rows)
+        return next(study.investment_panel(None, norway, spend, prices, monthly))
+
+    result = run(raw)
+    assert result["calendar_months"] == 49
+    assert result["positive_real"] == 0
+    assert result["positive60_real"] == 1
+    assert result["spend60_real"] == pytest.approx(6.2898 * (1 / 1.1 + 6 / 1.1**6) - 10)
+    assert result["spend60_fixed"] == pytest.approx(
+        6.2898 * (1 / 1.1 + 2 / 1.1**6) - 10
+    )
+    for incomplete in (raw.drop(30), raw.drop(70)):
+        row = run(incomplete)
+        assert row["positive_real"] == 0
+        assert pd.isna(row["positive60_real"])
+    raw.loc[11, "prfPrdOilNetMillSm3"] = 0
+    raw.loc[0, "prfPrdOilNetMillSm3"] = 1
+    assert run(raw)["calendar_months"] == 60
+
+
+def test_monthly_fetch_reads_past_the_sodir_page_limit(monkeypatch, tmp_path):
+    from scripts.cost import field_success as study
+
+    offsets = []
+
+    class Page:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return dict(
+                features=[dict(attributes=dict(OBJECTID=len(offsets)))],
+                exceededTransferLimit=len(offsets) == 1,
+            )
+
+    def get(url, params, timeout):
+        assert url.endswith("/7300/query")
+        assert "prfMonth > 0" in params["where"]
+        assert params["orderByFields"] == "OBJECTID"
+        offsets.append(params["resultOffset"])
+        return Page()
+
+    monkeypatch.setattr(study.requests, "get", get)
+    study.fetch_months(tmp_path)
+    assert offsets == [0, 1]
+    assert study.facts(tmp_path, "field_months").OBJECTID.tolist() == [1, 2]
+
+
+def test_within_region_null_preserves_pure_region_signal():
+    data = sample()[["field"]]
+    data["region"] = ["A", "B"] * 5
+    data["size"] = data["share1"] = [0, 1] * 5
+    scores = evaluate(data, ["share1"], permutations=999)
+    size = scores.loc["All", "share1", "size"]
+    assert size.p_adjusted < 0.05
+    assert size.p_within == size.p_within_adjusted == 1
+    mixed = evaluate(sample(), ["share1"], permutations=999)
+    pooled = mixed.loc["All", "share1", "size"]
+    assert pooled.p_within < 1
+    assert pooled.p_within_adjusted == pytest.approx(
+        min(1, pooled.p_within * mixed.p.count())
+    )
+    assert pd.isna(mixed.loc[("A", "share1", "size"), "p_within"])
+
+
+@pytest.mark.slow
+def test_calendar_power_is_limited_even_with_one_complete_predictor():
+    from worldenergydata.analysis.field_success import coverage_power
+
+    assert coverage_power(76, 53, 164, 0.28) == pytest.approx(0.80, abs=0.05)
+    assert coverage_power(76, 53, 164, 0.5) < 0.3
+
+
+@pytest.mark.parametrize(
+    "required",
+    [
+        "No tested factor met the adjusted significance threshold for five-year gross capital coverage. The small samples leave substantial predictive effects unresolved.",
+        "| 60 months from startup | 54/72 | 59/72 |",
+        "| Startup year plus four | 53/76 | 58/76 |",
+        "49 to 60 months (median 54.5)",
+        "80% power only for an odds ratio near 0.28 per standard deviation",
+        "0.657 and 1.000",
+        "merged [#2955]",
+    ],
+)
+def test_report_distinguishes_the_review_sensitivity_from_the_calendar_test(required):
+    doc = Path("docs/modules/cost/FIELD_SUCCESS.md").read_text()
+    assert required in doc
+
+
+def test_no_pooled_decade_estimate(capsys):
+    from scripts.cost import field_success as study
+
+    data = pd.DataFrame(dict(region=["US Gulf"] * 4, share10=[0.754] * 4))
+    study.print_summary(data, ["share10"])
+    output = capsys.readouterr().out
+    assert "median" not in output
+    assert "US Gulf share10 4 fields" in output
+    assert "75.4%" not in Path("docs/modules/cost/FIELD_SUCCESS.md").read_text()
+
+
+def test_report_small_samples_match_the_public_approval_register():
+    from worldenergydata.analysis.field_success import MIN_FIELDS
+
+    projects = pd.read_csv("data/modules/cost/promised_delivered.csv")
+    matched = projects[projects.promised_million.notna() & (projects.field != "Utgard")]
+    decade = matched[matched.years_on_production >= 10]
+    gulf = matched[(matched.country == "USA") & (matched.years_on_production >= 1)]
+    budgets = gulf[gulf.cost_2026_usd_m.notna() & (gulf.field != "Atlantis")]
+    assert len(budgets) == 7 < MIN_FIELDS
+    assert len(decade) == 4 < MIN_FIELDS and set(decade.country) == {"USA"}
+    doc = Path("docs/modules/cost/FIELD_SUCCESS.md").read_text()
+    assert "seven Gulf fields" in doc and "ineligible" in doc
+    assert "four Gulf fields and no Norwegian fields" in doc
+
+
+def test_equal_month_models_exclude_incomplete_fields_and_keep_binary_scoring():
+    from scripts.cost.field_success import OUTCOMES, equal_month_scores
+
+    data = sample()
+    for key in OUTCOMES:
+        if key not in data:
+            data[key] = None
+    data["region"] = "Norway"
+    for scenario in ("real", "fixed"):
+        data[f"spend60_{scenario}"] = [-1, -1, 1, 1, 1, 1, 1, 1, None, None]
+        data[f"positive60_{scenario}"] = [0, 0, 1, 1, 1, 1, 1, 1, None, None]
+        data[f"positive_{scenario}"] = 1
+    scores = equal_month_scores(data, permutations=99)
+    size = scores.loc["Norway", "positive_real", "size"]
+    assert size.n == 8 and size.guess == 0.25
+    assert size.base_rate_error == pytest.approx(12 / 49)
+    assert scores.loc[("Norway", "spend_fixed", "size"), "n"] == 8
+
+
+def test_rebuild_checks_both_price_paths_and_calendar_lengths_against_report():
+    from scripts.cost.field_success import check_coverage
+
+    data = pd.DataFrame(
+        dict(
+            calendar_months=[49, 50, 59, 60],
+            positive_real=[0, 0, 1, 1],
+            positive_fixed=[0, 1, 1, 1],
+            positive60_real=[None, 1, 0, 1],
+            positive60_fixed=[None, 1, 1, 1],
+        )
+    )
+    report = """49 to 60 months (median 54.5)
+| 60 months from startup | 2/3 | 3/3 |
+| Startup year plus four | 2/4 | 3/4 |"""
+    check_coverage(data, report)
+    for key in data:
+        changed = data.copy()
+        changed.loc[3, key] = 0
+        with pytest.raises(ValueError, match="coverage"):
+            check_coverage(changed, report)
