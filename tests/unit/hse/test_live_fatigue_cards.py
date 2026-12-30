@@ -102,6 +102,43 @@ def test_mooring_rejects_stud_link_substitutes(monkeypatch, tmp_path, chain_id):
         bridge.pick_chain_component(catalog)
 
 
+def test_mooring_selects_from_the_production_catalog(monkeypatch, tmp_path):
+    """Replay the selector on the catalog this branch ships (#2490).
+
+    Of 360 chain rows, one is MC-CH-R4-SL-120: studless, 0.0274 x 120^2 x
+    (44 - 0.08 x 120) = 13,572.864 kN, so 13,573 kN (IACS UR W22 Rev.6 Table 5).
+    The largest break load is the stud-link R5 222 mm row, 0.0320 x 222^2 x
+    (44 - 0.08 x 222) = 41,382.789 kN, the row the old fallback picked. With
+    the representative row removed, the production catalog is refused.
+    """
+    monkeypatch.syspath_prepend(str(ROOT / "scripts/demo"))
+    import _mooring_live as bridge
+
+    with open(bridge.COMPONENTS, newline="") as fh:
+        header = fh.readline()
+        rows = fh.readlines()
+    chains = [r for r in rows if r.split(",")[1] == "chain"]
+    assert len(chains) == 360
+    row = bridge.pick_chain_component()
+    assert (row["COMPONENT_ID"], row["LINK_TYPE"], row["GRADE"]) == (
+        "MC-CH-R4-SL-120",
+        "studless",
+        "R4",
+    )
+    assert float(row["SIZE_MM"]) == 120
+    assert float(row["MBL_KN"]) == round(0.0274 * 120**2 * (44 - 0.08 * 120)) == 13573
+    assert sum(r.startswith("MC-CH-R4-SL-120,") for r in rows) == 1
+    largest = max(chains, key=lambda r: float(r.split(",")[4]))
+    assert largest.startswith("MC-CH-R5-ST-222,chain,,222,41383,")
+    assert ",stud-link," in largest
+    catalog = tmp_path / "without_representative.csv"
+    catalog.write_text(
+        header + "".join(r for r in rows if not r.startswith("MC-CH-R4-SL-120,"))
+    )
+    with pytest.raises(RuntimeError, match="missing studless chain MC-CH-R4-SL-120"):
+        bridge.pick_chain_component(catalog)
+
+
 def test_published_mooring_life_matches_the_hand_calculation(tmp_path):
     """Work the published life from the inputs the bridge sends to the solver.
 
