@@ -273,6 +273,9 @@ def test_report_without_start_dates(fields, only_fpso):
     text = report(rows)
     assert "No schedule evidence is available for `new_host_fpso`" in text
     assert ("The median was" in text) == only_fpso
+    status = "was" if only_fpso else "is unavailable"
+    for label in ("Whole project", "2020+"):
+        assert f"- {label} median absolute schedule error {status}" in text
     assert "16.64 USD/boe" in text
 
 
@@ -375,6 +378,16 @@ def test_invalid_dates_and_amounts_cannot_reach_a_report(line):
             backtest([replace(line[0], fid=bad)], cutoff=2020)
         with pytest.raises(ValueError, match="first_oil"):
             _ = replace(line[0], first_oil=bad).lead_years
+
+
+@pytest.mark.parametrize("key", ["fid", "first_oil"])
+def test_missing_year_does_not_hide_an_invalid_other_year(line, key):
+    undated = replace(line[0], fid=None, first_oil=None)
+    assert replace(undated, **{key: np.int32(2017)}).lead_years is None
+    for bad in INVALID_NUMBERS:
+        if bad is not None:
+            with pytest.raises(ValueError, match=key):
+                _ = replace(undated, **{key: bad}).lead_years
 
 
 def test_blank_measurement_columns_and_invalid_register_number(monkeypatch):

@@ -43,6 +43,7 @@ def _performance(label, trials):
 
 
 def _validation(splits):
+    """Render labelled backtest results, including splits with no paired dates."""
     yield "| Test | Scored / eligible | USD/boe | By type | Regression | Frequency | Neighbours |"
     yield "|---|---:|---:|---:|---:|---:|---:|"
     for label, trials in splits:
@@ -63,9 +64,13 @@ def _validation(splits):
             and t.forecast.years is not None
             and t.project.lead_years is not None
         ]
+        metric = f"- {label} median absolute schedule error"
         if errors:
-            unit = "year" if median(errors) == 1 else "years"
-            yield f"- {label} median absolute schedule error was {median(errors):g} {unit} (n={len(errors)})."
+            error = median(errors)
+            unit = "year" if error == 1 else "years"
+            yield f"{metric} was {error:g} {unit} (n={len(errors)})."
+        else:
+            yield f"{metric} is unavailable."
         for t in trials:
             if not t.forecast:
                 yield f"- {label} withheld {t.project.name} because {t.reason}."
