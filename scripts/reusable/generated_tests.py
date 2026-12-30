@@ -435,7 +435,10 @@ class Column(Numeric):
 
 
 def compare_result(actual, expected):
-    """Compare scalar results and dataclass fields, including NaNs and frames."""
+    """Compare results exactly: scalars, dataclass fields, NaNs and frames.
+
+    Arrays must match the expected shape and dtype; no broadcasting.
+    """
     import numpy as np
     import pandas as pd
 
@@ -446,7 +449,9 @@ def compare_result(actual, expected):
     elif isinstance(expected, pd.DataFrame):
         pd.testing.assert_frame_equal(actual, expected, check_exact=True)
     else:
-        np.testing.assert_equal(actual, expected)
+        # strict=True refuses broadcasting: an empty array or a repeated
+        # array must not pass as the expected scalar (NumPy >= 2.0).
+        np.testing.assert_equal(actual, expected, strict=True)
 
 
 class Duration(Numeric):

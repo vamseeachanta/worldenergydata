@@ -280,6 +280,51 @@ def test_accepted_numpy_result_must_match_integer(name, dtype, monkeypatch):
         case.check(dtype, None, monkeypatch)
 
 
+@pytest.mark.parametrize("shape", ["empty", "repeated"])
+def test_accepted_numpy_result_must_keep_scalar_shape(shape, monkeypatch):
+    import numpy as np
+
+    case = generated_tests.Duration(**example("numeric_inputs", "anp_budget"))
+    original = case.invoke()
+
+    def array_result(**kwargs):
+        value = kwargs[case.parameter]
+        if isinstance(value, np.integer):
+            result = original(**{**kwargs, case.parameter: int(value)})
+            return np.array([]) if shape == "empty" else np.array([result, result])
+        return original(**kwargs)
+
+    monkeypatch.setattr(generated_tests.Duration, "invoke", lambda self: array_result)
+    with pytest.raises(AssertionError):
+        case.check("int32", None, monkeypatch)
+
+
+@pytest.mark.parametrize(
+    "actual", ["empty", "repeated", "float_array", "nan_array", "none", "text"]
+)
+def test_compare_result_refuses_a_missing_or_reshaped_result(actual):
+    import numpy as np
+
+    values = {
+        "empty": np.array([]),
+        "repeated": np.array([10, 10]),
+        "float_array": np.array([10.0]),
+        "nan_array": np.array([np.nan]),
+        "none": None,
+        "text": "10",
+    }
+    with pytest.raises(AssertionError):
+        generated_tests.compare_result(values[actual], 10)
+
+
+@pytest.mark.parametrize("dtype", ["int32", "int64"])
+def test_compare_result_accepts_numpy_integer_scalars(dtype):
+    import numpy as np
+
+    generated_tests.compare_result(getattr(np, dtype)(10), 10)
+    generated_tests.compare_result(np.float64("nan"), float("nan"))
+
+
 def test_accepted_numpy_uses_integer_control_for_fractional_baseline(monkeypatch):
     row = example("numeric_inputs", "anp_budget")
     case = generated_tests.Duration(**row, control=3)
