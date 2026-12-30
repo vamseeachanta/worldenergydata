@@ -59,3 +59,27 @@ require reproduction permission. Publication permission remains
 Git and public reports until permission is established. Tests contain only
 labeled synthetic values. Automatic download, scheduling, canonical-unit
 normalization and reference-chain economics remain later slices.
+
+## Alberta and British Columbia clients: address status
+
+The Alberta (`worldenergydata.canada.aer.api_client.AERClient`) and British
+Columbia (`worldenergydata.canada.bcer.api_client.BCERClient`) clients cannot
+refresh at present, so the scorecard row `canada` stays `missing` (issue #2340).
+One request to each address on 18 December 2026 gave:
+
+| Source | Address in the code | Result |
+|---|---|---|
+| Alberta regulator | five report pages in `canada/endpoints.py` (`st37`, `st3`, `st102`, `st1`, `st50`) | 404 |
+| Alberta production portal | `/PublicData/WellInfrastructure` in `canada/aer/api_client.py` | 404 |
+| British Columbia regulator | `maps.bcer.gov.bc.ca` map services | no connection |
+
+The other Petrinex paths follow the same pattern and were not tested. The
+portal page <https://www.petrinex.gov.ab.ca/publicdata> works. The British
+Columbia failure may be specific to the network tested from. The addresses are
+unchanged until their replacements are confirmed.
+
+Both clients refuse a web page served in place of a data file, as the Texas
+client does (#2339). `AERClient.download_file` writes to a `.part` file, refuses
+an HTML page or an empty reply, and leaves any earlier file untouched;
+`BCERClient` refuses an HTML page before parsing JSON. Each error names the
+address and says an HTML page came back.
