@@ -5,8 +5,7 @@ tested analytics: ``cross_basin.compare_peak_rates`` / ``fiscal_sensitivity``
 (per-country ``_FISCAL_REGIMES``, illustrative), ``router.RegionRouter``, and
 ``fdas.core.config.classify_dev_system_by_depth``.
 
-Design (Option A — never label mock as real). Only US/GoM has a real data path
-today; other adapters return MOCK rows. Provenance is FAIL-CLOSED: a region is
+Adapters can supply regulatory or synthetic rows. A region is
 "real" only when every source is in :data:`_REAL_SOURCES`; anything else is
 "seed". Seed rows carry ``data-provenance="seed"`` and the seed badge, so a
 seed row can never render as real. Empty-data regions are SKIPPED with a
@@ -323,7 +322,7 @@ def build_benchmark(
 
 _BADGE = {
     "real": ("badge-real", "Real regulatory data"),
-    "seed": ("badge-seed", "Illustrative seed — not yet ingested"),
+    "seed": ("badge-seed", "Illustrative seed"),
 }
 
 _CSS = """
@@ -612,11 +611,11 @@ def render_benchmark_html(benchmark: dict) -> str:
   </section>
   <div class="disclaimer" id="provenance">
     <strong>Provenance notice.</strong> Rows tagged
-    <span class="badge badge-seed">Illustrative seed — not yet ingested</span>
-    use <strong>synthetic mock data</strong> from the region adapter and must
-    not be read as measured regulatory production. Only rows tagged
-    <span class="badge badge-real">Real regulatory data</span> are sourced from
-    ingested public regulatory records. The <strong>Discounted post-tax CF</strong>
+    <span class="badge badge-seed">Illustrative seed</span>
+    come from regions where the benchmark cannot verify every source tag.
+    These rows may include regulatory records or synthetic data. Rows tagged
+    <span class="badge badge-real">Real regulatory data</span> come from regions
+    where all source tags are recognized. The <strong>Discounted post-tax CF</strong>
     column is discounted post-tax cash flow over <strong>historical production
     only, excluding all capital expenditure</strong> — it is a backward-looking
     cash-flow proxy, not a forward-looking investment NPV. The per-country
@@ -632,7 +631,7 @@ def render_benchmark_html(benchmark: dict) -> str:
         — ingested public regulatory production; fiscal results remain
         simplified approximations.</li>
       <li><span class="badge badge-seed">Illustrative seed</span>
-        — synthetic adapter data, not measured regulatory production.</li>
+        — unverified provenance. Data may be synthetic.</li>
       <li><span class="badge badge-screening">Screening-only</span>
         — registered region with no production rows; no economics row is
         fabricated.</li>

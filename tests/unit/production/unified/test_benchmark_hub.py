@@ -124,7 +124,7 @@ def test_legend_explains_actual_evidence_states(benchmark_facts):
     legend = page.labelled("Evidence badge legend")["text"].lower()
     for label, explanation in (
         ("Real regulatory data", "ingested public regulatory production"),
-        ("Illustrative seed", "synthetic adapter data, not measured"),
+        ("Illustrative seed", "unverified provenance. Data may be synthetic"),
         ("Screening-only", "registered region with no production rows"),
     ):
         items = [
@@ -135,6 +135,26 @@ def test_legend_explains_actual_evidence_states(benchmark_facts):
         assert len(items) == 1
         assert explanation in " ".join(items[0].split())
     assert "reconciled" not in legend
+
+
+def test_nsta_seed_does_not_claim_production_is_synthetic():
+    import pandas as pd
+
+    from worldenergydata.production.unified.benchmark_report import build_benchmark
+    from worldenergydata.production.unified.router import RegionRouter
+    from worldenergydata.ukcs.ukcs import _NstaFrameLoader
+
+    raw = pd.DataFrame(
+        [dict(FIELDNAME="Forties", PERIODYR=2024, PERIODMNTH=1, OILPRODMAS=1000)]
+    )
+    router = RegionRouter()
+    router.get_adapter("ukcs").loader = _NstaFrameLoader(raw)
+    facts = build_benchmark(["ukcs"], router=router)
+    assert facts["rows"][0]["provenance"] == "seed"
+    text = render_benchmark_html(facts)
+    assert "not yet ingested" not in text
+    assert "synthetic mock data" not in text
+    assert "not measured regulatory production" not in text
 
 
 def test_source_footer_acknowledges_mixed_inputs(benchmark_facts):
