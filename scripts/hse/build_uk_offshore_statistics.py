@@ -14,7 +14,7 @@ from worldenergydata.hse.monthly_refresh_fetch import (
     validate_url,
 )
 
-REPORT_TITLE = "Annual offshore statistics and regulatory activity report"
+COVER_TITLE = "offshore statistics and regulatory activity report"
 DATA = Path(__file__).resolve().parents[2] / "data/modules/hse/uk_offshore"
 
 # Coverage of the reviewed 2025 edition, figures 8–10.
@@ -35,8 +35,9 @@ def check_source(reviewed: dict, pdf: bytes, links: list[dict]) -> None:
 
     Reviewed metadata supplies four-digit JSON integer years, an HTTPS URL
     and the SHA-256 digest of the PDF bytes. Listing records have nonempty
-    text and HTTPS URLs. Annual titles must match the report name and year
-    exactly, apart from case, whitespace and an optional (PDF) label.
+    text and HTTPS URLs. Links with the cover title or an hsr filename
+    require the full annual listing title and year, allowing variations
+    in case, whitespace and an optional (PDF) label.
     """
     if not isinstance(reviewed, dict) or not isinstance(links, list):
         raise ValueError("Expected reviewed metadata and a listing array")
@@ -61,14 +62,13 @@ def check_source(reviewed: dict, pdf: bytes, links: list[dict]) -> None:
         if not title or not isinstance(link.get("url"), str):
             raise ValueError("Expected report listing text and URL")
         url = validate_url(link["url"])
-        # A changed title or filename can signal a new edition. Identify
-        # candidates before requiring either to match the reviewed format.
+        # HSE's cover omits the listing's leading "Annual".
         filename = url_filename(url, "pdf").casefold()
         is_hsr = filename.startswith("hsr")
-        if not is_hsr and REPORT_TITLE.casefold() not in title.casefold():
+        if not is_hsr and COVER_TITLE not in title.casefold():
             continue
         edition = re.fullmatch(
-            rf"{REPORT_TITLE} ([0-9]{{4}})(?: \(PDF\))?", title, re.IGNORECASE
+            rf"Annual {COVER_TITLE} ([0-9]{{4}})(?: \(PDF\))?", title, re.IGNORECASE
         )
         if not edition or (is_hsr and filename != f"hsr{edition[1]}.pdf"):
             raise ValueError("Ambiguous report edition in listing, review the tables")

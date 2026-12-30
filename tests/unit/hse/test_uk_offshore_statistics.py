@@ -223,6 +223,7 @@ def test_incomplete_review_preserves_csv(tmp_path, monkeypatch, damage, reviewed
             "2026 Annual offshore statistics and regulatory activity report",
         ),
         ("report.pdf", "New: " + link(2026)["text"]),
+        ("report.pdf", "Offshore Statistics and Regulatory Activity Report 2026"),
         ("hsr2026-revised.pdf", link(2024)["text"]),
         ("hsr2026-revised.pdf", "Revised report"),
     ],
