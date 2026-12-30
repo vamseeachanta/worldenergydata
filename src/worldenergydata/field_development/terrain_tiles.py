@@ -327,9 +327,9 @@ def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
     - ``title``, ``publication_date``, ``download_url`` and ``meta_url`` may
       be absent (returned as None). If present each is nonblank ``str``.
       ``publication_date`` is a calendar ``YYYY-MM-DD`` date. ``download_url``
-      passes :func:`_validate_product` for the staged catalog root and must
-      match the historical HEAD URL for the pinned tile. ``meta_url`` is an
-      HTTPS URL without whitespace or user information.
+      must equal the historical HEAD URL, which must be
+      ``<staged root>historical/<tile>/USGS_13_<tile>_<YYYYMMDD>.tif`` for the
+      row's tile. ``meta_url`` is an HTTPS URL without whitespace or user information.
       Its host must be a nonempty RFC 3986 registered name, IPv4 address
       or bracketed IP literal. An explicit port must be decimal (0–65535).
       The path, query and fragment must use RFC 3986 characters for each
@@ -407,23 +407,8 @@ def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
         re.escape(prefix) + r"[0-9]{8}\.tif", historical
     ):
         raise TerrainFetchError("historical HEAD URL does not identify the pinned tile")
-    if fields["download_url"] is not None:
-        try:
-            _validate_product(
-                {
-                    "sourceId": source_id,
-                    "format": "GeoTIFF",
-                    "sizeInBytes": size,
-                    "downloadURL": fields["download_url"],
-                },
-                root,
-            )
-        except ValueError as exc:
-            raise TerrainFetchError("TNM download URL is not a staged TIFF") from exc
-        if fields["download_url"] != historical:
-            raise TerrainFetchError(
-                "TNM download URL does not match the historical HEAD"
-            )
+    if fields["download_url"] is not None and fields["download_url"] != historical:
+        raise TerrainFetchError("TNM download URL does not match the historical HEAD")
     meta_url = fields["meta_url"]
     if meta_url is not None:
         try:
