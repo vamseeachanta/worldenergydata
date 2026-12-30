@@ -9,7 +9,7 @@ from decimal import Decimal, ROUND_FLOOR
 from pathlib import Path
 from typing import Any, Literal
 
-from worldenergydata.cost.benchmarks import _positive
+from worldenergydata.cost.timeseries.dataset import _positive
 
 
 @dataclass(frozen=True)

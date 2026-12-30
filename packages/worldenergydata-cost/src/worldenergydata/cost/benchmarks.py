@@ -26,7 +26,7 @@ from worldenergydata.cost.reporting.benchmark_report import (
     facts_digest,
     percentile_summary,
 )
-from worldenergydata.cost.timeseries.dataset import SANCTIONED_CSV_COLUMNS
+from worldenergydata.cost.timeseries.dataset import SANCTIONED_CSV_COLUMNS, _positive
 from worldenergydata.cost.timeseries.schema import DisclosureConfidence, SourcePriority
 
 CSV_COLUMNS = (
@@ -108,16 +108,6 @@ def _bound_reason(basis):
 
 def _text(row, column):
     return str(row.get(column, "") or "").strip()
-
-
-def _positive(row, column):
-    try:
-        value = float(_text(row, column))
-    except ValueError:
-        raise ValueError(f"missing or invalid {column}") from None
-    if not isfinite(value) or value <= 0:
-        raise ValueError(f"{column} must be finite and positive")
-    return value
 
 
 def _public_url(value):

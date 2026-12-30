@@ -1,8 +1,80 @@
 """Exact bidirectional reconciliation tests for the Big Foot cost-map pilot."""
 
+import subprocess
+import sys
+from datetime import datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 
+import numpy as np
 import pytest
+
+
+def test_standalone_cost_package_reconciles_and_builds_trace_without_fdas():
+    # Start with a fresh module cache and only the declared workspace packages.
+    script = """
+from importlib.util import find_spec
+from pathlib import Path
+import worldenergydata
+
+worldenergydata.__path__ = [
+    f"packages/worldenergydata-{name}/src/worldenergydata" for name in ("cost", "core")
+]
+assert find_spec("worldenergydata.fdas") is None
+from worldenergydata.cost.timeseries.cost_map import reconcile_big_foot_targets
+from worldenergydata.cost.timeseries.project_trace import build_big_foot_trace
+
+root = Path("data/modules/cost/curated")
+targets = reconcile_big_foot_targets(root)
+trace = {event.event_id: event for event in build_big_foot_trace(root)}
+assert list(targets) == ["evt-000003"]
+assert targets["evt-000003"].target == trace["evt-000003"].money.low_value
+assert trace["evt-000004"].money is None
+"""
+    subprocess.run(
+        [sys.executable, "-B", "-c", script],
+        cwd=Path(__file__).resolve().parents[3],
+        check=True,
+    )
+
+
+def test_project_amounts_require_positive_csv_text_in_both_readers():
+    from worldenergydata.cost.timeseries.cost_map import (
+        _load_big_foot_events,
+        load_big_foot_evidence,
+        reconcile_target_event,
+    )
+    from worldenergydata.cost.timeseries.project_trace import _event_from_source
+
+    root = Path("data/modules/cost/curated")
+    (event,) = _load_big_foot_events(root)
+    evidence = load_big_foot_evidence(root)
+    missing = {k: v for k, v in event.items() if k != "VALUE_MM"}
+    invalid = (
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.int32(4000),
+        float("nan"),
+        None,
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2010, 1, 1),
+        np.datetime64("2010"),
+        1 + 0j,
+        "",
+        "NaN",
+        "inf",
+        "-1",
+        "0",
+        "4_000",
+    )
+    rows = [missing] + [{**event, "VALUE_MM": value} for value in invalid]
+    for row in rows:
+        with pytest.raises(ValueError):
+            reconcile_target_event(row, evidence)
+        with pytest.raises(ValueError):
+            _event_from_source(event, row, root, "prj-000001")
 
 
 def test_bottom_up_rejects_incompatible_currency_basis_scope_or_ownership():
@@ -261,7 +333,6 @@ def test_only_the_sanction_can_be_reconciled_as_project_capex():
 
 def test_platform_figure_is_rejected_even_when_submitted_directly():
     import csv
-    from pathlib import Path
 
     from worldenergydata.cost.timeseries.cost_map import (
         load_big_foot_evidence,

@@ -53,7 +53,7 @@ INPUT_PATHS = (
     ),
     *(
         "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/" + name
-        for name in "cost_map.py cost_map_schema.py project_trace.py".split()
+        for name in "cost_map.py cost_map_schema.py dataset.py project_trace.py".split()
     ),
 )
 CSV_FIELDS = tuple(

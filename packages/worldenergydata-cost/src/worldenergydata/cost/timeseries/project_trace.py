@@ -10,8 +10,8 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from worldenergydata.cost.benchmarks import _positive
 from worldenergydata.cost.timeseries.cost_map_schema import Evidence, MoneyInterval
+from worldenergydata.cost.timeseries.dataset import _positive
 
 _PILOT_GROUP = "vg-cost-map-pilot-000001"
 
