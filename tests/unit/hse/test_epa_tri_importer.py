@@ -152,3 +152,22 @@ def test_fully_mapped_header_logs_no_warning(session, tmp_path, caplog):
     report = importer.column_reports["tri_basic_2021.csv"]
     assert report["unmapped"] == [] and report["shadowed"] == {}
     assert "not stored" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "later,value", [("Total Releases", "25"), (" TOTAL RELEASES ", "")]
+)
+def test_normalized_header_collision_stores_reported_column(
+    session, tmp_path, later, value
+):
+    path = tmp_path / "tri.csv"
+    path.write_text(
+        f"{HEADER},TOTAL RELEASES,{later}\nF1,Plant,Benzene,2020,10,{value}\n",
+        encoding="utf-8",
+    )
+    importer = EPATRIImporter(session)
+    importer.import_file(path)
+    report = importer.column_reports[path.name]
+    assert report["stored"]["TOTAL RELEASES"] == "total_releases_pounds"
+    assert report["shadowed"] == {later: "total_releases_pounds"}
+    assert session.query(ToxicRelease).one().total_releases_pounds == 10.0

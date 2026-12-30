@@ -8,6 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from worldenergydata.field_development.data_availability import DatasetUnavailableError
@@ -37,6 +38,7 @@ def sample():
                 "block": "XX3",
                 "actual": None,
                 "recommended": "spar",
+                "missing": [],
                 "match": None,
             },
             {
@@ -44,6 +46,7 @@ def sample():
                 "block": "XX2",
                 "actual": "tlp",
                 "recommended": "spar",
+                "missing": [],
                 "match": False,
             },
             {
@@ -51,11 +54,14 @@ def sample():
                 "block": "XX1",
                 "actual": "spar",
                 "recommended": "spar",
+                "missing": [],
                 "match": True,
             },
         ],
         "n_total": 3,
         "n_with_actual": 2,
+        "n_scored": 2,
+        "n_unscored": 1,
         "n_matched": 1,
         "top1_match_rate": 0.5,
     }
@@ -189,6 +195,8 @@ def test_all_unknown_actuals_remain_unscored(tmp_path):
         fields=data["fields"][:1],
         n_total=1,
         n_with_actual=0,
+        n_scored=0,
+        n_unscored=1,
         n_matched=0,
         top1_match_rate=0.0,
     )
@@ -365,3 +373,108 @@ def test_cli_resumes_an_identical_partial_bundle(tmp_path):
     (out / "matched_concepts.jsonl").write_bytes(expected["matched_concepts.jsonl"])
     assert module.main(["--repo-root", str(root), "--output", str(out)]) == 0
     assert {p.name: p.read_bytes() for p in out.iterdir()} == expected
+
+
+def test_export_mixed_portfolio(tmp_path, monkeypatch):
+    """Two known actuals, one joined and correct. The rate is 1/1, not 1/2."""
+    from scripts.field_development import build_fdp_portfolio_matched as report
+
+    monkeypatch.setenv("WORLDENERGYDATA_OFFSHORE_ASSETS_DIR", str(tmp_path))
+    curated = tmp_path / "curated"
+    curated.mkdir()
+    (curated / "fields.csv").write_text(
+        "FIELD_NAME,COUNTRY,BLOCK,WATER_DEPTH_M\nAlpha,US,MC124,1000\nBeta,US,GC200,100\n"
+    )
+    (curated / "subseaiq_bsee_block_crosswalk.csv").write_text(
+        "og_field_name,bsee_block_code,host_concept,matched\n"
+        "Alpha,MC123,fixed_jacket,1\nBeta,GC200,fixed_jacket,1\n"
+    )
+    (curated / "subseaiq_hosts.csv").write_text(
+        "host_name,host_concept,tieback_fields\n"
+    )
+    monkeypatch.setattr(report, "OUT_DIR", (tmp_path / SOURCE).parent)
+    report.main()
+    data = json.loads((tmp_path / SOURCE).read_bytes())
+    assert data["n_with_actual"] == 2
+    assert data["n_scored"] == data["n_unscored"] == data["n_matched"] == 1
+    assert data["top1_match_rate"] == 1.0
+    module = exporter()
+    files = module.build_dataset(tmp_path)
+    beta, alpha = map(json.loads, files["matched_concepts.jsonl"].splitlines())
+    assert beta["match"] is True
+    assert alpha["actual"] == "fixed_jacket"
+    assert alpha["recommended"] is alpha["match"] is None
+    assert "missing" not in alpha
+    manifest = json.loads(files["manifest.json"])
+    assert manifest["configs"]["matched_concepts"]["unknown_actual"] == 0
+    assert "failed" in manifest["data_limits"]
+    assert "n_scored" in files["README.md"].decode()
+    data["top1_match_rate"] = 0.5
+    with pytest.raises(module.InvalidSummary, match="top1_match_rate"):
+        module.validate_summary(data)
+
+
+def test_export_all_unjoined(tmp_path):
+    data = sample()
+    data.update(n_scored=0, n_unscored=3, n_matched=0, top1_match_rate=0.0)
+    for row in data["fields"]:
+        row.update(missing=["no catalog record"], recommended=None, match=None)
+    data["fields"][0]["block"] = ""
+    write_source(tmp_path, data)
+    files = exporter().build_dataset(tmp_path)
+    assert all(
+        json.loads(line)["match"] is None
+        for line in files["matched_concepts.jsonl"].splitlines()
+    )
+
+
+@pytest.mark.parametrize("key", ["n_scored", "n_unscored"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        np.inf,
+        np.datetime64("2026-01-01"),
+        np.timedelta64(1, "D"),
+        1j,
+        "1",
+        np.int32(1),
+        -1,
+    ],
+)
+def test_scoring_counts_require_json_integers(key, value):
+    data = sample()
+    data[key] = value
+    module = exporter()
+    with pytest.raises(module.InvalidSummary, match=key):
+        module.validate_summary(data)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda data: data["fields"][1].update(actual="???"),
+        lambda data: data["fields"][0].update(recommended="???"),
+        lambda data: data.pop("n_scored"),
+        lambda data: data.pop("n_unscored"),
+        lambda data: [row.pop("missing") for row in data["fields"]],
+        lambda data: data["fields"][1].update(missing=None),
+        lambda data: data["fields"][1].update(missing="reason"),
+        lambda data: data["fields"][1].update(missing=[False]),
+        lambda data: data["fields"][1].update(missing=[" "]),
+        lambda data: data["fields"][1].update(missing=["failed"], recommended=None),
+        lambda data: data["fields"][0].update(missing=["failed"]),
+        lambda data: data.update(n_scored=3),
+        lambda data: data.update(n_unscored=0),
+    ],
+)
+def test_export_rejects_inconsistent_scoring_evidence(change):
+    data = sample()
+    change(data)
+    module = exporter()
+    with pytest.raises(module.InvalidSummary):
+        module.validate_summary(data)
