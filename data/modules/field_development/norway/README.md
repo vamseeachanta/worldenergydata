@@ -85,12 +85,17 @@ measure forecast accuracy at sanction.
 From the repository root with the project environment active, run
 `python scripts/field_development/build_norway.py` to fetch all five sources.
 Use `--output DIRECTORY` to compare a refresh with this snapshot.
-A refresh stops before writing if a source has no records or if any of
+A refresh stops before writing if a source has no records, if any of
 `prfInvestmentsMillNOK`, `fldRecoverableOE`, `fclWaterDepth` or
-`prfPrdOeNetMillSm3` is absent, entirely blank or contains a nonnumeric or
-infinite value. Individual blanks and published zeros are allowed. At least
-one completed calendar year must have a nonzero investment. Reported CPI
-values must be finite and positive and include the money year.
+`prfPrdOeNetMillSm3` is absent or contains a nonnumeric or infinite value, or
+if any investment row lacks a nonblank `prfInformationCarrier` name. It also
+stops if the built `fields.csv` would have no value at all in
+`recoverable_mmboe_hindsight`, `water_depth_m`, `host_kind`,
+`first_production_year` or `to_date_real_mnok`. That catches a blank source
+column, a blank latest reserve edition, all-zero depths, production or
+investment, and missing facility kinds. Individual blanks and published zeros
+are allowed. Reported CPI values must be finite and positive and include the
+money year.
 
 Both CSVs are staged in the output directory. If the second replacement
 fails, the builder restores the previous `fields.csv` or removes the newly
