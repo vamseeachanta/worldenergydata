@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Optional
 
 from worldenergydata.scheduler.output import (
+    MANIFEST_STAGING_MARKER,
     MANIFEST_STAGING_PREFIX,
     current_output_files,
 )
@@ -170,6 +171,7 @@ def write_success_manifest(
     # previous health record. Let the scheduler record any publication error.
     work = Path(tempfile.mkdtemp(dir=output_dir, prefix=MANIFEST_STAGING_PREFIX))
     try:
+        (work / MANIFEST_STAGING_MARKER).touch()
         staged = work / "manifest.json"
         staged.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         staged.replace(manifest_path)
