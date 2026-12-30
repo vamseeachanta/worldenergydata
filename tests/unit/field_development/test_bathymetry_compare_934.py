@@ -227,15 +227,15 @@ def test_boolean_depths_refused(side):
 
 @pytest.mark.parametrize("side", ["reference", "candidate"])
 def test_negative_depths_are_missing(side):
-    ref = _reference()
-    result = compare_depth_grids(
-        DepthGrid(
-            ref.longitude,
-            ref.latitude,
-            np.full((4, 4), -100 if side == "reference" else 100),
-        ),
-        _candidate(np.full((2, 2), -100 if side == "candidate" else 100)),
-    )
+    # Construction rejects negatives, but the underlying arrays remain writable.
+    reference = _reference()
+    reference.depth_m.fill(100)
+    candidate = _candidate(np.full((2, 2), 100, dtype=np.int32))
+    grid = reference if side == "reference" else candidate
+    grid.depth_m.fill(-100)
+    result = compare_depth_grids(reference, candidate)
+    reason = "reference_incomplete" if side == "reference" else "candidate_missing"
+    assert result["excluded"][reason] == 4
     assert result["paired_cells"] == 0
     assert result["rms_difference_m"] is None
 
