@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import numpy as np
 import pandas as pd
 
@@ -90,10 +92,14 @@ def _well_info(boreholes, reports):
 def well_months(production):
     """Collapse OGOR-A rows by API12 and timezone-free month-start timestamp.
 
+    Supply a DataFrame with API12 identifiers and naive month starts.
     Oil, gas and days accept finite nonnegative reals or numeric CSV text.
-    Days must be whole and fit the month. Unknown measurements cannot prove
-    zero production. A valid positive volume still establishes production.
+    Text must represent zero exactly to count as zero. Days must be whole
+    and fit the month. Invalid measurements are unknown. A valid positive
+    volume still establishes production.
     """
+    if not isinstance(production, pd.DataFrame):
+        raise TypeError("expected an OGOR-A DataFrame")
     date = production["date"]
     if (
         not pd.api.types.is_datetime64_dtype(date)
@@ -114,6 +120,12 @@ def well_months(production):
                 lambda v: v if isinstance(v, str) or _valid_number(v) else np.nan
             )
         numbers = pd.to_numeric(values, errors="coerce").astype(float)
+        # Float conversion can turn nonzero text into zero or fractional
+        # days into whole days. Check those candidates against the source.
+        if values.dtype.kind not in "iuf":
+            check = numbers.between(0, 31 if column == "DAYS_ON_PROD" else 0)
+            exact = values[check].map(lambda v: Decimal(v) if isinstance(v, str) else v)
+            numbers.loc[check] = numbers[check].where(exact.eq(numbers[check]))
         measurements[column] = numbers.where(np.isfinite(numbers) & numbers.ge(0))
     oil = measurements.MON_O_PROD_VOL
     gas = measurements.MON_G_PROD_VOL

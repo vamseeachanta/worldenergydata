@@ -10,6 +10,10 @@ medians did, at 61.6% for dry wells and 43.6% for subsea wells.
 compare trees.** The depth mixes differ. Of 5,137 dry wells, 4,607 were
 in less than 500 ft of water. Only 62 of 914 subsea wells were that shallow.
 
+**Snapshot limitation.** The archived gap counts, confidence flags and
+`split_12m` results are provisional. The tables predate the stricter check
+for zero volumes. See [Sources and rebuild](#sources-and-rebuild).
+
 ## Whole-window uptime within each depth band
 
 These results cover Gulf wells in BSEE production reporting, including
@@ -146,14 +150,18 @@ identifies State Lease 538, Tract 115, No. 2 on submerged state lands.
 * **Producing days**. Keep the largest valid day count among positive-volume
   rows per well-month. Multiple intervals or allocations can overlap, and
   dates of individual days are unknown. This gives a lower bound if intervals
-  ran on different days. The loader removed one exact duplicate in 2009.
+  ran on different days. The original build recorded
+  one exact duplicate removed in 2009.
   There were 30,914 extra producing rows beyond one per producing well-month.
   We retained 32 reported zero-day values on positive-volume rows as zero.
 * **Uptime**. Divide producing days by calendar days in the window and
   multiply by 100. A month is idle only when every interval reports zero
   oil and zero gas. A positive volume in either field establishes production.
   Otherwise a blank, nonnumeric, nonfinite or negative volume leaves that
-  interval unknown. An unknown interval, an absent report or an invalid
+  interval unknown. The uptime reader keeps oil, gas and days as text
+  until validation. A nonzero value that rounds to zero stays unknown,
+  as does a fractional day count that rounds to a whole day.
+  An unknown interval, an absent report or an invalid
   producing-day count (missing, fractional, negative or above the month's
   length) adds one gap per affected month to `missing_months`. Keep the
   calendar days and use only known producing days. The `low_confidence`
@@ -171,7 +179,8 @@ and [end-of-operations reports](https://www.data.bsee.gov/Well/eWellEOR/FieldDef
 by API number. The label applies to the well across all years. The records
 cannot establish its configuration in every month. **Assumption** — we
 interpret `UNDWTR_COMP_STUB` codes C and D as underwater completions.
-BSEE defines the equipment field, but we could not confirm the code list.
+BSEE defines the equipment field. The code list was not independently
+verified for this update.
 
 | Evidence at the well | Assigned label |
 | --- | --- |
@@ -196,10 +205,11 @@ instead gave 84.8% and 84.6%. Both checks cover the same 142 dry wells
 on 15 leases and 285 subsea wells on 93 leases in that band.
 
 **Storm months** (`no_storms`). Remove the following 14 whole months from
-both counts, keeping the original endpoints. This selected set covers major
-Gulf disruptions in [EIA's production history](https://www.eia.gov/todayinenergy/detail.php?id=41613)
-and storms in [BSEE's hurricane updates](https://www.bsee.gov/resources-tools/planning-preparedness/hurricane/hurricane-history).
-It leaves later recovery months in place. It cannot attribute individual
+both counts, keeping the original endpoints. The selected months match
+[EIA's dates for Katrina and Rita](https://www.eia.gov/outlooks/steo/special/pdf/2008_sp_03.pdf#page=9),
+[EIA's production history](https://www.eia.gov/todayinenergy/detail.php?id=41613)
+and [BSEE's hurricane updates](https://www.bsee.gov/resources-tools/planning-preparedness/hurricane/hurricane-history).
+This check leaves later recovery months in place. It cannot attribute individual
 idle days to storms. The remaining sample has 5,130 dry, 914 subsea and
 4,095 unlabelled wells.
 
@@ -229,10 +239,10 @@ percentage points respectively.
 
 ## Sources and rebuild
 
-**Snapshot limitation.** The checked-in tables predate the stricter
-volume check. They record 1,537 gaps in 1,012,404 well-months and 20
-low-confidence wells. The original archives were unavailable for a repeat
-build. Treat the gap counts, confidence flags and split results as provisional.
+The archived [well rows](wells.csv) sum to 1,537 gaps in 1,012,404
+well-months and 20 low-confidence wells. Without the original monthly
+records we cannot tell which zeroes were reported and which came from
+missing fields. The original archives were unavailable for a repeat build.
 Archive digests, duplicate and invalid-row counts, affected-well counts,
 lease counts and tree evidence are as recorded in the original build.
 The [OGOR-A index](https://www.data.bsee.gov/Main/OGOR-A.aspx) lists June 2026, while the fixture and well windows

@@ -165,10 +165,13 @@ def load_ogor_files(paths: Iterable[Path], *, oil_policy: str = "v30") -> pd.Dat
     """Read an iterable of OGOR-A ZIP Paths, including the rolling release.
 
     The default 'v30' policy applies the historical blank-oil rule. 'uptime'
-    preserves raw oil fields so the caller can distinguish blanks from zero.
+    preserves oil, gas and days as text for validation before rounding.
     """
     if _label(oil_policy, "oil_policy") not in ("v30", "uptime"):
         raise ValueError("expected v30 or uptime oil_policy")
+    converters = {"MON_O_PROD_VOL": str}
+    if oil_policy == "uptime":
+        converters.update(MON_G_PROD_VOL=str, DAYS_ON_PROD=str)
     column_names = [
         "LEASE_NUMBER",
         "COMPLETION_NAME",
@@ -212,7 +215,7 @@ def load_ogor_files(paths: Iterable[Path], *, oil_policy: str = "v30") -> pd.Dat
                         },
                         # Raw text: the default NA rules would turn NULL,
                         # NaN or <NA> into a missing value and so into 0 bbl.
-                        converters={"MON_O_PROD_VOL": str},
+                        converters=converters,
                     )
                 if oil_policy == "v30":
                     frame["MON_O_PROD_VOL"] = _parse_oil_volume(frame["MON_O_PROD_VOL"])

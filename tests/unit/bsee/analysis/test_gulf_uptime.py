@@ -508,3 +508,59 @@ def test_month_keys_must_be_complete_month_starts():
     ]:
         with pytest.raises(ValueError, match="month"):
             well_months(prod.assign(date=date))
+
+
+@pytest.mark.parametrize("column", [5, 6, 3], ids=["oil", "gas", "days"])
+def test_archive_rounding_cannot_confirm_zero_or_whole_days(tmp_path, column):
+    from scripts.bsee.build_gulf_uptime import _year
+
+    template = (FIXTURE / "ogoradelimit.csv").read_text().splitlines()[0].split(",")
+    rows = []
+    for month, value in enumerate(
+        ["-1e-999", "1e-999", "0.0", "1.00000000000000001"], 1
+    ):
+        row = template.copy()
+        row[2] = f"2026{month:02}"
+        row[3], row[5], row[6] = "0", "0", "0"
+        if column == 3:
+            row[5] = "1"
+        row[column] = value
+        rows.append(",".join(row))
+    path = tmp_path / "ogoradelimit.zip"
+    with ZipFile(path, "w") as archive:
+        archive.writestr("part.txt", "\n".join(rows))
+    months = _year(path, np.int32(2026))
+    assert months.missing.tolist() == [True, True, False, column == 3]
+
+
+def test_invalid_inputs_are_refused_before_archive_or_calendar_work():
+    from worldenergydata.bsee.analysis.gulf_uptime import well_months
+    from worldenergydata.lower_tertiary.v30_reproducer import load_ogor_files
+
+    prod, _, _ = inputs([(A, "2023-01", 1, 0, 31)], [], [])
+    with pytest.raises(TypeError, match="DataFrame"):
+        well_months(prod.to_dict("series"))
+    for bad in (
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "ns"),
+        pd.Timedelta(0),
+        np.datetime64("2023-01-02"),
+        pd.Timestamp("2023-01-02"),
+        0j,
+        1 + 2j,
+        "invalid",
+    ):
+        with pytest.raises(TypeError, match="DataFrame"):
+            well_months(bad)
+        with pytest.raises(ValueError, match="API"):
+            well_months(prod.assign(API_WELL_NUMBER=pd.Series([bad], dtype=object)))
+        with pytest.raises(ValueError, match="month"):
+            well_months(prod.assign(date=bad))
+        with pytest.raises(TypeError, match="Path"):
+            load_ogor_files([bad])
+        with pytest.raises(ValueError, match="oil_policy"):
+            load_ogor_files([], oil_policy=bad)
