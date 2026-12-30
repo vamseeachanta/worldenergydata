@@ -19,10 +19,8 @@ WITHHELD = (
     "country_centroids.csv",
     "coverage_summary.csv",
     "drilling_rigs.csv",
-    "fields.csv",
     "host_facilities.csv",
     "jackups.csv",
-    "production_facilities.csv",
     "bsee_field_crosswalk.csv",
     "subseaiq_hosts.csv",
     "subseaiq_bsee_block_crosswalk.csv",
@@ -163,7 +161,8 @@ def test_public_payload_is_replaced_by_notice(name):
         load_matched_crosswalk,
     ],
 )
-def test_default_readers_explain_withholding(reader, missing_private_data):
+def test_selected_private_catalog_must_exist(reader, missing_private_data):
+    """A setting that names an absent private catalog is refused, never ignored."""
     with pytest.raises(PrivateDataMissing, match="held privately"):
         reader()
 
@@ -171,7 +170,6 @@ def test_default_readers_explain_withholding(reader, missing_private_data):
 @pytest.mark.parametrize(
     "reader,name",
     [
-        (subseaiq.load_subseaiq_fields, "fields.csv"),
         (load_host_registry, "subseaiq_hosts.csv"),
         (load_matched_crosswalk, "subseaiq_bsee_block_crosswalk.csv"),
     ],
@@ -272,7 +270,7 @@ def test_metadata_does_not_advertise_withheld_payloads():
         (
             "field_development/integrate_angola_catalog.py",
             "build_from_arguments",
-            DatasetUnavailableError,
+            PrivateDataMissing,
         ),
     ],
 )
@@ -298,7 +296,7 @@ def test_default_generators_reject_withheld_input(
             ],
         )
     elif script.endswith("integrate_angola_catalog.py"):
-        arguments = (Namespace(legacy=CURATED / "fields.csv"),)
+        arguments = (Namespace(legacy=None),)
     with pytest.raises(error, match="held privately"):
         getattr(module, function)(*arguments)
 

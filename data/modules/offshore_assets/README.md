@@ -1,9 +1,24 @@
 # Offshore reference data availability
 
-The historical offshore asset data set is held privately pending
-redistribution-terms review. Field, facility, host, rig, jackup, centroid,
-coverage and crosswalk payloads are withheld from this public tree. Notices
-beside the former CSV locations identify the unavailable inputs.
+## World field list of 2014 (public)
+
+[Fields](curated/world_fields_2014.csv) | [Facilities](curated/world_facilities_2014.csv) | [Depth check](curated/world_fields_2014_depth_check.csv) | [Notes](curated/WORLD_FIELDS_2014.md) | [Schema](schema.yaml)
+
+2,149 fields (1,736 with a water depth) and 836 production facilities, **every
+value of 2014** (snapshot 7 August 2014). AceEngineer compiled the rows from
+public web pages; every row cites its subseaiq.com page. The basis for
+publication is the owner's statement of 30 December 2026 that we abstracted
+the data from public websites and hold full rights to it; no other licence is
+claimed. No value is a regulator's value. 282 fields are confirmed by a public
+list (Sodir, BOEM or the world projects table) and 1,725 have no candidate.
+For 244 confirmed fields with a regulator depth, 204 (83.6 %) lie within 5 %.
+
+## Withheld
+
+The rest of the historical offshore asset data set is held privately pending
+redistribution-terms review: host, rig, jackup, centroid, coverage and
+crosswalk payloads are withheld from this public tree. Notices beside the
+former CSV locations identify the unavailable inputs.
 
 The later contractor jackup replacement is also withheld: retained input bytes,
 field-level extraction records and redistribution clearance are not established.
@@ -14,12 +29,14 @@ raises `DatasetUnavailableError` for each withheld public dataset.
 
 ## Loading a private copy
 
+`load_subseaiq_fields()` reads the public 2014 table when no setting is made.
 Set `WORLDENERGYDATA_OFFSHORE_ASSETS_DIR=/path/to/private/offshore_assets`
 to select the directory containing `curated/fields.csv`. Alternatively, set
 `WORLDENERGYDATA_PRIVATE_DATA_DIR=/path/to/private` to select its parent.
-The dataset-specific setting takes precedence. With neither setting, readers
-use `data/modules/offshore_assets` in the repository. A missing catalog or
-placeholder raises `PrivateDataMissing`. Existing explicit CSV inputs remain
+The dataset-specific setting takes precedence. With neither setting, the
+readers of withheld tables look in `data/modules/offshore_assets`, which holds
+no `curated/fields.csv`. A missing catalog or placeholder raises
+`PrivateDataMissing`. Existing explicit CSV inputs remain
 supported; supplying a path does not establish source rights.
 
 ## Independent regulator datasets
@@ -43,7 +60,8 @@ for inputs, method, expected counts and publication limits.
 `catalog_integration_schema.json` and the integration schemas in `schema.yaml`
 define software interfaces; they contain no retained historical asset rows.
 Explicit independent inputs remain supported by the integration API. The
-bundled historical catalog is unavailable to the default command-line reader.
+historical catalog the integration reads (`curated/fields.csv` with its
+digest) is not bundled; the default command-line reader needs a private copy.
 
 Removing current payloads does not remove earlier Git objects or previously
 published external copies. History and external-publication disposition remain

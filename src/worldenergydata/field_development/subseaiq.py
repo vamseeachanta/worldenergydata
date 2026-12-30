@@ -4,8 +4,8 @@
 worldenergydata.field_development.subseaiq
 ==========================================
 
-Loads the SubseaIQ-derived field catalog (the normalized
-``data/modules/offshore_assets/curated/fields.csv``) into the playbook's
+Loads the SubseaIQ-derived field catalog (the public
+``data/modules/offshore_assets/curated/world_fields_2014.csv``) into the playbook's
 :class:`FieldConcept` model, and crosswalks it to BSEE.
 
 **The join key is the BOEM block, not the field name.** BSEE OGOR-A identifies
@@ -16,13 +16,19 @@ connects them. Empirically ~22%+ of SubseaIQ GoM fields match the OGOR field-cod
 set (rises with more OGOR years / a fuller area map; undeveloped discoveries
 never appear in production data).
 
-The historical data set is held privately pending redistribution-terms review.
-Default reads use the configured offshore asset catalog.
+By default the readers use the public 2014 world field list,
+``data/modules/offshore_assets/curated/world_fields_2014.csv`` with
+``world_facilities_2014.csv``: compiled by AceEngineer from public web pages,
+every row citing its subseaiq.com page, snapshot 7 August 2014. Every value is
+of 2014. ``WORLDENERGYDATA_OFFSHORE_ASSETS_DIR`` or
+``WORLDENERGYDATA_PRIVATE_DATA_DIR`` selects a private catalog instead
+(``curated/fields.csv`` and ``curated/production_facilities.csv``).
 """
 
 from __future__ import annotations
 
 import csv
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -72,6 +78,27 @@ AREA_ABBR: dict[str, str] = {
 }
 
 
+PUBLIC_CURATED = (
+    Path(__file__).resolve().parents[3] / "data/modules/offshore_assets/curated"
+)
+PUBLIC_FIELDS = PUBLIC_CURATED / "world_fields_2014.csv"
+PUBLIC_FACILITIES = PUBLIC_CURATED / "world_facilities_2014.csv"
+PUBLIC_SOURCE = (
+    "AceEngineer 2014 world field list (public web pages, subseaiq.com, "
+    "snapshot 2014-08-07)"
+)
+PRIVATE_SOURCE = "SubseaIQ (og-website-db, ~2014)"
+PRIVATE_SETTINGS = (
+    "WORLDENERGYDATA_OFFSHORE_ASSETS_DIR",
+    "WORLDENERGYDATA_PRIVATE_DATA_DIR",
+)
+
+
+def _private_selected() -> bool:
+    """True when a setting names a private catalog; the public table is the default."""
+    return any(os.environ.get(name) for name in PRIVATE_SETTINGS)
+
+
 def _curated_dir() -> Path:
     return offshore_assets_dir() / "curated"
 
@@ -79,7 +106,25 @@ def _curated_dir() -> Path:
 def _curated_fields_path(csv_path: Optional[Path] = None) -> Path:
     if csv_path is not None:
         return require_available_source(csv_path)
-    return _curated_dir() / "fields.csv"
+    if _private_selected():
+        return _curated_dir() / "fields.csv"
+    return PUBLIC_FIELDS
+
+
+def _row_id(row: dict) -> str:
+    """Project id shared by fields and facilities (private or public column name)."""
+    for column in ("FIELD_ID", "FACILITY_ID", "SOURCE_PROJECT_ID"):
+        value = (row.get(column) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _is_gom(row: dict) -> bool:
+    flag = row.get("US_GOM_FLAG")
+    if flag is not None:
+        return flag.strip() == "Y"
+    return (row.get("COUNTRY_CODE") or "").strip() == "US"
 
 
 # SubseaIQ production-facility HOST_TYPE → playbook ConceptType.
@@ -182,22 +227,23 @@ def _float(text: str) -> Optional[float]:
 def _load_facility_picks(
     facilities_csv: Optional[Path] = None,
 ) -> dict[str, tuple[Optional["ConceptType"], Optional[str]]]:
-    """Map field-id → (concept_type, operator) from production_facilities.csv.
+    """Map project id → (concept_type, operator) from the facility table.
 
     A field may have several facilities; the concept is chosen by
     :data:`_CONCEPT_PRIORITY` (subsea-tieback wins — the field ties back to a host).
     Returns ``{field_id: (ConceptType|None, operator|None)}``.
     """
-    path = (
-        require_available_source(facilities_csv)
-        if facilities_csv is not None
-        else _curated_dir() / "production_facilities.csv"
-    )
+    if facilities_csv is not None:
+        path = require_available_source(facilities_csv)
+    elif _private_selected():
+        path = _curated_dir() / "production_facilities.csv"
+    else:
+        path = PUBLIC_FACILITIES
     picks: dict[str, tuple[Optional[ConceptType], Optional[str]]] = {}
     by_field: dict[str, list[tuple[int, ConceptType, Optional[str]]]] = {}
     with open(path, newline="", encoding="utf-8") as fh:
         for row in csv.DictReader(fh):
-            fid = (row.get("FACILITY_ID") or "").strip()
+            fid = _row_id(row)
             ct = HOST_TYPE_MAP.get((row.get("HOST_TYPE") or "").strip().upper())
             if not fid or ct is None:
                 continue
@@ -218,15 +264,17 @@ def load_subseaiq_fields(
     """Load the normalized SubseaIQ field catalog as :class:`FieldConcept` objects.
 
     Args:
-        csv_path: Path to ``fields.csv``; defaults to the configured catalog.
-        enrich_facilities: If True, join ``production_facilities.csv`` on the
-            project id to fill ``concept_type`` (from HOST_TYPE) and ``operator``.
+        csv_path: Path to a field table; defaults to the public 2014 table, or
+            to ``curated/fields.csv`` of a private catalog a setting selects.
+        enrich_facilities: If True, join the facility table on the project id
+            to fill ``concept_type`` (from HOST_TYPE) and ``operator``.
         facilities_csv: Override path for the facilities file.
 
     Returns:
         One :class:`FieldConcept` per field (rows with an empty name are skipped).
     """
     path = _curated_fields_path(csv_path)
+    source = PUBLIC_SOURCE if path == PUBLIC_FIELDS else PRIVATE_SOURCE
     picks = _load_facility_picks(facilities_csv) if enrich_facilities else {}
     out: list[FieldConcept] = []
     with open(path, newline="", encoding="utf-8") as fh:
@@ -234,18 +282,24 @@ def load_subseaiq_fields(
             name = (row.get("FIELD_NAME") or "").strip()
             if not name:
                 continue
-            fid = (row.get("FIELD_ID") or "").strip()
+            fid = _row_id(row)
             concept_type, operator = picks.get(fid, (None, None))
+            fluid = row.get("RESERVE_TYPE")
+            if fluid is None:
+                fluid = (row.get("FLUID") or "").replace("_", "/")
+            first_oil = row.get("PRODUCTION_START")
+            if first_oil is None:
+                first_oil = row.get("FIRST_PRODUCTION_YEAR")
             out.append(
                 FieldConcept(
                     name=name,
                     operator=operator,
                     region=(row.get("COUNTRY") or None),
                     water_depth_m=_float(row.get("WATER_DEPTH_M")),
-                    fluid_type=_fluid_from_reserve_type(row.get("RESERVE_TYPE", "")),
+                    fluid_type=_fluid_from_reserve_type(fluid),
                     concept_type=concept_type,
-                    year_first_oil=_year(row.get("PRODUCTION_START")),
-                    data_source="SubseaIQ (og-website-db, ~2014)",
+                    year_first_oil=_year(first_oil),
+                    data_source=source,
                 )
             )
     return out
@@ -261,8 +315,9 @@ def build_bsee_crosswalk(
     Args:
         bsee_field_codes: BSEE field codes (e.g. OGOR-A field-code column values
             like ``"GC254"``, ``"WD030"``). Parsed to ``(area, block)`` keys.
-        csv_path: ``fields.csv`` path; defaults to the configured catalog.
-        gom_only: If True (default), only crosswalk rows flagged US_GOM.
+        csv_path: Field table path; defaults as for :func:`load_subseaiq_fields`.
+        gom_only: If True (default), only US Gulf rows: ``US_GOM_FLAG`` is ``Y``
+            where the column exists, otherwise ``COUNTRY_CODE`` is ``US``.
 
     Returns:
         One :class:`CrosswalkRow` per (GoM) SubseaIQ field.
@@ -277,7 +332,7 @@ def build_bsee_crosswalk(
             name = (row.get("FIELD_NAME") or "").strip()
             if not name:
                 continue
-            if gom_only and (row.get("US_GOM_FLAG") or "").strip() != "Y":
+            if gom_only and not _is_gom(row):
                 continue
             block = (row.get("BLOCK") or "").strip()
             key = bsee_block_key(block)

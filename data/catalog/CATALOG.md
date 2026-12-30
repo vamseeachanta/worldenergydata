@@ -1,4 +1,4 @@
-# Dataset catalog, 2026-12-21
+# Dataset catalog, 2026-12-30
 
 See [curation records](curation.yml) for sources, licences, owners and gaps.
 Run `python scripts/curation_report.py --json` for all fields and past entries.
@@ -107,8 +107,8 @@ Historical counts come from earlier inventories.
 | `cost/staging/americas-2016-2026.csv` | 33 | draft | current 2026-11-12 |
 | `cost/staging/asia-pacific-caspian-2016-2026.csv` | 43 | draft | current 2026-11-12 |
 | `cost/staging/europe-2016-2026.csv` | 66 | draft | current 2026-11-12 |
-| `eia/weekly/gas_storage_weekly.csv` | 885 | draft | current 2026-12-19 |
-| `eia/weekly/petroleum_weekly.csv` | 2,307 | draft | current 2026-12-19 |
+| `eia/weekly/gas_storage_weekly.csv` | 885 | draft | stale 2026-12-19 |
+| `eia/weekly/petroleum_weekly.csv` | 2,307 | draft | stale 2026-12-19 |
 | `facility_specs/curated/fpso_basic_info.csv` | not established | draft / withheld | unknown |
 | `facility_specs/curated/fpso_riser_info.csv` | not established | draft / withheld | unknown |
 | `facility_specs/curated/mooring_facility_matrix.csv` | 21 | draft | unknown |
@@ -135,7 +135,7 @@ Historical counts come from earlier inventories.
 | `hse/offshore/source_registry.json` | 11 | draft | stale 2026-10-17 |
 | `hse/offshore/source_review.json` | 5 | draft | on_demand 2026-10-17 |
 | `hse/safety_alerts/safety_alert_index.csv` | 618 | draft | current 2026-12-19 |
-| `hse/source_inventory.yml` | 38 | draft | current 2026-11-12 |
+| `hse/source_inventory.yml` | 38 | draft | stale 2026-11-12 |
 | `hse/source_inventory.yml#bsee_incident_investigations` | 1,987 | draft / external | stale 2026-02-16 |
 | `hse/source_inventory.yml#bsee_incident_statistics` | not established | draft / external | unknown |
 | `hse/source_inventory.yml#bsee_incs` | 51,872 | draft / external | stale 2026-02-16 |
@@ -179,15 +179,16 @@ Historical counts come from earlier inventories.
 | `offshore_assets/curated/country_centroids.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/coverage_summary.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/drilling_rigs.csv` | not established | draft / withheld | unknown |
-| `offshore_assets/curated/fields.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/host_facilities.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/jackups.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/lt_reserves_discovery.csv` | 11 | draft | current 2026-12-18 |
 | `offshore_assets/curated/lt_reserves_discrepancies.csv` | 3 | draft | current 2026-12-18 |
-| `offshore_assets/curated/production_facilities.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/subseaiq_bsee_block_crosswalk.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/subseaiq_hosts.csv` | not established | draft / withheld | unknown |
 | `offshore_assets/curated/support_fleet.csv` | 30 | curated | current 2026-12-16 |
+| `offshore_assets/curated/world_facilities_2014.csv` | 836 | draft | static 2026-12-30 |
+| `offshore_assets/curated/world_fields_2014.csv` | 2,149 | draft | static 2026-12-30 |
+| `offshore_assets/curated/world_fields_2014_depth_check.csv` | 244 | draft | on_demand 2026-12-30 |
 | `offshore_value_chain/curated/company_financials.csv` | 159 | draft | current 2026-12-18 |
 | `offshore_value_chain/curated/company_metrics.csv` | 23 | draft | current 2026-12-18 |
 | `offshore_value_chain/curated/company_reported_production.csv` | 110 | draft | current 2026-12-18 |
