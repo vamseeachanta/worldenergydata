@@ -14,7 +14,7 @@ Examples:
 """
 
 import json
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from enum import Enum
 from pathlib import Path
 from typing import Optional
@@ -61,8 +61,6 @@ class ExportFormat(str, Enum):
 
     csv = "csv"
     json = "json"
-    excel = "excel"
-    parquet = "parquet"
 
 
 @scrape_app.command("uscg")
@@ -180,15 +178,16 @@ def scrape_uscg(
 
             except ImportError as e:
                 progress.update(task, completed=100)
-                console.print(
-                    f"[yellow]Warning:[/yellow] Could not import USCG scraper: {e}"
-                )
+                console.print(f"[red]Error:[/red] Could not import USCG scraper: {e}")
                 console.print(
                     "[dim]Required dependencies: pdfplumber, beautifulsoup4, tenacity[/dim]"
                 )
+                raise typer.Exit(1) from e
 
         console.print("\n[green]USCG scraping completed[/green]")
 
+    except typer.Exit:
+        raise
     except Exception as e:
         console.print(f"[red]Error:[/red] {str(e)}")
         if verbose:
@@ -331,7 +330,7 @@ def db_init(
         False, "--dev-mode", help="Use SQLite schema for development"
     ),
     dry_run: bool = typer.Option(
-        False, "--dry-run", help="Print SQL without executing"
+        False, "--dry-run", help="Preview initialization without modifying the database"
     ),
     verbose: bool = typer.Option(
         False, "--verbose", "-v", help="Enable verbose output"
@@ -397,6 +396,10 @@ def db_init(
 
                 db_path = _resolve_db_path(db_url)
 
+                if dry_run:
+                    console.print(f"DRY RUN - would initialize {db_path}")
+                    return
+
                 if force and db_path.exists():
                     db_path.unlink()
 
@@ -419,9 +422,8 @@ def db_init(
                 console.print(f"\nDatabase: {db_path}")
                 console.print("[green]Database initialized successfully[/green]")
 
-            except Exception as e:
+            finally:
                 progress.update(task, completed=100)
-                console.print(f"[yellow]Warning:[/yellow] Initialization failed: {e}")
 
     except typer.Exit:
         raise
@@ -510,14 +512,13 @@ def db_migrate(
                 finally:
                     conn.close()
 
-            except (ImportError, Exception) as e:
-                if not isinstance(e, typer.Exit):
-                    console.print(f"[yellow]Warning:[/yellow] {e}")
-
-            progress.update(task, completed=True)
+            finally:
+                progress.update(task, completed=True)
 
         console.print("\n[green]Migrations completed successfully[/green]")
 
+    except typer.Exit:
+        raise
     except Exception as e:
         console.print(f"[red]Error:[/red] {str(e)}")
         raise typer.Exit(1)
@@ -681,35 +682,67 @@ def stats(
 
 @app.command()
 def export(
-    export_format: ExportFormat = typer.Argument(
-        ..., help="Export format (csv, json, excel, parquet)"
-    ),
+    export_format: ExportFormat = typer.Argument(..., help="Export format (csv, json)"),
     output: Path = typer.Option(..., "--output", "-o", help="Output file path"),
     source: DataSource = typer.Option(
         DataSource.all, "--source", "-s", help="Data source to export"
     ),
     start_date: Optional[str] = typer.Option(
-        None, "--start-date", help="Start date filter (YYYY-MM-DD)"
+        None, "--start-date", help="First calendar day to include (YYYY-MM-DD)"
     ),
     end_date: Optional[str] = typer.Option(
-        None, "--end-date", help="End date filter (YYYY-MM-DD)"
+        None, "--end-date", help="Last calendar day to include (YYYY-MM-DD)"
     ),
     limit: Optional[int] = typer.Option(
-        None, "--limit", help="Limit number of records to export"
+        None, "--limit", min=1, help="Limit number of records to export"
     ),
     verbose: bool = typer.Option(
         False, "--verbose", "-v", help="Enable verbose output"
     ),
 ) -> None:
     """
-    Export marine safety incident data to various formats.
+    Export incidents to CSV or JSON, newest first.
+
+    Both dates include the full day as recorded. Omit either bound to leave
+    that side open. A positive integer limit applies after filtering. An empty
+    result replaces the output with a CSV header or an empty JSON array.
 
     Examples:
         worldenergydata marine-safety export csv --output incidents.csv
         worldenergydata marine-safety export json --output incidents.json --source uscg
-        worldenergydata marine-safety export excel --output report.xlsx --start-date 2020-01-01
-        worldenergydata marine-safety export parquet --output data.parquet --limit 1000
     """
+    from pandas.api.types import is_integer
+
+    from worldenergydata.common.validation import DateRangeSchema
+
+    # Direct callers bypass Typer's argument conversion.
+    for name, value, expected in (
+        ("format", export_format, ExportFormat),
+        ("output", output, Path),
+        ("source", source, DataSource),
+        ("verbose", verbose, bool),
+    ):
+        if not isinstance(value, expected):
+            raise typer.BadParameter(f"Expected {expected.__name__} for {name}")
+    if limit is not None:
+        if not is_integer(limit) or limit < 1:
+            raise typer.BadParameter("--limit must be a positive integer")
+        limit = int(limit)
+
+    first = date.min.isoformat() if start_date is None else start_date
+    last = date.max.isoformat() if end_date is None else end_date
+    try:
+        dates = DateRangeSchema.model_validate_strings(
+            {"start_date": first, "end_date": last}, strict=True
+        )
+        # The schema also parses numeric timestamps. Require literal ISO dates.
+        if (dates.start_date.isoformat(), dates.end_date.isoformat()) != (first, last):
+            raise ValueError
+    except ValueError as exc:
+        raise typer.BadParameter(
+            "Expected ordered calendar dates in YYYY-MM-DD format"
+        ) from exc
+
     try:
         console.print(
             Panel(
@@ -718,7 +751,7 @@ def export(
                 f"Output: {output}\n"
                 f"Source: {source.value}\n"
                 f"Start Date: {start_date or 'All'}\n"
-                f"End Date: {end_date or 'Current'}\n"
+                f"End Date: {end_date or 'All'}\n"
                 f"Limit: {limit or 'None'}",
                 border_style="cyan",
             )
@@ -766,9 +799,14 @@ def export(
                             query += " AND incident_date >= ?"
                             params.append(start_date)
 
-                        if end_date:
-                            query += " AND incident_date <= ?"
-                            params.append(end_date)
+                        # Seeded ISO timestamps sort after their date prefix.
+                        # Stop at the next midnight unless the range is open
+                        # or already ends on the last representable date.
+                        if dates.end_date < date.max:
+                            query += " AND incident_date < ?"
+                            params.append(
+                                (dates.end_date + timedelta(days=1)).isoformat()
+                            )
 
                         query += " ORDER BY incident_date DESC"
 
@@ -780,42 +818,29 @@ def export(
                         cur.execute(query, params)
                         rows = cur.fetchall()
 
-                        if rows:
-                            columns = [desc[0] for desc in cur.description]
-                            records = [dict(zip(columns, row)) for row in rows]
-                            records_exported = len(records)
+                        columns = [desc[0] for desc in cur.description]
+                        records = [dict(row) for row in rows]
+                        records_exported = len(records)
 
-                            output.parent.mkdir(parents=True, exist_ok=True)
-
+                        output.parent.mkdir(parents=True, exist_ok=True)
+                        if output.exists() and output.samefile(db_path):
+                            raise ValueError(
+                                "Output would overwrite the incident database"
+                            )
+                        with output.open("w", newline="", encoding="utf-8") as f:
                             if export_format == ExportFormat.csv:
-                                with open(
-                                    output, "w", newline="", encoding="utf-8"
-                                ) as f:
-                                    writer = csv_mod.DictWriter(f, fieldnames=columns)
-                                    writer.writeheader()
-                                    writer.writerows(records)
-                            elif export_format == ExportFormat.json:
-                                with open(output, "w", encoding="utf-8") as f:
-                                    json.dump(records, f, indent=2, default=str)
+                                writer = csv_mod.DictWriter(f, fieldnames=columns)
+                                writer.writeheader()
+                                writer.writerows(records)
                             else:
-                                # For excel/parquet, fall back to csv
-                                with open(
-                                    output, "w", newline="", encoding="utf-8"
-                                ) as f:
-                                    writer = csv_mod.DictWriter(f, fieldnames=columns)
-                                    writer.writeheader()
-                                    writer.writerows(records)
-
+                                json.dump(records, f, indent=2, default=str)
                     finally:
                         conn.close()
 
                     progress.update(task, advance=50)
 
                 else:
-                    progress.update(task, advance=80)
-                    console.print(
-                        "[yellow]No database found. Run 'db init' first.[/yellow]"
-                    )
+                    raise FileNotFoundError("No database found. Run 'db init' first.")
 
             except Exception as e:
                 progress.update(task, completed=100)

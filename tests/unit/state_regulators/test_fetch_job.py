@@ -363,3 +363,39 @@ def test_cache_write_refuses_file_and_pending_symlinks(
         assert not target.exists()
     else:
         assert target.read_bytes() == b"preserved"
+
+
+def test_projection_after_budget_reduction(tmp_path):
+    fetcher = Fetcher(
+        FetchConfig(tmp_path, "records", budget_requests=1), [], clock=lambda: 1040
+    )
+    fetcher.store.state["hosts"]["records.example"] = {
+        "attempts": [1000, 1020, 1040],
+        "next_at": 1060,
+    }
+    assert fetcher.project(["https://records.example/a"])["estimated_seconds"] == 60
+    assert fetcher.store.state["hosts"]["records.example"]["attempts"] == [
+        1000,
+        1020,
+        1040,
+    ]
+
+
+def test_projection_shares_time_across_hosts_in_request_order(tmp_path):
+    fetcher = Fetcher(FetchConfig(tmp_path, "records"), [])
+    urls = [f"https://{host}.example/{n}" for n in (1, 2) for host in ("a", "b")]
+    assert fetcher.project(urls)["estimated_seconds"] == 2
+    assert fetcher.project(sorted(urls))["estimated_seconds"] == 4
+    assert fetcher.store.state["hosts"] == {}
+
+
+def test_cli_refuses_null_terms_time(tmp_path, monkeypatch, capsys):
+    config = settings(tmp_path, "https://records.example")
+    config["terms"][0]["checked_at"] = None
+    monkeypatch.setenv("STATE_FETCH_EXECUTION_ROLE", "regulator-fetch")
+    path = tmp_path / "input.json"
+    path.write_text(json.dumps(config))
+    with pytest.raises(SystemExit) as refused:
+        main([str(path)])
+    assert refused.value.code == 1
+    assert "Collection refused" in capsys.readouterr().err

@@ -11,25 +11,41 @@ from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import urlsplit
 
+from .http import check_length
+
 
 def validate_response(
     url: str, payload: bytes, headers: Mapping[str, str], status: int = 200
 ) -> None:
     """Qualify reuse before writing, including old cache objects.
 
+    Accept a nonblank URL or file name, nonempty bytes, HTTP 200 and text
+    headers checked by check_length. Data files must not contain HTML.
     RFC 9110 (2022), sections 8.3 and 15.3.1 define media type and 200 OK.
     Issue #1301 requires nonempty bodies and rejects error representations.
     No source-specific minimum size is assumed.
     """
-    if status != 200:
-        raise ValueError("Cannot cache a non-200 response")
-    if not payload:
-        raise ValueError("Cannot cache an empty payload")
-    media = {k.lower(): v for k, v in headers.items()}.get("content-type", "")
+    if not isinstance(url, str) or not url.strip() or not isinstance(payload, bytes):
+        raise ValueError("Expected a source name and response bytes")
+    check_length(len(payload), headers, status)
+    fields = {k.lower(): v for k, v in headers.items()}
+    media = fields.get("content-type", "")
     media = media.split(";", 1)[0].strip().lower()
-    text = payload.lstrip().lower()
-    html = media in {"text/html", "application/xhtml+xml"} or text.startswith(
-        (b"<!doctype html", b"<html", b"<head", b"<body", b"<title", b"<h1")
+    text = payload.lstrip().removeprefix(b"\xef\xbb\xbf").lstrip().lower()
+    # HTML permits whitespace and comments after the optional UTF-8 BOM.
+    start = 0
+    while text.startswith(b"<!--", start):
+        end = text.find(b"-->", start + 4)
+        if end < 0:
+            break
+        start = end + 3
+        while start < len(text) and text[start] in b" \t\n\r\f":
+            start += 1
+    text = text[start:]
+    html = (
+        media in {"text/html", "application/xhtml+xml"}
+        or text.startswith((b"<html", b"<head", b"<body", b"<title", b"<h1"))
+        or re.match(rb"<!doctype[ \t\n\r\f]+html\b", text) is not None
     )
     suffix = Path(urlsplit(url).path).suffix.lower()
     if suffix in {".csv", ".zip", ".txt", ".xls", ".xlsx"} and html:

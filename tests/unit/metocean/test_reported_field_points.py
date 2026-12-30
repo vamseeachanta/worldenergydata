@@ -1,0 +1,103 @@
+"""Offline contract tests for dated, reported metocean field points (issue #2569)."""
+
+import copy
+
+import pytest
+
+from worldenergydata.metocean.reported_field_points import (
+    PUBLISHED,
+    REPORTED,
+    UNKNOWN,
+    hmax_over_hs,
+    load_field_points,
+    quantity,
+    validate_field_points,
+)
+
+
+@pytest.fixture(scope="module")
+def data():
+    return load_field_points()
+
+
+def _demosath(data):
+    return next(r for r in data["field_points"] if r["id"].startswith("demosath_"))
+
+
+def test_packaged_file_validates(data):
+    assert data["schema_version"] == 1
+    assert set(data["allowed_status"]) == {PUBLISHED, REPORTED}
+    validate_field_points(data)
+
+
+def test_every_row_has_source_url_and_retrieval_date(data):
+    for row in data["field_points"]:
+        assert row["source_url"].startswith("https://")
+        assert row["source_publisher"]
+        assert row["source_licence"]
+        assert len(row["retrieval_date"]) == 10  # ISO date
+
+
+def test_status_is_published_or_reported_not_verified(data):
+    for row in data["field_points"]:
+        assert row["status"] in {PUBLISHED, REPORTED}
+        for item in row["quantities"]:
+            assert item["status"] in {PUBLISHED, REPORTED}
+            assert item["unit"]
+
+
+def test_demosath_storm_values_are_reported_not_verified(data):
+    row = _demosath(data)
+    assert row["date"] == "2026-12-20"
+    assert row["retrieval_date"] == "2026-12-21"
+    # No primary source found yet: nothing may be presented as verified.
+    assert row["status"] == REPORTED
+    assert row["primary_source_search"]["outcome"].startswith("no primary source")
+    assert all(item["status"] == REPORTED for item in row["quantities"])
+    assert quantity(row, "Hmax")["value"] == 13.75
+    assert quantity(row, "Hs")["value"] == 8.28
+    assert quantity(row, "U_peak") == {
+        "name": "peak_wind_speed",
+        "symbol": "U_peak",
+        "value": 130.0,
+        "unit": "km/h",
+        "status": REPORTED,
+    }
+
+
+def test_unknown_metadata_is_marked_unknown(data):
+    row = _demosath(data)
+    for key in (
+        "wind_averaging_period",
+        "wind_height",
+        "wave_record_length",
+        "wave_measurement_location",
+        "latitude_deg",
+        "longitude_deg",
+    ):
+        assert row[key] == UNKNOWN
+
+
+def test_hmax_over_hs_is_computed_and_stated(data):
+    row = _demosath(data)
+    assert hmax_over_hs(row) == 1.66
+    assert row["hmax_over_hs_stated"] == 1.66
+
+
+@pytest.mark.parametrize(
+    "mutate, message",
+    [
+        (lambda r: r.update(source_url=""), "source_url"),
+        (lambda r: r.update(retrieval_date=""), "retrieval_date"),
+        (lambda r: r.update(status="verified"), "bad status"),
+        (lambda r: r.update(wave_record_length=""), "wave_record_length"),
+        (lambda r: r["quantities"][0].update(status=PUBLISHED), "published quantity"),
+        (lambda r: r.update(status=PUBLISHED), "primary source"),
+        (lambda r: r.update(hmax_over_hs_stated=1.5), "Hmax/Hs"),
+    ],
+)
+def test_validator_rejects_bad_rows(data, mutate, message):
+    bad = copy.deepcopy(data)
+    mutate(_demosath(bad))
+    with pytest.raises(ValueError, match=message):
+        validate_field_points(bad)

@@ -43,14 +43,10 @@ DISFAVOURED = 0.15
 # Region (the SubseaIQ ``COUNTRY`` value) → basin archetype. Lower-cased keys;
 # unmapped regions fall through to a neutral prior.
 #
-# NOTE: the only available granularity is the COUNTRY value, so ``us`` is mapped
-# to the Gulf of Mexico archetype — the overwhelming majority of US offshore
-# fields. A handful of non-GoM US fields (Pacific OCS off California; Beaufort
-# Sea / Cook Inlet in Alaska) therefore receive the GoM development-culture prior,
-# which is wrong for those regions. Impact is small (~0.3% of the catalog, mostly
-# shallow Arctic fields where depth feasibility dominates the 0.18-weight
-# region_fit) and is accepted at screening fidelity; revisit if a sub-area or
-# block signal becomes available to disambiguate US offshore basins.
+# For scoring, US fields without a resolved block still receive the Gulf
+# prior. This approximation can misclassify Pacific or Alaska fields.
+# Satellite matching uses the more specific location when region_from_block
+# identifies a Gulf area. A shared scoring prior cannot establish a match.
 _REGION_TO_BASIN: dict[str, str] = {
     "us": "gom",
     "gulf of mexico": "gom",
@@ -145,7 +141,7 @@ BASIN_AFFINITY: dict[str, dict[ConceptType, float]] = {
 
 def region_to_basin(region: str | None) -> str | None:
     """Map a SubseaIQ region/country to a basin archetype, or None if unmapped."""
-    if not region:
+    if not isinstance(region, str):
         return None
     return _REGION_TO_BASIN.get(region.strip().lower())
 
