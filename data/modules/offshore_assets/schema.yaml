@@ -978,11 +978,6 @@ datasets:
     description: Discovery year after documented corrections
     unit: year
     required: false
-  - name: FIRST_PRODUCTION_YEAR
-    type: integer
-    description: First production year, actual or planned as of 2014
-    unit: year
-    required: false
   - name: HOST_TYPE
     type: string
     description: Project host types in the field list, semicolon separated

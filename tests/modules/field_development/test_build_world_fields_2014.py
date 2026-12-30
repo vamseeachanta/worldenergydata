@@ -173,6 +173,39 @@ def test_rebuild_applies_snapshot_corrections_before_publication():
     assert corrected.COUNTRY_CODE.tolist() == ["CG"] * 3
 
 
+def test_rebuild_fixes_kaliakra_and_zapffe_and_withholds_first_production():
+    source = (
+        builder._read(builder.OUT / "world_fields_2014.csv")
+        .head(2)
+        .rename(
+            columns={
+                "SOURCE_PROJECT_ID": "FIELD_ID",
+                "STATUS": "CURRENT_STATUS",
+                "HOST_TYPE": "PROJECT_HOST_TYPES",
+            }
+        )
+        .assign(
+            FIELD_KEY=["OGF-1032", "OGF-2134"],
+            WATER_DEPTH_M=["650", "310"],
+            COUNTRY=["Bulgaria", "Denmark"],
+            COUNTRY_CODE=["BG", "DK"],
+            # Heather's catalogue year 2013 dates a phase; first oil was 1978.
+            FIRST_PRODUCTION_YEAR=["2013", np.int32(2014)],
+        )
+    )
+    out = builder.build_fields(source, pd.DataFrame(columns=LINK_COLUMNS))
+    assert out.WATER_DEPTH_M.tolist() == ["", "310"]
+    assert out.COUNTRY_CODE.tolist() == ["BG", "NO"]
+    assert out.COUNTRY.tolist() == ["Bulgaria", "Norway"]
+    assert "FIRST_PRODUCTION_YEAR" not in out
+    for bad in BAD:  # withheld, so even malformed source years cannot leak
+        withheld = builder.build_fields(
+            source.assign(FIRST_PRODUCTION_YEAR=pd.Series([bad] * 2, dtype=object)),
+            pd.DataFrame(columns=LINK_COLUMNS),
+        )
+        assert "FIRST_PRODUCTION_YEAR" not in withheld
+
+
 def test_world_match_requires_a_project_identifier():
     keys = pd.Series(["OGF-2149"])
     links = pd.DataFrame(
@@ -249,7 +282,7 @@ def test_source_ids_and_years_reject_wrong_scalar_types():
         )
     )
     links = pd.DataFrame(columns=LINK_COLUMNS)
-    for key in ("FIELD_ID", "DISCOVERY_YEAR", "FIRST_PRODUCTION_YEAR"):
+    for key in ("FIELD_ID", "DISCOVERY_YEAR"):
         for bad in BAD:
             with pytest.raises(ValueError):
                 builder.build_fields(fields.assign(**{key: bad}), links)

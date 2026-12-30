@@ -1,14 +1,14 @@
 # World field list of 2014
 
 **The 7 August 2014 snapshot contains 2,149 fields in 82 countries.**
-Of the 1,723 fields with a usable catalogue depth, 240 can be
+Of the 1,722 fields with a usable catalogue depth, 240 can be
 compared with regulator depths. Of those, 203 (84.6%) agree within 5%.
 The comparison covers Norway and the US Gulf. It cannot establish accuracy
 elsewhere or current engineering conditions.
 
 | Table | Rows | Contents |
 |---|---:|---|
-| [Fields](world_fields_2014.csv) | 2,149 | Name, location, depth in metres, fluid, dates, host type and public matches |
+| [Fields](world_fields_2014.csv) | 2,149 | Name, location, depth in metres, fluid, status, discovery year, host type and public matches |
 | [Depth check](world_fields_2014_depth_check.csv) | 240 | Catalogue depth, regulator depth, basis, source and difference |
 
 ## Origin and limits
@@ -26,21 +26,21 @@ export, production facilities, host register, rigs, jackups, centroids,
 coverage summary and historical crosswalks remain withheld. The field list
 retains project host categories. It contains no facility records or operators.
 
-The separate facility table lacks explicit publication clearance. Its
-depths need independent review before reuse. Five rows span three project IDs absent
-from the field list. Two IDs each occur twice and the third occurs once.
-These rows cannot be assigned to a field by project ID.
+No facility table is published. The withheld facility records need
+independent review of their depths before any future release.
 
 ## Corrections and missing depths
 
-The builder leaves disputed water depths blank. Of 426 missing values,
-413 were absent and 13 were withheld after review. The screen included
+The builder leaves disputed water depths blank. Of 427 missing values,
+413 were absent and 14 were withheld after review. The screen included
 every field at or above 3,000 m. Source checks are dated 30 December 2026.
-The four new exclusions and three country changes below were checked
-against the linked publications. Earlier checks rely on the prior review.
+Kaliakra, Zapffe and the first-production evidence were checked against
+the linked publications on 30 December 2026. Earlier rows rely on prior reviews.
 
 | Row | Decision and evidence |
 |---|---|
+| Kaliakra, OGF-1032 | Withhold 650 m. [GSP Offshore](https://www.gspoffshore.com/about-gsp) laid the Galata platform to Kaliakra 2 wellhead line in 36–80 m of water. [Offshore](https://www.offshore-mag.com/regional-reports/article/16761114/global-ep) gives 650 m for the Obzor No. 1 well in the separate Kaliakra 99 block. |
+| Zapffe, OGF-2134 | Use Norway (NO). The [Sodir well release](https://factpages.sodir.no/pbl/wellbore_press_releases/6728-7121-9-1.pdf) places dry well 7121/9-1 in PL 518 in the Barents Sea at 310 m. The [PL 518 relinquishment report](https://factpages.sodir.no/pbl/licence_status_reports/17654970_Relinquishment_report_PL_518_518B.pdf) names it the Zapffe well. |
 | Maari, OGF-1246 | Withhold 1,495 m. [OMV](https://www.omv.com/en/media/press-releases/2014/first-oil-from-the-maari-growth-project) reports 100 m. |
 | Ceiba, OGF-0414 | Withhold 2,200 m. [Oil & Gas Journal](https://www.ogj.com/general-interest/news/55360028/panoro-to-acquire-non-operated-interest-in-assets-offshore-equatorial-guinea-from-kosmos) reports 600–800 m. |
 | Blackbird, OGF-0264 | Withhold 371 m. The [UK development record](https://assets.publishing.service.gov.uk/media/5a74b7cbed915d502d6ca6b4/NexenBlackbird.pdf#page=1) gives 110 m. |
@@ -58,6 +58,20 @@ against the linked publications. Earlier checks rely on the prior review.
 | San Marcos, OGF-1703 | Withhold 4,326 m. The [BSEE borehole export](https://www.data.bsee.gov/Well/Files/BoreholeRawData.zip) records 4,323 ft (1,317.7 m) for API 608174126700, MC983, in 2013. |
 | Papa, OGF-1544 and Kina, OGF-1082 | Withhold both 3,000 m values. [ESRF, p. 7](https://esrf.or.tz/wp-content/uploads/2021/05/Discussion051.pdf#page=7) lists Papa-1 at 2,138 m. Kina's depth remains unverified. |
 | Altair, OGF-0056 and Diamond, OGF-0574 | Retain 3,300 m and 3,042 m. The [Altair prospect report](https://petronorep.com/media/aptnhgxe/2014-04-22-competent-persons-report-april-2014.pdf#page=52) gives 3,300 m. [MMS](https://www.boem.gov/sites/default/files/boem-newsroom/Press-Releases/2009/press0505.pdf) lists Diamond at 9,975 ft (3,040.4 m). |
+
+## First production years withheld
+
+The catalogue's first production year often dates a project phase or a
+restart, not the field's first oil. Examples: Heather shows 2013, but its
+[decommissioning programme, p. 8](https://assets.publishing.service.gov.uk/media/6502de1f702634000d89b82b/Heather_PLs_DP.pdf#page=8)
+gives first oil on 6 October 1978. Cecilie and Nini show 2014, but the
+[Danish Energy Authority, 2003](https://ens.dk/media/5160/download#page=14)
+reports both on stream in August 2003. Elgin and Franklin show 2013, the
+[restart](https://totalenergies.com/newsroom/royaume-uni-total-redemarre-la-production-de-la-zone-delginfranklin-en-mer-du-nord-britannique/?lang=eng)
+after the 2012 shutdown. Sleipner East shows 1998, but
+[Norwegian Petroleum](https://www.norskpetroleum.no/en/facts/field/sleipner-ost/)
+gives 23 August 1993. The 698 published years could not all be checked, so
+the column is withheld. The loader returns `None` for `year_first_oil`.
 
 ## Check against public lists
 
@@ -133,11 +147,12 @@ See the [schema](../schema.yaml) and `scripts/field_development/build_world_fiel
 A full rebuild requires compiled `fields.csv` and `links.csv` plus the three
 regulator exports. The builder writes only the field list and depth check.
 This revision replayed published field columns and accepted outcomes.
-None of the seven corrected rows appears in the prior regulator comparison,
-which is unchanged. The original candidates and raw transcriptions remain
+None of the corrected rows (Kaliakra, Zapffe and the seven earlier ones)
+appears in the regulator comparison, which is unchanged. The original candidates and raw transcriptions remain
 unverified.
 
 ## Continual improvement
 
 Retain evidence for each candidate decision and independently verify the
-remaining missing depths and the prospect history of Hassel.
+remaining missing depths and the prospect history of Hassel. Restore first
+production years only from regulator or operator records, field by field.

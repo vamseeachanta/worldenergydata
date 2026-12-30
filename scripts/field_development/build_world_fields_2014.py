@@ -50,6 +50,7 @@ QUARANTINED_DEPTHS = {
     "OGF-0264",  # Blackbird
     "OGF-0414",  # Ceiba
     "OGF-0531",  # Dahoma
+    "OGF-1032",  # Kaliakra
     "OGF-1082",  # Kina
     "OGF-1246",  # Maari
     "OGF-1485",  # Oki East
@@ -79,7 +80,6 @@ FIELD_COLUMNS = [
     "STATUS",
     "STATUS_AS_OF",
     "DISCOVERY_YEAR",
-    "FIRST_PRODUCTION_YEAR",
     "HOST_TYPE",
     *LINK_COLUMNS,
     "SOURCE_URL",
@@ -233,8 +233,10 @@ def confirmation(links: pd.DataFrame, keys: pd.Series) -> pd.DataFrame:
 def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
     """Read compiled CSV frames, with optional finite positive metre depths.
 
-    Years are blank or 1900–2099, project IDs positive integers (including
-    NumPy integers or decimal text). Other source columns are CSV strings.
+    Discovery years are blank or 1900–2099, project IDs positive integers
+    (including NumPy integers or decimal text). Other source columns are CSV
+    strings. A source FIRST_PRODUCTION_YEAR is withheld, not validated: it
+    often dates a project phase or restart rather than the field's first oil.
     """
     require(isinstance(fields, pd.DataFrame), "expected a field table")
     out = fields.rename(
@@ -251,12 +253,7 @@ def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
     )
     out = out.reindex(columns=columns, fill_value="")
     for column in columns:
-        if column in {
-            "SOURCE_PROJECT_ID",
-            "WATER_DEPTH_M",
-            "DISCOVERY_YEAR",
-            "FIRST_PRODUCTION_YEAR",
-        }:
+        if column in {"SOURCE_PROJECT_ID", "WATER_DEPTH_M", "DISCOVERY_YEAR"}:
             continue
         require(
             all(isinstance(v, str) and v.isprintable() for v in out[column]),
@@ -271,21 +268,21 @@ def build_fields(fields: pd.DataFrame, links: pd.DataFrame) -> pd.DataFrame:
         ),
         "invalid field project ID",
     )
-    for column in ("DISCOVERY_YEAR", "FIRST_PRODUCTION_YEAR"):
-        require(
-            all(
-                (isinstance(v, str) and v == "")
-                or (_year(v) is not None and len(str(v)) == 4)
-                for v in out[column]
-            ),
-            f"invalid {column}",
-        )
-        out[column] = out[column].astype(str)
+    require(
+        all(
+            (isinstance(v, str) and v == "")
+            or (_year(v) is not None and len(str(v)) == 4)
+            for v in out.DISCOVERY_YEAR
+        ),
+        "invalid DISCOVERY_YEAR",
+    )
+    out["DISCOVERY_YEAR"] = out.DISCOVERY_YEAR.astype(str)
     out.loc[out.FIELD_KEY == "OGF-0022", ["COUNTRY", "COUNTRY_CODE"]] = [
         "Nigeria",
         "NG",
     ]
     out.loc[out.FIELD_KEY == "OGF-0943", ["COUNTRY", "COUNTRY_CODE"]] = ["Brazil", "BR"]
+    out.loc[out.FIELD_KEY == "OGF-2134", ["COUNTRY", "COUNTRY_CODE"]] = ["Norway", "NO"]
     out.loc[
         out.FIELD_KEY.isin({"OGF-0158", "OGF-1995", "OGF-2041"}),
         ["COUNTRY", "COUNTRY_CODE"],

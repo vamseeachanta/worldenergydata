@@ -71,7 +71,7 @@ def no_private_setting(monkeypatch):
 
 def test_row_counts(fields, check):
     assert len(fields) == 2149
-    assert sum(bool(r["WATER_DEPTH_M"]) for r in fields) == 1723
+    assert sum(bool(r["WATER_DEPTH_M"]) for r in fields) == 1722
     assert len({r["COUNTRY_CODE"] for r in fields if r["COUNTRY_CODE"]}) == 82
     assert len(check) == 240
 
@@ -143,7 +143,7 @@ def test_default_loader_needs_no_setting(no_private_setting):
     loaded = subseaiq.load_subseaiq_fields()
     assert len(loaded) == 2149
     assert {f.data_source for f in loaded} == {subseaiq.PUBLIC_SOURCE}
-    assert sum(f.water_depth_m is not None for f in loaded) == 1723
+    assert sum(f.water_depth_m is not None for f in loaded) == 1722
     enriched = subseaiq.load_subseaiq_fields(enrich_facilities=True)
     assert all(f.operator is None and f.concept_type is None for f in enriched)
     assert next(f for f in enriched if f.name == "Phobos").region == "Gulf of Mexico"
@@ -236,6 +236,7 @@ def test_quarantine_reaches_loader_and_comparison(fields, check, no_private_sett
         "Maari",
         "St. Malo",
         "Dahoma",
+        "Kaliakra",
         "Kina",
         "Oki East",
         "Papa",
@@ -262,11 +263,17 @@ def test_countries_and_chronology(fields):
     huna = by_key["OGF-0943"]
     assert (huna["COUNTRY"], huna["COUNTRY_CODE"]) == ("Brazil", "BR")
     assert by_key["OGF-0502"]["DISCOVERY_YEAR"] == "1975"
-    assert all(
-        r["DISCOVERY_YEAR"] <= r["FIRST_PRODUCTION_YEAR"]
-        for r in fields
-        if r["FIRST_PRODUCTION_YEAR"]
-    )
+    zapffe = by_key["OGF-2134"]
+    assert (zapffe["COUNTRY"], zapffe["COUNTRY_CODE"]) == ("Norway", "NO")
+    assert by_key["OGF-1032"]["WATER_DEPTH_M"] == ""
+
+
+def test_first_production_years_are_withheld(fields, no_private_setting):
+    # The catalogue year often dates a phase or restart: Heather 2013 vs 1978.
+    assert "FIRST_PRODUCTION_YEAR" not in fields[0]
+    loaded = subseaiq.load_subseaiq_fields()
+    assert all(f.year_first_oil is None for f in loaded)
+    assert next(f for f in loaded if f.name == "Zapffe").region == "Norway"
 
 
 def test_gulf_requires_known_area_or_explicit_flag():
