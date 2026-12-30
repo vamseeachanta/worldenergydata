@@ -62,6 +62,12 @@ from worldenergydata.private_data import PrivateDataMissing
         ("Green Canyon 65\u00b2", None),  # superscript two
         ("Green Canyon 254\u00e9", None),  # non-ASCII letter
         ("Green Canyon 254\u0301", None),  # combining mark
+        ("Green Canyon 65\u200b2", None),  # zero-width space
+        ("Green Canyon 65\u00ad2", None),  # soft hyphen
+        ("Green Canyon 65\u200e2", None),  # left-to-right mark
+        ("Green Canyon 65\uff0e5", None),  # full-width decimal point
+        ("Green Canyon 65\uff1f", None),  # full-width question mark
+        ("Green Canyon 65 East\uff1f", None),
         ("GC65\uff12", None),
         ("Green Canyon 65 \u2013 East", ("GC", 65)),  # separator, then text
         pytest.param("AC" + "9" * 5000, None, id="oversized-number"),
@@ -221,15 +227,17 @@ def test_crosswalk_keys_first_block_of_annotated_gulf_rows(tmp_path):
     ]
 
 
-@pytest.mark.parametrize("digit", ["\uff12", "\u0662"])
-def test_crosswalk_refuses_unicode_digit_after_block(tmp_path, digit):
+@pytest.mark.parametrize(
+    "suffix", ["\uff12", "\u0662", "\u200b2", "\u00ad2", "\u200e2", "\uff0e5", "\uff1f"]
+)
+def test_crosswalk_refuses_ambiguous_block_suffix(tmp_path, suffix):
     fields = tmp_path / "fields.csv"
     fields.write_text(
         "FIELD_NAME,COUNTRY,BLOCK,US_GOM_FLAG\n"
-        f"Example,US,Green Canyon 65{digit},Y\n",
+        f"Example,US,Green Canyon 65{suffix},Y\n",
         encoding="utf-8",
     )
-    (row,) = build_bsee_crosswalk(["GC65"], fields)
+    (row,) = build_bsee_crosswalk(["GC65", "GC652"], fields)
     assert (row.bsee_block_key, row.matched, row.match_type) == (
         None,
         False,

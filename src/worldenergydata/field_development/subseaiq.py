@@ -25,7 +25,6 @@ from __future__ import annotations
 import csv
 import math
 import re
-import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional
@@ -134,42 +133,39 @@ class CrosswalkRow:
 def bsee_block_key(block: str | None) -> Optional[tuple[str, int]]:
     """Parse a SubseaIQ BLOCK string to a BSEE ``(area_abbrev, block_number)`` key.
 
-    Handles full area names ("Green Canyon 254"), already-abbreviated codes
-    ("MC26"), and multi-block fields ("Mississippi Canyon 108, 109",
-    "Green Canyon 823 / Green Canyon 867", "Garden Banks 344 East" → first
-    block). A full area name may carry an annotation after its first block;
-    a two-letter code may not. Refused: non-text, a first block number
-    followed directly by a decimal point, a Unicode letter or digit, or a
-    combining mark ("254.5", "254A", "277L", "65" + U+FF12), and any "?"
-    before the first comma ("Alaminos Canyon 903?" is an uncertain
-    designation). Zero-padding is normalized via integer block numbers.
-    Two-letter codes need a separate area lookup to establish Gulf
-    geography. Sabine Pass requires a state, e.g. "Sabine Pass LA 17".
+    Accept nonblank text with a known area name or two-letter ASCII code
+    followed by one or more ASCII digits. Only the text before the first
+    comma counts. An ASCII or full-width question mark there signals uncertainty.
+    Full names allow annotations starting with whitespace or one of
+    ``/``, ``&``, ``-`` or ``(``, as in "Garden Banks 344 East" or
+    "Green Canyon 254/298". Return None for non-text, uncertain or malformed
+    designations, including "Galveston Area 277L" and "Green Canyon 254.5".
+
+    Leading zeros are ignored. Two-letter codes need a separate lookup to
+    establish Gulf geography. Sabine Pass requires a state, e.g. "Sabine Pass LA 17".
     """
     if not _has_text(block):
         return None
     first = block.partition(",")[0].strip()
-    if "?" in first:  # "Alaminos Canyon 903?" is an uncertain designation.
+    if "?" in first or "\uff1f" in first:
         return None
-    # Only a two-letter abbreviation can run directly into the number. The
-    # number may not run on into a decimal point, a Unicode letter or digit,
-    # or a combining mark ("254.5", "277L", "65" + U+FF12); an annotation
-    # after a separator ("/298", " East") is kept.
+    # Only a two-letter abbreviation can run directly into the number.
     match = re.match(
-        r"([A-Z]{2}|[A-Z][A-Z ]*[A-Z]\s+)([0-9]+)(.*)",
+        r"([A-Z]{2}|[A-Z][A-Z ]*[A-Z]\s+)([0-9]+)",
         first,
-        re.ASCII | re.IGNORECASE | re.DOTALL,
+        re.ASCII | re.IGNORECASE,
     )
     if not match:
         return None
-    after = match[3][:1]
-    if after and (after == "." or unicodedata.category(after)[0] in "LMN"):
-        return None
     area = match[1].strip().upper()
+    suffix = first[match.end() :]
     if len(area) == 2:
-        if match[3].strip():  # "PL 218 - 6706/12": codes take no annotation.
+        if suffix:  # "PL 218 - 6706/12": codes take no annotation.
             return None
     else:
+        # An invisible format character can split a single block number.
+        if suffix and not (suffix[0].isspace() or suffix[0] in "/&-("):
+            return None
         # "Main Pass Block 123", "Galveston Area 255".
         area = re.sub(r"\b(BLOCK|AREA|LEASE)\b", " ", area)
         area = " ".join(area.split())
