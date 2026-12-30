@@ -300,7 +300,20 @@ def test_accepted_numpy_result_must_keep_scalar_shape(shape, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "actual", ["empty", "repeated", "float_array", "nan_array", "none", "text"]
+    "actual",
+    [
+        "empty",
+        "repeated",
+        "float_array",
+        "nan_array",
+        "none",
+        "text",
+        "bool",
+        "numpy_bool",
+        "complex",
+        "timedelta",
+        "masked",
+    ],
 )
 def test_compare_result_refuses_a_missing_or_reshaped_result(actual):
     import numpy as np
@@ -312,9 +325,15 @@ def test_compare_result_refuses_a_missing_or_reshaped_result(actual):
         "nan_array": np.array([np.nan]),
         "none": None,
         "text": "10",
+        "bool": True,
+        "numpy_bool": np.True_,
+        "complex": 10 + 0j,
+        "timedelta": np.timedelta64(10),
+        "masked": np.ma.masked,
     }
+    expected = 1 if actual in ("bool", "numpy_bool") else 10
     with pytest.raises(AssertionError):
-        generated_tests.compare_result(values[actual], 10)
+        generated_tests.compare_result(values[actual], expected)
 
 
 @pytest.mark.parametrize("dtype", ["int32", "int64"])

@@ -437,7 +437,8 @@ class Column(Numeric):
 def compare_result(actual, expected):
     """Compare results exactly: scalars, dataclass fields, NaNs and frames.
 
-    Arrays must match the expected shape and dtype; no broadcasting.
+    Arrays must match the expected shape and dtype; no broadcasting. Scalars
+    must share the expected NumPy dtype kind (bool, int, float, complex ...).
     """
     import numpy as np
     import pandas as pd
@@ -449,6 +450,13 @@ def compare_result(actual, expected):
     elif isinstance(expected, pd.DataFrame):
         pd.testing.assert_frame_equal(actual, expected, check_exact=True)
     else:
+        # NumPy's dtype kind keeps a bool, complex or timedelta64 from
+        # standing in for an integer; signed and unsigned ints are one kind.
+        kinds = [
+            np.asarray(value).dtype.kind.replace("u", "i")
+            for value in (actual, expected)
+        ]
+        assert kinds[0] == kinds[1], (actual, expected)
         # strict=True refuses broadcasting: an empty array or a repeated
         # array must not pass as the expected scalar (NumPy >= 2.0).
         np.testing.assert_equal(actual, expected, strict=True)
