@@ -113,9 +113,12 @@ def normalize(frame: pd.DataFrame, source_id: str) -> pd.DataFrame:
         return pd.to_numeric(frame.get(name, float("nan")), errors="raise")
 
     dates = frame["OccDate" if tsb else "Date"].astype("string")
-    # A clock alone would otherwise inherit today's date from the parser.
+    # A clock can include both an offset and a zone label. Without a date
+    # pandas may supply today's date and mix aware and naive timestamps.
     clock = dates.str.fullmatch(
-        r"\s*\d{1,2}(?::[\d:.,]+|\s*[ap]\.?m)[a-z.\s]*(?:[+-]\d{1,2}(?::?\d{2})?)?\s*",
+        r"\s*\d{1,2}(?::[\d:.,]+|\s*[ap]\.?m)[a-z.\s]*"
+        r"(?:[+-]\d{1,2}(?::?\d{2})?\s*)?"
+        r"(?:\([a-z.\s]+\)\s*)?",
         case=False,
     )
 

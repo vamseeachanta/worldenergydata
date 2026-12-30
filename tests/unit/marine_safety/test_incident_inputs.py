@@ -1030,8 +1030,23 @@ def test_time_only_has_no_incident_month(sinkings, clock):
     assert list(report.analyze_founderings(frame)["by_month"]) == ["2020-01"]
 
 
-def test_decimal_comma_clock_has_no_incident_month(sinkings, tmp_path):
-    sinkings["OccDate"] = ["2020-01-01", "13:50:00,123"]
+@pytest.mark.parametrize(
+    "dates, expected",
+    [
+        (
+            ["2020-01-01", "13:50:00,123"],
+            {"2020-01": {"incident_id": 1, "fatalities": 2}},
+        ),
+        (
+            ["2020-01-01", "13:50:00 -0500 (EST)"],
+            {"2020-01": {"incident_id": 1, "fatalities": 2}},
+        ),
+        (["13:50:00 -0500 (EST)"] * 2, {}),
+    ],
+    ids=["decimal-comma", "mixed-offset-clock", "only-offset-clocks"],
+)
+def test_csv_clocks_have_no_incident_month(sinkings, tmp_path, dates, expected):
+    sinkings["OccDate"] = dates
     sinkings["TotalDeaths"] = [2, 1]
     path = tmp_path / "occurrence.csv"
     sinkings.to_csv(path, index=False)
@@ -1042,8 +1057,8 @@ def test_decimal_comma_clock_has_no_incident_month(sinkings, tmp_path):
     foundering = report.analyze_founderings(data["foundering"])
     fatality = report.analyze_fatalities(data["fatality"])
 
+    assert foundering["total"] == fatality["total"] == 2
     assert foundering["total_fatalities"] == fatality["total_deaths"] == 3
-    expected = {"2020-01": {"incident_id": 1, "fatalities": 2}}
     assert foundering["by_month"] == fatality["by_month"] == expected
 
 

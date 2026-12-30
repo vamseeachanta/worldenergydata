@@ -116,9 +116,10 @@ sensitivity. Relative to the earlier method, whitespace-only descriptions are
 now excluded and `capsiz` replaces `capsize` to include Capsizing; both changes
 can move counts relative to earlier pages. Fatal incidents have deaths greater
 than zero. Missing death and injury counts remain unknown in the CSV.
-Fatality statistics use reported counts only. A clock without a date, including
-one with fractional seconds such as `13:50:00,123`, contributes to overall
-counts but has no month in the foundering and fatality reports.
+Fatality statistics use reported counts only. Both the foundering and fatality
+reports include undated records in overall totals and exclude them from monthly
+counts. This includes clocks with fractional seconds (`13:50:00,123`) or an
+offset and zone label (`13:50:00 -0500 (EST)`).
 These are **record counts**, not unique worldwide incidents or population risk rates.
 Hatch classification and detailed charts are outside the count agreement claim.
 The runner uses regex mode and does not call a model.
