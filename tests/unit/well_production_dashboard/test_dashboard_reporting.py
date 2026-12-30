@@ -474,3 +474,91 @@ def test_int32_export_threshold(manager):
     config = ExportConfiguration(quality_threshold=np.int32(1))
     data = manager.prepare_export_data({"well_data": frame}, config)
     assert data["summary"]["total_wells"] == 1
+
+
+@pytest.mark.parametrize(
+    "dates",
+    [
+        ["2024-01-02T08:00:00-06:00", "2024-07-02T08:00:00-05:00"],
+        ["2024-01-02", "2024-07-02T08:00:00Z"],
+    ],
+)
+def test_mixed_utc_offsets_export(manager, tmp_path, dates):
+    frame = pd.DataFrame(
+        {"well_id": ["A", "B"], "date": dates, "oil_production": [100, 110]}
+    )
+    config = ExportConfiguration(
+        formats=["json"],
+        date_range=("2024-01-01", "2024-12-31"),
+        include_verification=False,
+    )
+    (result,) = manager.export_batch(
+        {"well_data": frame}, str(tmp_path / "offsets"), config
+    )
+    assert result.success, result.error_message
+    report = json.loads((tmp_path / "offsets.json").read_text())
+    assert report["summary"]["total_production_oil"] == 210
+
+
+def test_offsets_keep_local_calendar_day():
+    # 20:00 at -06:00 on 31 Dec is 02:00 UTC on 1 Jan; the observation's day is 31 Dec.
+    frame = pd.DataFrame(
+        {
+            "date": ["2024-12-31T20:00:00-06:00", "2024-06-30T23:30:00+05:00"],
+            "oil": [100, 110],
+        }
+    )
+    selector = DateRangeSelector()
+    assert selector.filter_by_date_range(frame, None, "2024-12-31")["oil"].sum() == 210
+    assert selector.filter_by_date_range(frame, "2025-01-01", None).empty
+    assert selector.filter_by_date_range(frame, "2024-06-30", "2024-06-30")[
+        "oil"
+    ].sum() == 110
+
+
+def test_freshness_with_mixed_offsets():
+    now = pd.Timestamp.now(tz="UTC")
+    frame = pd.DataFrame(
+        {
+            "last_updated": [
+                (now - pd.Timedelta(days=10)).tz_convert("-05:00").isoformat(),
+                (now - pd.Timedelta(days=2)).tz_convert("+09:00").isoformat(),
+            ]
+        }
+    )
+    freshness = DateRangeSelector().calculate_freshness(frame)
+    assert freshness["days_old"] == 2
+    assert freshness["status"] == "recent"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        np.nan,
+        None,
+        float("inf"),
+        -1.0,
+        0,
+        True,
+        np.bool_(True),
+        np.timedelta64(3, "ns"),
+        1 + 2j,
+        "3",
+    ],
+)
+def test_invalid_anomaly_threshold(bad):
+    with pytest.raises(ValueError):
+        InteractiveDashboardComponents(
+            FilterConfig(anomaly_threshold=bad)
+        ).initialize_components()
+
+
+def test_numpy_anomaly_threshold():
+    # Ten 100s and one 200: mean 109.0909, sample std 30.1511, z = 90.9091 / 30.1511 = 3.0151.
+    components = InteractiveDashboardComponents(
+        FilterConfig(anomaly_threshold=np.int32(3))
+    ).initialize_components()
+    flags = components["anomaly_highlighter"].detect_anomalies(
+        pd.Series([100] * 10 + [200])
+    )
+    assert flags == [False] * 10 + [True]

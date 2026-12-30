@@ -22,6 +22,37 @@ from .components_base import (
 logger = logging.getLogger(__name__)
 
 
+def _observation_times(column: pd.Series, local: bool = False) -> pd.Series:
+    """Parse observation times into naive timestamps, one value at a time.
+
+    Values may be ISO text, ``date``/``datetime``/``pd.Timestamp`` or
+    ``np.datetime64``, mixing UTC offsets, offset-free text and date-only text.
+    Missing values become NaT. Booleans, numbers, timedelta, complex and
+    malformed text raise ValueError. A value with an offset keeps its own
+    wall-clock time (its calendar day as recorded) or, with ``local=True``, is
+    converted to this machine's local time so elapsed ages are correct.
+    """
+    if pd.api.types.is_datetime64_dtype(column):
+        return column  # Already naive timestamps.
+
+    def parse(value):
+        if pd.api.types.is_scalar(value) and not isinstance(
+            value, (bool, np.bool_, np.timedelta64)
+        ):
+            if isinstance(value, (str, date, np.datetime64)) or pd.isna(value):
+                stamp = pd.Timestamp(value)
+                if pd.isna(stamp) or stamp.tzinfo is None:
+                    return stamp
+                if local:
+                    return pd.Timestamp(datetime.fromtimestamp(stamp.timestamp()))
+                return stamp.tz_localize(None)
+        raise ValueError(f"Dates must be dates, timestamps or date text: {value!r}")
+
+    return pd.Series(
+        [parse(value) for value in column], index=column.index, dtype="datetime64[ns]"
+    )
+
+
 class QualityFilter:
     """Quality-aware filter component for dashboard data."""
 
@@ -188,19 +219,7 @@ class DateRangeSelector:
         if "date" not in data.columns:
             return data.iloc[:0].copy()
 
-        column = data["date"]
-        if not pd.api.types.is_datetime64_any_dtype(column) and not all(
-            isinstance(v, (str, date, np.datetime64))
-            or (
-                pd.api.types.is_scalar(v)
-                and not isinstance(v, (bool, np.bool_))
-                and pd.isna(v)
-                and not isinstance(v, np.timedelta64)
-            )
-            for v in column
-        ):
-            raise ValueError("Dates must be dates, timestamps or date text")
-        dates = pd.to_datetime(column, format="mixed")
+        dates = _observation_times(data["date"])
 
         def bound(value):
             if not isinstance(value, (str, date)):
@@ -208,9 +227,7 @@ class DateRangeSelector:
             stamp = pd.Timestamp(value)
             if pd.isna(stamp):
                 raise ValueError(f"Invalid date bound: {value!r}")
-            if stamp.tzinfo is None and dates.dt.tz is not None:
-                stamp = stamp.tz_localize(dates.dt.tz)
-            return stamp
+            return stamp.tz_localize(None)  # Wall-clock time, as for observations.
 
         if end_date is None:
             return data[dates >= bound(start_date)].copy()
@@ -237,8 +254,8 @@ class DateRangeSelector:
 
         # Use last_updated if available, otherwise use date
         date_col = "last_updated" if "last_updated" in data.columns else "date"
-        updates = pd.to_datetime(data[date_col], format="mixed")
-        now = datetime.now(updates.dt.tz)
+        updates = _observation_times(data[date_col], local=True)
+        now = datetime.now()
         latest_date = updates[updates <= now].max()
 
         if pd.isna(latest_date):
