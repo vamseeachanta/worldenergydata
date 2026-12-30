@@ -115,8 +115,8 @@ Foundering selects incident types matching `founder|capsiz|sinking` without case
 sensitivity. Relative to the earlier method, whitespace-only descriptions are
 now excluded and `capsiz` replaces `capsize` to include Capsizing; both changes
 can move counts relative to earlier pages. Fatal incidents have deaths greater
-than zero. Missing death counts
-are treated as zero for selection; unreported deaths cannot be counted. These
+than zero. Missing death and injury counts remain unknown in the CSV.
+Fatality statistics use reported counts only. These
 are **record counts**, not unique worldwide incidents or population risk rates.
 Hatch classification and detailed charts are outside the count agreement claim.
 The runner uses regex mode and does not call a model.

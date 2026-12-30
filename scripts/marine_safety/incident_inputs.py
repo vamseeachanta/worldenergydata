@@ -89,6 +89,8 @@ def read_source(path, source_id):
     missing = REQUIRED_COLUMNS[source_id] - set(frame.columns)
     if missing:
         raise ValueError(f"Required columns missing for {source_id}: {sorted(missing)}")
+    if frame.empty:
+        raise ValueError(f"Incident input has no records: {source_id}")
     return frame
 
 
@@ -100,13 +102,20 @@ def normalize(frame, source_id):
         return frame[name].fillna(default) if name in frame else default
 
     def number(name):
-        return pd.to_numeric(column(name, 0), errors="raise")
+        return pd.to_numeric(frame.get(name, float("nan")), errors="raise")
+
+    dates = frame["OccDate" if tsb else "Date"].astype("string")
+    # A clock alone would otherwise inherit today's date from the parser.
+    clock = dates.str.fullmatch(
+        r"\s*\d{1,2}(?::[\d:.]+|\s*[ap]\.?m)[a-z.\s]*(?:[+-]\d{1,2}(?::?\d{2})?)?\s*",
+        case=False,
+    )
 
     return pd.DataFrame(
         {
             "incident_id": column("OccID" if tsb else "BARDID"),
             "date": pd.to_datetime(
-                column("OccDate" if tsb else "Date"), errors="coerce", format="mixed"
+                dates.mask(clock), errors="coerce", format="mixed"
             ),
             "vessel_name": "",
             "description": column("Summary" if tsb else "Redactednarrative"),
@@ -385,8 +394,6 @@ def record_manual_input(raw_dir, source_id, download, retrieved_utc, manifest_pa
         raise ValueError("Retrieval time must be ISO 8601 UTC")
     manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     frame = read_source(download, source_id)
-    if frame.empty:
-        raise ValueError(f"Manual input has no records: {source_id}")
     source = next(s for s in manifest["sources"] if s["id"] == source_id)
     digest = sha256(download)
     relative = Path("sha256") / digest / Path(source["path"]).name
@@ -470,8 +477,8 @@ remain unverified; they are not results of this public-input run.</p>
 <p>Method: concatenate public records without deduplication or date filtering;
 remove missing, empty and whitespace-only descriptions; select foundering rows
 by case-insensitive founder|capsiz|sinking in the incident type; select fatal
-incident rows by deaths greater than zero. Missing death counts are treated as
-zero for selection, so unreported deaths cannot be counted. Counts are records,
+incident rows by deaths greater than zero. Missing death and injury counts
+remain unknown. Only reported deaths enter fatality statistics. Counts are records,
 not unique global events. Hatch detection and detailed charts remain unverified.</p>
 </section>"""
 

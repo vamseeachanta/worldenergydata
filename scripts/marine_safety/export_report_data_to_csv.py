@@ -70,7 +70,7 @@ def main():
 
         for col in ['fatalities', 'injuries']:
             if col in export_df.columns:
-                export_df[col] = export_df[col].fillna(0).astype(int)
+                export_df[col] = export_df[col].astype('Int64')
 
         for col in ['severity', 'location', 'source', 'incident_type']:
             if col in export_df.columns:

@@ -177,8 +177,10 @@ class UKCSFieldProductionLoader:
 
 def _numeric(raw: pd.DataFrame, name: str) -> pd.Series:
     """Read a numeric measurement without interpreting missing values as zero."""
-    if name not in raw:
+    if name not in raw or raw[name].isna().all():
         return pd.Series(float("nan"), index=raw.index)
+    if raw[name].dtype.kind in "Mm":
+        raise ValueError(f"{name} cannot contain datetime or timedelta measurements")
     return (
         pd.to_numeric(raw[name], errors="coerce")
         .astype(float)

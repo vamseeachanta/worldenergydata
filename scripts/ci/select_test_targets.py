@@ -457,7 +457,7 @@ def select(changed: list[str], root: Path, *, graph: dict | None = None) -> dict
 # CI contract suite. To run the full tree for a branch, dispatch "Main full
 # run" on it.
 FAST_CORE_TARGETS = (
-    # (core path prefix, extra target)
+    # (changed path prefix, extra target)
     ("scripts/ci/", "tests/ci"),
     (".github/workflows/", "tests/ci"),
 )
@@ -474,14 +474,14 @@ def select_fast(changed: list[str], root: Path) -> dict:
     """
     core = [p for p in changed if _is_core(p)]
     result = _select_direct([p for p in changed if not _is_core(p)], root)
-    if not core:
-        return result
     extra = [
         target
-        for path in core
+        for path in changed
         for prefix, target in FAST_CORE_TARGETS
         if path.startswith(prefix)
     ]
+    if not core and not extra:
+        return result
     extra += [f"tests/unit/{m}" for m in sorted(importer_modules(core, root))]
     return {
         "scope": "modules",

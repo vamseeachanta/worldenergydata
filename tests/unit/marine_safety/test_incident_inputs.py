@@ -962,3 +962,97 @@ def test_scripted_fetch_after_manual_record_keeps_provenance(
     assert result["counts"] == expected
     assert "retrieval_method" not in dlp
     assert json.loads(manifest_path.read_text(encoding="utf-8")) == result
+
+
+@pytest.fixture
+def sinkings():
+    import pandas as pd
+
+    return pd.DataFrame(
+        {
+            "OccID": ["A", "B"],
+            "OccDate": ["2020-01-01", "2020-02-01"],
+            "Summary": ["sank", "sank"],
+            "AccIncTypeDisplayEng": ["Sinking", "Sinking"],
+            "TotalDeaths": [2, None],
+            "TotalMinorInjuries": [0, 1],
+            "TotalSeriousInjuries": [0, None],
+        }
+    )
+
+
+def test_unknown_casualties_excluded_from_statistics(sinkings, tmp_path):
+    import pandas as pd
+
+    data = module("incident_inputs").analyse_frames({"canadian_tsb": sinkings})
+    report = module("generate_incident_report")
+    foundering = report.analyze_founderings(data["foundering"])
+    assert foundering["avg_fatalities"] == 2
+    assert foundering["by_fatality_range"] == {"0": 0, "1-2": 1, "3-5": 0, "6+": 0}
+    assert pd.isna(foundering["by_month"]["2020-02"]["fatalities"])
+    charts = dict(
+        report.create_foundering_visualizations(data["foundering"], foundering)
+    )
+    assert pd.isna(charts["trend"].data[1].y[1])
+    analyses = {
+        "hatch": {"detected": 0, "total": 2, "by_severity": {}},
+        "foundering": foundering,
+        "fatality": report.analyze_fatalities(data["fatality"]),
+    }
+    report.generate_executive_summary(data, analyses, tmp_path, False)
+    html = (tmp_path / "executive_summary.html").read_text(encoding="utf-8")
+    assert "Death counts known for 1 of 2" in html
+    assert "Injury counts known for 1 of 2" in html
+
+
+@pytest.mark.parametrize(
+    "writer",
+    ["generate_incident_report", "generate_optimized_report", "export_incident_data"],
+)
+def test_missing_casualties_export_as_blanks(sinkings, writer, tmp_path):
+    import pandas as pd
+
+    df = module("incident_inputs").normalize(sinkings, "canadian_tsb")
+    path = module(writer).export_incident_data_to_csv(df, "foundering", tmp_path)
+    counts = pd.read_csv(path, dtype=str, keep_default_na=False)
+    assert counts["fatalities"].tolist() == ["2", ""]
+    assert counts["injuries"].tolist() == ["0", ""]
+
+
+@pytest.mark.parametrize("clock", ["13:50", "1:50 p.m.", "13:50 EST"])
+def test_time_only_has_no_incident_month(sinkings, clock):
+    import pandas as pd
+
+    sinkings["OccDate"] = ["2020-01-01 13:50", clock]
+    frame = module("incident_inputs").normalize(sinkings, "canadian_tsb")
+    assert pd.isna(frame.loc[1, "date"])
+    report = module("generate_incident_report")
+    assert list(report.analyze_founderings(frame)["by_month"]) == ["2020-01"]
+
+
+@pytest.mark.parametrize("action", ["fetch", "verify"])
+def test_header_only_source_cannot_establish_agreement(inputs, action, monkeypatch):
+    root, manifest_path, manifest = inputs
+    fetcher = module("incident_inputs")
+    tsb = manifest["sources"][0]
+    path = root / tsb["path"]
+    path.write_bytes(path.read_bytes().splitlines(keepends=True)[0])
+    tsb.update(row_count=0, sha256=fetcher.sha256(path))
+    manifest["counts"].update(
+        input_rows=3,
+        excluded_empty_description_rows=1,
+        analysed_rows=2,
+        foundering_rows=1,
+        fatal_incident_rows=1,
+    )
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8", newline="\n")
+
+    def download(source, temporary):
+        temporary.write_bytes((root / source["path"]).read_bytes())
+
+    monkeypatch.setattr(fetcher, "download_input", download)
+    with pytest.raises(ValueError, match="no records"):
+        if action == "fetch":
+            fetcher.fetch_inputs(root, manifest_path)
+        else:
+            fetcher.load_inputs(root, manifest_path)
