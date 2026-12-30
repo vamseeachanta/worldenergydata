@@ -109,3 +109,30 @@ def test_missing_revenue_is_not_zeroed(inputs, tmp_path):
 def test_identifiers_are_required(inputs):
     with pytest.raises(ValueError):
         build_monthly_cashflow(*inputs, field_id="", api12="000000000001")
+
+
+@pytest.mark.parametrize(
+    "second",
+    [202501, 202401, 202312, 202413, 202402.5, "12:00", "", None, float("nan")],
+)
+def test_invalid_operating_month_prevents_export(inputs, tmp_path, second):
+    inputs[1].loc[1, "Month"] = second
+    destination = tmp_path / "invalid.csv"
+    with pytest.raises(ValueError, match="month"):
+        export_monthly_cashflow(
+            *inputs, destination, field_id="synthetic", api12="000000000001"
+        )
+    assert not destination.exists()
+
+
+def test_final_operating_row_with_blank_month_is_not_a_subtotal(inputs):
+    cfg, table = inputs
+    table.loc[1, "Month"] = ""
+    with pytest.raises(ValueError, match="month"):
+        _build((cfg, table.iloc[:2]))
+
+
+def test_consecutive_dates_across_year_end(inputs):
+    inputs[1]["Month"] = ["2023-12-31", "2024-01-31", ""]
+    _, summary = _build(inputs)
+    assert summary["npv"] == pytest.approx(2343.832104)
