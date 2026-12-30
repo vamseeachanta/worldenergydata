@@ -534,19 +534,24 @@ def test_hyperbolic_forecast_counts_gaps_across_new_year():
     assert may == pytest.approx([1000 / (1 + 0.08 * 7) ** 1.25])
 
 
-def test_harmonic_recovery_from_observations(views):
+@pytest.mark.parametrize("count,monthly", [(6, 0.2), (13, 0.1)])
+def test_harmonic_recovery_from_observations(views, count, monthly):
     analyzer = views.DeclineCurveAnalyzer()
-    months = np.arange(6)
-    fit = analyzer.fit_hyperbolic_decline(1000 / (1 + 0.2 * months), months)
+    months = np.arange(count, dtype=np.int32)
+    fit = analyzer.fit_hyperbolic_decline(1000 / (1 + monthly * months), months)
     assert fit["b_factor"] == pytest.approx(1)
-    assert fit["decline_rate"] == pytest.approx(2.4)
-    expected = 1000 / 0.2 * np.log(10)
+    assert fit["decline_rate"] == pytest.approx(12 * monthly)
+    expected = 1000 / monthly * np.log(10)
     assert analyzer.calculate_eur(fit, 100, "hyperbolic") == pytest.approx(
         expected, rel=1e-12
     )
     # Optimizers can round to either side of the harmonic limit.
     for b in (np.nextafter(1.0, 0.0), 1.0, np.nextafter(1.0, 2.0)):
-        params = {"initial_production": 1000, "decline_rate": 2.4, "b_factor": b}
+        params = {
+            "initial_production": 1000,
+            "decline_rate": 12 * monthly,
+            "b_factor": b,
+        }
         assert analyzer.calculate_eur(params, 100, "hyperbolic") == pytest.approx(
             expected, rel=1e-12
         )
