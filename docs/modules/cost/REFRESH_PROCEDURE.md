@@ -129,7 +129,13 @@ than 5 % (a rebase, not a revision). Smaller revisions to complete years are
 printed. `data/modules/cost/curated/reference_series.manifest.json` records the
 retrieval date, first and last monthly observation, an observation digest and
 a digest of the held annual rows (year, value, unit) for each series. `--check`
-recomputes that digest, so an edited value or unit fails the check. Each
+recomputes that digest, so an edited value or unit fails the check. It also
+refuses a manifest whose counts contradict its dates: the last observation
+must be at most 120 days before retrieval, the annual row count must equal the
+years from 1998 (or the first observation, if later) to the last observation,
+and the monthly count must lie between that row count and the number of months
+from the first to the last observation. Observation dates must be the first of
+a month in `YYYY-MM-01` form, and the retrieval date `YYYY-MM-DD`. Each
 monthly observation is validated before it is averaged. The CSV and the
 manifest are replaced as a pair; if either write fails, the previous pair is
 restored.

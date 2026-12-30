@@ -120,3 +120,27 @@ def test_peregrino_first_oil_precedes_announcement():
     assert row["STATEMENT_DATE"] == "2022-10"
     assert "Onstream 10 Oct 2022 at 20:00 local time" in row["NOTES"]
     assert "13 Oct 2022" in row["SOURCE_TITLE"]
+
+
+def test_big_foot_rows_claim_only_what_the_sources_say():
+    """The April 2015 platform figure is unattributed and is not a final cost."""
+    built = runpy.run_path("scripts/cost/build_cost_revision_trails.py")["ROWS"]
+    assert built == _rows()
+    rows = [r for r in built if r["PROJECT"] == "Big Foot"]
+    assert len(rows) == 2
+    text = " ".join(
+        r[k] for r in rows for k in ("BASIS", "SOURCE_TITLE", "QUOTED_TEXT", "NOTES")
+    )
+    for claim in ("+28%", "final gross", "final grew", "vs FID"):
+        assert claim not in text
+    platform = next(r for r in rows if r["VALUE_MM"] == "5100")
+    # Chevron announced the $4bn sanction; nobody is named for the $5.1bn figure.
+    assert all("Chevron" not in v for v in platform.values())
+    assert "30 Apr 2015" in platform["BASIS"]
+    assert "not a final project cost" in platform["BASIS"]
+    with (CURATED / "cost_revision_trail_qualifiers.csv").open(encoding="utf-8") as f:
+        qualifier = next(
+            q for q in csv.DictReader(f)
+            if q["TRAIL_PROJECT"] == "Big Foot" and q["KIND"] == platform["KIND"]
+        )
+    assert qualifier["QUALIFIER"] == "unsupported"

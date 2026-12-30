@@ -7,7 +7,7 @@
     "data/modules/cost/curated/award_asset_links.csv": "2064ee7b514613b87d2e67aa6eb2e8eba6e7261a7b29cd7e2d57ffc150a7c70f",
     "data/modules/cost/curated/contract_awards.csv": "55062aa7dd443999af2ea3794118a2d0b0a1e6629d1b4cda9a49ed24578a1160",
     "data/modules/cost/curated/cost_project_identity.csv": "b8848a968b8d5b2d38bc18dbabfdc6c03f81c7f903fb6d6f9fa24cfca725d6bd",
-    "data/modules/cost/curated/cost_revision_trails.csv": "38f871158eb8fde60818f0de2df2b1289f06c8aa40be3dc63bc947e506381d60",
+    "data/modules/cost/curated/cost_revision_trails.csv": "9bc44c8ce9e7b31a2eabb0fce47b9f3be9d69aae7e658cf26a54750b557857f9",
     "data/modules/cost/curated/project_asset_requirements.csv": "3fa8344ebf78976a06ea39455d9cd1ac45e0339a88efe0e061517361ccf86b80",
     "data/modules/cost/curated/project_cost_statements.csv": "7c1a32b8a5fd51409a217a314f07a9fcb984140a37b1b285dd2cf72530eca1e7",
     "data/modules/cost/curated/sanctioned_project_cost_years.csv": "d36b870e50377dc99d566fb02b74e7260221852ddd18f15b2a1066c326e7fe1a",

@@ -235,7 +235,7 @@ def test_sanction_and_outturn_reconcile_as_distinct_total_bases():
     assert results["evt-000004"].target == Decimal("5100")
     assert (
         results["evt-000004"].target_basis
-        == "final gross project cost at first oil (Nov 2018), +28% vs FID"
+        == "approximate platform cost reported 30 Apr 2015, before drilling; not a final project cost"
     )
     assert results["evt-000004"].accounting.residual.low == Decimal("5055")
     outturn = results["evt-000004"]

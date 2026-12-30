@@ -151,7 +151,7 @@ BIG_FOOT_JOINT_SCENARIOS = {
     "host_heavy": JointScenario("host_heavy", _shares("0.38 0.05 0.10 0.17 0.05 0.06 0.13 0.06")),
     "well_heavy": JointScenario("well_heavy", _shares("0.20 0.08 0.15 0.28 0.07 0.08 0.09 0.05")),
 }
-_TARGET_BASES = {("evt-000003", "sanction_estimate"): "gross project cost at Dec-2010 sanction", ("evt-000004", "final_outturn"): "final gross project cost at first oil (Nov 2018), +28% vs FID"}
+_TARGET_BASES = {("evt-000003", "sanction_estimate"): "gross project cost at Dec-2010 sanction", ("evt-000004", "final_outturn"): "approximate platform cost reported 30 Apr 2015, before drilling; not a final project cost"}
 
 
 def _find_data_root() -> Path:

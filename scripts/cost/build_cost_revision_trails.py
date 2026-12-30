@@ -840,7 +840,7 @@ ROWS = [
         "Chevron sanction (Offshore Technology profile)",
         "https://www.offshore-technology.com/projects/bigfootoilfield/",
         "'Project Cost: $4 billion'",
-        "Matches the sanctioned_projects figure; the final grew after the 2015 tendon failure.",
+        "Matches the sanctioned_projects figure; no later operator restatement is published.",
     ),
     t(
         "Big Foot",
@@ -849,13 +849,15 @@ ROWS = [
         "5100",
         "USD",
         "final_outturn",
-        "final gross project cost at first oil (Nov 2018), +28% vs FID",
+        "approximate platform cost reported 30 Apr 2015, before drilling; not a final project cost",
         "trade_press",
         "low",
-        "Drilling Contractor (quoting Chevron)",
+        "Drilling Contractor — LoneStar Energy Fabrication completes work on Big Foot extended tension-leg platform (30 Apr 2015)",
         "https://drillingcontractor.org/lonestar-energy-fabrication-completes-work-on-big-foot-extended-tension-leg-platform-35084",
         "'The platform cost approximately $5.1 billion'",
-        "Chevron-attributed via trade press; a direct operator restatement would upgrade the tier.",
+        "Unattributed trade figure from April 2015; no final project cost is published. Kept under the "
+        "cost-map pilot's 2018 final_outturn key (evt-000004); the qualifier table marks it unsupported, "
+        "so the outturn check does not compare it with the sanction estimate.",
     ),
 ]
 

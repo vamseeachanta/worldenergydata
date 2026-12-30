@@ -294,3 +294,74 @@ def test_invalid_held_baseline_rejected(held, bad):
     with pytest.raises(RefreshError, match="held"):
         refresh(held, ACCESSED, fetch=_fetch(), specs=REFERENCE_SERIES[:1])
     assert held.read_bytes() == original
+
+
+# The fixture fetch holds 1998-01 to 2026-09: 29 annual rows, 345 months, and
+# its newest observation is 72 days old at ACCESSED (2026-11-12).
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("last_observation", "2026-07-01"),  # 134 days before retrieval
+        ("last_observation", "2025-09-01"),  # 28 years, 29 rows recorded
+        ("first_observation", "2026-10-01"),  # after the last observation
+        ("monthly_observations", 1),  # fewer than one per annual row
+        ("monthly_observations", 28),
+        ("monthly_observations", 346),  # more than the 345 months spanned
+        ("annual_rows", 28),
+        ("annual_rows", 30),
+        ("monthly_observations", True),
+        ("monthly_observations", float("nan")),
+        ("monthly_observations", None),
+        ("monthly_observations", 345.0),
+        ("last_observation", "2026-09-15"),
+        ("last_observation", "20260901"),
+        ("last_observation", None),
+        ("last_observation", True),
+        ("first_observation", 199801),
+        ("retrieved_date", "20261112"),
+        ("retrieved_date", "2026-11-12T00:00"),
+        ("retrieved_date", True),
+        ("retrieved_date", None),
+    ],
+)
+def test_check_refuses_impossible_observation_coverage(held, key, value, capsys):
+    manifest = refresh(held, ACCESSED, fetch=_fetch()).manifest
+    (manifest if key in manifest else manifest["series"][0])[key] = value
+    held.with_name(MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
+    assert check_freshness(held, ACCESSED)
+    assert main(["--check", "--timeseries", str(held)]) == 1
+    assert "invalid reference manifest" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("last_observation", "2026-07-15"),  # day is not the first: refused
+        ("monthly_observations", 29),
+        ("monthly_observations", 345),
+    ],
+)
+def test_check_coverage_bounds(held, key, value):
+    manifest = refresh(held, ACCESSED, fetch=_fetch()).manifest
+    manifest["series"][0][key] = value
+    held.with_name(MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
+    problems = check_freshness(held, ACCESSED)
+    assert bool(problems) is (key == "last_observation" and value.endswith("15"))
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [("last_observation", "2025-11-01"), ("monthly_observations", 1)],
+)
+def test_held_manifest_contradictions_rejected(tmp_path, key, value):
+    """The second reader's two edits to the held manifest each fail the check."""
+    path = tmp_path / CURATED.name
+    path.write_bytes(CURATED.read_bytes())
+    manifest = json.loads(CURATED.with_name(MANIFEST_NAME).read_text("utf-8"))
+    retrieved = date.fromisoformat(manifest["retrieved_date"])
+    assert check_freshness(path, retrieved, manifest_path=CURATED.with_name(MANIFEST_NAME)) == []
+    cpi = next(e for e in manifest["series"] if e["series_id"] == "CPIAUCSL")
+    cpi[key] = value
+    path.with_name(MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
+    problems = check_freshness(path, retrieved)
+    assert problems and problems[0].startswith("invalid reference manifest")

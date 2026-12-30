@@ -71,7 +71,7 @@
     },
     {
       "path": "data/modules/cost/curated/cost_revision_trails.csv",
-      "sha256": "24f7241875034ec0b45721e71a10cf703ee557a8481e9884d14da479a0dec704"
+      "sha256": "4d6e384064b4490624f9eaedc56408003d3fac47ecf4bf8f690f1b1369734482"
     },
     {
       "path": "data/modules/cost/curated/fdas_project_cost_crosswalk.csv",
@@ -99,7 +99,7 @@
     },
     {
       "path": "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/cost_map.py",
-      "sha256": "fd23acf96e30abfcecb90b98a498607345aa1bd7ce154d1558d59741a0c9e87c"
+      "sha256": "8121ef9cf00783006cf22ab08f9038933747f0d531f28d820ebf28b5170a26c4"
     },
     {
       "path": "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/cost_map_schema.py",

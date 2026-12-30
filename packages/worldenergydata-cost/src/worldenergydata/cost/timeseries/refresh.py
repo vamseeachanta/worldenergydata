@@ -358,7 +358,12 @@ def _read_manifest(
         or not _MANIFEST_METADATA.items() <= manifest.items()
     ):
         raise ValueError("unexpected schema, start year or reduction")
-    retrieved = date.fromisoformat(manifest["retrieved_date"])
+    retrieved_text = manifest["retrieved_date"]
+    if not isinstance(retrieved_text, str) or not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}", retrieved_text
+    ):
+        raise ValueError(f"invalid retrieved_date {retrieved_text!r}")
+    retrieved = date.fromisoformat(retrieved_text)
     entries = manifest["series"]
     if not isinstance(entries, list):
         raise ValueError("series must be a list")
@@ -376,11 +381,36 @@ def _read_manifest(
         for key in ("annual_rows_sha256", "observations_sha256"):
             if not re.fullmatch("[0-9a-f]{64}", entry[key]):
                 raise ValueError(f"{spec.series_id}: invalid {key}")
+        for key in ("first_observation", "last_observation"):
+            # FRED dates each monthly observation on the first of its month.
+            if not isinstance(entry[key], str) or not re.fullmatch(
+                r"\d{4}-\d{2}-01", entry[key]
+            ):
+                raise ValueError(f"{spec.series_id}: invalid {key}")
         first = date.fromisoformat(entry["first_observation"])
         last = date.fromisoformat(entry["last_observation"])
         if not first <= last <= retrieved:
             raise ValueError(f"{spec.series_id}: inconsistent observation dates")
+        lag = (retrieved - last).days
+        if lag > MAX_OBSERVATION_LAG_DAYS:
+            raise ValueError(
+                f"{spec.series_id}: last observation {lag} days before retrieval "
+                f"(limit {MAX_OBSERVATION_LAG_DAYS})"
+            )
+        months = (last.year - first.year) * 12 + last.month - first.month + 1
+        years = last.year - max(first.year, START_YEAR) + 1
+        if entry["annual_rows"] != years:
+            raise ValueError(
+                f"{spec.series_id}: {entry['annual_rows']} annual rows recorded, "
+                f"observations {first.isoformat()} to {last.isoformat()} give {years}"
+            )
+        if not years <= entry["monthly_observations"] <= months:
+            raise ValueError(
+                f"{spec.series_id}: {entry['monthly_observations']} monthly "
+                f"observations recorded; expected {years} to {months}"
+            )
     return retrieved, recorded
+
 
 
 def check_freshness(
