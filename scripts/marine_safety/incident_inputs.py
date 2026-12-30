@@ -111,9 +111,11 @@ def read_source(path: str | Path, source_id: str) -> pd.DataFrame:
 def normalize(frame: pd.DataFrame, source_id: str) -> pd.DataFrame:
     """Normalize a Canadian TSB or historical DLP CSV frame from read_source.
 
-    Keep every row. Accept YYYY-MM-DD, YYYYMMDD and M/D/YY or M/D/YYYY
-    text with optional local time and UTC offset. Other values have no
-    incident month. Missing casualty counts remain unknown.
+    Keep every row. Accept YYYY-MM-DD, YYYYMMDD and month-first M/D/YY or
+    M/D/YYYY text with an optional 24-hour or AM/PM local time and UTC
+    offset; YY 69-99 is 19YY and 00-68 is 20YY. Every other value, including
+    non-text, month 13 and hour 24, has no incident month. Missing casualty
+    counts remain unknown.
     """
     if not isinstance(frame, pd.DataFrame):
         raise ValueError("Expected an incident DataFrame")
@@ -129,18 +131,40 @@ def normalize(frame: pd.DataFrame, source_id: str) -> pd.DataFrame:
 
     dates = frame["OccDate" if tsb else "Date"]
     text = dates.where(dates.map(lambda value: isinstance(value, str))).astype("string")
-    # Require a written day. Capture the local timestamp without its offset
-    # because converting to UTC can move the incident into a different month.
-    day = r"(?:\d{8}|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/(?:\d{2}|\d{4}))"
-    time = r"[Tt ]\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?"
-    offset = r"(?:[Zz]|\s*[+-](?:[01]\d|2[0-3]):?[0-5]\d)"
-    parts = text.str.extract(rf"^\s*({day})(?:({time}){offset}?)?\s*$")
-    local = parts[0] + parts[1].fillna("")
+    # Require a written day. Keep the local clock and drop any offset, because
+    # converting to UTC can move the incident into a different month.
+    part = text.str.extract(
+        r"^\s*(?:(?P<y>\d{4})-(?P<m>\d{1,2})-(?P<d>\d{1,2})"
+        r"|(?P<cy>\d{4})(?P<cm>\d{2})(?P<cd>\d{2})"
+        r"|(?P<um>\d{1,2})/(?P<ud>\d{1,2})/(?P<uy>\d{4}|\d{2}))"
+        r"(?:[Tt ](?P<H>\d{1,2}):(?P<M>\d{2})(?::(?P<S>\d{2})(?:[.,](?P<f>\d+))?)?"
+        r"(?:\s*(?P<p>[AaPp])\.?[Mm]\.?)?"
+        r"(?:[Zz]|\s*[+-](?:[01]\d|2[0-3]):?[0-5]\d)?)?\s*$"
+    )
+    short = part["uy"].str.len().eq(2)
+    pivot = part["uy"].where(~short, part["uy"].astype("Int64").lt(69).map(
+        {True: "20", False: "19"}, na_action="ignore"
+    ) + part["uy"])
+    year = part["y"].fillna(part["cy"]).fillna(pivot)
+    month = part["m"].fillna(part["cm"]).fillna(part["um"])
+    day = part["d"].fillna(part["cd"]).fillna(part["ud"])
+    # A 12-hour clock needs hour 1-12; anything else becomes 99 and fails.
+    hour = part["H"].fillna("0").astype("Int64")
+    meridiem = part["p"].str.lower()
+    twelve = hour.mod(12) + meridiem.eq("p").astype("Int64") * 12
+    hour = hour.where(meridiem.isna(), twelve.where(hour.between(1, 12), 99))
+    local = (
+        year + "-" + month + "-" + day + " " + hour.astype("string") + ":"
+        + part["M"].fillna("00") + ":" + part["S"].fillna("00") + "."
+        + part["f"].fillna("0").str[:6]
+    )
+    # One strict format checks every field: month 13 or day 32 has no month.
+    stamp = pd.to_datetime(local, errors="coerce", format="%Y-%m-%d %H:%M:%S.%f")
 
     return pd.DataFrame(
         {
             "incident_id": column("OccID" if tsb else "BARDID"),
-            "date": pd.to_datetime(local, errors="coerce", format="mixed"),
+            "date": stamp,
             "vessel_name": "",
             "description": column("Summary" if tsb else "Redactednarrative"),
             "severity": column("OccClassDisplayEng", "Unknown") if tsb else "Unknown",

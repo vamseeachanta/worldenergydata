@@ -1003,6 +1003,9 @@ def test_unknown_casualties_excluded_from_statistics(sinkings, tmp_path):
     html = (tmp_path / "executive_summary.html").read_text(encoding="utf-8")
     assert "Death counts known for 1 of 2" in html
     assert "Injury counts known for 1 of 2" in html
+    # Both the overall and the foundering paragraph are rendered.
+    assert html.count("Death counts known for 1 of 2") == 2
+    assert "_casualty_coverage" not in html
 
 
 @pytest.mark.parametrize(
@@ -1080,8 +1083,32 @@ def test_csv_clocks_have_no_incident_month(sinkings, tmp_path, dates, expected):
                 "2020-02": {"incident_id": 1, "fatalities": 1},
             },
         ),
+        (
+            ["2020-01-01", "1/31/2020 1:50 PM"],
+            {"2020-01": {"incident_id": 3, "fatalities": 5}},
+        ),
+        (
+            ["2020-01-01", "1/31/2020 12:00 AM"],
+            {"2020-01": {"incident_id": 3, "fatalities": 5}},
+        ),
+        (
+            ["2020-01-01", "32/1/20"],
+            {"2020-01": {"incident_id": 2, "fatalities": 4}},
+        ),
+        (
+            ["2020-01-01", "13/01/2020"],
+            {"2020-01": {"incident_id": 2, "fatalities": 4}},
+        ),
     ],
-    ids=["utc-and-clock", "compact-and-blank", "local-month-boundary"],
+    ids=[
+        "utc-and-clock",
+        "compact-and-blank",
+        "local-month-boundary",
+        "dated-pm",
+        "dated-midnight-am",
+        "day-32-as-month",
+        "month-13",
+    ],
 )
 def test_verified_incident_months(inputs, sinkings, dates, expected):
     root, manifest_path, manifest = inputs
@@ -1130,6 +1157,35 @@ def test_normalize_keeps_local_time_without_zone(sinkings):
         "2020-01-31 23:30",
         "2020-02-01 00:30",
     ]
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("1/31/2020 1:50 PM", "2020-01-31 13:50"),
+        ("1/31/2020 12:00 AM", "2020-01-31 00:00"),
+        ("1/31/2020 12:30 p.m.", "2020-01-31 12:30"),
+        ("1/31/2020 1:50PM -0500", "2020-01-31 13:50"),
+        ("2/29/2020", "2020-02-29 00:00"),
+        ("1/1/69", "1969-01-01 00:00"),
+        ("1/1/68", "2068-01-01 00:00"),
+        ("32/1/20", None),
+        ("13/01/2020", None),
+        ("1/32/2020", None),
+        ("2/29/2021", None),
+        ("1/31/2020 13:50 PM", None),
+        ("1/31/2020 0:50 AM", None),
+        ("2020-01-01 24:00", None),
+        ("2020-01-01 23:60", None),
+        ("0000-01-01", None),
+        ("1:50 PM", None),
+    ],
+)
+def test_month_first_dates_are_validated(sinkings, text, expected):
+    sinkings["OccDate"] = ["2020-01-01", text]
+    date = module("incident_inputs").normalize(sinkings, "canadian_tsb")["date"][1]
+    found = None if date != date else date.strftime("%Y-%m-%d %H:%M")
+    assert found == expected
 
 
 def test_only_complete_date_text_supplies_a_month(sinkings):

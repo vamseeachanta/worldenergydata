@@ -753,7 +753,7 @@ def generate_executive_summary(data: dict, analyses: dict, output_dir: Path, use
                 </li>
 """
 
-    html += """
+    html += f"""
             </ul>
         </div>
 
