@@ -155,6 +155,14 @@ Of all 23 USD rows with cost per MW, six now lack a basis, down from eight in th
 
 The stage changes from the draft are −360 MW before commitment, +612.93 MW sanctioned, +1,360 MW under construction and +100 MW paused. The net change across mixed bases is +1,712.93 MW. Batam accounts for the transfer of one site between stages.
 
+## 3c. Cost gap search, 29 December 2026
+
+Campuses with a published investment rose from 50 to 58 of 108. New figures: Polaris Forge 2 (USD 3.0 bn, owner), Delta Forge 1 (USD 3.6 bn, Louisiana Economic Development), Delta Forge 2 (USD 3,286.5 m, county development authority fact sheet), Google Armstrong County (USD 29 bn, developer page), the Cheyenne campus (more than USD 50 bn, Tallgrass project director, January 2026), Nebius Schuylkill County (low end of the USD 13 to 15 bn range stated by Nebius), Project Sail in Coweta County (USD 17 bn build-out value in the developer's regional impact filing) and SoftBank Tomakomai (more than JPY 65 bn, reported with the government subsidy award).
+
+`CAPEX_INCLUDES_IT` is now set for five campuses: three include the computers, and two exclude them. The new one is Start Campus Sines: the chief executive says EUR 8.5 bn is construction alone. None of the eight new figures says whether it includes the computers, so their flags stay blank. The other 44 existing figures were also checked, and none of their sources says.
+
+Figures found but not used: a first-phase-only figure for Narvik, an unattributed figure for Indosat Batang, and a county figure for CloudBurst whose link to the San Marcos campus rests only on trackers. Also left out are lease and GPU contract values, lifetime ceilings (Project Jupiter), per-building permits and company-wide or statewide totals.
+
 ## 4. References
 
 1. [Applied Digital, fiscal 2026 annual report](https://www.sec.gov/Archives/edgar/data/1144879/000114487926000048/apld-20260531.htm), accessed 16 December 2026.

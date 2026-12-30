@@ -1,8 +1,8 @@
 # Module defaults apply unless overridden by a dataset. See CURATION.md.
 version: 1.0.0
-report_date: '2026-12-21'
+report_date: '2026-12-29'
 total_modules: 20
-total_datasets: 228
+total_datasets: 230
 modules:
   bsee:
     module: bsee
@@ -891,7 +891,7 @@ modules:
       description: LNG export phases and proposals
       row_count: 66
       source: curated/megaprojects_lng_export_terminals_sources.csv
-      last_refreshed: '2026-12-17'
+      last_refreshed: '2026-12-29'
       status: draft
       availability: tracked
       known_gaps: Includes targets and proposals. Check investment status and scope by phase.
@@ -900,9 +900,9 @@ modules:
       path: data/modules/cost/curated/megaprojects_lng_export_terminals_sources.csv
       format: csv
       description: Evidence for LNG export phases and proposals
-      row_count: 230
+      row_count: 260
       source: URL and ACCESSED_DATE
-      last_refreshed: '2026-12-17'
+      last_refreshed: '2026-12-29'
       status: draft
       availability: tracked
       known_gaps: Includes targets and proposals. Check investment status and scope by phase.
@@ -923,7 +923,7 @@ modules:
       description: Large announced campuses since 2020
       row_count: 108
       source: curated/megaprojects_data_center_campuses_sources.csv
-      last_refreshed: '2026-12-20'
+      last_refreshed: '2026-12-29'
       status: draft
       availability: tracked
       known_gaps: Power bases vary. Check the evidence for each campus before adding capacities.
@@ -932,12 +932,33 @@ modules:
       path: data/modules/cost/curated/megaprojects_data_center_campuses_sources.csv
       format: csv
       description: Evidence for large announced campuses since 2020
-      row_count: 372
+      row_count: 384
       source: URL and ACCESSED_DATE
-      last_refreshed: '2026-12-20'
+      last_refreshed: '2026-12-29'
       status: draft
       availability: tracked
       known_gaps: Power bases vary. Check the evidence for each campus before adding capacities.
+    - name: megaprojects_energy_industry_projects
+      path: data/modules/cost/curated/megaprojects_energy_industry_projects.csv
+      format: csv
+      description: Other large energy and industry projects with cost at approval and latest or final cost
+      row_count: 63
+      source: curated/megaprojects_energy_industry_projects_sources.csv
+      last_refreshed: '2026-12-29'
+      status: draft
+      availability: tracked
+      known_gaps: Public sample. Money years and financing treatment differ by project; read COST_SCOPE and NOTES before comparing.
+      owner_job: Megaprojects reference tables
+    - name: megaprojects_energy_industry_projects_sources
+      path: data/modules/cost/curated/megaprojects_energy_industry_projects_sources.csv
+      format: csv
+      description: Evidence for other large energy and industry projects
+      row_count: 314
+      source: URL and ACCESSED_DATE
+      last_refreshed: '2026-12-29'
+      status: draft
+      availability: tracked
+      known_gaps: Two references could not be opened; each figure also has an opened source.
       owner_job: Megaprojects reference tables
     - name: ai_campus_economics_inputs
       path: data/modules/cost/curated/ai_campus_economics_inputs.csv

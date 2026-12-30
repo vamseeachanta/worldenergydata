@@ -74,9 +74,9 @@ def test_campus_counts(campuses):
 
 def test_source_line_counts():
     lines = _read("megaprojects_data_center_campuses_sources.csv")
-    assert len(lines) == 372
-    assert sum(s["ACCESS_RESULT"] == "unavailable" for s in lines) == 4
-    assert sum(s["ACCESS_RESULT"] == "opened" for s in lines) == 368
+    assert len(lines) == 384
+    assert sum(s["ACCESS_RESULT"] == "unavailable" for s in lines) == 5
+    assert sum(s["ACCESS_RESULT"] == "opened" for s in lines) == 379
 
 
 def test_usd_cost_rows_without_a_basis(campuses):
@@ -85,7 +85,7 @@ def test_usd_cost_rows_without_a_basis(campuses):
         for r in campuses.values()
         if r["COST_PER_MW_MM"] and r["CAPEX_CURRENCY"] == "USD"
     ]
-    assert len(usd) == 23
+    assert len(usd) == 29
     assert sum(r["CAPACITY_BASIS"] == "unspecified" for r in usd) == 6
 
 
@@ -258,16 +258,17 @@ def test_reference_class_subset_of_the_published_cost_comparison(campuses):
         and r["CAPEX_CURRENCY"] == "USD"
         and r["CAPEX_INCLUDES_IT"].lower() != "true"
     ]
-    assert len(kept) == 19
+    # Six campuses with a cost found on 29 Dec 2026 joined the 19.
+    assert len(kept) == 25
     # Google Visakhapatnam and Evanston account for two of the previous seven.
     assert sum(r["CAPACITY_BASIS"] == "unspecified" for r in kept) == 5
     it_load = sorted(
         float(r["COST_PER_MW_MM"]) for r in kept if r["CAPACITY_BASIS"] == "IT"
     )
-    # Seven campuses. The middle value is now Google, 15,000 / 1,000 = 15.00.
-    assert it_load == [6.67, 10.0, 13.39, 15.0, 16.63, 17.86, 40.82]
+    # Ten campuses. Delta Forge 1 is 3,600 / 300 = 12.00; Polaris Forge 2 is 3,000 / 200 = 15.00.
+    assert it_load == [6.67, 10.0, 12.0, 13.39, 15.0, 15.0, 15.65, 16.63, 17.86, 40.82]
     every = sorted(float(r["COST_PER_MW_MM"]) for r in kept)
-    assert every[9] == 11.57
+    assert every[9] == 11.11
 
 
 def test_equipment_price_table_shape():

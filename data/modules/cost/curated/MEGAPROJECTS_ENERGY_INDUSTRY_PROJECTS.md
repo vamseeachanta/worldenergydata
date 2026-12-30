@@ -1,0 +1,51 @@
+# Other large energy and industry projects
+
+The [project table](megaprojects_energy_industry_projects.csv) holds 63 projects approved in 2000 or later. They span seven kinds and 27 countries or cross-border pairs. Every row has a size and unit, an approval date, a start year, a cost at approval and a latest or final cost, each with currency and money year. The [source register](megaprojects_energy_industry_projects_sources.csv) has 314 references. Of these, 312 were opened on 29 December 2026. The other two could not be opened, and each figure they support also has an opened source.
+
+## 1. Coverage on 29 December 2026
+
+**Table 1. Projects by kind**
+
+| Kind | Projects | Countries | Final cost published | Median cost growth, % | Range, % | With planned and actual start |
+|---|---:|---:|---:|---:|---|---:|
+| carbon_storage | 4 | 3 | 2 | 10 | -10 to 43 | 4 |
+| hv_power_link | 13 | 8 | 5 | 10 | -26 to 74 | 8 |
+| hydro_power | 11 | 7 | 3 | 55 | -12 to 378 | 6 |
+| hydrogen_ammonia | 8 | 5 | 1 | 29 | 0 to 58 | 3 |
+| nuclear_power | 8 | 6 | 2 | 64 | 0 to 300 | 4 |
+| offshore_wind | 9 | 6 | 1 | 0 | -4 to 48 | 7 |
+| refinery_petrochemical | 10 | 9 | 0 | 47 | 0 to 110 | 7 |
+
+Cost growth is the latest or final cost against the cost at approval, in the same currency. It is not inflation adjusted. Under status, 48 projects are operating, 5 are partially operating and 10 are under construction. For 13 projects the latest published figure repeats the approval budget, so growth of 0 % means the budget was restated, not that a final account was audited. Only 14 rows carry a cost the source calls final, actual or at completion (`LATEST_COST_IS_FINAL`). Every other growth figure is `provisional`.
+
+The table is a public sample, not a census. It favours projects whose owners, regulators, audit offices or lenders publish both figures. World Bank completion reports, the UK National Audit Office, the French Cour des comptes, Canadian provincial regulators and auditors, Indian cabinet releases and SEC filings supply many of them. Projects whose only later figures are one partner's share, a financing package or an unattributed press estimate were left out. Examples are Vogtle 3 and 4, Viking Link, Vineyard Wind 1 and the Grand Ethiopian Renaissance Dam. Carbon storage has only four rows for this reason.
+
+## 2. Schema and rules
+
+**Table 2. Input fields**
+
+| Columns | Meaning |
+|---|---|
+| `MEGAPROJECT_ID`, `MEGAPROJECT`, `KIND`, `COUNTRY`, `OWNER` | Stable key, public name, one of the seven kinds, host country (a cross-border link names both, e.g. `France and Ireland`) and owner or sponsors. |
+| `SIZE`, `SIZE_UNIT` | `MW` for generation, link transfer capacity or electrolyser input; `bbl/d` for refinery crude throughput; `ktpa` for product capacity (ethylene, polymers, ammonia, urea, hydrogen); `MtCO2/yr` for capture or injection capacity. |
+| `APPROVAL_DATE`, `APPROVAL_YEAR`, `APPROVAL_EVENT` | Date and year of the final investment decision or binding approval, and what the event was (owner decision, cabinet sanction, regulator approval, lender board approval). |
+| `STARTUP_PLANNED`, `STARTUP_ACTUAL`, `STARTUP_EXPECTED` | Start planned at approval, actual first power or operation, and the latest expected start for unfinished projects. One of actual or expected is required. |
+| `ANNOUNCED_COST_*` | Cost at approval: millions of the stated currency, ISO currency code, money year and whether the figure is approximate. |
+| `LATEST_COST_*`, `LATEST_COST_DATE`, `LATEST_COST_IS_FINAL` | Latest published or final cost, with the date it was published. Final is allowed only for an operating project whose source states a final, actual or completion cost. |
+| `COST_SCOPE`, `COST_SCOPE_CLASS` | What both figures cover. `whole_project` or `construction_only`. A partner's share, a loan or a financing package is never a cost; the validator rejects scope text that describes one. |
+| `FINANCING_COSTS` | Whether the pair includes interest during construction: `included`, `excluded` or `not_stated`. |
+| `STATUS`, `NOTES` | `operating`, `partially_operating`, `under_construction`, `suspended` or `cancelled`, and qualifications such as differing price bases. |
+
+**Derived values.** `COST_PER_UNIT` is the latest cost (or the approval cost when no latest exists) in whole currency units per one `SIZE_UNIT`, for example GBP per MW. `COST_GROWTH_PCT` is latest against approval in the same currency, with `COST_GROWTH_BASIS` set to `final_vs_approval` or `provisional`. `SCHEDULE_SLIP_MONTHS` compares planned and actual start, at month precision when both have a month, otherwise in whole years. No exchange rate or inflation adjustment is applied.
+
+## 3. Read before comparing
+
+- **Money years differ.** The money year is the year the figure was stated unless the source names a price base. Hinkley Point C's GBP 18 bn is in 2016 prices and its GBP 35 bn in 2015 prices. Flamanville 3 compares EUR 3.3 bn (2005 euros) with EUR 13.2 bn (2015 euros), both excluding interest. The audit court's EUR 23.7 bn including interest is in the notes only.
+- **Financing is kept consistent within each pair.** Muskrat Falls uses CAD 6.2 bn and CAD 10.18 bn, both excluding financing. The figures including financing are in the notes.
+- **Unit changes only.** Indian and Bangladeshi figures are converted from crore (ten million) to millions. CF Industries' expansion size converts 2.1 million short tons of ammonia to 1,905 ktpa. Urea plants are listed under hydrogen and ammonia with their urea output as size.
+- **Approval events vary.** World Bank rows (Trung Son, Nam Theun 2, Bujagali, Eastern Electricity Highway) use the Bank Board approval date, because no owner decision date was found. Duqm uses the foundation stone and Ramagundam the project zero date. Longship uses the Norwegian parliament vote.
+- **Upper and lower bounds.** "More than" or "within" figures (Duqm, Sasol Lake Charles, HURL Sindri) are flagged as estimates and keep the stated bound.
+
+## 4. Validation
+
+Run `python -m worldenergydata.cost.megaprojects` to validate all three tables, or add `--write` to recompute the derived columns after editing. `tests/unit/cost/test_megaprojects.py` checks the schema, the required fields, the field-level citations and the derived values. It also checks that the table has at least 60 projects across six kinds and 20 countries.

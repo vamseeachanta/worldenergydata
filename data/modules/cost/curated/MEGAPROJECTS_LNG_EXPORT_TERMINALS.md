@@ -65,6 +65,15 @@ python -m pytest --noconftest tests/unit/cost/test_megaprojects.py
 python scripts/cost/export_megaprojects.py /tmp/megaprojects
 ```
 
+## 3a. Cost gap search, 29 December 2026
+
+Rows with a published cost rose from 44 to 56 of 66, and rows with a later or final cost from 16 to 25.
+
+- **New costs (12):** Sabine Pass Train 6, Corpus Christi Stage 3 and Trains 8 and 9, Sabine Pass Expansion Phase 1 and North Field South. Each is the EPC contract price (`epc_only`) from operator filings or a QatarEnergy statement. Calcasieu Pass uses the owner's 2025 prospectus total, because no cost was published at its 2019 decision. Cap Lopez and Marsa LNG are plant figures from the owner and the Oman News Agency. Coral North, Papua LNG and Abadi LNG are integrated upstream values from the Mozambique government, TotalEnergies and Indonesia's energy ministry. Woodfibre LNG has only the owner's 2025 update (USD 8.8 bn) as a latest cost.
+- **Later costs (9):** Corpus Christi Stage 3 and Sabine Pass Train 6 after change orders; Port Arthur Phases 1 and 2 and Rio Grande Trains 4 and 5, restated in third quarter 2026 filings; APLNG at AUD 24.7 bn (Origin, 2013 and 2014); and Peru LNG's USD 3.8 bn total at its 2010 inauguration. Woodfibre is counted here too.
+- **Left blank (10 without cost):** Greater Tortue Phase 1, LNG Canada Phase 2, Argentina LNG, Southern Energy, North Field West, Ust-Luga, Rio Grande Train 6, Ksi Lisims, Rovuma LNG and Sabah ZLNG. The figures found were partner shares, lifetime totals that include upstream or pipelines, contractor revenue bands, or press figures without an owner or government quote.
+- **Not set, so cost and financing are not mixed:** Rio Grande Phase 1's filings give USD 18.0 bn of total expected capital cost, but the row's announced figure is the USD 18.4 bn financing package. Plaquemines Phases 1 and 2, CP2 Phases 1 and 2 and Commonwealth LNG also record a financing package as a proxy. Venture Global's filings give cost only for two phases combined, so no like-for-like latest cost exists.
+
 ## 4. References
 
 1. [IEA, Global LNG Capacity Tracker](https://www.iea.org/data-and-statistics/data-tools/global-lng-capacity-tracker), accessed 16 December 2026.

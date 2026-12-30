@@ -33,6 +33,10 @@ modules:
         source_url: https://www.datacenterdynamics.com/en/news/
         update_frequency: quarterly
         notes: "Hand-curated from company, state and county releases and trade press; every row cites at least one source in megaprojects_data_center_campuses_sources.csv. No currency conversion."
+      megaprojects_energy_industry_projects:
+        source_url: https://documents.worldbank.org/
+        update_frequency: annual
+        notes: "Hand-curated from owner releases, annual reports, regulator filings, audit office reports and World Bank completion reports; every figure cites a source in megaprojects_energy_industry_projects_sources.csv. No currency conversion. Validate with python -m worldenergydata.cost.megaprojects."
       lng_trade_observations:
         source_url: https://www.eia.gov/dnav/ng/hist/n9133us2a.htm
         update_frequency: annual

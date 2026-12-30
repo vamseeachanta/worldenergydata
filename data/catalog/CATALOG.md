@@ -1,4 +1,4 @@
-# Dataset catalog, 2026-12-21
+# Dataset catalog, 2026-12-29
 
 See [curation records](curation.yml) for sources, licences, owners and gaps.
 Run `python scripts/curation_report.py --json` for all fields and past entries.
@@ -91,10 +91,12 @@ Historical counts come from earlier inventories.
 | `cost/curated/lng_pre_fid_projects.csv` | 20 | draft | current 2026-12-17 |
 | `cost/curated/lng_trade_observations.csv` | 126 | draft | current 2026-12-17 |
 | `cost/curated/lng_trade_sources.csv` | 22 | draft | current 2026-12-17 |
-| `cost/curated/megaprojects_data_center_campuses.csv` | 108 | draft | current 2026-12-20 |
-| `cost/curated/megaprojects_data_center_campuses_sources.csv` | 372 | draft | current 2026-12-20 |
-| `cost/curated/megaprojects_lng_export_terminals.csv` | 66 | draft | current 2026-12-17 |
-| `cost/curated/megaprojects_lng_export_terminals_sources.csv` | 230 | draft | current 2026-12-17 |
+| `cost/curated/megaprojects_data_center_campuses.csv` | 108 | draft | current 2026-12-29 |
+| `cost/curated/megaprojects_data_center_campuses_sources.csv` | 384 | draft | current 2026-12-29 |
+| `cost/curated/megaprojects_energy_industry_projects.csv` | 63 | draft | current 2026-12-29 |
+| `cost/curated/megaprojects_energy_industry_projects_sources.csv` | 314 | draft | current 2026-12-29 |
+| `cost/curated/megaprojects_lng_export_terminals.csv` | 66 | draft | current 2026-12-29 |
+| `cost/curated/megaprojects_lng_export_terminals_sources.csv` | 260 | draft | current 2026-12-29 |
 | `cost/curated/megaprojects_lng_sites.csv` | 66 | draft | current 2026-12-17 |
 | `cost/curated/project_asset_requirements.csv` | 8 | draft | unknown |
 | `cost/curated/project_cost_statements.csv` | 19 | draft | stale 2026-07-15 |
@@ -135,7 +137,7 @@ Historical counts come from earlier inventories.
 | `hse/offshore/source_registry.json` | 11 | draft | stale 2026-10-17 |
 | `hse/offshore/source_review.json` | 5 | draft | on_demand 2026-10-17 |
 | `hse/safety_alerts/safety_alert_index.csv` | 618 | draft | current 2026-12-19 |
-| `hse/source_inventory.yml` | 38 | draft | current 2026-11-12 |
+| `hse/source_inventory.yml` | 38 | draft | stale 2026-11-12 |
 | `hse/source_inventory.yml#bsee_incident_investigations` | 1,987 | draft / external | stale 2026-02-16 |
 | `hse/source_inventory.yml#bsee_incident_statistics` | not established | draft / external | unknown |
 | `hse/source_inventory.yml#bsee_incs` | 51,872 | draft / external | stale 2026-02-16 |

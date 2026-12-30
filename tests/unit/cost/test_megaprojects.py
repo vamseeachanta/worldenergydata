@@ -46,12 +46,13 @@ def test_row_counts_in_scope():
 
 
 def test_cost_coverage_after_the_gap_search():
-    """Rows with a published cost: 44 LNG and 50 campuses before the Dec 2026 search."""
+    """Before the Dec 2026 search: 44 LNG costs (16 latest), 50 campus costs, 4 IT flags."""
     lng = mp.load_lng_export_terminals(ROOT)
     campuses = mp.load_data_center_campuses(ROOT)
-    assert sum(bool(r["ANNOUNCED_COST_MM"] or r["LATEST_COST_MM"]) for r in lng) >= 45
-    assert sum(bool(r["LATEST_COST_MM"]) for r in lng) >= 19
-    assert sum(bool(r["ANNOUNCED_CAPEX_MM"]) for r in campuses) >= 51
+    assert sum(bool(r["ANNOUNCED_COST_MM"] or r["LATEST_COST_MM"]) for r in lng) >= 56
+    assert sum(bool(r["LATEST_COST_MM"]) for r in lng) >= 25
+    assert sum(bool(r["ANNOUNCED_CAPEX_MM"]) for r in campuses) >= 58
+    assert sum(bool(r["CAPEX_INCLUDES_IT"]) for r in campuses) >= 5
 
 
 def test_energy_industry_breadth():
@@ -669,7 +670,9 @@ def test_energy_industry_derivations():
     )
     assert (row["SCHEDULE_SLIP_MONTHS"], row["SLIP_PRECISION"]) == ("48", "year")
     unfinished = ei_row(
-        STATUS="under_construction", STARTUP_ACTUAL="", STARTUP_EXPECTED="2030",
+        STATUS="under_construction",
+        STARTUP_ACTUAL="",
+        STARTUP_EXPECTED="2030",
         LATEST_COST_IS_FINAL="false",
     )
     assert unfinished["COST_GROWTH_BASIS"] == "provisional"
@@ -702,7 +705,7 @@ def test_energy_industry_validator_accepts_good_row():
             "LATEST_COST_MM required",
         ),
         ({"ANNOUNCED_COST_MONEY_YEAR": ""}, "MONEY_YEAR"),
-        ({"LATEST_COST_MONEY_YEAR": "2008"}, "money year"),
+        ({"LATEST_COST_MONEY_YEAR": "1999"}, "reporting year since 2000"),
         ({"LATEST_COST_DATE": "2009"}, "LATEST_COST_DATE before approval"),
         ({"STATUS": "under_construction"}, "final cost requires an operating"),
         ({"STATUS": "pre_fid"}, "bad STATUS"),

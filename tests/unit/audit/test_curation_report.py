@@ -163,7 +163,11 @@ def test_wind_foundations_landed(catalog, name, count):
 
 @pytest.mark.parametrize(
     "name",
-    ["megaprojects_lng_export_terminals", "megaprojects_data_center_campuses"],
+    [
+        "megaprojects_lng_export_terminals",
+        "megaprojects_data_center_campuses",
+        "megaprojects_energy_industry_projects",
+    ],
 )
 def test_landed_project_tables_and_sources(catalog, name):
     for suffix in ("", "_sources"):

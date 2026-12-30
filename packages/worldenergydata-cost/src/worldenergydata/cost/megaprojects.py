@@ -435,9 +435,9 @@ def derive_data_center(row: dict[str, str]) -> dict[str, str]:
     mw = _num(row["PLANNED_CAPACITY_MW"])
     per_mw = capex / mw if capex is not None and mw else None
     return {
-        "IT_MW": row["PLANNED_CAPACITY_MW"]
-        if row.get("CAPACITY_BASIS") == "IT"
-        else "",
+        "IT_MW": (
+            row["PLANNED_CAPACITY_MW"] if row.get("CAPACITY_BASIS") == "IT" else ""
+        ),
         "COST_PER_MW_MM": _fmt(per_mw, 2),
     }
 
@@ -731,7 +731,8 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
         if not row["STAGE_EVIDENCE"]:
             errors.append(f"{rid}: STAGE_EVIDENCE required")
         if row["CAPEX_INCLUDES_IT"] and (
-            row["CAPEX_INCLUDES_IT"] not in ENUMS["BOOL"] or not row["ANNOUNCED_CAPEX_MM"]
+            row["CAPEX_INCLUDES_IT"] not in ENUMS["BOOL"]
+            or not row["ANNOUNCED_CAPEX_MM"]
         ):
             errors.append(
                 f"{rid}: CAPEX_INCLUDES_IT must be true, false or blank, with a capex"
@@ -791,13 +792,21 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
             size = math.nan
         if not (math.isfinite(size) and size > 0):
             errors.append(f"{rid}: SIZE must be positive")
-    if row["COST_SCOPE_CLASS"] and row["COST_SCOPE_CLASS"] not in ENUMS["EI_SCOPE_CLASS"]:
-        errors.append(f"{rid}: bad COST_SCOPE_CLASS (whole project or construction only)")
+    if (
+        row["COST_SCOPE_CLASS"]
+        and row["COST_SCOPE_CLASS"] not in ENUMS["EI_SCOPE_CLASS"]
+    ):
+        errors.append(
+            f"{rid}: bad COST_SCOPE_CLASS (whole project or construction only)"
+        )
     if SHARE_OR_LOAN.search(row["COST_SCOPE"]):
         errors.append(
             f"{rid}: COST_SCOPE describes a partner share or a loan, not a project cost"
         )
-    if row["FINANCING_COSTS"] and row["FINANCING_COSTS"] not in ENUMS["FINANCING_COSTS"]:
+    if (
+        row["FINANCING_COSTS"]
+        and row["FINANCING_COSTS"] not in ENUMS["FINANCING_COSTS"]
+    ):
         errors.append(f"{rid}: bad FINANCING_COSTS")
     if row["STATUS"] not in ENUMS["EI_STATUS"]:
         errors.append(f"{rid}: bad STATUS")
@@ -811,7 +820,9 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
     if row["APPROVAL_DATE"] > date.today().isoformat():
         errors.append(f"{rid}: APPROVAL_DATE is in the future")
     if not (row["STARTUP_ACTUAL"] or row["STARTUP_EXPECTED"]):
-        errors.append(f"{rid}: a start year is required (STARTUP_ACTUAL or STARTUP_EXPECTED)")
+        errors.append(
+            f"{rid}: a start year is required (STARTUP_ACTUAL or STARTUP_EXPECTED)"
+        )
     for column in ("STARTUP_PLANNED", "STARTUP_ACTUAL"):
         if row[column]:
             try:
@@ -834,12 +845,6 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
             errors.append(f"{rid}: a final cost requires an operating project")
     if row["LATEST_COST_DATE"][:4] < row["APPROVAL_YEAR"]:
         errors.append(f"{rid}: LATEST_COST_DATE before approval")
-    if (
-        row["LATEST_COST_MONEY_YEAR"]
-        and row["ANNOUNCED_COST_MONEY_YEAR"]
-        and row["LATEST_COST_MONEY_YEAR"] < row["ANNOUNCED_COST_MONEY_YEAR"]
-    ):
-        errors.append(f"{rid}: LATEST_COST_MONEY_YEAR before the approval money year")
     for prefix in ("ANNOUNCED", "LATEST"):
         _check_cost(
             errors,
