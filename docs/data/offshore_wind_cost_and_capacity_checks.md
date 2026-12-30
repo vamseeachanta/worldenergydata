@@ -43,13 +43,15 @@ final row reports the strict result. Round after all calculations.
 
 The strict result requires a named step for lease price, construction financing
 and decommissioning. IRENA also requires transmission evidence. The converter
-recognizes the IRENA identifier after Unicode NFKC normalization, ignoring case
-and whitespace differences. It rejects identifiers with unprintable characters.
-Omitting a step leaves the strict result unresolved. An unsourced step with a missing, null,
+compares the figure identifier and every step name after Unicode NFKC
+normalization, ignoring case and keeping only letters and digits, so spaces,
+tabs, hyphens and underscores never make two names differ. It rejects names
+with unprintable characters or without any letter or digit. Omitting a step
+leaves the strict result unresolved. An unsourced step with a missing, null,
 NaN or blank label appears as `not established` and keeps the subtotal.
-Every other step needs a nonblank name. The converter rejects duplicate names
-after ignoring case and differences in whitespace, and stops before writing
-the CSV if an adjustment has no usable name.
+Every other step needs a usable name. The converter rejects a repeated name,
+such as `LeasePrice` after `Lease price`, before applying the adjustment, and
+stops before writing the CSV.
 
 ## 2. IRENA yearly series: `irena_offshore_installed_cost_2010_2025_usd2025.csv`
 

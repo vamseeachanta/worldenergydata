@@ -117,6 +117,10 @@ def test_irena_needs_transmission_evidence_even_if_exclusions_are_resolved(input
         " irena_global_2024",
         "IRENA_GLOBAL_2024\t",
         "\uff29RENA_global_2024",
+        "IRENA_global_ 2024",
+        "IRENA_global_\t2024",
+        "IRENA global 2024",
+        "IRENA-global-2024",
     ],
 )
 def test_irena_identifier_variants_still_need_transmission_evidence(inputs, figure_id):
@@ -134,11 +138,23 @@ def test_unprintable_figure_identifier_is_refused(inputs, figure_id):
         cb.build_cost_basis(dict(inputs, figures=[fig]))
 
 
-@pytest.mark.parametrize("name", ["Construction financing", " construction FINANCING "])
-def test_duplicate_scope_deduction_is_refused(inputs, name):
+@pytest.mark.parametrize(
+    "index,name",
+    [
+        (1, "Construction financing"),
+        (1, " construction FINANCING "),
+        (1, "ConstructionFinancing"),
+        (1, "Construction\tfinancing"),
+        (1, "\uff23onstruction financing"),
+        (1, "Construction-financing"),
+        (0, "LeasePrice"),
+        (2, "De commissioning"),
+    ],
+)
+def test_duplicate_scope_deduction_is_refused(inputs, index, name):
     fig = inputs["figures"][0]
     steps = fig["scope_steps"]
-    duplicate = dict(fig, scope_steps=[*steps, dict(steps[1], item=name)])
+    duplicate = dict(fig, scope_steps=[*steps, dict(steps[index], item=name)])
     with pytest.raises(cb.BasisError, match="duplicate"):
         cb.build_cost_basis(dict(inputs, figures=[duplicate]))
 
@@ -166,7 +182,18 @@ def test_all_unsourced_labels_missing_do_not_count_as_duplicates(inputs):
 
 @pytest.mark.parametrize("action", ["remove", "add"])
 @pytest.mark.parametrize(
-    "label", ["", " \t ", None, float("nan"), np.int32(240), cb.UNKNOWN, "\u200b"]
+    "label",
+    [
+        "",
+        " \t ",
+        None,
+        float("nan"),
+        np.int32(240),
+        cb.UNKNOWN,
+        "Not-Established",
+        "\u200b",
+        "--",
+    ],
 )
 def test_unidentified_adjustment_is_refused(inputs, action, label):
     nrel = deepcopy(inputs["figures"][0])

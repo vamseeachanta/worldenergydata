@@ -69,6 +69,18 @@ def _number(raw, label: str, *, allow_zero: bool = False) -> float:
     return value
 
 
+def _key(text: str) -> str:
+    """Matching key for valid text: NFKC, casefolded, letters and digits only.
+
+    Spaces, tabs, hyphens and underscores therefore never make two names
+    differ. Return "" for unprintable text or text without letters or digits.
+    """
+    text = "".join(normalize("NFKC", text).split())
+    if not text.isprintable():
+        return ""
+    return "".join(c for c in text.casefold() if c.isalnum())
+
+
 def _row(fig, step, kind, item, input_value, factor, value, unit, source, note):
     if not source or not source.strip():
         raise BasisError(f"missing source for {item} in {fig['id']}")
@@ -93,9 +105,9 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
     Years are positive integers. Costs, indices and rates must be positive,
     adjustments nonnegative (see ``_number``). Identifiers, labels and sources
     are nonblank UTF-8 text; the identifier must be printable apart from
-    whitespace. The IRENA transmission requirement matches the identifier after
-    NFKC normalization, ignoring case and differences in whitespace. Each
-    scope step needs a distinct name unless it reports missing evidence.
+    whitespace. Identifiers and scope names are compared with ``_key``, so case,
+    whitespace and punctuation never make them differ. Each scope step needs
+    a distinct name unless it reports missing evidence.
     Unidentified unsourced steps retain the subtotal and never establish a
     strict cost.
     """
@@ -105,10 +117,10 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
         _valid_text(fig.get(key)) for key in ("id", "label", "currency", "unit")
     ):
         raise BasisError("invalid figure identity or units")
-    # Compare identifiers without case or whitespace differences, so a variant
-    # spelling of the IRENA identifier cannot skip its transmission evidence.
-    figure_key = " ".join(normalize("NFKC", fig["id"]).split()).casefold()
-    if not figure_key.isprintable():
+    # A variant spelling of the IRENA identifier must not skip its
+    # transmission evidence.
+    figure_key = _key(fig["id"])
+    if not figure_key:
         raise BasisError("invalid figure identity or units")
     if not isinstance(fig.get("scope_steps"), (list, tuple)):
         raise BasisError("expected a list of scope steps")
@@ -147,9 +159,9 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
             fig.get("note", ""),
         )
     )
-    required = {"lease price", "construction financing", "decommissioning"}
-    if figure_key == "irena_global_2024":
-        required.add("transmission assets")
+    required = {"leaseprice", "constructionfinancing", "decommissioning"}
+    if figure_key == "irenaglobal2024":
+        required.add("transmissionassets")
     seen = set()
     for item in fig["scope_steps"]:
         action = item.get("action")
@@ -157,8 +169,8 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
             raise BasisError(f"invalid scope action in {fig['id']}")
         label = item.get("item")
         if _valid_text(label):
-            name = " ".join(label.split()).casefold()
-            if not name.isprintable() or name == UNKNOWN:
+            name = _key(label)
+            if not name or name == _key(UNKNOWN):
                 raise BasisError(f"invalid scope item in {fig['id']}")
             if name in seen:
                 raise BasisError(f"duplicate scope item {name!r} in {fig['id']}")
