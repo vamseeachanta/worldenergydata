@@ -44,11 +44,12 @@ python scripts/hse/build_uk_offshore_statistics.py \
 ```
 
 The builder checks the listing, PDF signature, digest and table coverage
-before writing the 100 rows. It checks every link whose text contains the
-cover title “Offshore Statistics and Regulatory Activity Report” or whose
-filename starts with `hsr`. Even on a link to `report.pdf`, the cover title
-alone triggers review. The accepted listing text is “Annual” followed by
-the cover title, one four-digit year and an optional `(PDF)`. The check
+before writing the 100 rows. It checks links whose filenames start with
+`hsr` or whose text contains “Offshore Statistics and Regulatory Activity
+Report”. The preface on printed page 2 uses `&` in place of `and`. Both
+spellings trigger the check, even without “Annual” and on a generic link
+such as `report.pdf`. To pass, the listing must use “Annual” followed by
+the title with `and`, one four-digit year and an optional `(PDF)`. The check
 ignores case and normalizes whitespace. Filenames starting with `hsr` must
 follow the pattern `hsrYYYY.pdf` and agree with the title. A prefix such as
 `New:`, a year range, a full date, a withdrawal notice or a filename such

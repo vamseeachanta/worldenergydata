@@ -224,6 +224,10 @@ def test_incomplete_review_preserves_csv(tmp_path, monkeypatch, damage, reviewed
         ),
         ("report.pdf", "New: " + link(2026)["text"]),
         ("report.pdf", "Offshore Statistics and Regulatory Activity Report 2026"),
+        ("report.pdf", "Offshore Statistics & Regulatory Activity Report 2026"),
+        ("report.pdf", "Annual Offshore Statistics & Regulatory Activity Report 2026"),
+        # Even an older edition must have the full listing title with "and".
+        ("report.pdf", "Annual Offshore Statistics & Regulatory Activity Report 2024"),
         ("hsr2026-revised.pdf", link(2024)["text"]),
         ("hsr2026-revised.pdf", "Revised report"),
     ],

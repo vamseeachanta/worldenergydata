@@ -35,9 +35,9 @@ def check_source(reviewed: dict, pdf: bytes, links: list[dict]) -> None:
 
     Reviewed metadata supplies four-digit JSON integer years, an HTTPS URL
     and the SHA-256 digest of the PDF bytes. Listing records have nonempty
-    text and HTTPS URLs. Links with the cover title or an hsr filename
-    require the full annual listing title and year, allowing variations
-    in case, whitespace and an optional (PDF) label.
+    text and HTTPS URLs. Either published title spelling or an hsr filename
+    triggers validation. The full annual listing title must use "and" and a
+    single year, allowing variations in case, whitespace and an optional (PDF).
     """
     if not isinstance(reviewed, dict) or not isinstance(links, list):
         raise ValueError("Expected reviewed metadata and a listing array")
@@ -62,10 +62,10 @@ def check_source(reviewed: dict, pdf: bytes, links: list[dict]) -> None:
         if not title or not isinstance(link.get("url"), str):
             raise ValueError("Expected report listing text and URL")
         url = validate_url(link["url"])
-        # HSE's cover omits the listing's leading "Annual".
         filename = url_filename(url, "pdf").casefold()
         is_hsr = filename.startswith("hsr")
-        if not is_hsr and COVER_TITLE not in title.casefold():
+        # HSE's preface uses "&". Normalize only for discovery, never for approval.
+        if not is_hsr and COVER_TITLE not in title.casefold().replace("&", "and"):
             continue
         edition = re.fullmatch(
             rf"Annual {COVER_TITLE} ([0-9]{{4}})(?: \(PDF\))?", title, re.IGNORECASE
