@@ -13,7 +13,7 @@ from worldenergydata.cost import megaprojects as mp
 
 ROOT = Path(__file__).resolve().parents[3]
 CURATED = ROOT / "data" / "modules" / "cost" / "curated"
-SPECS = (mp.LNG, mp.DATA_CENTERS)
+SPECS = mp.SPECS
 
 
 def read(name: str) -> tuple[list[str], list[dict[str, str]]]:
@@ -42,6 +42,23 @@ def test_committed_table_validates(spec):
 def test_row_counts_in_scope():
     assert len(mp.load_lng_export_terminals(ROOT)) >= 66
     assert len(mp.load_data_center_campuses(ROOT)) >= 47
+    assert len(mp.load_energy_industry_projects(ROOT)) >= 60
+
+
+def test_cost_coverage_after_the_gap_search():
+    """Rows with a published cost: 44 LNG and 50 campuses before the Dec 2026 search."""
+    lng = mp.load_lng_export_terminals(ROOT)
+    campuses = mp.load_data_center_campuses(ROOT)
+    assert sum(bool(r["ANNOUNCED_COST_MM"] or r["LATEST_COST_MM"]) for r in lng) >= 45
+    assert sum(bool(r["LATEST_COST_MM"]) for r in lng) >= 19
+    assert sum(bool(r["ANNOUNCED_CAPEX_MM"]) for r in campuses) >= 51
+
+
+def test_energy_industry_breadth():
+    rows = mp.load_energy_industry_projects(ROOT)
+    kinds = {r["KIND"] for r in rows}
+    assert len(kinds) >= 6, kinds
+    assert len({r["COUNTRY"] for r in rows}) >= 20
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.name)
@@ -63,10 +80,19 @@ def test_cost_figures_are_cited(spec):
     supported: dict[str, set[str]] = {}
     for s in sources:
         supported.setdefault(s[spec.key], set()).update(s["SUPPORTS"].split(";"))
-    cost_columns = (
-        ("ANNOUNCED_COST_MM", "LATEST_COST_MM", "REPORTED_ON_BUDGET")
-        if spec is mp.LNG
-        else ("ANNOUNCED_CAPEX_MM",)
+    cost_columns = {
+        mp.LNG.name: ("ANNOUNCED_COST_MM", "LATEST_COST_MM", "REPORTED_ON_BUDGET"),
+        mp.DATA_CENTERS.name: ("ANNOUNCED_CAPEX_MM",),
+    }.get(
+        spec.name,
+        (
+            "ANNOUNCED_COST_MM",
+            "ANNOUNCED_COST_MONEY_YEAR",
+            "LATEST_COST_MM",
+            "LATEST_COST_MONEY_YEAR",
+            "SIZE",
+            "APPROVAL_DATE",
+        ),
     )
     for row in rows:
         for column in cost_columns:
@@ -410,7 +436,7 @@ def test_website_exports(tmp_path):
     assert all(r["RECORD_TYPE"] == "campus" for r in sites)
     assert len(records("source_review")) == sum(
         s["ACCESS_RESULT"] == "unavailable"
-        for spec in SPECS
+        for spec in (mp.LNG, mp.DATA_CENTERS)
         for s in mp.load_sources(spec, ROOT)
     )
     assert {r[mp.LNG.key] for r in pipeline} == {
@@ -578,3 +604,148 @@ def test_stage_summary_counts_blank_capacity():
     }
     assert by["operating"]["PLANNED_CAPACITY_MW"] == "250"
     assert by["cancelled"]["CAMPUSES"] == 0
+
+
+# --- other large energy and industry projects ------------------------------
+
+
+def ei_row(**overrides):
+    row = {c: "" for c in mp.ENERGY_INDUSTRY.input_columns}
+    row.update(
+        MEGAPROJECT_ID="demo_ei",
+        MEGAPROJECT="Demo nuclear plant",
+        KIND="nuclear_power",
+        COUNTRY="Nowhere",
+        OWNER="Demo Power",
+        SIZE="1600",
+        SIZE_UNIT="MW",
+        APPROVAL_DATE="2010-03",
+        APPROVAL_YEAR="2010",
+        APPROVAL_EVENT="Final investment decision",
+        STARTUP_PLANNED="2015",
+        STARTUP_ACTUAL="2019-06",
+        ANNOUNCED_COST_MM="8000",
+        ANNOUNCED_COST_CURRENCY="EUR",
+        ANNOUNCED_COST_MONEY_YEAR="2010",
+        ANNOUNCED_COST_IS_ESTIMATE="true",
+        LATEST_COST_MM="12000",
+        LATEST_COST_CURRENCY="EUR",
+        LATEST_COST_MONEY_YEAR="2020",
+        LATEST_COST_IS_ESTIMATE="false",
+        LATEST_COST_DATE="2021-02",
+        LATEST_COST_IS_FINAL="true",
+        COST_SCOPE="Overnight construction cost, whole plant",
+        COST_SCOPE_CLASS="construction_only",
+        FINANCING_COSTS="excluded",
+        STATUS="operating",
+    )
+    row.update(overrides)
+    row.update(mp.derive_energy_industry(row))
+    return row
+
+
+def ei_source(**overrides):
+    src = {
+        "MEGAPROJECT_ID": "demo_ei",
+        "URL": "https://example.org/ei",
+        "PUBLISHER": "Example",
+        "PUBLISHED_DATE": "2021-02-01",
+        "ACCESSED_DATE": "2026-12-29",
+        "SUPPORTS": "ANNOUNCED_COST_MM;LATEST_COST_MM",
+        "QUOTE": "",
+        "ACCESS_RESULT": "opened",
+    }
+    src.update(overrides)
+    return src
+
+
+def test_energy_industry_derivations():
+    row = ei_row()
+    assert row["COST_PER_UNIT"] == "7500000"  # EUR 12,000 m / 1,600 MW
+    assert row["COST_PER_UNIT_BASIS"] == "latest"
+    assert (row["COST_GROWTH_PCT"], row["COST_GROWTH_BASIS"]) == (
+        "50.0",
+        "final_vs_approval",
+    )
+    assert (row["SCHEDULE_SLIP_MONTHS"], row["SLIP_PRECISION"]) == ("48", "year")
+    unfinished = ei_row(
+        STATUS="under_construction", STARTUP_ACTUAL="", STARTUP_EXPECTED="2030",
+        LATEST_COST_IS_FINAL="false",
+    )
+    assert unfinished["COST_GROWTH_BASIS"] == "provisional"
+    other = ei_row(LATEST_COST_CURRENCY="USD")
+    assert other["COST_GROWTH_PCT"] == "" and other["COST_PER_UNIT_CURRENCY"] == "USD"
+
+
+def test_energy_industry_validator_accepts_good_row():
+    mp.validate(mp.ENERGY_INDUSTRY, [ei_row()], [ei_source()])
+
+
+@pytest.mark.parametrize(
+    "overrides, message",
+    [
+        ({"KIND": "solar"}, "bad KIND"),
+        ({"SIZE_UNIT": "GW"}, "bad SIZE_UNIT"),
+        ({"SIZE": ""}, "SIZE required"),
+        ({"SIZE": "-5"}, "SIZE must be positive"),
+        ({"APPROVAL_YEAR": "2011"}, "disagrees with APPROVAL_YEAR"),
+        ({"APPROVAL_DATE": "1998", "APPROVAL_YEAR": "1998"}, "APPROVAL_YEAR must"),
+        ({"STARTUP_ACTUAL": "", "STARTUP_EXPECTED": ""}, "start year is required"),
+        ({"STARTUP_ACTUAL": "2009"}, "before approval"),
+        (
+            {
+                "LATEST_COST_MM": "",
+                "LATEST_COST_CURRENCY": "",
+                "LATEST_COST_MONEY_YEAR": "",
+                "LATEST_COST_IS_ESTIMATE": "",
+            },
+            "LATEST_COST_MM required",
+        ),
+        ({"ANNOUNCED_COST_MONEY_YEAR": ""}, "MONEY_YEAR"),
+        ({"LATEST_COST_MONEY_YEAR": "2008"}, "money year"),
+        ({"LATEST_COST_DATE": "2009"}, "LATEST_COST_DATE before approval"),
+        ({"STATUS": "under_construction"}, "final cost requires an operating"),
+        ({"STATUS": "pre_fid"}, "bad STATUS"),
+        ({"COST_SCOPE_CLASS": "unknown"}, "COST_SCOPE_CLASS"),
+        ({"FINANCING_COSTS": ""}, "FINANCING_COSTS required"),
+        ({"COST_SCOPE": "Our 30% share of the plant cost"}, "partner share or a loan"),
+        ({"COST_SCOPE": "Government loan guarantee"}, "partner share or a loan"),
+        ({"COST_PER_UNIT": "1"}, "recomputed"),
+    ],
+)
+def test_energy_industry_validator_rejects(overrides, message):
+    row = ei_row()
+    row.update(overrides)
+    if "COST_PER_UNIT" not in overrides:
+        row.update(mp.derive_energy_industry(row))
+    with pytest.raises(ValueError, match=message):
+        mp.validate(mp.ENERGY_INDUSTRY, [row], [ei_source()])
+
+
+def test_energy_industry_scope_allows_excluding_financing():
+    row = ei_row(COST_SCOPE="Whole plant, excluding financing costs")
+    mp.validate(mp.ENERGY_INDUSTRY, [row], [ei_source()])
+
+
+def test_energy_industry_every_figure_has_a_field_level_source():
+    supported: dict[str, set[str]] = {}
+    for src in mp.load_sources(mp.ENERGY_INDUSTRY, ROOT):
+        supported.setdefault(src["MEGAPROJECT_ID"], set()).update(
+            src["SUPPORTS"].split(";")
+        )
+    fields = (
+        "SIZE",
+        "APPROVAL_DATE",
+        "STARTUP_PLANNED",
+        "STARTUP_ACTUAL",
+        "STARTUP_EXPECTED",
+        "ANNOUNCED_COST_MM",
+        "LATEST_COST_MM",
+    )
+    for row in mp.load_energy_industry_projects(ROOT):
+        for name in fields:
+            if row[name]:
+                assert name in supported[row["MEGAPROJECT_ID"]], (
+                    row["MEGAPROJECT_ID"],
+                    name,
+                )

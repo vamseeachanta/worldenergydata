@@ -1,11 +1,13 @@
 """
 ABOUTME: Loader and validator for the Megaprojects reference-class tables.
-ABOUTME: LNG export terminals and large data center campuses, each with a sources table.
+ABOUTME: LNG export terminals, large data center campuses and other large energy
+ABOUTME: and industry projects, each with a sources table.
 
 Layout under ``data/modules/cost/curated/``:
 
 * ``megaprojects_lng_export_terminals.csv`` and ``..._sources.csv``
 * ``megaprojects_data_center_campuses.csv`` and ``..._sources.csv``
+* ``megaprojects_energy_industry_projects.csv`` and ``..._sources.csv``
 
 Every figure is a public, cited statement. Blank means not public or not
 found; nothing is filled by assumption. Derived columns (cost per tpa, cost
@@ -28,12 +30,15 @@ from pathlib import Path
 
 __all__ = [
     "DATA_CENTERS",
+    "ENERGY_INDUSTRY",
     "LNG",
     "TableSpec",
     "derive_data_center",
+    "derive_energy_industry",
     "derive_lng",
     "figure_1_point",
     "load_data_center_campuses",
+    "load_energy_industry_projects",
     "load_lng_export_terminals",
     "load_sources",
     "slip_months",
@@ -158,6 +163,63 @@ DATA_CENTERS = TableSpec(
     derived_columns=("IT_MW", "COST_PER_MW_MM"),
 )
 
+ENERGY_INDUSTRY = TableSpec(
+    name="energy_industry_projects",
+    csv="megaprojects_energy_industry_projects.csv",
+    sources_csv="megaprojects_energy_industry_projects_sources.csv",
+    key="MEGAPROJECT_ID",
+    input_columns=(
+        "MEGAPROJECT_ID",
+        "MEGAPROJECT",
+        "KIND",
+        "COUNTRY",
+        "OWNER",
+        "SIZE",
+        "SIZE_UNIT",
+        "APPROVAL_DATE",
+        "APPROVAL_YEAR",
+        "APPROVAL_EVENT",
+        "STARTUP_PLANNED",
+        "STARTUP_ACTUAL",
+        "STARTUP_EXPECTED",
+        "ANNOUNCED_COST_MM",
+        "ANNOUNCED_COST_CURRENCY",
+        "ANNOUNCED_COST_MONEY_YEAR",
+        "ANNOUNCED_COST_IS_ESTIMATE",
+        "LATEST_COST_MM",
+        "LATEST_COST_CURRENCY",
+        "LATEST_COST_MONEY_YEAR",
+        "LATEST_COST_IS_ESTIMATE",
+        "LATEST_COST_DATE",
+        "LATEST_COST_IS_FINAL",
+        "COST_SCOPE",
+        "COST_SCOPE_CLASS",
+        "FINANCING_COSTS",
+        "STATUS",
+        "NOTES",
+    ),
+    derived_columns=(
+        "COST_PER_UNIT",
+        "COST_PER_UNIT_CURRENCY",
+        "COST_PER_UNIT_BASIS",
+        "COST_GROWTH_PCT",
+        "COST_GROWTH_BASIS",
+        "SCHEDULE_SLIP_MONTHS",
+        "SLIP_PRECISION",
+    ),
+)
+
+SPECS = (LNG, DATA_CENTERS, ENERGY_INDUSTRY)
+
+# Size units for the energy and industry table. Cost per unit is in whole units
+# of the cost currency per one unit of size (e.g. USD per MW, USD per bbl/d).
+SIZE_UNITS = {
+    "MW": "electrical capacity (generation, transmission or electrolysis input)",
+    "bbl/d": "crude or feed throughput, barrels per day",
+    "ktpa": "product capacity, thousand tonnes per year",
+    "MtCO2/yr": "carbon dioxide capture or injection capacity, million tonnes per year",
+}
+
 ENUMS = {
     "DEVELOPMENT_TYPE": {"greenfield", "brownfield"},
     "COST_SCOPE_CLASS": {
@@ -188,6 +250,26 @@ ENUMS = {
         "paused",
         "cancelled",
     },
+    "KIND": {
+        "refinery_petrochemical",
+        "nuclear_power",
+        "hydro_power",
+        "offshore_wind",
+        "hv_power_link",
+        "carbon_storage",
+        "hydrogen_ammonia",
+    },
+    # A cost always covers the whole project or the whole construction scope,
+    # never one partner's share, and never a loan or financing package.
+    "EI_SCOPE_CLASS": {"whole_project", "construction_only"},
+    "FINANCING_COSTS": {"included", "excluded", "not_stated"},
+    "EI_STATUS": {
+        "operating",
+        "partially_operating",
+        "under_construction",
+        "suspended",
+        "cancelled",
+    },
     "BOOL": {"true", "false"},
     "LOCATION_PRECISION": {"site", "town", "county", "region"},
 }
@@ -196,6 +278,11 @@ PERIOD = re.compile(r"^(\d{4})(?:-(\d{2}))?$")
 DAY = re.compile(r"^\d{4}-\d{2}(?:-\d{2})?$")
 PUBLISHED = re.compile(r"^\d{4}(?:-\d{2}(?:-\d{2})?)?$")
 CURRENCY = re.compile(r"^[A-Z]{3}$")
+# Scope text that signals a partner's share or a financing package, never a
+# whole-project cost. "excluding financing costs" is allowed.
+SHARE_OR_LOAN = re.compile(
+    r"\b(?:share of|stake|equity portion|loan|credit facility|debt package)\b", re.I
+)
 # Text rules for the article series: no em or en dashes.
 FORBIDDEN_TEXT = ("\u2014", "\u2013")
 
@@ -355,7 +442,56 @@ def derive_data_center(row: dict[str, str]) -> dict[str, str]:
     }
 
 
-DERIVE = {LNG.name: derive_lng, DATA_CENTERS.name: derive_data_center}
+def derive_energy_industry(row: dict[str, str]) -> dict[str, str]:
+    """Cost per unit of size, cost growth and schedule slip for the third table.
+
+    Cost per unit uses the latest (or final) cost when public, else the cost at
+    approval, in whole units of that currency per one ``SIZE_UNIT``. Growth
+    compares latest with approval cost only in the same currency; it is
+    ``final_vs_approval`` once the final cost is published and ``provisional``
+    otherwise.
+    """
+    size = _num(row["SIZE"])
+    latest = _num(row["LATEST_COST_MM"])
+    announced = _num(row["ANNOUNCED_COST_MM"])
+    if latest is not None:
+        cost, currency, basis = latest, row["LATEST_COST_CURRENCY"], "latest"
+    elif announced is not None:
+        cost, currency, basis = announced, row["ANNOUNCED_COST_CURRENCY"], "announced"
+    else:
+        cost, currency, basis = None, "", ""
+    per_unit = cost * 1e6 / size if cost is not None and size else None
+    if per_unit is None:
+        currency, basis = "", ""
+    growth, growth_basis = None, ""
+    if (
+        latest is not None
+        and announced
+        and row["LATEST_COST_CURRENCY"] == row["ANNOUNCED_COST_CURRENCY"]
+    ):
+        growth = (latest / announced - 1) * 100
+        growth_basis = (
+            "final_vs_approval"
+            if row["LATEST_COST_IS_FINAL"] == "true"
+            else "provisional"
+        )
+    slip, precision = slip_months(row["STARTUP_PLANNED"], row["STARTUP_ACTUAL"])
+    return {
+        "COST_PER_UNIT": _fmt(per_unit, 0),
+        "COST_PER_UNIT_CURRENCY": currency,
+        "COST_PER_UNIT_BASIS": basis,
+        "COST_GROWTH_PCT": _fmt(growth, 1),
+        "COST_GROWTH_BASIS": growth_basis,
+        "SCHEDULE_SLIP_MONTHS": "" if slip is None else str(slip),
+        "SLIP_PRECISION": precision,
+    }
+
+
+DERIVE = {
+    LNG.name: derive_lng,
+    DATA_CENTERS.name: derive_data_center,
+    ENERGY_INDUSTRY.name: derive_energy_industry,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -405,6 +541,10 @@ def load_data_center_campuses(root: Path | None = None) -> list[dict[str, str]]:
     return load_table(DATA_CENTERS, root)
 
 
+def load_energy_industry_projects(root: Path | None = None) -> list[dict[str, str]]:
+    return load_table(ENERGY_INDUSTRY, root)
+
+
 # ---------------------------------------------------------------------------
 # Validation
 # ---------------------------------------------------------------------------
@@ -439,21 +579,25 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
             errors.append(f"{rid}: {column} has surrounding whitespace")
         if any(ch in value for ch in FORBIDDEN_TEXT):
             errors.append(f"{rid}: {column} contains an em or en dash")
-    for column in (spec.key, "COUNTRY", "LNG_PROJECT" if spec is LNG else "CAMPUS"):
+    name = {LNG.name: "LNG_PROJECT", DATA_CENTERS.name: "CAMPUS"}.get(
+        spec.name, "MEGAPROJECT"
+    )
+    for column in (spec.key, "COUNTRY", name):
         if not row[column]:
             errors.append(f"{rid}: {column} required")
-    dates = (
-        ("FID_DATE", "TARGET_FID_DATE")
-        if spec is LNG
-        else ("ANNOUNCEMENT_DATE", "STATUS_AS_OF")
-    )
+    dates = {
+        LNG.name: ("FID_DATE", "TARGET_FID_DATE"),
+        DATA_CENTERS.name: ("ANNOUNCEMENT_DATE", "STATUS_AS_OF"),
+    }.get(spec.name, ("APPROVAL_DATE", "LATEST_COST_DATE"))
     for column in (*dates, "STARTUP_EXPECTED"):
         if row[column]:
             try:
                 _check_date(row[column])
             except ValueError:
                 errors.append(f"{rid}: invalid {column}")
-    if spec is LNG:
+    if spec is ENERGY_INDUSTRY:
+        _energy_industry_errors(errors, rid, row)
+    elif spec is LNG:
         if row["CONCEPT"] not in {"onshore", "nearshore", "floating", ""}:
             errors.append(f"{rid}: bad CONCEPT")
         if row["FID_DATE"] > date.today().isoformat():
@@ -615,6 +759,99 @@ def _row_errors(spec: TableSpec, row: dict[str, str]) -> list[str]:
     return errors
 
 
+def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) -> None:
+    """Rules for the third table: every row carries both costs and both dates."""
+    required = (
+        "KIND",
+        "OWNER",
+        "SIZE",
+        "SIZE_UNIT",
+        "APPROVAL_DATE",
+        "APPROVAL_YEAR",
+        "APPROVAL_EVENT",
+        "ANNOUNCED_COST_MM",
+        "LATEST_COST_MM",
+        "LATEST_COST_DATE",
+        "LATEST_COST_IS_FINAL",
+        "COST_SCOPE",
+        "COST_SCOPE_CLASS",
+        "FINANCING_COSTS",
+    )
+    for column in required:
+        if not row[column]:
+            errors.append(f"{rid}: {column} required")
+    if row["KIND"] and row["KIND"] not in ENUMS["KIND"]:
+        errors.append(f"{rid}: bad KIND")
+    if row["SIZE_UNIT"] and row["SIZE_UNIT"] not in SIZE_UNITS:
+        errors.append(f"{rid}: bad SIZE_UNIT")
+    if row["SIZE"]:
+        try:
+            size = float(row["SIZE"])
+        except ValueError:
+            size = math.nan
+        if not (math.isfinite(size) and size > 0):
+            errors.append(f"{rid}: SIZE must be positive")
+    if row["COST_SCOPE_CLASS"] and row["COST_SCOPE_CLASS"] not in ENUMS["EI_SCOPE_CLASS"]:
+        errors.append(f"{rid}: bad COST_SCOPE_CLASS (whole project or construction only)")
+    if SHARE_OR_LOAN.search(row["COST_SCOPE"]):
+        errors.append(
+            f"{rid}: COST_SCOPE describes a partner share or a loan, not a project cost"
+        )
+    if row["FINANCING_COSTS"] and row["FINANCING_COSTS"] not in ENUMS["FINANCING_COSTS"]:
+        errors.append(f"{rid}: bad FINANCING_COSTS")
+    if row["STATUS"] not in ENUMS["EI_STATUS"]:
+        errors.append(f"{rid}: bad STATUS")
+    if not (
+        row["APPROVAL_YEAR"].isdigit()
+        and 2000 <= int(row["APPROVAL_YEAR"]) <= date.today().year
+    ):
+        errors.append(f"{rid}: APPROVAL_YEAR must be 2000 through the current year")
+    if row["APPROVAL_DATE"][:4] != row["APPROVAL_YEAR"]:
+        errors.append(f"{rid}: APPROVAL_DATE disagrees with APPROVAL_YEAR")
+    if row["APPROVAL_DATE"] > date.today().isoformat():
+        errors.append(f"{rid}: APPROVAL_DATE is in the future")
+    if not (row["STARTUP_ACTUAL"] or row["STARTUP_EXPECTED"]):
+        errors.append(f"{rid}: a start year is required (STARTUP_ACTUAL or STARTUP_EXPECTED)")
+    for column in ("STARTUP_PLANNED", "STARTUP_ACTUAL"):
+        if row[column]:
+            try:
+                _period(row[column])
+            except ValueError as exc:
+                errors.append(f"{rid}: {column} {exc}")
+    for field in ("STARTUP_EXPECTED", "STARTUP_PLANNED", "STARTUP_ACTUAL"):
+        precision = min(len(row[field]), len(row["APPROVAL_DATE"]))
+        if row[field][:precision] < row["APPROVAL_DATE"][:precision]:
+            errors.append(f"{rid}: {field} before approval")
+    if row["STARTUP_ACTUAL"] and row["STATUS"] not in {
+        "operating",
+        "partially_operating",
+    }:
+        errors.append(f"{rid}: STARTUP_ACTUAL incompatible with STATUS")
+    if row["LATEST_COST_IS_FINAL"]:
+        if row["LATEST_COST_IS_FINAL"] not in ENUMS["BOOL"]:
+            errors.append(f"{rid}: LATEST_COST_IS_FINAL must be true or false")
+        elif row["LATEST_COST_IS_FINAL"] == "true" and row["STATUS"] != "operating":
+            errors.append(f"{rid}: a final cost requires an operating project")
+    if row["LATEST_COST_DATE"][:4] < row["APPROVAL_YEAR"]:
+        errors.append(f"{rid}: LATEST_COST_DATE before approval")
+    if (
+        row["LATEST_COST_MONEY_YEAR"]
+        and row["ANNOUNCED_COST_MONEY_YEAR"]
+        and row["LATEST_COST_MONEY_YEAR"] < row["ANNOUNCED_COST_MONEY_YEAR"]
+    ):
+        errors.append(f"{rid}: LATEST_COST_MONEY_YEAR before the approval money year")
+    for prefix in ("ANNOUNCED", "LATEST"):
+        _check_cost(
+            errors,
+            rid,
+            row,
+            f"{prefix}_COST_MM",
+            f"{prefix}_COST_CURRENCY",
+            f"{prefix}_COST_MONEY_YEAR",
+            f"{prefix}_COST_IS_ESTIMATE",
+        )
+
+
 def _source_errors(
     spec: TableSpec, ids: set[str], sources: list[dict[str, str]]
 ) -> list[str]:
@@ -698,7 +935,7 @@ def main(argv: list[str] | None = None) -> int:
         "--write", action="store_true", help="recompute derived columns in place"
     )
     args = parser.parse_args(argv)
-    for spec in (LNG, DATA_CENTERS):
+    for spec in SPECS:
         if args.write:
             rewrite_derived(spec, args.root)
         rows = load_table(spec, args.root)
