@@ -205,8 +205,11 @@ def aggregate_production_by_lease(
         # UNMAPPED_LEASE so the lease columns still sum to the well total.
         lookup, ambiguous = _lease_lookup(wells_df, [api, name])
         lease_groups = {}
-        for well in well_cols:
-            key = str(well).strip()
+        # Keep the original labels for pandas indexing, including numeric APIs.
+        keys = normalize_api_well_number(pd.Series(well_cols, dtype=object))
+        for well, key in zip(well_cols, keys):
+            if isinstance(well, str) and well.strip() in lookup:
+                key = well.strip()
             if key in ambiguous:
                 raise ValueError(f"ambiguous well-to-lease mapping for {key}")
             lease = lookup.get(key, UNMAPPED_LEASE)
