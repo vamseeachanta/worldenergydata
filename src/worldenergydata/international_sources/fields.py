@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import re
 from dataclasses import dataclass, fields
-from datetime import date
+from datetime import date, datetime
 from math import isfinite
 from pathlib import Path
 from typing import Any
@@ -73,15 +73,17 @@ def _validate_sources(row: Field) -> None:
             if (
                 parsed.scheme != "https"
                 or not parsed.hostname
+                or parsed.port == 0
                 or any(c.isspace() for c in url)
             ):
                 raise ValueError("expected an HTTPS source URL")
-    if row.gem_url and urlsplit(row.gem_url).hostname != "www.gem.wiki":
+    gem_hosts = {"gem.wiki", "www.gem.wiki"}
+    if row.gem_url and urlsplit(row.gem_url).hostname.rstrip(".") not in gem_hosts:
         raise ValueError("unexpected GEM locator")
-    if row.gem_url == row.source_url:
+    if urlsplit(row.source_url).hostname.rstrip(".") in gem_hosts:
+        if not row.gem_url:
+            raise ValueError("missing GEM attribution")
         expected = "gem_only"
-    elif urlsplit(row.source_url).hostname == "www.gem.wiki":
-        raise ValueError("missing GEM attribution")
     else:
         expected = "cross_checked" if row.gem_url else "primary_only"
     if row.verification != expected:
@@ -185,7 +187,11 @@ def load_fields(
 
 def check_freshness(path: Path = DEFAULT_PATH, *, as_of: date | None = None) -> None:
     """Fail on stale or future access dates. Historical production can be older."""
-    today = as_of or date.today()
+    today = date.today() if as_of is None else as_of
+    if isinstance(today, datetime):
+        today = today.date()
+    if not isinstance(today, date):
+        raise ValueError("as_of must be a date")
     for row in load_fields(path):
         if not 0 <= (today - row.accessed_on).days <= MAX_AGE_DAYS:
             raise ValueError(
