@@ -545,6 +545,48 @@ def test_manual_test_created_during_locked_check(tmp_path, monkeypatch, catalog_
     assert not lock.exists()
 
 
+@pytest.mark.parametrize("catalog_first", [False, True])
+def test_preview_rechecks_observed_absence(
+    tmp_path, monkeypatch, capsys, catalog_first
+):
+    """Round 7 point 1: a preview fails if an observed absence ends early."""
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    outputs = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    if catalog_first:
+        outputs = dict(reversed(outputs.items()))
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    catalog = tmp_path / RISER
+    lock = tmp_path / ".data_batches.lock"
+    planned = outputs[catalog][1]
+    exists = Path.exists
+    done = []
+
+    def save_both_after_locked_check(path):
+        present = exists(path)
+        if path == test and not present and lock.is_dir() and not done:
+            done.append(path)
+            put(test, "def test_manual(): pass\n")
+            put(catalog, planned)
+        return present
+
+    monkeypatch.setattr(Path, "exists", save_both_after_locked_check)
+    capsys.readouterr()
+    with pytest.raises(ValueError, match="changed during the preview"):
+        data_batches.write(tmp_path, outputs, dry=True)
+    assert capsys.readouterr().out == ""
+    assert read(test) == "def test_manual(): pass\n"
+    assert not lock.exists()
+    # An unchanged checkout still previews cleanly and writes nothing.
+    monkeypatch.undo()
+    put(catalog, read(ROOT / RISER))
+    test.unlink()
+    before = snapshot(tmp_path)
+    data_batches.write(tmp_path, outputs, dry=True)
+    assert "+++ " in capsys.readouterr().out
+    assert snapshot(tmp_path) == before
+
+
 @pytest.mark.parametrize("moment", ["after test", "after move", "into moved copy"])
 def test_independent_catalog_save_during_publication(tmp_path, monkeypatch, moment):
     """Round 3 point 1: a catalog saved during publication is never lost."""

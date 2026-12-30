@@ -635,8 +635,9 @@ def write(root, outputs, dry):
             cleanup.callback(lock.rmdir)
         changes = {}
         unchanged = {}
+        observed = {}
         for path, (base, content) in outputs.items():
-            before = current(path)
+            before = observed[path] = current(path)
             require(
                 before in (base, content),
                 f"{path.name} changed since the build read it; build again",
@@ -646,11 +647,16 @@ def write(root, outputs, dry):
             else:
                 unchanged[path] = content.encode("utf-8")
 
-        # Stage every file before replacing any target.
-        staged = {}
-        for path, (before, content) in changes.items():
-            name = path.relative_to(root).as_posix()
-            if dry:
+        if dry:
+            # A preview publishes nothing, so recheck every observed state,
+            # absence included, after the last read and before any output.
+            for path, before in observed.items():
+                require(
+                    current(path) == before,
+                    f"{path.name} changed during the preview; retry",
+                )
+            for path, (before, content) in changes.items():
+                name = path.relative_to(root).as_posix()
                 sys.stdout.writelines(
                     difflib.unified_diff(
                         (before or "").splitlines(True),
@@ -659,7 +665,13 @@ def write(root, outputs, dry):
                         tofile=name,
                     )
                 )
-                continue
+            if not changes:
+                print("No changes")
+            return
+
+        # Stage every file before replacing any target.
+        staged = {}
+        for path, (before, content) in changes.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
                 temp = Path(stream.name)
