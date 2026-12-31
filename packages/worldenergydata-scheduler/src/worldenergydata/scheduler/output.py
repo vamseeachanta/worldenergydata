@@ -64,10 +64,13 @@ def require_data_dir(repo_root: Path | None = None, environ=None) -> Path:
     Accepted input: ``repo_root`` is None or a non-empty ``str``/``Path``
     (checked with ``validate_output_dir``). The variable must be unset, blank
     (both stop with DataDirError) or a ``str``/``Path`` that is an absolute
-    path after ``~`` expansion; any other type (bool, NumPy scalar, NaN,
-    timedelta, datetime, complex) or text with a NUL raises ValueError. A
-    relative value is refused, because ``resolve_output_dir`` joins it to the
-    repo root, not the current folder.
+    path exactly as written; any other type (bool, NumPy scalar, NaN,
+    timedelta, datetime, complex) or text with a NUL raises ValueError.
+    ``resolve_output_dir`` uses the raw value as given and joins a relative
+    one to the repo root, so DataDirError also stops a relative value, a value
+    starting with ``~`` (never expanded by the jobs) and a value with leading
+    or trailing whitespace (never stripped by the jobs): each would make the
+    jobs write somewhere other than the folder this check returns.
     """
     environ = os.environ if environ is None else environ
     raw = environ.get(DATA_DIR_VARIABLE)
@@ -83,7 +86,17 @@ def require_data_dir(repo_root: Path | None = None, environ=None) -> Path:
         )
     if "\0" in value:
         raise ValueError(f"{DATA_DIR_VARIABLE} holds a NUL character")
-    path = Path(value).expanduser()
+    if value != str(raw):
+        raise DataDirError(
+            f"{DATA_DIR_VARIABLE}={str(raw)!r} has leading or trailing whitespace. "
+            "The jobs use the value as written. Remove the whitespace."
+        )
+    if value.startswith("~"):
+        raise DataDirError(
+            f"{DATA_DIR_VARIABLE}={value} starts with ~, which the jobs do not "
+            "expand, so they would write inside the checkout. Give the absolute path."
+        )
+    path = Path(value)
     if not path.is_absolute():
         # resolve_output_dir joins a relative value to the config's repo root,
         # not the current folder, so it would land inside the checkout.

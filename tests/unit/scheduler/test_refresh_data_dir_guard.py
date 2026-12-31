@@ -107,10 +107,66 @@ def test_cli_refuses_relative_value_with_absolute_config(tmp_path, monkeypatch):
     assert cli._data_dir_ok(str(config)) is False
 
 
-def test_home_relative_value_is_expanded(tmp_path, monkeypatch):
-    monkeypatch.setenv("HOME", str(tmp_path))
-    got = require_data_dir(environ={"WORLDENERGYDATA_DATA_DIR": "~/wed-data"})
-    assert got == (tmp_path / "wed-data").resolve()
+def _guard_and_writer(raw, tmp_path, monkeypatch):
+    """Run the guard and the writer on the same raw value, cwd away from the repo."""
+    from worldenergydata.scheduler.output import resolve_output_dir
+
+    checkout = tmp_path / "checkout"
+    (checkout / ".git").mkdir(parents=True, exist_ok=True)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir(exist_ok=True)
+    monkeypatch.chdir(elsewhere)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("WORLDENERGYDATA_DATA_DIR", raw)
+    landed = resolve_output_dir(
+        "bsee_refresh",
+        {"output_dir": "data/modules/bsee/loaded", "_scheduler_repo_root": checkout},
+    )
+    try:
+        got = require_data_dir(repo_root=checkout)
+    except DataDirError:
+        got = None
+    return got, landed, checkout
+
+
+def _odd_spellings(perm):
+    return ["~/x", "~", f" {perm}", f"\t{perm}", f"{perm} ", f"{perm}\n"]
+
+
+@pytest.mark.parametrize("index", range(6))
+def test_guard_passes_only_the_folder_the_writer_uses(index, tmp_path, monkeypatch):
+    """Review round 3, point 1: the guard and the writer must agree on the folder."""
+    raw = _odd_spellings(str(tmp_path / "perm"))[index]
+    got, landed, checkout = _guard_and_writer(raw, tmp_path, monkeypatch)
+    if got is not None:
+        assert got in landed.parents
+        assert checkout.resolve() not in landed.parents
+
+
+@pytest.mark.parametrize("index", range(6))
+def test_tilde_and_whitespace_values_are_refused(index, tmp_path, monkeypatch):
+    raw = _odd_spellings(str(tmp_path / "perm"))[index]
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    with pytest.raises(DataDirError, match="starts with ~|whitespace"):
+        require_data_dir(environ={"WORLDENERGYDATA_DATA_DIR": raw})
+
+
+def test_absolute_value_matches_the_writer(tmp_path, monkeypatch):
+    perm = tmp_path / "perm"
+    got, landed, checkout = _guard_and_writer(str(perm), tmp_path, monkeypatch)
+    assert got == perm.resolve()
+    assert landed == perm.resolve() / "modules" / "bsee" / "loaded"
+
+
+def test_cli_refuses_tilde_value_with_absolute_config(tmp_path, monkeypatch):
+    checkout = tmp_path / "checkout"
+    config = checkout / "config" / "scheduler" / "reload_data_disk.yml"
+    config.parent.mkdir(parents=True)
+    (checkout / ".git").mkdir()
+    config.write_text("jobs: {}\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("WORLDENERGYDATA_DATA_DIR", "~/wed-data")
+    assert cli._data_dir_ok(str(config)) is False
 
 
 @pytest.mark.parametrize("bad", [True, 3, "", "   "])
