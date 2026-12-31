@@ -26,7 +26,11 @@ from worldenergydata.cost.reporting.benchmark_report import (
     facts_digest,
     percentile_summary,
 )
-from worldenergydata.cost.timeseries.dataset import SANCTIONED_CSV_COLUMNS, _opt_int
+from worldenergydata.cost.timeseries.dataset import (
+    SANCTIONED_CSV_COLUMNS,
+    _opt_float,
+    _opt_int,
+)
 from worldenergydata.cost.timeseries.schema import DisclosureConfidence, SourcePriority
 
 CSV_COLUMNS = (
@@ -114,9 +118,12 @@ def _text(row, column):
 def _missing_lineage(row, column):
     # Lineage is textual evidence: a number (a zero-filled gap), a boolean,
     # NaN, a date or any other non-string value is missing, not a source.
+    # CSV supplies every cell as text, so a serialized number ("0", "1.5e3",
+    # "inf") or boolean ("False") is missing too, exactly as its typed value.
     if not isinstance(row.get(column), str):
         return True
-    return _text(row, column).casefold() in {
+    text = _text(row, column)
+    if text.casefold() in {
         "",
         "nan",
         "na",
@@ -124,7 +131,15 @@ def _missing_lineage(row, column):
         "null",
         "none",
         "<na>",
-    }
+        "true",
+        "false",
+    }:
+        return True
+    try:
+        _opt_float(text)
+    except ValueError:
+        return False
+    return True
 
 
 def _positive(row, column):
@@ -258,7 +273,10 @@ def build_benchmarks(projects):
                 {
                     "project_id": project_id,
                     "metric": "all",
-                    "reason": f"ambiguous duplicate project rows (n={identity_counts[project_id]}); no cost selected",
+                    "reason": (
+                        "ambiguous duplicate project rows "
+                        f"(n={identity_counts[project_id]}); no cost selected"
+                    ),
                     "capex_usd_mm_2026": _text(project, "CAPEX_USD_MM_2026"),
                     "source_url": _text(project, "SOURCE_URL"),
                 }

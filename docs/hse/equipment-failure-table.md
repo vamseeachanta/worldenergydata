@@ -201,7 +201,7 @@ records, 2010-01-01 to 2017-01-09).
 | Wellheads and conductors | 79 | 1996-01-24 to 2024-01-18 | 0 |
 | Topsides process | 4 | 1999-02-08 to 2012-02-10 | 0 |
 
-A leg fracture or rig move alone does not identify a jack-up. A fracture counts as structural damage unless a body part names it as a worker's injury; a leg fracture on a named jack-up or liftboat stays structural. Topsides counts
+A leg fracture or rig move alone does not identify a jack-up. A fracture counts as structural damage only when the text names a fractured component. Hydraulic fracturing and other frac operation wording is a well-stimulation operation, not a failure, and is ignored. A body part next to the fracture marks a worker's injury, unless equipment owns the part ("crane arm", "arm of the crane", "port leg"). On a named jack-up or liftboat a leg is the unit's leg in either word order ("leg fracture", "fractured leg", "fracture of the leg"), unless a person owns it ("his leg", "worker", "crew member"). No stored BSEE row mentions a fracture, so this rule changes no stored count. Topsides counts
 require a fire, explosion or release together with a process description or
 named process equipment. The four matching records name an atmospheric tank,
 a gas compressor or a heater treater. Events without that evidence may still

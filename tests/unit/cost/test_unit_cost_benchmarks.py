@@ -1310,3 +1310,25 @@ def test_invalid_index_base_year_is_excluded(projects, year):
 def test_numeric_zero_depth_is_still_shallow(projects):
     projects[0]["WATER_DEPTH_M"] = 0
     assert well_row(build(projects[:1]))["water_depth_band"] == "shallow"
+
+
+@pytest.mark.parametrize("field", ["INDEX_USED", "SOURCE_TITLE", "CAPEX_BASIS"])
+@pytest.mark.parametrize("placeholder", [0, False, "0.0", "TRUE", "1e3", "inf"])
+def test_serialized_placeholder_lineage_is_excluded_through_csv(
+    projects, tmp_path, field, placeholder
+):
+    # The CSV reader supplies text, so "0" and "False" must count as missing
+    # exactly as the typed Python values do.
+    projects[0][field] = placeholder
+    output = tmp_path / "reports"
+    assert cli(inputs(tmp_path, projects), output).returncode == 0
+    with (output / "unit_cost_benchmarks.csv").open(encoding="utf-8") as stream:
+        row = next(r for r in csv.DictReader(stream) if r["metric"] == "capex_per_well")
+    assert (row["n"], row["indicative_only"]) == ("4", "true")
+    assert [float(row[k]) for k in ("p10", "p50", "p90")] == pytest.approx([23, 35, 82])
+
+
+def test_text_lineage_with_digits_is_kept(projects):
+    projects[0]["SOURCE_TITLE"] = "2020 annual report"
+    projects[0]["INDEX_USED"] = "UCCI 2014=100"
+    assert well_row(build(projects))["n"] == 5

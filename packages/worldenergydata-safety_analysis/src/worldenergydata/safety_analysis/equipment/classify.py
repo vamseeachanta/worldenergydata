@@ -175,9 +175,12 @@ BSEE_MODE_RULES: tuple[tuple[str, re.Pattern], ...] = (
     ("unplanned_disconnect", _rx(r"disconnect|\bEDS\b")),
 )
 
-# A fracture is structural unless it is a worker's broken bone. A body part
-# next to the fracture marks an injury, except a leg on a named jack-up or
-# liftboat, which is the unit's leg.
+# A fracture is structural only when the text names a fractured component.
+# Hydraulic fracturing is a well-stimulation operation, not a failure, so the
+# operation wording is removed first. A body part next to the fracture marks a
+# worker's broken bone, unless equipment owns the part ("crane arm", "arm of
+# the crane", "port leg"). On a named jack-up or liftboat a leg is the unit's
+# leg in either word order, unless a person owns it ("his leg", "worker").
 _BODY_PART = (
     r"(?:leg|arm|hand|finger|thumb|wrist|ankle|foot|feet|toe|rib|hip|knee"
     r"|skull|jaw|nose|shoulder|elbow|back|collarbone|clavicle|pelvis|bone"
@@ -188,14 +191,39 @@ _BODY_FRACTURE = _rx(
     rf"|\bfractur\w*\s+(?:(?:of\s+)?(?:the|a|an|his|her|their|left|right)\s+)*"
     rf"{_BODY_PART}\b"
 )
-_UNIT_LEG_FRACTURE = _rx(r"(?:jack-?up|lift ?boat)\b.*\blegs?\s+fractur")
+_FRACTURING_OPERATION = _rx(
+    r"\b(?:hydraulic(?:ally)?\s+)?fracturing\b|\bfrac(?:k?ing|king)?\b"
+    r"|\bfractur\w*\s+(?:stimulation|treatment|gradient|job|pack|operation)s?\b"
+    r"|\bformation\s+fractur\w*"
+)
+_EQUIPMENT_OWNER = (
+    r"(?:crane|boom|davit|winch|hoist|derrick|jib|robot(?:ic)?|loader"
+    r"|pipe[- ]handler|handler|manipulator|racking|tower|platform|vessel"
+    r"|unit|jack-?up|lift ?boat|spud|port|starboard|bow|stern|aft|forward|fwd"
+    r"|support|mooring)"
+)
+_EQUIPMENT_PART = _rx(
+    rf"\b{_EQUIPMENT_OWNER}(?:'s)?\s+{_BODY_PART}\b"
+    rf"|\b{_BODY_PART}\s+of\s+(?:the\s+|a\s+|an\s+)?{_EQUIPMENT_OWNER}\b"
+)
+_UNIT = _rx(r"jack-?up|lift ?boat")
+_PERSON = _rx(
+    r"\b(?:his|her|their|left|right|worker|employee|crew|crewman|crewmember"
+    r"|person|personnel|operator|rigger|roustabout|individual|IP)\b"
+)
+_LEG = _rx(r"\blegs?\b")
 _FRACTURE = _rx(r"fractur")
 
 
 def _structural_fracture(text: str) -> bool:
-    """True when ``text`` reports a fracture of equipment, not of a person."""
-    if _UNIT_LEG_FRACTURE.search(text):
-        return True
+    """True when ``text`` reports a fracture of equipment, not of a person.
+
+    Accepts any string; an empty string is False.
+    """
+    text = _FRACTURING_OPERATION.sub(" ", text)
+    text = _EQUIPMENT_PART.sub(" component ", text)
+    if _UNIT.search(text) and not _PERSON.search(text):
+        text = _LEG.sub("component", text)
     return bool(_FRACTURE.search(_BODY_FRACTURE.sub(" ", text)))
 
 

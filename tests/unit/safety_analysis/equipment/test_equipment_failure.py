@@ -1221,6 +1221,35 @@ def test_mc437_consequences_cite_their_own_pages():
         ("Crane - Injury - finger fracture", "lifting_rigging", "lifting_event"),
         ("Crane - Injury - fractured left hand", "lifting_rigging", "lifting_event"),
         ("Crane - LTA - fracture of the right arm", "lifting_rigging", "lifting_event"),
+        # Equipment owns the part in either word order (review round 3).
+        ("Port leg fracture on liftboat", "jack_up", "structural_damage"),
+        ("Liftboat - fractured leg", "jack_up", "structural_damage"),
+        ("Jack-up - fracture of the leg", "jack_up", "structural_damage"),
+        ("Crane arm fracture", "lifting_rigging", "lifting_event;structural_damage"),
+        (
+            "Fractured arm of the crane",
+            "lifting_rigging",
+            "lifting_event;structural_damage",
+        ),
+        # A person owns the leg even on a named unit.
+        ("Liftboat worker fractured his leg", "jack_up", "not_classified"),
+        ("Liftboat - crew member leg fracture", "jack_up", "not_classified"),
+        # Hydraulic fracturing is an operation, not a fractured component.
+        (
+            "Wellhead leak during hydraulic fracturing",
+            "wellhead_conductor",
+            "loss_of_containment",
+        ),
+        (
+            "Wellhead leak during frac operations",
+            "wellhead_conductor",
+            "loss_of_containment",
+        ),
+        (
+            "Wellhead fractured during hydraulic fracturing",
+            "wellhead_conductor",
+            "structural_damage",
+        ),
     ],
 )
 def test_equipment_fracture_is_structural_and_bone_fracture_is_not(
