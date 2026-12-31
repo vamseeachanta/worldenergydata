@@ -126,7 +126,9 @@ cases:
       - statement: The operator permanently reinstated a gripper, used during installation, as a secondary barrier against unplanned chain payout
         page: 4
     consequences:
-      - statement: No injury or pollution was recorded; the cost was 5.75 million US dollars
+      - statement: No injury or pollution was recorded
+        page: 1
+      - statement: Estimated damage was 5.75 million US dollars
         page: 4
   - id: riser-2025-vk915-scr-vessel-contact
     equipment_class: riser
