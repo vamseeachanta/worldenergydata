@@ -121,9 +121,17 @@ def fetch(data_dir: Path) -> dict:
 
 
 def read_member(zip_path: Path, member: str) -> list[dict]:
-    """Read one delimited text file from a BSEE zip as a list of dicts."""
+    """Read a CSV from a BSEE ZIP archive by its unique, printable basename.
+
+    Only the two counting inputs have required columns. Other callers, such
+    as r15, inspect additional members with their own column rules.
+    """
+    if not isinstance(zip_path, Path) or not isinstance(member, str):
+        raise TypeError("zip_path must be a Path and member must be text")
+    if not member.strip() or not member.isprintable():
+        raise ValueError("member must be a nonblank printable filename")
     with zipfile.ZipFile(zip_path) as zf:
-        names = [n for n in zf.namelist() if n.endswith(member)]
+        names = [n for n in zf.namelist() if n.rsplit("/", 1)[-1] == member]
         if len(names) != 1:
             raise SystemExit(f"{member} not found once in {zip_path.name}: {names}")
         raw = zf.read(names[0]).decode("utf-8-sig", errors="replace")
@@ -136,7 +144,7 @@ def read_member(zip_path: Path, member: str) -> list[dict]:
     reader = csv.DictReader(io.StringIO(raw, newline=""), strict=True)
     try:
         fields = reader.fieldnames or []
-        if any(fields.count(key) != 1 for key in REQUIRED_FIELDS[member]):
+        if any(fields.count(key) != 1 for key in REQUIRED_FIELDS.get(member, ())):
             raise SystemExit(f"{member}: missing or duplicate required column")
         rows = []
         for row in reader:

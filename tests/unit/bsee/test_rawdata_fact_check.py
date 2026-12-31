@@ -8,8 +8,10 @@ import json
 import subprocess
 import sys
 import zipfile
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 SCRIPT = (
@@ -206,6 +208,62 @@ def test_archive_member_must_occur_once(tmp_path, members):
             archive.writestr(member, "value\n1\n")
     with pytest.raises(SystemExit, match="not found once"):
         rawdata.read_member(path, "data.txt")
+
+
+def test_r15_can_inspect_the_second_apd_member(tmp_path):
+    path = tmp_path / "APDRawData.zip"
+    member = "mv_apddata_all.txt"
+    write_zip(path, member, [{"SN_APD": "1"}], ["SN_APD"])
+    assert rawdata.read_member(path, member) == [{"SN_APD": "1"}]
+
+
+@pytest.mark.parametrize("row", ["1", "1,A,extra"])
+def test_r15_member_still_requires_complete_rows(tmp_path, row):
+    path = tmp_path / "APDRawData.zip"
+    member = "mv_apddata_all.txt"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(member, f"SN_APD,API_WELL_NUMBER\n{row}\n")
+    with pytest.raises(SystemExit, match="wrong field count"):
+        rawdata.read_member(path, member)
+
+
+def test_member_suffix_cannot_bypass_the_permit_schema(tmp_path):
+    path = tmp_path / "APDRawData.zip"
+    write_zip(path, "data/" + rawdata.APD_MEMBER, [], ["SN_APD"])
+    with pytest.raises(SystemExit, match="not found once"):
+        rawdata.read_member(path, "main_all.txt")
+    with pytest.raises(SystemExit, match="missing or duplicate required column"):
+        rawdata.read_member(path, rawdata.APD_MEMBER)
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(False),
+        np.int32(1),
+        np.ma.masked,
+        float("nan"),
+        None,
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2024, 1, 1),
+        np.datetime64("2024-01-01"),
+        1j,
+        b"data.txt",
+    ],
+)
+def test_archive_arguments_require_path_and_text(tmp_path, invalid):
+    with pytest.raises(TypeError, match="zip_path"):
+        rawdata.read_member(invalid, rawdata.APD_MEMBER)
+    with pytest.raises(TypeError, match="member"):
+        rawdata.read_member(tmp_path / "missing.zip", invalid)
+
+
+@pytest.mark.parametrize("member", ["", "  ", "data\x00.txt", "data\n.txt"])
+def test_invalid_member_text_is_refused_before_opening(tmp_path, member):
+    with pytest.raises(ValueError, match="member"):
+        rawdata.read_member(tmp_path / "missing.zip", member)
 
 
 @pytest.mark.parametrize(
