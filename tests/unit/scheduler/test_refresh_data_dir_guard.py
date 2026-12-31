@@ -74,7 +74,9 @@ def test_cli_refresh_exits_before_any_job_runs(command, tmp_path, monkeypatch, c
 
 
 @pytest.mark.parametrize("value", ["wed-data", "./wed-data", "../wed-data"])
-def test_relative_value_stops_with_cwd_away_from_repo_root(value, tmp_path, monkeypatch):
+def test_relative_value_stops_with_cwd_away_from_repo_root(
+    value, tmp_path, monkeypatch
+):
     """A relative value would land inside the checkout (review round 2, point 1)."""
     from worldenergydata.scheduler.output import resolve_output_dir
 
