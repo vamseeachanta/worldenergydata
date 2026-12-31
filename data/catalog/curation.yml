@@ -2178,7 +2178,7 @@ modules:
       description: 2014 water depth against Sodir and BOEM for confirmed fields
       row_count: 238
       source: 'REGULATOR_SOURCE_URL and REGULATOR_RETRIEVED per row; curated/WORLD_FIELDS_2014.md'
-      last_refreshed: '2026-12-30'
+      last_refreshed: '2026-12-31'
       status: draft
       availability: tracked
       known_gaps: 'Norway and US Gulf only. Sodir depth for a field is our median of its fixed facilities.'

@@ -215,6 +215,8 @@ This revision ran the builder on the private compile of 30 December 2026
 The Atlas sands table matches the repository's pinned
 [2024 manifest](../../bsee/atlas/2024/manifest.json). With the 29 December
 links, these exports reproduce all 238 earlier comparison rows exactly.
+That run also yields a 239th row, OGF-0241, which the newer links mark
+doubtful, so the published check leaves it out.
 A script compared all 2,149 rows with the source. Only documented rules
 change any published value. The source's project name column is left out;
 `SOURCE_PROJECT_ID` identifies the project. The raw transcriptions stay private.

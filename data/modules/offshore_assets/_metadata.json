@@ -1,10 +1,10 @@
 {
   "module": "offshore_assets",
-  "generated_at": "2026-12-30T00:00:00+00:00",
+  "generated_at": "2026-12-31T00:00:00+00:00",
   "last_refresh": null,
   "record_count": null,
   "file_count": 23,
-  "total_size_bytes": 493363,
+  "total_size_bytes": 493482,
   "source_url": null,
   "format": ".csv,.md,.yaml",
   "has_external_data": false,
@@ -50,7 +50,7 @@
     {
       "name": "WORLD_FIELDS_2014.md",
       "path": "curated/WORLD_FIELDS_2014.md",
-      "size_bytes": 19438,
+      "size_bytes": 19557,
       "modified": "2026-12-31"
     },
     {
