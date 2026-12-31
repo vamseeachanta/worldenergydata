@@ -441,6 +441,13 @@ class TestWellProductionDashboard:
             dashboard._verification.assess(data)
         assert dashboard.get_audit_trail("W1").empty
 
+    def test_month_name_date_is_verified(self, dashboard):
+        data = pd.DataFrame(
+            {"well_id": ["W1"], "date": ["14-Jan-2024"], "oil_production": [100]}
+        )
+        dashboard.load_well_data(data)
+        assert dashboard.verify_well_data(data)["status"] == "verified"
+
     @pytest.mark.parametrize(
         "value", [pd.NaT, pd.Timestamp("2024-01-01"), pd.Timedelta(days=1)]
     )

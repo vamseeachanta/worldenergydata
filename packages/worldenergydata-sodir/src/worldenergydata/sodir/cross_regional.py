@@ -7,6 +7,7 @@ and US Gulf of Mexico (BSEE) offshore petroleum operations.
 
 import logging
 import math
+import re
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
@@ -1209,6 +1210,27 @@ class CrossRegionalAnalyzer:
             raise ValueError("No aligned periods are available")
         return result
 
+    @staticmethod
+    def _aggregation_basis(name):
+        """Classify a measurement label as a cumulative total, a volume or other.
+
+        Labels are split into words at underscores, spaces, punctuation and
+        camelCase, so ``Oil Production (BBL)``, ``oil_production`` and
+        ``OilProduction`` are period volumes, ``Cumulative Oil (BBL)`` is a
+        running total and ``Production Rate (BOPD)`` is a rate.
+        """
+        words = [
+            word.lower()
+            for word in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", name)
+        ]
+        if any("cumulative" in word for word in words):
+            return "last"
+        if any("production" in word for word in words) and not (
+            {"rate", "rates"} & set(words)
+        ):
+            return "sum"
+        return "mean"
+
     def align_temporal_data(self, sodir_data, bsee_data, target_freq):
         """Sum period production and take the final cumulative reading per bin.
 
@@ -1236,15 +1258,7 @@ class CrossRegionalAnalyzer:
             or series[0].index.tz != series[1].index.tz
         ):
             raise ValueError("Measurement columns and timezone bases must agree")
-        basis = {}
-        for name in columns:
-            parts = name.lower().split("_")
-            if "cumulative" in parts:
-                basis[name] = "last"
-            elif "production" in parts and "rate" not in parts:
-                basis[name] = "sum"
-            else:
-                basis[name] = "mean"
+        basis = {name: self._aggregation_basis(name) for name in columns}
         results = [
             self._resample_observations(frame[columns], frequency, basis)
             for frame in series

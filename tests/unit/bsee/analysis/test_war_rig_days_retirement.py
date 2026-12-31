@@ -64,6 +64,27 @@ def test_clock_only_war_bounds_give_no_coverage():
     assert pd.isna(row.war_days_total)
 
 
+def test_month_name_war_week_keeps_its_days():
+    """Two complete Sunday-Saturday weeks: 7 + 7 = 14 drilling days."""
+    war = pd.DataFrame(
+        [
+            [API, "2024-01-07", "2024-01-13", "DRL", 12.0],
+            [API, "14-Jan-2024", "20-Jan-2024", "DRL", 12.0],
+        ],
+        columns=COLUMNS,
+    )
+    row = rig_days_by_bore(war, population=[API]).iloc[0]
+    assert row.drilling_days == 14
+    assert row.war_weeks_rejected == 0
+
+
+@pytest.mark.parametrize("bound", ["Jan-2024", "2024", "14-Jan", None, float("nan")])
+def test_incomplete_war_bounds_give_no_coverage(bound):
+    war = pd.DataFrame([[API, bound, "20-Jan-2024", "DRL", 12.0]], columns=COLUMNS)
+    row = rig_days_by_bore(war, population=[API]).iloc[0]
+    assert pd.isna(row.drilling_days)
+
+
 def test_no_valid_fluid_weight_remains_null():
     """The valid set is empty after excluding infinity; its maximum is unknown."""
     war = pd.DataFrame(
