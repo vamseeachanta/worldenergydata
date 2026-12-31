@@ -1130,3 +1130,72 @@ def test_json_rejects_nonfinite_constants(tmp_path, constant):
     result = refresh(tmp_path, response_handler(body), source(expect="json"))
     assert result["counts"] == {"unexpected_content": 1}
     assert not list(tmp_path.rglob("latest.json"))
+
+
+@pytest.mark.parametrize("drop_dir", ["synthetic", "synthetic/"])
+def test_publisher_lock_is_not_a_manual_download(tmp_path, drop_dir):
+    row = source(kind="manual", manual_drop_dir=drop_dir)
+    for _ in range(2):
+        summary = refresh(tmp_path, _no_network, row)
+        assert summary["sources"][0]["status"] == "manual_pending"
+        assert summary["sources"][0]["files"] == []
+        assert summary["required_failures"] == ["synthetic"]
+        assert [s["source_id"] for s in summary["stale_manual_sources"]] == [
+            "synthetic"
+        ]
+    assert (tmp_path / "output/synthetic/.refresh.lock").is_file()
+    (tmp_path / "output/synthetic/manual.zip").write_bytes(archive())
+    summary = refresh(tmp_path, _no_network, row)
+    assert summary["sources"][0]["status"] == "manual_present"
+    assert [f["name"] for f in summary["sources"][0]["files"]] == ["manual.zip"]
+
+
+def _investigations_zip(text: str) -> bytes:
+    stream = io.BytesIO()
+    with ZipFile(stream, "w") as z:
+        z.writestr("IncInvRawData/mv_acc_investigations.txt", text)
+    return stream.getvalue()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\r1/2/2024,MC 1,PANEL\r",
+        "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n"
+        + '1/2/2024,MC 1,"PANEL\n'
+        + "1/3/2024,MC 2,DISTRICT\n" * 20000,
+    ],
+    ids=["bare-carriage-return", "unterminated-quote-past-field-limit"],
+)
+def test_malformed_investigation_csv_is_unexpected_content(tmp_path, body):
+    valid = _investigations_zip(
+        "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n1/2/2024,MC 1,PANEL\n"
+    )
+    bad = _investigations_zip(body)
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if request.url.path == "/inv.zip":
+            return httpx.Response(200, content=state["inv"])
+        return httpx.Response(200, content=archive())
+
+    inv = source(
+        id="bsee_incident_investigations", urls=["https://example.org/inv.zip"]
+    )
+    other = source(id="other", urls=["https://example.org/other.zip"])
+    state = {"inv": valid}
+    refresh(tmp_path, handle, inv, other)
+    latest = tmp_path / "output/bsee_incident_investigations/latest.json"
+    before = latest.read_bytes()
+    state["inv"] = bad
+    result = refresh(tmp_path, handle, inv, other, month="2026-12")
+    by_id = {s["source_id"]: s for s in result["sources"]}
+    assert by_id["bsee_incident_investigations"]["status"] == "unexpected_content"
+    assert "malformed investigation records" in (
+        by_id["bsee_incident_investigations"]["files"][0]["reason"]
+    )
+    assert by_id["other"]["status"] == "unchanged"
+    assert result["required_failures"] == ["bsee_incident_investigations"]
+    assert latest.read_bytes() == before
+    assert (tmp_path / "output/other/2026-12/manifest.json").is_file()

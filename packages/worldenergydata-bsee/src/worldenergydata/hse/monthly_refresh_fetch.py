@@ -225,7 +225,10 @@ def _check_investigations(zipped: zipfile.ZipFile) -> None:
     ]
     if len(names) != 1:
         raise ValueError("expected one mv_acc_investigations.txt member")
-    incidents = parse_incidents(zipped.read(names[0]), names[0])
+    try:
+        incidents = parse_incidents(zipped.read(names[0]), names[0])
+    except csv.Error as exc:
+        raise ValueError(f"malformed investigation records: {exc}") from exc
     if not any(incident.date for incident in incidents):
         raise ValueError("no dated investigation records")
 

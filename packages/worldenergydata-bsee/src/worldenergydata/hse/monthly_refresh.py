@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -38,6 +39,9 @@ from worldenergydata.hse.monthly_refresh_fetch import (
 # public server to send a large archive, short enough that an unattended
 # monthly job cannot wait without end on a stalled connection.
 REQUEST_TIMEOUT_S = 300
+
+# Per-source lock file kept by the publisher across runs.
+LOCK_NAME = ".refresh.lock"
 
 # A manual source is stale when its newest dropped file is older than this
 # many days (monthly cadence plus a few days of slack).
@@ -283,10 +287,15 @@ def _latest(root: Path, source_id: str) -> dict:
 
 def _manual(source: SourceConfig, root: Path, manifest: dict) -> None:
     drop = _contained(root, source.manual_drop_dir or "")
+    # The publisher writes these files itself; they are never a manual download.
+    own = {
+        _contained(root, f"{source.id}/{name}").resolve()
+        for name in (LOCK_NAME, "latest.json")
+    }
     for path in sorted(drop.iterdir()) if drop.is_dir() else []:
         if path.is_symlink():
             raise ValueError("manual files must not be symlinks")
-        if path.is_file():
+        if path.is_file() and path.resolve() not in own:
             manifest["files"].append(
                 {
                     "name": path.name,
@@ -351,7 +360,14 @@ def _downloads(
         except FetchError as exc:
             record = file_record(url, timestamp or _utc(), exc.response)
             record.update(status=exc.status, reason=str(exc), effective_url=exc.url)
-        except (ValueError, zipfile.BadZipFile, RuntimeError, OSError, EOFError) as exc:
+        except (
+            ValueError,
+            csv.Error,
+            zipfile.BadZipFile,
+            RuntimeError,
+            OSError,
+            EOFError,
+        ) as exc:
             record = file_record(url, timestamp or _utc(), response)
             record.update(status="unexpected_content", reason=str(exc))
         if source.kind == "listing_page":
@@ -448,7 +464,7 @@ def _store(
 @contextmanager
 def _publication_lock(root: Path, source_id: str):
     """Keep the same lock file across runs. Closing it releases the OS lock."""
-    path = _contained(root, f"{source_id}/.refresh.lock")
+    path = _contained(root, f"{source_id}/{LOCK_NAME}")
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+b") as lock:
         if os.name == "nt":

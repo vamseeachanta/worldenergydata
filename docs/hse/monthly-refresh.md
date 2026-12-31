@@ -76,7 +76,10 @@ decision by the data owner. It does not authorise bypassing an access control.
 The runner rejects partial responses for both robots and data requests.
 It checks ZIP integrity without extracting files. The BSEE investigations
 archive must contain one `mv_acc_investigations.txt` with at least one dated
-record readable by the report index. `.csv` and `.txt` member rows are counted
+record readable by the report index. Malformed CSV in that member (for example a
+bare carriage return inside a record, or a field past Python's CSV field limit)
+is `unexpected_content`; the previous latest pointer stays and the other sources
+still run. `.csv` and `.txt` member rows are counted
 as lines minus one header, bounded below by zero. This count does not establish
 record validity. Other formats receive a light signature or syntax check.
 
@@ -100,6 +103,8 @@ record validity. Other formats receive a light signature or syntax check.
 A failure of any URL fails that source. Required `manual_pending` and `no_links`
 also fail the run. Disabled sources and dry runs do not count as required failures.
 Manual presence records received files; it does not validate their contents.
+The publisher's own `.refresh.lock` and `latest.json` are never counted as
+manual files, even when `manual_drop_dir` is the source directory itself.
 
 Freshness is reported separately. `refresh-summary.json` lists
 `stale_manual_sources`: each enabled manual source whose newest dropped file is
