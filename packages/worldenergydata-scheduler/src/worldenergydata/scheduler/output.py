@@ -62,12 +62,18 @@ def require_data_dir(repo_root: Path | None = None, environ=None) -> Path:
     18 Dec 2026 refresh lost its loaded tables that way).
 
     Accepted input: ``repo_root`` is None or a non-empty ``str``/``Path``
-    (checked with ``validate_output_dir``); the variable must be an absolute
-    path after ``~`` expansion. A relative value is refused, because
-    ``resolve_output_dir`` joins it to the repo root, not the current folder.
+    (checked with ``validate_output_dir``). The variable must be unset, blank
+    (both stop with DataDirError) or a ``str``/``Path`` that is an absolute
+    path after ``~`` expansion; any other type (bool, NumPy scalar, NaN,
+    timedelta, datetime, complex) or text with a NUL raises ValueError. A
+    relative value is refused, because ``resolve_output_dir`` joins it to the
+    repo root, not the current folder.
     """
     environ = os.environ if environ is None else environ
-    value = (environ.get(DATA_DIR_VARIABLE) or "").strip()
+    raw = environ.get(DATA_DIR_VARIABLE)
+    if raw is not None and not (isinstance(raw, str) and not raw.strip()):
+        validate_output_dir(raw)
+    value = str(raw or "").strip()
     if not value:
         raise DataDirError(
             f"{DATA_DIR_VARIABLE} is not set. A refresh writes its tables to the "
@@ -75,6 +81,8 @@ def require_data_dir(repo_root: Path | None = None, environ=None) -> Path:
             f"the job ends. Set it first, for example: export {DATA_DIR_VARIABLE}="
             "/path/to/permanent/data"
         )
+    if "\0" in value:
+        raise ValueError(f"{DATA_DIR_VARIABLE} holds a NUL character")
     path = Path(value).expanduser()
     if not path.is_absolute():
         # resolve_output_dir joins a relative value to the config's repo root,

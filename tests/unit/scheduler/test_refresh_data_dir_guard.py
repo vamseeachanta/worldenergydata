@@ -4,6 +4,9 @@ The 18 Dec 2026 refresh wrote its tables inside a job checkout, and they were
 deleted with it. These tests keep that from happening again.
 """
 
+from datetime import datetime, timedelta
+
+import numpy as np
 import pytest
 
 from worldenergydata.scheduler import cli
@@ -114,3 +117,40 @@ def test_bad_repo_root_is_refused(bad, tmp_path):
         require_data_dir(
             repo_root=bad, environ={"WORLDENERGYDATA_DATA_DIR": str(tmp_path / "d")}
         )
+
+
+_ODD = [
+    True,
+    np.bool_(True),
+    np.int32(3),
+    np.timedelta64(1, "D"),
+    float("nan"),
+    complex(1, 2),
+    datetime(2026, 12, 31),
+    timedelta(days=1),
+    np.ma.masked,
+]
+
+
+@pytest.mark.parametrize("bad", _ODD, ids=repr)
+def test_odd_variable_value_is_refused(bad):
+    with pytest.raises(ValueError):
+        require_data_dir(environ={"WORLDENERGYDATA_DATA_DIR": bad})
+
+
+@pytest.mark.parametrize("bad", [*_ODD, "   "], ids=repr)
+def test_odd_repo_root_is_refused(bad, tmp_path):
+    with pytest.raises(ValueError):
+        require_data_dir(
+            repo_root=bad, environ={"WORLDENERGYDATA_DATA_DIR": str(tmp_path / "d")}
+        )
+
+
+def test_nul_in_value_is_refused():
+    with pytest.raises(ValueError, match="NUL"):
+        require_data_dir(environ={"WORLDENERGYDATA_DATA_DIR": "/data\0x"})
+
+
+def test_path_value_is_accepted(tmp_path):
+    got = require_data_dir(environ={"WORLDENERGYDATA_DATA_DIR": tmp_path / "d"})
+    assert got == (tmp_path / "d").resolve()
