@@ -10,6 +10,7 @@ from copy import deepcopy
 from hashlib import sha256
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 COLUMNS = (
@@ -249,8 +250,9 @@ def test_unknown_group_keys_are_not_inferred(projects, field):
     ],
 )
 def test_depth_band_boundaries(projects, depth, band):
-    projects[0]["WATER_DEPTH_M"] = str(depth)
-    assert well_row(build(projects[:1]))["water_depth_band"] == band
+    for value in (str(depth), float(depth)):
+        projects[0]["WATER_DEPTH_M"] = value
+        assert well_row(build(projects[:1]))["water_depth_band"] == band
 
 
 def test_all_metric_denominators_and_unit_conversions(projects):
@@ -864,7 +866,7 @@ def test_method_text_describes_bound_rules_as_coded(projects, tmp_path):
 def test_method_document_states_reuse_and_scope_limits():
     document = _method_document()
     assert "supplies `read_sanctioned_csv`" not in document
-    assert "imports only `SANCTIONED_CSV_COLUMNS`" in document
+    assert "imports `SANCTIONED_CSV_COLUMNS` and the year parser `_opt_int`" in document
     assert "duplicates" in document and "metadata validation" in document
     assert "`SCOPE_IS_OFFSHORE_ONLY=False`" in document
 
@@ -1131,6 +1133,8 @@ def test_cli_invalid_depth_uses_unknown_band_without_losing_metrics(
     [
         ("FID_YEAR", "unknown", "could not convert"),
         ("FIRST_OIL_YEAR", "unknown", "could not convert"),
+        ("FIRST_OIL_YEAR", "inf", "whole number"),
+        ("FID_YEAR", "2020.5", "whole number"),
         ("SANCTIONED_CAPEX_USD_MM", "unknown", "could not convert"),
         ("ACTUAL_COST_USD_MM", "unknown", "could not convert"),
         ("USD_PER_BOE", "unknown", "could not convert"),
@@ -1220,3 +1224,111 @@ def test_cli_truncated_derived_row_exits_2_without_traceback(projects, tmp_path)
     assert "Traceback" not in result.stderr
     assert "missing ACCESSED_DATE" in result.stderr
     assert not output.exists() or not any(output.iterdir())
+
+
+@pytest.mark.parametrize(
+    "field,metric,expected",
+    [
+        ("WELL_COUNT", "capex_per_well", (23, 35, 82)),
+        ("TREE_QUANTITY", "capex_per_tree", (46, 70, 164)),
+    ],
+)
+def test_fractional_count_only_excludes_its_metric(projects, field, metric, expected):
+    projects[0][field] = "2.5"
+    rows = {r["metric"]: r for r in build(projects)["rows"]}
+    row = rows.pop(metric)
+    assert (row["n"], row["indicative_only"]) == (4, True)
+    assert (row["p10"], row["p50"], row["p90"]) == pytest.approx(expected)
+    assert all(r["n"] == 5 for r in rows.values())
+
+
+def test_duplicate_normalized_heading_stops_publication(projects, tmp_path):
+    root = inputs(tmp_path, projects)
+    source = root / "sanctioned_projects.csv"
+    with source.open(encoding="utf-8") as stream:
+        write_rows = [{**row, " well_count ": "1"} for row in csv.DictReader(stream)]
+    write_csv(source, write_rows)
+    output = tmp_path / "reports"
+    result = cli(root, output)
+    assert result.returncode == 2 and "WELL_COUNT" in result.stderr
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("field", ["INDEX_USED", "SOURCE_TITLE", "CAPEX_BASIS"])
+@pytest.mark.parametrize("missing", [float("nan"), " NaN ", "N/A", "null"])
+def test_missing_lineage_is_excluded(projects, field, missing):
+    projects[0][field] = missing
+    row = well_row(build(projects))
+    assert (row["n"], row["indicative_only"]) == (4, True)
+    assert (row["p10"], row["p50"], row["p90"]) == pytest.approx((23, 35, 82))
+
+
+@pytest.mark.parametrize("suffix", ["csv", "html"])
+def test_no_report_can_replace_selected_projects(projects, tmp_path, suffix):
+    root = inputs(tmp_path, projects)
+    original = root / "sanctioned_projects.csv"
+    digest = sha256(original.read_bytes()).hexdigest()
+    with original.open(encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    for row in rows:
+        row.update(PROJECTS_SHA256=digest, INPUT_DIGEST_BASIS="sha256_utf8_lf")
+    selected = tmp_path / f"unit_cost_benchmarks.{suffix}"
+    write_csv(selected, rows)
+    before = selected.read_bytes()
+    result = cli(root, tmp_path, "--projects", str(selected))
+    assert result.returncode == 2
+    assert selected.read_bytes() == before
+    assert list(tmp_path.glob("unit_cost_benchmarks.*")) == [selected]
+
+
+@pytest.mark.parametrize("field", ["INDEX_USED", "SOURCE_TITLE", "CAPEX_BASIS"])
+@pytest.mark.parametrize(
+    "missing",
+    [0, 0.0, np.int32(0), np.float64(0), np.bool_(True), True, np.timedelta64(0), 0j],
+)
+def test_non_text_lineage_is_excluded(projects, field, missing):
+    projects[0][field] = missing
+    row = well_row(build(projects))
+    assert (row["n"], row["indicative_only"]) == (4, True)
+    assert (row["p10"], row["p50"], row["p90"]) == pytest.approx((23, 35, 82))
+
+
+@pytest.mark.parametrize("year", [2026, np.int32(2026), "2026"])
+def test_numeric_index_base_year_is_accepted(projects, year):
+    projects[0]["INDEX_BASE_YEAR"] = year
+    assert well_row(build(projects))["n"] == 5
+
+
+@pytest.mark.parametrize(
+    "year", [0, np.int32(0), True, np.timedelta64(2026), 2026.5, float("nan"), None]
+)
+def test_invalid_index_base_year_is_excluded(projects, year):
+    projects[0]["INDEX_BASE_YEAR"] = year
+    assert well_row(build(projects))["n"] == 4
+
+
+def test_numeric_zero_depth_is_still_shallow(projects):
+    projects[0]["WATER_DEPTH_M"] = 0
+    assert well_row(build(projects[:1]))["water_depth_band"] == "shallow"
+
+
+@pytest.mark.parametrize("field", ["INDEX_USED", "SOURCE_TITLE", "CAPEX_BASIS"])
+@pytest.mark.parametrize("placeholder", [0, False, "0.0", "TRUE", "1e3", "inf"])
+def test_serialized_placeholder_lineage_is_excluded_through_csv(
+    projects, tmp_path, field, placeholder
+):
+    # The CSV reader supplies text, so "0" and "False" must count as missing
+    # exactly as the typed Python values do.
+    projects[0][field] = placeholder
+    output = tmp_path / "reports"
+    assert cli(inputs(tmp_path, projects), output).returncode == 0
+    with (output / "unit_cost_benchmarks.csv").open(encoding="utf-8") as stream:
+        row = next(r for r in csv.DictReader(stream) if r["metric"] == "capex_per_well")
+    assert (row["n"], row["indicative_only"]) == ("4", "true")
+    assert [float(row[k]) for k in ("p10", "p50", "p90")] == pytest.approx([23, 35, 82])
+
+
+def test_text_lineage_with_digits_is_kept(projects):
+    projects[0]["SOURCE_TITLE"] = "2020 annual report"
+    projects[0]["INDEX_USED"] = "UCCI 2014=100"
+    assert well_row(build(projects))["n"] == 5

@@ -142,3 +142,18 @@ def test_worked_example_reports_inputs_and_unknown_annual_total(capsys):
     assert "62.9" in output
     assert "Observed-month annual totals" in output
     assert "NaN" in output
+
+
+def test_missing_datetime_measurements_stay_unknown(raw_components):
+    raw_components["GCONDVOL"] = pd.NaT
+    loader = UKCSFieldProductionLoader()
+    monthly = loader.load(raw_components)
+    assert monthly["condensate_bbl"].isna().all()
+    assert loader.annual_aggregate(monthly)["condensate_bbl"].isna().all()
+
+
+@pytest.mark.parametrize("value", [pd.Timestamp("2020-01-01"), pd.Timedelta(days=1)])
+def test_temporal_measurements_are_rejected(raw_components, value):
+    raw_components["GCONDVOL"] = [value, pd.NaT, pd.NaT]
+    with pytest.raises(ValueError, match="GCONDVOL"):
+        UKCSFieldProductionLoader().load(raw_components)

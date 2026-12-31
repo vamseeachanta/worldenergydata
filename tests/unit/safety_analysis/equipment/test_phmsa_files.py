@@ -358,6 +358,7 @@ def test_unknown_cause_category_and_bad_dates_are_listed(tmp_path):
     rows = records()[LNG] * 2
     rows = [dict(r) for r in rows]
     rows[0]["CAUSE"] = "NEW AGENCY TERM"
+    rows[1]["REPORT_NUMBER"] = "20230002"
     rows[1]["LOCAL_DATETIME"] = "not a date"
     path = tmp_path / "lng2011toPresent.xlsx"
     path.write_bytes(workbook(rows))
