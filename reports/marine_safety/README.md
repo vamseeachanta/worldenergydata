@@ -121,7 +121,9 @@ Fatality statistics use reported counts only.
 The loader reads TSB `OccDate` and DLP `Date` as text so a blank leaves adjacent
 compact dates such as `20200101` intact. It accepts `YYYY-MM-DD`, `YYYYMMDD`,
 `M/D/YY` and `M/D/YYYY` with an optional 24-hour or AM/PM time. For example,
-`1/31/2020 1:50 PM` is 13:50 on 31 January. Slash dates are month first, so
+`1/31/2020 1:50 PM` is 13:50 on 31 January. A 24-hour time may also be
+compact, `HHMM` or `HHMMSS`, so `20200131T235959` and `20200131T2359` are
+23:59 on 31 January. Slash dates are month first, so
 `13/01/2020` and `32/1/20` are invalid. Two-digit years 69–99 mean 1969–1999
 and 00–68 mean 2000–2068.
 
