@@ -95,6 +95,15 @@ def _cell(value: object) -> str:
     return text
 
 
+def _resolve_artifact(path: Path) -> Path:
+    # Strict resolution detects loops on Python 3.13+, where non-strict
+    # resolution suppresses them. Only missing evidence is tolerated.
+    try:
+        return path.resolve(strict=True)
+    except FileNotFoundError:
+        return path.resolve()
+
+
 def _artifact_path(root: Path, value: object) -> Path:
     if not _text(value) or any(
         char in value for char in ("\\", ":", "\x00", "\n", "\r")
@@ -103,13 +112,15 @@ def _artifact_path(root: Path, value: object) -> Path:
     if any(part in ("", ".", "..") for part in value.split("/")):
         raise ValueError("invalid relative artifact path")
     try:
-        # Strict resolution detects loops on Python 3.13+, where non-strict
-        # resolution suppresses them. Only missing evidence is tolerated.
         candidate = root / value
         try:
-            candidate = candidate.resolve(strict=True)
-        except FileNotFoundError:
-            candidate = candidate.resolve()
+            candidate = _resolve_artifact(candidate)
+        except OSError as error:
+            # Windows can report ERROR_INVALID_NAME for a dangling link whose
+            # relative target uses forward slashes. Retry with native separators.
+            if getattr(error, "winerror", None) != 123 or not candidate.is_symlink():
+                raise
+            candidate = _resolve_artifact(candidate.parent / candidate.readlink())
     except (OSError, RuntimeError) as error:
         raise ValueError("invalid relative artifact path") from error
     if not candidate.is_relative_to(root):

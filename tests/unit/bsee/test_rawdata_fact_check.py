@@ -8,8 +8,10 @@ import json
 import subprocess
 import sys
 import zipfile
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 SCRIPT = (
@@ -206,6 +208,190 @@ def test_archive_member_must_occur_once(tmp_path, members):
             archive.writestr(member, "value\n1\n")
     with pytest.raises(SystemExit, match="not found once"):
         rawdata.read_member(path, "data.txt")
+
+
+def test_r15_can_inspect_the_second_apd_member(tmp_path):
+    path = tmp_path / "APDRawData.zip"
+    member = "mv_apddata_all.txt"
+    write_zip(path, member, [{"SN_APD": "1"}], ["SN_APD"])
+    assert rawdata.read_member(path, member) == [{"SN_APD": "1"}]
+
+
+@pytest.mark.parametrize("row", ["1", "1,A,extra"])
+def test_r15_member_still_requires_complete_rows(tmp_path, row):
+    path = tmp_path / "APDRawData.zip"
+    member = "mv_apddata_all.txt"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(member, f"SN_APD,API_WELL_NUMBER\n{row}\n")
+    with pytest.raises(SystemExit, match="wrong field count"):
+        rawdata.read_member(path, member)
+
+
+def test_member_suffix_cannot_bypass_the_permit_schema(tmp_path):
+    path = tmp_path / "APDRawData.zip"
+    write_zip(path, "data/" + rawdata.APD_MEMBER, [], ["SN_APD"])
+    with pytest.raises(SystemExit, match="not found once"):
+        rawdata.read_member(path, "main_all.txt")
+    with pytest.raises(SystemExit, match="missing or duplicate required column"):
+        rawdata.read_member(path, rawdata.APD_MEMBER)
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(False),
+        np.int32(1),
+        np.ma.masked,
+        float("nan"),
+        None,
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2024, 1, 1),
+        np.datetime64("2024-01-01"),
+        1j,
+        b"data.txt",
+    ],
+)
+def test_archive_arguments_require_path_and_text(tmp_path, invalid):
+    with pytest.raises(TypeError, match="zip_path"):
+        rawdata.read_member(invalid, rawdata.APD_MEMBER)
+    with pytest.raises(TypeError, match="member"):
+        rawdata.read_member(tmp_path / "missing.zip", invalid)
+
+
+@pytest.mark.parametrize("member", ["", "  ", "data\x00.txt", "data\n.txt"])
+def test_invalid_member_text_is_refused_before_opening(tmp_path, member):
+    with pytest.raises(ValueError, match="member"):
+        rawdata.read_member(tmp_path / "missing.zip", member)
+
+
+@pytest.mark.parametrize(
+    "member,fields",
+    [
+        (rawdata.APD_MEMBER, list(apd(1))),
+        (rawdata.INV_MEMBER, ["DATE_OCCURRED", "PANEL_DISTRICT", "STATUS"]),
+    ],
+)
+def test_archive_requires_schema_and_complete_rows(tmp_path, member, fields):
+    path = tmp_path / "fixture.zip"
+    header = ",".join(fields) + "\n"
+    write_zip(path, member, [], fields)
+    assert rawdata.read_member(path, member) == []
+    short_row = ",".join(["value"] * (len(fields) - 1))
+    for raw in ("", "unrelated\n", header + short_row):
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr(member, raw)
+        with pytest.raises(SystemExit, match=member):
+            rawdata.read_member(path, member)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        'DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,DISTRICT,"Pending\n'
+        "1/2/2024,DISTRICT,Pending\n",
+        'DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,DISTRICT,"Pend"ing\n',
+        '"DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,DISTRICT,Pending\n',
+        # Quotes inside unquoted fields (RFC 4180, section 2, rule 5).
+        'DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,DISTRICT,Pending"\n'
+        "1/2/2024,DISTRICT,Pending\n",
+        'DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,DIS"TRICT,Pending\n',
+        'DATE_OCCURRED,PANEL_DISTRICT,STATUS"\n1/1/2024,DISTRICT,Pending\n',
+        'DATE_OCCURRED,PANEL_DISTRICT,STATUS\r\n1/1/2024,DISTRICT,Pending"',
+    ],
+)
+def test_malformed_quoting_is_rejected(tmp_path, raw):
+    path = tmp_path / "fixture.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(rawdata.INV_MEMBER, raw)
+    with pytest.raises(SystemExit, match="malformed CSV"):
+        rawdata.read_member(path, rawdata.INV_MEMBER)
+
+
+def test_valid_quoted_fields_are_still_read(tmp_path):
+    path = tmp_path / "fixture.zip"
+    raw = (
+        '"DATE_OCCURRED","PANEL_DISTRICT","STATUS"\r\n'
+        '1/1/2024,"DIS""TRICT","Pending, A\r\nB"\r\n'
+        '"",DISTRICT,""""'
+    )
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(rawdata.INV_MEMBER, raw)
+    rows = rawdata.read_member(path, rawdata.INV_MEMBER)
+    assert [list(row.values()) for row in rows] == [
+        ["1/1/2024", 'DIS"TRICT', "Pending, A\r\nB"],
+        ["", "DISTRICT", '"'],
+    ]
+
+
+def test_cli_rejects_stray_quote_that_would_undercount_pending(tmp_path):
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    rows = [apd(1)]
+    write_zip(data_dir / "APDRawData.zip", rawdata.APD_MEMBER, rows, list(rows[0]))
+    with zipfile.ZipFile(data_dir / "IncInvRawData.zip", "w") as archive:
+        archive.writestr(
+            rawdata.INV_MEMBER,
+            'DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,DISTRICT,Pending"\n'
+            "1/2/2024,DISTRICT,Pending\n",
+        )
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--data-dir", "data"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert result.returncode != 0
+    assert "quote in an unquoted field" in result.stderr
+    assert result.stdout == ""
+
+
+def test_quoted_newline_in_field_is_still_read(tmp_path):
+    path = tmp_path / "fixture.zip"
+    raw = (
+        'DATE_OCCURRED,PANEL_DISTRICT,STATUS\n1/1/2024,"A\nB",Pending\n'
+        "1/2/2024,DISTRICT,Pending\n"
+    )
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(rawdata.INV_MEMBER, raw)
+    rows = rawdata.read_member(path, rawdata.INV_MEMBER)
+    assert [row["PANEL_DISTRICT"] for row in rows] == ["A\nB", "DISTRICT"]
+
+
+@pytest.mark.parametrize("bad_depth", ["NaN", "Infinity", "-Infinity"])
+def test_nonfinite_depths_are_counted_but_excluded_from_statistics(bad_depth):
+    rows = [
+        apd(i, str(i), WATER_DEPTH=value)
+        for i, value in enumerate(["100", bad_depth, "300", "400", "500"])
+    ]
+    result = rawdata.count_permits(rows, 2005, 2005)
+    assert result["all"] == 5
+    assert result["water_depth"]["Jack-up"] == {
+        "n": 4,
+        "median_ft": 350,
+        "min_ft": 100,
+        "max_ft": 500,
+    }
+    assert result["nonfinite_water_depth"] == 1
+    json.dumps(result, allow_nan=False)
+
+
+def test_impossible_dates_use_missing_date_counters():
+    permits = rawdata.count_permits([apd(1, REQ_SPUD_DATE="2/30/2005")], 2005, 2005)
+    assert permits["all"] == 0
+    assert permits["no_spud_date"] == 1
+    investigations = rawdata.count_investigations(
+        [
+            {"DATE_OCCURRED": value, "PANEL_DISTRICT": "DISTRICT", "STATUS": "Pending"}
+            for value in ("2/29/2023", "2/29/2024 12:00:00")
+        ]
+    )
+    assert investigations["pending_without_date"] == 1
+    assert investigations["pending_district_by_year"] == {2024: 1}
+    assert investigations["first_incident"] == (2024, 2, 29)
+    assert investigations["last_incident"] == (2024, 2, 29)
 
 
 @pytest.fixture

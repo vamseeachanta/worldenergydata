@@ -36,6 +36,8 @@ and access date before running the refresh.
 
 ## BSEE deepwater leases
 
+Lookup by lease or field: `worldenergydata.decommissioning.abex_lookup.mcp_tool`, the engine of the Deckhand tool `bsee_decommissioning_estimate`. It returns these rows unchanged, with the retrieval date and the snapshot age.
+
 Each observation identifies a lease, asset class, scope and percentile.
 Use **one** of P50, P70 or P90. Follow the
 [BSEE query instructions](https://www.data.bsee.gov/Leasing/DecomCostEst/Default.aspx)
