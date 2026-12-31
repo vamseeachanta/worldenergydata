@@ -1,19 +1,19 @@
 {
   "schema_version": 1,
-  "rows": 1069,
+  "rows": 477,
   "rows_by_equipment_class": {
     "riser": 13,
     "mooring_line": 7,
     "pipeline": 28,
-    "jack_up": 6,
+    "jack_up": 3,
     "lifting_rigging": 343,
     "wellhead_conductor": 79,
-    "fpso_topsides": 593
+    "fpso_topsides": 4
   },
   "onshore_rows_left_out": {
     "pipeline": 2777
   },
-  "table_sha256": "58cb0379c36017aede0b47ad3588db8c86f77eac3f7d47f3af927e7b45ee4faf",
+  "table_sha256": "d63ae8b79e7236a3f18e063f1507b1094668fad21b93933eb8f23a98e39b403e",
   "sources": [
     {
       "source_id": "bsee_incident_investigations",
@@ -22,7 +22,7 @@
       "licence": "US federal government data; working database, see the site disclaimer",
       "retrieved": "2026-12-19",
       "records_read": 2035,
-      "records_classified": 1032,
+      "records_classified": 451,
       "first_date": "1995-01-04",
       "last_date": "2026-09-28",
       "sha256": "602349a3f74a1bdfc4167fcfbe0911cf0edc59cc79afa522407d3509f9ec8679",

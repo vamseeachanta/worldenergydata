@@ -142,6 +142,11 @@ def build_section(
                     "addressed_in": answered,
                 }
             )
+    for case in class_cases:
+        if case.area_block and _case_match(case, picked) is None:
+            open_items.append(
+                f"case {case.id} not verified due to incomplete incident data"
+            )
     if not picked:
         open_items.append("no records for this equipment class in the table")
     if len({c.id for c in class_cases}) < 2:
@@ -177,6 +182,22 @@ def _table(header: Sequence[str], body: Sequence[Sequence[object]]) -> list[str]
 def _block(text: str) -> str:
     """Area block reduced to letters and digits, upper case."""
     return "".join(ch for ch in text.upper() if ch.isalnum())
+
+
+def _case_match(
+    case: PublicCase, records: Sequence[EquipmentFailureRow]
+) -> Optional[bool]:
+    """An incomplete incident can rule out a match only on its known fields."""
+    block = _block(case.area_block)
+    result: Optional[bool] = False
+    for row in records:
+        location = _block(row.location)
+        if (row.date and row.date != case.date) or (location and location != block):
+            continue
+        if row.date and location:
+            return True
+        result = None
+    return result
 
 
 def _modes(joined: str) -> str:
@@ -243,17 +264,24 @@ def render_markdown(section: HseSection, *, max_records: int = 12) -> str:
             f"Records with a fatality: {s['with_fatality']}; with an injury: "
             f"{s['with_injury']}; with pollution: {s['with_pollution']}."
         )
-        keys = {(r.date, _block(r.location)) for r in section.records}
-        located = [c for c in section.cases if c.area_block]
-        outside = [c for c in located if (c.date, _block(c.area_block)) not in keys]
-        unverified = len(section.cases) - len(located)
+        matches = [
+            _case_match(c, section.records) for c in section.cases if c.area_block
+        ]
+        outside = matches.count(False)
+        unverified = len(section.cases) - len(matches)
         if outside:
             out.append(
-                f"The count is a lower bound: {len(outside)} of the "
+                f"The count is a lower bound: {outside} of the "
                 f"{len(section.cases)} cases in Section {L}.4 are not among these "
                 "records by date and area block, because the event type recorded "
                 "for them does not name this equipment or the data set does not "
                 "hold them."
+            )
+        if None in matches:
+            out.append(
+                f"Membership is not verified for {matches.count(None)} of the "
+                f"{len(section.cases)} cases because a possible matching record "
+                "lacks a date or area block."
             )
         if unverified:
             out.append(
