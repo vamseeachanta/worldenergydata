@@ -1,0 +1,171 @@
+"""Second copy of data sets on a backup disk, checked by checksum. It never deletes.
+
+The list of sets is private and stays with the data: a TSV with two columns,
+name and source path, one set per line. Each set is copied with rsync at low
+priority (nice 19, ionice idle) to DEST_ROOT/<name>, then compared file by file
+by checksum (rsync -c dry run). One line per set is appended to the record TSV:
+
+    name  machine  source  copy  time(UTC)  checksum  ok | FAILED ...
+
+Usage:
+  python -I scripts/reusable/second_copy.py copy  --list L.tsv --dest-root D --record R.tsv --machine M
+  python -I scripts/reusable/second_copy.py check --record R.tsv --machine M [--only NAME ...]
+
+copy   copies each listed set and checks it. Before each set it stops (exit 3) when
+       the free space on the backup disk minus the set's size would fall under
+       --min-free-gb (default 500). Copies add and update files; nothing in the
+       copy or the source is ever removed.
+check  re-checks the newest record line of every set of MACHINE by checksum and
+       appends one line per set (for a scheduled check). Exit 1 if any differ.
+Both print one line per set. --dry-run prints what would be done.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+LOW = ["nice", "-n", "19", "ionice", "-c3"]
+
+
+def utc():
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def size_bytes(path: Path) -> int:
+    if path.is_file():
+        return path.stat().st_size
+    total = 0
+    for root, _dirs, files in os.walk(path):
+        for f in files:
+            p = Path(root, f)
+            if not p.is_symlink():
+                try:
+                    total += p.stat().st_size
+                except OSError:
+                    pass
+    return total
+
+
+def free_bytes(path: Path) -> int:
+    return shutil.disk_usage(path).free
+
+
+def _src_arg(src: Path) -> str:
+    return str(src) if src.is_file() else str(src) + "/"
+
+
+def rsync_copy(src: Path, dst: Path, low=LOW) -> int:
+    dst.mkdir(parents=True, exist_ok=True)
+    return subprocess.run([*low, "rsync", "-a", "-s", _src_arg(src), str(dst) + "/"]).returncode
+
+
+def differences(src: Path, dst: Path, low=LOW) -> tuple[int, list[str]]:
+    """Files whose content or size differs, or that are missing in the copy (checksum)."""
+    p = subprocess.run([*low, "rsync", "-a", "-n", "-c", "-s", "--out-format=%n", _src_arg(src), str(dst) + "/"],
+                       capture_output=True, text=True)
+    diff = [x for x in p.stdout.splitlines() if x and not x.endswith("/")]
+    return p.returncode, diff
+
+
+def read_list(path: Path) -> list[tuple[str, Path]]:
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        name, src = line.split("\t")[:2]
+        if not name or "/" in name or name in (".", ".."):
+            raise ValueError(f"bad set name: {name!r}")
+        out.append((name, Path(src)))
+    return out
+
+
+def record(rec: Path, name, machine, src, dst, state):
+    with rec.open("a", encoding="utf-8") as f:
+        f.write("\t".join([name, machine, str(src), str(dst), utc(), "checksum", state]) + "\n")
+
+
+def state_of(rc: int, vrc: int, diff: list[str]) -> str:
+    return "ok" if rc == 0 and vrc == 0 and not diff else f"FAILED rc={rc} check={vrc} differ={len(diff)}"
+
+
+def cmd_copy(a) -> int:
+    dest_root, rec = Path(a.dest_root), Path(a.record)
+    floor = int(a.min_free_gb * 1e9)
+    bad = 0
+    for name, src in read_list(Path(a.list)):
+        if not src.exists():
+            print(f"{name}: source missing, skipped")
+            bad += 1
+            continue
+        need = size_bytes(src)
+        free = free_bytes(dest_root if dest_root.exists() else dest_root.parent)
+        if free - need < floor:
+            print(f"STOP before {name}: {need / 1e9:.2f} GB would leave {(free - need) / 1e9:.0f} GB free, "
+                  f"under {a.min_free_gb:g} GB")
+            return 3
+        dst = dest_root / name
+        if a.dry_run:
+            print(f"{name}: would copy {need / 1e9:.2f} GB {src} -> {dst}")
+            continue
+        rc = rsync_copy(src, dst)
+        vrc, diff = differences(src, dst)
+        st = state_of(rc, vrc, diff)
+        record(rec, name, a.machine, src, dst, st)
+        bad += st != "ok"
+        print(f"{name}: {need / 1e9:.2f} GB {st}")
+    return 1 if bad else 0
+
+
+def newest(rec: Path, machine: str) -> dict[str, tuple[Path, Path]]:
+    sets = {}
+    for line in rec.read_text(encoding="utf-8").splitlines():
+        f = line.split("\t")
+        if len(f) >= 7 and f[1] == machine:
+            sets[f[0]] = (Path(f[2]), Path(f[3]))
+    return sets
+
+
+def cmd_check(a) -> int:
+    rec = Path(a.record)
+    bad = 0
+    for name, (src, dst) in newest(rec, a.machine).items():
+        if a.only and name not in a.only:
+            continue
+        if a.dry_run:
+            print(f"{name}: would check {src} against {dst}")
+            continue
+        if not src.exists() or not dst.exists():
+            st = "FAILED " + ("source missing" if not src.exists() else "copy missing")
+        else:
+            vrc, diff = differences(src, dst)
+            st = state_of(0, vrc, diff)
+        record(rec, name, a.machine, src, dst, st)
+        bad += st != "ok"
+        print(f"{name}: {st}")
+    return 1 if bad else 0
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("copy")
+    c.add_argument("--list", required=True)
+    c.add_argument("--dest-root", required=True)
+    c.add_argument("--min-free-gb", type=float, default=500)
+    k = sub.add_parser("check")
+    k.add_argument("--only", nargs="*")
+    for s in (c, k):
+        s.add_argument("--record", required=True)
+        s.add_argument("--machine", required=True)
+        s.add_argument("--dry-run", action="store_true")
+    a = p.parse_args(argv)
+    return cmd_copy(a) if a.cmd == "copy" else cmd_check(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
