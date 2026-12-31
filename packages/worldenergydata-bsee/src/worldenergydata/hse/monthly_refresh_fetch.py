@@ -225,8 +225,17 @@ def _check_investigations(zipped: zipfile.ZipFile) -> None:
     ]
     if len(names) != 1:
         raise ValueError("expected one mv_acc_investigations.txt member")
+    data = zipped.read(names[0])
     try:
-        incidents = parse_incidents(zipped.read(names[0]), names[0])
+        incidents = parse_incidents(data, names[0])
+        # parse_incidents reads non-strict, so an unbalanced quote under the
+        # field limit swallows the later records into one field silently.
+        # Re-read strictly, with the same decoding and delimiter rule.
+        raw = data.decode("utf-8-sig", errors="replace")
+        header = raw.splitlines()[0] if raw else ""
+        delimiter = max(("\t", ",", "|"), key=header.count)
+        for _ in csv.reader(io.StringIO(raw), delimiter=delimiter, strict=True):
+            pass
     except csv.Error as exc:
         raise ValueError(f"malformed investigation records: {exc}") from exc
     if not any(incident.date for incident in incidents):

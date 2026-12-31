@@ -76,10 +76,14 @@ decision by the data owner. It does not authorise bypassing an access control.
 The runner rejects partial responses for both robots and data requests.
 It checks ZIP integrity without extracting files. The BSEE investigations
 archive must contain one `mv_acc_investigations.txt` with at least one dated
-record readable by the report index. Malformed CSV in that member (for example a
-bare carriage return inside a record, or a field past Python's CSV field limit)
-is `unexpected_content`; the previous latest pointer stays and the other sources
-still run. `.csv` and `.txt` member rows are counted
+record readable by the report index. That member is also re-read with Python's
+strict CSV reader, using the delimiter the report index picks. CSV that either
+read refuses is `unexpected_content`: for example a bare carriage return inside
+a record, a field past Python's CSV field limit (131,072 characters by default),
+a quote that is never closed (even one under the limit, which the report index
+alone would read as one long field), or text after a closing quote. A quote
+inside an unquoted field, such as `12" PANEL`, still passes. The previous latest
+pointer stays and the other sources still run. `.csv` and `.txt` member rows are counted
 as lines minus one header, bounded below by zero. This count does not establish
 record validity. Other formats receive a light signature or syntax check.
 

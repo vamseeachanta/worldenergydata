@@ -17,6 +17,7 @@ import pytest
 import yaml
 
 from worldenergydata.hse.monthly_refresh import load_config, main, run_refresh
+from worldenergydata.hse.monthly_refresh_fetch import check_content
 
 ROOT = Path(__file__).resolve().parents[3]
 NOW = datetime(2026, 11, 12, 9, 0, tzinfo=timezone.utc)
@@ -1164,8 +1165,21 @@ def _investigations_zip(text: str) -> bytes:
         "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n"
         + '1/2/2024,MC 1,"PANEL\n'
         + "1/3/2024,MC 2,DISTRICT\n" * 20000,
+        "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n"
+        + '1/2/2024,MC 1,"PANEL\n'
+        + "1/3/2024,MC 2,DISTRICT\n" * 3,
+        'DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n1/2/2024,MC 1,"PANEL',
+        "DATE_OCCURRED\tAREA_BLOCK\tPANEL_DISTRICT\n"
+        + '1/2/2024\tMC 1\t"PANEL\n'
+        + "1/3/2024\tMC 2\tDISTRICT\n" * 3,
     ],
-    ids=["bare-carriage-return", "unterminated-quote-past-field-limit"],
+    ids=[
+        "bare-carriage-return",
+        "unterminated-quote-past-field-limit",
+        "unterminated-quote-under-field-limit",
+        "unterminated-quote-at-eof",
+        "unterminated-quote-tab-delimited",
+    ],
 )
 def test_malformed_investigation_csv_is_unexpected_content(tmp_path, body):
     valid = _investigations_zip(
@@ -1199,3 +1213,20 @@ def test_malformed_investigation_csv_is_unexpected_content(tmp_path, body):
     assert result["required_failures"] == ["bsee_incident_investigations"]
     assert latest.read_bytes() == before
     assert (tmp_path / "output/other/2026-12/manifest.json").is_file()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        'DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n1/2/2024,MC 1,"PANEL\nA"\n',
+        'DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n1/2/2024,MC 1,12" PANEL\n',
+        'DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n1/2/2024,MC 1,"A ""B"""\n',
+        'DATE_OCCURRED\tAREA_BLOCK\tPANEL_DISTRICT\n1/2/2024\tMC 1\t"PANEL"\n',
+    ],
+    ids=["quoted-multiline", "quote-in-bare-field", "doubled-quotes", "tab-quoted"],
+)
+def test_well_formed_quoting_passes_investigation_check(body):
+    members = check_content(
+        _investigations_zip(body), "zip", require_investigations=True
+    )
+    assert len(members) == 1
