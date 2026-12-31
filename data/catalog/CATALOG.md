@@ -1,4 +1,4 @@
-# Dataset catalog, 2026-12-30
+# Dataset catalog, 2026-12-31
 
 See [curation records](curation.yml) for sources, licences, owners and gaps.
 Run `python scripts/curation_report.py --json` for all fields and past entries.

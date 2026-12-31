@@ -1,6 +1,6 @@
 # Module defaults apply unless overridden by a dataset. See CURATION.md.
 version: 1.0.0
-report_date: '2026-12-30'
+report_date: '2026-12-31'
 total_modules: 20
 total_datasets: 236
 modules:
