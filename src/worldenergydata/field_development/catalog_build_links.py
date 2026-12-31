@@ -31,6 +31,12 @@ def build_links(dataset, evidence, entities, parent_csv):
             rid = record_id(dataset, table, row)
             name, entity = _linked_entity(dataset, table, row, entities, by_id)
             link = _record_link(dataset, table, row, rid, name, entity)
+            if table == "milestone_observations":
+                link["dependencies"].extend(
+                    _parent_match_dependencies(
+                        dataset, row, evidence["field_observations"]
+                    )
+                )
             if table == "inherited_cost_records":
                 parent = input_contract.parent_link(row, parents, row_fingerprint)
                 pid = parent["record_id"]
@@ -77,6 +83,37 @@ def _linked_entity(dataset, table, row, entities, by_id):
         if row["scope"] in {"field", "well", "phase", "development"}:
             entity = input_contract.name_candidate(entities, row["scope"], name)
     return name, entity
+
+
+def _parent_match_dependencies(dataset, row, fields):
+    """Return development records that make a milestone parent match its subject.
+
+    A phase or well milestone may name its parent by ID while the registered
+    field row names it by development name, or the reverse. Validation accepts
+    the pair only through a uniquely named development observation, so the
+    milestone depends on that observation and is withheld with it.
+    """
+    own = input_contract.parent_scope(row)
+    if row["scope"] not in {"phase", "well"} or own is None:
+        return []
+    developments = [
+        f for f in fields if common.TYPE_MAP.get(f["entity_type"]) == "development"
+    ]
+    needed = set()
+    for field in fields:
+        scope = common.TYPE_MAP.get(field["entity_type"], field["entity_type"])
+        theirs = input_contract.parent_scope(field)
+        if scope != row["scope"] or field["name"] != row["subject"]:
+            continue
+        if theirs is None or theirs == own:
+            continue
+        for key, text in (own, theirs):
+            named = [d for d in developments if d["name"] == text]
+            if key != "parent_entity_id" and len({d["entity_id"] for d in named}) == 1:
+                needed.update(
+                    record_id(dataset, "field_observations", d) for d in named
+                )
+    return sorted(needed)
 
 
 def _record_link(dataset, table, row, rid, name, entity):

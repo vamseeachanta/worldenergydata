@@ -697,3 +697,53 @@ def test_registry_columns_match_observations(api, inputs, tmp_path, key):
             entity[key] = value
         with pytest.raises(ValueError, match="registry"):
             api.storage._validate_scope_bindings(bundle)
+
+
+@pytest.mark.parametrize("scope", ["development_phase", "well"])
+@pytest.mark.parametrize("parent", ["parent_entity_id", "development"])
+@pytest.mark.parametrize("by_id", [False, True])
+def test_deferred_development_withholds_dependent_milestone(
+    api, inputs, tmp_path, scope, parent, by_id
+):
+    """A prohibited development drops the milestones whose parent it identifies."""
+    phase = dict(support.field_rows()[-1], entity_type=scope, development="Mafumeira")
+    if by_id:
+        phase.update(development=None, parent_entity_id="ao-mafumeira")
+    fields = [
+        phase,
+        dict(
+            phase,
+            entity_type="development_system",
+            entity_id="ao-mafumeira",
+            name="Mafumeira",
+            development=None,
+        ),
+    ]
+    row = dict(
+        support.evidence_tables([])["milestone_observations"][1],
+        scope=scope.replace("development_", ""),
+        subject=phase["name"],
+        event_date="2029-H1",
+        precision="half_year",
+    )
+    row[parent] = "ao-mafumeira" if parent == "parent_entity_id" else "Mafumeira"
+    replace_table(inputs, "field_observations", fields)
+    replace_table(inputs, "milestone_observations", [row])
+    matrix = support.reviewed_matrix(api.build_integration(*inputs))
+    development = next(
+        r
+        for r in matrix
+        if r["table"] == "field_observations" and r["record_id"].endswith("mafumeira")
+    )
+    development.update(decision="prohibited")
+    bundle = api.public_export(api.build_integration(*inputs, eligibility=matrix))
+    out = tmp_path / "public"
+    api.write_bundle(bundle, out)
+    readback = api.read_bundle(out, public_only=True)
+    tables = {r["table"] for r in readback["links"]["records"]}
+    names = {e["primary_name"] for e in readback["entities"]}
+    assert "Mafumeira Sul" in names and "Mafumeira" not in names
+    # Only a mismatched ID/name pair needs the withheld development.
+    assert ("milestone_observations" in tables) == (
+        (parent == "parent_entity_id") == by_id
+    )
