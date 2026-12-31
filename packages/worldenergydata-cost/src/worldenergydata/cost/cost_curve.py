@@ -15,6 +15,7 @@ import math
 import re
 from collections import defaultdict
 from collections.abc import Callable, Iterable
+from numbers import Real
 from pathlib import Path
 from statistics import median, quantiles
 
@@ -202,8 +203,16 @@ def cost_curve(
         if not name or name in seen:
             raise ValueError(f"blank or duplicate project: {name!r}")
         seen.add(name)
-        links = [s["url"] for s in row.get("sources", [])] or [row.get("source_url")]
-        if not all(links):
+        # A None or NaN cell in a table mixing both citation formats is absent.
+        cited = row.get("sources")
+        if cited is None or (isinstance(cited, Real) and cited != cited):
+            cited = []
+        if not isinstance(cited, (list, tuple)) or not all(
+            isinstance(s, dict) for s in cited
+        ):
+            raise ValueError(f"{name}: sources must be a list of dictionaries")
+        links = [s.get("url") for s in cited] or [row.get("source_url")]
+        if not all(isinstance(link, str) and link.strip() for link in links):
             raise ValueError(f"{name}: missing source")
         for link in links:
             validate_url(link)

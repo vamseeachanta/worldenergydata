@@ -4,6 +4,7 @@ import csv
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from worldenergydata.cost import cost_curve as cc
@@ -73,6 +74,43 @@ def test_duplicate_or_uncredited_observations_cannot_enter_the_curve():
         cc.cost_curve(rows + [rows[0]], "mw")
     rows[2]["source_url"] = ""
     with pytest.raises(ValueError, match="source"):
+        cc.cost_curve(rows, "mw")
+
+
+@pytest.mark.parametrize("missing", ["absent", None, float("nan"), []])
+def test_source_url_rescues_a_missing_sources_cell(missing):
+    rows = cc.estimate(500, "offshore")["projects"][:3]
+    rows = [dict(r) for r in rows]
+    row = rows[-1]
+    row["source_url"] = row.pop("sources")[0]["url"]
+    if missing != "absent":
+        row["sources"] = missing
+    result = cc.cost_curve(rows, "size", cost_column="usd_2026")
+    assert result["count"] == 3
+    assert result["median"] == pytest.approx(17.684120, abs=1e-6)
+    row["sources"] = np.float32("nan")
+    assert cc.cost_curve(rows, "size", cost_column="usd_2026")["count"] == 3
+
+
+@pytest.mark.parametrize(
+    "sources, url",
+    [
+        (None, None),
+        (float("nan"), float("nan")),
+        (None, ""),
+        ([], "ftp://example.org/x"),
+        ([{"title": "no url"}], "https://example.org/x"),
+        ("https://example.org/x", "https://example.org/x"),
+        (True, "https://example.org/x"),
+        (np.timedelta64(1, "D"), "https://example.org/x"),
+        (1 + 0j, "https://example.org/x"),
+        (["https://example.org/x"], None),
+    ],
+)
+def test_observations_without_a_valid_citation_are_refused(sources, url):
+    rows = _sample(3)
+    rows[1]["sources"], rows[1]["source_url"] = sources, url
+    with pytest.raises(ValueError):
         cc.cost_curve(rows, "mw")
 
 

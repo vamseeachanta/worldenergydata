@@ -67,7 +67,7 @@ curve = cost_curve(result["projects"], "size", lambda row: row["size"] <= 500,
 
 The example retains 59 offshore projects.
 
-Supply one dictionary per project with a unique `project`, a `source_url` or a list of `sources` containing URLs, a total cost and a size. Use consistent units, scope and money year. Column names must be nonblank strings. The default cost column is `cost`. An optional callable filters rows first. Rows with missing values, text, booleans, masked entries, dates, durations, complex values or nonpositive or nonfinite numbers in either numeric field are omitted. An entirely missing set of values gives a count of zero. An absent key raises `KeyError`.
+Supply one dictionary per project with a unique `project`, a `source_url` or a list of `sources` dictionaries with URLs, a total cost and a size. A `sources` cell that is absent, empty, null or NaN falls back to `source_url`, so one table can mix both formats. Rows that pass the numeric checks but lack a valid HTTP(S) citation raise `ValueError`. Use consistent units, scope and money year. Column names must be nonblank strings. The default cost column is `cost`. An optional callable filters rows first. Rows with missing values, text, booleans, masked entries, dates, durations, complex values or nonpositive or nonfinite numbers in either numeric field are omitted. An entirely missing set of values gives a count of zero. An absent key raises `KeyError`.
 
 ## Continual improvement
 
