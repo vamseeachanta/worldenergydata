@@ -5,7 +5,7 @@ From the repository root with the project environment active, run
     git fetch --no-tags origin refs/pull/2956/head refs/pull/2980/head
     OPENBLAS_NUM_THREADS=1 python -m scripts.cost.field_success "$TMPDIR/fields" --fetch
 
-Add --check to compare both windows with the published counts and lengths.
+Add --check to verify the price headings, coverage rows and calendar lengths.
 Reuse the saved directory without --fetch. outcomes.csv contains field results
 and comparisons.csv all eligible tests, including counts for absent factors.
 comparisons60.csv repeats that family with 60 months of Norwegian sales
@@ -82,6 +82,8 @@ from worldenergydata.analysis.field_success import (
 )
 from worldenergydata.bsee.data.production_duplicates import check_production_duplicates
 from worldenergydata.common.units import GasUnits, OilUnits
+from worldenergydata.validation import ValidationError, ValidationRules
+from worldenergydata.validation.schema import DataType
 
 COST = Path("data/modules/cost")
 HEADS = {
@@ -161,8 +163,10 @@ def branch_tables():
     return register, fields, spend
 
 
-def fetch_months(directory):
-    """Page through all Norwegian field histories, including unpromised fields."""
+def fetch_months(directory: Path):
+    """Save all Norwegian field histories under an existing directory path."""
+    if not isinstance(directory, Path) or not directory.is_dir():
+        raise ValueError("expected an existing directory for monthly production")
     url = "https://factmaps.sodir.no/api/rest/services/DataService/Data/FeatureServer/7300/query"
     features = []
     while True:
@@ -188,7 +192,9 @@ def fetch_months(directory):
         features.extend(batch)
         if not page.get("exceededTransferLimit"):
             break
-    (directory / "field_months.json").write_text(json.dumps({"features": features}))
+    (directory / "field_months.json").write_text(
+        json.dumps({"features": features}), encoding="utf-8"
+    )
 
 
 def fetch(directory):
@@ -618,14 +624,50 @@ def equal_month_scores(data, *, permutations=49999):
     return evaluate(data.assign(**replacements), OUTCOMES, permutations=permutations)
 
 
-def coverage_lines(data):
-    """Format the paired coverage counts and the original window distribution."""
-    lengths = data.calendar_months.dropna()
-    yield f"{lengths.min():g} to {lengths.max():g} months (median {lengths.median():g})"
-    for title, prefix in (
+def coverage_lines(data: pd.DataFrame):
+    """Format the study's calendar lengths and two paired coverage samples.
+
+    Each observed field has 49–60 whole calendar months and numeric 0/1
+    outcomes for both prices. The 60-month sample may omit incomplete fields.
+    Missing pairs denote excluded rows. Both samples must have observations.
+    """
+    windows = (
         ("60 months from startup", "positive60"),
         ("Startup year plus four", "positive"),
+    )
+    flags = [
+        f"{prefix}_{price}" for _, prefix in windows for price in ("real", "fixed")
+    ]
+    if (
+        not isinstance(data, pd.DataFrame)
+        or not data.columns.is_unique
+        or not {"calendar_months", *flags}.issubset(data.columns)
     ):
+        raise ValueError("expected a field table with all coverage columns")
+
+    for key in ["calendar_months", *flags]:
+        allowed = list(range(49, 61)) if key == "calendar_months" else [0, 1]
+        values = data[key].dropna()
+        if values.empty:
+            raise ValueError(f"empty coverage sample for {key}")
+        try:
+            for value in values:
+                ValidationRules.validate_data_type(value, key, DataType.FLOAT)
+                ValidationRules.validate_allowed_values(value, key, allowed)
+        except ValidationError as exc:
+            raise ValueError(f"invalid coverage value for {key}") from exc
+
+    calendar = data.calendar_months.notna()
+    if (
+        not calendar.equals(data.positive_real.notna())
+        or (data.positive60_real.notna() & ~calendar).any()
+    ):
+        raise ValueError("missing calendar lengths in coverage sample")
+    lengths = data.calendar_months.dropna()
+    yield f"{lengths.min():g} to {lengths.max():g} months (median {lengths.median():g})"
+    yield "| Sales window | Historical prices | Approval-year prices |"
+    yield "|---|---:|---:|"
+    for title, prefix in windows:
         real, fixed = data[f"{prefix}_real"], data[f"{prefix}_fixed"]
         if not real.notna().equals(fixed.notna()):
             raise ValueError("unpaired price paths in coverage sample")
@@ -633,23 +675,33 @@ def coverage_lines(data):
         yield f"| {title} | {int(real.sum())}/{n} | {int(fixed.sum())}/{n} |"
 
 
-def check_coverage(data, report):
-    """Reject publication drift, including missing startup dates."""
-    if not data.calendar_months.notna().equals(data.positive_real.notna()):
-        raise ValueError("missing calendar lengths in coverage sample")
-    for line in coverage_lines(data):
-        if line not in report:
-            raise ValueError(f"rebuilt coverage differs from report: {line}")
+def check_coverage(data: pd.DataFrame, report: str) -> None:
+    """Check a coverage_lines sample against the study's Markdown text."""
+    try:
+        ValidationRules.validate_data_type(report, "report", DataType.STRING)
+    except ValidationError as exc:
+        raise ValueError("expected coverage report text") from exc
+    lengths, *table = coverage_lines(data)
+    lines = report.splitlines()
+    if not re.search(rf"\b{re.escape(lengths)}", report):
+        raise ValueError(f"rebuilt coverage differs from report: {lengths}")
+    headers = [i for i, line in enumerate(lines) if line.startswith("| Sales window |")]
+    if len(headers) != 1:
+        raise ValueError("expected one coverage table")
+    start = headers[0]
+    if lines[start : start + len(table)] != table:
+        raise ValueError("rebuilt coverage differs from the published price table")
 
 
 def main():
+    """Read a study directory and optional --fetch and --check flags."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--fetch", action="store_true")
     parser.add_argument(
         "--check",
         action="store_true",
-        help="check the published coverage counts and window lengths",
+        help="check the published price headings, coverage rows and window lengths",
     )
     args = parser.parse_args()
     promised = pd.read_csv(COST / "promised_delivered.csv")
@@ -665,7 +717,8 @@ def main():
     print(scores.loc[scores.verdict == "shown"].to_string())
     print(*coverage_lines(data), sep="\n")
     if args.check:
-        check_coverage(data, Path("docs/modules/cost/FIELD_SUCCESS.md").read_text())
+        report = Path("docs/modules/cost/FIELD_SUCCESS.md").read_text(encoding="utf-8")
+        check_coverage(data, report)
     historical = data.positive_real.dropna()
     print(
         "Calendar power at OR 0.28",

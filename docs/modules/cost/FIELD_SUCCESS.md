@@ -6,18 +6,20 @@ No tested factor met the adjusted significance threshold for five-year gross cap
 
 | Sales window | Historical prices | Approval-year prices |
 |---|---:|---:|
-| 60 months from startup | 54/72 | 59/72 |
+| 60 months from startup | 56/74 | 60/74 |
 | Startup year plus four | 53/76 | 58/76 |
 
 The **headline test** uses the original 76-field calendar sample. It counts sales through December of the fourth year after startup, giving 49 to 60 months (median 54.5). The median margins were +$836m at historical prices and +$698m at approval-year prices.
 
-The second reader’s **equal-window sensitivity** counts exactly 60 months from first production. Only 72 fields had complete monthly histories. The rebuild starts with the first positive liquids or gas month in the startup year, retains reported shut-ins and excludes gaps. It discounts sales by calendar year and keeps the same reported investment from first spend through startup year plus four. Extra sales months can therefore extend beyond the investment cutoff. The field mix also changes, so the difference in counts cannot isolate the effect of time alone.
+The **60-month comparison** starts with the first positive liquids or gas month in the startup year and includes reported shut-ins. Of the 76 fields, 74 had complete monthly histories. Brynhild and Jette had gaps. The rebuild discounts sales by calendar year and keeps reported investment fixed from first spend through startup year plus four. Extra sales months can therefore extend beyond the investment cutoff. The field mix also changes, so the difference in counts cannot isolate the effect of time alone.
+
+The second reader also prorated investment for those extra months. That calculation required another year of investment data for Dvalin and Skogul, which was unavailable. Among the remaining 72 fields, 54 covered capital at historical prices and 59 at approval-year prices.
 
 **Power was limited.** For the 53 of 76 historical outcomes, a simulation reached about 80% power only for an odds ratio near 0.28 per standard deviation of predictor rank. This illustrates how large an effect could escape detection. The simulation uses one complete predictor without ties, draws logistic outcomes conditional on 53 covered fields and repeats the adjusted prediction test. It does not estimate power for the smaller samples.
 
 ## What did size predict?
 
-Larger fields had larger first-year dollar shortfalls when the whole budget was charged at approval. Shuffling across regions gave adjusted p values of 0.039 at approval-year prices and 0.033 at historical prices. Shuffling outcomes only among fields in the same region gave adjusted p values of **0.657 and 1.000** in the second read. Neither passed. The pooled result may reflect differences between regions or the scale of the upfront budget.
+Larger fields had larger first-year dollar shortfalls when the whole budget was charged at approval. Shuffling across regions gave adjusted p values of 0.039 at approval-year prices and 0.033 at historical prices. Shuffling only within regions gave **0.686 and 0.948** in the rebuild with 49,999 shuffles. The second reader obtained 0.657 and 1.000 with 5,000,000 shuffles. Neither within-region test passed. The pooled result may reflect differences between regions or the scale of the upfront budget.
 
 Only seven Gulf fields had both a budget and a size estimate for that comparison. The Gulf size test was ineligible under the eight-field minimum. The Norwegian test did not meet the adjusted threshold.
 
@@ -58,7 +60,7 @@ Only seven Gulf fields had both a budget and a size estimate for that comparison
 
 The [approval comparison](PROMISED_DELIVERED.md) supplies volume bounds, midpoints and startup months. Count joint approvals once. Sum complete months through September 2026 on matching oil or equivalent-barrel bases. The two price scenarios use the first approval year’s average or each year’s real benchmark (WTI and Henry Hub in the Gulf, Brent and European gas in Norway). On the same 64 Norwegian fields, using US benchmarks reduced calendar-window coverage from 45 to 41.
 
-The [rebuild script](../../../scripts/cost/field_success.py) uses [Sodir production histories](https://factmaps.sodir.no/api/rest/services/DataService/Data/FeatureServer/7300) and pinned tables for the 30 December 2026 study. It writes the original tests to `comparisons.csv` and repeats the family with equal Norwegian sales windows in `comparisons60.csv`. Run with `--check` to compare both coverage rows and the calendar window lengths with this page. The two shuffle schemes use the same correction within each run. Simulated p values can vary with the random draws.
+The [rebuild script](../../../scripts/cost/field_success.py) uses [Sodir production histories](https://factmaps.sodir.no/api/rest/services/DataService/Data/FeatureServer/7300) and pinned tables for the 30 December 2026 study. It writes the original tests to `comparisons.csv` and repeats the family with 60 months of Norwegian sales and the same investment cutoff in `comparisons60.csv`. Run with `--check` to verify the price headings and both rows together in the table above, along with the calendar window lengths. The two shuffle schemes use the same correction within each run. Simulated p values can vary with the random draws.
 
 The register and cost groups come from merged [#2955](https://github.com/vamseeachanta/worldenergydata/pull/2955). [#2956](https://github.com/vamseeachanta/worldenergydata/pull/2956) supplies Norwegian fields and investment. All 237 [#2980](https://github.com/vamseeachanta/worldenergydata/pull/2980) projects fall outside upstream fields.
 

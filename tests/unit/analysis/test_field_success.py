@@ -1,7 +1,10 @@
 """Public field study. Model fixtures are synthetic, publication checks use public data."""
 
+import sys
+from functools import partialmethod
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -11,6 +14,18 @@ from worldenergydata.analysis.field_success import (
     paired_npv,
     production_window,
     share,
+)
+
+INVALID_INPUTS = (
+    True,
+    np.bool_(False),
+    np.ma.masked,
+    np.nan,
+    None,
+    np.timedelta64(1, "D"),
+    np.datetime64("2000-01-01"),
+    1 + 0j,
+    "bad",
 )
 
 
@@ -239,7 +254,8 @@ def test_norway_prices_use_brent_and_european_gas_with_common_real_basis(tmp_pat
         ("MHHNGSP", 1),
     ]:
         (tmp_path / f"{name}.csv").write_text(
-            f"observation_date,{name}\n2023-01-01,{value}\n2024-01-01,{2*value}\n"
+            f"observation_date,{name}\n2023-01-01,{value}\n2024-01-01,{2*value}\n",
+            encoding="utf-8",
         )
     prices = annual_prices(tmp_path, "Norway")
     assert prices.at[2023, "oil"] == 120
@@ -362,6 +378,11 @@ def test_monthly_fetch_reads_past_the_sodir_page_limit(monkeypatch, tmp_path):
     assert offsets == [0, 1]
     assert study.facts(tmp_path, "field_months").OBJECTID.tolist() == [1, 2]
 
+    for invalid in (*INVALID_INPUTS, tmp_path / "missing"):
+        with pytest.raises(ValueError, match="directory"):
+            study.fetch_months(invalid)
+    assert offsets == [0, 1]
+
 
 def test_within_region_null_preserves_pure_region_signal():
     data = sample()[["field"]]
@@ -392,16 +413,17 @@ def test_calendar_power_is_limited_even_with_one_complete_predictor():
     "required",
     [
         "No tested factor met the adjusted significance threshold for five-year gross capital coverage. The small samples leave substantial predictive effects unresolved.",
-        "| 60 months from startup | 54/72 | 59/72 |",
+        "| 60 months from startup | 56/74 | 60/74 |",
         "| Startup year plus four | 53/76 | 58/76 |",
         "49 to 60 months (median 54.5)",
         "80% power only for an odds ratio near 0.28 per standard deviation",
-        "0.657 and 1.000",
+        "0.686 and 0.948",
+        "5,000,000 shuffles",
         "merged [#2955]",
     ],
 )
 def test_report_distinguishes_the_review_sensitivity_from_the_calendar_test(required):
-    doc = Path("docs/modules/cost/FIELD_SUCCESS.md").read_text()
+    doc = Path("docs/modules/cost/FIELD_SUCCESS.md").read_text(encoding="utf-8")
     assert required in doc
 
 
@@ -413,7 +435,8 @@ def test_no_pooled_decade_estimate(capsys):
     output = capsys.readouterr().out
     assert "median" not in output
     assert "US Gulf share10 4 fields" in output
-    assert "75.4%" not in Path("docs/modules/cost/FIELD_SUCCESS.md").read_text()
+    doc = Path("docs/modules/cost/FIELD_SUCCESS.md").read_text(encoding="utf-8")
+    assert "75.4%" not in doc
 
 
 def test_report_small_samples_match_the_public_approval_register():
@@ -426,7 +449,7 @@ def test_report_small_samples_match_the_public_approval_register():
     budgets = gulf[gulf.cost_2026_usd_m.notna() & (gulf.field != "Atlantis")]
     assert len(budgets) == 7 < MIN_FIELDS
     assert len(decade) == 4 < MIN_FIELDS and set(decade.country) == {"USA"}
-    doc = Path("docs/modules/cost/FIELD_SUCCESS.md").read_text()
+    doc = Path("docs/modules/cost/FIELD_SUCCESS.md").read_text(encoding="utf-8")
     assert "seven Gulf fields" in doc and "ineligible" in doc
     assert "four Gulf fields and no Norwegian fields" in doc
 
@@ -450,24 +473,106 @@ def test_equal_month_models_exclude_incomplete_fields_and_keep_binary_scoring():
     assert scores.loc[("Norway", "spend_fixed", "size"), "n"] == 8
 
 
-def test_rebuild_checks_both_price_paths_and_calendar_lengths_against_report():
-    from scripts.cost.field_success import check_coverage
-
+@pytest.fixture
+def coverage_sample():
     data = pd.DataFrame(
         dict(
-            calendar_months=[49, 50, 59, 60],
-            positive_real=[0, 0, 1, 1],
+            calendar_months=np.array([49, 50, 59, 60], dtype=np.int32),
+            positive_real=np.array([0, 0, 1, 1], dtype=np.int32),
             positive_fixed=[0, 1, 1, 1],
             positive60_real=[None, 1, 0, 1],
             positive60_fixed=[None, 1, 1, 1],
         )
     )
     report = """49 to 60 months (median 54.5)
+
+| Sales window | Historical prices | Approval-year prices |
+|---|---:|---:|
 | 60 months from startup | 2/3 | 3/3 |
 | Startup year plus four | 2/4 | 3/4 |"""
+    return data, report
+
+
+def test_rebuild_checks_both_price_paths_and_calendar_lengths_against_report(
+    coverage_sample,
+):
+    from scripts.cost.field_success import check_coverage
+
+    data, report = coverage_sample
     check_coverage(data, report)
     for key in data:
         changed = data.copy()
         changed.loc[3, key] = 0
         with pytest.raises(ValueError, match="coverage"):
             check_coverage(changed, report)
+    headings = "Historical prices | Approval-year prices"
+    reversed_prices = report.replace(
+        headings, "Approval-year prices | Historical prices"
+    )
+    for changed in (
+        reversed_prices,
+        reversed_prices + "\n\n" + report,
+        report.replace("|---|", "\n\n|---|"),
+        report.replace("2/3 | 3/3", "3/3 | 2/3"),
+        report.replace("49 to", "149 to"),
+        report.replace("54.5", "55"),
+    ):
+        with pytest.raises(ValueError, match="coverage"):
+            check_coverage(data, changed)
+
+
+def test_check_reads_utf8_report_with_windows_default(
+    coverage_sample, monkeypatch, tmp_path
+):
+    from scripts.cost import field_success as study
+
+    data, report = coverage_sample
+    monkeypatch.setattr(study, "COST", study.COST.resolve())
+    monkeypatch.chdir(tmp_path)
+    page = Path("docs/modules/cost/FIELD_SUCCESS.md")
+    page.parent.mkdir(parents=True)
+    page.write_text(report + "\n\nρ", encoding="utf-8")
+    monkeypatch.setattr(
+        Path, "read_text", partialmethod(Path.read_text, encoding="cp1252")
+    )
+    monkeypatch.setattr(sys, "argv", ["field_success", ".", "--check"])
+    monkeypatch.setattr(study, "build", lambda *_: data)
+    scores = pd.DataFrame(columns=["p", "verdict"])
+    monkeypatch.setattr(study, "evaluate", lambda *_: scores)
+    monkeypatch.setattr(study, "equal_month_scores", lambda *_: scores)
+    monkeypatch.setattr(study, "print_summary", lambda *_: None)
+    monkeypatch.setattr(study, "coverage_power", lambda *_: 0.0)
+    study.main()
+
+
+@pytest.mark.parametrize("bad", INVALID_INPUTS)
+def test_invalid_coverage_inputs_are_refused(coverage_sample, bad):
+    from scripts.cost.field_success import check_coverage
+
+    data, report = coverage_sample
+    for key in data:
+        changed = data.astype(object)
+        changed.at[3, key] = bad
+        with pytest.raises(ValueError, match="coverage"):
+            check_coverage(changed, report)
+    with pytest.raises(ValueError, match="coverage"):
+        check_coverage(bad, report)
+    with pytest.raises(ValueError, match="coverage"):
+        check_coverage(data, bad)
+
+
+def test_coverage_needs_nonempty_paired_samples(coverage_sample):
+    from scripts.cost.field_success import coverage_lines
+
+    data, _ = coverage_sample
+    for changed in (
+        data.iloc[:0],
+        data.drop(columns="positive_fixed"),
+        data.assign(calendar_months=np.nan),
+        data.assign(positive60_real=np.nan),
+        data.assign(positive60_real=np.nan, positive60_fixed=np.nan),
+        data.assign(positive_real=[0, 0, 0.5, 1.5]),
+        data.assign(calendar_months=[49, 50.5, 58.5, 60]),
+    ):
+        with pytest.raises(ValueError, match="coverage"):
+            list(coverage_lines(changed))
