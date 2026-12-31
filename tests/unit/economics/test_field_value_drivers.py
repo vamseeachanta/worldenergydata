@@ -54,9 +54,9 @@ def test_price_break_even_is_the_closed_form_of_an_affine_npv():
     assert result.break_even["price"] == pytest.approx(expected, rel=1e-10)
     # Price and production enter only as their product.
     assert result.break_even["production"] == pytest.approx(expected, rel=1e-10)
-    assert field_npv(
-        _case(price_usd_per_bbl=[70 * expected] * 5)
-    ) == pytest.approx(0.0, abs=1e-9)
+    assert field_npv(_case(price_usd_per_bbl=[70 * expected] * 5)) == pytest.approx(
+        0.0, abs=1e-9
+    )
 
 
 def test_discount_rate_break_even_is_the_irr():
