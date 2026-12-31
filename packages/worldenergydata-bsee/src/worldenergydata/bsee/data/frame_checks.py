@@ -15,7 +15,7 @@ Rules (each is ours, an inference from the published file, not a BSEE rule):
 
 * ``API_WELL_NUMBER``: 12 digits, unique (one row per borehole).
 * ``WATER_DEPTH``: 0 to 12,000 ft when present. The deepest GoM well on file is
-  10,141 ft (retrieved 2026-12-22).
+  10,141 ft (retrieved 2026-12-19).
 * ``WELL_BORE_TVD`` is not deeper than ``BH_TOTAL_MD`` (1 ft tolerance).
 * Gulf of Mexico rows (``REGION_CODE`` G) lie in the box 23-31.5 N,
   98-81 W. Pacific (P), Alaska (A) and Atlantic (Y) rows are outside that box
@@ -72,11 +72,12 @@ def _numeric(df: pd.DataFrame, column: str) -> pd.Series:
 
 
 def _in_box_or_missing(df: pd.DataFrame, lat_col: str, lon_col: str) -> pd.Series:
-    """True where the row is not region G, a coordinate is missing, or it is in the GoM box."""
+    """Check each available coordinate independently for Gulf rows."""
     region = df.get("REGION_CODE", pd.Series("", index=df.index)).astype(str)
     lat, lon = _numeric(df, lat_col), _numeric(df, lon_col)
-    in_box = lat.between(*GOM_LAT_RANGE) & lon.between(*GOM_LON_RANGE)
-    return (region.str.strip() != GOM_REGION_CODE) | lat.isna() | lon.isna() | in_box
+    lat_ok = lat.isna() | lat.between(*GOM_LAT_RANGE)
+    lon_ok = lon.isna() | lon.between(*GOM_LON_RANGE)
+    return (region.str.strip() != GOM_REGION_CODE) | (lat_ok & lon_ok)
 
 
 def well_frame_schema():
@@ -127,14 +128,27 @@ def well_frame_schema():
     )
 
 
-def _prepare(df: pd.DataFrame) -> pd.DataFrame:
+def _prepare(df: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
+    failures = []
     out = df.copy()
     if "API_WELL_NUMBER" in out.columns:
         out["API_WELL_NUMBER"] = out["API_WELL_NUMBER"].astype(str).str.strip()
     for column in _NUMERIC_COLUMNS:
         if column in out.columns:
-            out[column] = pd.to_numeric(out[column], errors="coerce").astype(float)
-    return out
+            raw = df[column]
+            out[column] = pd.to_numeric(raw, errors="coerce").astype(float)
+            unparsed = raw[raw.notna() & out[column].isna()]
+            for index, value in unparsed.items():
+                if str(value).strip() not in ("", "*****"):
+                    failures.append(
+                        {
+                            "check": "invalid_numeric",
+                            "column": column,
+                            "index": index,
+                            "value": value,
+                        }
+                    )
+    return out, failures
 
 
 def check_well_frame(df: pd.DataFrame, *, raise_on_error: bool = False) -> dict:
@@ -153,12 +167,14 @@ def check_well_frame(df: pd.DataFrame, *, raise_on_error: bool = False) -> dict:
 
     from pandera.errors import SchemaErrors
 
+    prepared, failures = _prepare(df)
+    schema_error = None
     try:
-        well_frame_schema().validate(_prepare(df), lazy=True)
+        well_frame_schema().validate(prepared, lazy=True)
     except SchemaErrors as exc:
+        schema_error = exc
         cases = exc.failure_cases
-        report["status"] = "failed"
-        failures, seen = [], set()
+        seen = set()
         for row in cases.to_dict("records"):
             check = str(row.get("check"))
             index = None if pd.isna(row.get("index")) else row.get("index")
@@ -180,13 +196,15 @@ def check_well_frame(df: pd.DataFrame, *, raise_on_error: bool = False) -> dict:
                     ),
                 }
             )
+    if failures or schema_error is not None:
+        report["status"] = "failed"
         report["failures"] = failures
         message = (
             f"BSEE well frame check: {len(failures)} failure(s) "
             f"in {report['rows']} rows"
         )
         if raise_on_error:
-            raise ValueError(message) from exc
+            raise ValueError(message) from schema_error
         logger.warning(message)
         return report
     report["status"] = "passed"

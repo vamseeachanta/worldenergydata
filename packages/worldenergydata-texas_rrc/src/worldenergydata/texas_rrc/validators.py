@@ -54,9 +54,13 @@ class TexasDataValidator:
     # Texas state FIPS code
     TEXAS_STATE_FIPS = "42"
 
-    # Valid county FIPS codes (3-digit, 001-507 range for Texas)
+    # RRC county and offshore identifiers, GSA020 Appendix A (checked 2026-12-29).
+    # https://www.rrc.texas.gov/media/2thhjna1/gis-new-viewer-tool-county-code-list-handout-1.pdf
     COUNTY_CODE_MIN = 1
     COUNTY_CODE_MAX = 507
+    VALID_COUNTY_CODES = frozenset(
+        range(COUNTY_CODE_MIN, COUNTY_CODE_MAX + 1, 2)
+    ).union(range(600, 607), range(700, 716))
 
     def __init__(self):
         """Initialize the TexasDataValidator."""
@@ -67,9 +71,9 @@ class TexasDataValidator:
         """
         Validate Texas API number format.
 
-        Texas API numbers follow the format: 42-XXX-XXXXX
-        - 42: Texas state FIPS code
-        - XXX: 3-digit county code (001-507)
+        Accept ASCII text 42-XXX-XXXXX or 42XXXXXXXX with outer whitespace.
+        - 42: Texas API state code
+        - XXX: 3-digit county or offshore code
         - XXXXX: 5-digit unique well identifier
 
         Args:
@@ -78,30 +82,23 @@ class TexasDataValidator:
         Returns:
             Tuple of (is_valid, error_message or None)
         """
-        if not api_number:
+        if not isinstance(api_number, str):
+            return False, "API number must be text"
+        normalized = api_number.strip()
+        if not normalized:
             return False, "API number is empty"
 
-        # Normalize by removing spaces and converting to uppercase
-        normalized = api_number.strip().upper()
-
-        # Pattern for Texas API number: 42-XXX-XXXXX or 42XXXXXXXXX
-        # With or without dashes
-        pattern_with_dashes = r"^42-(\d{3})-(\d{5})$"
-        pattern_without_dashes = r"^42(\d{3})(\d{5})$"
-
-        match = re.match(pattern_with_dashes, normalized)
-        if not match:
-            match = re.match(pattern_without_dashes, normalized)
-
+        pattern_with_dashes = r"42-([0-9]{3})-[0-9]{5}"
+        pattern_without_dashes = r"42([0-9]{3})[0-9]{5}"
+        match = re.fullmatch(pattern_with_dashes, normalized) or re.fullmatch(
+            pattern_without_dashes, normalized
+        )
         if not match:
             return False, f"Invalid format. Expected 42-XXX-XXXXX, got '{api_number}'"
 
         county_code = int(match.group(1))
-        if county_code < self.COUNTY_CODE_MIN or county_code > self.COUNTY_CODE_MAX:
-            return (
-                False,
-                f"Invalid county code: {county_code}. Must be between {self.COUNTY_CODE_MIN} and {self.COUNTY_CODE_MAX}",  # noqa: E501
-            )
+        if county_code not in self.VALID_COUNTY_CODES:
+            return False, f"Invalid county code: {county_code:03d}"
 
         return True, None
 
@@ -248,6 +245,8 @@ class TexasDataValidator:
         date_str: Optional[str],
         min_year: int = 1900,
         max_year: Optional[int] = None,
+        *,
+        require_day: bool = False,
     ) -> Tuple[bool, Optional[str]]:
         """
         Validate if date is within reasonable range.
@@ -256,6 +255,7 @@ class TexasDataValidator:
             date_str: Date string (ISO, MM/DD/YYYY, YYYYMMDD, MM-DD-YYYY or YYYY-MM)
             min_year: Minimum valid year
             max_year: Maximum valid year (current year + 10 if None)
+            require_day: Reject production months for approvals and completions.
 
         Returns:
             Tuple of (is_valid, error_message or None)
@@ -279,7 +279,7 @@ class TexasDataValidator:
             # It must be the whole input, exactly: the processor passes an
             # unparsable value through unchanged, so "2023-01Tgarbage" must
             # still be refused here (after-merge read of #2622).
-            if dt is None and self._MONTH_ONLY.fullmatch(date_str):
+            if dt is None and not require_day and self._MONTH_ONLY.fullmatch(date_str):
                 try:
                     dt = datetime.strptime(date_str, "%Y-%m")
                 except ValueError:
@@ -441,7 +441,9 @@ class TexasDataValidator:
         # Validate dates
         completion_date = well_data.get("completion_date")
         if completion_date:
-            is_valid, error = self.validate_date_range(completion_date)
+            is_valid, error = self.validate_date_range(
+                completion_date, require_day=True
+            )
             if not is_valid:
                 errors.append(f"Completion date: {error}")
 
@@ -529,7 +531,7 @@ class TexasDataValidator:
         # Validate approved date
         approved_date = permit_data.get("approved_date")
         if approved_date:
-            is_valid, error = self.validate_date_range(approved_date, min_year=1900)
+            is_valid, error = self.validate_date_range(approved_date, require_day=True)
             if not is_valid:
                 errors.append(f"Approved date: {error}")
 

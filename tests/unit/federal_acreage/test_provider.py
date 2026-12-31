@@ -102,3 +102,32 @@ def test_mutated_tract_cannot_move_fixture_grid():
     tract.section = 13
     with pytest.raises(ValueError, match="section grid"):
         provider.records_for_tract(tract)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [True, 0, float("nan"), b"pilot_result.json", ["pilot_result.json"]],
+    ids=["bool", "int", "nan", "bytes", "list"],
+)
+def test_write_outputs_refuses_non_path_fixture_before_writing(tmp_path, bad):
+    import numpy as np
+
+    provider = FixtureRecordProvider(FIXTURE)
+    result = evaluate(provider.tract, *provider.records_for_tract(provider.tract))
+    for value in (bad, np.int32(3), np.timedelta64(1, "D")):
+        with pytest.raises(TypeError, match="Fixture"):
+            write_outputs(result, tmp_path / "out", "pilot", fixture=value)
+    assert not (tmp_path / "out").exists()
+
+
+def test_write_outputs_accepts_text_fixture_path(tmp_path):
+    provider = FixtureRecordProvider(FIXTURE)
+    result = evaluate(provider.tract, *provider.records_for_tract(provider.tract))
+    fixture = tmp_path / "pilot_result.json"
+    fixture.write_bytes(FIXTURE.read_bytes())
+    with pytest.raises(ValueError, match="fixture"):
+        write_outputs(result, tmp_path, "pilot", fixture=str(fixture))
+    assert list(tmp_path.iterdir()) == [fixture]
+    outputs = write_outputs(result, tmp_path, "other", fixture=str(fixture))
+    assert all(path.exists() for path in outputs.values())
+    assert fixture.read_bytes() == FIXTURE.read_bytes()

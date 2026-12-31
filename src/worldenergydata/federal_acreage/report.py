@@ -1,10 +1,15 @@
 """Deterministic, escaped HTML and JSON twins from the result contract."""
 
+import os
 import re
+import time
 from collections.abc import Iterable
+from contextlib import ExitStack
 from datetime import date
 from html import escape
 from pathlib import Path
+from shutil import copy2, rmtree
+from tempfile import mkdtemp
 
 from .models import AcreageEvidenceResult, SourcedValue
 
@@ -160,8 +165,26 @@ def write_outputs(
     result_folder: str | Path,
     label: str,
     *,
-    fixture: Path | None = None,
+    fixture: str | Path | None = None,
 ) -> dict[str, Path]:
+    """Publish a validated acreage result to a nonblank directory path.
+
+    Labels contain only ASCII letters, digits, underscores and hyphens.
+    Writers for the same pair wait up to 30 seconds for the previous export.
+    If rollback fails, the exception identifies the saved JSON for recovery.
+    ``fixture`` (a string, Path or None) names an input file that neither
+    output may replace; a collision is refused before any lock or staging.
+    """
+    if not isinstance(result, AcreageEvidenceResult):
+        raise TypeError("Expected an AcreageEvidenceResult")
+    if not isinstance(result_folder, (str, Path)):
+        raise TypeError("Output folder must be a string or Path")
+    if not str(result_folder).strip() or "\x00" in str(result_folder):
+        raise ValueError("Output folder must be a nonblank directory path")
+    if not isinstance(label, str):
+        raise TypeError("Output label must be a string")
+    if fixture is not None and not isinstance(fixture, (str, Path)):
+        raise TypeError("Fixture must be a string, Path or None")
     if not re.fullmatch(r"[A-Za-z0-9_-]+", label):
         raise ValueError("Output label must be a simple filename slug")
     folder = Path(result_folder)
@@ -174,8 +197,55 @@ def write_outputs(
         for path in outputs.values():
             if path.exists() and path.samefile(fixture):
                 raise ValueError("Output would overwrite the input fixture")
-    outputs["result_json"].write_text(
-        result.model_dump_json(indent=2) + "\n", encoding="utf-8"
-    )
-    outputs["report_html"].write_text(render_html(result), encoding="utf-8")
+    data, html = outputs["result_json"], outputs["report_html"]
+    # Atomic directory creation coordinates threads and processes, including
+    # on Windows. Hold it from the first destination check through rollback.
+    lock = folder / f".{label}.lock"
+    deadline = time.monotonic() + 30
+    with ExitStack() as release, ExitStack() as cleanup:
+        while True:
+            try:
+                lock.mkdir()
+                break
+            except FileExistsError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"Export lock still held: {lock}")
+                time.sleep(0.05)
+        release.callback(lock.rmdir)
+        stage = Path(mkdtemp(dir=folder))
+        cleanup.callback(rmtree, stage)
+        for target, content in (
+            (data, result.model_dump_json(indent=2) + "\n"),
+            (html, render_html(result)),
+        ):
+            staged = stage / target.name
+            staged.write_text(content, encoding="utf-8")
+            if target.exists():
+                # A directory rename can otherwise bypass a read-only file.
+                mode = target.stat().st_mode
+                if not mode & 0o222 or not os.access(target, os.W_OK):
+                    raise PermissionError(target)
+                staged.chmod(mode & 0o777)
+
+        # Only the first replacement needs undoing if the second fails.
+        backup = stage / "previous.json"
+        had_data = data.exists()
+        if had_data:
+            copy2(data, backup)
+        (stage / data.name).replace(data)
+        try:
+            (stage / html.name).replace(html)
+        except OSError:
+            if had_data:
+                try:
+                    backup.replace(data)
+                except OSError as error:
+                    # Keep this writer's private staging directory intact.
+                    cleanup.pop_all()
+                    raise OSError(
+                        f"Could not restore {data}. Previous JSON saved at {backup}"
+                    ) from error
+            else:
+                data.unlink()
+            raise
     return outputs

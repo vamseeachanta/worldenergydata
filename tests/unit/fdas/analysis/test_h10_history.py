@@ -124,6 +124,20 @@ def test_refuses_a_unit_belonging_to_another_table():
         read_h10_daily_usd_per_aud(html)
 
 
+def test_nested_hidden_span_cannot_override_the_visible_quote():
+    hidden = (
+        "<span hidden><span>Direct</span>"
+        " (Rates in <b>U.S.</b> dollars per Australian dollar)</span>"
+    )
+    rows = [("26-FEB-21", "1.5000")]
+    inverted = "(Rates in Australian dollars per U.S. dollar)"
+    with pytest.raises(ValueError, match="unit"):
+        read_h10_daily_usd_per_aud(page(rows=rows, unit=hidden + inverted))
+    assert read_h10_daily_usd_per_aud(
+        page(rows=rows, unit=hidden + UNIT)
+    ) == read_h10_daily_usd_per_aud(page(rows=rows))
+
+
 def test_only_visible_text_in_the_unit_span_counts():
     with pytest.raises(ValueError, match="unit"):
         read_h10_daily_usd_per_aud(page(unit=f"<script>{UNIT}</script>"))

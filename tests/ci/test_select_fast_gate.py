@@ -36,7 +36,12 @@ def test_core_change_on_pr_runs_always_on_set_not_full_tree(path):
 
 
 @pytest.mark.parametrize(
-    "path", ["scripts/ci/select_test_targets.py", ".github/workflows/ci.yml"]
+    "path",
+    [
+        "scripts/ci/select_test_targets.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/main-full-run.yml",
+    ],
 )
 def test_ci_tooling_change_on_pr_runs_ci_contract_suite(path):
     r = select_fast([path], REPO_ROOT)

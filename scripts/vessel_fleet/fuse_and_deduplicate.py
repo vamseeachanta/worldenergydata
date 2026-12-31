@@ -155,7 +155,14 @@ def main() -> int:
 
     if drilling and not args.allow_drop:
         # #407: a vendor-only run once replaced 2,211 rigs with 48.
-        dropped = dropped_named_rigs(curated_dir / "drilling_rigs.csv", drilling)
+        csv_path = curated_dir / "drilling_rigs.csv"
+        if not csv_path.is_file() and csv_path.with_suffix(".parquet").exists():
+            logger.error(
+                "Cannot check existing drilling_rigs.parquet for dropped rigs. "
+                "Restore drilling_rigs.csv or pass --allow-drop."
+            )
+            return 1
+        dropped = dropped_named_rigs(csv_path, drilling)
         if dropped:
             logger.error(
                 "Refusing to write drilling_rigs: %d named rigs in the current "

@@ -57,7 +57,7 @@ A record with two event types counts under both, so the counts can add up to mor
 | Cause as coded by the source | Records |
 |---|---|
 | External corrosion | 5 |
-| Material, weld or equipment failure (not further stated) | 5 |
+| Material, weld or equipment failure | 5 |
 | Outside force or third-party damage | 3 |
 | Internal corrosion | 1 |
 | Incorrect operation (human factors) | 1 |

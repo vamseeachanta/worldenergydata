@@ -54,6 +54,7 @@ ECON_COLS = [
 # This exporter introduces no new price or reserve-fraction acceptance limits.
 ECON_LEVELS = ("npv_mm", "breakeven_wti", "sens_mm_per_dollar")
 ECONOMICS_BASIS = "life_to_date_pretax_npv_at_10pct"
+PARAMETRIC_BASIS = "life_to_date_pretax_npv"
 PARAMETRIC_COLS = [
     "field",
     "wti_price_multiplier",
@@ -66,6 +67,16 @@ PARAMETRIC_COLS = [
 
 def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _validate_measurements(slug: str, values: dict) -> None:
+    for key, value in values.items():
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            raise ValueError(f"{slug}: {key} must be a finite number")
 
 
 def _released_economics(slug: str, performance: dict) -> dict:
@@ -81,13 +92,7 @@ def _released_economics(slug: str, performance: dict) -> dict:
     if performance.get("economics_basis") != ECONOMICS_BASIS:
         raise ValueError(f"{slug}: unsupported economics_basis")
     values = {key: performance.get(key) for key in ECON_LEVELS}
-    for key, value in values.items():
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not math.isfinite(value)
-        ):
-            raise ValueError(f"{slug}: {key} must be a finite number")
+    _validate_measurements(slug, values)
     return values
 
 
@@ -123,6 +128,7 @@ def build_fields(live_parquet: Path) -> pd.DataFrame:
 def build_parametric() -> pd.DataFrame:
     grid = json.loads(PARAMETRIC_JSON.read_text(encoding="utf-8"))
     performance = json.loads(PERFORMANCE.read_text(encoding="utf-8"))["fields"]
+    provenance = grid.get("provenance") or {}
     rows = []
     for slug, f in grid["fields"].items():
         current = performance.get(slug, {})
@@ -135,16 +141,22 @@ def build_parametric() -> pd.DataFrame:
         for g in f["grid"]:
             if g.get("economics_status") != "surfaced":
                 continue
+            if provenance.get("economics_basis") != PARAMETRIC_BASIS:
+                raise ValueError(f"{slug}: unsupported grid economics_basis")
+            values = {
+                key: g.get(key)
+                for key in ("wti_price_multiplier", "discount_rate", "npv_musd")
+            }
+            _validate_measurements(slug, values)
+            rate = f"{values['discount_rate']:g}"
+            breakeven = (f.get("breakeven_multiplier_by_rate") or {}).get(rate)
+            _validate_measurements(slug, {"breakeven_multiplier": breakeven})
             rows.append(
                 {
                     "field": slug,
-                    "wti_price_multiplier": g["wti_price_multiplier"],
-                    "discount_rate": g["discount_rate"],
-                    "npv_musd": g["npv_musd"],
-                    "breakeven_multiplier": f["breakeven_multiplier_by_rate"][
-                        f"{g['discount_rate']:g}"
-                    ],
-                    "economics_basis": "life_to_date_pretax_npv",
+                    **values,
+                    "breakeven_multiplier": breakeven,
+                    "economics_basis": PARAMETRIC_BASIS,
                 }
             )
     return pd.DataFrame(rows, columns=PARAMETRIC_COLS)

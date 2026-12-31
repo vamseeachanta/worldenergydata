@@ -66,27 +66,31 @@ def render_facility_details(
     anchors = segment_anchor_ids(pipeline_segments)
     links: dict[int, list[tuple[str, str]]] = defaultdict(list)
     unresolved: list[tuple[str, str]] = []
+    matched: set[int] = set()
     unplaced = 0
     for row in pipeline_segments.to_dict("records"):
         key = _key(row.get("segment_number"))
         placed = False
         for endpoint in _ENDPOINTS:
-            place = _place(
-                row.get(f"{endpoint}_name"),
-                row.get(f"{endpoint}_area"),
-                row.get(f"{endpoint}_block"),
-            )
+            name = row.get(f"{endpoint}_name")
+            area = row.get(f"{endpoint}_area")
+            block = row.get(f"{endpoint}_block")
+            place = _place(name, area, block)
             numbers = by_place.get(place, []) if place else []
-            if not numbers or not key:
+            if not numbers:
                 continue
             placed = True
+            matched.update(numbers)
+            if not key:
+                label = f"{endpoint} at {name}, {area} {block} (missing segment number)"
+                unresolved.append(("", label))
+                continue
             label = f"Segment {key} ({endpoint})"
             link = (anchors[key], label)
             identities = {
-                _text(structure_rows[n - 1].get("complex_id")) or f"row-{n}"
-                for n in numbers
+                _text(structure_rows[n - 1].get("complex_id")) for n in numbers
             }
-            if len(identities) > 1:
+            if "" in identities or len(identities) != 1:
                 if link not in unresolved:
                     unresolved.append(link)
                 continue
@@ -96,13 +100,16 @@ def render_facility_details(
         unplaced += not placed
 
     def anchor(link: tuple[str, str]) -> str:
+        if not link[0]:
+            return f"<li>{html.escape(link[1])}</li>"
         return f'<li><a href="#{link[0]}">{html.escape(link[1])}</a></li>'
 
     parts = [
         '<section id="facility-segments" class="panel">',
         "<h2>Facilities and Pipeline Segments</h2>",
         "<p>A segment is listed under a structure when a published segment endpoint "
-        "carries the structure's name, area code and block number. The link is "
+        "matches its name, area code and block number, all matches share one "
+        "nonblank complex ID and the segment has a number. The link is "
         "inferred evidence and needs engineering review; it does not establish "
         "ownership, flow direction or a connection to a particular well.</p>",
     ]
@@ -118,11 +125,12 @@ def render_facility_details(
             if part
         )
         listed = links.get(number, [])
-        body = (
-            "<ul>" + "".join(anchor(link) for link in listed) + "</ul>"
-            if listed
-            else "<p>No segment endpoint names this facility.</p>"
-        )
+        if listed:
+            body = "<ul>" + "".join(anchor(link) for link in listed) + "</ul>"
+        elif number in matched:
+            body = "<p>Matching endpoints are unresolved.</p>"
+        else:
+            body = "<p>No segment endpoint names this facility.</p>"
         # A table without an asset_type column holds structure rows only.
         symbol = structure_symbol(
             row.get("structure_type"), row.get("asset_type", PLATFORM_STRUCTURE)
@@ -138,8 +146,9 @@ def render_facility_details(
         parts.append(
             '<details class="unresolved" id="facility-unresolved">'
             "<summary>Unresolved endpoints</summary>"
-            "<p>These endpoints match more than one structure, or structures without "
-            "a complex ID, by name, area and block; they require source review.</p>"
+            "<p>These endpoints match by name, area and block but need source review. "
+            "A match may involve more than one structure, a missing structure complex ID "
+            "or a missing segment number.</p>"
             "<ul>" + "".join(anchor(link) for link in unresolved) + "</ul></details>"
         )
     if not structure_rows:

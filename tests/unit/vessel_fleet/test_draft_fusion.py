@@ -322,3 +322,18 @@ def test_fuse_puts_hull_facts_on_spec_sheet_rows_in_a_mixed_raw_set(
     assert spec["HULL_NAME"] == "Spec Ship"
     assert spec["OWNER"] == "Owner Co"
     assert spec["RIG_STATUS"] == "active_fleet"
+
+
+def test_fuse_preserves_parquet_without_csv(tmp_path, monkeypatch):
+    fuse = load_script("fuse_and_deduplicate")
+    _write_raw_rig(tmp_path, "Rig")
+    curated = tmp_path / "curated"
+    curated.mkdir()
+    path = curated / "drilling_rigs.parquet"
+    pd.DataFrame({"RIG_NAME": ["Rig", "Lost Rig"]}).to_parquet(path)
+    before = path.read_bytes()
+    monkeypatch.setattr(sys, "argv", ["fuse", "--data-dir", str(tmp_path)])
+
+    assert fuse.main() == 1
+    assert path.read_bytes() == before
+    assert not path.with_suffix(".csv").exists()

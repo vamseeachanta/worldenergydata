@@ -44,6 +44,7 @@ class TestTerminalStatus:
             "PROPOSED",
             "DECOMMISSIONED",
             "MOTHBALLED",
+            "UNKNOWN",
         }
         assert {m.name for m in TerminalStatus} == expected
 
