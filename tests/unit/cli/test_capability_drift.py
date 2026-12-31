@@ -250,7 +250,7 @@ class TestIndexCoversSourcePackages:
         rows = {row[0]: row[1] for row in _table_rows(_index_section("Modules added"))}
         purpose = rows["international_sources"]
         assert "metadata" in purpose and "monthly production observations" in purpose
-        assert "not qualified FDAS inputs" in purpose
+        assert "not qualified inputs for the economics module" in purpose
         assert "metadata only" not in purpose
 
     def test_every_source_package_is_indexed(self):

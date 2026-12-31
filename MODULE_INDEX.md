@@ -82,7 +82,7 @@ records their test counts and command-line families. `Distribution` is the folde
 | `spain` | Spain CORES production loaders and field-concept normaliser (#763); owns `spain_cores_refresh` | `worldenergydata-spain` |
 | `west_africa` | Nigeria NUPRC production PDFs and EITI payment and production data | `worldenergydata-west_africa` |
 | `kansas_kgs` | Kansas Geological Survey well, pressure and observation ingestion; `kansas-kgs` command | `worldenergydata-kansas_kgs` |
-| `international_sources` | Regulator metadata discovery (Argentina, Colombia, Italy) and bounded pages of Colombian monthly production observations in native units. These are not qualified FDAS inputs | `src` |
+| `international_sources` | Regulator metadata discovery (Argentina, Colombia, Italy) and bounded pages of Colombian monthly production observations in native units. These are not qualified inputs for the economics module | `src` |
 | `eia` | EIA API v2 client for weekly petroleum and gas feeds, bulk and monthly energy series; `eia` command. Its relation to `eia_us` is under Command-Line Families | `worldenergydata-eia` |
 | `baker_hughes` | Baker Hughes weekly rig counts from the Excel downloads | `worldenergydata-baker_hughes` |
 | `federal_acreage` | Fixture-first federal lease-position and acreage evidence | `src` |
