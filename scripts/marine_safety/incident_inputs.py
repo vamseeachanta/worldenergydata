@@ -112,9 +112,10 @@ def normalize(frame: pd.DataFrame, source_id: str) -> pd.DataFrame:
     """Normalize a Canadian TSB or historical DLP CSV frame from read_source.
 
     Keep every row. Accept YYYY-MM-DD, YYYYMMDD and month-first M/D/YY or
-    M/D/YYYY text with an optional 24-hour or AM/PM local time after T or
-    spaces/tabs. A clock may end in Z, ±HH, ±HHMM or ±HH:MM. Offset hours
-    are 00-23. Minutes and seconds are 00-59. Keep the written local day.
+    M/D/YYYY text with an optional local time after T or spaces/tabs:
+    H:MM[:SS[.f]] with optional AM/PM, or compact 24-hour HHMM or
+    HHMMSS[.f] (20200131T235959). A clock may end in Z, ±HH, ±HHMM or
+    ±HH:MM. Offset hours are 00-23. Minutes and seconds are 00-59. Keep the written local day.
     YY 69-99 is 19YY and 00-68 is 20YY. Every other value, including
     non-text, a clock with no date, month 13, hour 24 and second 60, has no
     incident month. Missing casualty counts remain unknown.
@@ -139,9 +140,12 @@ def normalize(frame: pd.DataFrame, source_id: str) -> pd.DataFrame:
         r"^\s*(?:(?P<y>\d{4})-(?P<m>\d{1,2})-(?P<d>\d{1,2})"
         r"|(?P<cy>\d{4})(?P<cm>\d{2})(?P<cd>\d{2})"
         r"|(?P<um>\d{1,2})/(?P<ud>\d{1,2})/(?P<uy>\d{4}|\d{2}))"
-        r"(?:(?:[Tt]|[ \t]+)(?P<H>\d{1,2}):(?P<M>[0-5]\d)"
+        r"(?:(?:[Tt]|[ \t]+)(?:(?P<H>\d{1,2}):(?P<M>[0-5]\d)"
         r"(?::(?P<S>[0-5]\d)(?:[.,](?P<f>\d+))?)?"
         r"(?:\s*(?P<p>[AaPp])\.?[Mm]\.?)?"
+        # Compact 24-hour clock: HHMM or HHMMSS[.f], as in 20200131T235959.
+        r"|(?P<cH>[01]\d|2[0-3])(?P<cM>[0-5]\d)"
+        r"(?:(?P<cS>[0-5]\d)(?:[.,](?P<cf>\d+))?)?)"
         r"(?:[Zz]|\s*[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)?)?\s*$"
     )
     short = part["uy"].str.len().eq(2)
@@ -151,6 +155,8 @@ def normalize(frame: pd.DataFrame, source_id: str) -> pd.DataFrame:
     year = part["y"].fillna(part["cy"]).fillna(pivot)
     month = part["m"].fillna(part["cm"]).fillna(part["um"])
     day = part["d"].fillna(part["cd"]).fillna(part["ud"])
+    for name in "HMSf":
+        part[name] = part[name].fillna(part["c" + name])
     # A 12-hour clock needs hour 1-12; anything else becomes 99 and fails.
     hour = part["H"].fillna("0").astype("Int64")
     meridiem = part["p"].str.lower()

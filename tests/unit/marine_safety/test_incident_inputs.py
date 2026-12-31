@@ -1134,6 +1134,14 @@ def test_csv_incident_months(sinkings, tmp_path, dates, expected):
             ["2020-01-01", "2020-01-31\t1:50:00"],
             {"2020-01": {"incident_id": 3, "fatalities": 5}},
         ),
+        (
+            ["2020-01-01", "20200131T235959"],
+            {"2020-01": {"incident_id": 3, "fatalities": 5}},
+        ),
+        (
+            ["2020-01-01", "20200131T2359"],
+            {"2020-01": {"incident_id": 3, "fatalities": 5}},
+        ),
     ],
     ids=[
         "utc-and-clock",
@@ -1150,6 +1158,8 @@ def test_csv_incident_months(sinkings, tmp_path, dates, expected):
         "padded-hour-pm",
         "padded-hour-24h",
         "tab-before-hour",
+        "compact-clock-seconds",
+        "compact-clock-minutes",
     ],
 )
 def test_verified_incident_months(inputs, sinkings, dates, expected):
@@ -1226,6 +1236,20 @@ def test_normalize_keeps_local_time_without_zone(sinkings):
         ("  1:50:00 PM", None),
         ("0000-01-01", None),
         ("1:50 PM", None),
+        ("20200131T235959", "2020-01-31 23:59"),
+        ("20200131T2359", "2020-01-31 23:59"),
+        ("2020-01-31T235959.5", "2020-01-31 23:59"),
+        ("20200131 0000", "2020-01-31 00:00"),
+        ("20200131T235959-0500", "2020-01-31 23:59"),
+        ("1/31/2020 2359", "2020-01-31 23:59"),
+        ("20200131T2400", None),
+        ("20200131T2360", None),
+        ("20200131T235960", None),
+        ("20200131T235", None),
+        ("20200131T23595", None),
+        ("20200131T2359 PM", None),
+        ("T235959", None),
+        ("235959", None),
     ],
 )
 def test_month_first_dates_are_validated(sinkings, text, expected):
