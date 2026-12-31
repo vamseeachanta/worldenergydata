@@ -121,18 +121,30 @@ not guessed at.
 | Brent | `MCOILBRENTEU` | EIA |
 | WTI | `MCOILWTICO` | EIA |
 
-The refresh validates before it writes. It stops, and leaves the curated file
-and manifest untouched, when a series returns nothing, has a gap in its years,
-holds a non-positive value, has lost a year that was held, has a newest
-observation more than 120 days old, or has a complete year that moved by more
-than 5 % (a rebase, not a revision). Smaller revisions to complete years are
-printed. `data/modules/cost/curated/reference_series.manifest.json` records the
+The refresh stops before publication if a series is empty, has a gap,
+loses a held year, replaces a complete year with a partial one or has no
+observation in the last 120 days. Monthly values and held baselines must be
+finite and positive. The refresh rejects complete-year revisions above the
+5% threshold and prints accepted revisions. It also stops if the original
+CSV has unexpected columns or changes during the fetch.
+
+`data/modules/cost/curated/reference_series.manifest.json` records the
 retrieval date, first and last monthly observation, an observation digest and
-a digest of the held annual rows (year, value, unit) for each series. `--check`
-recomputes that digest, so an edited value or unit fails the check. Each
-monthly observation is validated before it is averaged. The CSV and the
-manifest are replaced as a pair; if either write fails, the previous pair is
-restored.
+a digest of the held annual rows (year, value, unit) for each series.
+`--check` recomputes the annual digest and checks the following conditions.
+
+- Observation dates use `YYYY-MM-01` and the retrieval date uses `YYYY-MM-DD`.
+  The last observation must fall within 120 days before or on the retrieval date.
+- The held table must have one row per year from 1998 or the first observation
+  year, whichever is later, through the last observation year.
+- Each annual count in `NOTES` must agree with the quote, partial-year flag and
+  months available in that year.
+- The monthly total must equal the sum of annual counts plus any observations
+  before 1998. If the series begins earlier, its first observation counts and
+  each month from then through December 1997 can contribute at most once.
+
+The refresh validates each monthly observation before averaging. It replaces
+the CSV and manifest as a pair and restores the previous pair if a write fails.
 
 Monthly observations are reduced to a **calendar-year mean** (the right reduction
 for a cost basis: a project spending through a year pays close to the year's

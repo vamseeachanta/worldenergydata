@@ -40,7 +40,10 @@ TRAIL_HEADER = (
     "PROJECT,IN_SANCTIONED_SET,STATEMENT_DATE,VALUE_MM,CURRENCY,KIND,BASIS,"
     "PROVENANCE,CONFIDENCE,SOURCE_TITLE,SOURCE_URL,QUOTED_TEXT,ACCESSED_DATE,NOTES"
 )
-QUALIFIER_HEADER = "TRAIL_PROJECT,STATEMENT_DATE,KIND,QUALIFIER,EVIDENCE,REVIEWED_DATE"
+QUALIFIER_HEADER = (
+    "TRAIL_PROJECT,STATEMENT_DATE,KIND,QUALIFIER,EVIDENCE,REVIEWED_DATE,"
+    "VALUE_MM,CURRENCY,SOURCE_URL,QUOTED_TEXT"
+)
 
 MACHINERY = {2010: 247.05, 2013: 263.7667, 2017: 265.425, 2018: 268.025}
 DRILLING = {2010: 325.9333, 2013: 433.7167, 2017: 323.5667, 2018: 332.3167}
@@ -72,7 +75,11 @@ def _row(project: str, when: str, value: str, currency: str, kind: str) -> str:
 
 
 def _wording(project: str, when: str, kind: str, qualifier: str = "exact") -> str:
-    return f"{project},{when},{kind},{qualifier},source wording,2026-11-12"
+    value = "100" if kind == "sanction_estimate" else "150"
+    return (
+        f"{project},{when},{kind},{qualifier},source wording,2026-11-12,"
+        f"{value},USD,https://example.test/{kind},q"
+    )
 
 
 def _case(tmp_path: Path, trail: tuple[str, ...], wording: tuple[str, ...]):
@@ -282,7 +289,10 @@ def test_qualifier_table_is_validated(tmp_path: Path) -> None:
     for bad, message in (
         (_wording("Z", "2010", "sanction_estimate"), "matches no trail statement"),
         (_wording("A", "2018", "final_outturn", "roughly"), "unknown qualifier"),
-        ("A,2018,final_outturn,exact,,2026-11-12", "lacks evidence"),
+        (
+            _wording("A", "2018", "final_outturn").replace("source wording", ""),
+            "lacks evidence",
+        ),
         (good, "duplicate qualifier row"),
     ):
         with pytest.raises(ValueError, match=message):
@@ -360,3 +370,66 @@ def test_published_table_matches_held_inputs() -> None:
         assert tuple(reader.fieldnames or ()) == COLUMNS
         published = list(reader)
     assert published == build_outturn_checks(TRAILS, INDICES, QUALIFIERS)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("VALUE_MM", "3000"),
+        ("SOURCE_URL", "https://example.test/new"),
+        ("QUOTED_TEXT", "under $3 billion"),
+    ],
+)
+def test_changed_forecast_requires_new_review(tmp_path, field, value):
+    with TRAILS.open(encoding="utf-8", newline="") as handle:
+        records = list(csv.DictReader(handle))
+    forecast = next(
+        r for r in records if r["PROJECT"] == "Kraken" and r["KIND"] == "final_forecast"
+    )
+    forecast[field] = value
+    trails = tmp_path / "changed.csv"
+    with trails.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=forecast.keys())
+        writer.writeheader()
+        writer.writerows(records)
+    rows = build_outturn_checks(trails, INDICES, QUALIFIERS)
+    kraken = next(r for r in rows if r["PROJECT"] == "Kraken")
+    assert kraken["STATUS"] == "NOT_EVALUATED"
+    assert "not reviewed" in kraken["REASON"]
+    assert not kraken["FINAL_OVER_ESCALATED_SANCTION"]
+
+
+def test_gorgon_startup_does_not_establish_final_cost():
+    rows = build_outturn_checks(TRAILS, INDICES, QUALIFIERS)
+    gorgon = next(r for r in rows if r["PROJECT"] == "Gorgon (incl. Jansz-Io)")
+    assert gorgon["STATUS"] == "NOT_EVALUATED"
+    assert "not supported" in gorgon["REASON"]
+    assert not gorgon["FINAL_OVER_ESCALATED_SANCTION"]
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["VALUE_MM", "SOURCE_URL", "CONFIDENCE", "STATEMENT_DATE", "truncated", "blank"],
+)
+def test_malformed_input_returns_cli_error(tmp_path, capsys, field):
+    output = tmp_path / "report.csv"
+    if field == "truncated":
+        path = _write(
+            tmp_path / "bad.csv",
+            QUALIFIER_HEADER,
+            ("Big Foot,2010,sanction_estimate,exact",),
+        )
+        flag = "--qualifiers"
+    elif field == "blank":
+        row = _row("A", "2010", "100", "USD", "sanction_estimate")
+        path = _write(
+            tmp_path / "bad.csv", TRAIL_HEADER, (row.replace(",high,", ",,"),)
+        )
+        flag = "--trails"
+    else:
+        path = tmp_path / "bad.csv"
+        path.write_bytes(TRAILS.read_bytes().replace(field.encode(), b"OTHER", 1))
+        flag = "--trails"
+    assert main([flag, str(path), "--output", str(output)]) == 2
+    assert "outturn_check:" in capsys.readouterr().err
+    assert not output.exists()

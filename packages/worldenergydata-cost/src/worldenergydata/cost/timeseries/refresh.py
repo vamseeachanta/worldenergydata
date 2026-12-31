@@ -20,16 +20,22 @@ curated file and the manifest untouched.
 from __future__ import annotations
 
 import argparse
+import csv
+import datetime
 import hashlib
+import io
 import json
 import math
 import os
+import re
 import sys
 import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+
+import numpy as np
 
 from worldenergydata.cost.timeseries.dataset import (
     TIMESERIES_CSV,
@@ -43,7 +49,7 @@ from worldenergydata.cost.timeseries.reference_series import (
     build_reference_observations,
     fetch_fred_series,
 )
-from worldenergydata.cost.timeseries.schema import CostObservation
+from worldenergydata.cost.timeseries.schema import CostObservation, csv_header
 
 __all__ = [
     "MANIFEST_NAME",
@@ -158,7 +164,17 @@ def validate_reference_rows(
                 )
         for year in sorted(set(old) & set(new)):
             before, after = old[year], new[year]
-            if before.value is None or not _complete_year(before):
+            if (
+                before.value is None
+                or not math.isfinite(before.value)
+                or before.value <= 0
+            ):
+                problems.append(f"{name} {year}: non-finite or non-positive held value")
+                continue
+            if not _complete_year(before):
+                continue
+            if not _complete_year(after):
+                problems.append(f"{name} {year}: complete year became partial")
                 continue
             change = after.value / before.value - 1.0
             if abs(change) > MAX_COMPLETE_YEAR_REVISION:
@@ -201,6 +217,24 @@ def _validate_monthly(series_id: str, observations: list[tuple[date, float]]) ->
         )
 
 
+_MANIFEST_METADATA = {
+    "schema": "cost_reference_series_manifest.v1",
+    "start_year": START_YEAR,
+    "reduction": "calendar-year arithmetic mean of monthly observations",
+}
+
+
+def _series_metadata(spec: ReferenceSeriesSpec) -> dict:
+    return {
+        "series_id": spec.series_id,
+        "component": spec.component.value,
+        "title": spec.title,
+        "publisher": spec.publisher,
+        "source_url": FRED_PAGE.format(series_id=spec.series_id),
+        "unit": spec.unit,
+    }
+
+
 def _manifest(
     fetched: Sequence[CostObservation],
     monthly: dict[str, list[tuple[date, float]]],
@@ -216,12 +250,7 @@ def _manifest(
         url = FRED_PAGE.format(series_id=spec.series_id)
         series.append(
             {
-                "series_id": spec.series_id,
-                "component": spec.component.value,
-                "title": spec.title,
-                "publisher": spec.publisher,
-                "source_url": url,
-                "unit": spec.unit,
+                **_series_metadata(spec),
                 "first_observation": observations[0][0].isoformat(),
                 "last_observation": observations[-1][0].isoformat(),
                 "monthly_observations": len(observations),
@@ -233,10 +262,8 @@ def _manifest(
             }
         )
     return {
-        "schema": "cost_reference_series_manifest.v1",
+        **_MANIFEST_METADATA,
         "retrieved_date": accessed_date.isoformat(),
-        "start_year": START_YEAR,
-        "reduction": "calendar-year arithmetic mean of monthly observations",
         "series": series,
     }
 
@@ -252,10 +279,15 @@ def _stage_json(payload: dict, path: Path) -> Path:
 
 
 def _replace_pair(
-    staged_csv: Path, csv_path: Path, staged_manifest: Path, manifest_path: Path
+    staged_csv: Path,
+    csv_path: Path,
+    staged_manifest: Path,
+    manifest_path: Path,
+    previous: bytes,
 ) -> None:
     """Replace the CSV and its manifest together; restore the CSV on failure."""
-    previous = csv_path.read_bytes()
+    if csv_path.read_bytes() != previous:
+        raise RefreshError("source CSV changed during refresh")
     os.replace(staged_csv, csv_path)
     try:
         os.replace(staged_manifest, manifest_path)
@@ -280,6 +312,13 @@ def refresh(
         monthly[series_id] = observations
         return observations
 
+    previous = timeseries_path.read_bytes()
+    reader = csv.reader(io.StringIO(previous.decode("utf-8"), newline=""))
+    header = next(reader, [])
+    if sorted(header) != sorted(csv_header()) or any(
+        len(row) != len(header) for row in reader if row
+    ):
+        raise RefreshError("unexpected time-series columns")
     existing = read_timeseries_csv(timeseries_path)
     fetched = build_reference_observations(
         accessed_date=accessed_date,
@@ -294,18 +333,86 @@ def refresh(
     manifest = _manifest(fetched, monthly, accessed_date, specs)
 
     target_manifest = manifest_path or timeseries_path.with_name(MANIFEST_NAME)
-    staged = timeseries_path.with_name(f".{timeseries_path.name}.tmp")
+    with tempfile.NamedTemporaryFile(
+        dir=timeseries_path.parent, delete=False
+    ) as handle:
+        staged = Path(handle.name)
     staged_manifest: Path | None = None
     try:
         written = write_timeseries_csv(merged, staged)
         read_timeseries_csv(staged)  # the staged file must pass the row contract
         staged_manifest = _stage_json(manifest, target_manifest)
-        _replace_pair(staged, timeseries_path, staged_manifest, target_manifest)
+        _replace_pair(
+            staged, timeseries_path, staged_manifest, target_manifest, previous
+        )
     finally:
         staged.unlink(missing_ok=True)
         if staged_manifest is not None:
             staged_manifest.unlink(missing_ok=True)
     return RefreshResult(written, len(fetched), revisions, manifest)
+
+
+def _read_manifest(
+    path: Path, specs: Sequence[ReferenceSeriesSpec]
+) -> tuple[date, dict]:
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    if (
+        not isinstance(manifest, dict)
+        or not _MANIFEST_METADATA.items() <= manifest.items()
+    ):
+        raise ValueError("unexpected schema, start year or reduction")
+    retrieved_text = manifest["retrieved_date"]
+    if not isinstance(retrieved_text, str) or not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}", retrieved_text
+    ):
+        raise ValueError(f"invalid retrieved_date {retrieved_text!r}")
+    retrieved = date.fromisoformat(retrieved_text)
+    entries = manifest["series"]
+    if not isinstance(entries, list):
+        raise ValueError("series must be a list")
+    recorded = {entry["series_id"]: entry for entry in entries}
+    if len(recorded) != len(entries) or set(recorded) != {s.series_id for s in specs}:
+        raise ValueError("expected each pinned series exactly once")
+    for spec in specs:
+        entry = recorded[spec.series_id]
+        for key, value in _series_metadata(spec).items():
+            if entry.get(key) != value:
+                raise ValueError(f"{spec.series_id}: incorrect {key}")
+        for key in ("annual_rows", "monthly_observations"):
+            if type(entry[key]) is not int or entry[key] <= 0:
+                raise ValueError(f"{spec.series_id}: invalid {key}")
+        for key in ("annual_rows_sha256", "observations_sha256"):
+            if not re.fullmatch("[0-9a-f]{64}", entry[key]):
+                raise ValueError(f"{spec.series_id}: invalid {key}")
+        for key in ("first_observation", "last_observation"):
+            # FRED dates each monthly observation on the first of its month.
+            if not isinstance(entry[key], str) or not re.fullmatch(
+                r"\d{4}-\d{2}-01", entry[key]
+            ):
+                raise ValueError(f"{spec.series_id}: invalid {key}")
+        first = date.fromisoformat(entry["first_observation"])
+        last = date.fromisoformat(entry["last_observation"])
+        if not first <= last <= retrieved:
+            raise ValueError(f"{spec.series_id}: inconsistent observation dates")
+        lag = (retrieved - last).days
+        if lag > MAX_OBSERVATION_LAG_DAYS:
+            raise ValueError(
+                f"{spec.series_id}: last observation {lag} days before retrieval "
+                f"(limit {MAX_OBSERVATION_LAG_DAYS})"
+            )
+        months = (last.year - first.year) * 12 + last.month - first.month + 1
+        years = last.year - max(first.year, START_YEAR) + 1
+        if entry["annual_rows"] != years:
+            raise ValueError(
+                f"{spec.series_id}: {entry['annual_rows']} annual rows recorded, "
+                f"observations {first.isoformat()} to {last.isoformat()} give {years}"
+            )
+        if not years <= entry["monthly_observations"] <= months:
+            raise ValueError(
+                f"{spec.series_id}: {entry['monthly_observations']} monthly "
+                f"observations recorded; expected {years} to {months}"
+            )
+    return retrieved, recorded
 
 
 def check_freshness(
@@ -315,26 +422,47 @@ def check_freshness(
     manifest_path: Path | None = None,
     specs: Sequence[ReferenceSeriesSpec] = REFERENCE_SERIES,
 ) -> list[str]:
-    """Offline check of the held file against its manifest; return problems."""
+    """Check Path inputs for a nonempty sequence of reference series.
+
+    Use a calendar date and a nonnegative Python or NumPy integer day limit.
+    Only the optional manifest path may be None (use the CSV's sibling).
+    """
+    if not isinstance(timeseries_path, Path) or (
+        manifest_path is not None and not isinstance(manifest_path, Path)
+    ):
+        return ["expected Path for time series and manifest"]
+    if type(today) is not datetime.date:
+        return ["expected a calendar date for today"]
+    if isinstance(max_age_days, np.integer) and max_age_days.dtype.kind in "iu":
+        max_age_days = int(max_age_days)
+    if type(max_age_days) is not int or max_age_days < 0:
+        return ["expected a nonnegative integer for max_age_days"]
+    if (
+        not isinstance(specs, Sequence)
+        or not specs
+        or not all(isinstance(spec, ReferenceSeriesSpec) for spec in specs)
+    ):
+        return ["expected reference series specifications"]
     path = manifest_path or timeseries_path.with_name(MANIFEST_NAME)
     if not path.exists():
         return [f"manifest not found: {path.name}; run the refresh"]
-    manifest = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        retrieved, recorded = _read_manifest(path, specs)
+    except (KeyError, OSError, TypeError, ValueError) as exc:
+        return [f"invalid reference manifest: {exc}"]
     problems: list[str] = []
-    retrieved = date.fromisoformat(manifest["retrieved_date"])
     age = (today - retrieved).days
     if age > max_age_days:
         problems.append(
             f"reference series retrieved {retrieved.isoformat()}, {age} days ago "
             f"(limit {max_age_days})"
         )
-    rows = read_timeseries_csv(timeseries_path)
-    recorded = {entry["series_id"]: entry for entry in manifest["series"]}
+    try:
+        rows = read_timeseries_csv(timeseries_path)
+    except (KeyError, OSError, TypeError, ValueError, csv.Error) as exc:
+        return [f"invalid reference CSV: {exc}"]
     for spec in specs:
-        entry = recorded.get(spec.series_id)
-        if entry is None:
-            problems.append(f"{spec.series_id}: pinned series absent from manifest")
-            continue
+        entry = recorded[spec.series_id]
         url = FRED_PAGE.format(series_id=spec.series_id)
         held = [
             row
@@ -352,6 +480,47 @@ def check_freshness(
             problems.append(
                 f"{spec.series_id}: held years, values or units differ from manifest"
             )
+        # Annual rows retain the sample count in both the note and the quote.
+        # Only observations before START_YEAR are absent from those counts.
+        first = date.fromisoformat(entry["first_observation"])
+        last = date.fromisoformat(entry["last_observation"])
+        expected_years = range(max(START_YEAR, first.year), last.year + 1)
+        if sorted(row.year for row in held) != list(expected_years):
+            problems.append(f"invalid reference manifest: {spec.series_id}: held years differ")
+            continue
+        prior_months = max(0, (START_YEAR - first.year) * 12 + 1 - first.month)
+        represented = 0
+        prefix = f"invalid reference manifest: {spec.series_id}"
+        for row in held:
+            match = re.match(
+                r"Calendar-year mean of ([1-9]|1[0-2]) monthly observations\.",
+                row.notes or "",
+            )
+            if not match:
+                problems.append(f"{prefix}: missing or invalid month count for {row.year}")
+                break
+            count = int(match[1])
+            start = first.month if row.year == first.year else 1
+            end = last.month if row.year == last.year else 12
+            if (
+                count > end - start + 1
+                or (first.year == last.year and first != last and count < 2)
+                or _complete_year(row) != (count == 12)
+                or f"({count} monthly obs)" not in (row.quoted_text or "")
+            ):
+                problems.append(f"{prefix}: inconsistent monthly coverage for {row.year}")
+                break
+            represented += count
+        else:
+            # If the series began before the table, its first observation
+            # must exist, but intervening months can be missing.
+            minimum = represented + int(prior_months > 0)
+            maximum = represented + prior_months
+            if not minimum <= entry["monthly_observations"] <= maximum:
+                problems.append(
+                    f"{prefix}: {entry['monthly_observations']} monthly observations "
+                    f"recorded, held rows require {minimum} to {maximum}"
+                )
     return problems
 
 

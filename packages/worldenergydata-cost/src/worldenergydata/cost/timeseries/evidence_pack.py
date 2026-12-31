@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 from openpyxl import load_workbook
 
 from worldenergydata.cost.timeseries.cost_map import (
+    TARGET_EVENT_IDS,
     reconcile_big_foot_targets,
 )
 from worldenergydata.cost.timeseries.project_trace import build_big_foot_trace
@@ -52,7 +53,7 @@ INPUT_PATHS = (
     ),
     *(
         "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/" + name
-        for name in "cost_map.py cost_map_schema.py project_trace.py".split()
+        for name in "cost_map.py cost_map_schema.py dataset.py project_trace.py".split()
     ),
 )
 CSV_FIELDS = tuple(
@@ -62,7 +63,6 @@ PROJECT_IDS = ("prj-000001",)
 AWARD_IDS = ("awd-000001", "awd-000002")
 REQUIREMENT_IDS = tuple(f"req-{number:06d}" for number in range(1, 9))
 EVENT_IDS = tuple(f"evt-{number:06d}" for number in range(1, 6))
-TARGET_EVENT_IDS = ("evt-000003", "evt-000004")
 NUMERIC_FIELDS = {
     "value_low_mm",
     "value_high_mm",

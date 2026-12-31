@@ -71,7 +71,7 @@
     },
     {
       "path": "data/modules/cost/curated/cost_revision_trails.csv",
-      "sha256": "9120526da1bd74a0896fd28d827dbd91790451bccb9e9a361aae5c02c22fa4b3"
+      "sha256": "42061c670b70847540ad11537c110f55e3bf54fb2f39216b25a12916506ad7a1"
     },
     {
       "path": "data/modules/cost/curated/fdas_project_cost_crosswalk.csv",
@@ -99,15 +99,19 @@
     },
     {
       "path": "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/cost_map.py",
-      "sha256": "fd23acf96e30abfcecb90b98a498607345aa1bd7ce154d1558d59741a0c9e87c"
+      "sha256": "58a2892b3a55041cc4c6745639e9efc43a5868345825eb7866af59a0aa1c3701"
     },
     {
       "path": "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/cost_map_schema.py",
       "sha256": "af6fd0be89eb97932c89416a0a24a538a0d7a9e2093e187c69322a23e300c466"
     },
     {
+      "path": "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/dataset.py",
+      "sha256": "73913393a3c2df7d315938db38aba213e24d44d75a3828610c32a387d65cd1b1"
+    },
+    {
       "path": "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/evidence_pack.py",
-      "sha256": "bc6d3b4816fdab37902c3c554270a74ce4ec5b468c3c750cc69751f0102b8e80"
+      "sha256": "3de63b30ad6f66398952830416ebc28137441d4dbecbe8abc8d7490e27db2538"
     },
     {
       "path": "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/evidence_pack_render.py",
@@ -115,7 +119,7 @@
     },
     {
       "path": "packages/worldenergydata-cost/src/worldenergydata/cost/timeseries/project_trace.py",
-      "sha256": "5b78e7d24b096bf10e11ec4246ecd49477766eb318c13da8e0e8683c7e98db34"
+      "sha256": "60ed761ce4fa3fa0096f4951df20e82044cd6a0cdbe94423909e8c0b549ed08e"
     },
     {
       "path": "scripts/cost/build_big_foot_cost_map.py",
@@ -125,11 +129,11 @@
   "outputs": [
     {
       "path": "reports/cost/big_foot_cost_map.html",
-      "sha256": "f541c0f8b5bd1d54d67baed2c56b0d70df3122641c20730bc1e1ef22a2135768"
+      "sha256": "184cc2fc25b7886ee4aa23b8c5ae00fc21e4ed4816cd78b5ab4e09f47d953a31"
     },
     {
       "path": "reports/cost/big_foot_cost_map_reconciliation.csv",
-      "sha256": "5312315baa7dc59233910dc093cb5c1515b1b71c2e91d383fd85ebfea1959a35"
+      "sha256": "bd42c577c1831e613bae644a34a1a370e39176556fb3c901171ad67d70e07944"
     }
   ],
   "owner_decision": {
@@ -150,7 +154,7 @@
   "producer": {
     "builder_path": "scripts/cost/build_big_foot_cost_map.py",
     "builder_sha256": "1c97155bca9a57aadc0e1dd51feb8ba4986340df286fc69cd3aff014e92dc2fa",
-    "commit": "b2283c070e444b69eff84ecf0408ba3536b08ec7",
+    "commit": "ce16488cc261e82adc07f6a70dcf84ed9ac7aa53",
     "commit_policy": "exact_builder_containing_commit",
     "tool_version": "1.2.0"
   },

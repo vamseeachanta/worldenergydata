@@ -17,10 +17,16 @@ with a blank value — never a number.
 from __future__ import annotations
 
 import csv
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
+from math import isfinite
+from numbers import Real
 from pathlib import Path
 from typing import Iterable, Optional
+
+import numpy as np
 
 from worldenergydata.cost.timeseries.schema import (
     CostComponent,
@@ -268,6 +274,36 @@ def write_sanctioned_csv(projects: Iterable[SanctionedProject], path: Path) -> i
                     row.append(str(value))
             writer.writerow(row)
     return len(ordered)
+
+
+def _positive(row: Mapping[str, object], column: str) -> float:
+    """Read a finite positive number from a named cost column.
+
+    CSV rows supply decimal text. In-memory benchmarks also supply real
+    scalars, including Decimal and NumPy integers and floats.
+    """
+    if (
+        not isinstance(row, Mapping)
+        or not isinstance(column, str)
+        or not column.isidentifier()
+    ):
+        raise ValueError("expected a cost row and column name")
+    raw = row.get(column)
+    # NumPy treats timedeltas as integers. Never stringify arbitrary cells
+    # here either: a year-precision datetime can look just like a number.
+    if (
+        isinstance(raw, (bool, np.timedelta64))
+        or not isinstance(raw, (str, Real, Decimal))
+        or (isinstance(raw, str) and "_" in raw)
+    ):
+        raise ValueError(f"missing or invalid {column}")
+    try:
+        value = float(raw)
+    except (ValueError, OverflowError):
+        raise ValueError(f"missing or invalid {column}") from None
+    if not isfinite(value) or value <= 0:
+        raise ValueError(f"{column} must be finite and positive")
+    return value
 
 
 def _opt_float(value: str) -> Optional[float]:

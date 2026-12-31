@@ -29,6 +29,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from worldenergydata.cost.escalation import CostEscalator, _json
+from worldenergydata.cost.project_field_crosswalk import read_csv
 from worldenergydata.cost.timeseries.dataset import read_timeseries_csv
 
 __all__ = [
@@ -47,6 +48,15 @@ QUALIFIERS = ("exact", "approximate", "lower_bound", "upper_bound", "unsupported
 COMPARABLE_QUALIFIERS = ("exact", "approximate")
 _SANCTION = "sanction_estimate"
 _CURATED = Path("data/modules/cost/curated")
+_REVIEW_FIELDS = ("VALUE_MM", "CURRENCY", "SOURCE_URL", "QUOTED_TEXT")
+_TRAIL_REQUIRED = (
+    "PROJECT",
+    "STATEMENT_DATE",
+    "KIND",
+    "CONFIDENCE",
+    "ACCESSED_DATE",
+    *_REVIEW_FIELDS,
+)
 _QUALIFIER_COLUMNS = (
     "TRAIL_PROJECT",
     "STATEMENT_DATE",
@@ -54,6 +64,7 @@ _QUALIFIER_COLUMNS = (
     "QUALIFIER",
     "EVIDENCE",
     "REVIEWED_DATE",
+    *_REVIEW_FIELDS,
 )
 COLUMNS = (
     "PROJECT",
@@ -126,11 +137,9 @@ def _skip(project: str, reason: str) -> dict[str, str]:
 
 def read_qualifiers(path: Path, trail_keys: set[Key]) -> dict[Key, dict[str, str]]:
     """Read the reviewed statement wording; every row must match a trail row."""
-    with path.open(encoding="utf-8", newline="") as handle:
-        reader = csv.DictReader(handle)
-        if tuple(reader.fieldnames or ()) != _QUALIFIER_COLUMNS:
-            raise ValueError("qualifier table has unexpected columns")
-        records = list(reader)
+    header, records = read_csv(path)
+    if tuple(header) != _QUALIFIER_COLUMNS:
+        raise ValueError("qualifier table has unexpected columns")
     out: dict[Key, dict[str, str]] = {}
     for record in records:
         key = (record["TRAIL_PROJECT"], record["STATEMENT_DATE"], record["KIND"])
@@ -142,8 +151,19 @@ def read_qualifiers(path: Path, trail_keys: set[Key]) -> dict[Key, dict[str, str
             raise ValueError(f"unknown qualifier for {key}: {record['QUALIFIER']}")
         if not record["EVIDENCE"].strip() or not record["REVIEWED_DATE"].strip():
             raise ValueError(f"qualifier row lacks evidence or review date: {key}")
+        if any(not record[field].strip() for field in _REVIEW_FIELDS):
+            raise ValueError(f"qualifier row lacks reviewed statement fields: {key}")
         out[key] = record
     return out
+
+
+def _review(
+    row: dict[str, str], reviewed: dict[Key, dict[str, str]]
+) -> dict[str, str] | None:
+    review = reviewed.get(_key(row))
+    if review and all(review[field] == row[field] for field in _REVIEW_FIELDS):
+        return review
+    return None
 
 
 def _wording_reason(label: str, qualifier: dict[str, str] | None) -> str | None:
@@ -166,8 +186,14 @@ def build_outturn_checks(
 ) -> list[dict[str, str]]:
     """Return one row per trail project: an evaluated comparison or a reason."""
     escalator = CostEscalator(read_timeseries_csv(indices))
-    with trails.open(encoding="utf-8", newline="") as handle:
-        records = list(csv.DictReader(handle))
+    header, records = read_csv(trails)
+    missing = set(_TRAIL_REQUIRED) - set(header)
+    if missing:
+        raise ValueError(f"missing trail columns: {sorted(missing)}")
+    for line, record in enumerate(records, start=2):
+        for field in _TRAIL_REQUIRED:
+            if not record[field].strip():
+                raise ValueError(f"trail row {line}: missing {field}")
     reviewed = read_qualifiers(qualifiers, {_key(record) for record in records})
     projects: dict[str, list[dict[str, str]]] = {}
     for record in records:
@@ -202,8 +228,8 @@ def build_outturn_checks(
                 _skip(project, "final statement precedes the sanction statement")
             )
             continue
-        sanction_wording = reviewed.get(_key(sanction))
-        final_wording = reviewed.get(_key(final))
+        sanction_wording = _review(sanction, reviewed)
+        final_wording = _review(final, reviewed)
         reasons = [
             reason
             for reason in (

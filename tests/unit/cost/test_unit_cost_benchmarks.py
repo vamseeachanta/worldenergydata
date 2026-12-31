@@ -10,6 +10,7 @@ from copy import deepcopy
 from hashlib import sha256
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 COLUMNS = (
@@ -280,6 +281,14 @@ def test_missing_or_invalid_quantity_excludes_only_its_metric(projects, value):
         and "WELL_COUNT" in e["reason"]
         for e in facts["exclusions"]
     )
+
+
+def test_numeric_counts_are_accepted_but_dates_are_not_counts(projects):
+    projects[0]["WELL_COUNT"] = np.int32(10)
+    assert well_row(build(projects[:1]))["p50"] == 10
+    for value in (np.datetime64("2010"), np.timedelta64(10, "D"), np.ma.masked):
+        projects[0]["WELL_COUNT"] = value
+        assert well_row(build(projects))["n"] == 4
 
 
 @pytest.mark.parametrize(

@@ -20,8 +20,10 @@ python -m worldenergydata.cost.outturn_check --output reports/cost/sanction_vs_o
 - `data/modules/cost/curated/cost_revision_trail_qualifiers.csv`: for each
   statement used here, how its source words the amount (`exact`,
   `approximate`, `lower_bound`, `upper_bound` or `unsupported`), the wording
-  relied on and the review date. The key column is `TRAIL_PROJECT`; the table
-  adds no project and is not a cost register.
+  relied on and the review date. Each review records the exact `VALUE_MM`,
+  `CURRENCY`, `SOURCE_URL` and `QUOTED_TEXT` for its project, date and kind.
+  If any of these change, review the source again before updating the fields
+  and review date. Until then the report excludes the statement.
 - `data/modules/cost/curated/cost_component_timeseries.csv`: the held annual
   index rows, refreshed by `worldenergydata.cost.timeseries.refresh`.
 
@@ -82,5 +84,5 @@ accepts any pair of years the held series cover, in either direction.
 ## Refresh
 
 Re-run the command after each reference-series refresh. Index columns move
-when a partial year is re-printed; statuses and statement figures change only
-when the trail changes.
+when a partial year is re-printed. Statuses depend on the trail and its
+qualifier reviews.
