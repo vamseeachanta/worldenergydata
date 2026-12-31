@@ -1,10 +1,11 @@
 """Exercise the shipped monthly job without a network connection."""
 
 import shutil
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+import numpy as np
 import pytest
 
 from worldenergydata.cost import monthly_refresh
@@ -107,3 +108,31 @@ def test_cli_run_with_data_dir_set_keeps_cost_in_the_checkout(
     assert [r.status for r in results] == ["success"], results[0].error_msg
     assert (checkout / "data/modules/cost/manifest.json").is_file()
     assert not (data / "modules" / "cost").exists()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        np.int32(3),
+        np.timedelta64(1, "D"),
+        float("nan"),
+        None,
+        complex(1, 2),
+        datetime(2026, 1, 1),
+        timedelta(days=1),
+        np.ma.masked,
+        "",
+        "  ",
+        "a\0b",
+    ],
+    ids=repr,
+)
+def test_cost_output_dir_refuses_odd_values(bad, monkeypatch, tmp_path):
+    """The checkout exemption still validates output_dir (validate_output_dir)."""
+    from worldenergydata.scheduler.output import resolve_output_dir
+
+    monkeypatch.setenv("WORLDENERGYDATA_DATA_DIR", str(tmp_path))
+    with pytest.raises(ValueError):
+        resolve_output_dir(NAME, {"output_dir": bad, "_scheduler_repo_root": "/r"})
