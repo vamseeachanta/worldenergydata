@@ -57,7 +57,7 @@ BSEE_ROWS = [
         "- Pollution - Accidental Riser Disconnect",
     ),
     ("5/6/2010", "12:00", "G00003", "XX 300", "- Fatality - Crane - Dropped Object"),
-    ("7/8/2015", "13:00", "G00004", "XX 400", "- Fire - Explosion "),
+    ("7/8/2015", "13:00", "G00004", "XX 400", "- Process fire - Explosion "),
     ("9/10/2020", "14:00", "G00005", "XX 500", "- LTA (>3 days) "),
     ("11/12/2021", "15:00", "G00006", "XX 600", "- Blowout - wellhead failure"),
     ("1/3/2022", "16:00", "", "Not Applicable", "- lift boat damages pipeline"),
@@ -159,7 +159,9 @@ def test_bsee_does_not_infer_fatigue_from_event_text():
     "text,expected",
     [
         ("- Fatality - Crane - Dropped Object", {"lifting_rigging"}),
-        ("- Fire - Explosion ", {"fpso_topsides"}),
+        ("- Fire - Explosion ", set()),
+        ("- Collision - Rig move", set()),
+        (float("nan"), set()),
         ("- Blowout - wellhead failure", {"wellhead_conductor"}),
         ("- lift boat damages pipeline", {"jack_up", "pipeline"}),
         ("- Casing Jack", {"wellhead_conductor"}),
@@ -1067,3 +1069,234 @@ def test_recorded_digest_mismatch_fails_before_any_parse(
         table.build_outputs(pinned, out)
     assert parsed == []
     assert {name: (out / name).read_bytes() for name in before} == before
+
+
+def test_leg_fracture_requires_equipment_evidence():
+    event = "RW/JT (1-3 days) - Required Evacuation - leg fracture"
+    assert classify_bsee(bsee(event)) == []
+    (row,) = classify_bsee(bsee("Crane - " + event))
+    assert "structural_damage" not in row.failure_modes
+    (row,) = classify_bsee(bsee("Jack-up leg fracture"))
+    assert row.equipment_class == "jack_up" and "structural_damage" in row.failure_modes
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        "Fatality - Subsea Explosion-diving event",
+        "Explosion - Fire - Injury - Fatality - helicopter crash",
+        "Fire",
+        "Underwater gas release",
+    ],
+)
+def test_topsides_requires_process_evidence(event):
+    assert not query(classify_bsee(bsee(event)), "fpso_topsides")
+
+
+def test_named_process_equipment_retains_fire_mode():
+    (row,) = classify_bsee(bsee("Fire - Gas compressor fire"))
+    assert row.equipment_class == "fpso_topsides" and row.failure_modes == "fire"
+
+
+@pytest.mark.parametrize("suffix", ["md", "json"])
+def test_section_protects_both_outputs_before_writing(tmp_path, suffix):
+    links = tmp_path / "links.json"
+    links.write_text("{}", encoding="utf-8")
+    out = tmp_path / "links.md"
+    if suffix == "md":
+        out = tmp_path / "answer.md"
+        out.hardlink_to(links)
+    code = main(
+        [
+            "section",
+            "--dataset",
+            str(REPO / "data/modules/hse/equipment_failures"),
+            "--equipment-class",
+            "mooring_line",
+            "--design-links",
+            str(links),
+            "--out",
+            str(out),
+            "--allow-open",
+        ]
+    )
+    assert code == 2
+    assert links.read_bytes() == b"{}"
+    other = out if suffix == "json" else out.with_suffix(".json")
+    assert not other.exists()
+
+
+@pytest.mark.parametrize("value", [None, False, 42])
+def test_cause_requires_text(value):
+    with pytest.raises(ValueError, match="statement"):
+        parse_case({**CASE, "cause_statements": [{"statement": value, "page": 3}]})
+
+
+@pytest.mark.parametrize("field", ["date", "location"])
+def test_incomplete_incident_key_keeps_possible_case_unverified(source_files, field):
+    rows, stats = build_table(source_files)
+    (incident,) = query(rows, "mooring_line")
+    setattr(incident, field, "")
+    cases = [
+        parse_case(CASE),
+        parse_case({**CASE, "id": "other", "date": "2022-02-01", "area_block": "ZZ 1"}),
+    ]
+    links = {f"{case.id}#1": "Section 2" for case in cases}
+    section = build_section("mooring_line", rows, stats, cases, design_links=links)
+    text = render_markdown(section)
+    assert "lower bound: 1 of the 2 cases" in text
+    assert "not verified" in text
+    assert any("not verified" in item for item in section.open_items)
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_duplicate_incidents_are_rejected_before_aggregation(source_files, index):
+    path = source_files[index].path
+    first = path.read_bytes().splitlines(keepends=True)[1]
+    with path.open("ab") as stream:
+        stream.write(first)
+    with pytest.raises(ValueError, match="duplicate"):
+        build_table(source_files)
+
+
+@pytest.mark.parametrize("missing", [float("nan"), " NaN "])
+def test_missing_cause_is_not_stated(missing):
+    rows = classify_phmsa(phmsa(**{"Cause Category": missing, "Cause Subcategory": ""}))
+    summary = summarise(rows)
+    assert (summary["mechanism_stated"], summary["cause_field_blank"]) == (0, 1)
+
+
+def test_grouped_cause_does_not_deny_source_detail():
+    with PHMSA_EXPORT.open(encoding="utf-8-sig") as stream:
+        report = next(
+            r for r in csv.DictReader(stream) if r["Report Number"] == "20100254"
+        )
+    (row,) = classify_phmsa(report)
+    assert "PUMP" in row.mechanism_source_text.upper()
+    (cause,) = summarise([row])["by_coded_cause"]
+    assert cause["label"] == "Material, weld or equipment failure"
+
+
+def test_worked_example_uses_combined_mooring_mode():
+    guide = (REPO / "docs/hse/equipment-failure-table.md").read_text(encoding="utf-8")
+    example = " ".join(guide.split("## Worked example")[1].lower().split())
+    assert (
+        f'6 records in the {FAILURE_MODES["loss_of_station"].label.lower()} category'
+        in example
+    )
+
+
+def test_mc437_consequences_cite_their_own_pages():
+    case = next(c for c in load_cases() if c.area_block == "MC 437")
+    injury, damage = case.consequences
+    assert (
+        injury.page == 1
+        and "injury" in injury.statement
+        and "pollution" in injury.statement
+    )
+    assert damage.page == 4 and "5.75 million" in damage.statement
+
+
+@pytest.mark.parametrize(
+    "event,equipment,modes",
+    [
+        ("Pipeline fracture", "pipeline", "structural_damage"),
+        (
+            "Mooring line chain link fracture",
+            "mooring_line",
+            "loss_of_station;structural_damage",
+        ),
+        (
+            "Crane pedestal fracture",
+            "lifting_rigging",
+            "lifting_event;structural_damage",
+        ),
+        ("Jack-up - leg fracture", "jack_up", "structural_damage"),
+        ("Liftboat leg fractured", "jack_up", "structural_damage"),
+        (
+            "Crane boom fracture - Injury",
+            "lifting_rigging",
+            "lifting_event;structural_damage",
+        ),
+        ("Crane - Injury - finger fracture", "lifting_rigging", "lifting_event"),
+        ("Crane - Injury - fractured left hand", "lifting_rigging", "lifting_event"),
+        ("Crane - LTA - fracture of the right arm", "lifting_rigging", "lifting_event"),
+        # Equipment owns the part in either word order (review round 3).
+        ("Port leg fracture on liftboat", "jack_up", "structural_damage"),
+        ("Liftboat - fractured leg", "jack_up", "structural_damage"),
+        ("Jack-up - fracture of the leg", "jack_up", "structural_damage"),
+        ("Crane arm fracture", "lifting_rigging", "lifting_event;structural_damage"),
+        (
+            "Fractured arm of the crane",
+            "lifting_rigging",
+            "lifting_event;structural_damage",
+        ),
+        # A person owns the leg even on a named unit.
+        ("Liftboat worker fractured his leg", "jack_up", "not_classified"),
+        ("Liftboat - crew member leg fracture", "jack_up", "not_classified"),
+        # Hydraulic fracturing is an operation, not a fractured component.
+        (
+            "Wellhead leak during hydraulic fracturing",
+            "wellhead_conductor",
+            "loss_of_containment",
+        ),
+        (
+            "Wellhead leak during frac operations",
+            "wellhead_conductor",
+            "loss_of_containment",
+        ),
+        (
+            "Wellhead fractured during hydraulic fracturing",
+            "wellhead_conductor",
+            "structural_damage",
+        ),
+    ],
+)
+def test_equipment_fracture_is_structural_and_bone_fracture_is_not(
+    event, equipment, modes
+):
+    (row,) = classify_bsee(bsee(event))
+    assert (row.equipment_class, row.failure_modes) == (equipment, modes)
+
+
+@pytest.mark.parametrize(
+    "first,second",
+    [("Crane", "Fire"), ("Fire", "Crane"), ("Fire", "Fire"), ("Crane", "Crane")],
+)
+def test_duplicate_identifier_stops_build_before_equipment_filter(first, second):
+    with pytest.raises(
+        ValueError, match=r"duplicate incident 2001-01-02\|10:00\|G1\|XX 1"
+    ):
+        classify_records("bsee_incident_investigations", [bsee(first), bsee(second)])
+
+
+def test_duplicate_unclassified_record_fails_the_cli(tmp_path):
+    path = tmp_path / "mv_acc_investigations.txt"
+    with open(path, "w", encoding="cp1252", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(BSEE_HEADER)
+        w.writerow(("1/2/2001", "10:00", "G1", "XX 1", "Crane"))
+        w.writerow(("1/2/2001", "10:00", "G1", "XX 1", "Fire"))
+    listing = tmp_path / "sources.json"
+    listing.write_text(
+        json.dumps(
+            [
+                {
+                    "source_id": "bsee_incident_investigations",
+                    "path": path.name,
+                    "url": "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip",
+                    "retrieved": "2026-12-19",
+                }
+            ]
+        )
+    )
+    out = tmp_path / "out"
+    assert main(["build", "--sources", str(listing), "--out-dir", str(out)]) == 2
+    assert not (out / "offshore_equipment_failures.csv").exists()
+
+
+def test_blank_identifiers_without_equipment_are_not_duplicates():
+    blank = {"DATE_OCCURRED": "", "ACCIDENT_TYPE": "Fire"}
+    assert classify_records("bsee_incident_investigations", [blank, dict(blank)]) == []
+    nan = {"Report Number": float("nan")}
+    assert classify_records("phmsa_hazardous_liquid", [nan, dict(nan)]) == []
