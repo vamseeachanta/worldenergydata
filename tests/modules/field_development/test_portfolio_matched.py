@@ -9,6 +9,7 @@ top-1 match-rate aggregation — without rendering any HTML.
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from worldenergydata.field_development import ConceptType, FieldConcept
@@ -41,6 +42,24 @@ def _match(name="Synthetic Alpha", concept=ConceptType.TLP):
 def test_default_matched_crosswalk_is_withheld(missing_private_data):
     with pytest.raises(PrivateDataMissing):
         load_matched_crosswalk()
+
+
+@pytest.mark.parametrize("argument", ["crosswalk_path", "fields_path"])
+def test_invalid_portfolio_paths_rejected_before_loading(argument):
+    for invalid in (
+        False,
+        np.bool_(True),
+        np.int32(1),
+        np.ma.masked,
+        np.nan,
+        np.timedelta64(1, "D"),
+        np.datetime64("2020-01-01"),
+        1j,
+        "  ",
+        "bad\x00path",
+    ):
+        with pytest.raises(ValueError, match="CSV path"):
+            build_portfolio(**{argument: invalid})
 
 
 # --------------------------------------------------------------------------- #
@@ -100,6 +119,135 @@ def test_recommendation_is_blind_to_the_actual_concept():
         == top_recommendation(as_fpso)
         == top_recommendation(as_none)
     )
+
+
+def test_satellite_label_does_not_supply_portfolio_inputs(tmp_path, monkeypatch):
+    from tests.modules.field_development.test_host_enrichment import _registry
+    from worldenergydata.field_development import host_enrichment
+    from worldenergydata.field_development.calibration import backtest_fields
+
+    monkeypatch.setattr(host_enrichment, "load_host_registry", _registry)
+    crosswalk = tmp_path / "crosswalk.csv"
+    crosswalk.write_text(
+        "og_field_name,matched,host_concept,bsee_block_code\nSynthetic Satellite,1,spar,AC903\n"
+    )
+    fields = tmp_path / "fields.csv"
+    fields.write_text(
+        "FIELD_NAME,COUNTRY,WATER_DEPTH_M,BLOCK\nSynthetic Satellite,US,1000,AC903\n"
+    )
+
+    rows = build_portfolio(crosswalk, fields)
+    (row,) = rows
+    assert row.actual == ConceptType.SUBSEA_TIEBACK
+    assert row.is_scored and row.recommended == ConceptType.TLP
+    baseline = to_concept_from_crosswalk(row.match, base=row.concept)
+    report = backtest_fields([baseline], enrich=True)
+    assert report.n == 1
+    assert summarize(rows)["top1_match_rate"] == report.top1_acc == 0.0
+    assert row.concept.distance_to_host_km is None
+    assert row.concept.host_spare_capacity is None
+    assert row.concept.num_wells is None
+
+
+@pytest.mark.parametrize(
+    "country,code,expected",
+    [
+        ("US", "AC903", ConceptType.SUBSEA_TIEBACK),
+        ("US", "", ConceptType.TLP),
+        ("US", "XX903", ConceptType.TLP),
+        ("US", "AC903?", ConceptType.TLP),
+        ("Angola", "AC903", ConceptType.TLP),
+    ],
+)
+def test_gulf_block_evidence_for_satellite_correction(
+    tmp_path, monkeypatch, country, code, expected
+):
+    from tests.modules.field_development.test_host_enrichment import _registry
+    from worldenergydata.field_development import host_enrichment
+    from worldenergydata.field_development.development_comparison import (
+        canonical_fields,
+    )
+
+    monkeypatch.setattr(host_enrichment, "load_host_registry", _registry)
+    crosswalk = tmp_path / "crosswalk.csv"
+    crosswalk.write_text(
+        "og_field_name,matched,block,bsee_block_code,host_concept\n"
+        f"Synthetic Satellite,1,Alaminos Canyon 903,{code},tlp\n"
+    )
+    fields = tmp_path / "fields.csv"
+    fields.write_text(
+        "FIELD_NAME,COUNTRY,WATER_DEPTH_M,US_GOM_FLAG,RESERVE_TYPE,BLOCK\n"
+        f"Synthetic Satellite,{country},1000,Y,Oil,Alaminos Canyon 0903\n"
+    )
+    rows = build_portfolio(crosswalk, fields)
+    (row,) = rows
+    assert row.actual == expected
+    assert row.is_scored == (code != "XX903")
+    assert row.concept.distance_to_host_km is None
+    assert row.concept.host_spare_capacity is None
+    assert row.concept.num_wells is None
+    if expected == ConceptType.SUBSEA_TIEBACK:
+        (record,) = canonical_fields(rows)
+        assert record["region"] == "US Gulf of Mexico"
+        assert record["tree_type"] == "wet"
+        assert row.recommended == ConceptType.TLP
+        summary = summarize(rows)
+        assert summary["n_with_actual"] == 1
+        assert summary["n_matched"] == summary["top1_match_rate"] == 0
+
+
+@pytest.mark.parametrize(
+    "country,block,expected",
+    [
+        ("US", "Alaminos Canyon 903", ConceptType.SUBSEA_TIEBACK),
+        ("Angola", "Alaminos Canyon 903", ConceptType.SPAR),
+        ("US", "Green Canyon 903", ConceptType.SPAR),
+        ("US", "", ConceptType.SPAR),
+        ("Unknown region", "Alaminos Canyon 903", ConceptType.SPAR),
+    ],
+)
+def test_crosswalk_can_identify_satellite_without_joining_measurements(
+    tmp_path, monkeypatch, country, block, expected
+):
+    monkeypatch.setenv("WORLDENERGYDATA_OFFSHORE_ASSETS_DIR", str(tmp_path))
+    curated = tmp_path / "curated"
+    curated.mkdir()
+    (curated / "fields.csv").write_text(
+        "FIELD_NAME,COUNTRY,WATER_DEPTH_M,US_GOM_FLAG,RESERVE_TYPE\n"
+        f"Synthetic Satellite,{country},1000,Y,Oil\n"
+    )
+    (curated / "subseaiq_bsee_block_crosswalk.csv").write_text(
+        "og_field_name,matched,block,bsee_block_code,host_concept\n"
+        f"Synthetic Satellite,1,{block},AC903,spar\n"
+    )
+    (curated / "subseaiq_hosts.csv").write_text(
+        "host_name,host_concept,general_location,bsee_block_key,tieback_fields\n"
+        "Synthetic Beta,spar,GOM,AC903,Synthetic Satellite (30)\n"
+    )
+    [row] = build_portfolio()
+    assert row.actual == expected
+    assert row.concept.water_depth_m is None
+    assert row.recommended is None and row.is_match is None
+    assert summarize([row])["n_scored"] == 0
+
+
+def test_missing_block_cannot_borrow_a_namesakes_country(tmp_path, monkeypatch):
+    from tests.modules.field_development.test_host_enrichment import _registry
+    from worldenergydata.field_development import host_enrichment
+
+    monkeypatch.setattr(host_enrichment, "load_host_registry", _registry)
+    crosswalk = tmp_path / "crosswalk.csv"
+    crosswalk.write_text(
+        "og_field_name,matched,block,bsee_block_code,host_concept\n"
+        "Synthetic Satellite,1,Alaminos Canyon 903,AC903,spar\n"
+    )
+    fields = tmp_path / "fields.csv"
+    fields.write_text(
+        "FIELD_NAME,COUNTRY\nSynthetic Satellite,Angola\nSynthetic Satellite,US\n"
+    )
+    [row] = build_portfolio(crosswalk, fields)
+    assert row.concept.region is None
+    assert row.actual == ConceptType.SPAR and not row.is_scored
 
 
 # --------------------------------------------------------------------------- #
@@ -178,7 +326,7 @@ def catalog(tmp_path, monkeypatch):
             "og_field_name,bsee_block_code,host_concept,matched\n" + matches
         )
         (curated / "subseaiq_hosts.csv").write_text(
-            f"host_name,host_concept,tieback_fields\nBravo,tlp,{satellites}\n"
+            f"host_name,host_concept,general_location,tieback_fields\nBravo,tlp,GOM,{satellites}\n"
         )
 
     return write

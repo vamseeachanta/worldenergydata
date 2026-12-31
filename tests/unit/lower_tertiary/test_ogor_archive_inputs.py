@@ -9,6 +9,9 @@ import pytest
 from worldenergydata.lower_tertiary import ops_timeline
 from worldenergydata.lower_tertiary import v30_reproducer as v30
 
+# Bind the ZIP reader before data-backed tests switch the module to its .bin fallback.
+from worldenergydata.lower_tertiary.v30_reproducer import load_ogor_production
+
 
 def row(period, oil, product="O", interval="S01"):
     return [
@@ -51,7 +54,7 @@ def test_all_partitions_preserve_intervals_and_count_copies_once(tmp_path, monke
             "notes.pdf": [first],
         },
     )
-    data = v30.load_ogor_production(2024, 2024)
+    data = load_ogor_production(2024, 2024)
     assert list(data.MON_O_PROD_VOL) == [10, 7]
     assert data.attrs["duplicate_rows_dropped"] == 1
 
@@ -59,7 +62,7 @@ def test_all_partitions_preserve_intervals_and_count_copies_once(tmp_path, monke
 def test_renamed_member_and_conflicting_copies(tmp_path, monkeypatch):
     monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
     archive(tmp_path, {"part.txt": [row(202401, 8)]})
-    assert v30.load_ogor_production(2024, 2024).MON_O_PROD_VOL.sum() == 8
+    assert load_ogor_production(2024, 2024).MON_O_PROD_VOL.sum() == 8
     archive(
         tmp_path,
         {
@@ -68,14 +71,14 @@ def test_renamed_member_and_conflicting_copies(tmp_path, monkeypatch):
         },
     )
     with pytest.raises(ValueError, match="duplicate production key"):
-        v30.load_ogor_production(2024, 2024)
+        load_ogor_production(2024, 2024)
 
 
 def test_empty_year_diagnosed(tmp_path, monkeypatch, caplog):
     monkeypatch.setattr(v30, "OGOR_ZIP_DIR", tmp_path)
     archive(tmp_path, {"empty.txt": []})
     with pytest.raises(FileNotFoundError):
-        v30.load_ogor_production(2024, 2024)
+        load_ogor_production(2024, 2024)
     assert "ogora2024delimit.zip" in caplog.text
 
 
@@ -94,7 +97,7 @@ def test_flag_other_products_without_changing_historical_basis(
         },
     )
     leases = pd.DataFrame({"LEASE_NUM": ["G00001"], "DEV_NAME": ["Example"]})
-    data = v30.load_ogor_production(2024, 2024)
+    data = load_ogor_production(2024, 2024)
     result = v30.aggregate_production_by_development(data, leases)
     assert list(result["Example"].oil_bbl) == [35]
     assert "Example: historical oil total includes 24 bbl from 2 rows" in caplog.text

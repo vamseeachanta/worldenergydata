@@ -207,3 +207,105 @@ def test_reader_rejects_rehashed_candidate_disposition_tamper(
     support.repin(out, path.name)
     with pytest.raises(ValueError, match="decision"):
         api.read_bundle(out)
+
+
+def _candidate(api, bundle, origin, decisions=()):
+    rows = api.build_crosswalk(
+        bundle["entities"],
+        bundle["evidence"]["field_observations"],
+        bundle["ledger"],
+        decisions,
+    )
+    return next(row for row in rows if row["origin_entity_id"] == origin)
+
+
+@pytest.mark.parametrize(
+    "origin,change",
+    [
+        ("ao-dalia", {"country": "Gabon"}),
+        ("ao-tombua", {"block": "21"}),
+        ("ao-tombua", {"entity_type": "development"}),
+    ],
+)
+def test_geography_and_scope_conflicts_require_adjudication(
+    api, inputs, origin, change
+):
+    bundle = accepted_bundle(api, inputs)
+    obs = next(
+        o for o in bundle["evidence"]["field_observations"] if o["entity_id"] == origin
+    )
+    obs.update(change)
+    bundle["entities"] = api.build_registry(bundle["manifest"]["dataset_id"], [obs])
+    candidate = _candidate(api, bundle, origin)
+    assert candidate["match_status"] == "conflicting"
+    decision = dict(
+        candidate,
+        match_status="accepted",
+        approved_by=bundle["match_decisions"][0]["approved_by"],
+        approval_ref="synthetic review",
+    )
+    with pytest.raises(ValueError, match="adjudication"):
+        _candidate(api, bundle, origin, [decision])
+
+
+def test_missing_block_is_unresolved(api, inputs):
+    bundle = api.build_integration(*inputs)
+    obs = next(
+        o
+        for o in bundle["evidence"]["field_observations"]
+        if o["entity_id"] == "ao-dalia"
+    )
+    del obs["block"]
+    assert _candidate(api, bundle, "ao-dalia")["match_status"] == "conflicting"
+
+
+def test_constituent_rename_invalidates_approval(api, inputs):
+    bundle = accepted_bundle(api, inputs)
+    old = _candidate(api, bundle, "ao-tombua")
+    decision = dict(
+        old,
+        match_status="accepted",
+        approved_by=bundle["match_decisions"][0]["approved_by"],
+        approval_ref="synthetic review",
+    )
+    assert (
+        _candidate(api, bundle, "ao-tombua", [decision])["match_status"] == "accepted"
+    )
+    obs = next(
+        o
+        for o in bundle["evidence"]["field_observations"]
+        if o["entity_id"] == "ao-tombua"
+    )
+    obs["name"] = "Landana"
+    with pytest.raises(ValueError, match="digest"):
+        _candidate(api, bundle, "ao-tombua", [decision])
+
+
+@pytest.mark.parametrize("ref", ["  ", 123])
+def test_match_approval_needs_nonblank_text_at_build_and_reload(api, inputs, ref):
+    bundle = accepted_bundle(api, inputs, public=True)
+    decision = bundle["match_decisions"][0]
+    decision["approval_ref"] = ref
+    with pytest.raises(ValueError, match="signoff"):
+        api.build_integration(*inputs, decisions=[decision])
+    row = next(r for r in bundle["crosswalk"] if r["match_status"] == "accepted")
+    row["approval_ref"] = ref
+    bundle["manifest"]["decision_sha256"] = api.row_fingerprint(
+        bundle["match_decisions"]
+    )
+    with pytest.raises(ValueError, match="signoff"):
+        api.validation.validate_bundle(bundle)
+
+
+def test_reload_checks_approved_observation_digest(api, inputs):
+    bundle = accepted_bundle(api, inputs, public=True)
+    obs = next(
+        o
+        for o in bundle["evidence"]["field_observations"]
+        if o["entity_id"] == "ao-dalia"
+    )
+    obs["block"] = "21"
+    with pytest.raises(ValueError, match="observation"):
+        api.validation.validate_crosswalk(
+            bundle, {e["entity_id"] for e in bundle["entities"]}, {"s1"}
+        )

@@ -7,9 +7,30 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from worldenergydata.common.paths import is_link
+
 # Staging folders for manifest publication. One may remain if its cleanup
 # fails after the manifest is published; it is never payload.
 MANIFEST_STAGING_PREFIX = ".manifest-"
+MANIFEST_STAGING_MARKER = ".scheduler-manifest-stage"
+
+
+def _is_manifest_stage(path: Path) -> bool:
+    """Only skip marked staging folders with no unexpected payload."""
+    if is_link(path) or not path.name.startswith(MANIFEST_STAGING_PREFIX):
+        return False
+    if not (path / MANIFEST_STAGING_MARKER).is_file():
+        return False
+    for entry in path.iterdir():
+        if (
+            entry.name not in {MANIFEST_STAGING_MARKER, "manifest.json"}
+            or is_link(entry)
+            or not entry.is_file()
+        ):
+            raise ValueError(
+                f"Unexpected entry in manifest staging folder: {entry.name}"
+            )
+    return True
 
 
 def validate_output_dir(value: object) -> None:
@@ -44,17 +65,25 @@ def resolve_output_dir(job_name: str, config: dict) -> Path:
 
 
 def current_output_files(output_dir: Path) -> Iterator[Path]:
-    """Iterate live payloads without descending into historical snapshots."""
+    """Yield live files under a local output Path, skipping links and history."""
+    validate_output_dir(output_dir)
+    if is_link(output_dir):
+        return
     for directory, subdirs, filenames in os.walk(output_dir, followlinks=False):
-        if Path(directory) == output_dir:
-            subdirs[:] = [
-                name
-                for name in subdirs
-                if name != "runs" and not name.startswith(MANIFEST_STAGING_PREFIX)
-            ]
+        parent = Path(directory)
+        # os.walk can follow junctions even with followlinks disabled.
+        subdirs[:] = [
+            name
+            for name in subdirs
+            if not is_link(parent / name)
+            and not (
+                parent == output_dir
+                and (name == "runs" or _is_manifest_stage(parent / name))
+            )
+        ]
         for name in filenames:
-            path = Path(directory) / name
-            if not path.is_symlink():
+            path = parent / name
+            if not is_link(path):
                 yield path
 
 
@@ -63,12 +92,13 @@ def snapshot_outputs(output_dir: Path) -> Path:
 
     Stable filenames remain available to incremental ingestors and consumers.
     Prior runs and scheduler health manifests are excluded from the copy.
-    Symlinks are rejected so snapshots cannot silently capture external data.
+    The output Path, history and payload must be free of symlinks and junctions.
     A manifest is added by the scheduler only after this copy succeeds.
     """
+    validate_output_dir(output_dir)
+    if is_link(output_dir) or is_link(output_dir / "runs"):
+        raise ValueError("Snapshot directories must not be symlinks or junctions")
     runs = output_dir / "runs"
-    if runs.is_symlink():
-        raise ValueError("Snapshot runs directory must not be a symlink")
     runs.mkdir(parents=True, exist_ok=True)
     # UTC calendar fields and microseconds identify the execution, not a
     # scientific coefficient or an acceptance threshold (issue #271).
@@ -80,16 +110,22 @@ def snapshot_outputs(output_dir: Path) -> Path:
             continue
         # Reject links before any name-based exclusion, so a link named like
         # a staging folder is not silently skipped.
-        if entry.is_symlink():
-            raise ValueError("Snapshot payload must not contain symlinks")
-        # Only a leftover staging directory is excluded. A regular file
-        # whose name starts with the prefix is payload (#271).
-        if entry.is_dir() and entry.name.startswith(MANIFEST_STAGING_PREFIX):
-            continue
+        if is_link(entry):
+            raise ValueError("Snapshot payload must not contain symlinks or junctions")
         if entry.is_dir():
-            # copytree's default dereferences links; reject nested links first.
-            if any(path.is_symlink() for path in entry.rglob("*")):
-                raise ValueError("Snapshot payload must not contain symlinks")
+            if _is_manifest_stage(entry):
+                continue
+            # Check each directory before opening it. Recursive globbing can
+            # traverse a junction before its children are checked.
+            pending = [entry]
+            while pending:
+                for child in pending.pop().iterdir():
+                    if is_link(child):
+                        raise ValueError(
+                            "Snapshot payload must not contain symlinks or junctions"
+                        )
+                    if child.is_dir():
+                        pending.append(child)
             shutil.copytree(entry, snapshot / entry.name, copy_function=shutil.copy2)
         elif entry.is_file():
             shutil.copy2(entry, snapshot / entry.name)

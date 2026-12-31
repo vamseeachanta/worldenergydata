@@ -335,6 +335,42 @@ def test_unknown_source_conventions_refused() -> None:
     )
 
 
+def test_profile_roundoff_at_midpoint_selects_first_cell():
+    grid = DepthGrid(np.array([-90.01, -90.0]), np.array([27]), np.array([[50, 100]]))
+    profile = depth_profile(grid, (-90.01, 27), (-90, 27), samples=3)
+    np.testing.assert_array_equal(profile, [50, 50, 100])
+    near = depth_profile(grid, (-90.005 + 1e-10, 27), (-90, 27), samples=2)
+    assert near[0] == 100
+
+
+@pytest.mark.parametrize(
+    "bad", [(0,), (False, 0), (0, np.bool_(True)), np.ma.array([0, 0], mask=[0, 1])]
+)
+def test_profile_refuses_incomplete_or_invalid_endpoint(bad):
+    grid = DepthGrid(np.arange(3), np.arange(2), np.arange(6).reshape(2, 3))
+    for start, end in [(bad, (2, 1)), ((0, 0), bad)]:
+        with pytest.raises(ValueError, match="lon/lat"):
+            depth_profile(grid, start, end, samples=3)
+
+
+@pytest.mark.parametrize("position", [0, 1])
+def test_profile_distinguishes_integer_coordinates_from_durations(position):
+    grid = DepthGrid(np.arange(2), np.arange(2), np.array([[10, np.nan], [20, np.nan]]))
+    point = (np.int32(1), np.int32(0))
+    endpoints = [point, (np.int32(1), np.int32(1))]
+    assert np.isnan(depth_profile(grid, *endpoints, samples=2)).all()
+    for bad in (np.timedelta64(1, "ns"), np.timedelta64(1, "D")):
+        endpoints[position] = (bad, 0)
+        with pytest.raises(ValueError, match="lon/lat"):
+            depth_profile(grid, *endpoints, samples=2)
+
+
+@pytest.mark.parametrize("depths", [[[-9999, 12]], [[np.inf, 12]], [[True, False]]])
+def test_grid_refuses_invalid_water_depths(depths):
+    with pytest.raises(ValueError, match="depth"):
+        DepthGrid([-90, -89], [27], np.array(depths))
+
+
 @pytest.mark.parametrize("saved_etag", ['"v0"', None])
 def test_curation_refetches_unvalidated_complete_partial(tmp_path, saved_etag):
     entry = record()

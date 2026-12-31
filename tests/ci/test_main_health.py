@@ -2,12 +2,24 @@
 
 import json
 import os
+import runpy
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import yaml
+
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts/ci/main_health.py"
+
+
+def test_health_filters_match_main_push_workflows():
+    workflows = SCRIPT.parents[2] / ".github/workflows"
+    filters = runpy.run_path(str(SCRIPT))["PUSH_PATHS"]
+    for name, patterns in filters.items():
+        source = (workflows / name).read_text(encoding="utf-8")
+        workflow = yaml.load(source, Loader=yaml.BaseLoader)
+        assert set(patterns) == set(workflow["on"]["push"]["paths"])
 
 
 def test_main_health(tmp_path):
@@ -27,10 +39,24 @@ if case == "error":
 if endpoint.endswith("commits/main"):
     print("b"*40 if case == "moving" and os.path.exists("seen") else head)
     if case == "moving": open("seen","w").close()
+elif endpoint.endswith("commits/" + head):
+    if case.startswith("report"):
+        print("reports/lower_tertiary/comprehensive_2026.html")
+    elif case == "script":
+        print("scripts/ci/main_health.py")
+    elif case == "asset":
+        print("site_assets/style.css")
+    else:
+        print("README.md")
 elif "event=push" in endpoint and "head_sha="+head in endpoint:
     names = "ci.yml".split()
     runs = [run(name) for name in names]
-    if case == "missing":
+    if case.startswith("report") or case in ("script", "asset"):
+        if case in ("report", "report-no-brand", "asset"):
+            runs.append(run("pages.yml"))
+        if case in ("report", "report-no-pages", "script"):
+            runs.append(run("brand-guard.yml"))
+    elif case == "missing":
         runs[0]["head_sha"] = "b" * 40
     elif case == "pending":
         runs[0].update(status="queued", conclusion=None)
@@ -68,8 +94,12 @@ else:
     ssh = tmp_path / "ssh"
     ssh.write_text("#!/bin/sh\nexit 1\n")
     ssh.chmod(0o700)
+    healthy = ("success", "report", "script", "asset")
     cases = (
-        "success",
+        *healthy,
+        "report-no-pages",
+        "report-no-brand",
+        "report-neither",
         "failure",
         "missing",
         "cancelled",
@@ -104,8 +134,12 @@ else:
         results = list(pool.map(check, cases))
     for case, result in zip(cases, results):
         data = json.loads(result.stdout)
-        assert result.returncode == int(case != "success")
-        assert data["healthy"] == (case == "success")
+        assert result.returncode == int(case not in healthy), case
+        assert data["healthy"] == (case in healthy), case
+        if case in ("report-no-pages", "report-neither"):
+            assert "pages.yml missing" in data["problems"]
+        if case in ("report-no-brand", "report-neither"):
+            assert "brand-guard.yml missing" in data["problems"]
         if case != "error":
             assert data["commit"] == "a" * 40
         if case == "failure":
@@ -117,8 +151,6 @@ else:
 
 def test_health_lock_excludes_another_process_and_releases(tmp_path):
     """A competing process fails promptly, then acquires after close."""
-    import runpy
-
     lock_report = runpy.run_path(str(SCRIPT))["lock_report"]
     lock_path = tmp_path / "health.lock"
     lock_path.write_bytes(b"lock")

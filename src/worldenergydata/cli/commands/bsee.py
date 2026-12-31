@@ -14,11 +14,14 @@ Examples:
     worldenergydata bsee refresh --type well
 """
 
+import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Optional
 
 import typer
@@ -27,7 +30,11 @@ from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
-from worldenergydata.common.data_resolver import get_data_root
+from worldenergydata.common.data_resolver import (
+    DataNotFoundError,
+    get_data_root,
+    get_data_root_safe,
+)
 
 # Initialize console
 console = Console()
@@ -73,6 +80,156 @@ class DataType(str, Enum):
     all = "all"
 
 
+def _legacy_config() -> dict:
+    """Resolve the packaged BSEE defaults against the selected data root."""
+    import yaml
+
+    path = Path(__file__).resolve().parents[2] / "base_configs/modules/bsee/bsee.yml"
+    cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+    root = get_data_root().resolve()
+
+    def resolve(value):
+        if isinstance(value, dict):
+            return {key: resolve(item) for key, item in value.items()}
+        if isinstance(value, str):
+            return str(root / Path(value.replace("\\", "/")).relative_to("data"))
+        return value
+
+    cfg["parameters"]["filepath"] = resolve(cfg["parameters"]["filepath"])
+    paths = cfg["parameters"]["filepath"]
+    yearly = Path(paths["bin_dir"]) / "historical_production_yearly"
+    if any(yearly.glob("*.bin")):
+        paths["production"]["bin"] = str(yearly)
+    cfg["meta"] = {"mode": "legacy"}
+    return cfg
+
+
+def _query_config(
+    output: Path, *, api, block, lease, field=None, production=False
+) -> dict:
+    """Build one group in a working directory from optional CLI selectors.
+
+    Selectors are API10/API12 digits, decimal block, lease or field text.
+    None omits a selector. The internal production switch is boolean.
+
+    ``production`` sets the ``production_data`` flag; ProductionRouter skips
+    the production loader without it.
+    """
+    from worldenergydata.common.validation.rules import CommonRules
+
+    if not isinstance(output, Path) or type(production) is not bool:
+        raise TypeError("Expected a working directory and a production flag")
+    for selector in (lease, field):
+        if selector is not None and (
+            not isinstance(selector, str) or not selector.strip()
+        ):
+            raise ValueError("Expected a nonempty lease or field")
+    if api is not None and not (
+        isinstance(api, str)
+        and api.isascii()
+        and (
+            CommonRules.api_number_10().pattern.fullmatch(api)
+            or CommonRules.api_number_12().pattern.fullmatch(api)
+        )
+    ):
+        raise ValueError("No matching BSEE wells: expected a 10- or 12-digit API")
+    if block is not None and not (
+        isinstance(block, str) and block.isascii() and block.isdecimal()
+    ):
+        raise ValueError("No matching BSEE wells: expected a decimal block number")
+    cfg = _legacy_config()
+    if api and len(api) == 12 and not (block or lease or field):
+        numbers = [api if api.startswith("0") else int(api)]
+    else:
+        import pandas as pd
+
+        from worldenergydata.bsee.data.field_names import FieldNameResolver
+        from worldenergydata.bsee.data.utils.api_well_normalizer import (
+            normalize_api_well_number,
+        )
+
+        binary = Path(cfg["parameters"]["filepath"]["bin_dir"])
+        wells = pd.read_pickle(binary / "borehole/mv_boreholes_all.bin")
+        if block:
+            # Missing neighbors promote integral block numbers to floats.
+            blocks = normalize_api_well_number(wells["BOTM_BLOCK_NUMBER"])
+            wells = wells[blocks == block]
+        if lease:
+            wells = wells[
+                wells["BOTM_LEASE_NUMBER"].str.strip() == lease.replace("OCS-G-", "G")
+            ]
+        ids = normalize_api_well_number(wells["API_WELL_NUMBER"])
+        ids = ids[ids.str.fullmatch(CommonRules.api_number_12().pattern, na=False)]
+        if field:
+            names = FieldNameResolver(binary).get_all_field_names()
+            codes = [
+                code
+                for code, name in names.items()
+                if name.casefold() == field.casefold()
+            ]
+            fields = pd.read_pickle(binary / "apiraw/mv_api_list_all.bin")
+            matches = fields["BOTM_FLD_NAME_CD"].str.strip().isin([field, *codes])
+            ids = ids[
+                ids.isin(
+                    normalize_api_well_number(fields.loc[matches, "API_WELL_NUMBER"])
+                )
+            ]
+        if api:
+            ids = ids[ids.str.startswith(api) if len(api) == 10 else ids == api]
+        numbers = [
+            number if number.startswith("0") else int(number) for number in ids.unique()
+        ]
+        if not numbers:
+            raise ValueError("No matching BSEE wells")
+
+    output = output.resolve()
+    (output / "Data").mkdir(parents=True, exist_ok=True)
+    cfg["Analysis"] = {
+        "result_folder": str(output),
+        "analysis_root_folder": str(output),
+        "file_name_for_overwrite": "bsee",
+    }
+    cfg["data"] = {
+        "api": api,
+        "field": field,
+        "block": block,
+        "lease": lease,
+        "refresh": False,
+        "production_data": production,
+        "groups": [{"api12": numbers, "bottom_block": None, "bottom_lease": None}],
+    }
+    cfg["bsee"] = {"data": cfg["data"].copy()}
+    return cfg
+
+
+def _bin_snapshot(folder: Path) -> dict[Path, tuple[int, int]]:
+    """Modification time and size of each binary file under ``folder``."""
+    if not folder.is_dir():
+        return {}
+    marks = {}
+    for path in folder.rglob("*.bin"):
+        if path.is_file():
+            info = path.stat()
+            marks[path] = (info.st_mtime_ns, info.st_size)
+    return marks
+
+
+def _production_record_count(data: object) -> int | None:
+    """Production rows across the per-group ``{api12: DataFrame}`` results."""
+    if not isinstance(data, list):
+        return None
+    total = 0
+    for group in data:
+        if not isinstance(group, dict):
+            return None
+        for frame in group.values():
+            count = _record_count(frame)
+            if count is None:
+                return None
+            total += count
+    return total
+
+
 def _record_count(data: object) -> int | None:
     """Record count; None when the data were not found or have no length."""
     if data is None or not hasattr(data, "__len__"):
@@ -82,7 +239,11 @@ def _record_count(data: object) -> int | None:
 
 def retrieval_status(data: object) -> tuple[str, str]:
     """Return (records, status) cells; missing data never read as 0 or Available."""
-    count = _record_count(data)
+    return count_status(_record_count(data))
+
+
+def count_status(count: int | None) -> tuple[str, str]:
+    """(records, status) cells for a record count; None means not found."""
     if count is None:
         return "Not established", "[yellow]Not found[/yellow]"
     if count == 0:
@@ -120,7 +281,7 @@ def analyze(
     api: Optional[str] = typer.Option(  # noqa: B008
         None, "--api", "-a", help="API number to analyze (10 or 12 digit)"
     ),
-    output: Optional[Path] = typer.Option(  # noqa: B008
+    output: Path = typer.Option(  # noqa: B008
         Path("./reports"),  # noqa: B008
         "--output",
         "-o",
@@ -131,10 +292,10 @@ def analyze(
     ),
 ) -> None:
     """
-    Analyze BSEE well and production data.
+    Analyze BSEE wells and drilling timelines.
 
-    Performs comprehensive analysis on wells, production, and drilling data
-    for the specified block, field, lease, or API number.
+    Select wells by decimal block, field or lease text, or API10/API12 digits.
+    Omit unused selectors. Output is a directory path and verbose is a flag.
 
     Examples:
         worldenergydata bsee analyze --block 759
@@ -142,7 +303,8 @@ def analyze(
         worldenergydata bsee analyze --api 608114001200
     """
     try:
-        # Validate inputs
+        if not isinstance(output, Path) or type(verbose) is not bool:
+            raise TypeError("Expected an output directory and a verbose flag")
         if not any([block, field, lease, api]):
             console.print(
                 "[red]Error:[/red] At least one of --block, --field, --lease, or --api is required"
@@ -168,9 +330,6 @@ def analyze(
             Panel(params_table, title="Analysis Parameters", border_style="cyan")
         )
 
-        # Create output directory
-        output.mkdir(parents=True, exist_ok=True)
-
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
@@ -186,32 +345,27 @@ def analyze(
                     task, advance=20, description="[cyan]Loading BSEE module..."
                 )
 
-                # Build configuration
-                cfg = {
-                    "basename": "bsee",
-                    "data": {
-                        "block": block,
-                        "field": field,
-                        "lease": lease,
-                        "api": api,
-                        "refresh": False,
-                    },
-                    "analysis": {
-                        "flag": True,
-                    },
-                    "output": str(output),
-                    "meta": {
-                        "mode": "legacy",
-                    },
-                }
-
-                progress.update(
-                    task, advance=30, description="[cyan]Running analysis..."
-                )
-
-                # Run the analysis through BSEE router
-                bsee_instance = BSEEModule()
-                result_cfg = bsee_instance.router(cfg)
+                # The loader writes Data/<API>.csv only for matches. Never
+                # let a previous run supply that file for a missing well.
+                with TemporaryDirectory() as working_dir:
+                    cfg = _query_config(
+                        Path(working_dir),
+                        api=api,
+                        block=block,
+                        field=field,
+                        lease=lease,
+                    )
+                    cfg["analysis"] = {"flag": True}
+                    progress.update(
+                        task, advance=30, description="[cyan]Running analysis..."
+                    )
+                    result_cfg = BSEEModule().router(cfg)
+                    # Copy files only, preserving existing directory permissions.
+                    for source in Path(working_dir).rglob("*"):
+                        if source.is_file():
+                            target = output / source.relative_to(working_dir)
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copyfile(source, target)
 
                 progress.update(
                     task, advance=50, description="[cyan]Completing analysis..."
@@ -235,7 +389,7 @@ def analyze(
         raise
     except Exception as e:
         console.print(f"[red]Error:[/red] {str(e)}")
-        if verbose:
+        if verbose is True:
             import traceback
 
             console.print(f"[dim]{traceback.format_exc()}[/dim]")
@@ -391,6 +545,8 @@ def report(
                     if result.get("error"):
                         console.print(f"[dim]Error: {result.get('error')}[/dim]")
 
+                    raise typer.Exit(1)
+
                 if verbose:
                     console.print(f"\n[dim]Report result: {result}[/dim]")
 
@@ -400,9 +556,12 @@ def report(
                     f"[yellow]Warning:[/yellow] Could not import report module: {e}"
                 )
                 console.print("[dim]Ensure all dependencies are installed.[/dim]")
+                raise typer.Exit(1) from e
 
         console.print(f"[dim]Output directory: {output}[/dim]")
 
+    except typer.Exit:
+        raise
     except Exception as e:
         console.print(f"[red]Error:[/red] {str(e)}")
         if verbose:
@@ -484,24 +643,17 @@ def data(
 
                 bsee_data_module = BSEEData()
 
-                # Build configuration
-                cfg = {
-                    "basename": "bsee",
-                    "data": {
-                        "block": block,
-                        "lease": lease,
-                        "api": api,
-                        "refresh": False,
-                    },
-                    "meta": {
-                        "mode": "legacy",
-                    },
-                }
-
                 progress.update(task, advance=40, description="[cyan]Fetching data...")
 
-                # Route through BSEE data
-                cfg, data_result = bsee_data_module.router(cfg)
+                with TemporaryDirectory() as working_dir:
+                    cfg = _query_config(
+                        Path(working_dir),
+                        api=api,
+                        block=block,
+                        lease=lease,
+                        production=data_type == DataType.production,
+                    )
+                    cfg, data_result = bsee_data_module.router(cfg)
 
                 progress.update(
                     task, advance=30, description="[cyan]Processing results..."
@@ -509,7 +661,17 @@ def data(
 
                 # Display results
                 well_data = data_result.get("well_data")
-                production_data = data_result.get("production_data")
+                # Each CLI query builds one group. Count the wells inside it.
+                if (
+                    isinstance(well_data, list)
+                    and well_data
+                    and isinstance(well_data[0], list)
+                ):
+                    well_data = well_data[0]
+                production_requested = data_type == DataType.production
+                production_count = _production_record_count(
+                    data_result.get("production_data")
+                )
 
                 results_table = Table(
                     title="Data Retrieved", show_header=True, header_style="bold cyan"
@@ -518,10 +680,14 @@ def data(
                 results_table.add_column("Records", justify="right")
                 results_table.add_column("Status")
 
-                retrieval_rows = [
-                    ("Well Data", *retrieval_status(well_data)),
-                    ("Production Data", *retrieval_status(production_data)),
-                ]
+                retrieval_rows = [("Well Data", *retrieval_status(well_data))]
+                if production_requested:
+                    retrieval_rows.append(
+                        (
+                            "Production Data",
+                            *count_status(production_count),
+                        )
+                    )
                 for label, count_text, status_text in retrieval_rows:
                     results_table.add_row(label, count_text, status_text)
 
@@ -540,9 +706,11 @@ def data(
                         },
                         # None means not found; 0 means found and empty.
                         "well_data_count": _record_count(well_data),
-                        "production_data_count": _record_count(production_data),
                         "retrieved_at": datetime.now().isoformat(),
                     }
+                    if production_requested:
+                        # Rows summed over every well's production frame.
+                        output_data["production_data_count"] = production_count
                     with open(output, "w") as f:
                         json.dump(output_data, f, indent=2, default=str)
                     console.print(f"[dim]Data saved to: {output}[/dim]")
@@ -552,6 +720,7 @@ def data(
                 console.print(
                     f"[yellow]Warning:[/yellow] Could not import BSEE data module: {e}"
                 )
+                raise typer.Exit(1) from e
 
         console.print(retrieval_closing_line(retrieval_rows))
 
@@ -1085,6 +1254,9 @@ def refresh(
             f"{registry_args[0]} is only supported with --type all"
         )
 
+    if data_type in (DataType.block, DataType.lease):
+        raise typer.BadParameter(f"Refresh does not support --type {data_type.value}")
+
     if data_type == DataType.all:
         script = Path(__file__).resolve().parents[4] / "scripts" / "refresh_bsee_all.py"
         if not script.is_file():
@@ -1179,12 +1351,34 @@ def refresh(
                     description=f"[cyan]Refreshing {data_type.value} data...",
                 )
 
+                target = None
+                if not use_enhanced:
+                    cfg["parameters"] = _legacy_config()["parameters"]
+                    paths = cfg["parameters"]["filepath"]
+                    target = paths[
+                        "apm" if data_type == DataType.well else "production"
+                    ]
+                    if data_type == DataType.well and Path(target["zip"]).is_dir():
+                        Path(target["bin"]).mkdir(parents=True, exist_ok=True)
+                    before = _bin_snapshot(Path(target["bin"]))
+
                 # Run refresh
                 result_cfg, _ = refresh_module.router(cfg)
 
                 progress.update(
                     task, advance=50, description="[cyan]Completing refresh..."
                 )
+
+                if target is not None:
+                    after = _bin_snapshot(Path(target["bin"]))
+                    written = [p for p, mark in after.items() if before.get(p) != mark]
+                    if not written:
+                        console.print(
+                            f"\n[red]Error:[/red] {data_type.value} refresh wrote no "
+                            f"binary files from {target['zip']}"
+                        )
+                        raise typer.Exit(1)
+                    console.print(f"[dim]Binary files written: {len(written)}[/dim]")
 
                 console.print("\n[green]Data refresh completed successfully[/green]")
 
@@ -1223,6 +1417,16 @@ def stats(
     of wells, production records, and data freshness.
     """
     try:
+        data_dir = get_data_root() / "modules" / "bsee"
+    except DataNotFoundError as e:
+        # An explicit WED_DATA_ROOT that does not resolve is an error, never a
+        # silent fallback to the project's own data directory.
+        if os.environ.get("WED_DATA_ROOT"):
+            console.print(f"[red]Error:[/red] {e}")
+            raise typer.Exit(1) from e
+        data_dir = get_data_root_safe() / "modules" / "bsee"
+
+    try:
         with Progress(
             SpinnerColumn(),
             TextColumn("[progress.description]{task.description}"),
@@ -1246,21 +1450,14 @@ def stats(
                 )
 
                 # Check for data directories and count files
-                data_root = get_data_root()
-                data_dirs = [
-                    data_root / "bsee",
-                    data_root / "raw",
-                    data_root / "processed",
-                ]
-
                 total_files = 0
                 total_size = 0
-                for data_dir in data_dirs:
-                    if data_dir.exists():
-                        for f in data_dir.rglob("*"):
-                            if f.is_file():
-                                total_files += 1
-                                total_size += f.stat().st_size
+                for f in data_dir.rglob("*"):
+                    if f.is_file():
+                        total_files += 1
+                        total_size += f.stat().st_size
+                stats_data["data_files"] = total_files
+                stats_data["data_size_mb"] = total_size / 1_000_000
 
                 progress.update(
                     task, advance=40, description="[cyan]Gathering statistics..."
@@ -1272,10 +1469,6 @@ def stats(
 
                     _bsee_data = BSEEData()  # noqa: F841
                     stats_data["module_loaded"] = True
-                    # Note: Would need to actually query data to get real counts
-                    stats_data["data_files"] = total_files
-                    stats_data["data_size_mb"] = total_size / (1024 * 1024)
-
                 except ImportError:
                     pass
 
@@ -1316,13 +1509,12 @@ def stats(
         if verbose:
             table.add_row("", "")
             table.add_row("[dim]Data Directories[/dim]", "")
-            for data_dir in data_dirs:
-                status = (
-                    "[green]Exists[/green]"
-                    if data_dir.exists()
-                    else "[yellow]Not found[/yellow]"
-                )
-                table.add_row(f"  {data_dir}", status)
+            status = (
+                "[green]Exists[/green]"
+                if data_dir.exists()
+                else "[yellow]Not found[/yellow]"
+            )
+            table.add_row(f"  {data_dir}", status)
 
         console.print(table)
 

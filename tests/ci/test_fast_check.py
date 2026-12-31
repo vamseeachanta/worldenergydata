@@ -29,6 +29,10 @@ version = "25.1.0"
 [[package]]
 name = "isort"
 version = "6.0.1"
+
+[[package]]
+name = "flake8"
+version = "7.4.1"
 """
 # uv run --no-project --python 3.12 python ARGS -> python3 ARGS
 FAKE_UV = """#!/usr/bin/env bash
@@ -66,6 +70,7 @@ def repo(tmp_path: Path) -> Path:
     shutil.copy(SELECTOR, repo / "scripts" / "ci" / "select_lint_targets.py")
     _executable(repo / "scripts" / "test_changed.sh", 'echo "tests ran: $*"\n')
     (repo / "uv.lock").write_text(LOCK, encoding="utf-8")
+    (repo / ".flake8").touch()
     (repo / "src" / "old.py").write_text("x = 1\n", encoding="utf-8")
     _git(repo, "init", "-q", "-b", "main")
     _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A")
@@ -74,7 +79,9 @@ def repo(tmp_path: Path) -> Path:
     return repo
 
 
-def _run(repo: Path, *args: str) -> tuple[subprocess.CompletedProcess, list[str]]:
+def _run(
+    repo: Path, *args: str, ci=False
+) -> tuple[subprocess.CompletedProcess, list[str]]:
     bin_dir = repo.parent / "bin"
     bin_dir.mkdir(exist_ok=True)
     _executable(bin_dir / "uv", FAKE_UV)
@@ -86,8 +93,22 @@ def _run(repo: Path, *args: str) -> tuple[subprocess.CompletedProcess, list[str]
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
         "FAKE_LOG": str(log),
     }
+    command = ["bash", "scripts/ci/fast_check.sh", *args]
+    if ci:
+        steps = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"][
+            "lint"
+        ]["steps"]
+        lint = next(
+            s["run"] for s in steps if s.get("name", "").startswith("Run Black")
+        )
+        env.update(
+            MERGE_TIP="base",
+            RUNNER_TEMP=str(repo.parent),
+            PYTHON_VERSION_DEFAULT="3.12",
+        )
+        command = ["bash", "-c", lint]
     result = subprocess.run(
-        ["bash", "scripts/ci/fast_check.sh", *args],
+        command,
         cwd=repo,
         env=env,
         capture_output=True,
@@ -95,6 +116,29 @@ def _run(repo: Path, *args: str) -> tuple[subprocess.CompletedProcess, list[str]
     )
     calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
     return result, calls
+
+
+@pytest.mark.parametrize("ci", [True, False])
+def test_deleted_config_selects_full_lint(repo, ci):
+    _git(repo, "rm", ".flake8")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "delete")
+    result, calls = _run(repo, "--format-only", "base", ci=ci)
+    assert result.returncode == 0, result.stderr
+    assert "black==25.1.0 --check --diff src/ tests/" in calls
+
+
+@pytest.mark.parametrize("ci", [True, False])
+def test_git_preserves_non_ascii_lint_paths(repo, ci):
+    (repo / "src/café.py").write_text("import os\n", encoding="utf-8")
+    _git(repo, "add", "src/café.py")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "add")
+    result, calls = _run(repo, "--format-only", "base", ci=ci)
+    assert result.returncode == 0, result.stderr
+    assert "black==25.1.0 --check --diff src/café.py" in calls
+    if ci:
+        assert any(
+            c.startswith("flake8==") and c.endswith(" src/café.py") for c in calls
+        )
 
 
 def test_checks_only_changed_files_at_the_locked_versions(repo: Path) -> None:

@@ -36,7 +36,15 @@ from __future__ import annotations
 import calendar
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal, Inexact, Rounded, localcontext
+from decimal import (
+    ROUND_HALF_EVEN,
+    Context,
+    Decimal,
+    DivisionByZero,
+    InvalidOperation,
+    Overflow,
+    localcontext,
+)
 
 from .sttm_prices import STTMPriceInspection
 
@@ -52,6 +60,13 @@ MEAN_PRECISION = 28
 #: Significant digits of the addition. Wide enough that the sum of a month of
 #: published prices is exact (a published price carries a few decimal places).
 SUM_PRECISION = 200
+_SUM_CONTEXT = Context(
+    prec=SUM_PRECISION,
+    rounding=ROUND_HALF_EVEN,
+    Emin=-999999,
+    Emax=999999,
+    traps=[InvalidOperation, DivisionByZero, Overflow],
+)
 
 _ROUNDING = (
     "Exact decimal addition; the daily mean divides at 28 significant digits "
@@ -169,13 +184,7 @@ def monthly_hub_prices(
         if basis == "month_end":
             prices[month] = rows[-1][1]
         else:
-            # Exact addition, then one division at a fixed precision. The
-            # caller's active context (a reduced precision, an Inexact or
-            # Rounded trap) must not reach this arithmetic.
-            with localcontext() as context:
-                context.prec = SUM_PRECISION
-                context.traps[Inexact] = False
-                context.traps[Rounded] = False
+            with localcontext(_SUM_CONTEXT) as context:
                 total = Decimal(0)
                 for _, value, _ in rows:
                     total += value
