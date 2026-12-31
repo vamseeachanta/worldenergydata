@@ -127,28 +127,48 @@ _CLEANED_FIELDS = {
 _COORD_SCALE = Decimal("1E-7")  # scale of Location.latitude and longitude
 
 
-def _row_id(populated: Dict[str, str], parsed: Dict[str, Any]) -> str:
-    """Hash every populated field, using stored values for numbers and dates.
+def _stored(value: Any) -> str:
+    """Text of a cleaned date, count or coordinate at its stored scale."""
+    if isinstance(value, Decimal):
+        # Stored as Numeric(10, 7); the cleaner clamps to a bare limit.
+        value = value.quantize(_COORD_SCALE)
+    return str(abs(value) if value == 0 else value)
 
-    So 3, 3.0, 03 and "3 " (or -0 and 0) give one ID, and so do 90 and 95
-    latitude (both stored as 90.0000000), while any other
-    field, including unmapped details, counts by its stripped text.
+
+def _row_id(populated: Dict[str, str], parsed: Dict[str, Any]) -> str:
+    """Hash every populated field by meaning, not by spelling or header.
+
+    A mapped field is keyed by its FIELD_MAPPINGS name, so DEATHS and
+    FATALITIES (or DATE and INCIDENT_DATE) give one ID. Dates, counts and
+    coordinates count by their stored value: 3, 3.0, 03 and "3 " (or -0
+    and 0) match, and so do 90 and 95 latitude (both stored as 90.0000000).
+    A POSITION that parsed into coordinates counts as those coordinates,
+    so "40,-60", "40.0, -60.00" and separate LATITUDE and LONGITUDE
+    columns match. Other fields count by their stripped text, keyed by
+    header: unmapped details, and an alias shadowed by a later alias of
+    the same field.
     """
     used = {}
     for field, target in FIELD_MAPPINGS.items():
         if field in populated:
             used[target] = field  # the last mapped field wins, as in parse_record
-    row = {}
+    mapped: Dict[str, str] = {}
+    other: Dict[str, str] = {}
     for field, value in populated.items():
         target = FIELD_MAPPINGS.get(field)
-        if target in _CLEANED_FIELDS and used[target] == field:
-            cleaned = parsed[target]
-            if isinstance(cleaned, Decimal):
-                # Stored as Numeric(10, 7); the cleaner clamps to a bare limit.
-                cleaned = cleaned.quantize(_COORD_SCALE)
-            row[field] = str(abs(cleaned) if cleaned == 0 else cleaned)
+        if target is None or used[target] != field:
+            other[field] = value.strip()
+        elif target == "position" and "latitude" not in used and isinstance(
+            parsed.get("latitude"), Decimal
+        ):
+            # parse_record filled both coordinates from this position.
+            mapped["latitude"] = _stored(parsed["latitude"])
+            mapped["longitude"] = _stored(parsed["longitude"])
+        elif target in _CLEANED_FIELDS:
+            mapped[target] = _stored(parsed[target])
         else:
-            row[field] = value.strip()
+            mapped[target] = value.strip()
+    row = {"mapped": mapped, "other": other}
     digest = hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()
     return f"IMO-{digest}"
 
@@ -277,8 +297,10 @@ class IMOGISISImporter(BaseImporter):
                 Counts, coordinates and dates must clean to finite values,
                 or the row is skipped. Without a reference, every populated
                 field identifies the casualty, including fields outside
-                FIELD_MAPPINGS: dates, counts and coordinates by their
-                cleaned (stored) value, other fields by their stripped text.
+                FIELD_MAPPINGS. Mapped fields count under their mapped
+                name, so equivalent header aliases match; dates, counts,
+                coordinates and a parsed POSITION count by their cleaned
+                (stored) value; other fields by their stripped text.
 
         Returns:
             Parsed record dictionary or None if invalid

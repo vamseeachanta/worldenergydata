@@ -122,7 +122,14 @@ def test_imo_replay_ignores_blank_columns_but_keeps_source_details(
 )
 def test_imo_rejects_invalid_csv_cells(tmp_path, test_session, value):
     importer = IMOGISISImporter(tmp_path / "imo.csv", test_session)
-    for field in ("REFERENCE", "DATE", "FATALITIES", "EVENT DETAIL"):
+    for field in (
+        "REFERENCE",
+        "DATE",
+        "FATALITIES",
+        "DEATHS",
+        "POSITION",
+        "EVENT DETAIL",
+    ):
         assert importer.parse_record({"DATE": "2025-04-01", field: value}) is None
 
 
@@ -306,3 +313,86 @@ def test_imo_rejects_non_finite_counts_and_coordinates(tmp_path, test_session, v
     importer = IMOGISISImporter(tmp_path / "imo.csv", test_session)
     for field in ("FATALITIES", "INJURIES", "MISSING", "LATITUDE", "LONGITUDE"):
         assert importer.parse_record({"DATE": "2025-04-01", field: value}) is None
+
+
+def _import_fatalities(source, session, text):
+    source.write_text(text)
+    stats = IMOGISISImporter(source, session).import_data()
+    total = sum(row.fatalities for row in session.query(Incident))
+    return stats["imported"], stats["duplicates"], total
+
+
+@pytest.mark.parametrize(
+    "first, second",
+    [
+        ('"40,-60"', '"40.0, -60.00"'),
+        ('"40 00 N, 060 00 W"', '"40,-60"'),
+        ('"40 00 N, 060 00 W"', '"40.0000000; -60"'),
+    ],
+)
+def test_equivalent_imo_positions_count_once(tmp_path, test_session, first, second):
+    header = "DATE,VESSEL_NAME,CASUALTY_TYPE,FATALITIES,POSITION\n"
+    row = "2025-04-01,Alpha,Collision,3,"
+    source = tmp_path / "imo.csv"
+    text = f"{header}{row}{first}\n{row}{second}\n"
+    assert _import_fatalities(source, test_session, text) == (1, 1, 3)
+    # A separate replay of either spelling is a duplicate too.
+    for spelling in (first, second):
+        text = f"{header}{row}{spelling}\n"
+        assert _import_fatalities(source, test_session, text) == (0, 1, 3)
+
+
+def test_imo_position_matches_separate_coordinate_columns(tmp_path, test_session):
+    source = tmp_path / "imo.csv"
+    text = 'DATE,VESSEL_NAME,FATALITIES,POSITION\n2025-04-01,Alpha,3,"40,-60"\n'
+    assert _import_fatalities(source, test_session, text) == (1, 0, 3)
+    text = "DATE,VESSEL_NAME,FATALITIES,LATITUDE,LONGITUDE\n2025-04-01,Alpha,3,40,-60\n"
+    assert _import_fatalities(source, test_session, text) == (0, 1, 3)
+
+
+@pytest.mark.parametrize(
+    "second",
+    ['"40.5,-60"', '"40,-60.5"', '"40 30 N, 060 00 W"', '"40 00 S, 060 00 W"'],
+)
+def test_different_imo_positions_stay_distinct(tmp_path, test_session, second):
+    header = "DATE,VESSEL_NAME,FATALITIES,POSITION\n"
+    source = tmp_path / "imo.csv"
+    text = f'{header}2025-04-01,Alpha,3,"40,-60"\n2025-04-01,Alpha,3,{second}\n'
+    assert _import_fatalities(source, test_session, text) == (2, 0, 6)
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ("FATALITIES", "DEATHS"),
+        ("DATE", "INCIDENT_DATE"),
+        ("LATITUDE", "LAT"),
+        ("VESSEL_NAME", "SHIP_NAME"),
+    ],
+)
+def test_imo_replay_with_an_equivalent_alias_counts_once(
+    tmp_path, test_session, old, new
+):
+    header = "DATE,VESSEL_NAME,LATITUDE,LONGITUDE,FATALITIES"
+    source = tmp_path / "imo.csv"
+    text = f"{header}\n2025-04-01,Alpha,40,-60,3\n"
+    assert _import_fatalities(source, test_session, text) == (1, 0, 3)
+    text = f"{header.replace(old, new)}\n2025-04-01,Alpha,40,-60,3\n"
+    assert _import_fatalities(source, test_session, text) == (0, 1, 3)
+
+
+def test_imo_shadowed_alias_stays_a_substantive_field(tmp_path, test_session):
+    # DEATHS wins as fatalities; a differing FATALITIES cell is still kept.
+    source = tmp_path / "imo.csv"
+    text = "DATE,VESSEL_NAME,DEATHS\n2025-04-01,Alpha,3\n"
+    assert _import_fatalities(source, test_session, text) == (1, 0, 3)
+    text = "DATE,VESSEL_NAME,FATALITIES,DEATHS\n2025-04-01,Alpha,4,3\n"
+    assert _import_fatalities(source, test_session, text) == (1, 0, 6)
+
+
+def test_imo_unmapped_header_named_like_a_field_stays_distinct(tmp_path, test_session):
+    # A raw header spelled as a canonical name is not that field.
+    importer = IMOGISISImporter(tmp_path / "imo.csv", test_session)
+    plain = importer.parse_record({"DATE": "2025-04-01", "FATALITIES": "3"})
+    odd = importer.parse_record({"DATE": "2025-04-01", "fatalities": "3"})
+    assert plain["source_incident_id"] != odd["source_incident_id"]
