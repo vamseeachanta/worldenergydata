@@ -432,3 +432,25 @@ class TestQueryValidation:
 
     def test_metric_conversion_constant_is_exact(self):
         assert FT_PER_M == pytest.approx(1 / 0.3048)
+
+
+@pytest.mark.parametrize("depth", [float("nan"), float("inf"), True])
+def test_invalid_depth_cannot_score(depth):
+    with pytest.raises(ValueError, match="water_depth_m"):
+        find_analogs(water_depth_m=depth)
+
+
+@pytest.mark.parametrize(
+    "field", ["region", "development_system", "status", "water_depth_class"]
+)
+@pytest.mark.parametrize("blank", ["", "  "])
+def test_blank_criterion_cannot_dilute_score(field, blank):
+    query = {"region": "gulf_of_mexico", "status": "producing", field: blank}
+    with pytest.raises(ValueError, match=field):
+        find_analogs(**query)
+
+
+@pytest.mark.parametrize("limit", [True, 2.0])
+def test_limit_requires_integer(limit):
+    with pytest.raises(ValueError, match="limit"):
+        find_analogs(region="gulf_of_mexico", limit=limit)

@@ -114,3 +114,21 @@ def test_non_http_resource_locators_are_rejected(url):
                 },
             }
         )
+
+
+@pytest.mark.parametrize("resources", [None, [None]])
+def test_invalid_resource_collection_is_rejected(resources):
+    with pytest.raises(ValueError, match="resources"):
+        discover_resources(
+            {"success": True, "result": {"id": "P", "resources": resources}}
+        )
+
+
+@pytest.mark.parametrize("resource_id", [" ", 2])
+def test_csv_ids_must_be_nonblank_strings_before_sorting(resource_id):
+    csv = {"format": "CSV", "url": "https://example.org/file.csv", "size": 10}
+    resources = [dict(csv, id="x"), dict(csv, id=resource_id)]
+    with pytest.raises(ValueError, match="resource id"):
+        discover_resources(
+            {"success": True, "result": {"id": "P", "resources": resources}}
+        )

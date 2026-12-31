@@ -17,7 +17,7 @@ from worldenergydata.modules.state_regulators.colorado_ecmc.parsers import (
     read_production_csv,
     read_wells_shapefile,
 )
-from worldenergydata.modules.state_regulators.fetch.http import urlopen
+from worldenergydata.modules.state_regulators.fetch.http import save_download, urlopen
 
 
 def load_config(config_path: str | Path) -> dict:
@@ -38,22 +38,14 @@ def download_source(url: str, destination: str | Path, timeout: int = 120) -> di
     """Download one direct-source file and return response/file metadata."""
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
-    digest = hashlib.sha256()
-    size = 0
-    with urlopen(url, timeout=timeout) as response, path.open("wb") as handle:
-        while True:
-            chunk = response.read(1 << 20)
-            if not chunk:
-                break
-            handle.write(chunk)
-            digest.update(chunk)
-            size += len(chunk)
+    with urlopen(url, timeout=timeout) as response:
+        size, checksum = save_download(response, path)
         headers = response.headers
         return {
             "url": url,
             "path": str(path),
             "size_bytes": size,
-            "sha256": digest.hexdigest(),
+            "sha256": checksum,
             "last_modified": headers.get("Last-Modified"),
             "etag": headers.get("ETag"),
             "downloaded_at": datetime.now(timezone.utc).isoformat(),

@@ -3,6 +3,7 @@ Performance analysis for test execution metrics.
 """
 
 from datetime import datetime, timedelta, timezone
+from statistics import mean, stdev
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -30,45 +31,46 @@ class PerformanceAnalyzer:
         Analyze performance trends over time.
 
         Args:
-            days: Number of days to analyze
+            days: Positive Python integer or integral float.
 
         Returns:
-            Dictionary with trend analysis
+            Compare the last seven recorded days with earlier days. Count
+            skips for activity only. Return no_data without measurements,
+            and None for an empty timing window or an undefined change.
         """
+        days = _integer(days, "days")
         trends = self.db.get_performance_trends(days)
 
-        if trends.empty:
-            return {"status": "no_data", "message": "No test execution data available"}
+        if trends.empty or trends["avg_duration"].isna().all():
+            return {"status": "no_data", "message": "No measured test durations"}
 
-        # Calculate trend metrics
-        trends = trends.sort_values("date")
+        # Keep the positions of skip-only days without fitting their setup times.
+        trends = trends.sort_values("date", ignore_index=True)
+        measured = trends["avg_duration"].dropna()
+        duration_trend = (
+            np.polyfit(measured.index, measured.values, 1)[0]
+            if len(measured) > 1
+            else 0.0
+        )
 
         if len(trends) < 2:
-            duration_trend = 0.0
             success_trend = 0.0
         else:
-            # Duration trend
-            duration_trend = np.polyfit(
-                range(len(trends)), trends["avg_duration"].values, 1
-            )[0]
-
-            # Success rate trend
             success_trend = np.polyfit(
                 range(len(trends)), trends["success_rate"].values, 1
             )[0]
 
-        # Identify performance changes
-        recent_avg = trends.tail(7)["avg_duration"].mean()
-        historical_avg = (
-            trends.head(len(trends) - 7)["avg_duration"].mean()
-            if len(trends) > 7
-            else recent_avg
-        )
+        def per_run(window: pd.DataFrame) -> Optional[float]:
+            count = (window["total_tests"] - window["skipped_tests"]).sum()
+            return float(window["total_duration"].sum() / count) if count else None
+
+        recent_avg = per_run(trends.tail(7))
+        historical_avg = per_run(trends.iloc[:-7]) if len(trends) > 7 else recent_avg
 
         performance_change = (
             ((recent_avg - historical_avg) / historical_avg * 100)
-            if historical_avg > 0
-            else 0
+            if historical_avg and recent_avg is not None
+            else None
         )
 
         return {
@@ -76,14 +78,14 @@ class PerformanceAnalyzer:
             "total_days": len(trends),
             "total_tests_run": int(trends["total_tests"].sum()),
             "avg_daily_tests": float(trends["total_tests"].mean()),
-            "avg_test_duration": float(trends["avg_duration"].mean()),
+            "avg_test_duration": per_run(trends),
             "duration_trend": "increasing" if duration_trend > 0 else "decreasing",
             "duration_trend_rate": float(duration_trend),
             "success_rate_trend": "improving" if success_trend > 0 else "declining",
             "success_rate_trend_rate": float(success_trend),
-            "recent_performance_change": float(performance_change),
-            "recent_avg_duration": float(recent_avg),
-            "historical_avg_duration": float(historical_avg),
+            "recent_performance_change": performance_change,
+            "recent_avg_duration": recent_avg,
+            "historical_avg_duration": historical_avg,
         }
 
     def identify_slow_tests(self, percentile: float = 90) -> pd.DataFrame:
@@ -155,65 +157,59 @@ class PerformanceAnalyzer:
         Refused: booleans (NumPy included), NumPy integers, ``np.timedelta64``,
         NaN, infinity, None, masked, datetime, timedelta, complex and text.
         Skipped executions have no measured duration and are excluded before
-        the 50-run history limit and the 10-run minimum are applied.
+        each 50-run sample limit and the 10-run minimum are applied.
 
         Returns:
-            List of regression details
+            Regression details, with None for ratios whose denominator is zero.
+            Defined factors sort highest first, followed by zero baselines.
         """
         threshold_std = _number(threshold_std, "threshold_std")
         lookback_days = _integer(lookback_days, "lookback_days", 0)
         regressions = []
 
-        # Get all test statistics
+        cutoff = datetime.now(timezone.utc) - timedelta(days=lookback_days)
         stats = self.db.get_test_statistics()
 
-        for _, test_stat in stats.iterrows():
-            test_name = test_stat["test_name"]
-
-            # Get recent history
-            history = self.db.get_measured_history(
-                test_name, test_stat["module"], limit=50
+        for test_name, module in stats[["test_name", "module"]].itertuples(
+            index=False, name=None
+        ):
+            historical, recent = self.db.get_regression_samples(
+                test_name, cutoff, module=module
             )
-
-            if len(history) < 10:  # Need enough data for statistics
+            if (
+                recent.empty
+                or len(historical) < 2
+                or len(historical) + len(recent) < 10
+            ):
                 continue
 
-            # Filter to recent executions
-            cutoff_date = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(
-                days=lookback_days
-            )
-            recent = history[history["timestamp"] > cutoff_date]
+            # Exact summation keeps repeated decimal timings at zero variance.
+            historical_mean = mean(historical)
+            historical_std = stdev(historical)
+            recent_mean = mean(recent)
 
-            if recent.empty:
-                continue
+            if recent_mean > historical_mean + (threshold_std * historical_std):
+                regressions.append(
+                    {
+                        "test_name": test_name,
+                        "module": module,
+                        "recent_avg": float(recent_mean),
+                        "historical_avg": float(historical_mean),
+                        "historical_std": float(historical_std),
+                        "regression_factor": (
+                            recent_mean / historical_mean if historical_mean else None
+                        ),
+                        "std_deviations": (
+                            (recent_mean - historical_mean) / historical_std
+                            if historical_std
+                            else None
+                        ),
+                        "recent_runs": len(recent),
+                        "historical_runs": len(historical),
+                    }
+                )
 
-            # Calculate if recent performance is worse
-            historical = history[history["timestamp"] <= cutoff_date]
-
-            if not historical.empty:
-                historical_mean = historical["duration"].mean()
-                historical_std = historical["duration"].std()
-                recent_mean = recent["duration"].mean()
-
-                if recent_mean > historical_mean + (threshold_std * historical_std):
-                    regressions.append(
-                        {
-                            "test_name": test_name,
-                            "module": test_stat["module"],
-                            "recent_avg": float(recent_mean),
-                            "historical_avg": float(historical_mean),
-                            "historical_std": float(historical_std),
-                            "regression_factor": float(recent_mean / historical_mean),
-                            "std_deviations": float(
-                                (recent_mean - historical_mean) / historical_std
-                            ),
-                            "recent_runs": len(recent),
-                            "historical_runs": len(historical),
-                        }
-                    )
-
-        # Sort by regression factor
-        regressions.sort(key=lambda x: x["regression_factor"], reverse=True)
+        regressions.sort(key=lambda x: x["regression_factor"] or 0, reverse=True)
 
         return regressions
 

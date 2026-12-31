@@ -346,6 +346,31 @@ def test_display_units_match_the_model_without_changing_values(report):
     )
 
 
+def test_annual_mirr_keeps_zero_receipt_years(tmp_path):
+    run = builder.run_portfolio(
+        ["anchor"], project_years=10, plateau_years=8, annual_decline=1.0
+    )
+    report = builder.assemble_comprehensive_report(["anchor"], economics_run=run)
+    # Eight year-end receipts keep earning 6% until the end of year ten.
+    terminal = sum(1266.09375 * 1.06 ** (10 - year) for year in range(1, 9))
+    expected = (terminal / 5600) ** (1 / 10) - 1
+    assert run.results[0].mirr_annual == pytest.approx(expected)
+    markdown = builder.render_markdown(report, tmp_path / "report.md").read_text()
+    html = builder.render_html(report, tmp_path / "report.html").read_text()
+    assert "| 9.7 |" in markdown
+    assert "<td>9.7</td>" in html
+
+
+@pytest.mark.parametrize("render", [builder.render_markdown, builder.render_html])
+def test_custom_royalty_cites_the_scenario_input(tmp_path, render):
+    run = builder.run_portfolio(["anchor"], royalty_rate=0.20)
+    report = builder.assemble_comprehensive_report(["anchor"], economics_run=run)
+    text = render(report, tmp_path / "report").read_text()
+    assert "Royalty 20.0%" in text
+    assert "#run_portfolio.royalty_rate" in text
+    assert "Royalty 12.5%" not in text
+
+
 def test_annual_mirr_requires_consistent_cashflow_periods(report, tmp_path):
     import re
 

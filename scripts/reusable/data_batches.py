@@ -24,10 +24,18 @@ Inventory uses the recorded decisions directly and dates the summary by the
 latest check or pull. Review the diff before writing.
 
 Accepted input: every cell is printable text without surrounding spaces and
-is not a pandas or YAML missing-value marker (MISSING). YAML null, booleans,
-dates and any non-text value are refused. A ft_in value is "F ft I in" with
-I below 12 and a positive total. A write refuses outputs built from a file
-that has changed since, so overlapping builds cannot drop each other's rows.
+is not a pandas or YAML missing-value marker (MISSING). The YAML loader keeps
+numbers and dates as text. The expander converts CASING_SHEAR_RAM booleans
+to "True" or "False". Other boolean cells and nulls are refused. A ft_in
+value is "F ft I in" with I below 12 and a positive total.
+Batches use a temporary checkout lock to compare outputs, including previews.
+Unchanged files, including a catalog with no additions, are checked again
+after staging and before reporting success. Retry after a competing writer
+finishes. Writes need hard-link support.
+A conflicting save stops publication. Rollback leaves edited targets in
+place and moves unchanged new files to NAME.rollback-<id>. Displaced files
+stay at NAME.displaced-<id> even when restored by hard link. Review these
+files after all writers have closed them.
 """
 
 from __future__ import annotations
@@ -49,6 +57,11 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
 
 import yaml
+
+if __package__:
+    from ._publication import publish, require
+else:  # Direct script execution
+    from _publication import publish, require
 
 FLEET = Path("packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet")
 CURATED = FLEET / "_data/curated"
@@ -74,11 +87,6 @@ NUMERIC = {
     for k in RISER
     if k.endswith(("_IN", "_FT", "_KIPS", "_PCT", "_PSI", "_COUNT", "_DEG"))
 }
-
-
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
 
 
 class ReviewedLoader(yaml.SafeLoader):
@@ -388,6 +396,15 @@ def read(path):
 
 
 def build(root, data):
+    """Plan all outputs for a resolved checkout Path and reviewed batch dict.
+
+    The module help describes the observation and riser schemas and cell types.
+    """
+    require(
+        isinstance(root, Path) and root.resolve() == root and root.is_dir(),
+        "expected a resolved checkout root",
+    )
+    require(isinstance(data, dict), "expected a batch mapping")
     riser = "riser_components" in data
     fields(
         data,
@@ -437,15 +454,14 @@ def build(root, data):
 
     test = root / CHECKS / f"test_data_batch_{slug}.py"
     checks = regression_test(path.name, batch, riser)
-    require(
-        not test.exists() or read(test) == checks, f"existing test differs: {test.name}"
-    )
-    outputs = {test: (read(test) if test.exists() else None, checks)}
-    if additions.tell():
-        outputs[path] = (
-            original,
-            original + ("" if original.endswith("\n") else eol) + additions.getvalue(),
-        )
+    base = current(test)
+    require(base in (None, checks), f"existing test differs: {test.name}")
+    outputs = {test: (base, checks)}
+    # Even an already present row may belong to a writer that rolls back.
+    suffix = additions.getvalue()
+    if suffix and not original.endswith("\n"):
+        suffix = eol + suffix
+    outputs[path] = (original, original + suffix)
     if riser:
         loader = root / FLEET / "loaders/drilling_riser_loader.py"
         base = read(loader)
@@ -581,61 +597,94 @@ def current(path):
     return read(path) if path.exists() else None
 
 
-def stale(outputs):
-    """Refuse outputs whose target changed after they were built from it."""
-    for path, (base, content) in outputs.items():
-        now = current(path)
-        require(
-            now in (base, content),
-            f"{path.name} changed since the build read it; build again",
-        )
-
-
 def write(root, outputs, dry):
-    """Write {absolute path: (text read at build or None, new text)}."""
+    """Publish build or inventory outputs under a resolved checkout directory.
+
+    Map resolved Paths to (original text or None for absence, new text).
+    File text must be nonblank UTF-8 without NULs or a lone missing marker.
+    A Python bool selects whether to preview the diff instead of writing.
+    """
+    require(
+        isinstance(root, Path) and root.resolve() == root and root.is_dir(),
+        "expected a resolved checkout root",
+    )
+    require(isinstance(dry, bool), "dry must be a boolean")
     require(isinstance(outputs, dict), "expected build outputs")
-    changes = {}
     for path, pair in outputs.items():
         require(
-            isinstance(path, Path) and path.resolve() == path,
+            isinstance(path, Path) and root in path.parents and path.resolve() == path,
             f"unsafe output path {path}",
         )
         require(isinstance(pair, tuple) and len(pair) == 2, f"bad output {path}")
         base, content = pair
-        require(base is None or isinstance(base, str), f"bad base {path}")
-        require(isinstance(content, str), f"bad content {path}")
-        before = current(path)
-        if before != content:
-            changes[path] = (before or "", content)
-    stale(outputs)
-    # Stage every file before replacing any target. A validation or staging
-    # failure must leave the catalog, documentation and tests in sync.
+        for field, text in (("base", base), ("content", content)):
+            if field == "base" and text is None:
+                continue
+            require(
+                isinstance(text, str)
+                and text.strip() not in MISSING | {""}
+                and not re.search(r"[\x00\ud800-\udfff]", text),
+                f"bad {field} {path}",
+            )
+    # Decide what to stage only after the previous writer has committed or
+    # rolled back. Its provisional test might already match our desired text.
     with ExitStack() as cleanup:
-        staged = {}
-        for path, (before, content) in changes.items():
-            name = path.relative_to(root).as_posix()
-            if dry:
+        if outputs:
+            lock = root / ".data_batches.lock"
+            lock.mkdir()
+            cleanup.callback(lock.rmdir)
+        changes = {}
+        unchanged = {}
+        observed = {}
+        for path, (base, content) in outputs.items():
+            before = observed[path] = current(path)
+            require(
+                before in (base, content),
+                f"{path.name} changed since the build read it; build again",
+            )
+            if before != content:
+                changes[path] = (before, content)
+            else:
+                unchanged[path] = content.encode("utf-8")
+
+        if dry:
+            # A preview publishes nothing, so recheck every observed state,
+            # absence included, after the last read and before any output.
+            for path, before in observed.items():
+                require(
+                    current(path) == before,
+                    f"{path.name} changed during the preview; retry",
+                )
+            for path, (before, content) in changes.items():
+                name = path.relative_to(root).as_posix()
                 sys.stdout.writelines(
                     difflib.unified_diff(
-                        before.splitlines(True),
+                        (before or "").splitlines(True),
                         content.splitlines(True),
                         fromfile=name,
                         tofile=name,
                     )
                 )
-                continue
+            if not changes:
+                print("No changes")
+            return
+
+        # Stage every file before replacing any target.
+        staged = {}
+        for path, (before, content) in changes.items():
             path.parent.mkdir(parents=True, exist_ok=True)
             with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
                 temp = Path(stream.name)
                 cleanup.callback(temp.unlink, missing_ok=True)
                 stream.write(content.encode("utf-8"))
-            if path.exists():
+            if before is not None:
                 temp.chmod(path.stat().st_mode & 0o777)
-            staged[path] = temp
-        # Check again just before replacing, after the slow staging step.
-        stale(outputs)
-        for path, temp in staged.items():
-            temp.replace(path)
+            staged[path] = (
+                temp,
+                before.encode("utf-8") if before is not None else None,
+            )
+        publish(staged, unchanged=unchanged)
+        for path in staged:
             print(f"Updated {path.relative_to(root).as_posix()}")
     if not changes:
         print("No changes")

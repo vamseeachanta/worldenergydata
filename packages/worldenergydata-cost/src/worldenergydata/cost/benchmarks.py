@@ -26,7 +26,11 @@ from worldenergydata.cost.reporting.benchmark_report import (
     facts_digest,
     percentile_summary,
 )
-from worldenergydata.cost.timeseries.dataset import SANCTIONED_CSV_COLUMNS
+from worldenergydata.cost.timeseries.dataset import (
+    SANCTIONED_CSV_COLUMNS,
+    _opt_float,
+    _opt_int,
+)
 from worldenergydata.cost.timeseries.schema import DisclosureConfidence, SourcePriority
 
 CSV_COLUMNS = (
@@ -107,7 +111,35 @@ def _bound_reason(basis):
 
 
 def _text(row, column):
-    return str(row.get(column, "") or "").strip()
+    value = row.get(column)
+    return "" if value is None or value is False else str(value).strip()
+
+
+def _missing_lineage(row, column):
+    # Lineage is textual evidence: a number (a zero-filled gap), a boolean,
+    # NaN, a date or any other non-string value is missing, not a source.
+    # CSV supplies every cell as text, so a serialized number ("0", "1.5e3",
+    # "inf") or boolean ("False") is missing too, exactly as its typed value.
+    if not isinstance(row.get(column), str):
+        return True
+    text = _text(row, column)
+    if text.casefold() in {
+        "",
+        "nan",
+        "na",
+        "n/a",
+        "null",
+        "none",
+        "<na>",
+        "true",
+        "false",
+    }:
+        return True
+    try:
+        _opt_float(text)
+    except ValueError:
+        return False
+    return True
 
 
 def _positive(row, column):
@@ -153,21 +185,22 @@ def _project_cost(row):
         raise ValueError(_text(row, "MATCH_EXCLUSION"))
     value = _positive(row, "CAPEX_USD_MM_2026")
     _positive(row, "ESCALATION_FACTOR")
+    if not _text(row, "INDEX_BASE_YEAR"):
+        raise ValueError("missing INDEX_BASE_YEAR")
     for column in (
         "INDEX_USED",
-        "INDEX_BASE_YEAR",
         "SOURCE_TITLE",
         "SOURCE_URL",
         "CAPEX_BASIS",
     ):
-        if not _text(row, column):
+        if _missing_lineage(row, column):
             raise ValueError(f"missing {column}")
     # Declared source qualifications are bounds, not observed point costs.
     bound = _bound_reason(_text(row, "CAPEX_BASIS"))
     if bound:
         raise ValueError(bound)
     if _text(row, "MATCH_METHOD").lower() == "unmatched":
-        if _text(row, "CATALOG_FIELD_IDS") or not _text(row, "MATCH_REASON"):
+        if _text(row, "CATALOG_FIELD_IDS") or _missing_lineage(row, "MATCH_REASON"):
             raise ValueError("unmatched crosswalk requires a reason and no field ID")
     else:
         for column in (
@@ -176,7 +209,7 @@ def _project_cost(row):
             "MATCH_CONFIDENCE",
             "MATCH_EVIDENCE",
         ):
-            if not _text(row, column):
+            if _missing_lineage(row, column):
                 raise ValueError(f"missing {column}")
     if not _public_url(_text(row, "SOURCE_URL")):
         raise ValueError("SOURCE_URL must be a public HTTP(S) source reference")
@@ -240,7 +273,10 @@ def build_benchmarks(projects):
                 {
                     "project_id": project_id,
                     "metric": "all",
-                    "reason": f"ambiguous duplicate project rows (n={identity_counts[project_id]}); no cost selected",
+                    "reason": (
+                        "ambiguous duplicate project rows "
+                        f"(n={identity_counts[project_id]}); no cost selected"
+                    ),
                     "capex_usd_mm_2026": _text(project, "CAPEX_USD_MM_2026"),
                     "source_url": _text(project, "SOURCE_URL"),
                 }
@@ -263,9 +299,14 @@ def build_benchmarks(projects):
         for metric, (column, multiplier, unit) in METRICS.items():
             try:
                 quantity = _positive(project, column)
+                if (
+                    column in {"WELL_COUNT", "TREE_QUANTITY"}
+                    and not quantity.is_integer()
+                ):
+                    raise ValueError(f"{column} must be a whole count")
                 if column == "TREE_QUANTITY":
                     for required in ("TREE_SOURCE_URL", "TREE_SOURCE_LOCATOR"):
-                        if not _text(project, required):
+                        if _missing_lineage(project, required):
                             raise ValueError(f"missing {required}")
                     if not _public_url(_text(project, "TREE_SOURCE_URL")):
                         raise ValueError("invalid TREE_SOURCE_URL")
@@ -336,6 +377,9 @@ def _read_csv(path):
             (f or "").lstrip("\ufeff").strip().upper()
             for f in (reader.fieldnames or ())
         )
+        duplicates = [name for name, n in Counter(fields).items() if n > 1]
+        if duplicates:
+            raise ValueError(f"Duplicate CSV headings: {', '.join(duplicates)}")
         reader.fieldnames = fields
         return fields, [
             {str(k).strip().upper(): v for k, v in r.items()} for r in reader
@@ -366,8 +410,7 @@ def _validate_project_metadata(fields, rows):
             if _text(row, column):
                 float(_text(row, column))
         for column in ("FID_YEAR", "FIRST_OIL_YEAR"):
-            if _text(row, column):
-                int(float(_text(row, column)))
+            _opt_int(_text(row, column))
         # A short CSV row reads as None; report it as missing, not a TypeError.
         for column in ("ACCESSED_DATE", "CONFIDENCE", "SOURCE_PRIORITY"):
             if not _text(row, column):
@@ -837,6 +880,11 @@ def write_benchmarks(data_dir, output_dir, report_date, projects_path=None):
         "csv": output_dir / "unit_cost_benchmarks.csv",
         "html": output_dir / "unit_cost_benchmarks.html",
     }
+    for output in paths.values():
+        if output.exists() and any(
+            output.samefile(path) for path in input_paths.values()
+        ):
+            raise ValueError(f"{output.name} would overwrite an input")
     with paths["csv"].open("w", encoding="utf-8", newline="\n") as stream:
         writer = csv.DictWriter(stream, fieldnames=CSV_COLUMNS, lineterminator="\n")
         writer.writeheader()

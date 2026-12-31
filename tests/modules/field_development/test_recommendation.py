@@ -4,6 +4,9 @@
 
 from __future__ import annotations
 
+import numpy as np
+import pytest
+
 from worldenergydata.field_development import (
     ConceptType,
     CriteriaWeights,
@@ -219,3 +222,111 @@ def test_thresholds_override_changes_tieback_attractiveness():
         if s.concept_type == ConceptType.SUBSEA_TIEBACK
     )
     assert any("not clearly attractive" in w for w in tb_tight.warnings)
+
+
+@pytest.mark.parametrize(
+    "distance, limit",
+    [(0, 200), (float("nan"), 200), (210, float("nan")), (210, float("inf"))],
+)
+def test_invalid_tieback_gate(distance, limit):
+    field = FieldConcept(name="X", water_depth_m=1000).model_copy(
+        update={"distance_to_host_km": distance}
+    )
+    assert ConceptType.SUBSEA_TIEBACK not in feasible_concepts(
+        field, Thresholds(tieback_hard_max_km=limit)
+    )
+
+
+def test_explicit_route_controls_tieback_risk_and_processing():
+    field = FieldConcept(
+        name="X",
+        water_depth_m=1000,
+        distance_to_host_km=30,
+        tieback_distance_km=40,
+        host_spare_capacity=True,
+        fluid_type="gas",
+    )
+    pick = recommend(field)[0]
+    assert pick.concept_type == ConceptType.SUBSEA_TIEBACK
+    assert pick.total_score == 0.772
+    assert any("40 km" in w and "flow-assurance" in w for w in pick.warnings)
+    field.tieback_distance_km = 90
+    pick = next(
+        s for s in recommend(field) if s.concept_type == ConceptType.SUBSEA_TIEBACK
+    )
+    assert pick.total_score == 0.752
+    assert pick.processing == ["multiphase_boosting", "subsea_compression"]
+
+
+@pytest.mark.parametrize("route", [210, 0, float("nan")])
+def test_invalid_route_cannot_fall_back_to_nearer_host(route):
+    field = FieldConcept(name="X", distance_to_host_km=180).model_copy(
+        update={"tieback_distance_km": route}
+    )
+    assert ConceptType.SUBSEA_TIEBACK not in feasible_concepts(field, Thresholds())
+
+
+@pytest.mark.parametrize(
+    "host,shore,expected",
+    [(90, 10, []), (10, 100, ["multiphase_boosting", "subsea_compression"])],
+)
+def test_processing_uses_candidate_endpoint(host, shore, expected):
+    field = FieldConcept(
+        name="X",
+        water_depth_m=1000,
+        fluid_type="gas",
+        host_spare_capacity=False,
+        distance_to_host_km=host,
+        distance_to_shore_km=shore,
+    )
+    processing = {s.concept_type: s.processing for s in recommend(field)}
+    assert processing[ConceptType.SUBSEA_TO_SHORE] == expected
+    assert processing[ConceptType.FPSO] == []
+
+
+@pytest.mark.parametrize("capex", [-0.8, float("nan"), float("inf"), 0])
+def test_invalid_weights_refused(capex):
+    weights = (
+        {"capex": capex} if capex else dict.fromkeys(CriteriaWeights().as_dict(), 0)
+    )
+    with pytest.raises(ValueError):
+        recommend(
+            FieldConcept(name="X", water_depth_m=1000, distance_to_host_km=100),
+            weights=CriteriaWeights(**weights),
+        )
+
+
+@pytest.mark.parametrize("route", [20, np.int32(20)])
+def test_route_only_tieback_does_not_assert_capacity(route):
+    top = recommend(
+        FieldConcept(name="X", water_depth_m=1000, tieback_distance_km=route)
+    )[0]
+    assert top.concept_type == ConceptType.SUBSEA_TIEBACK
+    assert "host within 60 km (spare capacity unknown)" in top.rationale
+    assert not any("with spare capacity" in r for r in top.rationale)
+    assert any("host offset not given" in w for w in top.warnings)
+
+
+def test_confirmed_capacity_keeps_the_capacity_rationale():
+    top = recommend(
+        FieldConcept(
+            name="X",
+            water_depth_m=1000,
+            distance_to_host_km=20,
+            host_spare_capacity=True,
+        )
+    )[0]
+    assert "host within 60 km with spare capacity" in top.rationale
+    assert not any("host offset not given" in w for w in top.warnings)
+
+    route_only = recommend(
+        FieldConcept(
+            name="X",
+            water_depth_m=1000,
+            tieback_distance_km=np.int32(20),
+            host_spare_capacity=True,
+        )
+    )[0]
+    assert route_only.rationale == top.rationale
+    assert any("host offset not given" in w for w in route_only.warnings)
+    assert not any("spare capacity not verified" in w for w in route_only.warnings)

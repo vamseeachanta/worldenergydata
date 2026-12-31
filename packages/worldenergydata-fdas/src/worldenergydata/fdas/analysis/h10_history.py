@@ -107,6 +107,7 @@ class _H10TableParser(HTMLParser):
         self.unit: list[str] = []
         self._unit_span_depth = 0
         self._skip_tag: str | None = None
+        self._skip_depth = 0
         self.rows: list[tuple[str, str]] = []
         self._in_table = False
         self._in_head = False
@@ -115,6 +116,8 @@ class _H10TableParser(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         if self._skip_tag:
+            if tag == self._skip_tag:
+                self._skip_depth += 1
             return
         if self.title is None:
             attributes = dict(attrs)
@@ -123,6 +126,7 @@ class _H10TableParser(HTMLParser):
                 tag in ("span", "div") and "hidden" in attributes
             ):
                 self._skip_tag = tag
+                self._skip_depth = 1
             elif tag == "table" and "pubtables" in classes:
                 self.title = attributes.get("title") or ""
                 self._in_table = True
@@ -145,7 +149,9 @@ class _H10TableParser(HTMLParser):
     def handle_endtag(self, tag):
         if self._skip_tag:
             if tag == self._skip_tag:
-                self._skip_tag = None
+                self._skip_depth -= 1
+                if self._skip_depth == 0:
+                    self._skip_tag = None
             return
         if tag == "span" and self._unit_span_depth:
             self._unit_span_depth -= 1

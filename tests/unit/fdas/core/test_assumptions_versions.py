@@ -84,6 +84,25 @@ def test_custom_inputs_preserve_values_and_metadata(factory, tmp_path):
     assert manager.get("unmapped", "ROYALTY_RATE") == 0.43
 
 
+@pytest.mark.parametrize("transposed", [False, True])
+def test_excel_preserves_source_note_royalties(tmp_path, transposed):
+    table = AssumptionsManager(version="source-note-v2").assumptions
+    sheet = (
+        table.set_index("DEV_SYSTEM").T.reset_index(names="DEV_SYSTEM")
+        if transposed
+        else table
+    )
+    path = tmp_path / "assumptions.xlsx"
+    sheet.to_excel(path, sheet_name="assumptions", index=False)
+    manager = AssumptionsManager.from_excel(path)
+    assert manager.assumptions_version == "custom"
+    revenue = {"2025-01": 1_000_000}
+    for system, royalty in [("dry", 125_000), ("subsea15", 187_500)]:
+        engine = CashflowEngine(manager, system)
+        assert engine.calculate_royalty(revenue) == {"2025-01": royalty}
+    pd.testing.assert_frame_equal(manager.assumptions, table, check_dtype=False)
+
+
 @pytest.mark.parametrize("version", ["legacy-v1", "source-note-v2"])
 def test_custom_table_rejects_builtin_selector(version):
     with pytest.raises(ConfigurationError, match="custom"):

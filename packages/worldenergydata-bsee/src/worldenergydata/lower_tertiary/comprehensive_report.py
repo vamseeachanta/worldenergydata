@@ -236,7 +236,10 @@ def _report_citations(result: ComprehensiveReportResult, econ) -> pd.DataFrame:
     opex = payload.get("opex_per_boe", DEFAULT_OPEX_PER_BOE)
     add(f"Opex ${float(opex):.1f}/boe", config + "#field.opex_per_boe" if payload.get("opex_per_boe") else module + "#DEFAULT_OPEX_PER_BOE", key="opex_per_boe")
     add(f"Oil price ${run.oil_price_usd_per_bbl:.1f}/bbl", module + "#run_portfolio.oil_price_usd_per_bbl")
-    add(f"Royalty {DEFAULT_FEDERAL_ROYALTY:.1%}", module + "#DEFAULT_FEDERAL_ROYALTY", key="royalty_rate")
+    if run.royalty_rate == DEFAULT_FEDERAL_ROYALTY:
+        add(f"Royalty {run.royalty_rate:.1%}", module + "#DEFAULT_FEDERAL_ROYALTY", key="royalty_rate")
+    else:
+        add(f"Royalty {run.royalty_rate:.1%}", module + "#run_portfolio.royalty_rate", "scenario assumption")
     for name, value in (("discount_rate", run.discount_rate), ("reinvestment_rate", run.reinvestment_rate), ("annual_decline", run.annual_decline)):
         add(f"{name}: {value:.1%}", module + "#run_portfolio." + name, generic)
     for name, value in (("project_years", run.project_years), ("plateau_years", run.plateau_years)):
