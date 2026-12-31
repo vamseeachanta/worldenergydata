@@ -284,40 +284,34 @@ SCOPE_SEPARATORS = re.compile(r"[-\s]+")
 SCOPE_PLACEHOLDERS = {"nan", "none", "null", "n/a", "true", "false"}
 # A cost net of a partner's stake, or one party's portion, describes only part
 # of the project. Check the entire scope, regardless of who pays.
-PARTNER_SHARE = re.compile(
-    r"\b(?:shares?|stakes?|portions?|contributions?"
-    r"|(?:working|ownership|participating) interests?"
-    r"|(?:partner|sponsor)(?:'s?|s'?)? interests?)\b",
-    re.I,
-)
+PARTNER_SHARE = re.compile(r"\b(?:shares?|stakes?|portions?|contributions?)\b", re.I)
 # Any percentage other than 100 marks a fraction of the project.
 PERCENT = re.compile(r"(?<!\d)(\d+(?:\.\d+)?)\s*(?:%|per ?cent|pct\b)", re.I)
-# Strip only the excluded item. A share later in the sentence still matters.
+# Require the total and its treatment of financing in the same clause.
+# Strip just that component so a separate funding amount still fails.
+PROJECT_TOTAL = (
+    r"\b(?:(?:whole|total) (?:project|plant)|project total|FID estimate"
+    r"|(?:total|project|plant|capital|gross) costs?),? "
+)
 EXCLUDED_CLAUSE = re.compile(
-    r"\b(?:excluding|excludes?|exclusive of|net of|without) (?:the )?"
-    r"(?:(?:federal )?loan guarantees?|(?:project )?(?:finance packages?"
-    r"|financing(?: costs?| packages?)?))\b",
+    rf"(?:{PROJECT_TOTAL}|^cost )"
+    r"(?:excluding|excludes?|exclusive of|net of|without) (?:the )?"
+    r"(?:(?:federal )?loan guarantees?|(?:project )?financ(?:e|ing) packages?)\b",
     re.I,
 )
-# Financing can be a component of a total, but never the amount itself.
-# Remove only the component wording so a second financing amount still fails.
 FINANCING_COMPONENT = re.compile(
-    r"^(?:whole|total) (?:project|plant)(?: cost)? including (?:a )?"
-    r"debt service reserves?(?=$|[,;])"
-    r"| (?:financing costs?|(?:includes?|including|excludes?|excluding) "
-    r"financing(?! packages?\b))\b",
+    rf"{PROJECT_TOTAL}(?:includes?|including|excludes?|excluding) "
+    r"(?:financing(?: costs?)?|(?:a )?debt service reserves?"
+    r"|(?:construction |capitali[sz]ed |interim )?interest(?: during construction)?"
+    r"(?: and other financing costs?)?)(?=$|[,.;]| and )",
     re.I,
 )
-# Debt and equity are how a project is funded, never what it costs. Only
-# the explicit inclusion in a total above can exempt a debt service reserve.
 LOAN_OR_PACKAGE = re.compile(
-    r"\b(?:loans?|credit facilit(?:y|ies)|debt|equity"
+    r"\b(?:loans?|credit facilit(?:y|ies)|debt|equity|interests?|IDC"
     r"|financ(?:e|ing)|proxy for cost)\b",
     re.I,
 )
-MENTIONS_FINANCING = re.compile(
-    r"financ|interest during construction|capitali[sz]ed interest", re.I
-)
+MENTIONS_FINANCING = re.compile(r"financ|\b(?:interest|IDC)\b", re.I)
 # Text rules for the article series: no em or en dashes.
 FORBIDDEN_TEXT = ("\u2014", "\u2013")
 
@@ -830,8 +824,8 @@ def _lng_financing_errors(errors: list[str], rid: str, row: dict[str, str]) -> N
 
     Pass a list of error strings. Each cost is blank with empty metadata or
     positive with currency, reporting year and estimate flag. A cost requires
-    a descriptive scope and a financing flag. Financing may be part of a
-    project total. Use empty strings for blanks.
+    a descriptive scope and a financing flag. Name financing or interest
+    only as included in or excluded from a total. Use empty strings for blanks.
     """
     if not isinstance(errors, list) or not all(isinstance(e, str) for e in errors):
         raise TypeError("expected a list of error strings")
@@ -861,8 +855,8 @@ def _lng_financing_errors(errors: list[str], rid: str, row: dict[str, str]) -> N
         errors.append(f"{rid}: COST_SCOPE must describe the project cost")
     if LOAN_OR_PACKAGE.search(FINANCING_COMPONENT.sub("", scope)):
         errors.append(
-            f"{rid}: COST_SCOPE describes a loan or financing package, not a "
-            "project cost; leave the cost blank and put the financing in NOTES"
+            f"{rid}: COST_SCOPE describes a loan or financing package, interest "
+            "or another funding amount. Record it in NOTES"
         )
     if not has_cost:
         if row["FINANCING_COSTS"]:
@@ -884,8 +878,8 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
 
     Supply a list of messages and a dictionary of CSV strings. Optional blanks
     are empty strings. COST_SCOPE must describe the whole project or construction
-    across all owners. Financing may be part of that cost. A portion, share,
-    contribution, debt or equity amount, or any percentage other than 100, fails.
+    across all owners. A total may explicitly include or exclude financing or
+    interest. Shares, contributions, debt, equity and fractions fail.
     """
     if not isinstance(errors, list) or not all(isinstance(e, str) for e in errors):
         raise TypeError("expected a list of error strings")

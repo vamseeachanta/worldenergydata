@@ -1569,3 +1569,108 @@ def test_punatsangchhu_generation_cost_includes_interest():
         for s in sources
         if s["MEGAPROJECT_ID"] == row["MEGAPROJECT_ID"]
     )
+
+
+@pytest.mark.parametrize(
+    "spec, project, field, amount",
+    [
+        (mp.ENERGY_INDUSTRY, "punatsangchhu_ii", "LATEST_COST_MM", "43500.75"),
+        (mp.LNG, "rio_grande_lng_p1", "ANNOUNCED_COST_MM", "3100"),
+        (mp.LNG, "rio_grande_lng_p1", "LATEST_COST_MM", "3100"),
+    ],
+)
+@pytest.mark.parametrize(
+    "scope",
+    [
+        "Interest during construction only",
+        "Project financing costs only",
+        "Interest during construction and other financing costs",
+        "Construction-interest",
+        "Capitalised interest",
+        "IDC only",
+        "Total financing costs",
+        "Fees including financing costs",
+        "Total project cost excluding financing costs; construction interest only",
+    ],
+)
+def test_financing_component_cannot_replace_project_total(
+    spec, project, field, amount, scope
+):
+    rows, sources, row = _table(spec, project)
+    row.update({field: amount}, COST_SCOPE=scope, FINANCING_COSTS="included")
+    row.update(mp.DERIVE[spec.name](row))
+    with pytest.raises(ValueError, match=f"{project}: COST_SCOPE"):
+        mp.validate(spec, rows, sources)
+
+
+@pytest.mark.parametrize(
+    "spec, project",
+    [(mp.ENERGY_INDUSTRY, "punatsangchhu_ii"), (mp.LNG, "rio_grande_lng_p1")],
+)
+def test_explicit_total_can_include_or_exclude_construction_interest(spec, project):
+    rows, sources, row = _table(spec, project)
+    row.update(
+        COST_SCOPE="Total project cost including interest during construction "
+        "and other financing costs",
+        FINANCING_COSTS="included",
+    )
+    mp.validate(spec, rows, sources)
+    row.update(
+        COST_SCOPE="Project total excluding financing costs", FINANCING_COSTS="excluded"
+    )
+    mp.validate(spec, rows, sources)
+
+
+@pytest.mark.parametrize(
+    "project, amount, published, year, estimate, final, rate, growth, basis, evidence",
+    [
+        (
+            "keeyask",
+            "8200",
+            "2024-10-18",
+            "2024",
+            "true",
+            "false",
+            "11798561",
+            "26.2",
+            "provisional",
+            "d832818dex991.htm",
+        ),
+        (
+            "western_alberta_transmission_line",
+            "1667.8",
+            "2018-10-15",
+            "2015",
+            "false",
+            "true",
+            "1667800",
+            "11.2",
+            "final_vs_approval",
+            "P-00528.pdf",
+        ),
+    ],
+)
+def test_canadian_costs_use_revised_forecast_or_final_account(
+    project, amount, published, year, estimate, final, rate, growth, basis, evidence
+):
+    _, sources, row = _table(mp.ENERGY_INDUSTRY, project)
+    assert row["LATEST_COST_MM"] == amount
+    assert row["LATEST_COST_DATE"] == published
+    assert row["LATEST_COST_MONEY_YEAR"] == year
+    assert row["LATEST_COST_IS_ESTIMATE"] == estimate
+    assert row["LATEST_COST_IS_FINAL"] == final
+    assert row["COST_PER_UNIT"] == rate
+    assert (row["COST_GROWTH_PCT"], row["COST_GROWTH_BASIS"]) == (growth, basis)
+    supporting = [
+        s
+        for s in sources
+        if s["MEGAPROJECT_ID"] == project
+        and "LATEST_COST_MM" in s["SUPPORTS"].split(";")
+    ]
+    assert any(
+        evidence in s["URL"] and s["PUBLISHED_DATE"] == published for s in supporting
+    )
+    assert all(
+        s["PUBLISHED_DATE"] >= year and s["ACCESS_RESULT"] == "opened"
+        for s in supporting
+    )
