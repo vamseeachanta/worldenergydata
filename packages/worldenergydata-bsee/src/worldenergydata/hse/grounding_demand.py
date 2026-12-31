@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import sys
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Optional
@@ -87,22 +88,32 @@ def ground_and_log(
     when: Optional[str] = None,
     log_path: str | Path = DEFAULT_LOG,
     bsee_path: Optional[Path] = None,
+    warn_on_log_error: bool = False,
 ):
     """Run :func:`ground` and record the demand. Returns the Grounding.
 
     Records a GAP and re-raises ``KeyError`` for an unknown mode; records a GAP
     (``reason='thin_corpus'``) when a known mode matches < ``MIN_COVERAGE``; else
-    records a HIT.
+    records a HIT. Only the grounding CLI opts into warnings for write errors.
     """
+
+    def record(covered: bool, n_incidents: int, reason: str) -> None:
+        try:
+            record_demand(
+                failure_mode,
+                covered=covered,
+                n_incidents=n_incidents,
+                reason=reason,
+                when=when,
+                log_path=log_path,
+            )
+        except OSError as exc:
+            if not warn_on_log_error:
+                raise
+            print(f"Warning: cannot write demand log: {exc}", file=sys.stderr)
+
     if failure_mode not in FAILURE_MODES:
-        record_demand(
-            failure_mode,
-            covered=False,
-            n_incidents=0,
-            reason="unknown_mode",
-            when=when,
-            log_path=log_path,
-        )
+        record(False, 0, "unknown_mode")
         raise KeyError(
             f"unknown failure_mode {failure_mode!r}; known: {sorted(FAILURE_MODES)}"
         )
@@ -117,14 +128,7 @@ def ground_and_log(
         reason = "corpus_unavailable"
     else:
         reason = "thin_corpus"
-    record_demand(
-        failure_mode,
-        covered=covered,
-        n_incidents=n,
-        reason=reason,
-        when=when,
-        log_path=log_path,
-    )
+    record(covered, n, reason)
     return g
 
 
