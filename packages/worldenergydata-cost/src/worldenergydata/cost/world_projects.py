@@ -449,23 +449,47 @@ _LNG_PLANT = re.compile(
     r"\bmtpa\b|upgrad\w*\s+(?:the\s+)?\w+\s+lng\b",
     re.IGNORECASE,
 )
-# Negative wording: a clause carrying any of it is never evidence for a plant.
+# Negative wording. ``No.`` before a number is an abbreviation of number.
 _NEGATIVE = re.compile(
-    r"\bexcl|\bnot\b|\bno\b|\bnon\b|n't\b|\bwithout\b|\bexcept|\boutside\b",
+    r"\bexcl|\bnot\b|\bno\b(?!\.\s*\d)|\bnon\b|n't\b|\bwithout\b|\bexcept|"
+    r"\boutside\b",
     re.IGNORECASE,
 )
-# A comma, semicolon or full stop sub-clause that denies or merges a basis.
-# Decimal points stay inside their sub-clause; brackets end one.
+# Negative wording that opens a list: the comma parts after it stay excluded.
+_EXCLUSION_LIST = re.compile(
+    r"\bexcl|\bwithout\b|\bexcept|\bother than\b|\bnot\s+(?:incl|cover)|"
+    r"\b(?:does|do|did)\s*n[o']t\s+(?:incl|cover)",
+    re.IGNORECASE,
+)
+_INCLUSION = re.compile(r"\s*(?:and\s+|but\s+)?(?:incl|plus\b|with\b)", re.IGNORECASE)
+_BASIS_WORD = r"\b(?:gross|net)\b(?![- ]zero)"
+_UNSTATED = (
+    r"un(?:available|disclosed|known|stated|reported|specified|published|"
+    r"confirmed|established)\b"
+)
+# Only a negative that governs a basis word denies it: ``gross cost not public``,
+# ``net basis unknown``, ``not a gross cost``, ``gross = net``. A negative about
+# another noun (``gross cost not including the FPSO``) leaves the basis standing.
+_NEGATED_BASIS = (
+    r"\b(?:not|no|never|" + _UNSTATED + r")\s+(?:(?:a|an|the)\s+)?"
+    r"(?:(?!incl)[\w-]+\s+)?" + _BASIS_WORD
+)
+_BASIS_NEGATED = (
+    _BASIS_WORD + r"(?:\s+[^\s;,|()]+){0,3}?\s+"
+    r"(?:(?:is|are|was|were|has|have|been)\s+)*"
+    r"(?:not\b(?!\s+incl)|never\b|\w*n't\b|" + _UNSTATED + r")"
+)
 _BASIS_DENIAL = re.compile(
-    r"(?:[^;,|().]|\.(?=\d))*(?:\b(?:not|no|non|never)\b|n't\b|\bun(?:available|"
-    r"disclosed|known|stated|reported|specified|published|confirmed|established)\b|"
-    r"gross\s*[/=]\s*net|gross-up)(?:[^;,|().]|\.(?=\d))*",
+    "|".join([r"gross\s*[/=]\s*net|gross-up", _NEGATED_BASIS, _BASIS_NEGATED]),
     re.IGNORECASE,
 )
-# Clause ends for the plant rule; abbreviation points (excl., incl.) are not ends.
+# Clause ends for the plant rule; abbreviation points (excl., incl., No. 3) are not.
 _CLAUSE_END = re.compile(
-    r"[;|]|(?<!\bexcl)(?<!\bincl)(?<!\bapprox)\.(?!\d)", re.IGNORECASE
+    r"[;|]|(?<!\bexcl)(?<!\bincl)(?<!\bapprox)(?!(?<=\bno)\.\s*\d)\.(?!\d)",
+    re.IGNORECASE,
 )
+# Parts of a clause: comma parts (not thousands commas) and bracketed asides.
+_PART = re.compile(r"(\([^()]*\)?)|,(?!\d)")
 
 
 def _basis(text: str) -> str:
@@ -482,11 +506,12 @@ def gross_or_net(text: str, basis: str = "") -> str:
     ``text`` is the scope (the staging ``CAPEX_SCOPE`` column, which exists to
     say gross or net); ``basis`` is read only when the scope is silent.
 
-    Any comma, semicolon or sentence sub-clause with negative wording
-    (``not``, ``no``, ``un...``, ``gross = net``) is dropped first, so
-    ``gross cost not public`` is no evidence of either basis. Text outside
-    brackets decides; a leading ``X share`` means net; bracketed asides decide
-    only when the main text is silent.
+    A basis word that a negative governs is dropped first: ``gross cost not
+    public``, ``net basis unknown``, ``not a gross cost``, ``gross = net``.
+    A negative about another noun (``gross cost not including the FPSO``,
+    ``gross cost with no FX``) leaves the basis standing. Text outside
+    brackets decides; a leading ``X share`` (not ``no share``) means net;
+    bracketed asides decide only when the main text is silent.
     """
     if any(not isinstance(t, str) or "\x00" in t for t in (text, basis)):
         raise ValueError("expected scope and basis text")
@@ -495,25 +520,47 @@ def gross_or_net(text: str, basis: str = "") -> str:
         main = re.sub(r"\([^)]*\)", " ", part)
         if _GROSS.search(main) or _NET.search(main):
             return _basis(main)
-        if re.match(r"^\s*[\w’']+[- ]share\b", main, re.IGNORECASE):
+        if re.match(
+            r"^\s*(?!(?:no|not|non|un\w+)[- ])[\w’']+[- ]share\b", main, re.IGNORECASE
+        ):
             return "net"
         if _GROSS.search(part) or _NET.search(part):
             return _basis(part)
     return ""
 
 
+def _clause_has_plant(clause: str) -> bool:
+    excluded = False  # an open exclusion list (``excl. drilling, LNG plant``)
+    for part in _PART.split(clause):
+        if not part or not part.strip():
+            continue
+        if part.startswith("("):
+            # A bracketed aside with no negative of its own, such as a capacity,
+            # belongs to the part before it.
+            negated = bool(_NEGATIVE.search(part)) or excluded
+        else:
+            if _INCLUSION.match(part):
+                excluded = False
+            negated = bool(_NEGATIVE.search(part)) or excluded
+            excluded = excluded or bool(_EXCLUSION_LIST.search(part))
+        if _LNG_PLANT.search(part) and not negated:
+            return True
+    return False
+
+
 def includes_lng_plant(text: str) -> bool:
-    """True when a clause names a plant and carries no negative wording.
+    """True when a part of the text names a plant and no negative governs it.
 
     Accepts NUL-free text. Clauses end at ``;``, ``|`` or a full stop that is
-    neither a decimal point nor an abbreviation point (``excl.``).
+    neither a decimal point nor an abbreviation point (``excl.``, ``No. 3``).
+    Within a clause each comma part and bracketed aside decides alone, except
+    that a bracketed aside without its own negative (``(3.8 mtpa)``) and the
+    comma parts of an exclusion list (``excl. drilling, LNG plant``) take the
+    negative of the part before them.
     """
     if not isinstance(text, str) or "\x00" in text:
         raise ValueError("expected scope text")
-    return any(
-        _LNG_PLANT.search(clause) and not _NEGATIVE.search(clause)
-        for clause in _CLAUSE_END.split(text)
-    )
+    return any(_clause_has_plant(c) for c in _CLAUSE_END.split(text))
 
 
 # --- names, phases and duplicates -----------------------------------------------------

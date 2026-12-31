@@ -903,3 +903,87 @@ def test_signed_and_trailing_point_decimals_load(project_root, cell, km):
 def test_malformed_signed_decimals_still_fail(cell):
     with pytest.raises(ValueError):
         _row("europe", {"UMBILICAL_KM": cell})
+
+
+# --- round 6: a negative governs only the words it negates ------------------------
+
+_ICHTHYS = (
+    "gross project cost at FID, stated in USD; FULL INTEGRATED project incl. "
+    "the onshore Darwin LNG plant, CPF and FPSO"
+)
+
+
+@pytest.mark.parametrize(
+    "project, basis, field, expected",
+    [
+        (
+            "Mozambique LNG (Area 1)",
+            "total post-FID investment per operator statement (Jul 2020); INCLUDES "
+            "onshore 2-train 13.1 mtpa liquefaction plant at Afungi, excl. shipping",
+            "COST_INCLUDES_LNG_PLANT",
+            "True",
+        ),
+        (
+            "Ichthys LNG",
+            _ICHTHYS + " (not the export pipeline)",
+            "COST_INCLUDES_LNG_PLANT",
+            "True",
+        ),
+        (
+            "Ichthys LNG",
+            _ICHTHYS.replace("at FID,", "at FID not including financing,"),
+            "COST_GROSS_NET",
+            "gross",
+        ),
+    ],
+)
+def test_negative_about_another_noun_keeps_the_evidence(
+    project_root, project, basis, field, expected
+):
+    _edit_source(project_root, wp.REGISTER_CSV, project, CAPEX_BASIS=basis)
+    rows = wp.build(project_root).projects
+    row = next(r for r in rows if r["COST_SOURCE"].endswith(":" + project))
+    assert row[field] == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "upstream and LNG plant, excl. pipeline",
+        "gross cost incl. 2 LNG trains, excl. financing",
+        "includes the LNG plant, not the export pipeline",
+        "INCLUDES the 13 mtpa LNG plant (not the upstream)",
+        "LNG plant and upstream, no FX applied",
+        "LNG Train No. 3",
+    ],
+)
+def test_plant_stays_included_beside_another_exclusion(text):
+    assert wp.includes_lng_plant(text)
+
+
+@pytest.mark.parametrize(
+    "text", ["excl. drilling, LNG plant", "excl. drilling, pipeline, LNG plant"]
+)
+def test_exclusion_list_covers_every_comma_part(text):
+    assert not wp.includes_lng_plant(text)
+    assert wp.includes_lng_plant(text + ", includes the LNG plant")
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        "gross cost not including the leased FPSO",
+        "gross cost with no FX applied",
+        "gross cost for the non-operated partners",
+        "not net but gross",
+    ],
+)
+def test_negative_about_another_noun_keeps_the_basis(scope):
+    assert wp.gross_or_net(scope) == "gross"
+
+
+@pytest.mark.parametrize(
+    "scope", ["gross cost not public", "not a gross cost", "gross = net", "no share"]
+)
+def test_negated_basis_word_is_dropped(scope):
+    assert wp.gross_or_net(scope) == ""
