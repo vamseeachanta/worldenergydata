@@ -31,17 +31,22 @@ def test_stored_table_has_the_expected_shape_and_counts():
     rows, stats, manifest = read_dataset(STORED)
     with open(STORED / TABLE, encoding="utf-8", newline="") as fh:
         assert tuple(next(csv.reader(fh))) == tuple(COLUMNS)
-    # 13 + 7 + 28 + 6 + 343 + 79 + 593 = 1,069
+    # 13 + 7 + 28 + 3 + 343 + 79 + 4 = 477
     assert manifest["rows_by_equipment_class"] == {
         "riser": 13,
         "mooring_line": 7,
         "pipeline": 28,
-        "jack_up": 6,
+        "jack_up": 3,
         "lifting_rigging": 343,
         "wellhead_conductor": 79,
-        "fpso_topsides": 593,
+        "fpso_topsides": 4,
     }
-    assert len(rows) == 1069
+    assert len(rows) == 477
+    assert (
+        stats[0].records_classified
+        == len({r.source_record_id for r in rows if r.source_id == stats[0].source_id})
+        == 451
+    )
     for name, count in manifest["rows_by_equipment_class"].items():
         assert len(query(rows, name)) == count
     # 2,795 PHMSA reports less 2,777 onshore = 18 offshore; 10 more from BSEE.

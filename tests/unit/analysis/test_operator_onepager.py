@@ -264,6 +264,61 @@ def test_zero_deficit_equals_zero_threshold_without_triggering():
         assert "0.00 = 0.00" in text and "positive excess required" in text
 
 
+def test_window_counts_missing_months_only_for_well_basis_production():
+    data = inputs()
+    # One blank, one absent month, one reported zero. April is past the cutoff.
+    data["wells"][0]["production"] = [
+        {"month": "2024-01", "oil_bbl": None},
+        {"month": "2024-03", "oil_bbl": 0},
+        {"month": "2024-04", "oil_bbl": 31},
+    ]
+    data["wells"].append({**well("lease", [10] * 3), "production_basis": "lease"})
+    page = _page("op-a", data, sources=[])
+    for text in (onepager.render_markdown(page), onepager.render_html(page)):
+        assert "0 bbl (2 of 3 well-months missing)" in text
+        assert "0.0 bopd from 1 reporting well, 0 above zero" in text
+
+
+def test_cutoff_and_trend_disclose_the_same_missing_wells():
+    data = inputs()
+    data["wells"][1]["production"][-1]["oil_bbl"] = None
+    page = _page("op-b", data, sources=[])
+    markdown = onepager.render_markdown(page)
+    for text in (markdown, onepager.render_html(page)):
+        assert "10.0 bopd from 1 reporting well, 1 above zero, 1 missing" in text
+        assert "1,510 bbl (1 of 6 well-months missing)" in text
+    assert "| Operator wells missing | 0 | 0 | 1 |" in markdown
+
+
+def test_all_blank_oil_stays_unknown_in_every_month():
+    data = inputs()
+    for row in data["wells"][0]["production"]:
+        row["oil_bbl"] = None
+    page = _page("op-a", data, sources=[])
+    markdown = onepager.render_markdown(page)
+    for text in (markdown, onepager.render_html(page)):
+        assert "not captured (3 of 3 well-months missing)" in text
+        assert "not captured (1 well without data)" in text
+
+
+def test_missing_trend_has_no_blank_month_cells():
+    data = inputs()
+    data["wells"][0]["production"] = []
+    page = _page("op-a", data, sources=[])
+    expected = "| Operator total, bopd | not captured | not captured | not captured |"
+    assert expected in onepager.render_markdown(page)
+
+
+def test_window_coverage_includes_months_before_the_displayed_trend():
+    policy = config()
+    policy["history_months"] = 13
+    page = _page("op-a", inputs(), policy, sources=[])
+    for text in (onepager.render_markdown(page), onepager.render_html(page)):
+        assert "Oil, 2023-03 to 2024-03" in text
+        assert "517 bbl (10 of 13 well-months missing)" in text
+    assert len(page["trend"]["rows"]) == 12
+
+
 def test_summary_figures_match_hand_calculation():
     page = _page()
     summary = page["summary"]

@@ -118,7 +118,11 @@ def collected_per_file(collect_text: str) -> collections.Counter:
     so a partly failed collection must not be read as a complete one.
     """
     lines = collect_text.splitlines()
-    if any(line.startswith("ERROR ") for line in lines):
+    # A keyboard interrupt can precede a clean-looking count of partial results.
+    if any(
+        line.startswith("ERROR ") or re.match(r"^!*\s*KeyboardInterrupt\b", line)
+        for line in lines
+    ):
         raise ValueError("the collection listing reports collection errors")
     summaries = [m for m in map(SUMMARY.match, (line.strip() for line in lines)) if m]
     if not summaries:

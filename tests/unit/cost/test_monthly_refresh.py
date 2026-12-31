@@ -1,5 +1,6 @@
 """Offline tests of cost preparation, publication and rollback."""
 
+import csv
 import hashlib
 import json
 import shutil
@@ -193,6 +194,23 @@ def test_changed_stage_inputs_require_review(source, tmp_path, monkeypatch, chan
     assert not list(stage.glob("refresh-prepared.*"))
 
 
+def test_rejects_project_edit_after_validation(source, tmp_path, monkeypatch):
+    stage = tmp_path / "stage"
+    original = api.outturn_check.main
+
+    def edit_project(argv):
+        result = original(argv)
+        path = stage / api.DERIVED
+        label = crosswalk.read_csv(path)[1][0]["PROJECT"]
+        path.write_text(path.read_text().replace(label, "Wrong project", 1))
+        return result
+
+    monkeypatch.setattr(api.outturn_check, "main", edit_project)
+    with pytest.raises(ValueError, match="product readback mismatch"):
+        api.prepare(source, stage, fetch, TODAY)
+    assert not list(stage.glob("refresh-prepared.*"))
+
+
 @pytest.mark.parametrize("kind", ["inside", "ancestor", "existing", "symlink", "input"])
 def test_rejects_unsafe_destinations(source, tmp_path, kind):
     stage = source / "stage" if kind == "inside" else tmp_path / "stage"
@@ -218,6 +236,30 @@ def test_cli_requires_prepare_and_stage_together(args):
     with pytest.raises(SystemExit) as error:
         api.main(args)
     assert error.value.code == 2
+
+
+@pytest.mark.parametrize("missing", ["SOURCE_URL", "COMPONENT"])
+def test_cli_rejects_missing_research_column(
+    source, tmp_path, monkeypatch, capsys, missing
+):
+    header, rows = crosswalk.read_csv(source / INDEX)
+    header.remove(missing)
+    with (source / INDEX).open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, header, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+    monkeypatch.setattr(
+        api.reference, "fetch_fred_series", lambda _: pytest.fail("fetched")
+    )
+    stage = tmp_path / "stage"
+    with pytest.raises(SystemExit) as error:
+        api.main(["--root", str(source), "--prepare", "--stage", str(stage)])
+    assert error.value.code == 2
+    assert (
+        f"preparation failed: {INDEX.name} missing column {missing}"
+        in capsys.readouterr().err
+    )
+    assert not stage.exists()
 
 
 def test_cli_refreshes_stale_checkout_and_preserves_research(source, monkeypatch):
