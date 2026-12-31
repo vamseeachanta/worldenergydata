@@ -162,6 +162,9 @@ June 2011. Its compensation covers both seep incidents and cannot be split.
   The Grand Isle 90 and 93 links follow the dates in the event notes.
   A swap of the blocks and leases between 8 August and 14 November 2002
   is **assumed**. The raw extract is outside version control.
+  All 35 links match a row of the published
+  [IncInvRawData file](https://www.data.bsee.gov/Other/Files/IncInvRawData.zip)
+  on date, area block and lease (checked 31 Dec 2026).
 - `safety_alert:<alert_id>`, from `data/modules/hse/safety_alerts/safety_alert_index.csv`.
 - `equipment_case:<id>`, from the safety-analysis public case register.
 - `hse_offshore:<event_id>`, from `data/modules/hse/offshore/sample.json`.
@@ -172,10 +175,6 @@ June 2011. Its compensation covers both seep incidents and cannot be split.
   Barbara 1969, Main Pass 41 1970, Bay Marchand 1970 or most US investigation
   reports. Online availability of US district reports before 2005 is
   **assumed** to be limited. Coverage has not been verified.
-- The scope notes in `events.csv` flag 9 events as absent from the
-  IncInvRawData extract used for collection. Their BSEE keys remain
-  unconfirmed. They cover MP 91, VR 167, EI 28 (2007), PL 10, EI 342,
-  VK 900, MC 72, MC 727 and SP 28.
 - [Paragraph 73 of the Taylor guarantors complaint](https://storage.courtlistener.com/recap/gov.uscourts.laed.271505/gov.uscourts.laed.271505.1.0.pdf#page=17)
   reports **more than USD 128,367,063.57** in unreimbursed removal costs
   and interest (`taylor-mc20-2004-c06`). The amount recovered from the

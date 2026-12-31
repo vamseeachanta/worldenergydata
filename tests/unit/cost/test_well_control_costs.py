@@ -688,3 +688,60 @@ def test_cli_rejects_malformed_root_text(root):
     with pytest.raises(SystemExit) as exc:
         wcc.main(["--root", root])
     assert exc.value.code == 2
+
+
+def test_hercules_265_damage_and_insurance_rows_are_linked(dataset):
+    rows = {r["cost_id"]: r for r in wcc.cost_table(dataset, root=ROOT)}
+    damage, insurance = "hercules-265-2013-c04", "hercules-265-2013-c01"
+    for cost, peer in ((damage, insurance), (insurance, damage)):
+        assert peer in rows[cost]["overlaps_with"].split(";")
+        assert peer in rows[cost]["usd_2026_note"]
+
+
+WORKING_TEXT = re.compile(
+    r"this sweep|left to|caller to decide|^added:|remain unconfirmed|"
+    r"absent from the incinvrawdata",
+    re.IGNORECASE,
+)
+
+
+def test_scope_notes_state_facts_not_collection_work():
+    events, _ = _rows(DATA / "events.csv")
+    for row in events:
+        assert not WORKING_TEXT.search(row["scope_note"]), row["event_id"]
+    gaps = (DATA / "README.md").read_text(encoding="utf-8").split("## Gaps")[1]
+    assert not WORKING_TEXT.search(gaps.split("## ")[0])
+
+
+def test_high_island_a443_note_does_not_deny_its_recorded_estimate(dataset):
+    costs = {r["cost_id"]: r for r in wcc.cost_table(dataset, root=ROOT)}
+    assert costs["high-island-a443-2012-c02"]["amount"] == "300"
+    note = {r["event_id"]: r for r in wcc.event_table(dataset)}[
+        "high-island-a443-2012"
+    ]["scope_note"]
+    assert "$300" not in note
+
+
+def test_walker_ridge_578_note_explains_underground_box():
+    events = {r["event_id"]: r for r in _rows(DATA / "events.csv")[0]}
+    note = events["bsee-20141027-wr578"]["scope_note"]
+    assert events["bsee-20141027-wr578"]["in_scope"] == "no"
+    assert "LWC - Underground" in note
+    assert "cross flow" in note and "broach" in note
+
+
+def test_usumacinta_activity_note_says_drilling_had_not_begun():
+    facts = _rows(DATA / "facts.csv")[0]
+    (row,) = [
+        r
+        for r in facts
+        if r["event_id"] == "usumacinta-2007" and r["field"] == "activity"
+    ]
+    assert row["value"] == "other"
+    assert "Sinan-52" in row["note"] and "Kab 103" in row["note"]
+
+
+def test_frade_fine_rows_name_the_agreement_as_their_basis():
+    events = {r["event_id"]: r for r in _rows(DATA / "events.csv")[0]}
+    note = events["frade-2011"]["scope_note"]
+    assert "signed MPF agreement" in note and "ANP" in note
