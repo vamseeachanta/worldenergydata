@@ -196,6 +196,15 @@ def test_published_alias_completes_the_scope(inputs, index, name):
     assert round(expected, 1) == 5002.3
 
 
+def test_commissioning_is_not_decommissioning(inputs):
+    fig = deepcopy(inputs["figures"][0])
+    fig["scope_steps"].append(
+        dict(action="none", item="Commissioning", source=SLIDE_65)
+    )
+    rows = cb.build_cost_basis(dict(inputs, figures=[fig]))
+    assert rows[-1]["strict_scope_usd_per_kw"] == pytest.approx(5002.313247, abs=1e-6)
+
+
 @pytest.mark.parametrize("label", [None, "", " \t ", float("nan")])
 def test_unidentified_unsourced_lease_keeps_reported_cost(inputs, label):
     bvg = deepcopy(inputs["figures"][1])
