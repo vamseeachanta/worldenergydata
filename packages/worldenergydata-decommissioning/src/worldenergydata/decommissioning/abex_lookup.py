@@ -22,7 +22,9 @@ TOOL = "bsee_decommissioning_estimate"
 VERSION = "1.0.0"
 # packages/worldenergydata-decommissioning/src/worldenergydata/decommissioning/<this file>
 _ROOT = Path(__file__).resolve().parents[5]
-DEFAULT_TABLE = _ROOT / "data" / "modules" / "cost" / "curated" / "abex_observations.csv"
+DEFAULT_TABLE = (
+    _ROOT / "data" / "modules" / "cost" / "curated" / "abex_observations.csv"
+)
 DEFAULT_MANIFEST = DEFAULT_TABLE.with_suffix(".manifest.json")
 ADDRESS = "https://www.data.bsee.gov/Leasing/Files/DecomCostEstRawData.zip"
 QUERY_RULES = "https://www.data.bsee.gov/Leasing/DecomCostEst/Default.aspx"
@@ -82,28 +84,42 @@ def load_abex_observations(
 ) -> tuple[list[dict[str, str]], dict]:
     """BSEE (GoM) rows of the curated table and its manifest; the table must match its sha256."""
     path = Path(path)
-    manifest_path = Path(manifest_path) if manifest_path else path.with_suffix(".manifest.json")
+    manifest_path = (
+        Path(manifest_path) if manifest_path else path.with_suffix(".manifest.json")
+    )
     raw = path.read_bytes().replace(b"\r\n", b"\n")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if hashlib.sha256(raw).hexdigest() != manifest["sha256"]:
-        raise ValueError(f"{path.name} does not match the sha256 in {manifest_path.name}")
-    rows = [r for r in csv.DictReader(io.StringIO(raw.decode("utf-8"))) if r["REGION"] == "GoM"]
+        raise ValueError(
+            f"{path.name} does not match the sha256 in {manifest_path.name}"
+        )
+    rows = [
+        r
+        for r in csv.DictReader(io.StringIO(raw.decode("utf-8")))
+        if r["REGION"] == "GoM"
+    ]
     if len(rows) != manifest["bsee_row_count"]:
-        raise ValueError(f"{path.name}: BSEE row count differs from {manifest_path.name}")
+        raise ValueError(
+            f"{path.name}: BSEE row count differs from {manifest_path.name}"
+        )
     return rows, manifest
 
 
 def _lease(value: str) -> str:
     match = _LEASE.fullmatch(value)
     if not match:
-        raise McpInputError("lease", f"{value!r} is not a BOEM lease number (such as G02638)")
+        raise McpInputError(
+            "lease", f"{value!r} is not a BOEM lease number (such as G02638)"
+        )
     return f"G{int(match.group(1)):05d}"
 
 
 def _field(value: str) -> str:
     match = _FIELD.fullmatch(value)
     if not match:
-        raise McpInputError("field", f"{value!r} is not a BOEM field name code (such as MC194)")
+        raise McpInputError(
+            "field", f"{value!r} is not a BOEM field name code (such as MC194)"
+        )
     return (match.group(1) + match.group(2)).upper()
 
 
@@ -129,7 +145,9 @@ def lookup(
     nothing matches, naming the input to change.
     """
     if (lease is None) == (field is None):
-        raise McpInputError("lease", "give either lease or field" + (", not both" if lease else ""))
+        raise McpInputError(
+            "lease", "give either lease or field" + (", not both" if lease else "")
+        )
     for name, value, allowed in (
         ("asset_class", asset_class, ASSET_CLASSES),
         ("scope", scope, SCOPES),
@@ -150,7 +168,9 @@ def lookup(
         code = _field(field)
         selected = [r for r in rows if code in r["FIELD"].split("|")]
         if not selected:
-            raise McpInputError("field", f"no lease in the BSEE deepwater table lists field {code}")
+            raise McpInputError(
+                "field", f"no lease in the BSEE deepwater table lists field {code}"
+            )
     filtered = [
         r
         for r in selected
@@ -165,7 +185,11 @@ def lookup(
         )
     groups: dict[tuple[str, str, str], dict] = {}
     for r in filtered:
-        key = (r["ASSET_OR_LEASE"], ASSET_CLASSES.index(r["ASSET_CLASS"]), SCOPES.index(r["SCOPE"]))
+        key = (
+            r["ASSET_OR_LEASE"],
+            ASSET_CLASSES.index(r["ASSET_CLASS"]),
+            SCOPES.index(r["SCOPE"]),
+        )
         g = groups.setdefault(
             key,
             {
@@ -188,12 +212,18 @@ def lookup(
     ordered = [groups[k] for k in sorted(groups)]
     for g in ordered:
         g["usd_mm"] = {p: g["usd_mm"][p] for p in PERCENTILES if p in g["usd_mm"]}
-        g["bsee_columns"] = {p: g["bsee_columns"][p] for p in PERCENTILES if p in g["bsee_columns"]}
+        g["bsee_columns"] = {
+            p: g["bsee_columns"][p] for p in PERCENTILES if p in g["bsee_columns"]
+        }
     return {"leases": sorted({g["lease"] for g in ordered}), "groups": ordered}
 
 
 def _refusal(field: str, message: str) -> dict:
-    return {"tool": TOOL, "version": VERSION, "error": {"field": field, "message": message}}
+    return {
+        "tool": TOOL,
+        "version": VERSION,
+        "error": {"field": field, "message": message},
+    }
 
 
 def mcp_tool(
@@ -230,7 +260,11 @@ def mcp_tool(
         "version": VERSION,
         "query": dict(payload),
         **result,
-        "units": {"usd_mm": "USD million, price basis undisclosed", "block_water_depth_m": "m", "pipeline_km": "km"},
+        "units": {
+            "usd_mm": "USD million, price basis undisclosed",
+            "block_water_depth_m": "m",
+            "pipeline_km": "km",
+        },
         "notes": list(NOTES),
         "source": {
             "dataset": "BSEE Decommissioning Cost Estimates (mv_decom_cost_totals and related tables)",

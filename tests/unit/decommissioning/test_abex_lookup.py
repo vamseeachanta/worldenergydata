@@ -61,7 +61,9 @@ def test_field_lists_every_lease_and_never_sums(table):
     assert all("MC194" in g["field_codes"] for g in by_field["groups"])
     assert "total" not in str(sorted(by_field))
     by_lease = lookup(rows, lease="G02638")
-    assert [g for g in by_field["groups"] if g["lease"] == "G02638"] == by_lease["groups"]
+    assert [g for g in by_field["groups"] if g["lease"] == "G02638"] == by_lease[
+        "groups"
+    ]
 
 
 def test_filters_and_one_percentile(table):
@@ -89,8 +91,11 @@ def test_filters_and_one_percentile(table):
         ({"lease": "G02638", "scope": "removal"}, "scope", "one of"),
         ({"lease": "G02638", "percentile": "P10"}, "percentile", "one of"),
         ({"lease": "G02638", "year": 2020}, "year", "unknown field"),
-        ({"lease": "G02638", "asset_class": "pipeline", "scope": "site clearance"},
-         "scope", "no estimate"),
+        (
+            {"lease": "G02638", "asset_class": "pipeline", "scope": "site clearance"},
+            "scope",
+            "no estimate",
+        ),
     ],
 )
 def test_refusals_name_the_field(payload, field, message):
@@ -112,14 +117,25 @@ def test_mcp_tool_states_source_age_and_limits(table):
     assert out["source"]["stale"] is False
     assert mcp_tool({"lease": "G02638"}, today=date(2027, 2, 1))["source"]["stale"]
     notes = " ".join(out["notes"])
-    for phrase in ("price basis", "no escalation", "block depth", "unpriced", "never summed"):
+    for phrase in (
+        "price basis",
+        "no escalation",
+        "block depth",
+        "unpriced",
+        "never summed",
+    ):
         assert phrase in notes
 
 
 def test_schema_matches_the_checked_inputs():
     props = ABEX_LOOKUP_INPUT_SCHEMA["properties"]
     assert set(props) == {"lease", "field", "asset_class", "scope", "percentile"}
-    assert props["asset_class"]["enum"] == ["platform", "well", "pipeline", "floating host"]
+    assert props["asset_class"]["enum"] == [
+        "platform",
+        "well",
+        "pipeline",
+        "floating host",
+    ]
     assert props["scope"]["enum"] == ["installed", "proposed", "site clearance"]
     assert ABEX_LOOKUP_INPUT_SCHEMA["additionalProperties"] is False
 
