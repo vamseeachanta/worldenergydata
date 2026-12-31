@@ -121,13 +121,21 @@ def require_data_dir(repo_root: Path | None = None, environ=None) -> Path:
     return path
 
 
+# Jobs that update tables tracked in this checkout. They keep their configured
+# folder below the repo root and are never moved below the data folder:
+# cost_reference_refresh rewrites data/modules/cost/curated, which the
+# crosswalk pins by checksum in the same checkout.
+CHECKOUT_JOBS = frozenset({"cost_reference_refresh"})
+
+
 def resolve_output_dir(job_name: str, config: dict) -> Path:
     """Resolve configured paths, data-root overrides, or the module convention.
 
     The convention and environment override follow the repository plan for
     issue #271. WED_DATA_ROOT remains supported as the existing data-root name.
     Explicit absolute paths win. Relative paths beginning with ``data`` are
-    relocated below the data-root override; other paths use the repository root.
+    relocated below the data-root override, except for the jobs in
+    ``CHECKOUT_JOBS``; other paths use the repository root.
     """
     source = (
         "eia" if job_name == "eia_us_refresh" else job_name.removesuffix("_refresh")
@@ -138,6 +146,8 @@ def resolve_output_dir(job_name: str, config: dict) -> Path:
     repo_root = Path(config.get("_scheduler_repo_root", Path.cwd()))
     if path.is_absolute():
         return path
+    if job_name in CHECKOUT_JOBS:
+        return (repo_root / path).resolve()
     data_root = os.environ.get("WORLDENERGYDATA_DATA_DIR") or os.environ.get(
         "WED_DATA_ROOT"
     )

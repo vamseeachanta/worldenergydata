@@ -125,3 +125,40 @@ def test_main_writes_json_and_page_without_local_paths(tmp_path, monkeypatch):
     assert str(tmp_path) not in text
     assert json.loads(out_json.read_text())["counts"]["loaded"] == 2
     assert "| A | loaded | 98 | 2026-12-30 |" in out_md.read_text()
+
+
+def test_refresh_with_only_empty_tables_is_not_loaded(tmp_path, monkeypatch):
+    """Review round 3, point 4: a 0-row table is not the full table."""
+    module = _module()
+    monkeypatch.setattr(module, "SOURCES", _specs()[:1])
+    data, repo = _fixture(tmp_path)
+    pd.DataFrame({"x": pd.Series([], dtype="int64")}).to_parquet(
+        data / "modules/a/loaded/t.parquet"
+    )
+    row = module.build(data, repo, "2026-12-30")["sources"][0]
+    assert row["state"] == "raw only"
+    assert "change_vs_18dec_pct" not in row
+
+
+def test_git_date_is_the_utc_date(tmp_path):
+    """Review round 3, point 5: 23:52 at -06:00 on 30 Dec is 31 Dec in UTC."""
+    module = _module()
+    repo = _repo(tmp_path)
+    (repo / "f.csv").write_text("h\n1\n")
+    env = {
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@example.invalid",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@example.invalid",
+        "GIT_AUTHOR_DATE": "2026-12-30T23:52:34-06:00",
+        "GIT_COMMITTER_DATE": "2026-12-30T23:52:34-06:00",
+        "PATH": __import__("os").environ["PATH"],
+    }
+    subprocess.run(["git", "-C", str(repo), "add", "f.csv"], check=True, env=env)
+    subprocess.run(
+        ["git", "-C", str(repo), "-c", "commit.gpgsign=false", "commit", "-qm", "x"],
+        check=True,
+        env=env,
+    )
+    assert module.git_date(repo, ["f.csv"]) == "2026-12-31"
+    assert module.git_date(repo, ["nosuch.csv"]) is None

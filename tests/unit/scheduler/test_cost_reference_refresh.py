@@ -86,3 +86,24 @@ def test_scheduler_reports_validation_failure_without_retry(checkout):
     assert not result.retryable and "non-positive" in result.error_msg
     assert {path: path.read_bytes() for path in products if path.exists()} == before
     assert not (checkout / crosswalk.COST / "manifest.json").exists()
+
+
+def test_cli_run_with_data_dir_set_keeps_cost_in_the_checkout(
+    checkout, tmp_path_factory, monkeypatch
+):
+    """Review round 3, point 1: the variable must not move or fail the cost job."""
+    data = tmp_path_factory.mktemp("permanent") / "data"
+    data.mkdir()
+    monkeypatch.setenv("WORLDENERGYDATA_DATA_DIR", str(data))
+    results = []
+    real = cli.cmd_run_job
+    monkeypatch.setattr(
+        cli, "cmd_run_job", lambda **kw: results.append(real(**kw)) or results[-1]
+    )
+    config = str(checkout / cli.DEFAULT_CONFIG)
+    with patch.object(monthly_refresh, "run_refresh", return_value=7) as refresh:
+        cli.main(["run-job", NAME, "--config", config])
+    refresh.assert_called_once_with(checkout)
+    assert [r.status for r in results] == ["success"], results[0].error_msg
+    assert (checkout / "data/modules/cost/manifest.json").is_file()
+    assert not (data / "modules" / "cost").exists()

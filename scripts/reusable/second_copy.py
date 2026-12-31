@@ -16,7 +16,9 @@ copy   copies each listed set and checks it. Before each set it stops (exit 3) w
        --min-free-gb (default 500). Copies add and update files; nothing in the
        copy or the source is ever removed.
 check  re-checks the newest record line of every set of MACHINE by checksum and
-       appends one line per set (for a scheduled check). Exit 1 if any differ.
+       appends one line per set (for a scheduled check). Exit 1 if any differ;
+       exit 2 if the record is missing, holds no set of MACHINE, or lacks a set
+       named by --only (so a mistyped name never passes).
 Both print one line per set. --dry-run prints what would be done.
 """
 from __future__ import annotations
@@ -77,9 +79,14 @@ def read_list(path: Path) -> list[tuple[str, Path]]:
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):
             continue
+        if "\t" not in line:
+            raise ValueError(f"no tab between name and source: {line!r}")
         name, src = line.split("\t")[:2]
         if not name or "/" in name or name in (".", ".."):
             raise ValueError(f"bad set name: {name!r}")
+        if not src.strip():
+            # Path("") is ".", which would copy whatever the current folder is.
+            raise ValueError(f"empty source for set {name!r}")
         out.append((name, Path(src)))
     return out
 
@@ -132,8 +139,20 @@ def newest(rec: Path, machine: str) -> dict[str, tuple[Path, Path]]:
 
 def cmd_check(a) -> int:
     rec = Path(a.record)
+    if not rec.is_file():
+        print(f"no record file {rec}")
+        return 2
+    sets = newest(rec, a.machine)
+    unknown = sorted(set(a.only or ()) - set(sets))
+    if unknown:
+        print(f"no record of set(s) {', '.join(unknown)} for machine {a.machine}")
+        return 2
+    if not sets:
+        # A mistyped machine name or an empty record must not pass for ever.
+        print(f"no sets recorded for machine {a.machine}; nothing checked")
+        return 2
     bad = 0
-    for name, (src, dst) in newest(rec, a.machine).items():
+    for name, (src, dst) in sets.items():
         if a.only and name not in a.only:
             continue
         if a.dry_run:

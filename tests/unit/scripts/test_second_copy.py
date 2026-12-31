@@ -6,7 +6,7 @@ import pytest
 
 from scripts.reusable import second_copy as sc
 
-pytestmark = pytest.mark.skipif(
+needs_rsync = pytest.mark.skipif(
     shutil.which("rsync") is None or shutil.which("ionice") is None,
     reason="needs rsync and ionice",
 )
@@ -46,6 +46,7 @@ def run_copy(lst, dest, rec, *extra):
     )
 
 
+@needs_rsync
 def test_copy_records_ok_and_files_match(sets):
     src, one, lst, dest, rec = sets
     assert run_copy(lst, dest, rec) == 0
@@ -58,6 +59,7 @@ def test_copy_records_ok_and_files_match(sets):
     assert (dest / "single" / "single.zip").read_bytes() == b"PK" * 50
 
 
+@needs_rsync
 def test_check_finds_a_changed_byte_of_same_size_and_time(sets):
     src, one, lst, dest, rec = sets
     run_copy(lst, dest, rec)
@@ -73,6 +75,7 @@ def test_check_finds_a_changed_byte_of_same_size_and_time(sets):
     assert last["single"] == "ok"
 
 
+@needs_rsync
 def test_copy_never_deletes_extra_files_in_the_copy_or_source(sets):
     src, one, lst, dest, rec = sets
     run_copy(lst, dest, rec)
@@ -84,6 +87,7 @@ def test_copy_never_deletes_extra_files_in_the_copy_or_source(sets):
     assert (src / "sub" / "b.bin").exists()
 
 
+@needs_rsync
 def test_free_space_floor_stops_before_copying(sets, monkeypatch, capsys):
     src, one, lst, dest, rec = sets
     monkeypatch.setattr(sc, "free_bytes", lambda p: 600 * 10**9 + 500)
@@ -111,4 +115,54 @@ def test_bad_set_name_is_refused(tmp_path):
     lst = tmp_path / "l.tsv"
     lst.write_text("../up\t/x\n")
     with pytest.raises(ValueError):
+        sc.read_list(lst)
+
+
+def _check(rec, *extra):
+    return sc.main(["check", "--record", str(rec), "--machine", "m1", *extra])
+
+
+def _one_record(tmp_path):
+    src, dst = tmp_path / "s", tmp_path / "d"
+    src.mkdir()
+    dst.mkdir()
+    rec = tmp_path / "record.tsv"
+    sc.record(rec, "alpha", "m1", src, dst, "ok")
+    return rec
+
+
+@pytest.mark.parametrize(
+    "extra", [["--machine", "typo"], ["--only", "nosuch"]], ids=["machine", "only"]
+)
+def test_check_that_checks_nothing_fails(extra, tmp_path, capsys):
+    """Review round 3, point 3: a mistyped name must not report success."""
+    rec = _one_record(tmp_path)
+    if extra[0] == "--machine":
+        args = ["check", "--record", str(rec), *extra]
+    else:
+        args = ["check", "--record", str(rec), "--machine", "m1", *extra]
+    before = rec.read_text()
+    assert sc.main(args) == 2
+    assert rec.read_text() == before
+    assert "no " in capsys.readouterr().out
+
+
+def test_check_on_empty_or_missing_record_fails(tmp_path):
+    rec = tmp_path / "record.tsv"
+    assert _check(rec) == 2
+    rec.write_text("")
+    assert _check(rec) == 2
+
+
+def test_dry_run_check_of_a_known_set_passes(tmp_path):
+    rec = _one_record(tmp_path)
+    assert _check(rec, "--dry-run", "--only", "alpha") == 0
+
+
+@pytest.mark.parametrize("line", ["alpha\t\n", "alpha\t   \n", "alpha /x\n"])
+def test_empty_source_or_missing_tab_is_refused(line, tmp_path):
+    """Review round 3, point 3: an empty source would copy the current folder."""
+    lst = tmp_path / "l.tsv"
+    lst.write_text(line)
+    with pytest.raises(ValueError, match="empty source|no tab"):
         sc.read_list(lst)
