@@ -700,7 +700,7 @@ def test_hercules_265_damage_and_insurance_rows_are_linked(dataset):
 
 WORKING_TEXT = re.compile(
     r"this sweep|left to|caller to decide|^added:|remain unconfirmed|"
-    r"absent from the incinvrawdata",
+    r"absent from the incinvrawdata|could not be opened|openable|sec 403",
     re.IGNORECASE,
 )
 
@@ -745,3 +745,10 @@ def test_frade_fine_rows_name_the_agreement_as_their_basis():
     events = {r["event_id"]: r for r in _rows(DATA / "events.csv")[0]}
     note = events["frade-2011"]["scope_note"]
     assert "signed MPF agreement" in note and "ANP" in note
+    assert "face value" not in note and "do not reconcile" in note
+    costs = {r["cost_id"]: r for r in _rows(DATA / "costs.csv")[0]}
+    for paid, total, pct in (("c02", "c01", "30.2%"), ("c04", "c03", "20.6%")):
+        cut = 1 - float(costs[f"frade-2011-{paid}"]["amount"]) / float(
+            costs[f"frade-2011-{total}"]["amount"]
+        )
+        assert f"{cut:.1%}" == pct and pct in note

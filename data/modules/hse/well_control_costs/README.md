@@ -188,5 +188,5 @@ June 2011. Its compensation covers both seep incidents and cannot be split.
 ## Continual improvement
 
 - Read the scanned 1996-2000 regulator reports with OCR to add their damage figures.
-- Open the Montara inquiry and the court judgments from another mirror and replace trade-press citations with the originals.
+- Open the Montara inquiry and the court judgments from an official copy and replace trade-press citations with the originals.
 - Extend the index coverage before 1998 so older costs can be restated.
