@@ -172,7 +172,7 @@ def _blank(value: str | None) -> bool:
 
 
 def _float(value: str) -> float | None:
-    """Parse finite nonnegative decimal text, including .5 and grouped thousands.
+    """Parse finite nonnegative decimal text: .5, 1., +0.5 and grouped thousands.
 
     Blanks and 'not public' mean absent. Non-text inputs are invalid CSV cells.
     """
@@ -181,10 +181,10 @@ def _float(value: str) -> float | None:
     text = value.strip()
     if _blank(text):
         return None
-    if text.startswith("."):
-        text = "0" + text
     if not re.fullmatch(
-        r"(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", text
+        r"\+?(?:(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]*)?|\.[0-9]+)"
+        r"(?:[eE][+-]?[0-9]+)?",
+        text,
     ):
         raise ValueError(f"expected a finite decimal quantity, got {value!r}")
     number = float(text.replace(",", ""))

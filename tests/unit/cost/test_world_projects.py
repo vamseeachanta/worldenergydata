@@ -789,3 +789,117 @@ def test_range_qualification_and_unknown_statement_year(built):
     row = _merge([source]).projects[0]
     assert row["COST_USD_MM"] == ""
     assert "unknown year" in row["COST_USD_NOTE"]
+
+
+# --- round 5: negative scope wording and signed or trailing-point decimals ----------
+
+
+def _edit_source(root, path, project, **cells):
+    """Rewrite one CSV row in a copied source table."""
+    with (root / path).open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    row = next(r for r in rows if r["PROJECT"] == project)
+    row.update(cells)
+    (root / path).write_text(wp._csv_text(rows, list(rows[0])), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "path, project, cells, field, expected",
+    [
+        (
+            wp.REGISTER_CSV,
+            "Mozambique LNG (Area 1)",
+            {
+                "CAPEX_BASIS": "total post-FID investment per operator statement "
+                "(Jul 2020); does not include onshore 2-train 13.1 mtpa "
+                "liquefaction plant at Afungi"
+            },
+            "COST_INCLUDES_LNG_PLANT",
+            "False",
+        ),
+        (
+            wp.STAGING_DIR / TRANCHES["asia-pacific-caspian"],
+            "Tangguh Expansion (Train 3 + two offshore platforms)",
+            {
+                "CAPEX_SCOPE": "gross, upstream only, excl. LNG plant (3.8 mtpa)",
+                "CAPEX_BASIS": "gross upstream only",
+            },
+            "COST_INCLUDES_LNG_PLANT",
+            "False",
+        ),
+        (
+            wp.STAGING_DIR / TRANCHES["asia-pacific-caspian"],
+            "Pluto offshore water handling project",
+            {"CAPEX_SCOPE": "Woodside share; gross cost not public"},
+            "COST_GROSS_NET",
+            "net",
+        ),
+        (
+            wp.STAGING_DIR / TRANCHES["europe"],
+            "Leviathan Expansion (Phase 1B Stage 1)",
+            {"CAPEX_SCOPE": "Stage 1 only; net basis not established"},
+            "COST_GROSS_NET",
+            "",
+        ),
+    ],
+)
+def test_negative_scope_wording_is_not_evidence(
+    project_root, path, project, cells, field, expected
+):
+    _edit_source(project_root, path, project, **cells)
+    rows = wp.build(project_root).projects
+    row = next(r for r in rows if r["COST_SOURCE"].endswith(":" + project))
+    assert row[field] == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "does not include the LNG plant",
+        "gross, upstream only, excl. LNG plant (3.8 mtpa)",
+        "Excl. LNG train 3",
+        "no liquefaction",
+        "upstream without the LNG plant",
+        "LNG plant isn't included",
+    ],
+)
+def test_negated_plant_wording_is_not_a_plant(text):
+    assert not wp.includes_lng_plant(text)
+    assert wp.includes_lng_plant(text + "; includes the LNG plant")
+
+
+@pytest.mark.parametrize(
+    "scope, expected",
+    [
+        ("Woodside share; gross cost not public", "net"),
+        ("Woodside share; gross cost unavailable", "net"),
+        ("Stage 1 only; net basis not established", ""),
+        ("net basis unknown, gross 100%", "gross"),
+        ("net cost of 2.5bn not disclosed", ""),
+    ],
+)
+def test_denied_basis_is_not_a_basis(scope, expected):
+    assert wp.gross_or_net(scope) == expected
+
+
+@pytest.mark.parametrize("cell, km", [("+0.5", 0.5), ("1.", 1.0), (".5", 0.5)])
+def test_signed_and_trailing_point_decimals_load(project_root, cell, km):
+    path = wp.STAGING_DIR / TRANCHES["europe"]
+    with (project_root / path).open(encoding="utf-8-sig", newline="") as handle:
+        rows = csv.DictReader(handle)
+        project = next(r["PROJECT"] for r in rows if r["PROJECT"].startswith("Ygg"))
+    _edit_source(project_root, path, project, UMBILICAL_KM=cell)
+    loaded = load_register(project_root, ["europe"])
+    assert len(loaded) == 66
+    row = next(r for r in loaded if r.project == project)
+    assert row.quantities["umbilical_km"] == km
+    built = next(r for r in wp.build(project_root).projects if r["PROJECT"] == project)
+    assert float(built["UMBILICAL_KM"]) == km
+
+
+@pytest.mark.parametrize(
+    "cell", ["+", "+.", "-0.5", "++1", "1..", "+-1", "+ 1", "+1,23.", "+inf", "+1e999"]
+)
+def test_malformed_signed_decimals_still_fail(cell):
+    with pytest.raises(ValueError):
+        _row("europe", {"UMBILICAL_KM": cell})

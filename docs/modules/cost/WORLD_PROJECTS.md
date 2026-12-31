@@ -91,9 +91,12 @@ and the build is then run again. Current readers of `sanctioned_projects.csv` an
   `sanctioned_projects_2026.csv`. Balder’s sanctioned cost comes from staging.
 - **Gross or net.** `COST_GROSS_NET` is `gross`, `net`, or blank when the source
   does not say, or says both. The staging `CAPEX_SCOPE` column is read first,
-  then the basis text. A denial such as "net basis not disclosed" or "gross
-  cost not reported" provides no evidence for either classification. A named
-  partner share counts as net.
+  then the basis text. Any comma, semicolon or sentence sub-clause with
+  negative wording (`not`, `no`, `never`, `n't`, `unavailable`,
+  `undisclosed`, `unknown` and similar, `gross = net`) is dropped first, so
+  "net basis not established" or "gross cost not public" provides no evidence
+  for either classification. A text that opens with a named share, such as
+  "Woodside share; gross cost not public", counts as net.
   WP-00154 records
   [Woodside’s second quarter 2018 report](https://www.woodside.com/docs/default-source/investor-documents/quarterly-and-half-yearly-pdfs-and-data-tables/19-07-2018-second-quarter-2018-report6e46e0809497497ba5e529698ccf1359.pdf).
   PDF page 5 (printed page 4) gives the Pluto water handling cost of about
@@ -103,15 +106,17 @@ and the build is then run again. Current readers of `sanctioned_projects.csv` an
   23 are unclassified.
 - **LNG plant.** The builder checks the project name, cost scope and basis.
   It sets `COST_INCLUDES_LNG_PLANT` to `True` when a clause mentions
-  liquefaction, an LNG train or plant, an FLNG unit or mtpa capacity without
-  excluding it. A decimal capacity stays in the same clause as its exclusion
-  even inside parentheses. For example,
-  "EXCLUDES the LNG plant (3.8 mtpa)" leaves the flag false. Ten costs are marked.
+  liquefaction, an LNG train or plant, an FLNG unit or mtpa capacity and
+  carries no negative wording (`excl`, `exclude`, `not`, `no`, `n't`,
+  `without`, `except`, `outside`). Clauses end at `;`, `|` or a full stop that
+  is neither a decimal point nor the point of `excl.`, `incl.` or `approx.`.
+  For example, "does not include the LNG plant", "excl. LNG plant (3.8 mtpa)"
+  and "EXCLUDES the LNG plant (3.8 mtpa)" leave the flag false. Ten costs are marked.
   Barossa excludes the Darwin LNG life extension and is unmarked.
 - **Blank stays blank.** A value the source does not give is left empty. No
   estimate fills a gap. The builder rejects malformed or nonfinite numeric
   cells and nonpositive FX rates. The staging loader accepts finite,
-  nonnegative decimals such as `.5` and `1,234.5`. Optional absent quantities,
+  nonnegative decimals such as `.5`, `1.`, `+0.5` and `1,234.5`. Optional absent quantities,
   blank cells and `not public` in the regional lists contribute no coverage.
 
 ## Exchange rates

@@ -449,15 +449,22 @@ _LNG_PLANT = re.compile(
     r"\bmtpa\b|upgrad\w*\s+(?:the\s+)?\w+\s+lng\b",
     re.IGNORECASE,
 )
-_EXCLUDED = re.compile(r"exclud|not in scope|outside", re.IGNORECASE)
-
-
-_NOT_A_BASIS = re.compile(
-    r"\bnot (?:a )?(?:calculated )?(?:gross|net)\b|"
-    r"\b(?:gross|net)(?:\s+(?:basis|cost))?(?:\s+(?:is|was))?\s+"
-    r"(?:not\s+(?:publicly\s+)?|un)(?:stated|disclosed|reported|specified)\b|"
-    r"gross\s*[/=]\s*net|net gross-up|gross-up",
+# Negative wording: a clause carrying any of it is never evidence for a plant.
+_NEGATIVE = re.compile(
+    r"\bexcl|\bnot\b|\bno\b|\bnon\b|n't\b|\bwithout\b|\bexcept|\boutside\b",
     re.IGNORECASE,
+)
+# A comma, semicolon or full stop sub-clause that denies or merges a basis.
+# Decimal points stay inside their sub-clause; brackets end one.
+_BASIS_DENIAL = re.compile(
+    r"(?:[^;,|().]|\.(?=\d))*(?:\b(?:not|no|non|never)\b|n't\b|\bun(?:available|"
+    r"disclosed|known|stated|reported|specified|published|confirmed|established)\b|"
+    r"gross\s*[/=]\s*net|gross-up)(?:[^;,|().]|\.(?=\d))*",
+    re.IGNORECASE,
+)
+# Clause ends for the plant rule; abbreviation points (excl., incl.) are not ends.
+_CLAUSE_END = re.compile(
+    r"[;|]|(?<!\bexcl)(?<!\bincl)(?<!\bapprox)\.(?!\d)", re.IGNORECASE
 )
 
 
@@ -475,22 +482,20 @@ def gross_or_net(text: str, basis: str = "") -> str:
     ``text`` is the scope (the staging ``CAPEX_SCOPE`` column, which exists to
     say gross or net); ``basis`` is read only when the scope is silent.
 
-    Phrases that deny a basis (``net basis not disclosed``, ``gross = net``) are
-    dropped first. Text outside brackets decides; bracketed asides such as a
-    partner's net share decide only when the main text is silent.
+    Any comma, semicolon or sentence sub-clause with negative wording
+    (``not``, ``no``, ``un...``, ``gross = net``) is dropped first, so
+    ``gross cost not public`` is no evidence of either basis. Text outside
+    brackets decides; a leading ``X share`` means net; bracketed asides decide
+    only when the main text is silent.
     """
     if any(not isinstance(t, str) or "\x00" in t for t in (text, basis)):
         raise ValueError("expected scope and basis text")
     for part in (text, basis):
-        part = _NOT_A_BASIS.sub(" ", part)
+        part = _BASIS_DENIAL.sub(" ", part)
         main = re.sub(r"\([^)]*\)", " ", part)
         if _GROSS.search(main) or _NET.search(main):
             return _basis(main)
-        if re.match(
-            r"^\s*(?!(?:no|unknown|unspecified)\b)[\w’']+[- ]share\b",
-            main,
-            re.IGNORECASE,
-        ):
+        if re.match(r"^\s*[\w’']+[- ]share\b", main, re.IGNORECASE):
             return "net"
         if _GROSS.search(part) or _NET.search(part):
             return _basis(part)
@@ -498,14 +503,17 @@ def gross_or_net(text: str, basis: str = "") -> str:
 
 
 def includes_lng_plant(text: str) -> bool:
-    """Read NUL-free scope text, keeping parenthetical capacities in their clause."""
+    """True when a clause names a plant and carries no negative wording.
+
+    Accepts NUL-free text. Clauses end at ``;``, ``|`` or a full stop that is
+    neither a decimal point nor an abbreviation point (``excl.``).
+    """
     if not isinstance(text, str) or "\x00" in text:
         raise ValueError("expected scope text")
-    # A decimal point can start a capacity or fall between its digits.
-    for clause in re.split(r"[;|]|\.(?!\d)", text):
-        if _LNG_PLANT.search(clause) and not _EXCLUDED.search(clause):
-            return True
-    return False
+    return any(
+        _LNG_PLANT.search(clause) and not _NEGATIVE.search(clause)
+        for clause in _CLAUSE_END.split(text)
+    )
 
 
 # --- names, phases and duplicates -----------------------------------------------------
