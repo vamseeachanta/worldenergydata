@@ -73,19 +73,37 @@ _YEAR_BASIS = {
 }
 
 # The registers can carry a later volume. Only pair the plan's MMboe with
-# the specific announcement that supplies its budget.
+# the specific announcement that supplies its budget. Keys are (project,
+# budget URL); values are (MMboe, plan title, plan URL or None when the
+# budget announcement is itself the plan).
 _PLAN_RESOURCES = {
     (
         "Balder X / Balder Future",
         "https://varenergi.no/news/plan-to-extend-production-from-the-"
         "balder-area-in-the-north-sea-to-2045/",
-    ): (136.0, "Vår Energi, Balder Future development plan, 17 December 2019"),
+    ): (136.0, "Vår Energi, Balder Future development plan, 17 December 2019", None),
     (
         "Oda",
         "https://www.lse.co.uk/rns/FPM/oda-field-development-plan-submission-"
         "ocf2oq94t2nbbul.html",
-    ): (42.0, "Faroe Petroleum, Oda development plan, 30 November 2016"),
+    ): (42.0, "Faroe Petroleum, Oda development plan, 30 November 2016", None),
+    # The start-up release quotes the NOK 3.5 billion plan estimate but gives
+    # the later 40 MMboe. The 2016 plan pairs that budget with 56.4 MMboe.
+    ("Utgard", "https://www.equinor.com/news/archive/2019-09-17-utgard-stream"): (
+        56.4,
+        "Offshore Magazine, Statoil outlines plan for Utgard, 9 August 2016",
+        "https://www.offshore-mag.com/subsea/article/16768659/"
+        "statoil-outlines-plan-for-utgard-in-the-north-sea",
+    ),
 }
+
+
+def _plan_sources(plan, url, sources):
+    _, title, plan_url = plan
+    if plan_url is None:
+        return [dict(title=title, url=url, accessed_date="2026-12-30")]
+    return [*sources, dict(title=title, url=plan_url, accessed_date="2026-12-30")]
+
 
 _SUPPLEMENTARY_SOURCES = {
     "Kraken": (
@@ -263,8 +281,8 @@ def _world(path: Path, root: Path):
         url = row["COST_SOURCE_URL"]
         plan = _PLAN_RESOURCES.get((row["PROJECT"], url))
         if plan:
-            size, title = plan
-            sources = [dict(title=title, url=url, accessed_date="2026-12-30")]
+            size = plan[0]
+            sources = _plan_sources(plan, url, sources)
         elif url and url != row["SOURCE_URL"]:
             # A staging cost can fill a blank in a different primary source.
             if not staging_sources and (path.parent.parent / "staging").is_dir():
@@ -387,8 +405,8 @@ def _legacy_offshore(root: Path, directory: Path, escalator: CostEscalator):
             name = update[1]
         plan = _PLAN_RESOURCES.get((name, r.source_url))
         if plan:
-            size, title = plan
-            sources = [dict(title=title, url=r.source_url, accessed_date="2026-12-30")]
+            size = plan[0]
+            sources = _plan_sources(plan, r.source_url, sources)
         amount = r.capex_announced
         if r.currency != "USD":
             if (r.currency, r.money_year) not in fx:

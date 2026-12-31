@@ -88,7 +88,7 @@ def test_offshore_hand_run_keeps_gross_phases_and_excludes_net_and_revisions(rep
     assert [round(curve[k], 1) for k in ("p10", "p50", "p90")] == [8.6, 16.1, 26.3]
     assert curve["validation"]["covered"] == 56
     assert curve["validation"]["median_absolute_error_pct"] == pytest.approx(
-        25.734, abs=0.001
+        28.118, abs=0.001
     )
     names = [r["project"] for r in result["projects"]]
     assert names.count("Kraken") == 1
@@ -131,6 +131,13 @@ def offshore_estimate(request, tmp_path):
             120,
             2025,
             "https://example.org/facilities",
+        ),
+        (
+            "Utgard",
+            40,
+            3500 / 8.3936,
+            2016,
+            "https://www.equinor.com/news/archive/2019-09-17-utgard-stream",
         ),
         ("Other field", 500, 5000, 2026, "https://example.org/field"),
     ):
@@ -177,6 +184,17 @@ def test_oda_uses_the_resource_from_the_budget_announcement(offshore_estimate):
     assert any(
         "oda-field-development-plan-submission" in s["url"] for s in oda["sources"]
     )
+
+
+def test_utgard_pairs_the_plan_budget_with_the_plan_volume(offshore_estimate):
+    # The 2019 start-up release repeats the NOK 3.5 billion plan budget but
+    # gives the later 40 MMboe; the 2016 plan pairs that budget with 56.4.
+    (utgard,) = [p for p in offshore_estimate["projects"] if p["project"] == "Utgard"]
+    assert (utgard["money_year"], utgard["size"]) == (2016, 56.4)
+    assert utgard["nominal"] == pytest.approx(3500 / 8.3936)
+    urls = [s["url"] for s in utgard["sources"]]
+    assert any(u.endswith("2019-09-17-utgard-stream") for u in urls)
+    assert any("statoil-outlines-plan-for-utgard" in u for u in urls)
 
 
 def test_kraken_credits_both_sanction_reserves_and_restatement(offshore_estimate):

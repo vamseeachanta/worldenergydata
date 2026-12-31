@@ -31,7 +31,7 @@ The calculations take project costs, volumes and historical index values from th
 
 ### Offshore
 
-The 72 eligible projects give **$8.591 / $16.118 / $26.290 per boe** in provisional 2026 dollars. At 500 MMboe the unrounded rates give low, middle and high estimates of **$4,295.49 million, $8,059.17 million and $13,145.07 million**. The range covered 56 of 72 projects (77.8%) when each was left out in turn. The median absolute percentage error was 25.734%.
+The 72 eligible projects give **$8.591 / $16.118 / $26.290 per boe** in provisional 2026 dollars. At 500 MMboe the unrounded rates give low, middle and high estimates of **$4,295.49 million, $8,059.17 million and $13,145.07 million**. The range covered 56 of 72 projects (77.8%) when each was left out in turn. The median absolute percentage error was 28.118%.
 
 The calculation reads the world projects table when available. Otherwise it combines [the 2026 register](../../../data/modules/cost/curated/sanctioned_projects_2026.csv) and [regional filings](SANCTIONED_REGISTER_2016_2026.md). Regional acceptance counts new records meeting the register's evidence requirements. A row outside that count can still supply a development budget and resource estimate for the curve, including an update to an existing project.
 
@@ -39,6 +39,7 @@ Use gross development budgets at the final investment decision (FID) or developm
 
 - Both readers pair the [2019 Balder Future plan](https://varenergi.no/news/plan-to-extend-production-from-the-balder-area-in-the-north-sea-to-2045/) budget of NOK 19.6 billion with 136 MMboe. The [later 143 million barrel estimate](https://varenergi.no/news/update-on-balder-x-project/) includes Ringhorne Phase IV. The original plan gives 19,600 ÷ 8.8001 × 1.184340446 ÷ 136 = $19.396 per boe.
 - [Faroe's 2016 Oda plan](https://www.lse.co.uk/rns/FPM/oda-field-development-plan-submission-ocf2oq94t2nbbul.html) pairs NOK 5.4 billion with 42 MMboe. Both readers use that pair, giving 5,400 ÷ 8.3936 × 1.268747883 ÷ 42 = $19.434 per boe. The register's 32.7 MMboe belongs to a [2019 estimate](https://www.offshore-mag.com/field-development/article/16790621/spirit-authorized-to-start-up-oda-offshore-norway) with an investment of NOK 5.5 billion.
+- The [2016 Utgard plan](https://www.offshore-mag.com/subsea/article/16768659/statoil-outlines-plan-for-utgard-in-the-north-sea) pairs NOK 3.5 billion with 56.4 MMboe; [Equinor's approval announcement](https://www.equinor.com/news/archive/utgard-byrding-approved-authorities) gives about 56 MMboe. The register cites the [2019 start-up release](https://www.equinor.com/news/archive/2019-09-17-utgard-stream), which repeats the NOK 3.5 billion estimate but gives the later 40 MMboe and NOK 2.6 billion actual spend. Both readers use the plan pair and cite both releases, giving 3,500 ÷ 8.3936 × 1.268747883 ÷ 56.4 = $9.380 per boe instead of $13.226.
 - For Kraken, [EnQuest's sanction announcement](https://news.cision.com/enquest-plc/r/interim-management-statement,c9498808) gives 137 MMboe. Its [first-oil announcement](https://www.enquest.com/media/press-releases/article/kraken-first-oil) confirms the original $3.2 billion budget. The curve uses the original figures and cites both releases. The later $2.5 billion forecast and 128 MMboe estimate stay out.
 
 The output lists four offshore projects under `excluded` with sources.
