@@ -72,7 +72,7 @@ None of the 343 records states a cause. Records from a data set that gives the e
 - Failure mode: Crane or lifting-device event; Dropped object;
 - Cause stated by the investigation: The cause was the use of a modified hammer union as a lift connection, which the contractor's own policy did not allow (p. 30);
 - Cause stated by the investigation: Contributing cause, the contractor's equipment inspection programme was not properly carried out or monitored (p. 31);
-- Mechanism as stated: Material, weld or equipment failure (not further stated);
+- Mechanism as stated: Material, weld or equipment failure;
 - Consequence: One worker was killed and another was injured (p. 30);
 
 ### D2.5 Lessons for this design
