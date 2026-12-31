@@ -350,10 +350,10 @@ def render(result: dict) -> str:
 <p>Draft for maintainer review</p>
 <nav aria-label="Contents"><ol>{contents}</ol></nav>
 <section class="report-section" id="summary"><h2>1 Executive summary</h2>
-<p>The validation module is a schema and rule framework for screening energy records. Analysis is performed to determine the behaviour of its numeric range workflow; key results are summarized below.</p>
+<p>The module accepts both range endpoints. The public example excludes the upper endpoint, which accounts for the only difference in the results.</p>
 <ul><li>The inclusive range workflow is available for bounded finite numeric records.
 <ul><li>{n("summary-accepted")} of {n("summary-records")} public-example records are accepted by the module.</li>
-<li>{n("summary-disagreements")} acceptance differs from the public example at its exclusive upper limit; the module supports only inclusive limits. An exclusive contract bound requires a separate strict check (Section 8.2).</li></ul></li>
+<li>The module and the public example disagree on {n("summary-disagreements")} record. An exclusive bound requires a separate strict check (Section 8.2).</li></ul></li>
 <li>Use beyond this workflow requires a stated data contract.
 <ul><li>Application checks are required for schema imports, null handling and cross-field execution before a dataset is accepted.</li>
 <li>Engineering acceptance is NOT_EVALUATED; schema acceptance establishes only the checks actually executed.</li></ul></li></ul>
@@ -400,7 +400,7 @@ schema.add_field(FieldSchema(
 accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <p>The displayed bound symbols are supplied from the public example. The complete calculation is identified in the reference register [3].</p>
 <h3>4.2 Other output interface</h3>
-<p>Direct rule and predefined data-frame validators return a result object with errors, warnings, information and metadata. That interface differs from the record validator's tuple and exception interface. Its generic schema validate method returns an empty result; adding fields alone does not execute field checks through that method [3].</p>
+<p>The generic <code>schemas.ValidationSchema.validate</code> method runs field checks and returns a validation result. Use <code>DataValidator.validate</code> to run dictionary-based cross-field rules after the field checks pass [3].</p>
 </section>
 <section class="report-section" id="method"><h2>5 Theory and method</h2>
 <p>Range validation is performed by testing an inequality after field type checking. The finite numeric input is denoted x, the lower bound L and the upper bound U; all have the same units [2].</p>
@@ -435,13 +435,15 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <section class="report-section" id="recommendations"><h2>8 Limits and recommendations</h2>
 <p>Use is limited to contracts whose checks have been exercised explicitly. The following controls are derived from the implementation and the public range criteria [2, 3].</p>
 <h3>8.1 Limits of use</h3>
-<p>The following limits are observations from code inspection. The alternate-enumeration and generic-schema defects are also characterized by strict expected-failure tests; correcting either defect requires its expected-failure marker to be removed and the report to be updated.</p>
-<p>Numeric range dispatch keys on the data-type value, so both schema enumerations reach the range check, and the generic schema validate method runs the field checks (#1093). Numeric strings and booleans can pass its numeric type checks; nulls and non-finite values require caller checks. Range checks do not perform unit conversion. A missing required key can contribute multiple issues, and unknown cross-field rule types are silently ignored. Precision, scale, default values and named custom-validator declarations are stored without enforcement in the demonstrated record workflow.</p>
+<p>Both schema enumerations reach the inclusive range check. The generic schema also runs field checks. Regression tests exercise both interfaces [3].</p>
+<p>Direct range checks accept finite numbers and numeric text. Omit an unused limit and supply each active limit as a finite number. Booleans, nulls, non-finite numbers and malformed text fail the check. The record validator skips absent optional keys. An explicit null passes only for an optional, nullable field [3].</p>
+<p>Timestamp text requires a calendar date, a space or T and a clock time through seconds. An optional fraction can contain one to six digits. The parser checks the UTC offset when present and rejects finer precision before comparison to avoid truncation [3].</p>
+<p>Range checks do not convert units. The record validator ignores unknown cross-field rule types and stores precision, scale, default values and named custom-validator declarations without enforcing them.</p>
 <p>Object-style cross-field rules in predefined data-frame schemas differ from the dictionary rules expected by the record validator. Several predefined column names and metadata field names also differ. File extension support does not establish data-contract compatibility; file workflows are not qualified by this example. Dataset values are logged by the existing validator, so logging configuration is part of application data handling.</p>
 <h3>8.2 Recommendations</h3>
 <ol><li>Use the demonstrated schema imports and add an application regression that rejects a value outside each supplied limit. Unify the schema enumeration before documenting the two interfaces as interchangeable [3].</li>
 <li>When the data contract has an exclusive bound, apply a separate strict inequality check before accepting the data. Trigger rejection at equality to the exclusive upper bound, as required by the public reference [2].</li>
-<li>Require finite numeric values and explicit units before range checking. Add regression cases for nulls, numeric strings and booleans before extending use to those input categories [3].</li>
+<li>Specify units, whether numeric text is allowed and which fields can be missing. Test those choices against the application schema [3].</li>
 <li>Record whether cross-field checks actually executed, reject unknown rule types and qualify each predefined schema through its intended entry point before using it as an acceptance gate [3].</li>
 <li>Supply a cited dataset contract and measured reference records before using schema acceptance to support engineering acceptance. Keep the physical result NOT_EVALUATED until that basis is available.</li></ol>
 </section>
@@ -476,6 +478,8 @@ accepted, errors = DataValidator(schema, strict=False).validate(records)</pre>
 <table><thead><tr><th>Test source</th><th>Passed (tests)</th><th>Source digest</th></tr></thead><tbody>{evidence_rows}</tbody></table>
 <p>Table 10.1. Existing validation tests; every listed test passed.</p>
 <p>The module import, public-example calculation, literal anchors, number consistency, report rebuild, section links, inlined stylesheet and text checks are exercised by the report tests. Embedded controls are exercised without a browser: chart details, revision filtering, comment saving, loading and invalid-file handling are checked. The complete repository suite is outside the focused module scope. Browser rendering and native file-picker behaviour require manual review. Field-data acceptance remains NOT_EVALUATED because measured reference data are absent.</p>
+<h3>Continual improvement</h3>
+<p>Extend the comparison to measured records when a published dataset provides expected outcomes and a documented acceptance criterion.</p>
 </section>
 <aside id="changes"><h2>Engineering changes</h2>
 <label for="previous-revision">Last revision read</label>
