@@ -84,6 +84,15 @@ def render_block_diagram(source: FieldConcept | GraphSpec) -> str:
     """
     g = _as_graph(source)
     type_of = {n.id: n.type for n in g.nodes}
+    if len(type_of) != len(g.nodes) or any(not nid.strip() for nid in type_of):
+        raise ValueError("node IDs must be unique and nonblank")
+    for edge in g.edges:
+        if (
+            edge.source not in type_of
+            or edge.target not in type_of
+            or edge.source == edge.target
+        ):
+            raise ValueError("edge must connect two distinct nodes in the graph")
     label_of = {n.id: n.label for n in g.nodes}
 
     # Group node ids by rank, ordered by id for determinism.
@@ -122,8 +131,15 @@ def render_block_diagram(source: FieldConcept | GraphSpec) -> str:
 
     # Edges first (under boxes).
     for e in g.edges:
-        if e.source in centre and e.target in centre:
-            parts.append(_edge(centre[e.source], centre[e.target], e.kind, e.label))
+        parts.append(
+            _edge(
+                centre[e.source],
+                centre[e.target],
+                _box_w(label_of[e.target]),
+                e.kind,
+                e.label,
+            )
+        )
 
     # Boxes.
     for nid, (cx, cy) in centre.items():
@@ -147,10 +163,19 @@ def _box(ntype: NodeType, cx: float, cy: float, label: str) -> str:
 
 
 def _edge(
-    src: tuple[float, float], tgt: tuple[float, float], kind: EdgeKind, label: str
+    src: tuple[float, float],
+    tgt: tuple[float, float],
+    target_width: float,
+    kind: EdgeKind,
+    label: str,
 ) -> str:
     x1, y1 = src
     x2, y2 = tgt
+    # Intersect the ray toward the source with the target rectangle.
+    dx, dy = x1 - x2, y1 - y2
+    scale = max(abs(dx) / (target_width / 2), abs(dy) / (BOX_H / 2))
+    x2 += dx / scale
+    y2 += dy / scale
     if kind == EdgeKind.CONTROL:
         style = 'stroke="#888" stroke-width="1.2" stroke-dasharray="5 3"'
     elif kind == EdgeKind.EXPORT:
@@ -163,7 +188,7 @@ def _edge(
     )
     txt = ""
     if label:
-        mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+        mx, my = (x1 + tgt[0]) / 2, (y1 + tgt[1]) / 2
         txt = (
             f'<text x="{mx + 3:.1f}" y="{my:.1f}" font-family="sans-serif" '
             f'font-size="8" fill="#444">{_esc(label)}</text>'

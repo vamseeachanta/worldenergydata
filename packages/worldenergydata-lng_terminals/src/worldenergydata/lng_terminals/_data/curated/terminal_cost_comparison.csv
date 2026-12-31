@@ -79,7 +79,7 @@ australia_pacific_lng_aplng,projects,aplng,same facility,9,9.0,0,agrees,operatio
 ichthys_lng_bladin_point_darwin,projects,ichthys_lng,same facility,8.9,8.4,0.5,disagrees,operational,operational,operating,agrees
 prelude_flng,projects,prelude_flng,same facility,3.6,3.6,0,agrees,operational,operational,operating,agrees
 pluto_lng,projects,pluto_t2_scarborough,different scope,4.9,5,not established,not established,operational,operational,under_construction,not established
-yamal_lng_sabetta,projects,yamal_lng,same facility,17.4,16.5,0.9,disagrees,operational,operational,operating,agrees
+yamal_lng_sabetta,projects,yamal_lng,different scope,17.4,16.5,not established,not established,operational,operational,operating,not established
 arctic_lng_2,projects,arctic_lng_2,same facility,19.8,19.8,0,agrees,under_construction,under_construction,partially_operating,disagrees
 pflng_tiga_mys,projects,sabah_zlng,same facility,2.0,2,0,agrees,under_construction,under_construction,under_construction,agrees
 nigeria_lng_bonny_island,projects,nigeria_lng_t7,different scope,22.2,8,not established,not established,operational,operational,under_construction,not established
@@ -95,9 +95,9 @@ lng_canada_phase_1_2025,projects,lng_canada_p2,different scope,14,14,not establi
 woodfibre_lng,projects,woodfibre_lng,same facility,2.1,2.1,0,agrees,under_construction,under_construction,under_construction,agrees
 cedar_lng,projects,cedar_lng,same facility,3.3,3.3,0,agrees,under_construction,under_construction,under_construction,agrees
 ksi_lisims,projects,ksi_lisims,same facility,12,12,0,agrees,planned,planned,pre_fid,disagrees
-energia_costa_azul_lng_mex,projects,eca_lng_p1,same facility,3.3,3.25,0.05,disagrees,operational,operational,operating,agrees
+energia_costa_azul_lng_mex,projects,eca_lng_p1,different scope,3.3,3.25,not established,not established,operational,operational,operating,not established
 golar_mk_ii_flng_arg,projects,southern_energy,different scope,3.5,6,not established,not established,under_construction,under_construction,sanctioned,not established
-argentina_lng_phase_2_arg,projects,argentina_lng,same facility,12.0,12,0,agrees,planned,planned,sanctioned,disagrees
+argentina_lng_phase_2_arg,projects,argentina_lng,not established,12.0,12,not established,not established,planned,planned,sanctioned,not established
 calcasieu_pass_lng,projects,calcasieu_pass,same facility,11.34,10,1.34,disagrees,operational,operational,operating,agrees
 not established,projects,louisiana_lng,cost only,not established,16.5,not established,not established,not established,not established,under_construction,not established
 not established,projects,cp2_lng_p1,cost only,not established,14.4,not established,not established,not established,not established,under_construction,not established

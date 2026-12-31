@@ -72,6 +72,18 @@ def test_boolean_is_not_a_gas_quantity(value, quantity):
 
 
 @pytest.mark.parametrize("quantity", ["volume", "price"])
+@pytest.mark.parametrize(
+    "value",
+    [np.timedelta64(9, "ns"), np.datetime64("2025-01-01", "ns"), np.complex128(9 + 1j)],
+)
+def test_numpy_time_and_complex_are_not_gas_quantities(value, quantity):
+    frame = production(volumes=(value if quantity == "volume" else 100, 200))
+    prices = {"2025-01": value if quantity == "price" else 3, "2025-02": 4}
+    with pytest.raises(ValueError, match=f"gas {quantity}"):
+        monthly_gas_revenue(frame, prices)
+
+
+@pytest.mark.parametrize("quantity", ["volume", "price"])
 def test_unrepresentable_integer_has_a_validation_error(quantity):
     # Synthetic stress input, deliberately beyond binary64's finite range.
     huge = 10**400

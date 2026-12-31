@@ -285,6 +285,15 @@ def test_matrix_runs_governance_once_for_every_scope(path, scope):
     assert targets.count("tests/governance") == 1
 
 
+def test_field_onepager_generator_selects_field_tests():
+    path = "scripts/capabilities/build_field_onepagers.py"
+    matrix = to_matrix([path], REPO_ROOT, fast=True)
+    assert any(
+        "tests/test_field_onepagers.py" in shard["targets"].split()
+        for shard in matrix["include"]
+    )
+
+
 @pytest.mark.parametrize(
     "path",
     [

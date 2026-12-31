@@ -2,21 +2,9 @@
 
 The yearly OGOR-A archives are stored on disk as pickled DataFrames at
 ``data/modules/bsee/bin/historical_production_yearly/ogora{year}delimit.bin``.
-These pickles are **header-corrupted**: they were created by a ``read_csv``
-that consumed the first data record as the column header, so every file
-loads with garbage column labels and is missing its first physical row.
-
-This module recovers them deterministically by positionally re-labelling
-the 19 OGOR-A columns, then adapts the result to the column schema that
-:class:`~worldenergydata.bsee.analysis.all_fields_runner.AllFieldsRunner`
-expects.  This is the bridge between the materialized binary data and the
-all-fields analysis pipeline (the canonical ``load_ogor_production`` reads
-``.zip`` archives, which are not materialized on this deployment).
-
-Known limitation: because the on-disk pickle lost its first record to the
-corrupted header, each file contributes ~1 fewer row than the source.  On
-~4.55M rows across 30 years this is ~30 rows (<0.001%); it is flagged via
-:func:`load_all_fields_production` logging rather than silently fabricated.
+Older pickles may have lost their first row to header inference. Rebuild
+those from the archive before querying well counts. The all-fields loader
+can still relabel such tables by position for historical analyses.
 """
 
 from __future__ import annotations
@@ -28,6 +16,7 @@ from typing import Optional
 
 import pandas as pd
 
+from worldenergydata.bsee.data.ogor import OGOR_COLUMN_NAMES
 from worldenergydata.bsee.data.production_duplicates import (
     DUPLICATE_ROWS_DROPPED,
     OGOR_RECORD_KEY,
@@ -36,30 +25,6 @@ from worldenergydata.bsee.data.production_duplicates import (
 from worldenergydata.common.data_resolver import get_module_data_safe
 
 logger = logging.getLogger(__name__)
-
-# Positional OGOR-A column schema (19 columns), matching
-# ``lower_tertiary.v30_reproducer.load_ogor_production``.
-OGOR_COLUMN_NAMES = [
-    "LEASE_NUMBER",
-    "COMPLETION_NAME",
-    "PRODUCTION_DATE",  # YYYYMM integer
-    "DAYS_ON_PROD",
-    "PRODUCT_CODE",
-    "MON_O_PROD_VOL",
-    "MON_G_PROD_VOL",
-    "MON_WTR_PROD_VOL",
-    "API_WELL_NUMBER",
-    "WELL_STAT_CD",
-    "AREA_CODE_BLOCK_NUM",
-    "OPERATOR_NUM",
-    "SORT_NAME",
-    "BOEM_FIELD",  # field code used for all-fields grouping
-    "INJECTION_VOLUME",
-    "PROD_INTERVAL_CD",
-    "FIRST_PROD_DATE",
-    "UNIT_AGT_NUMBER",
-    "UNIT_ALOC_SUFFIX",
-]
 
 _N_COLS = len(OGOR_COLUMN_NAMES)
 _BLANK_TOKENS = frozenset({"", "nan", "none", "<na>", "null"})
@@ -298,7 +263,7 @@ def load_all_fields_production(
     result.attrs[DUPLICATE_ROWS_DROPPED] = duplicates
     logger.info(
         "Loaded %d OGOR years (%d missing/empty) from %s — %d rows. "
-        "Note: ~1 row/file lost to source header-corruption.",
+        "Older bins created with header inference may lack the first row.",
         loaded,
         missing,
         data_dir,

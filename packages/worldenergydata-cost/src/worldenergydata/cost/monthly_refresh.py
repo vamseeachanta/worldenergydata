@@ -67,13 +67,16 @@ def _labels(root):
 
 
 def _research(root):
+    header, rows = crosswalk.read_csv(root / INDEX)
+    for column in ("SOURCE_URL", "COMPONENT"):
+        _require(column in header, f"{INDEX.name} missing column {column}")
     owned = {
         (FRED_PAGE.format(series_id=s.series_id), s.component.value)
         for s in REFERENCE_SERIES
     }
     return sorted(
         tuple(sorted(r.items()))
-        for r in crosswalk.read_csv(root / INDEX)[1]
+        for r in rows
         if (r["SOURCE_URL"], r["COMPONENT"]) not in owned
     )
 
@@ -117,6 +120,8 @@ def prepare(root, stage, fetch, accessed_date, *, source_revision=None):
     expected = dict(before, **{REPORT.as_posix(): None})
     _require(_snapshot(stage) == expected, "source changed while copying")
     result = reference.refresh(stage / INDEX, accessed_date, fetch=fetch)
+    # Pin each output as it is produced, before later steps can change it.
+    products = {p.as_posix(): _digest(stage / p) for p in (INDEX, REFERENCE)}
     _run(
         escalation,
         projects=stage / PROJECTS,
@@ -131,6 +136,7 @@ def prepare(root, stage, fetch, accessed_date, *, source_revision=None):
         and all(changed[p] == expected[p] for p in expected if p not in mutable),
         "review required: input inventory or protected bytes changed",
     )
+    products[DERIVED.as_posix()] = changed[DERIVED.as_posix()]
     _require(
         _labels(stage) == labels and _research(stage) == research,
         "review required: project labels or research rows changed",
@@ -139,6 +145,7 @@ def prepare(root, stage, fetch, accessed_date, *, source_revision=None):
         json.dumps(crosswalk.build_manifest(stage), indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
+    products[crosswalk.MANIFEST.as_posix()] = _digest(stage / crosswalk.MANIFEST)
     crosswalk.validate_repository(stage)
     _run(
         outturn_check,
@@ -147,6 +154,7 @@ def prepare(root, stage, fetch, accessed_date, *, source_revision=None):
         qualifiers=stage / QUALIFIERS,
         output=stage / REPORT,
     )
+    products[REPORT.as_posix()] = _digest(stage / REPORT)
     problems = reference.check_freshness(stage / INDEX, accessed_date)
     _require(not problems, "; ".join(problems))
     for path in PRODUCTS:
@@ -162,7 +170,7 @@ def prepare(root, stage, fetch, accessed_date, *, source_revision=None):
         started_utc=started,
         finished_utc=datetime.now(timezone.utc).isoformat(),
         inputs=before,
-        products={p.as_posix(): _digest(stage / p) for p in PRODUCTS},
+        products=products,
         retention="Caller-owned stage; retain for review or discard explicitly.",
     )
     _require(_snapshot(root) == before, "source changed during preparation")
@@ -173,9 +181,9 @@ def prepare(root, stage, fetch, accessed_date, *, source_revision=None):
         )
         readback = json.loads(pending.read_text(encoding="utf-8"))
         _require(readback == receipt, "receipt readback mismatch")
+        _require(_snapshot(root) == before, "source changed before receipt publication")
         for p, digest in readback["products"].items():
             _require(_digest(stage / p) == digest, "product readback mismatch")
-        _require(_snapshot(root) == before, "source changed before receipt publication")
         pending.rename(stage / "refresh-prepared.json")
     except Exception:
         pending.unlink(missing_ok=True)

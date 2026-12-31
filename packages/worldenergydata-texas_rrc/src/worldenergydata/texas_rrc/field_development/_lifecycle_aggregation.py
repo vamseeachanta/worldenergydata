@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import warnings
 from collections.abc import Sequence
 
 import numpy as np
 import pandas as pd
+from dateutil.parser import parse
 
 from worldenergydata.common.result_display import is_missing
 from worldenergydata.texas_rrc.field_development._metrics_helpers import ensure_columns
@@ -123,13 +125,13 @@ def _add_lifecycle_aggregation_columns(frame: pd.DataFrame) -> None:
 def _lifecycle_dates(values: pd.Series, column: str) -> pd.Series:
     """Read a lifecycle date column; a blank is missing, anything else must read.
 
-    Accepted per cell: a date or datetime (including ``pd.Timestamp`` and
-    ``np.datetime64``) or date text that pandas reads on its own, for example
-    ``2020-02-29`` or ``20200229``; each cell is read alone, so one layout
-    does not decide the rest. ``None``, NaN, ``pd.NA``, ``NaT`` and blank
+    Each cell may contain a date or datetime (including ``pd.Timestamp`` and
+    ``np.datetime64``) or a complete calendar date in text, with an optional
+    time. Each text value must parse independently in pandas and dateutil,
+    e.g. ``2020-02-29`` or ``20200229``. ``None``, NaN, ``pd.NA``, ``NaT`` and blank
     text are missing (NaT). Anything else raises ``ValueError`` naming the
     column, the count and examples: impossible or malformed text (also text
-    with no digit, such as ``nan`` or ``now``, or with a control character),
+    with an incomplete date, no digit or a control character),
     booleans, numbers (an int is not a calendar date), timedelta, complex and
     masked entries, a time zone, and dates outside 1677-09-22 to 2262-04-11.
     Coercing them to NaT dropped the well from the completion dates and the
@@ -168,6 +170,11 @@ def _one_date(value: object) -> pd.Timestamp | None:
 
 
 def _one_stamp(value: object) -> pd.Timestamp | None:
+    """Parse a date, datetime, NumPy timestamp or dated text from a nonmissing cell.
+
+    Text must specify year, month and day. A clock may precede or follow them.
+    Return None for invalid input. _one_date checks timezone and range.
+    """
     if isinstance(value, (bool, np.bool_)):
         return None
     if isinstance(value, (dt.date, np.datetime64)):
@@ -183,8 +190,17 @@ def _one_stamp(value: object) -> pd.Timestamp | None:
     if not text.isprintable() or not any(c.isdigit() for c in text):
         return None
     try:
-        stamp = pd.Timestamp(text)
-    except (ValueError, OverflowError):
+        # pandas 2.x can drop an unknown timezone before the tzinfo check.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("error", ".*un-recognized timezone", FutureWarning)
+            stamp = pd.Timestamp(text)
+        # Even "2020-03 12 PM" can acquire a default day. Check every text
+        # date against two defaults, keeping pandas' precision and timezone.
+        early = parse(text, default=dt.datetime.min, ignoretz=True)
+        late = parse(text, default=dt.datetime.max, ignoretz=True)
+        if early.date() != late.date():
+            return None
+    except (ValueError, OverflowError, FutureWarning):
         return None
     return None if pd.isna(stamp) else stamp
 

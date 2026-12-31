@@ -72,7 +72,7 @@ def top_rows_markdown(result: dict, wells: int, operators: int) -> str:
     for row in result["operators"][:operators]:
         concentration = row["concentration"]
         cells = [
-            str(row["rank"]),
+            str(row["rank"]) if row["rank"] is not None else "not ranked",
             row["operator_no"],
             row.get("operator_name") or "—",
             str(row["wells_supplied"]),
