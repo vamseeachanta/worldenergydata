@@ -45,10 +45,10 @@ read -r black isort <<< "$versions"
 # Same changed set as scripts/test_changed.sh: branch commits, working tree, untracked.
 work=$(mktemp -d) || exit 2
 trap 'rm -rf "$work"' EXIT
-{ git diff --no-renames --name-only --diff-filter=d "$base"...HEAD
-  git diff --no-renames --name-only --diff-filter=d HEAD
-  git ls-files --others --exclude-standard; } | tr -d '\r' | sort -u > "$work/changed.txt"
-git ls-files -ci --exclude-standard -- src tests > "$work/ignored.txt"
+{ git diff --no-renames --name-only -z "$base"...HEAD
+  git diff --no-renames --name-only -z HEAD
+  git ls-files -z --others --exclude-standard; } > "$work/changed.txt"
+git ls-files -ci -z --exclude-standard -- src tests > "$work/ignored.txt"
 selection=$("${py[@]}" scripts/ci/select_lint_targets.py --files-from "$work/changed.txt" \
   --ignored-from "$work/ignored.txt" --out-dir "$work/lists") || exit 2
 mode=$(sed -n 's/^mode=//p' <<< "$selection")

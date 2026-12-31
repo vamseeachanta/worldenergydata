@@ -1,6 +1,7 @@
 """Round-trip real batches in isolated copies of the repository layout."""
 
 import csv
+import os
 import runpy
 from collections import Counter
 from pathlib import Path
@@ -352,6 +353,428 @@ def test_overlapping_builds_keep_every_addition(tmp_path, capsys):
     }
 
 
+def test_concurrent_write_before_first_replace(tmp_path, monkeypatch):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    first = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    second = data_batches.build(tmp_path, riser_batch(tmp_path, "second", "X-TWO"))
+    link = Path.hardlink_to
+
+    def interleave(target, temp):
+        if target.name == "test_data_batch_first.py":
+            monkeypatch.setattr(Path, "hardlink_to", link)
+            with pytest.raises(FileExistsError):
+                data_batches.write(tmp_path, second, dry=False)
+        return link(target, temp)
+
+    monkeypatch.setattr(Path, "hardlink_to", interleave)
+    data_batches.write(tmp_path, first, dry=False)
+    assert "X-ONE" in read(tmp_path / RISER)
+    assert not (tmp_path / CHECKS / "test_data_batch_second.py").exists()
+    run_twice(tmp_path, "build", str(tmp_path / "second.yml"))
+    assert "X-ONE" in read(tmp_path / RISER) and "X-TWO" in read(tmp_path / RISER)
+
+
+def test_identical_batch_after_provisional_test_rolls_back(tmp_path, monkeypatch):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    batch = riser_batch(tmp_path, "first", "X-ONE")
+    first = data_batches.build(tmp_path, batch)
+    second = data_batches.build(tmp_path, batch)
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    lock = tmp_path / ".data_batches.lock"
+    lock.mkdir()
+    put(test, first[test][1])
+    mkdir = Path.mkdir
+
+    def finish_rollback(path, *args, **kwargs):
+        if path == lock:
+            # The first writer failed on the catalog just before we got the lock.
+            test.rename(tmp_path / "rolled-back-test")
+            lock.rmdir()
+        mkdir(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", finish_rollback)
+    data_batches.write(tmp_path, second, dry=False)
+    assert "X-ONE" in read(tmp_path / RISER)
+    assert test.read_bytes() == second[test][1].encode()
+    assert not lock.exists()
+
+
+def test_build_reads_provisional_catalog_before_loader_failure(tmp_path, monkeypatch):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    catalog = tmp_path / RISER
+    loader = tmp_path / LOADER
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    batch = riser_batch(tmp_path, "first", "X-ONE")
+    batch["riser_components"][0]["common"]["COMPONENT_TYPE"] = "new_type"
+    first = data_batches.build(tmp_path, batch)
+    link = Path.hardlink_to
+    read_file = data_batches.read
+
+    def fail_loader(target, staged):
+        if target == loader:
+            # The second build read the catalog here, then paused until rollback.
+            provisional = read_file(catalog)
+            assert "X-ONE" in provisional and test.exists()
+            monkeypatch.setattr(
+                data_batches,
+                "read",
+                lambda p: provisional if p == catalog else read_file(p),
+            )
+            raise OSError("loader failed")
+        link(target, staged)
+
+    monkeypatch.setattr(Path, "hardlink_to", fail_loader)
+    with pytest.raises(OSError, match="loader failed"):
+        data_batches.write(tmp_path, first, dry=False)
+    second = data_batches.build(tmp_path, batch)
+    monkeypatch.undo()
+    with pytest.raises(ValueError, match="changed since"):
+        data_batches.write(tmp_path, second, dry=False)
+    assert not test.exists()
+    assert "X-ONE" not in read(catalog)
+    assert "new_type" not in read(loader)
+    data_batches.write(tmp_path, data_batches.build(tmp_path, batch), dry=False)
+    assert test.exists() and "X-ONE" in read(catalog) and "new_type" in read(loader)
+
+
+@pytest.mark.parametrize("moment", ["staging", "publication"])
+def test_edit_to_existing_test_stops_catalog_update(tmp_path, monkeypatch, moment):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    batch = riser_batch(tmp_path, "first", "X-ONE")
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    put(test, data_batches.build(tmp_path, batch)[test][1])
+    outputs = data_batches.build(tmp_path, batch)
+    catalog = tmp_path / RISER
+    original = catalog.read_bytes()
+    manual = b"def test_manual(): pass\n"
+    stage = data_batches.NamedTemporaryFile
+    link = Path.hardlink_to
+
+    def edit_during_staging(**kwargs):
+        test.write_bytes(manual)
+        return stage(**kwargs)
+
+    def edit_after_link(target, staged):
+        link(target, staged)
+        if target == catalog:
+            test.write_bytes(manual)
+
+    if moment == "staging":
+        monkeypatch.setattr(data_batches, "NamedTemporaryFile", edit_during_staging)
+    else:
+        monkeypatch.setattr(Path, "hardlink_to", edit_after_link)
+    with pytest.raises(ValueError, match=test.name):
+        data_batches.write(tmp_path, outputs, dry=False)
+    assert test.read_bytes() == manual
+    assert catalog.read_bytes() == original
+    if moment == "staging":
+        assert not list(catalog.parent.glob(f"{catalog.name}.*"))
+    assert not (tmp_path / ".data_batches.lock").exists()
+
+
+def test_edited_linked_test_stops_catalog_publication(tmp_path, monkeypatch):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    outputs = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    catalog = tmp_path / RISER
+    original = catalog.read_bytes()
+    link = Path.hardlink_to
+
+    def edit_test(target, staged):
+        link(target, staged)
+        if target == test:
+            target.write_bytes(b"def test_manual(): pass\n")
+
+    monkeypatch.setattr(Path, "hardlink_to", edit_test)
+    with pytest.raises(ValueError, match="changed during publication"):
+        data_batches.write(tmp_path, outputs, dry=False)
+    assert test.read_bytes() == b"def test_manual(): pass\n"
+    assert catalog.read_bytes() == original
+    assert not (tmp_path / ".data_batches.lock").exists()
+
+
+def test_manual_test_created_after_absence_check(tmp_path, monkeypatch):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    exists = Path.exists
+
+    def create_after_check(path):
+        present = exists(path)
+        if path == test and not present:
+            put(test, "def test_manual(): pass\n")
+        return present
+
+    monkeypatch.setattr(Path, "exists", create_after_check)
+    outputs = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    with pytest.raises(ValueError, match="changed since"):
+        data_batches.write(tmp_path, outputs, dry=False)
+    assert read(test) == "def test_manual(): pass\n"
+    assert "X-ONE" not in read(tmp_path / RISER)
+
+
+@pytest.mark.parametrize("catalog_first", [False, True])
+def test_manual_test_created_during_locked_check(tmp_path, monkeypatch, catalog_first):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    outputs = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    if catalog_first:
+        outputs = dict(reversed(outputs.items()))
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    lock = tmp_path / ".data_batches.lock"
+    test.parent.mkdir(parents=True)
+    before = snapshot(tmp_path)
+    manual = b"def test_manual(): pass\n"
+    exists = Path.exists
+
+    def create_after_locked_check(path):
+        present = exists(path)
+        if path == test and not present and lock.is_dir():
+            test.write_bytes(manual)
+        return present
+
+    monkeypatch.setattr(Path, "exists", create_after_locked_check)
+    with pytest.raises(FileExistsError):
+        data_batches.write(tmp_path, outputs, dry=False)
+    assert snapshot(tmp_path) == {**before, test: manual}
+    assert not lock.exists()
+
+
+@pytest.mark.parametrize("catalog_first", [False, True])
+def test_preview_rechecks_observed_absence(
+    tmp_path, monkeypatch, capsys, catalog_first
+):
+    """Round 7 point 1: a preview fails if an observed absence ends early."""
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    outputs = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    if catalog_first:
+        outputs = dict(reversed(outputs.items()))
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    catalog = tmp_path / RISER
+    lock = tmp_path / ".data_batches.lock"
+    planned = outputs[catalog][1]
+    exists = Path.exists
+    done = []
+
+    def save_both_after_locked_check(path):
+        present = exists(path)
+        if path == test and not present and lock.is_dir() and not done:
+            done.append(path)
+            put(test, "def test_manual(): pass\n")
+            put(catalog, planned)
+        return present
+
+    monkeypatch.setattr(Path, "exists", save_both_after_locked_check)
+    capsys.readouterr()
+    with pytest.raises(ValueError, match="changed during the preview"):
+        data_batches.write(tmp_path, outputs, dry=True)
+    assert capsys.readouterr().out == ""
+    assert read(test) == "def test_manual(): pass\n"
+    assert not lock.exists()
+    # An unchanged checkout still previews cleanly and writes nothing.
+    monkeypatch.undo()
+    put(catalog, read(ROOT / RISER))
+    test.unlink()
+    before = snapshot(tmp_path)
+    data_batches.write(tmp_path, outputs, dry=True)
+    assert "+++ " in capsys.readouterr().out
+    assert snapshot(tmp_path) == before
+
+
+@pytest.mark.parametrize("moment", ["after test", "after move", "into moved copy"])
+def test_independent_catalog_save_during_publication(tmp_path, monkeypatch, moment):
+    """Round 3 point 1: a catalog saved during publication is never lost."""
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    outputs = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    manual = data_batches.build(tmp_path, riser_batch(tmp_path, "manual", "X-MANUAL"))
+    catalog = tmp_path / RISER
+    saved = manual[catalog][1].encode("utf-8")
+    test = tmp_path / CHECKS / "test_data_batch_first.py"
+    lock = tmp_path / ".data_batches.lock"
+    before = snapshot(tmp_path)
+    replace, link = os.replace, Path.hardlink_to
+
+    def save_after_move(source, target):
+        replace(source, target)
+        if moment == "after move" and Path(source) == catalog:
+            catalog.write_bytes(saved)
+
+    def save_after_link(target, temp):
+        link(target, temp)
+        assert lock.is_dir()
+        if moment == "after test" and target == test:
+            catalog.write_bytes(saved)
+        if moment == "into moved copy" and target == catalog:
+            (moved,) = catalog.parent.glob(f"{catalog.name}.displaced-*")
+            moved.write_bytes(saved)
+
+    monkeypatch.setattr(os, "replace", save_after_move)
+    monkeypatch.setattr(Path, "hardlink_to", save_after_link)
+    with pytest.raises((ValueError, FileExistsError)):
+        data_batches.write(tmp_path, outputs, dry=False)
+    monkeypatch.undo()
+    (rolled_back,) = test.parent.glob(f"{test.name}.rollback-*")
+    (moved,) = catalog.parent.glob(f"{catalog.name}.displaced-*")
+    expected = {
+        **before,
+        catalog: saved,
+        rolled_back: outputs[test][1].encode(),
+        moved: saved,
+    }
+    if moment == "after move":
+        expected[moved] = before[catalog]
+    else:
+        assert moved.samefile(catalog)
+    if moment == "into moved copy":
+        (published,) = catalog.parent.glob(f"{catalog.name}.rollback-*")
+        expected[published] = outputs[catalog][1].encode()
+    assert snapshot(tmp_path) == expected
+    assert b"X-MANUAL" in saved and b"X-ONE" not in saved
+    assert not lock.exists() and not test.exists()
+
+
+def test_two_intervening_catalog_saves_are_both_kept(tmp_path, monkeypatch):
+    for path in (RISER, LOADER):
+        put(tmp_path / path, read(ROOT / path))
+    outputs = data_batches.build(tmp_path, riser_batch(tmp_path, "first", "X-ONE"))
+    catalog = tmp_path / RISER
+    late, new = b"late save into the moved catalog\n", b"new catalog save\n"
+    replace = os.replace
+
+    def two_saves(source, target):
+        replace(source, target)
+        if Path(source) == catalog:
+            Path(target).write_bytes(late)
+            catalog.write_bytes(new)
+
+    monkeypatch.setattr(os, "replace", two_saves)
+    with pytest.raises(ValueError, match="earlier save kept as") as error:
+        data_batches.write(tmp_path, outputs, dry=False)
+    monkeypatch.undo()
+    (moved,) = catalog.parent.glob(f"{catalog.name}.displaced-*")
+    assert moved.name in str(error.value)
+    assert catalog.read_bytes() == new and moved.read_bytes() == late
+    assert not (tmp_path / CHECKS / "test_data_batch_first.py").exists()
+
+
+def test_rollback_keeps_in_place_test_edit(tmp_path, monkeypatch):
+    test = tmp_path / "test_generated.py"
+    catalog = tmp_path / "catalog.csv"
+    put(catalog, "original")
+    outputs = {test: (None, "pass"), catalog: ("original", "updated")}
+    link = Path.hardlink_to
+
+    def fail_catalog(target, staged):
+        if target == catalog:
+            put(test, "def test_manual(): pass")
+            raise PermissionError("catalog denied")
+        link(target, staged)
+
+    monkeypatch.setattr(Path, "hardlink_to", fail_catalog)
+    with pytest.raises(PermissionError, match="catalog denied"):
+        data_batches.write(tmp_path, outputs, dry=False)
+    assert read(test) == "def test_manual(): pass"
+    assert read(catalog) == "original"
+    assert not (tmp_path / ".data_batches.lock").exists()
+
+
+def test_rollback_failure_still_restores_catalog(tmp_path, monkeypatch):
+    test, catalog = tmp_path / "test_generated.py", tmp_path / "catalog.csv"
+    put(catalog, "original")
+    link, rename = Path.hardlink_to, Path.rename
+
+    def fail_catalog(target, staged):
+        if target == catalog:
+            raise PermissionError("catalog denied")
+        link(target, staged)
+
+    def deny_rollback(path, dest):
+        if path == test:
+            raise PermissionError("rollback denied")
+        return rename(path, dest)
+
+    monkeypatch.setattr(Path, "hardlink_to", fail_catalog)
+    monkeypatch.setattr(Path, "rename", deny_rollback)
+    with pytest.raises((ValueError, PermissionError), match="denied"):
+        data_batches.write(
+            tmp_path,
+            {test: (None, "pass"), catalog: ("original", "updated")},
+            dry=False,
+        )
+    assert read(catalog) == "original"
+    assert read(test) == "pass"
+
+
+def test_publish_refuses_invalid_staging(tmp_path):
+    from scripts.reusable._publication import publish
+
+    test, temp = tmp_path / "test.py", tmp_path / "stage"
+    put(temp, "pass")
+    for value in unusual():
+        for staged in [value, {test: value}, {test: (value, None)}]:
+            with pytest.raises(ValueError, match="staged"):
+                publish(staged)
+        if value is not None and not isinstance(value, bytes):
+            with pytest.raises(ValueError, match="staged"):
+                publish({test: (temp, value)})
+    assert not test.exists()
+
+
+def test_catalog_handle_survives_final_read(tmp_path, monkeypatch):
+    catalog = tmp_path / "catalog.csv"
+    put(catalog, "original")
+    read_bytes = Path.read_bytes
+    # A handle on the target name itself can block the rename on Windows.
+    alias = tmp_path / "open-catalog"
+    alias.hardlink_to(catalog)
+    with alias.open("ab") as held:
+
+        def late_save(path):
+            result = read_bytes(path)
+            if (
+                path != catalog
+                and catalog.exists()
+                and read_bytes(catalog) == b"updated"
+            ):
+                held.write(b",X-MANUAL")
+                held.flush()
+            return result
+
+        monkeypatch.setattr(Path, "read_bytes", late_save)
+        data_batches.write(tmp_path, {catalog: ("original", "updated")}, dry=False)
+        monkeypatch.undo()
+        held.write(b",more")
+    assert catalog.read_bytes() == b"updated"
+    (kept,) = tmp_path.glob(f"{catalog.name}.displaced-*")
+    assert kept.samefile(alias)
+    assert kept.read_bytes() == b"original,X-MANUAL,more"
+
+
+def test_help_describes_yaml_cell_conversions(capsys):
+    data = yaml.load(
+        """riser_components:
+  - common: {CASING_SHEAR_RAM: true}
+    variants: [{COMPONENT_ID: 2026-12-27}]
+""",
+        Loader=data_batches.ReviewedLoader,
+    )
+    row = next(data_batches.components(data))
+    assert row["COMPONENT_ID"] == "2026-12-27"
+    assert row["CASING_SHEAR_RAM"] == "True"
+    with pytest.raises(SystemExit):
+        data_batches.main(["--help"])
+    help_text = capsys.readouterr().out
+    assert "dates as text" in help_text
+    assert "CASING_SHEAR_RAM booleans" in help_text
+
+
 @pytest.mark.parametrize("marker", [".nan", "'#N/A'", "NA", "'<NA>'", "-nan", "None"])
 def test_reject_missing_observation_provenance(tmp_path, capsys, marker):
     """Point 2: a pandas or YAML missing-value marker is not a source document."""
@@ -486,3 +909,71 @@ def test_checks_refuse_a_missing_column(check):
 def test_cell_refuses_unusual_values(value):
     with pytest.raises(ValueError):
         data_batches.cell(value, "field")
+
+
+@pytest.mark.parametrize("argument", ["root", "dry"])
+def test_write_refuses_invalid_argument(tmp_path, argument):
+    import datetime
+
+    import numpy as np
+
+    for value in [*unusual(), np.int32(0), datetime.datetime(2026, 1, 1)]:
+        if argument == "dry" and isinstance(value, bool):
+            continue
+        args = {"root": tmp_path, "dry": False, argument: value}
+        with pytest.raises(ValueError, match=argument):
+            data_batches.write(outputs={}, **args)
+
+
+def test_write_refuses_unchanged_path_outside_checkout(tmp_path):
+    root = tmp_path / "checkout"
+    root.mkdir()
+    path = tmp_path / "manual.py"
+    put(path, "pass\n")
+    with pytest.raises(ValueError, match="unsafe output path"):
+        data_batches.write(root, {path: ("pass\n", "pass\n")}, dry=False)
+
+
+@pytest.mark.parametrize("field", ["base", "content"])
+def test_write_refuses_malformed_file_text(tmp_path, field):
+    path = tmp_path / "test_generated.py"
+    put(path, "pass\n")
+    for bad in ("", " \n", "NaN", "pass\0", "\ud800"):
+        pair = (bad, "pass\n") if field == "base" else ("pass\n", bad)
+        with pytest.raises(ValueError, match=field):
+            data_batches.write(tmp_path, {path: pair}, dry=True)
+
+
+def test_build_refuses_invalid_arguments(tmp_path):
+    import datetime
+
+    import numpy as np
+
+    batch = riser_batch(tmp_path, "first", "X-ONE")
+    for value in [*unusual(), np.int32(1), datetime.datetime(2026, 1, 1)]:
+        with pytest.raises(ValueError, match="root"):
+            data_batches.build(value, batch)
+        with pytest.raises(ValueError, match="mapping"):
+            data_batches.build(tmp_path, value)
+
+
+def test_publish_refuses_invalid_unchanged_files(tmp_path):
+    import datetime
+
+    import numpy as np
+
+    from scripts.reusable._publication import publish
+
+    test = tmp_path / "test.py"
+    put(test, "pass")
+    for value in [*unusual(), np.int32(0), datetime.datetime(2026, 1, 1)]:
+        with pytest.raises(ValueError, match="unchanged"):
+            publish({}, unchanged=value)
+        if not isinstance(value, bytes):
+            with pytest.raises(ValueError, match="unchanged"):
+                publish({}, unchanged={test: value})
+        if value is not np.ma.masked:
+            with pytest.raises(ValueError, match="unchanged"):
+                publish({}, unchanged={value: b"pass"})
+    with pytest.raises(ValueError, match="unchanged"):
+        publish({test: (tmp_path / "stage", None)}, unchanged={test: b"pass"})

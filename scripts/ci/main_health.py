@@ -14,10 +14,25 @@ import subprocess
 import sys
 import tempfile
 from datetime import UTC, datetime, timedelta
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 REPO = "vamseeachanta/worldenergydata"
-REQUIRED = set("ci.yml".split())
+# Mirror the main push filters without requiring PyYAML in this standalone CLI.
+PUSH_PATHS = {
+    "brand-guard.yml": ("reports/**", "scripts/**"),
+    "pages.yml": (
+        "reports/**",
+        "site_assets/**",
+        "scripts/build_pages.py",
+        "scripts/pages_scope.py",
+        "scripts/site_nav.py",
+        "scripts/lower_tertiary/war_methodology.py",
+        "config/nav_spine.json",
+        "docs/intervention-db/intervention-stats-brief.html",
+        ".github/workflows/pages.yml",
+    ),
+}
 NIGHTLY = "main-full-run.yml"
 FAILED = re.compile(
     r"(?:FAILED|ERROR|FAIL)\s+((?:tests|src)/[^\s]+)|" r"(?:not ok \d+ - |● )([^\r\n]+)"
@@ -31,6 +46,21 @@ def api(endpoint, *options):
         check=True,
         timeout=60,
     ).stdout.decode(errors="replace")
+
+
+def required_workflows(head):
+    # Include both sides of renames, including moves out of published paths.
+    paths = api(
+        f"commits/{head}",
+        "--paginate",
+        "--jq",
+        ".files[] | .filename, (.previous_filename // empty)",
+    ).splitlines()
+    required = {"ci.yml"}
+    for name, patterns in PUSH_PATHS.items():
+        if any(fnmatchcase(path, pattern) for path in paths for pattern in patterns):
+            required.add(name)
+    return required
 
 
 def inspect_run(run, problems, tests):
@@ -88,7 +118,7 @@ def main():
             pushes = json.loads(
                 api(f"actions/runs?branch=main&event=push&head_sha={head}&per_page=100")
             )
-            missing = REQUIRED.copy()
+            missing = required_workflows(head)
             for run in pushes["workflow_runs"]:
                 if run["head_sha"] == head and run["event"] == "push":
                     missing.discard(Path(run["path"]).name)
