@@ -203,6 +203,27 @@ def _dry_run(config_path: str, job_name: str | None) -> None:
             print(f"{name} {describe_schedule(job)}")
 
 
+def _data_dir_ok(config_path: str) -> bool:
+    """Check the permanent data folder before any refresh writes (stderr on failure)."""
+    from pathlib import Path
+
+    from worldenergydata.scheduler.output import DataDirError, require_data_dir
+
+    config_dir = Path(config_path).resolve().parent
+    repo_root = (
+        config_dir.parent.parent
+        if config_dir.name == "scheduler" and config_dir.parent.name == "config"
+        else None
+    )
+    try:
+        data_dir = require_data_dir(repo_root)
+    except DataDirError as exc:
+        print(f"Refresh stopped: {exc}", file=sys.stderr)
+        return False
+    logger.info("Refresh data folder: %s", data_dir)
+    return True
+
+
 def main(argv: Optional[list[str]] = None) -> None:
     """Entry point for CLI invocation.
 
@@ -238,6 +259,8 @@ def main(argv: Optional[list[str]] = None) -> None:
         if command == "run-job" and (len(args) < 2 or args[1].startswith("-")):
             raise SystemExit("run-job requires a job name")
         _dry_run(config_path, args[1] if command == "run-job" else None)
+    elif command in ("start", "run-job") and not _data_dir_ok(config_path):
+        sys.exit(2)
     elif command == "start":
         logger.info("Starting scheduler with config: %s", config_path)
         scheduler = _build_scheduler(config_path, get_all_jobs())

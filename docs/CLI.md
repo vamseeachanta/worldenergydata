@@ -776,7 +776,7 @@ worldenergydata safety-analysis score --output reports/risk_scores.csv
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `WORLDENERGYDATA_LOG_LEVEL` | Log level (DEBUG, INFO, WARNING, ERROR) | INFO |
-| `WORLDENERGYDATA_DATA_DIR` | Data directory path | ./data |
+| `WORLDENERGYDATA_DATA_DIR` | Permanent data folder. Required by the scheduler's `start` and `run-job`, which stop when it is not set or lies inside a Git checkout | none (must be set for a refresh) |
 | `WORLDENERGYDATA_DB_URL` | Database connection URL | sqlite:///data.db |
 
 ### Configuration Files

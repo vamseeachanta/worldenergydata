@@ -39,6 +39,53 @@ def validate_output_dir(value: object) -> None:
         raise ValueError("output_dir must be a non-empty path")
 
 
+DATA_DIR_VARIABLE = "WORLDENERGYDATA_DATA_DIR"
+
+
+class DataDirError(RuntimeError):
+    """A refresh was asked to write somewhere that will not last."""
+
+
+def _git_checkout_containing(path: Path) -> Path | None:
+    """Return the nearest folder at or above ``path`` that holds ``.git``."""
+    for folder in (path, *path.parents):
+        if (folder / ".git").exists():
+            return folder
+    return None
+
+
+def require_data_dir(repo_root: Path | None = None, environ=None) -> Path:
+    """Return the permanent data folder for a refresh, or stop with a message.
+
+    A refresh must write outside every Git checkout. Job checkouts are deleted
+    when the job ends, and the tables written inside one are lost with it (the
+    18 Dec 2026 refresh lost its loaded tables that way).
+    """
+    environ = os.environ if environ is None else environ
+    value = (environ.get(DATA_DIR_VARIABLE) or "").strip()
+    if not value:
+        raise DataDirError(
+            f"{DATA_DIR_VARIABLE} is not set. A refresh writes its tables to the "
+            "permanent data folder, never into a checkout, which is deleted when "
+            f"the job ends. Set it first, for example: export {DATA_DIR_VARIABLE}="
+            "/path/to/permanent/data"
+        )
+    path = Path(value).expanduser().resolve()
+    inside = None
+    if repo_root is not None:
+        root = Path(repo_root).resolve()
+        if path == root or root in path.parents:
+            inside = root
+    inside = inside or _git_checkout_containing(path)
+    if inside is not None:
+        raise DataDirError(
+            f"{DATA_DIR_VARIABLE}={value} points inside the checkout {inside}. "
+            "Checkouts are deleted when the job ends, and the tables with them. "
+            "Point it to the permanent data folder outside every checkout."
+        )
+    return path
+
+
 def resolve_output_dir(job_name: str, config: dict) -> Path:
     """Resolve configured paths, data-root overrides, or the module convention.
 
