@@ -56,9 +56,7 @@ def test_folder_outside_every_checkout_is_returned(tmp_path):
 
 
 @pytest.mark.parametrize("command", [["run-job", "bsee_refresh"], ["start"]])
-def test_cli_refresh_exits_before_any_job_runs(
-    command, tmp_path, monkeypatch, capsys
-):
+def test_cli_refresh_exits_before_any_job_runs(command, tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("WORLDENERGYDATA_DATA_DIR", raising=False)
     ran = []
     monkeypatch.setattr(cli, "cmd_run_job", lambda **kw: ran.append(kw))
