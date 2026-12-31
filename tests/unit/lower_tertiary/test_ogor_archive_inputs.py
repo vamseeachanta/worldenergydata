@@ -578,7 +578,9 @@ def test_header_codes_restore_only_renamed_key_codes(changes, restored):
     assert _header_codes(stored) == _labels(**{**changes, **restored})
 
 
-@pytest.mark.parametrize("label", [np.int32(1), 1, 1.5, np.nan, None, True])
+@pytest.mark.parametrize(
+    "label", [np.int32(1), 1, 1.5, np.nan, None, True, np.timedelta64(1), 1 + 2j]
+)
 def test_header_codes_keep_non_text_labels(label):
     from worldenergydata.bsee.data.ogor import _header_codes
 

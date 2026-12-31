@@ -48,13 +48,14 @@ def _header_codes(labels: list) -> list:
 
     read_csv labels the second and third fields equal to ``X`` as ``X.1`` and
     ``X.2``. Restore ``X`` only when renaming the restored labels gives back
-    exactly the stored ones. Volume labels are left as stored (#875).
+    exactly the stored ones. Volume labels are left as stored (#875). read_csv
+    header labels are text; any other label list is returned unchanged.
     """
+    if not all(isinstance(label, str) for label in labels):
+        return labels
     original: list = []
     for label in labels:
-        base, dot, count = (
-            label.rpartition(".") if isinstance(label, str) else ("", "", "")
-        )
+        base, dot, count = label.rpartition(".")
         if dot and count.isdigit() and not count.startswith("0") and base in original:
             label = base
         original.append(label)
