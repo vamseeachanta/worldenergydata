@@ -148,9 +148,10 @@ def build_report(
     if lease_num is not None:
         ValidationRules.validate_data_type(lease_num, "lease_num", DataType.STRING)
         ValidationRules.validate_pattern(lease_num, "lease_num", r"[Gg][0-9]{5}\Z")
-    ValidationRules.validate_data_type(
-        first_oil_overrides, "first_oil_overrides", DataType.OBJECT
-    )
+    if first_oil_overrides is not None:
+        ValidationRules.validate_data_type(
+            first_oil_overrides, "first_oil_overrides", DataType.OBJECT
+        )
     overrides = first_oil_overrides or {}
     for name in (dev_name, *overrides):
         ValidationRules.validate_data_type(name, "development", DataType.STRING)
