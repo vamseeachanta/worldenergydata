@@ -4,6 +4,7 @@ import re
 from datetime import date
 from math import isfinite
 
+import numpy as np
 import pandas as pd
 
 
@@ -56,10 +57,15 @@ def _validate_month(month: str) -> None:
         ) from exc
 
 
-def _nonnegative_finite(value: float, label: str) -> float:
-    # Boolean flags are not quantities; preserve the finite nonnegative domain
-    # defined in docs/domains/field-development/gas-revenue.md at 648d6de4.
-    if pd.api.types.is_bool(value):
+def _nonnegative_finite(value: object, label: str) -> float:
+    """Accept a finite nonnegative real scalar or numeric text for a gas quantity."""
+    # NumPy durations count as integers and can convert to a count of nanoseconds.
+    if not isinstance(value, str) and (
+        not pd.api.types.is_number(value)
+        or pd.api.types.is_bool(value)
+        or pd.api.types.is_complex(value)
+        or isinstance(value, np.timedelta64)
+    ):
         raise ValueError(f"Invalid {label}: expected finite nonnegative value")
     try:
         number = float(value)
