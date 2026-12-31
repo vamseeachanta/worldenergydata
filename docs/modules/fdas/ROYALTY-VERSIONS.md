@@ -35,10 +35,15 @@ Table 2. Illustrative royalty fractions; unknown keys use the existing default r
 
 Each manager owns a fresh table. `DEFAULT_ASSUMPTIONS` remains the legacy table;
 all costs, prices and discount assumptions agree between the built-in versions.
-DataFrame construction, `from_dict` and `from_excel` retain supplied values and
-report `assumptions_version == "custom"`. A custom DataFrame combined with an
-explicit built-in selector raises `ConfigurationError`; unknown selectors also
-raise it. Factory signatures are unchanged.
+DataFrame construction, `from_dict` and `from_excel` report
+`assumptions_version == "custom"`. A custom DataFrame combined with an
+explicit built-in selector raises `ConfigurationError`, as do unknown selectors.
+
+To preserve royalty rates in Excel, export the `assumptions` sheet with
+`index=False`, one row per `DEV_SYSTEM` and a `ROYALTY_RATE` column.
+For sheets wider than two columns without a built-in parameter header,
+`from_excel` treats the entries under `DEV_SYSTEM` as parameter names
+and the other headers except `Notes` as development systems.
 
 Without a fiscal deck, `CashflowEngine` reads the selected table. A fiscal deck
 takes precedence over the assumptions. An explicit `royalty_rate`, including

@@ -288,8 +288,8 @@ jobs:
           mode=full
           if [ -n "$MERGE_TIP" ]; then
             lists="$RUNNER_TEMP/lint-targets"
-            git diff --name-only --no-renames --diff-filter=d "$MERGE_TIP" HEAD > "$RUNNER_TEMP/lint-changed.txt"
-            git ls-files -ci --exclude-standard -- src tests > "$RUNNER_TEMP/lint-ignored.txt"
+            git diff --name-only --no-renames -z "$MERGE_TIP" HEAD > "$RUNNER_TEMP/lint-changed.txt"
+            git ls-files -ci -z --exclude-standard -- src tests > "$RUNNER_TEMP/lint-ignored.txt"
             selection=$(python3 scripts/ci/select_lint_targets.py \
               --files-from "$RUNNER_TEMP/lint-changed.txt" \
               --ignored-from "$RUNNER_TEMP/lint-ignored.txt" --out-dir "$lists")
