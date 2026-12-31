@@ -37,11 +37,11 @@ datasets:
   primary_key: [field_id, year]
   columns:
   - {name: field_id, type: integer, unit: '', nullable: false, description: Sodir field number}
-  - {name: year, type: integer, unit: year, nullable: false, description: Investment year}
+  - {name: year, type: integer, unit: '', nullable: false, description: Investment year}
   - {name: nominal_mnok, type: float, unit: million NOK, nullable: true, description: Signed amount at current prices}
   - {name: in_history, type: boolean, unit: '', nullable: false, description: Included in historical totals}
   - {name: cpi, type: float, unit: index, nullable: true, description: Annual average Norwegian CPI}
   - {name: real_mnok, type: float, unit: million NOK, nullable: true, description: Signed amount at money-year prices}
-  - {name: money_year, type: integer, unit: year, nullable: false, description: Price year for real investment}
+  - {name: money_year, type: integer, unit: '', nullable: false, description: Price year for real investment}
   - {name: read_on, type: date, unit: '', nullable: false, description: UTC retrieval date}
 binary_stores: []
