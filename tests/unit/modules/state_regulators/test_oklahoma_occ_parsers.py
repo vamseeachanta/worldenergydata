@@ -347,9 +347,21 @@ def _two_tests(completion, dates):
     return rows.assign(Test_Date=dates, Shut_In_Pressure=[1500, 2800])
 
 
-def test_time_only_test_date_is_refused(completion, tmp_path):
-    rows = _two_tests(completion, ["2020-01-01", "12:34"])
-    path = tmp_path / "time_only.xlsx"
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        "12:34",
+        "9999-12-31",
+        "0001-01-01",
+        "01/01/0202",
+        "2019-12-31T12:00:00-05:60",
+        "2019-12-31T12:00:00+05:90",
+        "2019-12-31T12:00:00+0560",
+    ],
+)
+def test_invalid_date_preserves_valid_test(completion, tmp_path, invalid):
+    rows = _two_tests(completion, ["2020-01-01", invalid])
+    path = tmp_path / "mixed_dates.xlsx"
     rows.to_excel(path, index=False)
     for frame in (rows, read_completion_workbook(path)):
         obs = build_pressure_observations(frame, SETTINGS)
@@ -414,6 +426,7 @@ def test_test_date_outside_domain_is_missing(completion, value):
         (np.datetime64("2020-01-01"), "2020-01-01"),
         (pd.Timestamp("2020-01-01 23:00", tz="America/Chicago"), "2020-01-01 23:00"),
         ("2020-01-01T23:00:00-06:00", "2020-01-01 23:00"),
+        ("2020-01-01T23:00:00-05:59", "2020-01-01 23:00"),
         ("1/2/2020", "2020-01-02"),
     ],
     ids=repr,

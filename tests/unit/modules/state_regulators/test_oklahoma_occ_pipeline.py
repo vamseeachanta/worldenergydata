@@ -5,6 +5,7 @@ import io
 import json
 from datetime import timedelta
 from unittest.mock import MagicMock
+from zipfile import ZipFile
 
 import numpy as np
 import pytest
@@ -48,6 +49,8 @@ def test_load_config_reads_yaml(tmp_path):
 def _workbook_bytes(title="dictionary"):
     book = Workbook()
     book.active.title = title
+    book.active.append(["Test_Date"])
+    book.active.append(["2020-01-01"])
     buffer = io.BytesIO()
     book.save(buffer)
     return buffer.getvalue()
@@ -219,6 +222,25 @@ def test_unusable_download_preserves_workbook(existing, monkeypatch, case):
         download_source("https://example.test/completions.xlsx", existing)
     assert existing.read_bytes() == original
     assert list(existing.parent.iterdir()) == [existing]
+
+
+@pytest.mark.parametrize("damage", ["missing", "truncated"])
+def test_unreadable_worksheet_preserves_workbook(existing, monkeypatch, damage):
+    original = existing.read_bytes()
+    buffer = io.BytesIO()
+    with ZipFile(io.BytesIO(original)) as source, ZipFile(buffer, "w") as target:
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                if damage == "missing":
+                    continue
+                data = data[: data.index(b"</sheetData>")]
+            target.writestr(name, data)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    with pytest.raises(OSError):
+        download_source("https://example.test/completions.xlsx", existing)
+    assert existing.read_bytes() == original
 
 
 def test_complete_workbook_without_length_replaces(existing, monkeypatch):

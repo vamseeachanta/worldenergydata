@@ -767,10 +767,18 @@ def _severe_gate(wells):
     return run_validation_gate(apply_field_tier(ranking, TIERS), gate)
 
 
-def test_first_date_within_year_and_priority_decides_gate():
+@pytest.mark.parametrize(
+    "december,january",
+    [
+        ("2024-12-01", pd.Timestamp("2024-01-01")),
+        (20241201, "2024-01-01"),
+        ("2024-12-01", np.int64(20240101)),
+    ],
+)
+def test_first_date_within_year_and_priority_decides_gate(december, january):
     wells = _selected(
-        _observation(test_date="2024-12-01"),
-        _observation(test_date=pd.Timestamp("2024-01-01"), pressure_psia=2500),
+        _observation(test_date=december),
+        _observation(test_date=january, pressure_psia=2500),
     )
     assert wells.loc[0, "bhp_gradient_psi_ft"] == 0.5
     assert not _severe_gate(wells)["passed"]
