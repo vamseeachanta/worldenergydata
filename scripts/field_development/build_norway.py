@@ -73,8 +73,9 @@ def refresh(folder: str | os.PathLike) -> None:
     Require a positive, finite CPI series and each FactPages measure as a
     column of finite integers or floats. Individual blanks, signed amounts and
     zeros are valid. Every column in ``REQUIRED`` must keep at least one value
-    after the build. Require positive current volume at published precision
-    and preserve every previously saved investment field-year key.
+    after the build. Require positive current volume at published precision.
+    Keep saved investment keys, historical CPI years and at least the saved
+    reserve edition. Allow one newly blank field per monitored column.
     """
     folder = _folder(folder)
     read_on = datetime.now(timezone.utc).date()
@@ -121,12 +122,33 @@ def refresh(folder: str | os.PathLike) -> None:
     annual_path = folder / "investment_yearly.csv"
     if annual_path.exists():
         keys = ["field_id", "year"]
-        saved = pd.read_csv(annual_path, usecols=keys, index_col=keys).index
-        missing = saved.difference(annual.set_index(keys).index)
+        saved = pd.read_csv(annual_path)
+        missing = saved.set_index(keys).index.difference(annual.set_index(keys).index)
         if len(missing):
             raise ValueError(
                 f"lost {len(missing)} investment field-years; snapshot kept"
             )
+        priced_years = saved.loc[saved.in_history & saved.cpi.notna(), "year"]
+        if missing_years := set(priced_years).difference(cpi):
+            raise ValueError(f"lost CPI for {sorted(missing_years)}; snapshot kept")
+
+    had_fields = fields_path.exists()
+    previous = pd.read_csv(fields_path) if had_fields else pd.DataFrame()
+    if not previous.empty:
+        edition = fields.reserves_version.max()
+        saved_edition = previous.reserves_version.max()
+        if edition < saved_edition:
+            raise ValueError(
+                f"reserve edition {edition} predates {saved_edition}; snapshot kept"
+            )
+        # Compare by field number so new fields cannot hide lost observations.
+        columns = [*REQUIRED, "recoverable_mmboe_hindsight"]
+        before = previous.set_index("field_id")[columns]
+        after = fields.set_index("field_id").reindex(before.index)[columns]
+        losses = (before.notna() & after.isna()).sum()
+        substantial = losses[losses > 1]
+        if not substantial.empty:
+            raise ValueError(f"lost coverage {substantial.to_dict()}; snapshot kept")
 
     # Stage on the destination filesystem so each rename is atomic. Only
     # fields needs a backup: a failed second rename leaves annual untouched.
@@ -136,7 +158,6 @@ def refresh(folder: str | os.PathLike) -> None:
         for frame, path in ((fields, fields_path), (annual.round(6), annual_path)):
             frame.to_csv(stage / path.name, index=False, lineterminator="\n")
         backup = stage / "previous.csv"
-        had_fields = fields_path.exists()
         if had_fields:
             shutil.copy2(fields_path, backup)
         os.replace(stage / fields_path.name, fields_path)

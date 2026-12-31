@@ -84,11 +84,21 @@ measure forecast accuracy at sanction.
 
 From the repository root with the project environment active, run
 `python scripts/field_development/build_norway.py` to fetch all five sources.
-When updating an existing annual CSV, the export must retain every saved
-field number and year pair, including future zero entries. New rows and
-revised amounts are allowed. If the publisher removes a record, use
-`--output DIRECTORY` with an empty directory to review the change separately.
-A first build has no saved coverage to compare against.
+Before replacing either CSV, the builder checks the proposed data against
+the files in the output directory.
+
+- Keep every saved investment field and year pair, including future zeros.
+  Keep a CPI value for every historical year that previously had one.
+  New rows, revised amounts and revised CPI values are allowed.
+- Use the same or a newer reserve edition than the one in `fields.csv`.
+- Compare coverage by field number for reserve date, recoverable volume,
+  depth, host kind, first production year and real investment to date.
+  Each column may lose one previously populated field. Losing two or more
+  in any one column stops the refresh, even if new fields offset the count.
+
+For a historical edition or a larger revision, use `--output DIRECTORY`
+with an empty directory to review the change separately. A first build has
+no saved coverage to compare against.
 
 A refresh stops before writing if a source has no records, if any of
 `prfInvestmentsMillNOK`, `fldRecoverableOE`, `fclWaterDepth` or

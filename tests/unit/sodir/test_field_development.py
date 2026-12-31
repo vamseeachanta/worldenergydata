@@ -674,3 +674,71 @@ def test_refresh_retains_backup_if_rollback_fails(tmp_path, monkeypatch, inputs)
     assert str(backups[0]) in str(error.value)
     replace(backups[0], fields)
     assert fields.read_bytes() == old_fields
+
+
+@pytest.mark.parametrize(
+    "table,attribute",
+    [
+        ("production", "first_production_year"),
+        ("facilities", "water_depth_m"),
+        ("reserves", "recoverable_mmboe_hindsight"),
+    ],
+)
+def test_refresh_protects_established_fields(
+    tmp_path, monkeypatch, inputs, table, attribute
+):
+    # Three linked fields. A prefix can still populate every required column.
+    inputs["investment"].loc[10] = [9, "Alpha", 2023, 1]
+    for field in (8, 9):
+        inputs["production"].loc[field] = [field, 2020, 1]
+        inputs["facilities"].loc[field] = [field, field, "FIELD", 100, "FPSO", None]
+        inputs["reserves"].loc[field] = [field, "Alpha", 2025, "31.12.2025", 1]
+    full = inputs[table]
+    _offline_sources(monkeypatch, inputs)
+    refresh(tmp_path)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    inputs[table] = full.iloc[:-2]
+    _offline_sources(monkeypatch, inputs)
+    with pytest.raises(ValueError, match=f"{attribute}.*snapshot kept"):
+        refresh(tmp_path)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+    # One field may legitimately lose an observation.
+    inputs[table] = full.iloc[:-1]
+    _offline_sources(monkeypatch, inputs)
+    refresh(tmp_path)
+    fields = pd.read_csv(tmp_path / "fields.csv").set_index("field_id")
+    assert fields[attribute].dropna().index.tolist() == [7, 8]
+
+
+@pytest.mark.parametrize("nulls", [False, True])
+def test_refresh_keeps_saved_cpi_history(tmp_path, monkeypatch, inputs, nulls):
+    _offline_sources(monkeypatch, inputs)
+    refresh(tmp_path)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    for year in range(2017, 2020):
+        if nulls:
+            inputs["cpi"][year] = None
+        else:
+            del inputs["cpi"][year]
+    _offline_sources(monkeypatch, inputs)
+    with pytest.raises(ValueError, match="CPI.*snapshot kept"):
+        refresh(tmp_path)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+def test_refresh_refuses_older_reserve_edition_only_in_place(
+    tmp_path, monkeypatch, inputs
+):
+    _offline_sources(monkeypatch, inputs)
+    refresh(tmp_path)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    inputs["reserves"] = inputs["reserves"].query("fldVersion == 2024")
+    _offline_sources(monkeypatch, inputs)
+    with pytest.raises(ValueError, match="2024.*2025.*snapshot kept"):
+        refresh(tmp_path)
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+    historical = tmp_path / "historical"
+    refresh(historical)
+    assert pd.read_csv(historical / "fields.csv").reserves_version.eq(2024).all()
