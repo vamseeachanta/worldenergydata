@@ -94,7 +94,9 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
             if damaged is not None:
                 raise BadZipFile(f"CRC check failed for {damaged}")
             # Read-only mode defers worksheet parsing until row iteration.
-            with closing(load_workbook(pending, read_only=True, data_only=True)) as book:
+            with closing(
+                load_workbook(pending, read_only=True, data_only=True)
+            ) as book:
                 sheet = book.active
                 if sheet not in book.worksheets:
                     raise ValueError("Missing active worksheet")
