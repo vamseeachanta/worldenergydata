@@ -86,8 +86,8 @@ def test_fixture_csv_inputs_are_platform_independent_bytes(inputs):
     "public, expected",
     [
         # Digests of LF-only fixture inputs (identical on Linux CI and Windows).
-        (False, "91cb744aa1a1316ee070bffeb2e43a5b178c6a9f8d6da66b8b13c86feb3fb189"),
-        (True, "9c43c96d11f427c9190aaa7eaf555caa2552d082cfd41d1180303749efe1e401"),
+        (False, "8d6a7e4d57e25012162ac965acfe7a7f7887d813287459037ee49f9860b43910"),
+        (True, "eeb9032ca5d64a00c3e3efceccc42b934b0537aae940d1ead892ff0876f337de"),
     ],
 )
 def test_frozen_catalog_bytes_survive_module_refactoring(

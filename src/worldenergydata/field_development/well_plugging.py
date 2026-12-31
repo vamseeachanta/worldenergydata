@@ -5,8 +5,11 @@ from __future__ import annotations
 import re
 from collections import Counter, defaultdict
 from datetime import datetime
+from decimal import Decimal
 from math import isfinite
+from numbers import Real
 
+from worldenergydata.bsee.analysis.annual_duration_summary import _not_number
 from worldenergydata.bsee.borehole_status import STATUS_MEANINGS
 from worldenergydata.common.fields_registry import FieldsRegistry, normalize_lease
 from worldenergydata.decommissioning.cost_model import DecommissioningCostEstimator
@@ -34,7 +37,12 @@ def _status_counts(
 
 
 def _bsee_comparison(leases: tuple[str, ...], observations: list[dict]) -> dict:
-    """Sum only installed-well P50 lease totals, retaining their provenance."""
+    """Select installed-well P50 observation rows for registered lease IDs.
+
+    USD lease totals and whole well counts must be finite and nonnegative.
+    Accept real numeric scalars (including NumPy), decimals and CSV decimal
+    text, with digits only for text counts. Exclude flags and time scalars.
+    """
     selected = {}
     for row in observations:
         lease = normalize_lease(row["ASSET_OR_LEASE"])
@@ -48,11 +56,25 @@ def _bsee_comparison(leases: tuple[str, ...], observations: list[dict]) -> dict:
             raise ValueError(f"Duplicate BSEE P50 lease estimate: {lease}")
         if row["CURRENCY"] != "USD" or row["UNIT"] != "lease total":
             raise ValueError(f"Unexpected BSEE P50 units: {lease}")
-        cost = float(row["ESTIMATE_USD_MM"])
-        count = int(row["ASSET_COUNT"])
-        if not isfinite(cost) or cost < 0 or count < 0:
+        estimate, count = row["ESTIMATE_USD_MM"], row["ASSET_COUNT"]
+        if isinstance(estimate, str) and re.fullmatch(
+            r"[0-9]+(?:\.[0-9]+)?", estimate.strip()
+        ):
+            estimate = float(estimate)
+        if isinstance(count, str) and count.strip().isdecimal():
+            count = int(count)
+        if (
+            any(
+                _not_number(value)
+                or not isinstance(value, (Real, Decimal))
+                or not isfinite(value)
+                or value < 0
+                for value in (estimate, count)
+            )
+            or count % 1
+        ):
             raise ValueError(f"Invalid BSEE P50 lease estimate: {lease}")
-        selected[lease] = (cost, count, row)
+        selected[lease] = (float(estimate), int(count), row)
     if not selected:
         return {
             "bsee_p50_musd": None,
@@ -87,6 +109,10 @@ def well_plugging_by_field(
     field_ids: set[str] | None = None,
 ) -> dict[str, dict]:
     """Price the TA and COM API12s in the public BSEE 5010 snapshot.
+
+    Supply the attributed rows, matching summary and registry, lease depths
+    in feet, BSEE observation rows and an optional set of field IDs. Priced
+    depths must be positive finite real scalars, excluding flags and times.
 
     Compare the actual lease sets because unrelated registry edits can change
     its digest. Changed lease coverage requires a new extract since the
@@ -127,12 +153,17 @@ def well_plugging_by_field(
         cost = 0.0
         for lease, count in priced_leases.items():
             depth = lease_depths_ft.get(lease)
-            if not isinstance(depth, (int, float)) or not isfinite(depth) or depth <= 0:
+            if (
+                _not_number(depth)
+                or not isinstance(depth, Real)
+                or not isfinite(depth)
+                or depth <= 0
+            ):
                 raise ValueError(f"Missing or invalid bottom lease depth: {lease}")
             cost += (
                 count
                 * estimator.estimate(
-                    "well_p_and_a", water_depth_m=depth * 0.3048, region="gom"
+                    "well_p_and_a", water_depth_m=float(depth) * 0.3048, region="gom"
                 ).estimated_cost_musd
             )
         cost = round(cost, 1)

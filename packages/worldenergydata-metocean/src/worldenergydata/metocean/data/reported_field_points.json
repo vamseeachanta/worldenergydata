@@ -28,8 +28,9 @@
       "hmax_over_hs_stated": 1.66,
       "notes": "Turbine reported generating at 2 MW during the storm. No motions or mooring loads given. Hmax/Hs = 1.66 is plausible for a storm record, but the expected ratio depends on the number of waves, which is not published.",
       "primary_source_search": {
-        "searched_on": "2026-12-21",
-        "outcome": "no primary source found for the reported values",
+        "first_searched_on": "2026-12-21",
+        "searched_on": "2026-12-30",
+        "outcome": "no primary source found confirming the DemoSATH measurements. AEMET documents the same storm at other locations. A site hindcast comparison awaits the wind averaging period and height, wave record length and measurement location.",
         "checked": [
           {
             "publisher": "AEMET",
@@ -50,6 +51,22 @@
             "publisher": "Euskalmet / BiMEP",
             "url": "https://www.euskadi.eus/inicio/",
             "finding": "No buoy summary or release for 20 Dec 2026 found yet (monthly Euskalmet reports are published after month end)."
+          },
+          {
+            "publisher": "AEMET",
+            "url": "https://www.aemet.es/es/conocermas/borrascas/2026-2027/estudios_e_impactos/diane",
+            "retrieval_date": "2026-12-30",
+            "source_licence": "Reuse with attribution to AEMET. AEMET credits Puertos del Estado for buoy observations.",
+            "scope": "regional observations",
+            "finding": "AEMET's review of Storm Diane reports significant wave height at the Bilbao-Vizcaya buoy and a wind gust at Matxitxako on 20 December. Neither observation establishes conditions at DemoSATH."
+          },
+          {
+            "publisher": "Windtech International",
+            "url": "https://www.windtech-international.com/product-news/demosath-platform-withstands-13-75-metre-waves-during-storm-diane",
+            "retrieval_date": "2026-12-30",
+            "source_licence": "unknown",
+            "scope": "secondary report",
+            "finding": "The 25 December article repeats the DemoSATH wave heights, peak wind speed and generation claim. It gives no wind averaging period, sensor height, wave record length or instrument location."
           }
         ]
       }

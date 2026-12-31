@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 from worldenergydata.cost.workflow import CostWorkflow
 
@@ -37,8 +38,9 @@ def test_router_writes_report_and_preserves_config(cfg):
     assert "<svg" in outputs["html"].read_text()
 
 
-def test_router_uses_configured_edition_date(cfg):
-    cfg["report"]["report_date"] = "2026-11-01"
+@pytest.mark.parametrize("value", ['"2026-11-01"', "2026-11-01"])
+def test_router_uses_configured_edition_date(cfg, value):
+    cfg["report"] = yaml.safe_load(f"report_date: {value}")
     result = CostWorkflow().router(cfg)
     facts = json.loads(Path(result["cost"]["outputs"]["facts"]).read_text())
     assert facts["report_date"] == "2026-11-01"

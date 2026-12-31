@@ -28,9 +28,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Optional
 
+from worldenergydata.field_development.catalog_validation_common import require
 from worldenergydata.field_development.data_availability import require_available_source
 from worldenergydata.field_development.enums import ConceptType, FluidType
 from worldenergydata.field_development.models import FieldConcept
+from worldenergydata.field_development.site_environment import _has_text
 from worldenergydata.private_data import offshore_assets_dir
 
 # BOEM Gulf-of-Mexico planning-area name → official abbreviation.
@@ -123,30 +125,51 @@ class CrosswalkRow:
     match_type: str  # "block" | "none" | "unparsed"
 
 
-def bsee_block_key(block: str) -> Optional[tuple[str, int]]:
+def bsee_block_key(block: str | None) -> Optional[tuple[str, int]]:
     """Parse a SubseaIQ BLOCK string to a BSEE ``(area_abbrev, block_number)`` key.
 
     Handles full area names ("Green Canyon 254"), already-abbreviated codes
     ("MC26"), and multi-block fields ("Mississippi Canyon 108, 109" → first
-    block). Zero-padding is normalized via integer block numbers. Returns None
-    if no GoM area/block can be parsed (e.g. a North Sea "PL 218" licence).
+    block). Zero-padding is normalized via integer block numbers. Non-text or
+    an incomplete first block returns None. Two-letter codes need a separate
+    area lookup to establish Gulf geography.
     """
-    if not block:
+    if not _has_text(block):
         return None
-    s = str(block).upper().split(",")[0].strip()
-    # Full area name + number. Drop stray "BLOCK"/"AREA"/"LEASE" filler words
-    # ("Main Pass Block 123", "Galveston Area 255").
-    m = re.match(r"([A-Z][A-Z ]+?)\s+0*(\d+)", s)
-    if m:
-        area = re.sub(r"\b(BLOCK|AREA|LEASE)\b", " ", m.group(1)).strip()
-        area = re.sub(r"\s+", " ", area)
-        if area in AREA_ABBR:
-            return (AREA_ABBR[area], int(m.group(2)))
-    # Already-abbreviated two-letter code + number ("MC26", "GC 254").
-    m2 = re.match(r"([A-Z]{2})\s*0*(\d+)$", s)
-    if m2:
-        return (m2.group(1), int(m2.group(2)))
-    return None
+    first = block.partition(",")[0].strip()
+    # Only a two-letter abbreviation can run directly into the number.
+    match = re.fullmatch(
+        r"([A-Z]{2}|[A-Z][A-Z ]*[A-Z]\s+)([0-9]+)", first, re.ASCII | re.IGNORECASE
+    )
+    if not match:
+        return None
+    area = match[1].strip().upper()
+    if len(area) != 2:
+        # "Main Pass Block 123", "Galveston Area 255".
+        area = re.sub(r"\b(BLOCK|AREA|LEASE)\b", " ", area)
+        area = " ".join(area.split())
+        if area not in AREA_ABBR:
+            return None
+        area = AREA_ABBR[area]
+    try:
+        return area, int(match[2])
+    except ValueError:  # Exceeds Python's integer conversion limit.
+        return None
+
+
+def region_from_block(country: str | None, block: str | None) -> str | None:
+    """Refine US text to the Gulf only for a known BSEE area and block.
+
+    Missing or non-text country gives no location. A missing, malformed or
+    unknown block leaves the supplied country alone.
+    """
+    if not _has_text(country):
+        return None
+    if country.strip().casefold() == "us":
+        key = bsee_block_key(block)
+        if key is not None and key[0] in AREA_ABBR.values():
+            return "Gulf of Mexico"
+    return country
 
 
 def key_to_code(key: tuple[str, int]) -> str:
@@ -218,10 +241,12 @@ def load_subseaiq_fields(
     """Load the normalized SubseaIQ field catalog as :class:`FieldConcept` objects.
 
     Args:
-        csv_path: Path to ``fields.csv``; defaults to the configured catalog.
-        enrich_facilities: If True, join ``production_facilities.csv`` on the
-            project id to fill ``concept_type`` (from HOST_TYPE) and ``operator``.
-        facilities_csv: Override path for the facilities file.
+        csv_path: Path or nonblank path string for fields.csv. None selects
+            the configured catalog.
+        enrich_facilities: Python bool. True joins facility labels and operators
+            by project ID and resolves US regions from BLOCK for host matching.
+            False retains COUNTRY for callers with their own block evidence.
+        facilities_csv: Same path rules for production_facilities.csv.
 
     Returns:
         One :class:`FieldConcept` per field (rows with an empty name are skipped).
@@ -237,7 +262,22 @@ def iter_field_blocks(
     enrich_facilities: bool = False,
     facilities_csv: Optional[Path] = None,
 ) -> Iterable[tuple[str, FieldConcept]]:
-    """Keep the source block alongside each field for block-specific joins."""
+    """Yield the raw block and field using the load_subseaiq_fields input rules.
+
+    Paths are nonblank strings or Path objects without NUL characters.
+    None selects the configured source. Only a Python bool can enable the facility join.
+    """
+    for source in (csv_path, facilities_csv):
+        require(
+            source is None
+            or (
+                isinstance(source, (str, Path))
+                and _has_text(str(source))
+                and "\x00" not in str(source)
+            ),
+            "expected a nonblank CSV path",
+        )
+    require(isinstance(enrich_facilities, bool), "enrich_facilities must be a bool")
     path = _curated_fields_path(csv_path)
     picks = _load_facility_picks(facilities_csv) if enrich_facilities else {}
     with open(path, newline="", encoding="utf-8") as fh:
@@ -247,10 +287,14 @@ def iter_field_blocks(
                 continue
             fid = (row.get("FIELD_ID") or "").strip()
             concept_type, operator = picks.get(fid, (None, None))
-            yield (row.get("BLOCK") or "").strip(), FieldConcept(
+            block = (row.get("BLOCK") or "").strip()
+            region = row.get("COUNTRY") or None
+            if enrich_facilities:
+                region = region_from_block(region, block)
+            yield block, FieldConcept(
                 name=name,
                 operator=operator,
-                region=(row.get("COUNTRY") or None),
+                region=region,
                 water_depth_m=_float(row.get("WATER_DEPTH_M")),
                 fluid_type=_fluid_from_reserve_type(row.get("RESERVE_TYPE", "")),
                 concept_type=concept_type,

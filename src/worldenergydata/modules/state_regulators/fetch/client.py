@@ -5,6 +5,7 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import asdict
 from datetime import datetime, timezone
+from http.client import HTTPException
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -21,6 +22,25 @@ from .policy import (
     origin_of,
 )
 from .storage import CacheStore, FetchResult, atomic_json, validate_response
+
+
+def _response_headers(headers: Any) -> dict[str, str]:
+    """Combine repeated limit and length fields from urllib text headers."""
+    fields = {}
+    combined = {
+        "ratelimit-limit": "RateLimit-Limit",
+        "content-length": "Content-Length",
+    }
+    repeated: dict[str, list[str]] = {}
+    for name, value in headers.items():
+        key = combined.get(name.lower())
+        if key:
+            repeated.setdefault(key, []).append(value)
+        else:
+            fields[name] = value
+    for name, values in repeated.items():
+        fields[name] = ", ".join(values)
+    return fields
 
 
 class _RejectedResponse(ValueError):
@@ -117,7 +137,7 @@ class Fetcher:
                 self._cooldown(url, rejected.headers)
                 raise
             except HTTPError as error:
-                self._cooldown(url, error.headers)
+                self._cooldown(url, _response_headers(error.headers))
                 error.close()
                 if error.code != 429 or attempt == self.config.max_retries:
                     raise
@@ -132,6 +152,7 @@ class Fetcher:
         request = Request(url, headers={"User-Agent": self.config.user_agent})
         try:
             with self.opener.open(request, timeout=self.config.timeout) as response:
+                headers = _response_headers(response.headers)
                 cap = self.config.max_response_bytes
                 length = response.headers.get("Content-Length")
                 try:
@@ -140,11 +161,14 @@ class Fetcher:
                     advertised = 0
                 message = f"Response from {origin_of(url)} exceeds cap of {cap} bytes"
                 if advertised > cap:
-                    raise ResponseTooLarge(message, dict(response.headers))
-                payload = response.read(cap + 1)
+                    raise ResponseTooLarge(message, headers)
+                try:
+                    payload = response.read(cap + 1)
+                except (HTTPException, OSError):
+                    self._cooldown(url, headers)
+                    raise
                 if len(payload) > cap:
-                    raise ResponseTooLarge(message, dict(response.headers))
-                headers = dict(response.headers)
+                    raise ResponseTooLarge(message, headers)
                 try:
                     validate_response(url, payload, headers, response.getcode())
                 except ValueError as error:
@@ -176,20 +200,33 @@ class Fetcher:
 
     def project(self, urls: Iterable[str]) -> dict[str, Any]:
         """Offline baseline estimate; retries/latency and unknown windows remain uncertain."""
-        pending: dict[str, int] = {}
         unique = list(dict.fromkeys(urls))
+        start = projected = self.clock()
+        count = 0
+        attempts: dict[str, list[float]] = {}
+        next_at: dict[str, float] = {}
+        limit = self.config.budget_requests
         for url in unique:
             host = self._host(url)
-            if self.store.get(url) is None:
-                pending[host] = pending.get(host, 0) + 1
-        count = sum(pending.values())
-        estimate = 0.0
-        for host, requests in pending.items():
-            estimate += self._project_host(host, requests)
+            if self.store.get(url) is not None:
+                continue
+            count += 1
+            if host not in attempts:
+                state = self.store.state["hosts"].get(host, {})
+                attempts[host] = sorted(state.get("attempts", []))
+                next_at[host] = state.get("next_at", 0)
+            projected = max(projected, next_at[host])
+            history = attempts[host]
+            # The Nth most recent start must expire before another fits,
+            # even when the saved history used a higher request budget.
+            if len(history) >= limit:
+                projected = max(projected, history[-limit] + self.config.budget_window)
+            history.append(projected)
+            next_at[host] = projected + self.config.fallback_interval
         return {
             "projected_requests": count,
             "cached_urls": len(unique) - count,
-            "estimated_seconds": estimate,
+            "estimated_seconds": projected - start,
             "maximum_attempts": count * (self.config.max_retries + 1),
             "terms_permitted": all(
                 any(t.permits(url) for t in self.terms) for url in unique
@@ -200,27 +237,3 @@ class Fetcher:
                 "Budget exhaustion stops execution for later resume."
             ),
         }
-
-    def _project_host(self, host: str, requests: int) -> float:
-        """Simulate serial reservations without mutating the persisted budget."""
-        now = self.clock()
-        state = self.store.state["hosts"].get(host, {"attempts": [], "next_at": 0})
-        attempts = sorted(
-            float(t) for t in state["attempts"] if t > now - self.config.budget_window
-        )
-        projected = max(now, float(state["next_at"]))
-        for index in range(requests):
-            attempts = [
-                t for t in attempts if t > projected - self.config.budget_window
-            ]
-            if len(attempts) >= self.config.budget_requests:
-                projected = max(projected, attempts[0] + self.config.budget_window)
-                attempts = [
-                    t for t in attempts if t > projected - self.config.budget_window
-                ]
-            attempts.append(projected)
-            # Independent scheduling identity: n starts have n-1 intervening gaps.
-            # The estimate ends at the last request, excluding response latency.
-            if index < requests - 1:
-                projected += self.config.fallback_interval
-        return projected - now

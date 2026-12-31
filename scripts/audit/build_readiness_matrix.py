@@ -32,6 +32,8 @@ FAMILY_OWNER = {
     "mexico-cnh": "mexico_cnh",
     "lng-terminals": "lng_terminals",
     "safety-analysis": "safety_analysis",
+    "vessel-hull-models": "vessel_hull_models",
+    "well-dashboard": "well_production_dashboard",
     "ndbc": "metocean",
     "forecast": "production",
     "cost-check": "cost",
@@ -41,6 +43,7 @@ FAMILY_OWNER = {
 
 # Scheduler jobs whose name is not ``<module>_refresh``; owner read from the job's import.
 JOB_OWNER = {
+    "eia_us_refresh": "eia",
     "hse_sources_refresh": "hse",
     "boem_lease_refresh": "bsee",
     "cost_reference_refresh": "cost",
@@ -100,7 +103,7 @@ def scheduler_jobs(config: dict) -> dict[str, list[dict]]:
     for job in config["jobs"]:
         name = job["name"]
         owner = JOB_OWNER.get(name, name.removesuffix("_refresh"))
-        owned[owner].append({"job": name, "enabled": job.get("enabled") is True})
+        owned[owner].append({"job": name, "enabled": bool(job.get("enabled", True))})
     return dict(owned)
 
 
@@ -115,7 +118,11 @@ def collected_per_file(collect_text: str) -> collections.Counter:
     so a partly failed collection must not be read as a complete one.
     """
     lines = collect_text.splitlines()
-    if any(line.startswith("ERROR ") for line in lines):
+    # A keyboard interrupt can precede a clean-looking count of partial results.
+    if any(
+        line.startswith("ERROR ") or re.match(r"^!*\s*KeyboardInterrupt\b", line)
+        for line in lines
+    ):
         raise ValueError("the collection listing reports collection errors")
     summaries = [m for m in map(SUMMARY.match, (line.strip() for line in lines)) if m]
     if not summaries:
@@ -131,13 +138,7 @@ def classify(row: dict) -> tuple[str, str]:
     if not row["source_paths"]:
         owner = NOT_A_PACKAGE.get(name, "owner not established")
         return "docs-stale", f"name is listed but is not a package: {owner}"
-    if name == "testing":
-        return (
-            "implementation-ready",
-            "shared test helpers with no tests of their own; tests/conftest.py imports "
-            "worldenergydata.testing.performance and the whole suite collects without error",
-        )
-    if row["tests_collected"] == 0:
+    if row["tests_collected"] == 0 and name != "testing":
         return (
             "blocked/test-infra-risk",
             "source present, no collected test matches the module path",
@@ -146,7 +147,16 @@ def classify(row: dict) -> tuple[str, str]:
         return "data-missing", "data/catalog.yaml lists the module with no datasets"
     if not row["in_module_index"]:
         suffix = "" if row["in_manifest"] else " or module-manifest.yaml"
-        return "docs-stale", "source and tests present, not in MODULE_INDEX.md" + suffix
+        evidence = (
+            "source and tests" if row["tests_collected"] else "shared test helpers"
+        )
+        return "docs-stale", f"{evidence} present, not in MODULE_INDEX.md" + suffix
+    if name == "testing" and row["tests_collected"] == 0:
+        return (
+            "implementation-ready",
+            "shared test helpers with no tests of their own; tests/conftest.py imports "
+            "worldenergydata.testing.performance and the whole suite collects without error",
+        )
     if name in INFRA:
         return "implementation-ready", "shared infrastructure with collected tests"
     if not row["cli_families"] and not any(j["enabled"] for j in row["scheduler_jobs"]):
@@ -231,6 +241,9 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, subprocess.CalledProcessError):
         commit = None
     try:
+        inputs = (args.inventory, args.collection, root / REGISTRY, root / SCHEDULER)
+        if args.output.exists() and any(args.output.samefile(path) for path in inputs):
+            raise ValueError("output would overwrite a readiness input")
         matrix = build_matrix(
             json.loads(args.inventory.read_text(encoding="utf-8")),
             args.collection.read_text(encoding="utf-8"),

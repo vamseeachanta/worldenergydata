@@ -221,9 +221,12 @@ def facts_to_well(w: dict, field: dict, *, drilling_rows=()) -> dict:
     benchmark_label = "Calendar days vs depth" if calendar else "Days vs depth"
     day_unit = "calendar days" if calendar else "days"
     if benchmark["status"] == "EVALUATED":
-        badge = f"{benchmark_label} · {benchmark['observed_to_fitted']:#.2g}× fitted"
+        ratio = f"{benchmark['observed_to_fitted']:#.3g}".removesuffix(".")
+        badge = f"{benchmark_label} · {ratio}× fitted"
+        fitted = benchmark["fitted_days"]
+        days = f"{fitted:.1f}" if fitted >= 10 else f"{fitted:.3g}"
         drill_li.append(
-            f"Fitted {benchmark['fitted_days']:.1f} {day_unit}; "
+            f"Fitted {days} {day_unit}; "
             f"{benchmark['peer_count']} other API wellbores"
         )
     else:

@@ -17,7 +17,7 @@ try:
 except ImportError:  # Direct ingestion script execution.
     from bsee_ingest_manifest import digest
 
-# Published dspts layout already used by bsee.data.sources.zip.well_data.
+# BSEE survey points: https://www.data.bsee.gov/Main/HtmlPage.aspx?page=dirSurvPoints
 SURVEY_COLUMNS = [
     "API_WELL_NUMBER",
     "INCL_ANG_DEG_VAL",
@@ -30,9 +30,12 @@ SURVEY_COLUMNS = [
     "SURVEY_POINT_TVD",
     "DELTA_X",
     "DELTA_Y",
-    "SURF_LONGITUDE",
-    "SURF_LATITUDE",
+    "SURVEY_POINT_LONGITUDE",
+    "SURVEY_POINT_LATITUDE",
 ]
+# Only the complete legacy survey schema uses these names for point coordinates.
+SURVEY_ALIASES = dict(zip(("SURF_LONGITUDE", "SURF_LATITUDE"), SURVEY_COLUMNS[-2:]))
+LEGACY_SURVEY_COLUMNS = set(SURVEY_COLUMNS[:-2]) | SURVEY_ALIASES.keys()
 # The remaining directdelimit field meanings/units have not been verified.
 DIRECT_COLUMNS = ["API_WELL_NUMBER"] + [f"SOURCE_COLUMN_{n:02d}" for n in range(2, 12)]
 SUFFIXES = {".zip", ".bin", ".pkl", ".pickle", ".txt", ".csv", ".tsv"}
@@ -103,6 +106,8 @@ def text_chunks(handle, name: str, chunk_size: int, encoding: str):
             or len(set(columns)) != len(columns)
         ):
             raise ValueError("Invalid or duplicate column names")
+        if set(columns) == LEGACY_SURVEY_COLUMNS:
+            columns = [SURVEY_ALIASES.get(c, c) for c in columns]
         pending = [first] if headerless else []
         emitted = False
         while True:
@@ -155,6 +160,13 @@ def tables(path: Path, chunk_size: int, encoding: str, trust_pickles: bool):
             or not all(isinstance(c, str) and c for c in frame.columns)
         ):
             raise ValueError("Invalid DataFrame columns")
+        if set(frame) == LEGACY_SURVEY_COLUMNS:
+            frame.rename(columns=SURVEY_ALIASES, inplace=True)
+        # Pandas chooses date-only vs timestamp and fractional precision from
+        # all values it sees. Decide once per temporal column before slicing.
+        for column, dtype in frame.dtypes.items():
+            if dtype.kind in "Mm":  # datetime or timedelta
+                frame[column] = frame[column].astype("string")
         chunks = (
             frame.iloc[i : i + chunk_size].astype("string").fillna("")
             for i in range(0, max(len(frame), 1), chunk_size)
