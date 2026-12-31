@@ -1,0 +1,263 @@
+{
+  "measured_on": "2026-12-31",
+  "generated_by": "scripts/audit/source_state.py",
+  "data_folder": "$WORLDENERGYDATA_DATA_DIR",
+  "states": [
+    "loaded",
+    "raw only",
+    "sample",
+    "planned"
+  ],
+  "counts": {
+    "loaded": 9,
+    "sample": 3,
+    "raw only": 1,
+    "planned": 1
+  },
+  "sources": [
+    {
+      "id": "bsee",
+      "name": "BSEE wells, leases, production",
+      "state": "loaded",
+      "records": 2043460,
+      "date": "2026-12-31",
+      "folder": "$WORLDENERGYDATA_DATA_DIR/modules/bsee/loaded",
+      "tables": 5,
+      "bytes": 30968665,
+      "raw": {
+        "files": 297,
+        "bytes": 27973333023,
+        "newest_file": "2026-11-26"
+      },
+      "repo_sample": null,
+      "run_18dec_records": 2043054,
+      "change_vs_18dec_pct": 0.02
+    },
+    {
+      "id": "eia",
+      "name": "EIA energy statistics",
+      "state": "loaded",
+      "records": 790603,
+      "date": "2026-12-31",
+      "folder": "$WORLDENERGYDATA_DATA_DIR/modules/eia/loaded",
+      "tables": 2,
+      "bytes": 2326647,
+      "raw": null,
+      "repo_sample": {
+        "records": 3192,
+        "files": [
+          "data/modules/eia/weekly/petroleum_weekly.csv",
+          "data/modules/eia/weekly/gas_storage_weekly.csv"
+        ],
+        "date": "2026-12-19"
+      },
+      "run_18dec_records": 789493,
+      "change_vs_18dec_pct": 0.14
+    },
+    {
+      "id": "hse",
+      "name": "Offshore safety (BSEE incidents)",
+      "state": "loaded",
+      "records": 482777,
+      "date": "2026-12-31",
+      "folder": "$WORLDENERGYDATA_DATA_DIR/modules/hse/loaded",
+      "tables": 15,
+      "bytes": 29535633,
+      "raw": {
+        "files": 105,
+        "bytes": 7182200960,
+        "newest_file": "2026-05-06"
+      },
+      "repo_sample": {
+        "records": 1269,
+        "files": [
+          "data/modules/hse/incident_statistics/annual_counts.csv",
+          "data/modules/hse/equipment_failures/offshore_equipment_failures.csv"
+        ],
+        "date": "2026-12-19"
+      },
+      "run_18dec_records": 482663,
+      "change_vs_18dec_pct": 0.02
+    },
+    {
+      "id": "sodir",
+      "name": "Norway (Sodir)",
+      "state": "loaded",
+      "records": 11867,
+      "date": "2026-12-31",
+      "folder": "$WORLDENERGYDATA_DATA_DIR/modules/sodir/loaded",
+      "tables": 3,
+      "bytes": 1807259,
+      "raw": null,
+      "repo_sample": {
+        "records": 2,
+        "files": [
+          "examples/workflows/sodir-field-summary/data/sodir_fields.csv"
+        ],
+        "date": "2026-11-23"
+      },
+      "run_18dec_records": 11864,
+      "change_vs_18dec_pct": 0.03
+    },
+    {
+      "id": "ukcs",
+      "name": "United Kingdom (NSTA)",
+      "state": "loaded",
+      "records": 2782,
+      "date": "2026-12-31",
+      "folder": "$WORLDENERGYDATA_DATA_DIR/modules/ukcs/loaded",
+      "tables": 1,
+      "bytes": 99555,
+      "raw": null,
+      "repo_sample": {
+        "records": 12,
+        "files": [
+          "examples/workflows/ukcs-reference-report/sample_nsta_production.csv"
+        ],
+        "date": "2026-11-23"
+      },
+      "run_18dec_records": 2782,
+      "change_vs_18dec_pct": 0.0
+    },
+    {
+      "id": "metocean",
+      "name": "Waves and wind (Open-Meteo, NDBC, ERA5)",
+      "state": "loaded",
+      "records": 48,
+      "date": "2026-12-31",
+      "folder": "$WORLDENERGYDATA_DATA_DIR/modules/metocean/loaded",
+      "tables": 2,
+      "bytes": 25694,
+      "raw": null,
+      "repo_sample": {
+        "records": 56,
+        "files": [
+          "data/modules/metocean/first_set_percentiles.csv"
+        ],
+        "date": "2026-11-23"
+      },
+      "run_18dec_records": 48,
+      "change_vs_18dec_pct": 0.0
+    },
+    {
+      "id": "uswtdb",
+      "name": "Wind farms and turbines (USWTDB)",
+      "state": "loaded",
+      "records": 77839,
+      "date": "2026-12-18",
+      "folder": "repo:data/modules/wind/uswtdbCSV.zip",
+      "raw": null,
+      "repo_sample": null,
+      "run_18dec_records": 77839
+    },
+    {
+      "id": "oil_price",
+      "name": "Oil price",
+      "state": "loaded",
+      "records": 800,
+      "date": "2026-12-18",
+      "folder": "repo:data/modules/oil_price/us_crude_oil_first_purchase_price.csv",
+      "raw": null,
+      "repo_sample": null,
+      "run_18dec_records": 800
+    },
+    {
+      "id": "marine_safety",
+      "name": "Ship accidents (MAIB, USCG, OSHA)",
+      "state": "loaded",
+      "records": 9042,
+      "date": "2026-12-19",
+      "folder": "repo:data/modules/marine_safety/mcp/marine_incident_snapshot.csv",
+      "raw": {
+        "files": 3,
+        "bytes": 161582992,
+        "newest_file": "2026-12-24"
+      },
+      "repo_sample": null,
+      "run_18dec_records": null
+    },
+    {
+      "id": "cost",
+      "name": "Cost index (PPI)",
+      "state": "sample",
+      "records": 678,
+      "date": "2026-12-26",
+      "folder": "repo:data/modules/cost/curated/cost_component_timeseries.csv",
+      "raw": null,
+      "repo_sample": {
+        "records": 678,
+        "files": [
+          "data/modules/cost/curated/cost_component_timeseries.csv"
+        ],
+        "date": "2026-12-26"
+      },
+      "run_18dec_records": null
+    },
+    {
+      "id": "vessel_fleet",
+      "name": "Installation vessels and rigs",
+      "state": "sample",
+      "records": 163,
+      "date": "2026-12-18",
+      "folder": "repo:packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data/curated/construction_vessels.csv",
+      "raw": null,
+      "repo_sample": {
+        "records": 163,
+        "files": [
+          "packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data/curated/construction_vessels.csv"
+        ],
+        "date": "2026-12-18"
+      },
+      "run_18dec_records": null
+    },
+    {
+      "id": "lng_terminals",
+      "name": "LNG terminals",
+      "state": "sample",
+      "records": 227,
+      "date": "2026-12-30",
+      "folder": "repo:packages/worldenergydata-lng_terminals/src/worldenergydata/lng_terminals/_data/curated/terminals_seed.csv",
+      "raw": null,
+      "repo_sample": {
+        "records": 227,
+        "files": [
+          "packages/worldenergydata-lng_terminals/src/worldenergydata/lng_terminals/_data/curated/terminals_seed.csv"
+        ],
+        "date": "2026-12-30"
+      },
+      "run_18dec_records": null
+    },
+    {
+      "id": "us_states",
+      "name": "Texas RRC (with Oklahoma, Kansas, Colorado)",
+      "state": "raw only",
+      "records": null,
+      "date": "2026-07-04",
+      "folder": "$WORLDENERGYDATA_DATA_DIR/modules/texas_rrc, $WORLDENERGYDATA_DATA_DIR/modules/oklahoma_occ, $WORLDENERGYDATA_DATA_DIR/modules/kansas_kgs, $WORLDENERGYDATA_DATA_DIR/modules/colorado_ecmc",
+      "raw": {
+        "files": 67739,
+        "bytes": 5775828121,
+        "newest_file": "2026-07-04"
+      },
+      "repo_sample": null,
+      "run_18dec_records": null
+    },
+    {
+      "id": "mexico_brazil_canada",
+      "name": "Mexico, Brazil, Canada",
+      "state": "planned",
+      "records": 0,
+      "date": null,
+      "folder": null,
+      "raw": null,
+      "repo_sample": {
+        "records": 10,
+        "files": [
+          "packages/worldenergydata-canada/src/worldenergydata/canada/data/cnlopb/cnlopb_offshore_sample.csv"
+        ],
+        "date": "2026-11-23"
+      },
+      "run_18dec_records": null
+    }
+  ]
+}

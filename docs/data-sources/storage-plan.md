@@ -19,6 +19,8 @@ Notes:
 - A refresh run must write to the data folder named by `WORLDENERGYDATA_DATA_DIR`, never only inside a job's checkout.
   Job checkouts are deleted when the job ends. The 18 Dec 2026 refresh wrote its loaded tables inside a checkout, and only
   their record counts survive (see `source-state-2026-12-30.md`).
+  Since 31 Dec 2026 the scheduler's `start` and `run-job` stop with a message when the variable is not set or names a
+  folder inside a Git checkout. `config/scheduler/reload_data_disk.yml` writes each table to `modules/<source>/loaded`.
 - Raw files never go into Git. The repository keeps the URL, the date and the SHA-256, so anyone can download them again.
 - Users bring their own private data through the MCP. It is not stored here.
 

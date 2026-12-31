@@ -1,9 +1,13 @@
 # The 14 public sources: state on disk, 30 Dec 2026
 
+> Superseded the same night by the reload into the permanent data folder. The current state is
+> [`source-state.md`](source-state.md), measured by `scripts/audit/source_state.py`. This page is kept as the record
+> of what was lost.
+
 **Answer.** Measured on disk today, 3 of the 14 are loaded, 3 are raw only, 7 are a sample and 1 is planned. The dashboard says
 8 are loaded. Its count comes from the record counts of the 18 Dec 2026 refresh, but that run wrote its loaded tables inside
-a job checkout, which has since been deleted. Those tables were not found on the home server, on spark or on WS014.
-ace-linux-2 could not be searched, because the search timed out.
+a job checkout, which has since been deleted. Those tables were not found on three of our machines;
+a fourth could not be searched, because the search timed out.
 
 What each state means:
 - **loaded**: the full table is on disk now.
