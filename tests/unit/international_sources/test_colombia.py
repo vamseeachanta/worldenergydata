@@ -219,3 +219,21 @@ def test_metadata_requires_the_volume_column_for_its_own_commodity(
 ):
     with pytest.raises(ValueError, match="column"):
         describe_dataset({"id": dataset_id, "columns": [{"fieldName": other_column}]})
+
+
+@pytest.mark.parametrize(
+    "commodity, other", [("oil", "produccionkpc"), ("gas", "produccion_bls")]
+)
+def test_wrong_commodity_cannot_become_an_unknown_volume(commodity, other):
+    row = {"vigencia": "2024", "mes": "2", "campo": "X", other: "250"}
+    with pytest.raises(ValueError, match="commodity"):
+        normalize_rows([row], commodity=commodity)
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [None, {"custom_fields": None}, {"custom_fields": {"Información de Datos": None}}],
+)
+def test_null_optional_metadata_means_unknown_frequency(metadata):
+    dataset = {"id": "fdvb-hsrf", "columns": [{"fieldName": "produccion_bls"}]}
+    assert describe_dataset(dict(dataset, metadata=metadata)).update_frequency is None

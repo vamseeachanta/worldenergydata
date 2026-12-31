@@ -235,8 +235,10 @@ class BSEERefreshOrchestrator:
         zip_bytes: bytes,
         spec: "DatasetSpec",
     ) -> RefreshResult:
-        """Extract CSV/TXT files from *zip_bytes*, convert each to a
-        pickled DataFrame, and write to the appropriate bin directory.
+        """Convert ZIP bytes for a registry DatasetSpec into cached DataFrames.
+
+        OGOR-A members must contain well records in the published field order.
+        Other delimited datasets use header inference.
         """
         t0 = time.monotonic()
         bin_dir_path = self.bin_root / spec.bin_dir
@@ -280,7 +282,21 @@ class BSEERefreshOrchestrator:
                 for filename in data_files:
                     raw = zf.read(filename)
 
-                    for bin_name, df in self._member_frames(filename, raw, _skip):
+                    if spec.is_ogor_a:
+                        from worldenergydata.bsee.data.ogor import read_ogor_records
+
+                        name = Path(filename).stem + ".bin"
+                        if _skip(name):
+                            continue
+                        try:
+                            frames = [(name, read_ogor_records(raw))]
+                        except ValueError as exc:
+                            errors.append(f"Invalid OGOR-A table {name}: {exc}")
+                            continue
+                    else:
+                        frames = self._member_frames(filename, raw, _skip)
+
+                    for bin_name, df in frames:
                         target = bin_dir_path / bin_name
 
                         if bin_name in spec.expected_bins:
