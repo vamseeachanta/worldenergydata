@@ -14,6 +14,7 @@ import os
 import shlex
 import subprocess
 import sys
+from datetime import datetime, timedelta
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -21,6 +22,7 @@ from types import SimpleNamespace
 from urllib.parse import unquote
 from urllib.request import url2pathname
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -137,8 +139,19 @@ def test_source_userinfo_is_rejected_before_rendering(packet, userinfo):
     "url",
     [
         "https://example.invalid/docs",
+        "https://example.invalid:8443/docs",
+        "https://[2001:db8::1]:443/docs",
         "https://example.invalid/docs?contact=public%40example.invalid",
         "https://example.invalid/docs@revision",
+        "https://xn--bcher-kva.de/docs",
+        "https://docs.xn--bcher-kva.de/docs",
+        # UTS #46 Table 1 deviation character: faß.de, nontransitional.
+        "https://xn--fa-hia.de/docs",
+        "https://faß.de/docs",
+        # Bidi domains (RFC 5893 section 2): every label starts with L, R or AL.
+        "https://2024.example.com/docs",
+        "https://docs.مثال.com/docs",
+        "https://docs.xn--mgbh0fb.com/docs",
     ],
 )
 def test_public_sources_without_userinfo_remain_supported(packet, url):
@@ -176,6 +189,164 @@ def test_role_templates_reference_verified_claims(packet):
         assert role["claims"]
         assert set(role["claims"]) <= claims
         assert role["gap"]
+
+
+@pytest.mark.parametrize("target", ["input.json", "evidence.html"])
+@pytest.mark.parametrize("alias", ["direct", "symlink", "hardlink"])
+def test_cli_preserves_inputs(packet, tmp_path, monkeypatch, target, alias):
+    module = builder()
+    monkeypatch.setattr(module, "ROOT", tmp_path)
+    for artifact in packet["artifacts"]:
+        if artifact["paths"]:
+            artifact["paths"] = ["evidence.html"]
+    (tmp_path / "evidence.html").write_text("original evidence")
+    data = tmp_path / "input.json"
+    data.write_text(json.dumps(packet))
+    original = tmp_path / target
+    before = original.read_bytes()
+    output = tmp_path / "report.html"
+    if alias == "symlink":
+        output.symlink_to(original)
+    elif alias == "hardlink":
+        output.hardlink_to(original)
+    else:
+        output = original
+    monkeypatch.setattr(
+        sys, "argv", [str(SCRIPT), "--data", str(data), "--output", str(output)]
+    )
+    with pytest.raises(SystemExit) as error:
+        module.main()
+    assert error.value.code == 2
+    assert original.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "authority",
+    [
+        "example.invalid ",
+        "exam\tple.invalid",
+        ":443",
+        "example.invalid:bad",
+        "example.invalid:65536",
+        "192.0.2.999",
+        "example.invalid:",
+        "example.invalid\\other",
+        "example.invalid%20",
+        "bad..invalid",
+        "bad|name.invalid",
+        "xn--0.pt",
+        "XN--0.pt",
+        "xn--abc-.example",
+        "xn--a.example",
+        "xn--bcher-kvb.de",
+        "docs.xn--0.pt",
+        # Decodes to U+0301 + "a": a leading combining mark (UTS #46, 4.1, 6).
+        "xn--a-wbb.de",
+        "docs.xn--a-wbb.de",
+        "\u0301a.de",
+        # URL Standard 3.5: a bracketed host must parse as IPv6 (no IPvFuture).
+        "[v1.docs.example.com]",
+        "[example.invalid]",
+        # URL Standard 3.5: a hexadecimal final label is numeric (0x100 = 256).
+        "192.0.2.0x100",
+        "192.0.2.0X1",
+        "example.0x",
+        # RFC 5893 section 2, rule 1: in a bidi domain, "2024" starts with EN.
+        "2024.مثال.com",
+        "2024.xn--mgbh0fb.com",
+        "docs..مثال.com",
+        "docs..xn--mgbh0fb.com",
+    ],
+)
+def test_invalid_source_authority_is_rejected(packet, authority):
+    packet["sources"][0]["url"] = f"https://{authority}/docs"
+    with pytest.raises(ValueError):
+        builder().validate(packet, ROOT)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        None,
+        float("nan"),
+        True,
+        1,
+        1j,
+        b"https://example.invalid/docs",
+        ["x"],
+        datetime(2024, 1, 1),
+        timedelta(days=1),
+        np.int32(1),
+        np.bool_(True),
+        np.timedelta64(1, "D"),
+        np.datetime64("2024-01-01"),
+        np.ma.masked,
+    ],
+)
+def test_non_text_source_url_is_rejected(packet, url):
+    packet["sources"][0]["url"] = url
+    module = builder()
+    with pytest.raises(ValueError, match="public HTTPS"):
+        module.validate(packet, ROOT)
+    assert not module._valid_host(url, False)
+
+
+@pytest.mark.parametrize(
+    "flag",
+    [
+        None,
+        "false",
+        0,
+        float("nan"),
+        1j,
+        timedelta(days=1),
+        datetime(2024, 1, 1),
+        np.bool_(False),
+        np.int32(0),
+        np.timedelta64(1, "D"),
+        np.datetime64("2024-01-01"),
+        np.ma.masked,
+    ],
+)
+def test_host_requires_boolean_bracket_flag(flag):
+    module = builder()
+    assert not module._valid_host("example.com", flag)
+    assert not module._valid_host("::1", flag)
+
+
+@pytest.mark.parametrize(
+    ("url", "code"),
+    [
+        ("https://xn--a-wbb.de/docs", 1),
+        ("https://xn--fa-hia.de/docs", 0),
+        ("https://[v1.docs.example.com]/docs", 1),
+        ("https://192.0.2.0x100/docs", 1),
+        ("https://2024.مثال.com/docs", 1),
+        ("https://2024.xn--mgbh0fb.com/docs", 1),
+        ("https://docs.مثال.com/docs", 0),
+        ("https://docs..مثال.com/docs", 1),
+        ("https://docs..xn--mgbh0fb.com/docs", 1),
+        ("https://docs.مثال.com./docs", 0),
+        ("https://docs.xn--mgbh0fb.com./docs", 0),
+    ],
+)
+def test_cli_applies_uts46_validity_to_punycode_hosts(packet, tmp_path, url, code):
+    packet["sources"][0]["url"] = url
+    data = tmp_path / "packet.json"
+    data.write_text(json.dumps(packet), encoding="utf-8")
+    output = tmp_path / "packet.html"
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--data", str(data), "--output", str(output)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert "Traceback" not in result.stderr, result.stderr
+    assert result.returncode == code, result.stderr
+    assert output.exists() is (code == 0)
+    if code == 0:
+        assert f'href="{url}"' in output.read_text(encoding="utf-8")
 
 
 def test_cli_writes_report_outside_repository(tmp_path):

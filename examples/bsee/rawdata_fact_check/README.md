@@ -6,9 +6,9 @@ government data, listed on the [raw data page](https://www.data.bsee.gov/Main/Ra
 as updated daily. No account, key or local file is needed: the script downloads both
 files itself.
 
-The live download step has not been tested in this repair. If it fails, save the two
-zip files listed below into `bsee-raw/` and rerun the command. Offline tests exercise
-the download and cache paths with synthetic responses.
+If the download fails, save the two zip files listed below into `bsee-raw/` and
+rerun the command. Offline tests exercise the download and cache paths with
+synthetic responses.
 
 ## Run it
 
@@ -32,6 +32,13 @@ files are downloaded (about 4 MB in all).
 
 A file already in `--data-dir` is used as it is, and not downloaded again. The SHA-256
 of each file is printed, so two runs can be compared.
+
+`read_member(zip_path, member)` takes a `pathlib.Path` to a ZIP and a nonblank,
+printable filename. Exactly one entry must have that basename, even if it is
+inside a folder. The reader checks CSV quoting and row widths for every member.
+For the two files listed above, each column used by the counts must appear
+exactly once. The r15 producer also reads `mv_apddata_all.txt` to inspect its
+columns and applies its own checks to that member.
 
 ## What it prints
 
@@ -66,6 +73,9 @@ With `--out <folder>` it also writes `new-well-permits-by-rig-type.csv` and
   before grouping; their number is printed as `no_api_well_number`, across all years.
   This counts source rows, not distinct wells: a missing identifier cannot establish
   which well a row belongs to.
+- Permits with blank or non-finite water depths still count toward rig totals.
+  Only finite depths enter the statistics. `nonfinite_water_depth` counts NaN and
+  infinite depths among the counted permits and excludes blanks.
 - Rig types: a fixed list of six `RIG_TYPE_CODE` values is named: jack-up, drillship,
   semisubmersible, DP (dynamically positioned) semisubmersible, platform rig and
   submersible. Every other code, including a blank or unknown one, is grouped as
@@ -136,3 +146,7 @@ All expected counts are hand counts of synthetic rows; no solver or network is n
 ```bash
 python -m pytest --noconftest -o addopts='' -m "not solver" tests/unit/bsee/test_rawdata_fact_check.py
 ```
+
+## Continual improvement
+
+Include the r15 producer tests in CI whenever the shared archive reader changes.

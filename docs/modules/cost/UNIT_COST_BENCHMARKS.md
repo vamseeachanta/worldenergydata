@@ -46,6 +46,11 @@ imputed or invented by this module. The input files are:
   `CAPEX_USD_MM_2026`, `INDEX_USED`, `INDEX_BASE_YEAR`, `ESCALATION_FACTOR`.
   A missing escalation column prevents report generation. An individual missing
   or invalid cost or lineage value excludes that project with a reason.
+  Lineage must be text that is not a number: a number (including a
+  zero-filled gap), a boolean, NaN or a missing marker such as `N/A` counts as
+  missing, both as a typed Python value and as the CSV text (`0`, `1e3`,
+  `inf`, `False`, `TRUE`). Text with digits, such as `2020 annual report`, is
+  kept.
   `--projects` explicitly selects a complete alternative table, such as the
   upstream derived `sanctioned_projects_2026.csv`. When a separate nominal
   `sanctioned_projects.csv` is present, every selected row shall carry
@@ -202,7 +207,7 @@ The implementation extends `reporting.benchmark_report` with
 retains `statistics.median` and its established floating-point arithmetic.
 Existing `_table`, `_source_links` and `facts_digest` handle
 escaped tables, cited links and reproducible facts. From `timeseries.dataset`
-the module imports only `SANCTIONED_CSV_COLUMNS`; it does not call
+the module imports `SANCTIONED_CSV_COLUMNS` and the year parser `_opt_int`; it does not call
 `read_sanctioned_csv`, because that reader coerces quantities eagerly. The
 module duplicates the sanctioned-table metadata validation (numeric fields,
 access date, confidence, source priority and the CAPEX-basis requirement) on

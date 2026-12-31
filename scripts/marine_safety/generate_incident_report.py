@@ -126,6 +126,8 @@ def analyze_hatch_incidents(df: pd.DataFrame, use_llm: bool = False):
                 results['by_severity'][severity] += 1
 
             # By month
+            if pd.isna(row['date']):
+                continue
             month = row['date'].strftime('%Y-%m')
             if month not in results['by_month']:
                 results['by_month'][month] = 0
@@ -225,30 +227,32 @@ def generate_smart_summary(description: str, max_length: int = 150) -> str:
     return desc[:max_length-3] + "..."
 
 
+def _monthly_incidents(df):
+    # A partial sum would understate the month's death toll.
+    return df.groupby(df['date'].dt.strftime('%Y-%m').rename('month')).agg({
+        'incident_id': 'count',
+        'fatalities': lambda counts: counts.sum(skipna=False)
+    })
+
+
 def analyze_founderings(df: pd.DataFrame):
     """Analyze foundering incidents."""
     if df.empty:
-        return {'total': 0, 'total_fatalities': 0, 'by_month': {}, 'avg_fatalities': 0}
+        return {
+            'total': 0, 'total_fatalities': 0, 'avg_fatalities': float('nan'),
+            'by_month': {}, 'by_fatality_range': {}
+        }
 
     results = {
         'total': len(df),
-        'total_fatalities': df['fatalities'].sum(),
+        'total_fatalities': df['fatalities'].sum(min_count=1),
         'avg_fatalities': df['fatalities'].mean(),
-        'by_month': {},
+        'by_month': _monthly_incidents(df).to_dict('index'),
         'by_fatality_range': {'0': 0, '1-2': 0, '3-5': 0, '6+': 0}
     }
 
-    # By month
-    df['month'] = df['date'].dt.to_period('M').astype(str)
-    monthly = df.groupby('month').agg({
-        'incident_id': 'count',
-        'fatalities': 'sum'
-    }).to_dict('index')
-    results['by_month'] = monthly
-
     # By fatality range
-    for _, row in df.iterrows():
-        deaths = row['fatalities']
+    for deaths in df['fatalities'].dropna():
         if deaths == 0:
             results['by_fatality_range']['0'] += 1
         elif deaths <= 2:
@@ -293,13 +297,7 @@ def analyze_fatalities(df: pd.DataFrame):
         results['by_source'] = source_counts
 
     # By month
-    df_copy = df.copy()
-    df_copy['month'] = df_copy['date'].dt.to_period('M').astype(str)
-    monthly = df_copy.groupby('month').agg({
-        'incident_id': 'count',
-        'fatalities': 'sum'
-    }).to_dict('index')
-    results['by_month'] = monthly
+    results['by_month'] = _monthly_incidents(df).to_dict('index')
 
     return results
 
@@ -339,7 +337,7 @@ def create_hatch_visualizations(df: pd.DataFrame, analysis: dict):
 
     # 2. Trend over time
     if not detected_df.empty:
-        detected_df['month'] = detected_df['date'].dt.to_period('M').astype(str)
+        detected_df['month'] = detected_df['date'].dt.strftime('%Y-%m')
         monthly_counts = detected_df.groupby('month').size().reset_index(name='count')
 
         trend_fig = go.Figure(data=[
@@ -417,11 +415,7 @@ def create_foundering_visualizations(df: pd.DataFrame, analysis: dict):
     figs.append(('fatalities', fatality_fig))
 
     # 2. Monthly trend
-    df['month'] = df['date'].dt.to_period('M').astype(str)
-    monthly = df.groupby('month').agg({
-        'incident_id': 'count',
-        'fatalities': 'sum'
-    }).reset_index()
+    monthly = _monthly_incidents(df).reset_index()
     monthly.columns = ['month', 'incidents', 'fatalities']
 
     trend_fig = make_subplots(specs=[[{"secondary_y": True}]])
@@ -475,11 +469,7 @@ def create_fatality_visualizations(df: pd.DataFrame, analysis: dict):
     figs.append(('causes', cause_fig))
 
     # 2. Monthly trend
-    df['month'] = df['date'].dt.to_period('M').astype(str)
-    monthly = df.groupby('month').agg({
-        'incident_id': 'count',
-        'fatalities': 'sum'
-    }).reset_index()
+    monthly = _monthly_incidents(df).reset_index()
     monthly.columns = ['month', 'incidents', 'total_fatalities']
 
     trend_fig = make_subplots(specs=[[{"secondary_y": True}]])
@@ -505,11 +495,29 @@ def create_fatality_visualizations(df: pd.DataFrame, analysis: dict):
     return figs
 
 
+def _casualty_coverage(df):
+    if df is None or df.empty or not {'fatalities', 'injuries'}.issubset(df):
+        return ''
+    return (f"<p>Death counts known for {df['fatalities'].count()} of {len(df)} records. "
+            f"Injury counts known for {df['injuries'].count()} of {len(df)} records. "
+            "Blank counts are unknown.</p>")
+
+
 def generate_executive_summary(data: dict, analyses: dict, output_dir: Path, use_llm: bool):
     """Generate executive summary HTML report."""
     from scripts.marine_safety.incident_inputs import provenance_html
 
     provenance = provenance_html(data["manifest"]) if "manifest" in data else ""
+
+    foundering = analyses['foundering']
+    deaths = foundering['total_fatalities']
+    known_deaths = int(deaths) if pd.notna(deaths) else 'Unknown'
+    mean = foundering['avg_fatalities']
+    average = f"{mean:.1f}" if pd.notna(mean) else 'Unknown'
+    all_incidents = data.get('all_incidents')
+    reported = analyses['fatality']['total_deaths']
+    if all_incidents is not None and all_incidents['fatalities'].isna().all():
+        reported = 'Unknown'
 
     html = f"""
 <!DOCTYPE html>
@@ -664,6 +672,7 @@ def generate_executive_summary(data: dict, analyses: dict, output_dir: Path, use
     </div>
 
     {provenance}
+    {_casualty_coverage(all_incidents)}
     <div class="summary-cards">
         <div class="card critical">
             <h3>Hatch Maloperation</h3>
@@ -677,13 +686,13 @@ def generate_executive_summary(data: dict, analyses: dict, output_dir: Path, use
         </div>
         <div class="card critical">
             <h3>Fatalities</h3>
-            <div class="number">{analyses['fatality']['total_deaths']}</div>
-            <div class="label">Total Deaths</div>
+            <div class="number">{reported}</div>
+            <div class="label">Reported Deaths</div>
         </div>
         <div class="card warning">
             <h3>Foundering Deaths</h3>
-            <div class="number">{analyses['foundering']['total_fatalities']}</div>
-            <div class="label">Lives Lost at Sea</div>
+            <div class="number">{known_deaths}</div>
+            <div class="label">Reported Deaths</div>
         </div>
     </div>
 
@@ -744,7 +753,7 @@ def generate_executive_summary(data: dict, analyses: dict, output_dir: Path, use
                 </li>
 """
 
-    html += """
+    html += f"""
             </ul>
         </div>
 
@@ -760,7 +769,7 @@ def generate_executive_summary(data: dict, analyses: dict, output_dir: Path, use
 
     <div class="section">
         <h2>⚓ Foundering Incident Analysis</h2>
-        <p>Analysis of vessel foundering events and associated fatalities.</p>
+        {_casualty_coverage(data.get('foundering'))}
 
         <div class="key-findings">
             <h3>Key Findings</h3>
@@ -769,8 +778,8 @@ def generate_executive_summary(data: dict, analyses: dict, output_dir: Path, use
 
     html += f"""
                 <li><strong>{analyses['foundering']['total']}</strong> foundering incidents recorded</li>
-                <li><strong>{analyses['foundering']['total_fatalities']}</strong> total fatalities from founderings</li>
-                <li><strong>{analyses['foundering']['avg_fatalities']:.1f}</strong> average fatalities per foundering incident</li>
+                <li><strong>{known_deaths}</strong> reported fatalities from founderings</li>
+                <li><strong>{average}</strong> average fatalities per foundering with a known count</li>
 """
 
     if analyses['foundering']['by_fatality_range']:
@@ -810,7 +819,7 @@ def generate_executive_summary(data: dict, analyses: dict, output_dir: Path, use
 
     html += f"""
                 <li><strong>{analyses['fatality']['total']}</strong> fatal incidents recorded</li>
-                <li><strong>{analyses['fatality']['total_deaths']}</strong> total fatalities</li>
+                <li><strong>{reported}</strong> reported fatalities</li>
 """
 
     if analyses['fatality']['by_cause']:
@@ -894,7 +903,7 @@ def export_incident_data_to_csv(df: pd.DataFrame, incident_type: str, results_di
 
     for col in ['fatalities', 'injuries']:
         if col in export_df.columns:
-            export_df[col] = export_df[col].fillna(0).astype(int)
+            export_df[col] = export_df[col].astype('Int64')
 
     for col in ['severity', 'location', 'source', 'incident_type']:
         if col in export_df.columns:
@@ -1120,6 +1129,7 @@ def generate_detailed_report(incident_type: str, df: pd.DataFrame, analysis: dic
         <h1>{title}</h1>
         {unverified_notice(f'{incident_type}_analysis.html')}
         <p>Detailed Analysis Report</p>
+        {_casualty_coverage(df)}
         <p>Generated: {datetime.now().strftime('%B %d, %Y at %H:%M:%S')}</p>
     </div>
 
@@ -1218,7 +1228,7 @@ def generate_detailed_report(incident_type: str, df: pd.DataFrame, analysis: dic
         function getExtraColumn(row) {{
             const type = '{incident_type}';
             if (type === 'hatch') return row.severity || 'N/A';
-            if (type === 'foundering') return row.fatalities || '0';
+            if (type === 'foundering') return row.fatalities || 'Unknown';
             if (type === 'fatality') return row.incident_type || 'Unknown';
             return '';
         }}

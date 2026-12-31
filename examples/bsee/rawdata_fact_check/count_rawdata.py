@@ -16,6 +16,8 @@ Counting rules
   gives no readable requested spud date are left out and counted in ``no_spud_date``
   across all years. Eligible rows without an API well number are excluded and counted
   as rows (not wells) in ``no_api_well_number``.
+- Non-finite depths are excluded from water-depth statistics and counted in
+  ``nonfinite_water_depth``. The permits still count toward rig totals.
 - Rig types: JACKUP, DRILLSHIP, SEMISUBMERSIBLE, DP SEMISUBMERSIBLE, PLATFORM and
   SUBMERSIBLE are named after trimming and upper-casing RIG_TYPE_CODE.
   Every other value, including a blank or unknown code, is grouped as "Other", and the
@@ -54,6 +56,18 @@ FILES = {
 }
 APD_MEMBER = "mv_apd_main_all.txt"
 INV_MEMBER = "mv_acc_investigations.txt"
+REQUIRED_FIELDS = {
+    APD_MEMBER: {
+        "SN_APD",
+        "API_WELL_NUMBER",
+        "PERMIT_TYPE",
+        "REGION_CODE",
+        "REQ_SPUD_DATE",
+        "RIG_TYPE_CODE",
+        "WATER_DEPTH",
+    },
+    INV_MEMBER: {"DATE_OCCURRED", "PANEL_DISTRICT", "STATUS"},
+}
 
 # RIG_TYPE_CODE value -> label; every other value is grouped as "Other"
 MAJOR = {
@@ -66,6 +80,9 @@ MAJOR = {
 }
 LABELS = list(MAJOR.values()) + ["Other"]
 DATE = re.compile(r"\s*(\d{1,2})/(\d{1,2})/(\d{4})")
+# A quoted field (RFC 4180, section 2, rules 5-7): it starts a field, doubles any
+# inner quote and ends a field. Embedded commas and line breaks are allowed.
+QUOTED_FIELD = re.compile(r'(?:^|(?<=[,\r\n]))"(?:[^"]|"")*"(?=[,\r\n]|\Z)')
 
 
 def mdy(text):
@@ -104,13 +121,41 @@ def fetch(data_dir: Path) -> dict:
 
 
 def read_member(zip_path: Path, member: str) -> list[dict]:
-    """Read one delimited text file from a BSEE zip as a list of dicts."""
+    """Read a CSV from a BSEE ZIP archive by its unique, printable basename.
+
+    Only the two counting inputs have required columns. Other callers, such
+    as r15, inspect additional members with their own column rules.
+    """
+    if not isinstance(zip_path, Path) or not isinstance(member, str):
+        raise TypeError("zip_path must be a Path and member must be text")
+    if not member.strip() or not member.isprintable():
+        raise ValueError("member must be a nonblank printable filename")
     with zipfile.ZipFile(zip_path) as zf:
-        names = [n for n in zf.namelist() if n.endswith(member)]
+        names = [n for n in zf.namelist() if n.rsplit("/", 1)[-1] == member]
         if len(names) != 1:
             raise SystemExit(f"{member} not found once in {zip_path.name}: {names}")
         raw = zf.read(names[0]).decode("utf-8-sig", errors="replace")
-    return list(csv.DictReader(io.StringIO(raw, newline="")))
+    # The csv module reads a quote inside an unquoted field as text, even with
+    # strict=True, so `Pending"` would not count as Pending. RFC 4180 (section 2,
+    # rule 5) allows quotes only in quoted fields: reject any other quote.
+    if '"' in QUOTED_FIELD.sub("", raw):
+        raise SystemExit(f"{member}: malformed CSV: quote in an unquoted field")
+    # strict=True raises csv.Error on bad quoting, e.g. an unterminated field.
+    reader = csv.DictReader(io.StringIO(raw, newline=""), strict=True)
+    try:
+        fields = reader.fieldnames or []
+        if any(fields.count(key) != 1 for key in REQUIRED_FIELDS.get(member, ())):
+            raise SystemExit(f"{member}: missing or duplicate required column")
+        rows = []
+        for row in reader:
+            if None in row or None in row.values():
+                raise SystemExit(
+                    f"{member}: wrong field count on line {reader.line_num}"
+                )
+            rows.append(row)
+    except csv.Error as exc:
+        raise SystemExit(f"{member}: malformed CSV: {exc}") from exc
+    return rows
 
 
 def is_gulf_new_well(row: dict) -> bool:
@@ -145,6 +190,7 @@ def count_permits(permits: list[dict], first_year: int, last_year: int) -> dict:
     depth = collections.defaultdict(list)
     other_codes = collections.Counter()
     no_spud_date = 0
+    nonfinite_water_depth = 0
     for r in permits:
         d = mdy(r["REQ_SPUD_DATE"])
         if not d:
@@ -160,6 +206,8 @@ def count_permits(permits: list[dict], first_year: int, last_year: int) -> dict:
             feet = float(r["WATER_DEPTH"])
             if math.isfinite(feet):
                 depth[label].append(feet)
+            else:
+                nonfinite_water_depth += 1
     rows = [
         {"year": y, "total": sum(table[y].values()), **{k: table[y][k] for k in LABELS}}
         for y in years
@@ -180,6 +228,7 @@ def count_permits(permits: list[dict], first_year: int, last_year: int) -> dict:
         "totals": totals,
         "all": sum(totals.values()),
         "water_depth": water,
+        "nonfinite_water_depth": nonfinite_water_depth,
         "other_grouped": dict(other_codes),
         "no_spud_date": no_spud_date,
     }
