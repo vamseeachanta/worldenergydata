@@ -398,20 +398,25 @@ def _table_member(archive: zipfile.ZipFile, table: str) -> str:
 def iter_pdq_rows(
     archive_path: Path | str,
     table: str,
-    columns: Sequence[str] | None = None,
+    columns: Sequence[str] = (),
 ) -> Iterator[dict[str, str]]:
     """Stream rows of one PDQ table as text dicts, one row at a time.
 
     The members are up to 12.8 GB uncompressed, so nothing is read whole.
-    Accept a ZIP path, table name (optional .dsv) and optional sequence of
-    column names. Check row widths and lease keys before selecting columns.
+    Accept a ZIP path (Path or text), a table name (optional .dsv) and a
+    sequence of column names. Names use letters, digits and underscores.
+    Omit columns or pass an empty sequence for all columns. Validate row
+    widths, lease keys and required months before selecting columns.
     """
     with zipfile.ZipFile(Path(archive_path)) as archive:
         member = _table_member(archive, table)
-        lease = Path(member).stem.upper() == LEASE_TABLE
+        name = Path(member).stem.upper()
+        lease = name == LEASE_TABLE
+        # PDQ manual PDF pp. 9 and 14 require the combined month. The field
+        # and district tables (pp. 11-12) allow it to be blank.
+        month_required = lease or name == "OG_COUNTY_CYCLE_DATA_TABLE"
         validator = TexasDataValidator()
-        if columns is not None:
-            columns = _checked_texts(columns, re.compile(r"[A-Za-z0-9_]+"), "column")
+        columns = _checked_texts(columns, re.compile(r"[A-Za-z0-9_]+"), "column")
         with archive.open(member) as raw:
             text = io.TextIOWrapper(raw, encoding="latin-1", newline="")
             reader = csv.reader(text, delimiter=PDQ_DELIMITER, quoting=csv.QUOTE_NONE)
@@ -419,12 +424,12 @@ def iter_pdq_rows(
             if not header:
                 return
             _refuse_duplicate_columns(header, member)
-            required = set(columns or ())
+            required = set(columns)
             if lease:
                 required.update(PDQLoader.DSV_LEASE_FIELD_MAPPING)
-            # PDQ manual PDF pp. 11-12: CYCLE_YEAR and CYCLE_MONTH are
-            # required; CYCLE_YEAR_MONTH is nullable and is derived from them.
-            dated = "CYCLE_YEAR_MONTH" in header or "CYCLE_YEAR_MONTH" in required
+            if month_required:
+                required.add("CYCLE_YEAR_MONTH")
+            dated = "CYCLE_YEAR_MONTH" in header
             if dated:
                 required.update(_MONTH_PARTS)
             missing = required.difference(header)
@@ -466,12 +471,11 @@ def iter_pdq_rows(
                         raise SnapshotFormatError(
                             f"{member} line {line_no}: invalid LEASE_NO"
                         )
-                record = {name: row[index[name]] for name in wanted}
                 if dated:
-                    month = _row_month(row, index, f"{member} line {line_no}")
-                    if "CYCLE_YEAR_MONTH" in record:
-                        record["CYCLE_YEAR_MONTH"] = month
-                yield record
+                    row[index["CYCLE_YEAR_MONTH"]] = _row_month(
+                        row, index, f"{member} line {line_no}", required=month_required
+                    )
+                yield {name: row[index[name]] for name in wanted}
 
 
 _MONTH_PARTS = ("CYCLE_YEAR", "CYCLE_MONTH")
@@ -487,11 +491,13 @@ def _refuse_duplicate_columns(header: Sequence[str], member: str) -> None:
         raise SnapshotFormatError(f"{member} repeats columns: {', '.join(repeated)}")
 
 
-def _row_month(row: Sequence[str], index: Mapping[str, int], where: str) -> str:
-    """Return a row's YYYYMM from the required CYCLE_YEAR and CYCLE_MONTH.
+def _row_month(
+    row: Sequence[str], index: Mapping[str, int], where: str, *, required: bool
+) -> str:
+    """Validate a width-checked DSV row against its header and table schema.
 
-    A blank CYCLE_YEAR_MONTH (nullable, PDQ manual pp. 11-12) takes the
-    derived month; a filled one must agree with it.
+    Year and month must form a valid YYYYMM. Only a nullable combined
+    month may be filled from the parts. A supplied value must match.
     """
     year = row[index["CYCLE_YEAR"]].strip()
     number = row[index["CYCLE_MONTH"]].strip()
@@ -502,9 +508,9 @@ def _row_month(row: Sequence[str], index: Mapping[str, int], where: str) -> str:
         and YYYYMM_PATTERN.fullmatch(month)
     ):
         raise SnapshotFormatError(f"{where}: invalid CYCLE_YEAR or CYCLE_MONTH")
-    combined = (
-        row[index["CYCLE_YEAR_MONTH"]].strip() if "CYCLE_YEAR_MONTH" in index else ""
-    )
+    combined = row[index["CYCLE_YEAR_MONTH"]].strip()
+    if required and not combined:
+        raise SnapshotFormatError(f"{where}: missing CYCLE_YEAR_MONTH")
     if combined and combined != month:
         raise SnapshotFormatError(
             f"{where}: CYCLE_YEAR or CYCLE_MONTH disagrees with CYCLE_YEAR_MONTH"
@@ -1003,7 +1009,7 @@ def check_pdq_table(archive_path: Path | str, table: str) -> dict[str, Any]:
     api_bad = 0
     api_seen: set[str] = set()
     api_duplicates = 0
-    for row in iter_pdq_rows(archive_path, table, columns or None):
+    for row in iter_pdq_rows(archive_path, table, columns):
         rows += 1
         for column in volumes:
             try:

@@ -107,11 +107,16 @@ By default, `snapshot-status` reads every row of `OG_LEASE_CYCLE_DATA_TABLE`
 to count records and check the four volumes. The loader and inventory require
 the loader columns, at least one lease row, and a consistent row width. Each
 row needs an oil or gas code (`O` or `G`), a two-digit internal district number,
-a lease number of one to six digits and a valid `CYCLE_YEAR` and
-`CYCLE_MONTH`. The manual makes those two required and `CYCLE_YEAR_MONTH`
-nullable (PDF pages 11-12), so a blank combined month is taken from them in
-every table that has it, and a filled one that disagrees is refused. A table
-that repeats a column name is refused rather than read once and summed twice. Internal district numbers run from `01` to `14`.
+a lease number of one to six digits and a valid production month.
+The PDQ manual requires `CYCLE_YEAR`, `CYCLE_MONTH` and `CYCLE_YEAR_MONTH`
+in both `OG_LEASE_CYCLE` and `OG_COUNTY_CYCLE` (PDF pages 14 and 9).
+The reader rejects a missing or blank combined month in either table.
+In `OG_DISTRICT_CYCLE` and `OG_FIELD_CYCLE` (PDF pages 11 and 12), it fills
+a blank combined month from the required year and month. Any supplied
+combined month must agree with those parts. Repeated column names are
+rejected before summing volumes.
+
+Internal district numbers run from `01` to `14`.
 The Commission marks `12` unused and `07` oil-only. The single `GP_DATE_RANGE_CYCLE_DATA_TABLE` row
 must give the oldest and newest production months in order and a valid
 schedule month. See the PDQ manual, PDF pages 8, 14 and 28.

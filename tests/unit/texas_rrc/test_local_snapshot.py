@@ -20,6 +20,7 @@ from worldenergydata.texas_rrc.local_snapshot import (
     build_inventory,
     check_pdq_table,
     field_month_volumes,
+    iter_pdq_rows,
     module_status,
     parse_volume,
     pdq_date_range,
@@ -1087,6 +1088,7 @@ def test_an_archive_without_date_range_reports_an_error(tmp_path, members, probl
         ("LEASE_NO", ""),
         ("LEASE_NO", "NaN"),
         ("LEASE_NO", "1234567"),
+        ("CYCLE_YEAR_MONTH", "  "),
         ("CYCLE_YEAR_MONTH", "202600"),
         ("CYCLE_YEAR_MONTH", "202613"),
         ("CYCLE_YEAR_MONTH", "000001"),
@@ -1314,16 +1316,42 @@ def test_a_blank_combined_month_keeps_the_field_row(tmp_path):
     assert volumes[("85280300", "202601")]["FIELD_CSGD_PROD_VOL"] == 300
 
 
-def test_a_blank_combined_month_keeps_the_lease_month(tmp_path):
+@pytest.mark.parametrize("mode", ["loader", "quick", "count", "check"])
+def test_blank_lease_month_is_refused(tmp_path, mode):
     row = GOOD_LEASE_ROW.replace("}202601}", "}}")
     root = _snapshot(
         tmp_path, {"OG_LEASE_CYCLE_DATA_TABLE.dsv": LEASE_HEADER + "\n" + row}
     )
-    (record,) = list(PDQLoader().iter_local_snapshot(root))
-    assert record["production_month"] == "202601"
     _matching_manifest(root)
-    manifest = module_status(build_inventory(root), "2026-07-01")["manifest"]
-    assert manifest["status"] == "success", manifest["production_table_problem"]
+    if mode == "loader":
+        with pytest.raises(SnapshotFormatError, match="CYCLE_YEAR_MONTH"):
+            list(PDQLoader().iter_local_snapshot(root))
+        return
+    if mode == "quick":
+        inventory = build_inventory(root, count_rows=False)
+        manifest = module_status(inventory, "2026-07-01")["manifest"]
+    else:
+        options = ("--check-tables",) if mode == "check" else ()
+        result, manifest = _cli_status(root, tmp_path / "out", *options)
+        assert result.exit_code == 0, result.exception
+    assert manifest["status"] == "error"
+    assert manifest["freshness_status"] == "missing"
+    assert "CYCLE_YEAR_MONTH" in manifest["production_table_problem"]
+
+
+@pytest.mark.parametrize(
+    "header, row",
+    [
+        ("CYCLE_YEAR}CYCLE_MONTH}CYCLE_YEAR_MONTH", "2026}01}"),
+        ("CYCLE_YEAR}CYCLE_MONTH", "2026}01"),
+    ],
+)
+def test_county_requires_combined_month_even_when_unselected(tmp_path, header, row):
+    county = f"COUNTY_NO}}{header}\n003}}{row}\n"
+    root = _snapshot(tmp_path, {"OG_COUNTY_CYCLE_DATA_TABLE.dsv": county})
+    archive = root / "raw/production/pdq/PDQ_DSV.zip"
+    with pytest.raises(SnapshotFormatError, match="CYCLE_YEAR_MONTH"):
+        list(iter_pdq_rows(archive, "og_county_cycle_data_table.dsv", ["COUNTY_NO"]))
 
 
 @pytest.mark.parametrize(
@@ -1352,6 +1380,12 @@ def test_contradictory_or_missing_months_are_refused(tmp_path, year, month, comb
     checks = build_inventory(root, check_tables=True)["checks"]
     field_check = next(c for c in checks if c["table"] == "OG_FIELD_CYCLE_DATA_TABLE")
     assert "CYCLE_" in field_check["problem"]
+
+
+def test_null_column_selection_is_refused(tmp_path):
+    archive = _snapshot(tmp_path) / "raw/production/pdq/PDQ_DSV.zip"
+    with pytest.raises(TypeError):
+        list(iter_pdq_rows(archive, "OG_LEASE_CYCLE_DATA_TABLE", None))
 
 
 def test_a_month_column_needs_its_year_and_month_parts(tmp_path):
