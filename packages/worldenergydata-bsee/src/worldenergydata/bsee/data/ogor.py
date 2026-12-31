@@ -43,6 +43,41 @@ OGOR_COLUMN_NAMES = [
 ]
 
 
+def _header_codes(labels: list) -> list:
+    """Undo read_csv's renaming of repeated header fields in key code columns.
+
+    read_csv labels the second and third fields equal to ``X`` as ``X.1`` and
+    ``X.2``. Restore ``X`` only when renaming the restored labels gives back
+    exactly the stored ones. Volume labels are left as stored (#875).
+    """
+    original: list = []
+    for label in labels:
+        base, dot, count = (
+            label.rpartition(".") if isinstance(label, str) else ("", "", "")
+        )
+        if dot and count.isdigit() and not count.startswith("0") and base in original:
+            label = base
+        original.append(label)
+    renamed: list = []
+    counts: dict = {}
+    for label in original:
+        # Same rule as pandas.io.common.dedup_names.
+        count = counts.get(label, 0)
+        while count > 0:
+            counts[label] = count + 1
+            label = f"{label}.{count}"
+            count = counts.get(label, 0)
+        renamed.append(label)
+        counts[label] = count + 1
+    if renamed != labels:
+        return labels
+    codes = set(OGOR_RECORD_KEY) - {"PRODUCTION_DATE"}
+    return [
+        restored if name in codes else stored
+        for name, restored, stored in zip(OGOR_COLUMN_NAMES, original, labels)
+    ]
+
+
 def read_ogor_history(path: Path) -> pd.DataFrame:
     """Read a trusted local OGOR-A pickle for historical analyses.
 
@@ -60,7 +95,9 @@ def read_ogor_history(path: Path) -> pd.DataFrame:
         and not frame.columns.equals(pd.RangeIndex(len(OGOR_COLUMN_NAMES)))
         and not frame.columns.isin(OGOR_COLUMN_NAMES).any()
     ):
-        first = pd.DataFrame([list(frame.columns)], columns=OGOR_COLUMN_NAMES)
+        first = pd.DataFrame(
+            [_header_codes(list(frame.columns))], columns=OGOR_COLUMN_NAMES
+        )
         frame.columns = OGOR_COLUMN_NAMES
         return pd.concat([first, frame], ignore_index=True)
     return read_ogor_records(frame)

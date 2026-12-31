@@ -490,3 +490,88 @@ def test_bin_every_loaded_month_has_a_date(tmp_path, monkeypatch, name):
     assert df.date.notna().all()
     cut = df[(df.date >= "2000-09-01") & (df.date <= end)]
     assert df.MON_O_PROD_VOL.sum() == cut.MON_O_PROD_VOL.sum() == 211000
+
+
+def _fixture_bins(tmp_path, rolling_interval=None):
+    """Fixture records 1-4 as the yearly BIN and records 3-4 as the rolling one."""
+    from pathlib import Path
+
+    fixture = Path(__file__).parents[1] / "analysis" / "fixtures" / "ogor_small_sample.csv"
+    lines = [line for line in fixture.read_text().splitlines() if line.strip()]
+    rolling = lines[2:4]
+    if rolling_interval is not None:
+        fields = rolling[0].split(",")
+        fields[15] = f'"{rolling_interval}"'
+        rolling[0] = ",".join(fields)
+    for name, rows in [
+        ("ogora2024delimit.bin", lines[:4]),
+        ("ogoradelimit.bin", rolling),
+    ]:
+        text = "\n".join(rows) + "\n"
+        BSEERefreshOrchestrator._read_csv_text(text).to_pickle(tmp_path / name)
+
+
+def test_rolling_header_completion_equal_to_interval_counts_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    # February API 608000000001 has completion S01 and interval S01, 100 bbl.
+    # read_csv labels the repeated header field S01.1.
+    _fixture_bins(tmp_path)
+    result = ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
+    by_month = result.groupby("PRODUCTION_DATE").MON_O_PROD_VOL.sum()
+    # January 155 + 155 = 310; February 100 + 45 = 145; total 455.
+    assert by_month.to_dict() == {202401: 310, 202402: 145}
+    assert result.MON_O_PROD_VOL.sum() == 455
+
+
+def test_rolling_header_with_a_distinct_interval_is_retained(tmp_path, monkeypatch):
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    # Control: the rolling S01 record on interval S02 is a different record.
+    _fixture_bins(tmp_path, rolling_interval="S02")
+    result = ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
+    # 310 + 145 from the yearly file + 100 bbl on interval S02 = 555.
+    assert result.MON_O_PROD_VOL.sum() == 555
+    assert sorted(result.PROD_INTERVAL_CD.astype(str)) == ["S01"] * 4 + ["S02"]
+
+
+def _labels(**changes):
+    from worldenergydata.bsee.data.ogor import OGOR_COLUMN_NAMES
+
+    labels = [f"v{i}" for i in range(len(OGOR_COLUMN_NAMES))]
+    for name, value in changes.items():
+        labels[OGOR_COLUMN_NAMES.index(name)] = value
+    return labels
+
+
+@pytest.mark.parametrize(
+    "changes, restored",
+    [
+        # Repeated code: completion S01, interval S01.1 -> S01.
+        ({"COMPLETION_NAME": "S01", "PROD_INTERVAL_CD": "S01.1"}, {"PROD_INTERVAL_CD": "S01"}),
+        # Third copy of a code: X, X.1, X.2.
+        (
+            {"COMPLETION_NAME": "X", "PROD_INTERVAL_CD": "X.1", "UNIT_ALOC_SUFFIX": "X.2"},
+            {"PROD_INTERVAL_CD": "X", "UNIT_ALOC_SUFFIX": "X"},
+        ),
+        # No earlier field S01, a zero-padded or empty count: keep the label.
+        ({"PROD_INTERVAL_CD": "S01.1"}, {}),
+        ({"COMPLETION_NAME": "S01", "PROD_INTERVAL_CD": "S01.01"}, {}),
+        ({"COMPLETION_NAME": "S01", "PROD_INTERVAL_CD": "S01."}, {}),
+        # Restoring would not reproduce the stored labels: keep them.
+        ({"COMPLETION_NAME": "X", "PROD_INTERVAL_CD": "X.2"}, {}),
+        # Volume labels stay as stored (#875 follow-up).
+        ({"MON_G_PROD_VOL": "0", "MON_WTR_PROD_VOL": "0.1"}, {}),
+    ],
+)
+def test_header_codes_restore_only_renamed_key_codes(changes, restored):
+    from worldenergydata.bsee.data.ogor import _header_codes
+
+    stored = _labels(**changes)
+    assert _header_codes(stored) == _labels(**{**changes, **restored})
+
+
+@pytest.mark.parametrize("label", [np.int32(1), 1, 1.5, np.nan, None, True])
+def test_header_codes_keep_non_text_labels(label):
+    from worldenergydata.bsee.data.ogor import _header_codes
+
+    stored = _labels(PROD_INTERVAL_CD=label)
+    assert _header_codes(stored) == stored
