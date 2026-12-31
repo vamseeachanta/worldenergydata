@@ -77,6 +77,14 @@ def test_rejected_matches_cannot_return_on_rebuild():
     assert not out.SODIR_FIELD_ID.any() and not out.BOEM_FIELD_CODE.any()
 
 
+def test_disputed_fields_stay_doubtful_without_links():
+    # The compile of 30 Dec 2026 drops the rejected Gyda Sor and Verdande links.
+    keys = pd.Series(["OGF-0859", "OGF-2031", "OGF-0001"])
+    out = builder.confirmation(pd.DataFrame(columns=LINK_COLUMNS), keys)
+    assert out.CONFIRMATION.tolist() == ["doubtful", "doubtful", "not_confirmed"]
+    assert not out.CONFIRMED_BY.any() and not out.SODIR_DISCOVERY_ID.any()
+
+
 def test_rebuild_withholds_disputed_depths():
     fields = (
         builder._read(builder.OUT / "world_fields_2014.csv")

@@ -117,11 +117,32 @@ def test_confirmation_counts(fields):
         if row["CONFIRMATION"] != "confirmed":
             assert not row["CONFIRMED_BY"]
     assert counts == {
-        "confirmed": 277,
-        "later_phase_only": 7,
-        "doubtful": 140,
-        "not_confirmed": 1725,
+        "confirmed": 276,
+        "later_phase_only": 10,
+        "doubtful": 143,
+        "not_confirmed": 1720,
     }
+
+
+def test_links_revised_on_30_december(fields, check):
+    by_key = {r["FIELD_KEY"]: r for r in fields}
+    expected = {
+        "OGF-0964": "doubtful",  # Ipswich: Sodir 1/3-11 dates from 2008
+        "OGF-0977": "doubtful",  # Ivory: Sodir well in block 6707/10
+        "OGF-1593": "confirmed",  # Pil: 6406/12-3 S, now Fenja
+        "OGF-0384": "later_phase_only",  # Captain EOR Stage 2
+        "OGF-1090": "later_phase_only",  # Kipper Stage 1B
+        "OGF-1751": "later_phase_only",  # Shah Deniz Stage 2
+        "OGF-0794": "doubtful",  # Geryon: shared Gorgon Stage 3 backfill
+        "OGF-0859": "doubtful",  # Gyda Sor, disputed
+        "OGF-2031": "doubtful",  # Verdande, disputed
+    }
+    assert {k: by_key[k]["CONFIRMATION"] for k in expected} == expected
+    assert by_key["OGF-1593"]["SODIR_DISCOVERY_ID"] == "24617697"
+    assert not by_key["OGF-0964"]["SODIR_DISCOVERY_ID"]
+    checked = {r["FIELD_KEY"]: r for r in check}
+    assert "OGF-0964" not in checked
+    assert checked["OGF-1593"]["REGULATOR_DEPTH_M"] == "324.0"
 
 
 def test_depth_check_is_consistent(fields, check):

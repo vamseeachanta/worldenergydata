@@ -383,4 +383,4 @@ modules:
       world_fields_2014_depth_check:
         source_url: https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip
         update_frequency: on_demand
-        notes: "2014 depth against Sodir FactPages (facility_fixed, wellbore_exploration_all) and BSEE Atlas 2024 WDEP, retrieved 2026-12-30. See curated/WORLD_FIELDS_2014.md."
+        notes: "2014 depth against Sodir FactPages (facility_fixed, wellbore_exploration_all) and BSEE Atlas 2024 WDEP, retrieved 2026-12-31. See curated/WORLD_FIELDS_2014.md."

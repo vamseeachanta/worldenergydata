@@ -218,13 +218,14 @@ def confirmation(links: pd.DataFrame, keys: pd.Series) -> pd.DataFrame:
     grouped = {k: g for k, g in links.groupby("FIELD_KEY")}
     for key in keys:
         group = grouped.get(key)
-        if group is None:
-            rows.append({"FIELD_KEY": key, "CONFIRMATION": "not_confirmed"})
-            continue
         if key in DISPUTED_MATCHES:
             # All candidates refer to another block or licence, including
-            # the later world project named Verdande.
+            # the later world project named Verdande. They stay doubtful
+            # when a later compile drops the rejected candidates.
             rows.append({"FIELD_KEY": key, "CONFIRMATION": "doubtful"})
+            continue
+        if group is None:
+            rows.append({"FIELD_KEY": key, "CONFIRMATION": "not_confirmed"})
             continue
         matched = group[group.STATUS == "matched"]
         if key == "OGF-0326" and len(matched):

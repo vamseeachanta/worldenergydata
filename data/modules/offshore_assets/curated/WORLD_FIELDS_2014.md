@@ -109,7 +109,9 @@ the column is withheld.
 
 ## Check against public lists
 
-Candidates come from Sodir, BOEM and the repository's world projects table.
+Candidates come from Sodir, BOEM and the world projects table, pinned at
+[commit 5cd3e1ff](https://github.com/vamseeachanta/worldenergydata/blob/5cd3e1ff040b01c3c457ac526477b8dd58da2d97/data/modules/cost/world/world_projects.csv)
+(open pull request #2957, not yet on main).
 Names within a country and US block references provide candidates. A name
 alone can refer to a different lease or discovery. The builder rejects
 matched project links without a project name or positive identifier. It
@@ -120,10 +122,26 @@ been independently reconstructed.
 
 | `CONFIRMATION` | Fields | Meaning |
 |---|---:|---|
-| `confirmed` | 277 | At least one accepted match |
-| `later_phase_only` | 7 | Only a later project phase matched |
-| `doubtful` | 140 | A candidate was found but not accepted |
-| `not_confirmed` | 1,725 | No candidate recorded |
+| `confirmed` | 276 | At least one accepted match |
+| `later_phase_only` | 10 | Only a later project phase matched |
+| `doubtful` | 143 | A candidate was found but not accepted |
+| `not_confirmed` | 1,720 | No candidate recorded |
+
+The compiled links of 30 December 2026 changed seven rows. Each was checked
+on 31 December against Sodir or the pinned world projects table.
+
+| Row | Before | Now | Public evidence |
+|---|---|---|---|
+| Ipswich, OGF-0964 | confirmed | doubtful | [Discovery 4999216](https://factpages.sodir.no/en/discovery/PageView/All/4999216), 1/3-11 in PL274, dates from 2008. The snapshot's withheld discovery year differs. |
+| Ivory, OGF-0977 | confirmed | doubtful | [Well 6707/10-3 S](https://factpages.sodir.no/en/wellbore/PageView/Exploration/All/7550) is in block 6707/10 and PL528 B, spudded in October 2014. The record lists 6707/8, 6707/9 and 6707/11. |
+| Pil, OGF-1593 | not_confirmed | confirmed | [Well 6406/12-3 S](https://factpages.sodir.no/en/wellbore/PageView/Exploration/All/7322) in PL586 tested the Pil prospect in 2014. Sodir names [discovery 24617697](https://factpages.sodir.no/en/discovery/PageView/All/24617697) Fenja. |
+| Captain, OGF-0384 | not_confirmed | later_phase_only | WP-00212, Captain EOR Stage 2 |
+| Kipper, OGF-1090 | not_confirmed | later_phase_only | WP-00152, Kipper Stage 1B |
+| Shah Deniz, OGF-1751 | not_confirmed | later_phase_only | WP-00023, Shah Deniz Stage 2 |
+| Geryon, OGF-0794 | not_confirmed | doubtful | WP-00120, Gorgon Stage 3, backfills Geryon and Eurytion together |
+
+The same compile drops the rejected candidates of Gyda Sor and Verdande.
+The builder keeps all five disputed records doubtful regardless.
 
 - Biotitt, OGF-0254, identifies PL544 in August 2013. [Well 16/4-7](https://factpages.sodir.no/en/wellbore/PageView/Exploration/All/7208)
   tested a deeper Jurassic target and was dry. [Discovery 4445817](https://factpages.sodir.no/en/discovery/pageview/all/4445817)
@@ -152,6 +170,9 @@ been independently reconstructed.
 The median absolute percentage difference in the published rows is 1.0%.
 The difference is catalogue minus regulator depth, divided by regulator
 depth for the percentage. The inclusive 5% test uses unrounded depths.
+
+Ipswich leaves the comparison and Pil joins it (324 m at both). The
+counts are unchanged.
 
 - For 79 fields, use the median positive depth of [Sodir fixed facilities](https://factpages.sodir.no/en/facility/TableView/Fixed)
   assigned to the field. For 59 others, use [Sodir discovery wellbores](https://factpages.sodir.no/en/wellbore/TableView/Exploration/All).
@@ -188,12 +209,15 @@ three other exceptions. The crosswalk excludes 14 non-Gulf rows.
 See the [schema](../schema.yaml) and `scripts/field_development/build_world_fields_2014.py`.
 A full rebuild requires compiled `fields.csv` and `links.csv` plus the three
 regulator exports. The builder writes only the field list and depth check.
-This revision replayed the published field columns and link decisions.
-Removing the two disputed discoveries excludes two passing comparisons.
-The other 238 comparison rows retain their original precision and flags.
-The three withheld depths and three country corrections affected no comparisons.
-The raw transcriptions, original candidates and unrounded regulator inputs
-were unavailable for this replay.
+This revision ran the builder on the private compile of 30 December 2026
+(llm-wiki commit 86570db6b; `fields.csv` SHA-256 241f7970…c278, `links.csv`
+1e569f73…6287). The regulator exports were downloaded on 31 December 2026.
+The Atlas sands table matches the repository's pinned
+[2024 manifest](../../bsee/atlas/2024/manifest.json). With the 29 December
+links, these exports reproduce all 238 earlier comparison rows exactly.
+A script compared all 2,149 rows with the source. Only documented rules
+change any published value. The source's project name column is left out;
+`SOURCE_PROJECT_ID` identifies the project. The raw transcriptions stay private.
 
 ## Continual improvement
 
