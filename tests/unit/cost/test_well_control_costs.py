@@ -172,7 +172,9 @@ def test_eugene_island_condensate_is_an_estimate_at_the_well(dataset):
 def test_spill_rate_keeps_its_qualification_with_the_value(dataset):
     rows = {r["event_id"]: r for r in wcc.event_table(dataset)}
     assert rows["taylor-mc20-2004"]["oil_spilled"] == (
-        "55 bbl/day (highest reported daily rate)"
+        "55 bbl/day (highest daily sheen volume in the Taylor Energy contractor "
+        "reports since September 2014); 9-108 bbl/day (NOAA NCCOS flow-rate "
+        "estimate, published 24 June 2019)"
     )
     assert (
         "2000-3000 tonnes/day (rate on 25 April 1977)"
@@ -752,3 +754,25 @@ def test_frade_fine_rows_name_the_agreement_as_their_basis():
             costs[f"frade-2011-{total}"]["amount"]
         )
         assert f"{cut:.1%}" == pct and pct in note
+
+
+def test_taylor_readme_limits_the_bsee_figures_to_their_period():
+    text = " ".join((DATA / "README.md").read_text(encoding="utf-8").split())
+    assert "highest reported daily rate" not in text
+    assert "average over the reporting period" not in text
+    assert "seven months" in text and "sea surface" in text
+    assert "9 to 108 bbl/day" in text and "coastalscience.noaa.gov" in text
+
+
+def test_ei277_spill_note_says_condensate_and_oil(dataset):
+    rows = {r["event_id"]: r for r in wcc.event_table(dataset)}
+    assert rows["bsee-20040209-ei277"]["oil_spilled"] == (
+        "5.4 bbl (condensate and oil)"
+    )
+
+
+def test_frade_face_value_rows_do_not_claim_a_30_percent_discount():
+    costs = {r["cost_id"]: r for r in _rows(DATA / "costs.csv")[0]}
+    for cid in ("frade-2011-c01", "frade-2011-c03"):
+        note = costs[cid]["description"]
+        assert "30%" not in note and "face value" in note

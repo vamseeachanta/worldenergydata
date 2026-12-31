@@ -1687,7 +1687,7 @@ modules:
       path: data/modules/hse/well_control_costs/facts.csv
       format: csv
       description: Published facts per well-control event, each with a source quote
-      row_count: 142
+      row_count: 143
       source: well_control_costs/README.md
       last_refreshed: '2026-12-30'
       status: draft
@@ -1709,7 +1709,7 @@ modules:
       path: data/modules/hse/well_control_costs/sources.csv
       format: csv
       description: Sources for well-control event facts and costs
-      row_count: 99
+      row_count: 100
       source: well_control_costs/README.md
       last_refreshed: '2026-12-30'
       status: draft

@@ -26,7 +26,7 @@ bsee-20030308-ei107,activity,workover,,published,,bsee-20030308-ei107-panel,"Eug
 bsee-20030308-ei107,condensate_expelled,10,bbl,published,operator estimate at the well. Most was assumed to have entered the ocean,bsee-20030308-ei107-panel,approximately 1 MMcf and 10 barrels of condensate were blown out of the Well
 bsee-20030422-st188,water_depth,146,ft,published,,bsee-20030422-st188-panel,sits in 146 ft of water.
 bsee-20040209-ei277,activity,drilling,,published,,bsee-20040209-ei277-panel,during the drilling of Well A-3
-bsee-20040209-ei277,oil_spilled,5.4,bbl,published,,bsee-20040209-ei277-panel,pollution estimated to be 5.4 barrels (bbls) condensate and oil.
+bsee-20040209-ei277,oil_spilled,5.4,bbl,published,condensate and oil,bsee-20040209-ei277-panel,pollution estimated to be 5.4 barrels (bbls) condensate and oil.
 bsee-20040209-ei277,water_depth,165,ft,published,,bsee-20040209-ei277-panel,Platform of the EI-258 Field sits in 165 ft of water.
 bsee-20040217-ec23,activity,workover,,published,,bsee-20040217-ec23-panel,"Daily Workover Reports, February 15, 2004"
 bsee-20050308-st242,activity,drilling,,published,,bsee-20050308-st242-district,X DRILLING
@@ -135,7 +135,8 @@ snorre-a-2004,control_date,2004-11-29,,published,,statoil-20041129,The leak from
 snorre-a-2004,deaths,0,,published,source states no loss of life / no injuries,statoil-20051124,Nobody was injured during the affair
 taylor-mc20-2004,activity,production,,published,,usa-v-guarantors-2024,operate and produce oil and gas from the MC-20
 taylor-mc20-2004,facility_lost,yes,,published,,usa-v-guarantors-2024,"On or about September 16, 2004, the platform sank"
-taylor-mc20-2004,oil_spilled,55,bbl/day,published,highest reported daily rate,bsee-mc20-factsheet,"to a high of 55 barrels of oil (2,329 gallons)"
+taylor-mc20-2004,oil_spilled,55,bbl/day,published,highest daily sheen volume in the Taylor Energy contractor reports since September 2014,bsee-mc20-factsheet,"to a high of 55 barrels of oil (2,329 gallons)"
+taylor-mc20-2004,oil_spilled,9-108,bbl/day,published,"NOAA NCCOS flow-rate estimate, published 24 June 2019",noaa-nccos-mc20-2019,"at between nine and 108 barrels (378 to 4,536 gallons) a day"
 troll-2025,activity,other,,published,permanent plugging and abandonment,havtil-bollsta-2026,in connection with the permanent plugging and abandonment of the well
 usumacinta-2007,activity,other,,published,The rig had finished intervention work at the Sinan-52 well and was connecting equipment to drill the Kab 103 well; drilling had not begun when its cantilever struck the Kab-101 well.,pemex-6k-2007-11-01,to perform drilling in the Kab 103 well
 usumacinta-2007,days_to_control,54,days,published,,pemex-20f-2007,were lost during 54 days at the KAB-121 well

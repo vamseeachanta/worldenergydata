@@ -1,6 +1,6 @@
 # Published costs of offshore blowouts and losses of well control
 
-The table holds 53 events and 142 facts. Of the events, 50 are in scope and
+The table holds 53 events and 143 facts. Of the events, 50 are in scope and
 3 are retained to record why they were excluded. The 21 events with published
 costs have 66 cost figures in all. Of these, 39 are final, 7 are provisions
 and 20 are estimates. This collection makes no comparison between wellhead,
@@ -30,7 +30,7 @@ regulator investigation forms and the 1982 federal estimates for Ixtoc I.
 | `sources.csv` | source: link, publisher, title, publication date, access date, type |
 | `fx_rates.csv` | Federal Reserve G.5A annual average exchange rate used for a non-USD cost |
 
-The 99 source IDs reference 98 distinct URLs. The High Island A443 facts and
+The 100 source IDs reference 99 distinct URLs. The High Island A443 facts and
 damage estimate use separate IDs for the same BSEE report. Every fact and
 cost carries a quote of under 15 words from its source.
 Trade press appears only where it reports a court, regulator or company
@@ -89,8 +89,14 @@ escalator's caveats, including the provisional partial-year warning.
 
 - The export keeps each spill qualifier next to its measurement. For
   [Taylor MC-20](https://www.bsee.gov/newsroom/library/incident-archive/taylor-energy-mississippi-canyon/fact-sheet),
-  55 bbl/day was the highest reported daily rate. The average over the
-  reporting period was just over two barrels per day.
+  55 bbl/day is the highest daily sheen volume in the reports of Taylor
+  Energy's contractors since September 2014. The fact sheet gives the
+  average daily volume on the sea surface over the last seven months it
+  covers as just over 2 bbl. NOAA's National Centers for Coastal Ocean
+  Science
+  [estimated the flow from the site at 9 to 108 bbl/day](https://coastalscience.noaa.gov/news/mc20report/)
+  (24 June 2019), above Taylor Energy's earlier estimate of three to five
+  gallons a day. The export shows both figures.
 - At [Eugene Island 107](https://www.bsee.gov/sites/bsee.gov/files/panel-investigation/incident-and-investigations/panel-report-2004-048.pdf#page=9),
   the operator estimated that the well expelled 10 bbl of condensate.
   The report assumes most reached the ocean. The export records the
