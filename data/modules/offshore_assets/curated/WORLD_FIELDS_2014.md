@@ -176,7 +176,9 @@ The Gulf crosswalk accepts an explicit `US_GOM_FLAG` of Y. Without that column
 it requires a US country code and a recognized Gulf area. The 318 rows include
 [SE](https://www.data.boem.gov/Main/HtmlPage.aspx?page=boreholeFields),
 High Island A blocks, [Louisiana State 340](https://www.sec.gov/Archives/edgar/data/64279/000006427910000027/exhibit99_1.htm)
-and [Mississippi 431](https://deepgulfenergy.com/project/son-of-bluto-2/).
+and Mississippi 431 (Bluto, read as Mississippi Canyon 431: [Offshore, 6 August 2012](https://www.offshore-mag.com/drilling-completion/article/16784279/llog-reports-two-gom-discoveries)
+reports LLOG's Son of Bluto 2 well at Mississippi Canyon 431; it gives no
+water depth, so the catalogue's 1,958 m is unverified).
 Of 332 US rows, 307 have a recognized numeric Gulf key and 11 have
 geographic evidence only. The latter include eight qualified labels in
 Garden Banks, Galveston, Lloyd Ridge, Green Canyon and Mississippi Canyon.

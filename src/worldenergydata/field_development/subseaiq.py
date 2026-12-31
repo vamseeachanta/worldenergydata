@@ -27,7 +27,7 @@ import csv
 import os
 import re
 from dataclasses import dataclass
-from importlib.metadata import files
+from importlib.metadata import PackageNotFoundError, files
 from pathlib import Path
 from typing import Iterable, Optional
 
@@ -81,18 +81,31 @@ AREA_ABBR: dict[str, str] = {
 }
 
 
-PUBLIC_CURATED = (
-    Path(__file__).resolve().parents[3] / "data/modules/offshore_assets/curated"
-)
-if not (PUBLIC_CURATED / "world_fields_2014.csv").is_file():
+def _public_curated(local: Path) -> Path:
+    """Folder of the public field tables: the checkout, else the installed wheel.
+
+    Without the checkout table and without an installed distribution, the
+    checkout path is returned and the loaders find no public table.
+    """
+    if (local / "world_fields_2014.csv").is_file():
+        return local
+    try:
+        entries = files("worldenergydata") or ()
+    except PackageNotFoundError:
+        return local
     # Wheel installers record the final data-files location (prefix, user
     # site or --target) relative to the installed distribution.
-    for entry in files("worldenergydata") or ():
+    for entry in entries:
         if entry.match(
             "share/worldenergydata/offshore_assets/curated/world_fields_2014.csv"
         ):
-            PUBLIC_CURATED = Path(entry.locate()).parent
-            break
+            return Path(entry.locate()).parent
+    return local
+
+
+PUBLIC_CURATED = _public_curated(
+    Path(__file__).resolve().parents[3] / "data/modules/offshore_assets/curated"
+)
 PUBLIC_FIELDS = PUBLIC_CURATED / "world_fields_2014.csv"
 PUBLIC_SOURCE = (
     "AceEngineer 2014 world field list (public web pages, subseaiq.com, "

@@ -4,7 +4,7 @@
   "last_refresh": null,
   "record_count": null,
   "file_count": 23,
-  "total_size_bytes": 491156,
+  "total_size_bytes": 491397,
   "source_url": null,
   "format": ".csv,.md,.yaml",
   "has_external_data": false,
@@ -50,7 +50,7 @@
     {
       "name": "WORLD_FIELDS_2014.md",
       "path": "curated/WORLD_FIELDS_2014.md",
-      "size_bytes": 17206,
+      "size_bytes": 17447,
       "modified": "2026-12-30"
     },
     {

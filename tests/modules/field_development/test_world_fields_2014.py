@@ -151,6 +151,18 @@ def test_default_loader_needs_no_setting(no_private_setting):
     assert len(crosswalk) == 318
     names = {row.field_name for row in crosswalk}
     assert {"Bonito", "Bluto", "Blueberry Hill", "Phobos", "Diamond"} <= names
+    # Qualified labels that main's strict block parser leaves unparsed still
+    # belong to the Gulf by their area name.
+    assert {
+        "Devils Island",
+        "His Dudeness",
+        "Jason",
+        "Mondo NW",
+        "Parmer",
+        "Santa Cruz (Galapagos)",
+        "Santiago (Galapagos)",
+        "Tonga",
+    } <= names
     assert not names.intersection(
         {
             "Beta",
@@ -340,3 +352,18 @@ def test_reject_malformed_source_paths():
     for value in ("", "  ", "a\x00b", True, None, float("nan")):
         with pytest.raises(ValueError):
             require_available_source(value)
+
+
+def test_field_notes_cite_no_lapsed_domain():
+    # deepgulfenergy.com lapsed and was offered for sale (second reader).
+    notes = (CURATED / "WORLD_FIELDS_2014.md").read_text(encoding="utf-8")
+    assert "deepgulfenergy.com" not in notes
+    assert "offshore-mag.com/drilling-completion/article/16784279" in notes
+
+
+def test_public_tables_without_checkout_or_distribution(tmp_path, monkeypatch):
+    def missing(name):
+        raise subseaiq.PackageNotFoundError(name)
+
+    monkeypatch.setattr(subseaiq, "files", missing)
+    assert subseaiq._public_curated(tmp_path) == tmp_path
