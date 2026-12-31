@@ -59,6 +59,8 @@ def test_header_only_links_and_missing_depth_column():
 def test_rejected_matches_cannot_return_on_rebuild():
     links = pd.DataFrame(
         [
+            ("OGF-0254", "sodir_discovery", np.int32(4445817), "matched"),
+            ("OGF-0859", "sodir_discovery", "44018", "matched"),
             ("OGF-0574", "boem_field", "MC445", "matched"),
             ("OGF-2031", "sodir_discovery", "28975188", "matched"),
             ("OGF-2031", "sodir_field", "42002481", "matched"),
@@ -70,9 +72,38 @@ def test_rejected_matches_cannot_return_on_rebuild():
         columns=LINK_COLUMNS,
     )
     out = builder.confirmation(links, links.FIELD_KEY.drop_duplicates())
-    assert out.CONFIRMATION.tolist() == ["doubtful"] * 3 + ["confirmed"]
-    assert out.SODIR_DISCOVERY_ID.tolist() == ["", "", "", "18212532"]
+    assert out.CONFIRMATION.tolist() == ["doubtful"] * 5 + ["confirmed"]
+    assert out.SODIR_DISCOVERY_ID.tolist() == [""] * 5 + ["18212532"]
     assert not out.SODIR_FIELD_ID.any() and not out.BOEM_FIELD_CODE.any()
+
+
+def test_rebuild_withholds_disputed_depths():
+    fields = (
+        builder._read(builder.OUT / "world_fields_2014.csv")
+        .head(3)
+        .assign(
+            FIELD_KEY=["OGF-0445", "OGF-1764", "OGF-1241"],
+            WATER_DEPTH_M=[np.int32(498), "1100", "1250"],
+        )
+    )
+    out = builder.build_fields(fields, pd.DataFrame(columns=LINK_COLUMNS))
+    assert out.WATER_DEPTH_M.tolist() == ["", "", ""]
+
+
+def test_rebuild_limits_tunisia_correction_to_kerkouane_rows():
+    fields = (
+        builder._read(builder.OUT / "world_fields_2014.csv")
+        .head(4)
+        .assign(
+            FIELD_KEY=["OGF-0596", "OGF-0597", "OGF-1150", "other"],
+            BLOCK=["Kerkouane Permit"] * 3 + ["Pantelleria"],
+            COUNTRY="Italy",
+            COUNTRY_CODE="IT",
+        )
+    )
+    out = builder.build_fields(fields, pd.DataFrame(columns=LINK_COLUMNS))
+    assert out.COUNTRY.tolist() == ["Tunisia"] * 3 + ["Italy"]
+    assert out.COUNTRY_CODE.tolist() == ["TN"] * 3 + ["IT"]
 
 
 def test_only_positive_finite_real_depths():

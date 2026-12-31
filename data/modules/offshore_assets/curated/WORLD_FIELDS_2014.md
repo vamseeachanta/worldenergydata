@@ -1,15 +1,16 @@
 # World field list of 2014
 
-**The 7 August 2014 snapshot contains 2,149 fields in 82 countries.**
-Of the 1,718 fields with a usable catalogue depth, 240 can be
-compared with regulator depths. Of those, 203 (84.6%) agree within 5%.
+**The 7 August 2014 snapshot contains 2,149 field records in 82 countries.**
+Of the 1,715 records with a usable catalogue depth, 238 can be
+compared with regulator depths. Of those, 201 (84.5%) agree within 5%.
 The comparison covers Norway and the US Gulf. It cannot establish accuracy
-elsewhere or current engineering conditions.
+elsewhere or current engineering conditions. Counts refer to records.
+Dolphin and Dolpin may describe the same field.
 
 | Table | Rows | Contents |
 |---|---:|---|
 | [Fields](world_fields_2014.csv) | 2,149 | Name, location, depth in metres, status, host type and public matches |
-| [Depth check](world_fields_2014_depth_check.csv) | 240 | Catalogue depth, regulator depth, basis, source and difference |
+| [Depth check](world_fields_2014_depth_check.csv) | 238 | Catalogue depth, regulator depth, basis, source and difference |
 
 ## Origin and limits
 
@@ -31,16 +32,20 @@ independent review of their depths before any future release.
 
 ## Corrections and missing depths
 
-The builder leaves disputed water depths blank. Of 431 missing values,
-413 were absent and 18 were withheld after review. The screen included
-every field at or above 3,000 m. Source checks are dated 30 December 2026.
-The first eight rows below are this revision's corrections. Their sources
-were opened and the quoted figures read on 30 December 2026. Kaliakra, Zapffe and the first-production
-evidence were checked against the linked publications on 30 December 2026.
-Earlier rows rely on prior reviews.
+The builder leaves disputed water depths blank. Of 434 missing values,
+413 were absent and 21 were withheld after review. The screen included
+every field at or above 3,000 m. The three depths and the Kerkouane
+assignments below were checked on 30 December 2026, as were the two
+Sodir exclusions under “Check against public lists”. Other corrections
+rely on earlier reviews. Treat their evidence as assumed here.
 
 | Row | Decision and evidence |
 |---|---|
+| Cladhan, OGF-0445 | Withhold 498 m. [TAQA, p. 33](https://assets.publishing.service.gov.uk/media/67efa414d065389a655cef75/Cladhan_DP.pdf#page=33) gives 148–170 m. A unit error is plausible (498 ft × 0.3048 = 151.7904 m) but unproven. |
+| Shwe Phyu, OGF-1764 | Withhold 1,100 m. The [operator's assessment, §4.1.1](https://poscointl.com/upload/esg/%EA%B8%B0%EC%97%85%EC%8B%9C%EB%AF%BC%C2%B7ESG_05_%EB%B3%B4%EA%B3%A0%EC%84%9C%26%EC%9D%B8%EC%A6%9D%EC%84%9C_%283%29%EB%AF%B8%EC%96%80%EB%A7%88%ED%99%98%EA%B2%BD%EC%82%AC%ED%9A%8C%EB%B3%B4%EA%B3%A0%EC%84%9C_%E2%91%A3Environmental_and_Social_Impact_Assessment.pdf#page=116) gives about 85–140 m across Shwe and Shwe Phyu. |
+| Lupalupa (SNE-1), OGF-1241 | Withhold 1,250 m. [Cairn, p. 1](https://www.rns-pdf.londonstockexchange.com/rns/5563W_-2014-11-10.pdf#page=1) reports 1,100 m at SNE-1. |
+| Dougga, OGF-0596 and Dougga West, OGF-0597 | Use Tunisia (TN) for the Kerkouane permit. See [ADX's licence description](https://announcements.asx.com.au/asxpdf/20130328/pdf/42dykwjrcpmpdd.pdf#page=7) and [prospect map](https://announcements.asx.com.au/asxpdf/20141014/pdf/42sw2djnjd593g.pdf#page=8). |
+| Lambouka, OGF-1150 | Use Tunisia (TN) for this Kerkouane record. [ADX](https://announcements.asx.com.au/asxpdf/20100816/pdf/31rx1v5f7bd29w.pdf#page=3) maps the structure across the border into Italy's Pantelleria licence. The catalogue's 400 m describes the [prospect](https://announcements.asx.com.au/asxpdf/20100901/pdf/31s82g367f5y3p.pdf#page=4). The [Lambouka-1 discovery well](https://announcements.asx.com.au/asxpdf/20101029/pdf/31tjln64871qj1.pdf#page=2) in Kerkouane was drilled in 629 m. |
 | Causeway, OGF-0410 | Withhold 107 m. The [Ithaca comparative assessment, p. 4](https://assets.publishing.service.gov.uk/media/63989cfe8fa8f5530be30059/Ithaca_Causeway-Fionn_Comparative_Assessment.pdf#page=4) gives 161 m. |
 | Columbus, OGF-0469 | Withhold 369 m. The [UK development record, p. 1](https://assets.publishing.service.gov.uk/media/5a7f4b8540f0b6230268ea1a/SericaColumbus.pdf#page=1) gives 85 m. |
 | Corallina, OGF-0480 | Withhold 340 m. The [environment plan, p. 9](https://docs.nopsema.gov.au/A680636#page=9) gives about 410 m. |
@@ -115,11 +120,17 @@ been independently reconstructed.
 
 | `CONFIRMATION` | Fields | Meaning |
 |---|---:|---|
-| `confirmed` | 279 | At least one accepted match |
+| `confirmed` | 277 | At least one accepted match |
 | `later_phase_only` | 7 | Only a later project phase matched |
-| `doubtful` | 138 | A candidate was found but not accepted |
+| `doubtful` | 140 | A candidate was found but not accepted |
 | `not_confirmed` | 1,725 | No candidate recorded |
 
+- Biotitt, OGF-0254, identifies PL544 in August 2013. [Well 16/4-7](https://factpages.sodir.no/en/wellbore/PageView/Exploration/All/7208)
+  tested a deeper Jurassic target and was dry. [Discovery 4445817](https://factpages.sodir.no/en/discovery/pageview/all/4445817)
+  belongs to the earlier Paleocene find at 16/4-4.
+- Gyda Sor, OGF-0859, specifies PL299 and [well 2/1-13 S](https://factpages.sodir.no/en/wellbore/PageView/Exploration/All/5975).
+  It had shows at TR3, 8 km southwest of Gyda South. [Discovery 44018](https://factpages.sodir.no/en/discovery/PageView/All/44018)
+  belongs to 2/1-9. Both disputed records are doubtful and carry no regulator IDs.
 - Diamond is at Lloyd Ridge 370. The [BOEM field directory](https://www.boem.gov/regions/gulf-america-ocs-region/resource-evaluation/operations-field-directory)
   puts the namesake MC445 in Mississippi Canyon. The same directory supports
   Conger, OGF-0472, at Garden Banks 215 under field code GB171.
@@ -134,16 +145,16 @@ been independently reconstructed.
 
 | Regulator | Fields | Within 5% | Share |
 |---|---:|---:|---:|
-| Sodir | 140 | 116 | 82.9% |
+| Sodir | 138 | 114 | 82.6% |
 | BOEM | 100 | 87 | 87.0% |
-| **All** | **240** | **203** | **84.6%** |
+| **All** | **238** | **201** | **84.5%** |
 
 The median absolute percentage difference in the published rows is 1.0%.
 The difference is catalogue minus regulator depth, divided by regulator
 depth for the percentage. The inclusive 5% test uses unrounded depths.
 
 - For 79 fields, use the median positive depth of [Sodir fixed facilities](https://factpages.sodir.no/en/facility/TableView/Fixed)
-  assigned to the field. For 61 others, use [Sodir discovery wellbores](https://factpages.sodir.no/en/wellbore/TableView/Exploration/All).
+  assigned to the field. For 59 others, use [Sodir discovery wellbores](https://factpages.sodir.no/en/wellbore/TableView/Exploration/All).
   Use the median for multiple qualifying values. [Sodir's reuse notice](https://factpages.sodir.no/en)
   specifies NLOD with exceptions for third-party rights.
 - For 100 US Gulf fields, use the [BSEE 2024 Atlas](https://www.data.bsee.gov/Main/GandG.aspx)
@@ -175,10 +186,12 @@ three other exceptions. The crosswalk excludes 14 non-Gulf rows.
 See the [schema](../schema.yaml) and `scripts/field_development/build_world_fields_2014.py`.
 A full rebuild requires compiled `fields.csv` and `links.csv` plus the three
 regulator exports. The builder writes only the field list and depth check.
-This revision replayed published field columns and accepted outcomes.
-None of the corrected rows (the eight above, Kaliakra, Zapffe and the
-seven earlier ones) appears in the regulator comparison, which is unchanged. The original candidates and raw transcriptions remain
-unverified.
+This revision replayed the published field columns and link decisions.
+Removing the two disputed discoveries excludes two passing comparisons.
+The other 238 comparison rows retain their original precision and flags.
+The three withheld depths and three country corrections affected no comparisons.
+The raw transcriptions, original candidates and unrounded regulator inputs
+were unavailable for this replay.
 
 ## Continual improvement
 

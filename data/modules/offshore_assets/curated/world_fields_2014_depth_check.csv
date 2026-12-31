@@ -22,7 +22,6 @@ OGF-0170,Balder,NO,Sodir,43562,median water depth of the field's fixed facilitie
 OGF-0171,Baldpate,US,BOEM,GB260,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",502,483.1,18.9,3.9,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
 OGF-0212,Bass Lite,US,BOEM,AT426,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2028,2018.7,9.3,0.5,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
 OGF-0249,Big Foot,US,BOEM,WR029,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",1524,1636.2,-112.2,-6.9,N,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
-OGF-0254,Biotitt,NO,Sodir,4445817,water depth of the discovery wellbore,90,91.0,-1.0,-1.1,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
 OGF-0272,Blind Faith,US,BOEM,MC696,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2134,2118.4,15.6,0.7,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
 OGF-0293,Boris,US,BOEM,GC282,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",727,722.1,4.9,0.7,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
 OGF-0299,Boyla (Marihone),NO,Sodir,22492497,median water depth of the field's fixed facilities,120,120.0,0.0,0.0,Y,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
@@ -96,7 +95,6 @@ OGF-0851,Gunflint (Freedom),US,BOEM,MC948,"Atlas 2024 WDEP, average water depth 
 OGF-0852,Gungne,NO,Sodir,43922,water depth of the discovery wellbore,83,83.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
 OGF-0853,Gunnison,US,BOEM,GB668,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",960,933.9,26.1,2.8,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
 OGF-0858,Gyda,NO,Sodir,43492,median water depth of the field's fixed facilities,66,71.0,-5.0,-7.0,N,https://factpages.sodir.no/en/facility/TableView/Fixed,2026-12-30
-OGF-0859,Gyda Sor,NO,Sodir,44018,water depth of the discovery wellbore,69,66.0,3.0,4.5,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
 OGF-0866,Hadrian South,US,BOEM,KC964,"Atlas 2024 WDEP, average water depth of the field's wells, ft to m",2419,2309.5,109.5,4.7,Y,https://www.data.bsee.gov/GGStudies/Files/2024%20Atlas%20Update.zip,2026-12-30
 OGF-0881,Hanssen (Wisting NW),NO,Sodir,24700556,water depth of the discovery wellbore,418,417.5,0.5,0.1,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30
 OGF-0886,Harepus,NO,Sodir,5506872,water depth of the discovery wellbore,247,247.0,0.0,0.0,Y,https://factpages.sodir.no/en/wellbore/TableView/Exploration/All,2026-12-30

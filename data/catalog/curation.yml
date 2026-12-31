@@ -2125,7 +2125,7 @@ modules:
       last_refreshed: '2026-12-30'
       status: draft
       availability: tracked
-      known_gaps: '2014 snapshot with documented corrections. 431 fields lack a usable depth. Fluid, discovery and first production years are withheld. 1,725 have no candidate. Original pages are unverified.'
+      known_gaps: '2014 snapshot with documented corrections. 434 fields lack a usable depth. Fluid, discovery and first production years are withheld. 1,725 have no candidate. Original pages are unverified.'
       license: 'Compiled by AceEngineer from public web pages. Basis: owner statement of 30 Dec 2026 that the abstracted field list may be published. No other licence claimed.'
       update_frequency: static
       owner_job: scripts/field_development/build_world_fields_2014.py
@@ -2176,7 +2176,7 @@ modules:
       path: data/modules/offshore_assets/curated/world_fields_2014_depth_check.csv
       format: csv
       description: 2014 water depth against Sodir and BOEM for confirmed fields
-      row_count: 240
+      row_count: 238
       source: 'REGULATOR_SOURCE_URL and REGULATOR_RETRIEVED per row; curated/WORLD_FIELDS_2014.md'
       last_refreshed: '2026-12-30'
       status: draft

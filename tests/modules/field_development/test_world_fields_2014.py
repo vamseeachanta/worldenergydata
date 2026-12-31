@@ -71,9 +71,9 @@ def no_private_setting(monkeypatch):
 
 def test_row_counts(fields, check):
     assert len(fields) == 2149
-    assert sum(bool(r["WATER_DEPTH_M"]) for r in fields) == 1718
+    assert sum(bool(r["WATER_DEPTH_M"]) for r in fields) == 1715
     assert len({r["COUNTRY_CODE"] for r in fields if r["COUNTRY_CODE"]}) == 82
-    assert len(check) == 240
+    assert len(check) == 238
 
 
 def test_unique_keys(fields):
@@ -117,9 +117,9 @@ def test_confirmation_counts(fields):
         if row["CONFIRMATION"] != "confirmed":
             assert not row["CONFIRMED_BY"]
     assert counts == {
-        "confirmed": 279,
+        "confirmed": 277,
         "later_phase_only": 7,
-        "doubtful": 138,
+        "doubtful": 140,
         "not_confirmed": 1725,
     }
 
@@ -135,7 +135,7 @@ def test_depth_check_is_consistent(fields, check):
         assert float(row["DIFFERENCE_M"]) == pytest.approx(difference, abs=0.06)
         within = abs(difference) <= 0.05 * regulator
         assert row["WITHIN_5_PCT"] == ("Y" if within else "N")
-    assert sum(r["WITHIN_5_PCT"] == "Y" for r in check) == 203
+    assert sum(r["WITHIN_5_PCT"] == "Y" for r in check) == 201
     assert {r["REGULATOR"] for r in check} == {"Sodir", "BOEM"}
 
 
@@ -143,7 +143,7 @@ def test_default_loader_needs_no_setting(no_private_setting):
     loaded = subseaiq.load_subseaiq_fields()
     assert len(loaded) == 2149
     assert {f.data_source for f in loaded} == {subseaiq.PUBLIC_SOURCE}
-    assert sum(f.water_depth_m is not None for f in loaded) == 1718
+    assert sum(f.water_depth_m is not None for f in loaded) == 1715
     enriched = subseaiq.load_subseaiq_fields(enrich_facilities=True)
     assert all(f.operator is None and f.concept_type is None for f in enriched)
     assert next(f for f in enriched if f.name == "Phobos").region == "Gulf of Mexico"
@@ -203,7 +203,7 @@ def test_metadata_lists_the_public_tables():
 def test_matches_require_the_same_field(fields, check):
     by_key = {r["FIELD_KEY"]: r for r in fields}
     depths = {r["FIELD_KEY"]: r for r in check}
-    for key in ("OGF-0574", "OGF-2031", "OGF-0894"):
+    for key in ("OGF-0254", "OGF-0574", "OGF-0859", "OGF-0894", "OGF-2031"):
         row = by_key[key]
         assert row["CONFIRMATION"] == "doubtful"
         assert not any(
@@ -220,7 +220,7 @@ def test_matches_require_the_same_field(fields, check):
     assert by_key["OGF-0326"]["SODIR_FIELD_ID"] == ""
     assert depths["OGF-0326"]["REGULATOR_IDS"] == "18212532"
     assert depths["OGF-0326"]["REGULATOR_DEPTH_M"] == "108.0"
-    for regulator, n, within in (("BOEM", 100, 87), ("Sodir", 140, 116)):
+    for regulator, n, within in (("BOEM", 100, 87), ("Sodir", 138, 114)):
         group = [r for r in check if r["REGULATOR"] == regulator]
         assert len(group) == n
         assert sum(r["WITHIN_5_PCT"] == "Y" for r in group) == within
@@ -234,9 +234,11 @@ def test_quarantine_reaches_loader_and_comparison(fields, check, no_private_sett
         "Blackbird",
         "Causeway",
         "Ceiba",
+        "Cladhan",
         "Columbus",
         "Corallina",
         "Fyne",
+        "Lupalupa (SNE-1)",
         "Maari",
         "St. Malo",
         "Dahoma",
@@ -245,6 +247,7 @@ def test_quarantine_reaches_loader_and_comparison(fields, check, no_private_sett
         "Oki East",
         "Papa",
         "San Marcos",
+        "Shwe Phyu",
         "Yosemite",
     }
     loaded = subseaiq.load_subseaiq_fields(enrich_facilities=True)
@@ -255,6 +258,15 @@ def test_quarantine_reaches_loader_and_comparison(fields, check, no_private_sett
     assert {
         r["FIELD_NAME"] for r in fields if float(r["WATER_DEPTH_M"] or 0) >= 3000
     } == {"Altair", "Diamond"}
+
+
+def test_kerkouane_permit_is_tunisian(fields, no_private_setting):
+    names = {"Dougga", "Dougga West", "Lambouka"}
+    permit = [r for r in fields if r["BLOCK"] == "Kerkouane Permit"]
+    assert {r["FIELD_NAME"] for r in permit} == names
+    assert {(r["COUNTRY"], r["COUNTRY_CODE"]) for r in permit} == {("Tunisia", "TN")}
+    loaded = subseaiq.load_subseaiq_fields()
+    assert {f.name for f in loaded if f.region == "Tunisia"} >= names
 
 
 def test_countries_and_chronology(fields):

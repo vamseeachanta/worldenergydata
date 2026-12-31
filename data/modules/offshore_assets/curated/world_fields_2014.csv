@@ -252,7 +252,7 @@ OGF-0250,1336,Bilby,,Brazil,BR,S-M-1166,400,Discovery (Drilled),2013-12-18,,not_
 OGF-0251,761,Bimini,,US,US,Garden Banks 213,281,Bright Spot,2009-12-09,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=761,2014-08-07
 OGF-0252,757,Binaloud,,Iran,IR,Farsi,,Discovery (Drilled),2009-08-31,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=757,2014-08-07
 OGF-0253,1004,Bioko,,US,US,Keathley Canyon 698,1936,Exploratory Drilling,2012-01-31,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1004,2014-08-07
-OGF-0254,1405,Biotitt,,Norway,NO,PL544,90,Non-Commercial,2013-08-22,,confirmed,Sodir discovery,,4445817,,http://www.subseaiq.com/data/Project.aspx?project_id=1405,2014-08-07
+OGF-0254,1405,Biotitt,,Norway,NO,PL544,90,Non-Commercial,2013-08-22,,doubtful,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1405,2014-08-07
 OGF-0255,312,Birse,,UK,GB,Blocks 9/14a and 9/14b,120,Abandoned (Ex-Producer),2010-01-22,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=312,2014-08-07
 OGF-0256,1028,Bittern,,UK,GB,29/01 29/01b- 5,119,Producing,2012-10-02,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1028,2014-08-07
 OGF-0257,1599,Bjaaland (Wisting East S),Wisting East S,Norway,NO,"PL537; 7324/7, 7324/8",400,Bright Spot,2013-10-31,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1599,2014-08-07
@@ -443,7 +443,7 @@ OGF-0441,1446,Cikar,,Indonesia,ID,West Papua IV,1380,Exploratory Drilling,2013-0
 OGF-0442,1137,Cimatti,,Australia,AU,WA-28-L,546,Discovery (Drilled),2012-10-24,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1137,2014-08-07
 OGF-0443,1036,Cinco,,Philippines,PH,SC55,1430,Bright Spot,2014-05-08,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1036,2014-08-07
 OGF-0444,333,Cinguvu,,Angola,AO,15/06,,Discovery (Drilled),2014-02-05,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=333,2014-08-07
-OGF-0445,647,Cladhan,,UK,GB,"P1064, 210/29a, 210/30a",498,Under Development,2013-12-19,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=647,2014-08-07
+OGF-0445,647,Cladhan,,UK,GB,"P1064, 210/29a, 210/30a",,Under Development,2013-12-19,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=647,2014-08-07
 OGF-0446,647,Cladhan South,,UK,GB,210/29c and 210/30b,,Non-Commercial,2013-12-19,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=647,2014-08-07
 OGF-0447,242,Clair,,UK,GB,"206/7a, 206/9, 206/12, 206/13a",140,Producing - Under Dev.,2013-08-14,FIXED PLATFORM,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=242,2014-08-07
 OGF-0448,1028,Clapham,,UK,GB,21/24,85,Producing,2012-10-02,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1028,2014-08-07
@@ -594,8 +594,8 @@ OGF-0592,1170,Dongfang,,China,CN,DF 13-2,35,Discovery (Drilled),2012-04-20,,not_
 OGF-0593,147,Dorado,,US,US,Viosca Knoll 915,1219,Producing,2012-12-05,TLP,doubtful,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=147,2014-08-07
 OGF-0594,1027,Dorado (CLPL-Dorado-91H/1z),CLPL-Dorado-91H/1z,Sri Lanka,LK,SL 2007-01-001,1345,Discovery (Drilled),2012-07-23,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1027,2014-08-07
 OGF-0595,428,Double Mountain,,US,US,"Green Canyon 555, 556, 600",1303,Non-Commercial,2010-04-22,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=428,2014-08-07
-OGF-0596,694,Dougga,,Italy,IT,Kerkouane Permit,328,Discovery (Drilled),2012-01-24,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=694,2014-08-07
-OGF-0597,694,Dougga West,,Italy,IT,Kerkouane Permit,328,Bright Spot,2012-01-24,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=694,2014-08-07
+OGF-0596,694,Dougga,,Tunisia,TN,Kerkouane Permit,328,Discovery (Drilled),2012-01-24,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=694,2014-08-07
+OGF-0597,694,Dougga West,,Tunisia,TN,Kerkouane Permit,328,Bright Spot,2012-01-24,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=694,2014-08-07
 OGF-0598,1250,Douglas,,UK,GB,"110/13, P.710",33,Producing,2012-12-20,FSO/FSU,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1250,2014-08-07
 OGF-0599,818,Dovregubben,,Norway,NO,"PL 468, 6305/9",,Non-Commercial,2012-02-20,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=818,2014-08-07
 OGF-0600,1572,Doyle,,UK,GB,"P1482, 113/26b, 113/27c",,Bright Spot,2013-06-28,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1572,2014-08-07
@@ -857,7 +857,7 @@ OGF-0855,1232,Gurame,,Indonesia,ID,Seruway PSC,,Appraisal Drilling,2012-12-13,,n
 OGF-0856,1485,Gutterball,,US,US,East Cameron 254,48,Bright Spot,,,doubtful,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1485,2014-08-07
 OGF-0857,1687,Gwydion,,Australia,AU,WA-424-P,80,Discovery (Drilled),2013-10-15,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1687,2014-08-07
 OGF-0858,1420,Gyda,,Norway,NO,2/1,66,Producing,2013-03-04,FIXED PLATFORM,confirmed,Sodir discovery;Sodir field,43492,44012,,http://www.subseaiq.com/data/Project.aspx?project_id=1420,2014-08-07
-OGF-0859,1420,Gyda Sor,,Norway,NO,PL 299 - 2/1-13S,69,Discovery (Drilled),2013-03-04,FIXED PLATFORM,confirmed,Sodir discovery,,44018,,http://www.subseaiq.com/data/Project.aspx?project_id=1420,2014-08-07
+OGF-0859,1420,Gyda Sor,,Norway,NO,PL 299 - 2/1-13S,69,Discovery (Drilled),2013-03-04,FIXED PLATFORM,doubtful,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1420,2014-08-07
 OGF-0860,970,Gye Nyame,,Ghana,GH,OCTP block,,Discovery (Drilled),2011-08-29,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=970,2014-08-07
 OGF-0861,1347,H Field,,Indonesia,ID,Langsa Technical Assistance Contract,91,Producing,2013-02-15,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1347,2014-08-07
 OGF-0862,1481,Haas,,Angola,AO,Block 20,1800,Bright Spot,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1481,2014-08-07
@@ -1148,7 +1148,7 @@ OGF-1146,653,Laggan,,UK,GB,206/1,600,Under Development,2013-06-14,SUBSEA TIEBACK
 OGF-1147,852,Lagosta,,Mozambique,MZ,Area 1,1548,Discovery (Appraised),2013-08-28,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=852,2014-08-07
 OGF-1148,493,Lakach,,Mexico,MX,,988,Under Development,2013-03-15,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=493,2014-08-07
 OGF-1149,1301,Lambert,,Australia,AU,"WA-11-L, WA-9-L, WA-16-L",80,Producing - Under Dev.,2013-01-30,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1301,2014-08-07
-OGF-1150,694,Lambouka,,Italy,IT,Kerkouane Permit,400,Discovery (Drilled),2012-01-24,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=694,2014-08-07
+OGF-1150,694,Lambouka,,Tunisia,TN,Kerkouane Permit,400,Discovery (Drilled),2012-01-24,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=694,2014-08-07
 OGF-1151,1883,Laminaria,,Australia,AU,WA-18-L,340,Producing,2014-04-30,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1883,2014-08-07
 OGF-1152,1355,Lampos,,Philippines,PH,SC 69,700,Bright Spot,2013-10-11,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1355,2014-08-07
 OGF-1153,1355,Lampos South,,Philippines,PH,SC 69,700,Bright Spot,2013-10-11,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1355,2014-08-07
@@ -1239,7 +1239,7 @@ OGF-1237,862,Lunde,,Norway,NO,"7120/11-1, 7120/12-2",187,Non-Commercial,2012-01-
 OGF-1238,1433,Luno II,,Norway,NO,"PL359, PL410: 16/4, 16/5",100,Appraisal Drilling,2013-11-14,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1433,2014-08-07
 OGF-1239,293,Lunskoye,,Russian Federation,RU,,30,Producing,2009-10-07,FIXED PLATFORM; FSO/FSU,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=293,2014-08-07
 OGF-1240,1600,Lupalupa (L),L,Senegal,SN,Sangomar Offshore Profond,1250,Bright Spot,2013-10-29,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1600,2014-08-07
-OGF-1241,1600,Lupalupa (SNE-1),SNE-1,Senegal,SN,Sangomar Offshore Profond,1250,Exploratory Drilling,2014-05-08,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1600,2014-08-07
+OGF-1241,1600,Lupalupa (SNE-1),SNE-1,Senegal,SN,Sangomar Offshore Profond,,Exploratory Drilling,2014-05-08,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1600,2014-08-07
 OGF-1242,1089,Lupin,,Norway,NO,PL 360,71,Non-Commercial,2013-04-22,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1089,2014-08-07
 OGF-1243,1853,Lupus,,Norway,NO,PL507,,Bright Spot,,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1853,2014-08-07
 OGF-1244,608,Lyell,,US,US,Green Canyon 551,1323,Bright Spot,2009-12-09,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=608,2014-08-07
@@ -1762,7 +1762,7 @@ OGF-1760,1203,Shimshon,,Israel,IL,Shimshon,1104,Discovery (Drilled),2012-07-13,,
 OGF-1761,1033,Shoal Point,,Canada,CA,EL 1070,,Non-Commercial,2012-01-18,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1033,2014-08-07
 OGF-1762,476,Shtokman,,Russian Federation,RU,,340,Under Development,2012-12-20,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=476,2014-08-07
 OGF-1763,1790,Shwe,,Myanmar,MM,A1,110,Under Development,2014-02-10,FIXED PLATFORM,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1790,2014-08-07
-OGF-1764,1790,Shwe Phyu,,Myanmar,MM,A1,1100,Under Development,2014-02-10,FIXED PLATFORM,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1790,2014-08-07
+OGF-1764,1790,Shwe Phyu,,Myanmar,MM,A1,,Under Development,2014-02-10,FIXED PLATFORM,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1790,2014-08-07
 OGF-1765,1816,Siakap North,,Malaysia,MY,Block K,1311,Producing,2014-03-06,FPSO,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1816,2014-08-07
 OGF-1766,1484,Sifaka,,Madagascar,MG,Ampasindava Block,1800,Bright Spot,2013-04-22,,not_confirmed,,,,,http://www.subseaiq.com/data/Project.aspx?project_id=1484,2014-08-07
 OGF-1767,203,Sigyn,,Norway,NO,16/7,70,Producing,2009-06-03,SUBSEA TIEBACK,confirmed,Sodir discovery;Sodir field,1630100,45625,,http://www.subseaiq.com/data/Project.aspx?project_id=203,2014-08-07

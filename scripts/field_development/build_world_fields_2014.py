@@ -50,16 +50,19 @@ QUARANTINED_DEPTHS = {
     "OGF-0264",  # Blackbird
     "OGF-0410",  # Causeway
     "OGF-0414",  # Ceiba
+    "OGF-0445",  # Cladhan
     "OGF-0469",  # Columbus
     "OGF-0480",  # Corallina
     "OGF-0531",  # Dahoma
     "OGF-0760",  # Fyne
     "OGF-1032",  # Kaliakra
     "OGF-1082",  # Kina
+    "OGF-1241",  # Lupalupa (SNE-1)
     "OGF-1246",  # Maari
     "OGF-1485",  # Oki East
     "OGF-1544",  # Papa
     "OGF-1703",  # San Marcos
+    "OGF-1764",  # Shwe Phyu
     "OGF-1836",  # St. Malo
     "OGF-2122",  # Yosemite
 }
@@ -68,7 +71,10 @@ COUNTRY_FIXES = {
     "OGF-0022": ("Nigeria", "NG"),  # Aje
     "OGF-0158": ("Congo", "CG"),  # Azurite
     "OGF-0327": ("Norway", "NO"),  # Brynhild (Nemo), PL148
+    "OGF-0596": ("Tunisia", "TN"),  # Dougga
+    "OGF-0597": ("Tunisia", "TN"),  # Dougga West
     "OGF-0943": ("Brazil", "BR"),  # Huna
+    "OGF-1150": ("Tunisia", "TN"),  # Lambouka, Kerkouane Permit
     "OGF-1305": ("UK", "GB"),  # Marram
     "OGF-1453": ("UK", "GB"),  # North Morecambe
     "OGF-1995": ("Congo", "CG"),  # Turquoise Marine
@@ -76,7 +82,13 @@ COUNTRY_FIXES = {
     "OGF-2095": ("UK", "GB"),  # Whitbeck
     "OGF-2134": ("Norway", "NO"),  # Zapffe
 }
-DISPUTED_MATCHES = {"OGF-0574", "OGF-0894", "OGF-2031"}  # Diamond, Hassel, Verdande
+DISPUTED_MATCHES = {
+    "OGF-0254",  # Biotitt
+    "OGF-0574",  # Diamond
+    "OGF-0859",  # Gyda Sor
+    "OGF-0894",  # Hassel
+    "OGF-2031",  # Verdande
+}
 LINK_COLUMNS = [
     "CONFIRMATION",
     "CONFIRMED_BY",
