@@ -60,7 +60,7 @@ def export_incident_data_to_csv(df: pd.DataFrame, incident_type: str, results_di
 
     for col in ['fatalities', 'injuries']:
         if col in export_df.columns:
-            export_df[col] = export_df[col].fillna(0).astype(int)
+            export_df[col] = export_df[col].astype('Int64')
 
     for col in ['severity', 'location', 'source', 'incident_type']:
         if col in export_df.columns:
@@ -374,7 +374,7 @@ def generate_optimized_html(incident_type: str, csv_relative_path: str, analysis
         function getExtraColumn(row) {
             const type = '${incident_type}';
             if (type === 'hatch') return row.severity || 'N/A';
-            if (type === 'foundering') return row.fatalities || '0';
+            if (type === 'foundering') return row.fatalities || 'Unknown';
             if (type === 'fatality') return row.incident_type || 'Unknown';
             return '';
         }
