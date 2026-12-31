@@ -81,6 +81,9 @@ phase name is not a validated interpretation of every operation during a week.
 
 ### Interval method
 
+A bound counts only when it states a year, a month and a day, for example
+`2024-01-07`, `20240107` or `14-Jan-2024`, with an optional time. Clock-only,
+month-only and missing bounds give no coverage rather than a guessed date.
 For calendar dates $s_i$ and $e_i$, retain valid intervals with
 
 $$
