@@ -299,19 +299,28 @@ EXCLUDED_CLAUSE = re.compile(
     r"(?:(?:federal )?loan guarantees?|(?:project )?financ(?:e|ing) packages?)\b",
     re.I,
 )
-FINANCING_COMPONENT = re.compile(
-    rf"{PROJECT_TOTAL}(?:includes?|including|excludes?|excluding) "
-    r"(?:financing(?: costs?)?|(?:a )?debt service reserves?"
+AFUDC = r"(?:AFUDC|allowance for funds used during construction(?: \(AFUDC\))?)"
+# Only financing items determine the flag. A grant or reserve can be in
+# the same total without establishing how interest was treated.
+FINANCING = (
+    rf"(?:{AFUDC}|IDC|financing(?: costs?)?"
     r"|(?:construction |capitali[sz]ed |interim )?interest(?: during construction)?"
-    r"(?: and other financing costs?)?)(?=$|[,.;]| and )",
+    r"(?: and other financing costs?)?)"
+)
+COMPONENT = (
+    rf"(?:(?:an?|the) )?(?:{FINANCING}|(?:federal )?grants?|debt service reserves?)"
+)
+TOTAL_CLAUSE = re.compile(
+    rf"{PROJECT_TOTAL}(?:(includes?|including)|excludes?|excluding) "
+    rf"({COMPONENT}(?: and {COMPONENT})*)(?=$|[,.;]| and )",
     re.I,
 )
 LOAN_OR_PACKAGE = re.compile(
-    r"\b(?:loans?|credit facilit(?:y|ies)|debt|equity|interests?|IDC"
-    r"|financ(?:e|ing)|proxy for cost)\b",
+    rf"\b(?:loans?|credit facilit(?:y|ies)|debt|equity|interests?|IDC|{AFUDC}"
+    r"|grants?|financ(?:e|ing)|proxy for cost)\b",
     re.I,
 )
-MENTIONS_FINANCING = re.compile(r"financ|\b(?:interest|IDC)\b", re.I)
+MENTIONS_FINANCING = re.compile(rf"financ|\b(?:interest|IDC|{AFUDC})\b", re.I)
 # Text rules for the article series: no em or en dashes.
 FORBIDDEN_TEXT = ("\u2014", "\u2013")
 
@@ -824,8 +833,8 @@ def _lng_financing_errors(errors: list[str], rid: str, row: dict[str, str]) -> N
 
     Pass a list of error strings. Each cost is blank with empty metadata or
     positive with currency, reporting year and estimate flag. A cost requires
-    a descriptive scope and a financing flag. Name financing or interest
-    only as included in or excluded from a total. Use empty strings for blanks.
+    a descriptive scope and a financing flag consistent with any explicit
+    financing clause. Use empty strings for blanks.
     """
     if not isinstance(errors, list) or not all(isinstance(e, str) for e in errors):
         raise TypeError("expected a list of error strings")
@@ -853,7 +862,7 @@ def _lng_financing_errors(errors: list[str], rid: str, row: dict[str, str]) -> N
         scope.casefold() in SCOPE_PLACEHOLDERS or not any(c.isalpha() for c in scope)
     ):
         errors.append(f"{rid}: COST_SCOPE must describe the project cost")
-    if LOAN_OR_PACKAGE.search(FINANCING_COMPONENT.sub("", scope)):
+    if LOAN_OR_PACKAGE.search(TOTAL_CLAUSE.sub("", scope)):
         errors.append(
             f"{rid}: COST_SCOPE describes a loan or financing package, interest "
             "or another funding amount. Record it in NOTES"
@@ -862,15 +871,18 @@ def _lng_financing_errors(errors: list[str], rid: str, row: dict[str, str]) -> N
         if row["FINANCING_COSTS"]:
             errors.append(f"{rid}: FINANCING_COSTS set without a cost")
         return
-    if row["FINANCING_COSTS"] not in ENUMS["FINANCING_COSTS"]:
+    flag = row["FINANCING_COSTS"]
+    if flag not in ENUMS["FINANCING_COSTS"]:
         errors.append(
             f"{rid}: FINANCING_COSTS must be included, excluded or not_stated"
         )
-    elif MENTIONS_FINANCING.search(scope) and row["FINANCING_COSTS"] == "not_stated":
-        errors.append(
-            f"{rid}: COST_SCOPE mentions financing, so FINANCING_COSTS must say "
-            "included or excluded"
-        )
+    elif flag == "not_stated" and MENTIONS_FINANCING.search(scope):
+        errors.append(f"{rid}: COST_SCOPE requires an explicit FINANCING_COSTS flag")
+    else:
+        for includes, items in TOTAL_CLAUSE.findall(scope):
+            expected = "included" if includes else "excluded"
+            if flag != expected and MENTIONS_FINANCING.search(items):
+                errors.append(f"{rid}: FINANCING_COSTS disagrees with COST_SCOPE")
 
 
 def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) -> None:
@@ -878,8 +890,8 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
 
     Supply a list of messages and a dictionary of CSV strings. Optional blanks
     are empty strings. COST_SCOPE must describe the whole project or construction
-    across all owners. A total may explicitly include or exclude financing or
-    interest. Shares, contributions, debt, equity and fractions fail.
+    across all owners. A stated financing flag must match the total. Use
+    not_stated for uncertain or differing bases across the two observations.
     """
     if not isinstance(errors, list) or not all(isinstance(e, str) for e in errors):
         raise TypeError("expected a list of error strings")
@@ -935,19 +947,20 @@ def _energy_industry_errors(errors: list[str], rid: str, row: dict[str, str]) ->
     if (
         fraction
         or PARTNER_SHARE.search(scope)
-        or LOAN_OR_PACKAGE.search(
-            FINANCING_COMPONENT.sub("", EXCLUDED_CLAUSE.sub("", scope))
-        )
+        or LOAN_OR_PACKAGE.search(TOTAL_CLAUSE.sub("", EXCLUDED_CLAUSE.sub("", scope)))
     ):
         errors.append(
             f"{rid}: COST_SCOPE must cover the project. Move a partner share or a loan "
             "or other financing amount to NOTES"
         )
-    if (
-        row["FINANCING_COSTS"]
-        and row["FINANCING_COSTS"] not in ENUMS["FINANCING_COSTS"]
-    ):
+    flag = row["FINANCING_COSTS"]
+    if flag and flag not in ENUMS["FINANCING_COSTS"]:
         errors.append(f"{rid}: bad FINANCING_COSTS")
+    elif flag != "not_stated":
+        for includes, items in TOTAL_CLAUSE.findall(scope):
+            expected = "included" if includes else "excluded"
+            if flag != expected and MENTIONS_FINANCING.search(items):
+                errors.append(f"{rid}: FINANCING_COSTS disagrees with COST_SCOPE")
     if row["STATUS"] not in ENUMS["EI_STATUS"]:
         errors.append(f"{rid}: bad STATUS")
     if not (

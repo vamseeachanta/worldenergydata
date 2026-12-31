@@ -98,6 +98,20 @@ def test_energy_industry_country_counts_in_docs():
         assert int(cells[7]) == starts, kind
 
 
+def test_energy_comparable_schedule_counts():
+    rows = mp.load_energy_industry_projects(ROOT)
+    precision = [r["SLIP_PRECISION"] for r in rows if r["SCHEDULE_SLIP_MONTHS"]]
+    months, years = precision.count("month"), precision.count("year")
+    assert (len(precision), months, years) == (37, 10, 27)
+    doc = (CURATED / "MEGAPROJECTS_ENERGY_INDUSTRY_PROJECTS.md").read_text(
+        encoding="utf-8"
+    )
+    assert (
+        f"{len(precision)} comparable schedules, {months} have month precision "
+        f"and {years} have year precision"
+    ) in doc
+
+
 def test_lng_coverage_in_readme():
     rows = mp.load_lng_export_terminals(ROOT)
     readme = (CURATED.parent / "README.md").read_text(encoding="utf-8")
@@ -985,6 +999,8 @@ def test_energy_industry_scope_refuses_shares_and_financing(scope):
 @pytest.mark.parametrize(
     "project, plan, actual, slip, precision, evidence",
     [
+        ("western_hvdc_link", "2015", "2019-11", "48", "year", "WHVDC"),
+        ("olmeca_dos_bocas_refinery", "", "2024-08", "", "", "eventemi_1397041"),
         ("site_c", "2024", "2025-08", "12", "year", "site-c-full-operation"),
         ("fecamp_offshore_wind", "2023", "2024-05", "12", "year", "2024_Q2"),
         ("he_dreiht", "", "2025-11", "", "", "erste-windkraftanlage"),
@@ -1009,19 +1025,20 @@ def test_energy_schedule_uses_matching_milestones(
 
 
 @pytest.mark.parametrize(
-    "scope",
+    "scope, flag",
     [
-        "Cost excluding the federal loan guarantee",
-        "Whole plant, excluding financing costs",
-        "100% of total project cost including financing costs",
-        "100.0 percent of project cost including financing and reserves",
-        "Whole plant, excluding the project finance package",
-        "Capital cost including interest during construction",
-        "Shared facilities and both trains",
+        ("Cost excluding the federal loan guarantee", "excluded"),
+        ("Whole plant, excluding financing costs", "excluded"),
+        ("100% of total project cost including financing costs", "included"),
+        ("100.0 percent of project cost including financing and reserves", "included"),
+        ("Whole plant, excluding the project finance package", "excluded"),
+        ("Capital cost including interest during construction", "included"),
+        ("Shared facilities and both trains", "excluded"),
     ],
 )
-def test_energy_industry_scope_allows_exclusions_and_plain_scope(scope):
-    assert mp._row_errors(mp.ENERGY_INDUSTRY, ei_row(COST_SCOPE=scope)) == []
+def test_energy_industry_scope_allows_exclusions_and_plain_scope(scope, flag):
+    row = ei_row(COST_SCOPE=scope, FINANCING_COSTS=flag)
+    assert mp._row_errors(mp.ENERGY_INDUSTRY, row) == []
 
 
 @pytest.mark.parametrize(
@@ -1674,3 +1691,104 @@ def test_canadian_costs_use_revised_forecast_or_final_account(
         s["PUBLISHED_DATE"] >= year and s["ACCESS_RESULT"] == "opened"
         for s in supporting
     )
+
+
+@pytest.mark.parametrize(
+    "project, amount, component",
+    [
+        ("maritime_link", "208.8", "AFUDC"),
+        (
+            "maritime_link",
+            "208.8",
+            "Allowance for Funds Used During Construction (AFUDC)",
+        ),
+        ("maritime_link", "208.8", "Allowance for funds used during construction"),
+        ("boundary_dam_3_ccs", "240", "Federal grant"),
+    ],
+)
+def test_energy_funding_component_is_not_a_project_total(project, amount, component):
+    spec = mp.ENERGY_INDUSTRY
+    rows, sources, row = _table(spec, project)
+    original_flag = row["FINANCING_COSTS"]
+    for verb in ("including", "excluding"):
+        row.update(
+            COST_SCOPE=f"Total project cost {verb} {component}",
+            FINANCING_COSTS="not_stated",
+        )
+        mp.validate(spec, rows, sources)
+
+    row.update(LATEST_COST_MM=amount, FINANCING_COSTS=original_flag)
+    row.update(mp.derive_energy_industry(row))
+    for scope in (
+        component,
+        f"{component} only",
+        f"Project cost excluding AFUDC; {component} only",
+    ):
+        row["COST_SCOPE"] = scope
+        with pytest.raises(ValueError, match=f"{project}: COST_SCOPE"):
+            mp.validate(spec, rows, sources)
+
+
+@pytest.mark.parametrize(
+    "component",
+    [
+        "AFUDC",
+        "a federal grant",
+        "grants",
+        "the allowance for funds used during construction (AFUDC)",
+        "AFUDC and federal grants",
+        "the federal grant and AFUDC",
+    ],
+)
+def test_lng_funding_component_needs_a_total(component):
+    for verb, flag in (("including", "included"), ("excluding", "excluded")):
+        row = lng_row(
+            COST_SCOPE=f"Capital cost {verb} {component}", FINANCING_COSTS=flag
+        )
+        mp.validate(mp.LNG, [row], [source()])
+    row["COST_SCOPE"] = component
+    with pytest.raises(ValueError, match="COST_SCOPE"):
+        mp.validate(mp.LNG, [row], [source()])
+
+
+@pytest.mark.parametrize(
+    "spec, project, opposite",
+    [
+        (mp.LNG, "rio_grande_lng_p1", "excluded"),
+        (mp.ENERGY_INDUSTRY, "muskrat_falls", "included"),
+        (mp.ENERGY_INDUSTRY, "maritime_link", "included"),
+        (mp.ENERGY_INDUSTRY, "point_lepreau_refurbishment", "excluded"),
+    ],
+)
+def test_financing_flag_must_match_project_total(spec, project, opposite):
+    rows, sources, row = _table(spec, project)
+    row["FINANCING_COSTS"] = opposite
+    with pytest.raises(ValueError, match=f"{project}: FINANCING_COSTS"):
+        mp.validate(spec, rows, sources)
+
+
+@pytest.mark.parametrize(
+    "spec, project",
+    [(mp.LNG, "rio_grande_lng_p1"), (mp.ENERGY_INDUSTRY, "muskrat_falls")],
+)
+def test_financing_flag_follows_the_financing_clause_only(spec, project):
+    rows, sources, row = _table(spec, project)
+    row.update(
+        COST_SCOPE="Project total including a federal grant",
+        FINANCING_COSTS="not_stated",
+    )
+    mp.validate(spec, rows, sources)
+    row.update(
+        COST_SCOPE="Project total including a federal grant. Capital cost EXCLUDES AFUDC",
+        FINANCING_COSTS="excluded",
+    )
+    mp.validate(spec, rows, sources)
+    row["FINANCING_COSTS"] = "not_stated"
+    if spec is mp.ENERGY_INDUSTRY:
+        mp.validate(spec, rows, sources)
+    else:
+        with pytest.raises(ValueError, match="FINANCING_COSTS"):
+            mp.validate(spec, rows, sources)
+    row["FINANCING_COSTS"] = "included"
+    with pytest.raises(ValueError, match="FINANCING_COSTS"):
+        mp.validate(spec, rows, sources)
