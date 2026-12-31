@@ -69,12 +69,12 @@
         "newest_file": "2026-05-06"
       },
       "repo_sample": {
-        "records": 1269,
+        "records": 677,
         "files": [
           "data/modules/hse/incident_statistics/annual_counts.csv",
           "data/modules/hse/equipment_failures/offshore_equipment_failures.csv"
         ],
-        "date": "2026-12-19"
+        "date": "2026-12-30"
       },
       "run_18dec_records": 482663,
       "change_vs_18dec_pct": 0.02
