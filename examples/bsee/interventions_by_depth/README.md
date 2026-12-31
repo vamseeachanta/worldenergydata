@@ -19,6 +19,7 @@ The collection owner is worldenergydata; the catalog source ID is `bsee-data-cen
 
 ## Method
 
+- Approval and weekly report timestamps keep the written calendar day, including compact timestamps and clocks before the date. Time zones and offsets never shift a record to another day. A clock without a complete date is treated as missing.
 - **ASSUMED - to be confirmed:** every APM main row represents an approved permit. `ACC_STATUS_DATE` is used as its approval date, consistent with the [query's Approved Date column](https://www.data.bsee.gov/Well/eWellAPM/Default.aspx); a separate approval-status field is absent. Counts require a valid date. Deduplication on `SN_APM` removes 207 repeated rows; conflicting API/date/primary-code identities fail. Different submission IDs remain separate, including repeated approvals for one well. Resubmittals and suboperations are not extra events.
 - Gulf selection uses Borehole `REGION_CODE=G`, at API12 then API10; a G-prefixed lease is a fallback only for unmatched records. Matched non-G regions cannot be overridden. API normalisation uses the existing leaf utility and retains only 10- or 12-digit identifiers.
 - Depth in feet is multiplied by exactly 0.3048. Bands are under 100 m, 100 to under 500 m, 500 to under 1,500 m, and 1,500 m and deeper; an edge enters the deeper band. Event depth uses a unique finite nonnegative API12 value then a unique API10 fallback; ambiguity remains **no depth**. Included events have 100.0% depth coverage. No-depth rows are retained in CSVs and omitted from chart legends when event counts are zero.
@@ -167,14 +168,7 @@ The permit's own `EST_OPERATION_DAYS` medians are the **operator's estimate on t
 | 1,500 m and deeper | 14                       | 21                                   | 136 / 37                                        |
 | no depth           | not established          | not established                      | 0 / 0                                           |
 
-Beside those estimates, the weekly-report check unions overlapping or adjacent inclusive intervals of 1–90 days for the same API12, named unit and raw code in 2005–2025. A gap or changed code/unit starts a new proxy episode. Missing/placeholder units are excluded. WO, REC, TA and PA are an interpreted non-drilling token subset; several meanings lack a published BSEE definition. Full-year filtering precedes union and can censor endpoints. The 24,908 episodes are neither permits nor proven complete heavy-rig jobs. [The weekly-report CSV](output/war_duration_crosscheck.csv) preserves each raw-code stratum, including the deepest WO-token median of 18 days.
-
-| band               | episodes   | q25_days   | median_days   | q75_days   |
-|:-------------------|:-----------|:-----------|:--------------|:-----------|
-| 100 to 500 m       | 2,332      | 7          | 16            | 47         |
-| 1,500 m and deeper | 1,202      | 7          | 11            | 21         |
-| 500 to 1,500 m     | 2,324      | 6          | 11            | 21         |
-| under 100 m        | 19,050     | 5          | 11            | 29         |
+**Weekly-report duration results withdrawn.** The archived weekly CSV and episode count in the summary split adjacent days when report times differed. Rebuild from the matching archives with calendar-day endpoints before using those figures. New runs record the weekly CSV SHA-256 in the summary. Verification and publication check that digest and reconcile raw-code counts with each band total and the overall episode count.
 
 ## Cost basis
 
@@ -198,7 +192,7 @@ Beside those estimates, the weekly-report check unions overlapping or adjacent i
 - **Deepwater dry-tree platform permanent abandonment** uses the **published** Table 8-4, p. 8-15 (PDF p. 146), final-column totals: USD 734,356 / 987,262 / 1,374,570 per well at 1,700 / 3,000 / 5,000 ft, respectively (USD **0.73 / 0.99 / 1.4 million** at two significant figures). These are 60-well campaign totals normalised per well and include work provision, engineering, weather and shared mobilisation. They are depth anchors, not statistical low/base/high outcomes. A cited deepwater dry-tree well-work basis is not established, so that row is **not priced**. Dry-tree conductor removal is separate.
 - TAP-738 section 8.3.2.3, p. 8-18 (PDF p. 149), gives the drillship/semisubmersible total spread as USD 674,600/day. **Rig mobilisation is excluded**, rather than assumed free. Subsea permanent-abandonment durations follow approximate graphic readings of Figure 8-9, p. 8-19. The 3,000-ft row uses 17 days (MODU leaving the wellhead) and 19 days (MODU) at 3,000 ft for low and base, and 23 days, the MODU reading at **6,000 ft**, for high. The deeper row uses 21 and 23 days at 6,000 ft and 27 days at 9,000 ft. These cases do not classify every approval at those depths. Beyond the 9,000-ft anchor, cost applicability is not established.
 - The well-work duration labels are **median 7 days / midpoint 10.5 days / two weeks 14 days**. The [BOEM Gulf EIS 2016-018](https://www.boem.gov/sites/default/files/environmental-stewardship/Environmental-Assessment/NEPA/BOEM-EIS-2016-018-v1.pdf), section 3.1.3.5, p. 3-37 (PDF p. 163), reports a Gulf median of 7 days with a range from 1 day to several months. [BOEM MAG-PLAN Alaska update](https://espis.boem.gov/final%20reports/5179.pdf), 2012, section 3.5.5.4, p. 108 (PDF p. 117), provides one to two weeks; 10.5 days is its arithmetic midpoint. These are transferred duration scenarios, **not a spread of observed outcomes**. The midpoint retains its half day to avoid changing the arithmetic; other reported duration summaries use integer days.
-- [BSEE Pacific cost update, vol. 2](https://www.bsee.gov/sites/bsee.gov/files/technology-assessment-program-tap/735ab.pdf), 2015, Appendix 2, p. A-2 (PDF p. 5), provides 3, 4, 5 and 8 trouble-free rigless days per well. The 3 / 4 / 8-day selections are scenario inputs; transfer to casing jacks is an assumption. The duration scenarios come from the cited studies.
+- [BSEE Pacific cost update, vol. 2](https://www.bsee.gov/sites/bsee.gov/files/technology-assessment-program-tap/735ab.pdf), 2015, Appendix 2, p. A-2 (PDF p. 5), assigns 3, 4, 5 and 8 rigless days per well by complexity. The 3 / 4 / 8-day selections are scenario inputs; transfer to casing jacks is an assumption. The duration scenarios come from the cited studies.
 
 Every numeric input and its citation are retained in [cost_basis.yml](cost_basis.yml), generated by [build_cost_basis.py](build_cost_basis.py). [Full-precision costs](output/cost_table.csv) and [published comparisons](output/published_pa_comparators.csv) retain the arithmetic. The subsea comparator for 500–1,500 m is Figure 8-10's **3,000-ft (914-m) point**, about **USD 13 million** at two significant figures; the 1,000-ft point is outside that band and is not used. The 6,000/9,000-ft comparator is about USD 16 / 19 million. The rigless published total is USD 0.34–0.42 million per well. Published totals include their stated allowances and campaign assumptions and are not equal to the simpler spread scenarios. [Citation receipts](output/cost_source_manifest.json) retain source URLs and PDF digests; a 2015 study rehosted later remains a 2015 dollar basis.
 
@@ -219,7 +213,7 @@ uv run --no-sync python examples/bsee/interventions_by_depth/estimate_costs.py -
 uv run --no-sync python examples/bsee/interventions_by_depth/plot_charts.py --out examples/bsee/interventions_by_depth/output
 uv run --no-sync python examples/bsee/interventions_by_depth/well_life_cycle.py --data-dir data/modules/bsee/zip/2026-11-13
 uv run --no-sync python examples/bsee/interventions_by_depth/plot_life_cycle.py
-uv run --no-sync python examples/bsee/interventions_by_depth/write_results_note.py --test-result '94 study tests passed under pytest. Temporary-directory permissions prevented 59 cases from starting. One Git fixture was excluded'
+uv run --no-sync python examples/bsee/interventions_by_depth/write_results_note.py --test-result '215 study and API-normalizer tests passed'
 uv run --no-sync python examples/bsee/interventions_by_depth/verify_outputs.py
 uv run --no-sync python examples/bsee/interventions_by_depth/build_article.py --build-commit <commit holding the data tables> --chart-commit <commit holding the charts> --code-commit <commit holding the builder and scripts (default: the last commit that changed them)>
 ```
@@ -233,7 +227,7 @@ $env:PYTHONPATH='packages/worldenergydata-bsee/src;packages/worldenergydata-core
 uv run --no-sync python -m pytest --noconftest -o addopts="" tests/unit/bsee/test_interventions_by_depth.py tests/unit/bsee/test_well_life_cycle.py tests/unit/bsee/test_interventions_report.py tests/unit/bsee/data/utils/test_api_well_normalizer.py -q
 ```
 
-Result: **94 study tests passed under pytest. Temporary-directory permissions prevented 59 cases from starting. One Git fixture was excluded**. Tests cover all-bore stock, date boundaries, cancelled bores, assumed standing, unit categories, archive receipts checked before every read, one event window for sidetrack and permit ages, three hand-worked cost literals read through YAML and published deepwater dry-tree pricing. Tests use no network or retained raw files. Aggregate reconciliation, input provenance, output digests and software versions are retained in [verification.json](output/verification.json).
+Result: **215 study and API-normalizer tests passed**. Tests cover all-bore stock, date boundaries, cancelled bores, assumed standing, unit categories, archive receipts checked before every read, one event window for sidetrack and permit ages, three hand-worked cost literals read through YAML and published deepwater dry-tree pricing. Tests use no network or retained raw files. Aggregate reconciliation, input provenance, output digests and software versions are retained in [verification.json](output/verification.json).
 
 ## Charts
 
@@ -245,3 +239,7 @@ PNG width is 2,160 pixels; SVG versions are retained. Footers identify the raw f
 - [02 — Approved permits to modify per 100 standing wells](output/02_rates_per_standing_well.png) · [SVG](output/02_rates_per_standing_well.svg)
 - [03 — Cost scenarios by well and access type](output/03_cost_per_event.png) · [SVG](output/03_cost_per_event.svg)
 - [04 — Unit types named on 2025 approvals by depth](output/04_unit_types_by_depth.png) · [SVG](output/04_unit_types_by_depth.svg)
+
+## Continual improvement
+
+Retain the matching raw archives with each snapshot so future readers can reproduce the weekly durations.

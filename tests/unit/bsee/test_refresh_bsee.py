@@ -113,6 +113,17 @@ class TestProcessZipToBins:
         assert isinstance(df, pd.DataFrame)
         assert len(df) == 2
 
+    def test_yearly_ogor_keeps_first_record(self, tmp_path):
+        spec = get_specs_for_dir("historical_production_yearly")[0]
+        target = _make_project_tree(tmp_path, spec.bin_dir) / spec.expected_bins[0]
+        row = "G12345,A,199601,31,O,1,0,0,608114001200,08,MC759,1,ABC,MC759,0,S01,,,\n"
+        archive = _make_csv_zip(target.stem + ".txt", row)
+        result = BSEERefreshOrchestrator(tmp_path)._process_zip_to_bins(archive, spec)
+        assert result.status == "success", result.error
+        assert pd.read_pickle(target)["API_WELL_NUMBER"].astype(str).tolist() == [
+            "608114001200"
+        ]
+
     def test_skip_real_files(self, tmp_path: Path):
         csv_text = "a,b\n10,20\n"
         zip_bytes = _make_csv_zip("keep_me.txt", csv_text)

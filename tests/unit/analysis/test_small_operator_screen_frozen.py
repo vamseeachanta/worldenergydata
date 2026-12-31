@@ -12,6 +12,7 @@ import json
 import sys
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 import worldenergydata.analysis.small_operator_screen.__main__ as cli
@@ -27,11 +28,15 @@ EXAMPLE = (
 def _policy(tmp_path):
     sys.path.insert(0, str(Path(__file__).parent))
     try:
-        from test_small_operator_screen_ogor import config
+        from test_small_operator_screen_ogor import WELL_DATES, config
     finally:
         sys.path.pop(0)
     policy = tmp_path / "policy.json"
-    policy.write_text(json.dumps({"config": config()}))
+    policy.write_text(
+        json.dumps(
+            {"config": config(), "data": {"well_first_production_dates": WELL_DATES}}
+        )
+    )
     return policy
 
 
@@ -112,6 +117,32 @@ def test_digest_is_of_concatenated_bytes_and_outputs_unchanged(tmp_path, monkeyp
     assert "608000000004" in report.read_text()
 
 
+@pytest.mark.parametrize("marker", ["<NA>", "NULL", "nan", " N/A "])
+def test_serialized_missing_fields_cannot_pass_validation(
+    tmp_path, monkeypatch, marker
+):
+    policy = _policy(tmp_path)
+    payload = json.loads(policy.read_text())
+    payload["data"]["validation_cases"] = [
+        {"well_key": "608000000001", "known_good": True, "source": "synthetic"},
+        {"well_key": "608000000002", "known_good": False, "source": "synthetic"},
+    ]
+    policy.write_text(json.dumps(payload))
+    frame = cli.read_ogor_csv(OGOR)
+    frame["FIRST_PROD_DATE"] = ""
+    frame["BOEM_FIELD"] = pd.NA
+    ogor, output = tmp_path / "extract.csv", tmp_path / "out.json"
+    frame.to_csv(ogor, header=False, index=False, na_rep=marker)
+
+    code = _run(monkeypatch, "--input", policy, "--ogor-csv", ogor, "--output", output)
+    result = json.loads(output.read_text())
+    assert result["validation"]["status"] == "NOT_EVALUATED"
+    assert code == 2
+    assert result["coverage"]["peer_pool_wells"] == 0
+    assert result["wells"] == []
+    assert all(row["rank"] is None for row in result["operators"])
+
+
 def test_report_path_equal_to_output_is_refused(tmp_path, monkeypatch):
     output = tmp_path / "out.json"
     with pytest.raises(SystemExit) as error:
@@ -146,4 +177,21 @@ def test_unreadable_ogor_input_fails_before_parsing(tmp_path, monkeypatch, kind)
             output,
         )
     assert (error.value.reason, error.value.identity) == ("unreadable", "ogor-csv:1")
+    assert not output.exists()
+
+
+def test_contradictory_validation_keys_cannot_publish_a_pass(tmp_path, monkeypatch):
+    source, output = tmp_path / "input.json", tmp_path / "out.json"
+    payload = json.loads(EXAMPLE.read_bytes())
+    payload["data"]["validation_cases"] = [
+        {"well_key": "a", "known_good": True, "source": "synthetic"},
+        {"well_key": "b", "known_good": False, "source": "synthetic"},
+    ]
+    source.write_text(
+        json.dumps(payload).replace(
+            '"known_good": false', '"known_good": true, "known_good": false'
+        )
+    )
+    with pytest.raises(ValueError, match="duplicate JSON key.*known_good"):
+        _run(monkeypatch, "--input", source, "--output", output)
     assert not output.exists()

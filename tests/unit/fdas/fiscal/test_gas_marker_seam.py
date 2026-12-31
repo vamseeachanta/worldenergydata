@@ -8,6 +8,7 @@ or missing one. No marker value, FX rate or heating value is assumed.
 from dataclasses import replace
 from datetime import datetime
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -83,6 +84,48 @@ def test_missing_series_for_deck_marker_is_refused():
         _run(_terms("gas_ttf"), gas_prices_by_marker={"gas_hh": {_MONTH: 3}})
 
 
+def test_marked_deck_accepts_numpy_integer_gas_volume_and_price():
+    production = _production().assign(
+        MONTHLY_OIL_BBL=0, MONTHLY_GAS_MCF=pd.Series([np.int64(50)], dtype=object)
+    )
+    engine = CashflowEngine(_zero_cost_assumptions(), fiscal_terms=_terms())
+    (row,) = engine.generate_monthly_cashflow(
+        production,
+        {"drilling_monthly": {_MONTH: 0}},
+        {_MONTH: 60},
+        datetime(2025, 1, 1),
+        oil_prices_by_marker={"brent": {_MONTH: 80}},
+        gas_prices_by_marker={"gas_ttf": {_MONTH: np.uint64(9)}},
+    )
+    assert row.net_cashflow_usd == 450
+
+
+@pytest.mark.parametrize(
+    "inputs",
+    [
+        pytest.param({}, id="omitted"),
+        pytest.param({"gas_prices_by_marker": None}, id="null"),
+        pytest.param({"gas_prices_by_marker": {}}, id="empty"),
+    ],
+)
+@pytest.mark.parametrize("entry", ["wrapper", "engine"])
+def test_marked_deck_requires_gas_prices(entry, inputs):
+    deck = validate_deck(_raw_deck(price_marker="brent", gas_price_marker="gas_ttf"))
+    with pytest.raises(CashflowError, match="gas_ttf"):
+        if entry == "wrapper":
+            _run(deck, **inputs)
+        else:
+            engine = CashflowEngine(_zero_cost_assumptions(), fiscal_terms=deck)
+            engine.generate_monthly_cashflow(
+                _production().assign(MONTHLY_OIL_BBL=0),
+                {"drilling_monthly": {_MONTH: 0}},
+                {_MONTH: 60},
+                datetime(2025, 1, 1),
+                oil_prices_by_marker={"brent": {_MONTH: 80}},
+                **inputs,
+            )
+
+
 def test_marker_series_without_deck_gas_marker_is_refused():
     with pytest.raises(CashflowError, match="gas_price_marker"):
         _run(_terms(None), gas_prices_by_marker={"gas_hh": {_MONTH: 3}})
@@ -126,6 +169,18 @@ def test_unlabelled_gas_series_without_deck_marker_is_unchanged():
     assert frame["gas_revenue_usd"].tolist() == [200]
 
 
+def test_unmarked_deck_without_gas_prices_keeps_oil_only_cashflow():
+    frame = _run(validate_deck(_raw_deck(price_marker="brent")))
+    assert frame["net_cashflow_usd"].tolist() == [8000]
+    assert "gas_revenue_usd" not in frame
+    assert "gas_production_mcf" not in frame
+
+
+def test_unlabelled_gas_prices_must_be_a_mapping():
+    with pytest.raises(CashflowError, match="gas_prices"):
+        _run(_terms(None), gas_prices=float("nan"))
+
+
 def _raw_deck(**changes):
     raw = {
         "country": "synthetic",
@@ -149,7 +204,9 @@ def test_schema_default_has_no_gas_marker():
     assert validate_deck(_raw_deck()).gas_price_marker is None
 
 
-@pytest.mark.parametrize("marker", ["wti", "brent", "jkm", "", None, 3])
+@pytest.mark.parametrize(
+    "marker", ["wti", "brent", "jkm", "", None, 3, pd.NA, np.array(["gas_ttf"])]
+)
 def test_schema_refuses_a_non_gas_marker(marker):
     with pytest.raises(FiscalTermsValidationError, match="gas_price_marker"):
         validate_deck(_raw_deck(gas_price_marker=marker))
