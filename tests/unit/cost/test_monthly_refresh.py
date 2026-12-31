@@ -211,6 +211,26 @@ def test_rejects_project_edit_after_validation(source, tmp_path, monkeypatch):
     assert not list(stage.glob("refresh-prepared.*"))
 
 
+def test_rejects_source_edit_during_product_readback(source, tmp_path, monkeypatch):
+    stage = tmp_path / "stage"
+    pending = stage / "refresh-prepared.pending"
+    projects = source / CURATED / "sanctioned_projects.csv"
+    original, edited = api._digest, []
+
+    def digest(path):
+        if path == stage / INDEX and pending.exists() and not edited:
+            label = crosswalk.read_csv(projects)[1][0]["PROJECT"]
+            projects.write_text(projects.read_text().replace(label, label + " x", 1))
+            edited.append(True)
+        return original(path)
+
+    monkeypatch.setattr(api, "_digest", digest)
+    with pytest.raises(ValueError, match="source changed before receipt publication"):
+        api.prepare(source, stage, fetch, TODAY)
+    assert edited == [True]
+    assert not list(stage.glob("refresh-prepared.*"))
+
+
 @pytest.mark.parametrize("kind", ["inside", "ancestor", "existing", "symlink", "input"])
 def test_rejects_unsafe_destinations(source, tmp_path, kind):
     stage = source / "stage" if kind == "inside" else tmp_path / "stage"

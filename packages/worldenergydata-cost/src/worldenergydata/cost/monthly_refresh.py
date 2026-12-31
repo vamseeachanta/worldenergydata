@@ -181,9 +181,10 @@ def prepare(root, stage, fetch, accessed_date, *, source_revision=None):
         )
         readback = json.loads(pending.read_text(encoding="utf-8"))
         _require(readback == receipt, "receipt readback mismatch")
-        _require(_snapshot(root) == before, "source changed before receipt publication")
         for p, digest in readback["products"].items():
             _require(_digest(stage / p) == digest, "product readback mismatch")
+        # Last check before the rename, so a source edit during readback fails.
+        _require(_snapshot(root) == before, "source changed before receipt publication")
         pending.rename(stage / "refresh-prepared.json")
     except Exception:
         pending.unlink(missing_ok=True)
