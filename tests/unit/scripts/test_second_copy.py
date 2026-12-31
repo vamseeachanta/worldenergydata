@@ -6,8 +6,10 @@ import pytest
 
 from scripts.reusable import second_copy as sc
 
-pytestmark = pytest.mark.skipif(shutil.which("rsync") is None or shutil.which("ionice") is None,
-                                reason="needs rsync and ionice")
+pytestmark = pytest.mark.skipif(
+    shutil.which("rsync") is None or shutil.which("ionice") is None,
+    reason="needs rsync and ionice",
+)
 
 
 @pytest.fixture
@@ -26,16 +28,32 @@ def sets(tmp_path):
 
 
 def run_copy(lst, dest, rec, *extra):
-    return sc.main(["copy", "--list", str(lst), "--dest-root", str(dest), "--record", str(rec),
-                    "--machine", "m1", "--min-free-gb", "0", *extra])
+    return sc.main(
+        [
+            "copy",
+            "--list",
+            str(lst),
+            "--dest-root",
+            str(dest),
+            "--record",
+            str(rec),
+            "--machine",
+            "m1",
+            "--min-free-gb",
+            "0",
+            *extra,
+        ]
+    )
 
 
 def test_copy_records_ok_and_files_match(sets):
     src, one, lst, dest, rec = sets
     assert run_copy(lst, dest, rec) == 0
     lines = [x.split("\t") for x in rec.read_text().splitlines()]
-    assert [(x[0], x[1], x[5], x[6]) for x in lines] == [("alpha", "m1", "checksum", "ok"),
-                                                         ("single", "m1", "checksum", "ok")]
+    assert [(x[0], x[1], x[5], x[6]) for x in lines] == [
+        ("alpha", "m1", "checksum", "ok"),
+        ("single", "m1", "checksum", "ok"),
+    ]
     assert (dest / "alpha" / "sub" / "b.bin").read_bytes() == b"\0" * 1000
     assert (dest / "single" / "single.zip").read_bytes() == b"PK" * 50
 
@@ -47,6 +65,7 @@ def test_check_finds_a_changed_byte_of_same_size_and_time(sets):
     st = copy.stat()
     copy.write_text("x,y\n1,3\n")
     import os
+
     os.utime(copy, ns=(st.st_atime_ns, st.st_mtime_ns))
     assert sc.main(["check", "--record", str(rec), "--machine", "m1"]) == 1
     last = {x.split("\t")[0]: x.split("\t")[6] for x in rec.read_text().splitlines()}
@@ -68,8 +87,21 @@ def test_copy_never_deletes_extra_files_in_the_copy_or_source(sets):
 def test_free_space_floor_stops_before_copying(sets, monkeypatch, capsys):
     src, one, lst, dest, rec = sets
     monkeypatch.setattr(sc, "free_bytes", lambda p: 600 * 10**9 + 500)
-    rc = sc.main(["copy", "--list", str(lst), "--dest-root", str(dest), "--record", str(rec),
-                  "--machine", "m1", "--min-free-gb", "600"])
+    rc = sc.main(
+        [
+            "copy",
+            "--list",
+            str(lst),
+            "--dest-root",
+            str(dest),
+            "--record",
+            str(rec),
+            "--machine",
+            "m1",
+            "--min-free-gb",
+            "600",
+        ]
+    )
     assert rc == 3
     assert not rec.exists() and not (dest / "alpha").exists()
     assert "STOP before alpha" in capsys.readouterr().out

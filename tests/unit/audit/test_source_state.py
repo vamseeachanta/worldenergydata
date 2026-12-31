@@ -26,9 +26,19 @@ def _repo(tmp_path):
 
 def _specs():
     return [
-        {"id": "a", "name": "A", "loaded": "modules/a/loaded",
-         "raw": ["modules/a/raw"], "run_18dec": 100},
-        {"id": "b", "name": "B", "loaded": "modules/b/loaded", "raw": ["modules/b/raw"]},
+        {
+            "id": "a",
+            "name": "A",
+            "loaded": "modules/a/loaded",
+            "raw": ["modules/a/raw"],
+            "run_18dec": 100,
+        },
+        {
+            "id": "b",
+            "name": "B",
+            "loaded": "modules/b/loaded",
+            "raw": ["modules/b/raw"],
+        },
         {"id": "c", "name": "C", "repo": ["data/c.csv"]},
         {"id": "d", "name": "D", "repo": ["data/missing.csv"]},
         {"id": "e", "name": "E", "repo": ["data/c.csv"], "repo_full": True},
@@ -82,7 +92,9 @@ def test_failed_refresh_is_not_loaded(tmp_path, monkeypatch):
     module = _module()
     monkeypatch.setattr(module, "SOURCES", _specs()[:1])
     data, repo = _fixture(tmp_path)
-    (data / "modules/a/loaded/manifest.json").write_text(json.dumps({"status": "failure"}))
+    (data / "modules/a/loaded/manifest.json").write_text(
+        json.dumps({"status": "failure"})
+    )
     row = module.build(data, repo, "2026-12-30")["sources"][0]
     assert row["state"] == "raw only"
 
@@ -92,9 +104,23 @@ def test_main_writes_json_and_page_without_local_paths(tmp_path, monkeypatch):
     monkeypatch.setattr(module, "SOURCES", _specs())
     data, repo = _fixture(tmp_path)
     out_json, out_md = tmp_path / "s.json", tmp_path / "s.md"
-    assert module.main(["--data-dir", str(data), "--repo-root", str(repo),
-                        "--date", "2026-12-30", "--json-output", str(out_json),
-                        "--md-output", str(out_md)]) == 0
+    assert (
+        module.main(
+            [
+                "--data-dir",
+                str(data),
+                "--repo-root",
+                str(repo),
+                "--date",
+                "2026-12-30",
+                "--json-output",
+                str(out_json),
+                "--md-output",
+                str(out_md),
+            ]
+        )
+        == 0
+    )
     text = out_json.read_text() + out_md.read_text()
     assert str(tmp_path) not in text
     assert json.loads(out_json.read_text())["counts"]["loaded"] == 2
