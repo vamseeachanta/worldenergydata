@@ -60,6 +60,11 @@ def require_data_dir(repo_root: Path | None = None, environ=None) -> Path:
     A refresh must write outside every Git checkout. Job checkouts are deleted
     when the job ends, and the tables written inside one are lost with it (the
     18 Dec 2026 refresh lost its loaded tables that way).
+
+    Accepted input: ``repo_root`` is None or a non-empty ``str``/``Path``
+    (checked with ``validate_output_dir``); the variable must be an absolute
+    path after ``~`` expansion. A relative value is refused, because
+    ``resolve_output_dir`` joins it to the repo root, not the current folder.
     """
     environ = os.environ if environ is None else environ
     value = (environ.get(DATA_DIR_VARIABLE) or "").strip()
@@ -70,9 +75,18 @@ def require_data_dir(repo_root: Path | None = None, environ=None) -> Path:
             f"the job ends. Set it first, for example: export {DATA_DIR_VARIABLE}="
             "/path/to/permanent/data"
         )
-    path = Path(value).expanduser().resolve()
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        # resolve_output_dir joins a relative value to the config's repo root,
+        # not the current folder, so it would land inside the checkout.
+        raise DataDirError(
+            f"{DATA_DIR_VARIABLE}={value} is a relative path. The jobs resolve it "
+            "inside the checkout. Give the absolute path of the permanent data folder."
+        )
+    path = path.resolve()
     inside = None
     if repo_root is not None:
+        validate_output_dir(repo_root)
         root = Path(repo_root).resolve()
         if path == root or root in path.parents:
             inside = root

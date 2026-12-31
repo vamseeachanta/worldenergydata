@@ -68,3 +68,49 @@ def test_cli_refresh_exits_before_any_job_runs(command, tmp_path, monkeypatch, c
     assert "Refresh stopped: WORLDENERGYDATA_DATA_DIR is not set" in (
         capsys.readouterr().err
     )
+
+
+@pytest.mark.parametrize("value", ["wed-data", "./wed-data", "../wed-data"])
+def test_relative_value_stops_with_cwd_away_from_repo_root(value, tmp_path, monkeypatch):
+    """A relative value would land inside the checkout (review round 2, point 1)."""
+    from worldenergydata.scheduler.output import resolve_output_dir
+
+    checkout = tmp_path / "checkout"
+    (checkout / ".git").mkdir(parents=True)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    monkeypatch.setenv("WORLDENERGYDATA_DATA_DIR", value)
+    if value == "wed-data":
+        landed = resolve_output_dir(
+            "bsee_refresh",
+            {"output_dir": "data/modules/bsee", "_scheduler_repo_root": checkout},
+        )
+        assert checkout.resolve() in landed.parents
+    with pytest.raises(DataDirError, match="relative path"):
+        require_data_dir(repo_root=checkout)
+
+
+def test_cli_refuses_relative_value_with_absolute_config(tmp_path, monkeypatch):
+    checkout = tmp_path / "checkout"
+    config = checkout / "config" / "scheduler" / "reload_data_disk.yml"
+    config.parent.mkdir(parents=True)
+    (checkout / ".git").mkdir()
+    config.write_text("jobs: {}\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("WORLDENERGYDATA_DATA_DIR", "wed-data")
+    assert cli._data_dir_ok(str(config)) is False
+
+
+def test_home_relative_value_is_expanded(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    got = require_data_dir(environ={"WORLDENERGYDATA_DATA_DIR": "~/wed-data"})
+    assert got == (tmp_path / "wed-data").resolve()
+
+
+@pytest.mark.parametrize("bad", [True, 3, "", "   "])
+def test_bad_repo_root_is_refused(bad, tmp_path):
+    with pytest.raises(ValueError):
+        require_data_dir(
+            repo_root=bad, environ={"WORLDENERGYDATA_DATA_DIR": str(tmp_path / "d")}
+        )
