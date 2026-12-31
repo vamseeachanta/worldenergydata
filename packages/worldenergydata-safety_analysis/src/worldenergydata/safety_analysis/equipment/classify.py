@@ -105,7 +105,7 @@ BSEE_EQUIPMENT_RULES: tuple[tuple[str, re.Pattern], ...] = (
     ("pipeline", _rx(r"\bpipeline\b|subsea leak")),
     (
         "jack_up",
-        _rx(r"jack-?up|lift ?boat|leg fracture|rig move|punch[- ]?through"),
+        _rx(r"jack-?up|lift ?boat|punch[- ]?through"),
     ),
     (
         "lifting_rigging",
@@ -123,7 +123,12 @@ BSEE_EQUIPMENT_RULES: tuple[tuple[str, re.Pattern], ...] = (
     ),
     (
         "fpso_topsides",
-        _rx(r"\bfire\b|explosion|gas release|pressure release|chemical release"),
+        # A fire, explosion or release alone does not locate the event.
+        _rx(
+            r"^(?=.*(?:\bfire\b|explosion|gas release|pressure release|chemical release))"
+            r"(?=.*\b(?:topsides? process|process (?:fire|explosion|piping|equipment)"
+            r"|gas compressor|heater[- ]treater|atmospheric tank|production separator)\b)"
+        ),
     ),
 )
 
@@ -152,10 +157,7 @@ BSEE_MODE_RULES: tuple[tuple[str, re.Pattern], ...] = (
     ),
     (
         "structural_damage",
-        _rx(
-            r"structural damage|collapse|toppled|capsiz|fracture|parted|\bburst"
-            r"|weld failure"
-        ),
+        _rx(r"structural damage|collapse|toppled|capsiz|parted|\bburst|weld failure"),
     ),
     ("collision", _rx(r"collision|allision|\bcontact\b")),
     ("lifting_event", _rx(r"\bcrane|lifting device|\bhoist|\bboom\b")),
@@ -173,18 +175,77 @@ BSEE_MODE_RULES: tuple[tuple[str, re.Pattern], ...] = (
     ("unplanned_disconnect", _rx(r"disconnect|\bEDS\b")),
 )
 
+# A fracture is structural only when the text names a fractured component.
+# Hydraulic fracturing is a well-stimulation operation, not a failure, so the
+# operation wording is removed first. A body part next to the fracture marks a
+# worker's broken bone, unless equipment owns the part ("crane arm", "arm of
+# the crane", "port leg"). On a named jack-up or liftboat a leg is the unit's
+# leg in either word order, unless a person owns it ("his leg", "worker").
+_BODY_PART = (
+    r"(?:leg|arm|hand|finger|thumb|wrist|ankle|foot|feet|toe|rib|hip|knee"
+    r"|skull|jaw|nose|shoulder|elbow|back|collarbone|clavicle|pelvis|bone"
+    r"|spine|vertebra|neck|heel|shin|tibia|fibula|femur)s?"
+)
+_BODY_FRACTURE = _rx(
+    rf"\b{_BODY_PART}\s+fractur\w*"
+    rf"|\bfractur\w*\s+(?:(?:of\s+)?(?:the|a|an|his|her|their|left|right)\s+)*"
+    rf"{_BODY_PART}\b"
+)
+_FRACTURING_OPERATION = _rx(
+    r"\b(?:hydraulic(?:ally)?\s+)?fracturing\b|\bfrac(?:k?ing|king)?\b"
+    r"|\bfractur\w*\s+(?:stimulation|treatment|gradient|job|pack|operation)s?\b"
+    r"|\bformation\s+fractur\w*"
+)
+_EQUIPMENT_OWNER = (
+    r"(?:crane|boom|davit|winch|hoist|derrick|jib|robot(?:ic)?|loader"
+    r"|pipe[- ]handler|handler|manipulator|racking|tower|platform|vessel"
+    r"|unit|jack-?up|lift ?boat|spud|port|starboard|bow|stern|aft|forward|fwd"
+    r"|support|mooring)"
+)
+_EQUIPMENT_PART = _rx(
+    rf"\b{_EQUIPMENT_OWNER}(?:'s)?\s+{_BODY_PART}\b"
+    rf"|\b{_BODY_PART}\s+of\s+(?:the\s+|a\s+|an\s+)?{_EQUIPMENT_OWNER}\b"
+)
+_UNIT = _rx(r"jack-?up|lift ?boat")
+_PERSON = _rx(
+    r"\b(?:his|her|their|left|right|worker|employee|crew|crewman|crewmember"
+    r"|person|personnel|operator|rigger|roustabout|individual|IP)\b"
+)
+_LEG = _rx(r"\blegs?\b")
+_FRACTURE = _rx(r"fractur")
+
+
+def _structural_fracture(text: str) -> bool:
+    """True when ``text`` reports a fracture of equipment, not of a person.
+
+    Accepts any string; an empty string is False.
+    """
+    text = _FRACTURING_OPERATION.sub(" ", text)
+    text = _EQUIPMENT_PART.sub(" component ", text)
+    if _UNIT.search(text) and not _PERSON.search(text):
+        text = _LEG.sub("component", text)
+    return bool(_FRACTURE.search(_BODY_FRACTURE.sub(" ", text)))
+
+
 _BSEE_FATALITY = _rx(r"fatalit")
 _BSEE_INJURY = _rx(r"injury|\bLTA\b|RW/JT")
 _BSEE_POLLUTION = _rx(r"pollution|\bspill")
 
 
+def _field(value: object) -> str:
+    text = str(value).strip()
+    return (
+        "" if text.casefold() in {"nan", "na", "n/a", "null", "none", "<na>"} else text
+    )
+
+
 def _clean(text: Optional[str]) -> str:
-    text = (text or "").replace("\x96", "-").replace("�", "-")
+    text = _field(text).replace("\x96", "-").replace("�", "-")
     return re.sub(r"\s+", " ", text).strip(" -")
 
 
 def iso_date(text: str) -> str:
-    text = (text or "").strip()
+    text = _field(text)
     for fmt in (
         "%m/%d/%Y",
         "%Y-%m-%d",
@@ -206,9 +267,9 @@ def bsee_record_id(record: Mapping[str, str]) -> str:
     return "|".join(
         (
             iso_date(record.get("DATE_OCCURRED", "")),
-            (record.get("MILITARY_TIME") or "").strip(),
-            (record.get("LEASE_NUMBER") or "").strip(),
-            (record.get("AREA_BLOCK") or "").strip(),
+            _field(record.get("MILITARY_TIME")),
+            _field(record.get("LEASE_NUMBER")),
+            _field(record.get("AREA_BLOCK")),
         )
     )
 
@@ -223,8 +284,11 @@ def classify_bsee(
     classes = [(k, rx) for k, rx in BSEE_EQUIPMENT_RULES if rx.search(text)]
     if not classes:
         return []
-    modes = sorted(k for k, rx in BSEE_MODE_RULES if rx.search(text))
-    area = (record.get("AREA_BLOCK") or "").strip()
+    found = {k for k, rx in BSEE_MODE_RULES if rx.search(text)}
+    if _structural_fracture(text):
+        found.add("structural_damage")
+    modes = sorted(found)
+    area = _field(record.get("AREA_BLOCK"))
     rows = []
     for key, rx in classes:
         sub = NOT_STATED
@@ -311,9 +375,9 @@ _ITEM_RULES: tuple[tuple[str, re.Pattern], ...] = (
 
 def phmsa_field(record: Mapping[str, str], name: str) -> str:
     for column in _PHMSA_FIELDS[name]:
-        value = record.get(column)
-        if value not in (None, ""):
-            return str(value).strip()
+        value = _field(record.get(column))
+        if value:
+            return value
     return ""
 
 
@@ -463,7 +527,21 @@ def classify_records(
         raise KeyError(
             f"unsupported source {source_id!r}; known: {sorted(CLASSIFIERS)}"
         ) from None
+    record_id = (
+        bsee_record_id
+        if source_id == "bsee_incident_investigations"
+        else partial(phmsa_field, name="id")
+    )
     rows: list[EquipmentFailureRow] = []
+    seen = set()
     for record in records:
-        rows.extend(classifier(record, source_url=source_url, retrieved=retrieved))
+        classified = classifier(record, source_url=source_url, retrieved=retrieved)
+        # Every identified record counts, so a repeat stops the build even
+        # when one copy names no equipment class.
+        incident = record_id(record)
+        if classified or incident.strip("|"):
+            if incident in seen:
+                raise ValueError(f"{source_id}: duplicate incident {incident}")
+            seen.add(incident)
+        rows.extend(classified)
     return rows
