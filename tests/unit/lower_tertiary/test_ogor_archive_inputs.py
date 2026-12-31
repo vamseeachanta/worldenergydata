@@ -496,7 +496,9 @@ def _fixture_bins(tmp_path, rolling_interval=None):
     """Fixture records 1-4 as the yearly BIN and records 3-4 as the rolling one."""
     from pathlib import Path
 
-    fixture = Path(__file__).parents[1] / "analysis" / "fixtures" / "ogor_small_sample.csv"
+    fixture = (
+        Path(__file__).parents[1] / "analysis" / "fixtures" / "ogor_small_sample.csv"
+    )
     lines = [line for line in fixture.read_text().splitlines() if line.strip()]
     rolling = lines[2:4]
     if rolling_interval is not None:
@@ -546,10 +548,17 @@ def _labels(**changes):
     "changes, restored",
     [
         # Repeated code: completion S01, interval S01.1 -> S01.
-        ({"COMPLETION_NAME": "S01", "PROD_INTERVAL_CD": "S01.1"}, {"PROD_INTERVAL_CD": "S01"}),
+        (
+            {"COMPLETION_NAME": "S01", "PROD_INTERVAL_CD": "S01.1"},
+            {"PROD_INTERVAL_CD": "S01"},
+        ),
         # Third copy of a code: X, X.1, X.2.
         (
-            {"COMPLETION_NAME": "X", "PROD_INTERVAL_CD": "X.1", "UNIT_ALOC_SUFFIX": "X.2"},
+            {
+                "COMPLETION_NAME": "X",
+                "PROD_INTERVAL_CD": "X.1",
+                "UNIT_ALOC_SUFFIX": "X.2",
+            },
             {"PROD_INTERVAL_CD": "X", "UNIT_ALOC_SUFFIX": "X"},
         ),
         # No earlier field S01, a zero-padded or empty count: keep the label.
