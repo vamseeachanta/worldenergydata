@@ -1477,3 +1477,49 @@ def test_an_invalid_member_date_overwrites_previous_success(tmp_path, options):
     assert manifest["status"] == "error"
     assert manifest["freshness_status"] == "missing"
     assert "invalid member date" in manifest["production_table_problem"]
+
+
+@pytest.mark.parametrize(
+    "identifier", ["", "   ", "NaN", "8528030", "852803000", "8528030X", " 85280300"]
+)
+def test_invalid_field_no_stops_comparison_before_filtering(tmp_path, identifier):
+    field = (
+        FIELD_HEADER + "\n"
+        "10}85280300}2026}01}202601}08}SPRABERRY}100}1000}10}200\n"
+        f"09}}{identifier}}}2026}}01}}202601}}7C}}SPRABERRY}}50}}0}}5}}100\n"
+    )
+    root = _snapshot(tmp_path, {"OG_FIELD_CYCLE_DATA_TABLE.dsv": field})
+    archive = root / "raw/production/pdq/PDQ_DSV.zip"
+    with pytest.raises(SnapshotFormatError, match="line 3.*FIELD_NO"):
+        field_month_volumes(archive, ["85280300"], ["202601"])
+
+
+@pytest.mark.parametrize("identifier", ["", "NaN", None])
+def test_invalid_field_no_reaches_inventory_and_status(tmp_path, identifier):
+    field = (
+        FIELD_HEADER + "\n"
+        "10}85280300}2026}01}202601}08}SPRABERRY}100}1000}10}200\n"
+        "09}85280300}2026}01}202601}7C}SPRABERRY}50}0}5}100\n"
+    )
+    if identifier is None:
+        field = field.replace("FIELD_NO}", "").replace("85280300}", "")
+    else:
+        field = field.replace("09}85280300}", f"09}}{identifier}}}")
+    root = _snapshot(tmp_path, {"OG_FIELD_CYCLE_DATA_TABLE.dsv": field})
+    _matching_manifest(root)
+    out = tmp_path / "out"
+    result, manifest = _cli_status(root, out, "--check-tables")
+    assert result.exit_code == 0, result.output
+    checks = json.loads((out / "raw_inventory.json").read_text())["checks"]
+    check = next(c for c in checks if c["table"] == "OG_FIELD_CYCLE_DATA_TABLE")
+    assert "FIELD_NO" in check.get("problem", "")
+    assert "volumes" not in check
+    assert manifest["status"] == "error"
+    assert manifest["freshness_status"] == "missing"
+    assert "FIELD_NO" in manifest["production_table_problem"]
+
+
+def test_field_selector_rejects_non_ascii_digits(tmp_path):
+    archive = _snapshot(tmp_path) / "raw/production/pdq/PDQ_DSV.zip"
+    with pytest.raises(ValueError, match="field number"):
+        field_month_volumes(archive, ["８５２８０３００"], ["202601"])

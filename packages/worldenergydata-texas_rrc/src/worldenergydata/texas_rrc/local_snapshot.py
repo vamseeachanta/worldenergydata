@@ -59,6 +59,7 @@ DATA_SETS_PAGE_URL = (
 # PDQ manual page 4: "Export Format  Delimited Text with } as the delimiter".
 PDQ_DELIMITER = "}"
 LEASE_TABLE = "OG_LEASE_CYCLE_DATA_TABLE"
+FIELD_TABLE = "OG_FIELD_CYCLE_DATA_TABLE"
 PDQ_ARCHIVE_RELATIVE = Path("raw") / "production" / "pdq" / "PDQ_DSV.zip"
 # ``snapshot_filename`` of ``wellbore_query`` in data/source_catalog.yml.
 WELLBORE_CSV_NAME = "OG_WELLBORE_EWA_Report.csv"
@@ -296,7 +297,7 @@ WELLBORE_FIELD_NOTES: dict[str, FieldDefinition] = {
 # not generally displayed on Railroad Commission documents."
 TEXAS_STATE_API_CODE = "42"
 _API8 = re.compile(r"\d{8}")
-_FIELD_NO = re.compile(r"\d{8}")
+_FIELD_NO = re.compile(r"[0-9]{8}")
 YYYYMM_PATTERN = re.compile(r"(?!0000)[0-9]{4}(?:0[1-9]|1[0-2])")
 # PDQ manual PDF p. 28 uses internal numbers 01–14, with 12 unused.
 _DISTRICT_NUMBERS = frozenset(f"{n:02}" for n in range(1, 15) if n != 12)
@@ -407,11 +408,14 @@ def iter_pdq_rows(
     sequence of column names. Names use letters, digits and underscores.
     Omit columns or pass an empty sequence for all columns. Validate row
     widths, lease keys and required months before selecting columns.
+    Field-cycle rows require FIELD_NO as exactly eight ASCII digits,
+    including any leading zeros (PDQ manual PDF pp. 12 and 30).
     """
     with zipfile.ZipFile(Path(archive_path)) as archive:
         member = _table_member(archive, table)
         name = Path(member).stem.upper()
         lease = name == LEASE_TABLE
+        field = name == FIELD_TABLE
         # PDQ manual PDF pp. 9 and 14 require the combined month. The field
         # and district tables (pp. 11-12) allow it to be blank.
         month_required = lease or name == "OG_COUNTY_CYCLE_DATA_TABLE"
@@ -420,13 +424,13 @@ def iter_pdq_rows(
         with archive.open(member) as raw:
             text = io.TextIOWrapper(raw, encoding="latin-1", newline="")
             reader = csv.reader(text, delimiter=PDQ_DELIMITER, quoting=csv.QUOTE_NONE)
-            header = next(reader, None)
-            if not header:
-                return
+            header = next(reader, [])
             _refuse_duplicate_columns(header, member)
             required = set(columns)
             if lease:
                 required.update(PDQLoader.DSV_LEASE_FIELD_MAPPING)
+            if field:
+                required.add("FIELD_NO")
             if month_required:
                 required.add("CYCLE_YEAR_MONTH")
             dated = "CYCLE_YEAR_MONTH" in header
@@ -446,6 +450,10 @@ def iter_pdq_rows(
                     raise SnapshotFormatError(
                         f"{member} line {line_no}: {len(row)} fields, "
                         f"header has {len(header)}"
+                    )
+                if field and not _FIELD_NO.fullmatch(row[index["FIELD_NO"]]):
+                    raise SnapshotFormatError(
+                        f"{member} line {line_no}: invalid FIELD_NO (expected 8 digits)"
                     )
                 if lease:
                     # PDQ manual p. 14. DISTRICT_NO is the internal numeric ID,
@@ -561,7 +569,7 @@ def field_month_volumes(
     archive_path: Path | str,
     field_numbers: Iterable[str],
     months: Iterable[str],
-) -> dict[tuple[str, str], dict[str, int]]:
+) -> dict[tuple[str, str], dict[str, int | None]]:
     """Return field-level volumes from ``OG_FIELD_CYCLE_DATA_TABLE``.
 
     Keys are ``(FIELD_NO, CYCLE_YEAR_MONTH)``; values hold oil and condensate
@@ -570,9 +578,9 @@ def field_month_volumes(
     them leaves a volume blank (the manual allows null volumes) that
     volume's sum is unknown and is ``None``, never a partial sum.
 
-    Accepted input: ``field_numbers`` 8-digit text; ``months`` ``YYYYMM``
-    text with month 01-12. Anything else raises ``TypeError`` (not text) or
-    ``ValueError`` (malformed text).
+    Accept a ZIP path (Path or text) and two iterables of text. Each field
+    number must have eight ASCII digits. Each month must be a valid YYYYMM.
+    Refuse invalid field identifiers in the source before selecting rows.
     """
     fields = set(_checked_texts(field_numbers, _FIELD_NO, "field number"))
     wanted_months = set(_checked_texts(months, YYYYMM_PATTERN, "month (YYYYMM)"))
@@ -585,7 +593,7 @@ def field_month_volumes(
     result: dict[tuple[str, str], dict[str, int | None]] = {}
     rows = iter_pdq_rows(
         archive_path,
-        "OG_FIELD_CYCLE_DATA_TABLE",
+        FIELD_TABLE,
         ("FIELD_NO", "FIELD_NAME", "CYCLE_YEAR_MONTH", *volume_columns),
     )
     for row in rows:
@@ -983,7 +991,7 @@ def production_record_count(inventory: Mapping[str, Any]) -> int | None:
 
 CHECKED_TABLES = (
     "OG_DISTRICT_CYCLE_DATA_TABLE",
-    "OG_FIELD_CYCLE_DATA_TABLE",
+    FIELD_TABLE,
     "OG_WELL_COMPLETION_DATA_TABLE",
     "OG_LEASE_CYCLE_DATA_TABLE",
 )
@@ -1201,22 +1209,26 @@ def module_status(inventory: Mapping[str, Any], as_of: str) -> dict[str, Any]:
     ``success`` needs a ``downloaded`` production manifest and the
     ``PDQ_DSV.zip`` archive on disk holding ``OG_LEASE_CYCLE_DATA_TABLE``
     with a usable first row in a quick inventory and a complete lease
-    check in a counted inventory. Missing production or an unmatched manifest gives
+    check in a counted inventory. A reported field table problem,
+    missing production or an unmatched manifest gives
     ``error`` and ``missing``. A snapshot retrieved after ``as_of`` is
     ``unavailable`` and also ``error``.
 
     Accepted input: ``inventory`` as ``build_inventory`` returns it;
     ``as_of`` ISO 8601 text (checked by ``snapshot_freshness``).
     """
-    lease_problem = _lease_table_problem(inventory)
+    production_problem = _lease_table_problem(inventory)
+    for check in inventory.get("checks", []):
+        if check.get("table") == FIELD_TABLE:
+            production_problem = production_problem or check.get("problem")
     unreadable = inventory.get("manifests", {}).get("unreadable")
-    if unreadable and lease_problem is None:
-        lease_problem = "unreadable download manifests: " + ", ".join(
+    if unreadable and production_problem is None:
+        production_problem = "unreadable download manifests: " + ", ".join(
             unreadable["manifests"]
         )
     pdq_source = inventory["sources"]["production_pdq"]
     pdq_manifest = inventory.get("manifests", {}).get("production_pdq", {})
-    archive_present = "pdq" in pdq_source and lease_problem is None
+    archive_present = "pdq" in pdq_source and production_problem is None
     downloaded = pdq_manifest.get("status") == "downloaded"
     retrieved = pdq_manifest.get("retrieved_at") if downloaded else None
     # The manifest's retrieval time survives a copy; a file time may not.
@@ -1250,7 +1262,7 @@ def module_status(inventory: Mapping[str, Any], as_of: str) -> dict[str, Any]:
         ),
         "source_extract_date": date_range.get("OIL_EXTRACT_DATE"),
         "production_archive_present": "pdq" in pdq_source,
-        "production_table_problem": lease_problem,
+        "production_table_problem": production_problem,
         "freshness_status": status,
         "age_days": age,
         "as_of": as_of,

@@ -3,6 +3,8 @@
 The raw files are outside git. Counts, checksums and extract dates below come
 from the saved inventory. They have not been independently rechecked against
 the raw files. The field comparisons use saved query results.
+The saved checks predate validation of field identifiers and combined months.
+Whether the raw rows pass those checks remains unconfirmed.
 
 | File | What it holds | Written by |
 |---|---|---|
@@ -115,6 +117,14 @@ In `OG_DISTRICT_CYCLE` and `OG_FIELD_CYCLE` (PDF pages 11 and 12), it fills
 a blank combined month from the required year and month. Any supplied
 combined month must agree with those parts. Repeated column names are
 rejected before summing volumes.
+
+The PDQ manual requires an eight-digit `FIELD_NO` in `OG_FIELD_CYCLE`
+(PDF pages 12 and 30). The reader preserves leading zeros and checks for
+exactly eight ASCII digits before selecting fields, months or columns.
+If the column is missing or a value is blank or malformed, `check-published`
+stops before writing a comparison. With `--check-tables`, `snapshot-status`
+reports the field table problem in place of its totals and writes `error`
+and `missing` in the manifest. Lease rows may omit the value (PDF page 14).
 
 Internal district numbers run from `01` to `14`.
 The Commission marks `12` unused and `07` oil-only. The single `GP_DATE_RANGE_CYCLE_DATA_TABLE` row
