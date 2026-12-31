@@ -1,5 +1,5 @@
 # ABOUTME: Unit tests for URL-based BSEE incidents importer
-# ABOUTME: Tests download from public APDRawData.zip and in-memory processing
+# ABOUTME: Tests download from public IncInvRawData.zip and in-memory processing
 
 from datetime import datetime
 from unittest.mock import MagicMock, Mock, patch
@@ -69,7 +69,7 @@ class TestBSEEIncidentsImporterURL:
         assert importer.db_session == db_session
         assert (
             importer.BSEE_INCIDENT_DATA_URL
-            == "https://www.data.bsee.gov/Other/Files/IncidentInvestigationsRawData.zip"
+            == "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip"
         )
         assert importer.use_optimized is True
         assert hasattr(importer, "scraper")
@@ -106,7 +106,7 @@ class TestBSEEIncidentsImporterURL:
 
             # Verify scraper was called with correct URL
             mock_download.assert_called_once_with(
-                "https://www.data.bsee.gov/Other/Files/IncidentInvestigationsRawData.zip",
+                "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip",
                 data_type="default",
             )
 
