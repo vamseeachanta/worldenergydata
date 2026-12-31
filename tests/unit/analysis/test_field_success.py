@@ -315,6 +315,7 @@ def test_sixty_month_sales_keep_costs_and_reject_incomplete_windows(monkeypatch)
                 distance=None,
                 experience=0,
                 reservoir=None,
+                status="Producing",
             )
         ],
         index=[2],
@@ -330,8 +331,9 @@ def test_sixty_month_sales_keep_costs_and_reject_incomplete_windows(monkeypatch)
     prices = pd.DataFrame(dict(oil=1.0, gas=1.0, nok=1.0), index=range(1999, 2006))
     prices.at[2005, "oil"] = 3
 
-    def run(rows):
+    def run(rows, status="Producing"):
         monthly = study.norway_months(rows)
+        norway["status"] = status
         return next(study.investment_panel(None, norway, spend, prices, monthly))
 
     result = run(raw)
@@ -349,6 +351,57 @@ def test_sixty_month_sales_keep_costs_and_reject_incomplete_windows(monkeypatch)
     raw.loc[11, "prfPrdOilNetMillSm3"] = 0
     raw.loc[0, "prfPrdOilNetMillSm3"] = 1
     assert run(raw)["calendar_months"] == 60
+
+    # Reports stop in May 2003 (rows 0-40). Only a shut-down field counts the
+    # later months as zero sales: 1 MSm3 in December 2000 = 6.2898 MMbbl.
+    ended = raw.loc[:40].copy()
+    ended.loc[[0, 11], "prfPrdOilNetMillSm3"] = [0, 1]
+    assert pd.isna(run(ended)["positive60_real"])
+    for row in (run(ended, "Shut down"),):
+        assert row["calendar_months"] == 49
+        assert row["positive60_real"] == row["positive60_fixed"] == 0
+        assert row["spend60_real"] == pytest.approx(6.2898 / 1.1 - 10)
+        assert row["spend60_fixed"] == pytest.approx(6.2898 / 1.1 - 10)
+    # A gap before the last report still leaves the window incomplete.
+    assert pd.isna(run(ended.drop(30), "Shut down")["positive60_real"])
+
+
+def test_sixty_month_window_refuses_inputs_outside_its_domain():
+    from scripts.cost import field_success as study
+
+    months = pd.period_range("2000-01", periods=60, freq="M")
+    monthly = pd.DataFrame(dict(code="2", month=months, oil=1.0, liquids=1.0, gas=0.0))
+    costs = pd.Series([1.0], index=[1999])
+    prices = pd.DataFrame(dict(oil=1.0, gas=1.0), index=range(1999, 2005))
+    good = dict(
+        monthly=monthly,
+        field=2,
+        start=2000,
+        approval=1999,
+        costs=costs,
+        prices=prices,
+        status="Producing",
+    )
+    # 12 MMbbl a year at $1, discounted 1-5 years to 1999, less $1 paid in 1999.
+    expected = sum(12 / 1.1**t for t in range(1, 6)) - 1
+    assert study.equal_window(**good)["spend60_real"] == pytest.approx(expected)
+    numpy_ints = dict(field=np.int32(2), start=np.int32(2000), approval=np.int64(1999))
+    assert study.equal_window(**{**good, **numpy_ints})["positive60_real"] == 1
+    assert study.equal_window(**{**good, "field": "2"})["positive60_real"] == 1
+    bad = {
+        key: [*INVALID_INPUTS, 2000.0, pd.NaT, pd.NA]
+        for key in ("field", "start", "approval", "status")
+    }
+    bad["field"] += [0, -2, "2.0", " 2"]
+    bad["start"] += [1991, 2021, "2000"]
+    bad["approval"] += [1991, "1999"]
+    bad["status"] += [1, "shut down", "Shut down ", ""]
+    for key in ("monthly", "costs", "prices"):
+        bad[key] = [None, np.nan, "bad", monthly.drop(columns="gas")[:0]]
+    for key, values in bad.items():
+        for value in values:
+            with pytest.raises(ValueError, match="60-month|tables"):
+                study.equal_window(**{**good, key: value})
 
 
 def test_monthly_fetch_reads_past_the_sodir_page_limit(monkeypatch, tmp_path):
@@ -413,7 +466,8 @@ def test_calendar_power_is_limited_even_with_one_complete_predictor():
     "required",
     [
         "No tested factor met the adjusted significance threshold for five-year gross capital coverage. The small samples leave substantial predictive effects unresolved.",
-        "| 60 months from startup | 56/74 | 60/74 |",
+        "| 60 months from startup | 56/76 | 60/76 |",
+        "last reports in May 2018 and July 2017",
         "| Startup year plus four | 53/76 | 58/76 |",
         "49 to 60 months (median 54.5)",
         "80% power only for an odds ratio near 0.28 per standard deviation",

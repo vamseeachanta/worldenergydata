@@ -6,14 +6,14 @@ No tested factor met the adjusted significance threshold for five-year gross cap
 
 | Sales window | Historical prices | Approval-year prices |
 |---|---:|---:|
-| 60 months from startup | 56/74 | 60/74 |
+| 60 months from startup | 56/76 | 60/76 |
 | Startup year plus four | 53/76 | 58/76 |
 
 The **headline test** uses the original 76-field calendar sample. It counts sales through December of the fourth year after startup, giving 49 to 60 months (median 54.5). The median margins were +$836m at historical prices and +$698m at approval-year prices.
 
-The **60-month comparison** starts with the first positive liquids or gas month in the startup year and includes reported shut-ins. Of the 76 fields, 74 had complete monthly histories. Brynhild and Jette had gaps. The rebuild discounts sales by calendar year and keeps reported investment fixed from first spend through startup year plus four. Extra sales months can therefore extend beyond the investment cutoff. The field mix also changes, so the difference in counts cannot isolate the effect of time alone.
+The **60-month comparison** starts with the first positive liquids or gas month in the startup year and includes reported shut-ins. All 76 fields are in both rows. Brynhild and Jette shut down before month 60, with last reports in May 2018 and July 2017; Sodir lists both as shut down, so their later months count as zero sales. Neither covered capital in either window. Like for like, the longer window adds 3 fields at historical prices (69.7% to 73.7%) and 2 at approval-year prices (76.3% to 78.9%). The rebuild discounts sales by calendar year and keeps reported investment fixed from first spend through startup year plus four. Extra sales months can therefore extend beyond the investment cutoff, so the difference in counts is a sensitivity, not the effect of time alone.
 
-The second reader also prorated investment for those extra months. That calculation required another year of investment data for Dvalin and Skogul, which was unavailable. Among the remaining 72 fields, 54 covered capital at historical prices and 59 at approval-year prices.
+The second reader also prorated investment for those extra months. That calculation required another year of investment data for Dvalin and Skogul, which was unavailable. Among the other 72 fields, which also left out Brynhild and Jette, 54 covered capital at historical prices and 59 at approval-year prices.
 
 **Power was limited.** For the 53 of 76 historical outcomes, a simulation reached about 80% power only for an odds ratio near 0.28 per standard deviation of predictor rank. This illustrates how large an effect could escape detection. The simulation uses one complete predictor without ties, draws logistic outcomes conditional on 53 covered fields and repeats the adjusted prediction test. It does not estimate power for the smaller samples.
 

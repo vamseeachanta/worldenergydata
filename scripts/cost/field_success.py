@@ -23,6 +23,8 @@ Production and approvals
     Layer 7300 gives saleable products. Use the first plan approval or
     exemption in 7112 and the operator at that date in 7110. Experience
     counts earlier approvals for that operator in the sea area (7100).
+    For the 60-month window, a field 7100 lists as shut down has zero
+    sales after its last monthly report.
     The Gulf proxy counts earlier sanction years' projects by operator
     in the register. Operator name changes can shorten these histories.
     In 7102 take the first named geological interval and the stated
@@ -363,10 +365,14 @@ HOSTS = {
 
 
 def norwegian_factors(directory, fields):
-    areas = facts(directory, 7100).set_index("fldNpdidField").fldMainArea
-    factors = first_approvals(facts(directory, 7112), facts(directory, 7110), areas)
+    listing = facts(directory, 7100).set_index("fldNpdidField", verify_integrity=True)
+    factors = first_approvals(
+        facts(directory, 7112), facts(directory, 7110), listing.fldMainArea
+    )
     fields = fields.set_index("field_id", verify_integrity=True)
     factors = fields.join(factors)
+    # Current activity. A shut-down field's sales after its last report are zero.
+    factors["status"] = listing.fldCurrentActivitySatus.reindex(factors.index)
     descriptions = facts(directory, 7102)
     for heading in ("Reservoir", "Development"):
         section = descriptions[descriptions.fldDescriptionHeading == heading]
@@ -499,8 +505,37 @@ def matched_projects(directory, promised, register, norway, markets, norwegian_m
         yield row
 
 
-def equal_window(monthly, field, start, approval, costs, prices):
-    """Change only the sales horizon. An incomplete field retains its calendar row."""
+STATUSES = ("Producing", "Shut down", "Approved for production")
+
+
+def equal_window(monthly, field, start, approval, costs, prices, status):
+    """Change only the sales horizon. An incomplete field retains its calendar row.
+
+    field is a positive Sodir field ID (integer or decimal text). start and
+    approval are integer years from 1992 to 2020. status is one of STATUSES,
+    the field's current activity in Sodir layer 7100. For a shut-down field,
+    months after its last report count as zero sales; a gap before the last
+    report still leaves the window incomplete. monthly comes from
+    norway_months, costs is annual and prices is indexed by year.
+    """
+    try:
+        ValidationRules.validate_data_type(field, "field", DataType.INTEGER)
+        ValidationRules.validate_range(field, "field", min_value=1)
+        for key, value in (("start", start), ("approval", approval)):
+            ValidationRules.validate_data_type(value, key, DataType.INTEGER)
+            ValidationRules.validate_allowed_values(value, key, list(range(1992, 2021)))
+        ValidationRules.validate_data_type(status, "status", DataType.STRING)
+        ValidationRules.validate_allowed_values(status, "status", list(STATUSES))
+    except ValidationError as exc:
+        raise ValueError("invalid 60-month window input") from exc
+    if (
+        not isinstance(monthly, pd.DataFrame)
+        or not {"code", "month", "oil", "liquids", "gas"}.issubset(monthly.columns)
+        or not isinstance(costs, pd.Series)
+        or not isinstance(prices, pd.DataFrame)
+        or not {"oil", "gas"}.issubset(prices.columns)
+    ):
+        raise ValueError("expected monthly, cost and price tables")
     result = dict(
         calendar_months=np.nan,
         spend60_fixed=np.nan,
@@ -514,6 +549,18 @@ def equal_window(monthly, field, start, approval, costs, prices):
     if pd.isna(first):
         return result
     result["calendar_months"] = 61 - first.month
+    last, end = rows.month.max(), first + 59
+    if status == "Shut down" and last < end:
+        ceased = pd.period_range(last + 1, end, freq="M")
+        rows = pd.concat(
+            [
+                rows,
+                pd.DataFrame(
+                    dict(code=str(field), month=ceased, oil=0.0, liquids=0.0, gas=0.0)
+                ),
+            ],
+            ignore_index=True,
+        )
     window = production_window(rows, str(field), str(first), 5)
     if window is None:
         return result
@@ -572,7 +619,9 @@ def investment_panel(directory, norway, spend, prices, monthly=None):
             positive_fixed=int(pair[0] > 0),
             positive_real=int(pair[1] > 0),
             **(
-                equal_window(monthly, field, start, int(r.approval), costs, prices)
+                equal_window(
+                    monthly, field, start, int(r.approval), costs, prices, r.status
+                )
                 if monthly is not None
                 else {}
             ),
