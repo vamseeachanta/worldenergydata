@@ -115,7 +115,9 @@ class PublicCase:
 def _statement(raw: Any, where: str) -> Statement:
     if not isinstance(raw, dict) or set(raw) != {"statement", "page"}:
         raise ValueError(f"{where}: needs exactly 'statement' and 'page'")
-    text = str(raw["statement"]).strip()
+    if not isinstance(raw["statement"], str):
+        raise ValueError(f"{where}: statement must be text")
+    text = raw["statement"].strip()
     if not text:
         raise ValueError(f"{where}: empty statement")
     if len(text.split()) > MAX_STATEMENT_WORDS:
@@ -182,7 +184,7 @@ def parse_case(raw: dict) -> PublicCase:
         equipment_subclass=raw.get("equipment_subclass", NOT_STATED),
         date=_date(raw["date"], f"{where} date"),
         location=str(raw["location"]),
-        area_block=str(raw.get("area_block", "")).strip(),
+        area_block=str(raw.get("area_block") or "").strip(),
         facility_type=str(raw["facility_type"]),
         authority=str(raw["authority"]),
         title=str(raw["title"]),
