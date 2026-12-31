@@ -1531,7 +1531,7 @@ modules:
       path: data/modules/hse/equipment_failures/offshore_equipment_failures.csv
       format: csv
       description: Offshore equipment failure reports
-      row_count: 1069
+      row_count: 477
       source: equipment_failures/manifest.json
       last_refreshed: '2026-12-19'
       status: draft

@@ -66,7 +66,7 @@ def export_incident_data_to_csv(df: pd.DataFrame, incident_type: str, output_dir
     # Fill numeric columns
     for col in ['fatalities', 'injuries']:
         if col in export_df.columns:
-            export_df[col] = export_df[col].fillna(0).astype(int)
+            export_df[col] = export_df[col].astype('Int64')
 
     # Fill string columns
     for col in ['severity', 'location', 'source', 'incident_type']:
