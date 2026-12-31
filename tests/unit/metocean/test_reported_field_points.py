@@ -65,6 +65,29 @@ def test_demosath_storm_values_are_reported_not_verified(data):
     }
 
 
+def test_diane_sources_do_not_verify_demosath_measurements(data):
+    row = _demosath(data)
+    sources = {s["url"]: s for s in row["primary_source_search"]["checked"]}
+    regional = sources[
+        "https://www.aemet.es/es/conocermas/borrascas/2026-2027/estudios_e_impactos/diane"
+    ]
+    assert regional["publisher"] == "AEMET"
+    assert regional["scope"] == "regional observations"
+    assert "Bilbao-Vizcaya" in regional["finding"]
+    assert "Matxitxako" in regional["finding"]
+
+    article = sources[
+        "https://www.windtech-international.com/product-news/"
+        "demosath-platform-withstands-13-75-metre-waves-during-storm-diane"
+    ]
+    assert article["scope"] == "secondary report"
+    for source in (regional, article):
+        assert source["retrieval_date"] == "2026-12-30"
+        assert source["source_licence"]
+        assert source["url"] != row["source_url"]
+    assert row["status"] == REPORTED
+
+
 def test_unknown_metadata_is_marked_unknown(data):
     row = _demosath(data)
     for key in (

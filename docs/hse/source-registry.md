@@ -1,6 +1,10 @@
 # HSE source registry and authority correction
 
-The weekly incident job uses BSEE, OSHA and EPA data. [UK HSE offshore
+The incident database holds BSEE, OSHA and EPA data. The weekly incident job
+downloads only BSEE incident investigations and incidents of noncompliance
+(INCs) to `raw/bsee`. OSHA and EPA updates are manual.
+
+[UK HSE offshore
 statistics](uk-offshore-statistics.md) are held separately from the incident
 database and enforcement notices. The registry
 records source identity, stated terms, access and storage restrictions for
