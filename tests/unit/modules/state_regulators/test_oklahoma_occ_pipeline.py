@@ -224,7 +224,7 @@ def test_unusable_download_preserves_workbook(existing, monkeypatch, case):
     assert list(existing.parent.iterdir()) == [existing]
 
 
-@pytest.mark.parametrize("damage", ["missing", "truncated"])
+@pytest.mark.parametrize("damage", ["missing", "truncated", "empty"])
 def test_unreadable_worksheet_preserves_workbook(existing, monkeypatch, damage):
     original = existing.read_bytes()
     buffer = io.BytesIO()
@@ -234,7 +234,12 @@ def test_unreadable_worksheet_preserves_workbook(existing, monkeypatch, damage):
             if name == "xl/worksheets/sheet1.xml":
                 if damage == "missing":
                     continue
-                data = data[: data.index(b"</sheetData>")]
+                if damage == "truncated":
+                    data = data[: data.index(b"</sheetData>")]
+                else:
+                    start = data.index(b"<sheetData>")
+                    end = data.index(b"</sheetData>")
+                    data = data[:start] + b"<sheetData>" + data[end:]
             target.writestr(name, data)
     payload = buffer.getvalue()
     _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})

@@ -155,6 +155,11 @@ def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series
                 # A component missing from the text is filled from ``default``:
                 # two different defaults disagree unless a full date is stated.
                 try:
+                    # dateutil carries excess offset minutes into the hour.
+                    if re.search(r"[+-]\d{1,2}:[6-9]\d\b", text) or re.search(
+                        r"[Tt\s]\d.*[+-]\d{2}[6-9]\d\b", text
+                    ):
+                        raise ValueError("Invalid offset minutes")
                     first, second = (
                         parse_date(text, default=default)
                         for default in (datetime(2000, 1, 1), datetime(2001, 2, 2))
@@ -183,7 +188,10 @@ def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series
             except (ValueError, OverflowError):
                 date = pd.NaT
         dates.append(date)
-    return pd.Series(pd.DatetimeIndex(dates), index=values.index, name=values.name)
+    # Some timestamps fit Python datetime but exceed pandas' nanosecond range.
+    return pd.Series(
+        pd.to_datetime(dates, errors="coerce"), index=values.index, name=values.name
+    )
 
 
 def read_completion_workbook(path: str | Path) -> pd.DataFrame:

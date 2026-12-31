@@ -451,7 +451,7 @@ def validate_uwi(
         worldenergydata canada validate-uwi "102113600605W4 2"
     """
     try:
-        # DLS components and Alberta event codes: AER, UWI Description, pp. 2-5.
+        # DLS components and Alberta codes: AER, UWI Description, pp. 2-9.
         # https://static.aer.ca/prd/documents/applications/UWI-Description.pdf
         cleaned = uwi.replace("/", "").replace("-", "").replace(" ", "").upper()
         errors = []
@@ -467,32 +467,37 @@ def validate_uwi(
                 cleaned[14:].removeprefix("0") if len(cleaned) == 16 else cleaned[14:]
             ),
         }
-        if not 14 <= len(cleaned) <= 16:
-            errors.append("DLS UWI must contain 14 to 16 characters")
+        if len(cleaned) not in (15, 16):
+            errors.append("DLS UWI must contain 15 or 16 characters")
         if validation_result["survey_system"] != "1":
             errors.append("Invalid DLS survey system")
-        if not re.fullmatch("[0-9]{2}", validation_result["location_exception"]):
+        meridian = validation_result["meridian"]
+        alberta = meridian in {"W4", "W5", "W6"}
+        exception = validation_result["location_exception"]
+        # Numeric, oil sands, quadrant/road allowance and water source codes.
+        pattern = (
+            r"00|0[2-9]|[1-9][0-9]|[A-H][A-HJ-NP-Z]|[A-DSW][02-9]|[FO][1-9]"
+            if alberta
+            else r"[0-9]{2}"
+        )
+        if not re.fullmatch(pattern, exception):
             errors.append("Invalid location exception")
 
-        # Same DLS bounds as UWIParser.DLS_VALID_RANGES in the Canada package.
+        max_range = {"W4": 30, "W5": 30, "W6": 14}.get(meridian, 34)
         for component, maximum in (
             ("lsd", 16),
             ("section", 36),
             ("township", 126),
-            ("range", 34),
+            ("range", max_range),
         ):
             value = validation_result[component]
             if not re.fullmatch("[0-9]+", value) or not 1 <= int(value) <= maximum:
                 errors.append(f"Invalid {component}: '{value}' (must be 1-{maximum})")
 
-        meridian = validation_result["meridian"]
         if not re.fullmatch("[WE][1-6]", meridian):
             errors.append(f"Invalid meridian: '{meridian}'")
         event = validation_result["event_sequence"]
-        if event and (
-            not re.fullmatch("[0-9]", event)
-            or (event == "1" and meridian in {"W4", "W5", "W6"})
-        ):
+        if not re.fullmatch("[02-9]" if alberta else "[0-9]", event):
             errors.append(f"Invalid event sequence: '{event}'")
 
         # Display results

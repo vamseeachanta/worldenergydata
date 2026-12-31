@@ -267,7 +267,10 @@ def earliest_per_well(frame: pd.DataFrame) -> pd.DataFrame:
 
     def sort_key(column):
         if column.name == "test_date":
-            return pd.to_datetime(column, format="mixed", errors="coerce", utc=True)
+            # Parse YYYYMMDD as calendar text, never as nanoseconds since 1970.
+            return pd.to_datetime(
+                column.astype("string"), format="mixed", errors="coerce", utc=True
+            )
         return column
 
     ordered = usable.sort_values(sort_columns, key=sort_key)

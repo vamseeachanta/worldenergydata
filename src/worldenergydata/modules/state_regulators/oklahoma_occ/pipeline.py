@@ -6,10 +6,12 @@ import argparse
 import hashlib
 import json
 import zlib
+from contextlib import closing
 from datetime import datetime, timezone
 from os import PathLike
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile, ZipFile
 
 import yaml
@@ -50,7 +52,8 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
     the part sent, so it cannot show the file is complete), carries no
     ``Content-Range``, matches any ``Content-Length``, passes
     ``validate_response`` and opens as a workbook whose every member passes
-    its ZIP CRC check. Otherwise ``OSError`` is raised and the previous file
+    its ZIP CRC check. The active sheet must contain data and all its rows
+    must be readable. Otherwise ``OSError`` is raised and the previous file
     is left unchanged.
     """
     if not isinstance(url, str):
@@ -90,10 +93,22 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
                 damaged = archive.testzip()
             if damaged is not None:
                 raise BadZipFile(f"CRC check failed for {damaged}")
-            load_workbook(pending, read_only=True).close()
+            # Read-only mode defers worksheet parsing until row iteration.
+            with closing(load_workbook(pending, read_only=True, data_only=True)) as book:
+                sheet = book.active
+                if sheet not in book.worksheets:
+                    raise ValueError("Missing active worksheet")
+                sheet.reset_dimensions()
+                has_data = False
+                for row in sheet.iter_rows(values_only=True):
+                    if not has_data:
+                        has_data = any(value is not None for value in row)
+                if not has_data:
+                    raise ValueError("Empty active worksheet")
         except (
             ValueError,
             BadZipFile,
+            ParseError,
             KeyError,
             OSError,
             EOFError,
