@@ -1,76 +1,59 @@
-# ABOUTME: URL-based BSEE incident importer using public incident investigation data
-# ABOUTME: Downloads from BSEE public API and processes incident investigation records in memory
+"""Download BSEE incident investigations and map the investigation table."""
 
-from typing import Any, Dict, List
-
-from worldenergydata.bsee.data.processors.in_memory import MemoryProcessor
 from worldenergydata.bsee.data.scrapers.bsee_web import BSEEWebScraper
-from worldenergydata.common.logging import get_logger
-from worldenergydata.hse.importers.bsee_incidents_importer import (
-    BSEEIncidentsImporter,
+from worldenergydata.hse.acquirers.bsee_acquirer import BSEE_DATASETS
+from worldenergydata.hse.importers._bsee_archive import ArchiveProcessor
+from worldenergydata.hse.importers.bsee_incidents_importer import BSEEIncidentsImporter
+from worldenergydata.hse.importers.bsee_incinv_importer import (
+    INCINV_FILENAME,
+    BSEEIncInvImporter,
 )
-
-logger = get_logger(__name__)
 
 
 class BSEEIncidentsImporterURL(BSEEIncidentsImporter):
-    """
-    URL-based variant of BSEEIncidentsImporter.
+    """Reuse the file classifications with order-independent investigation IDs."""
 
-    Downloads HSE incident investigation data from the BSEE public data portal.
-    All normalization, validation, and persistence logic is inherited from
-    parent class.
+    # Only investigations can lack classification evidence in this feed.
+    VALID_INCIDENT_TYPES = BSEEIncidentsImporter.VALID_INCIDENT_TYPES | {"unknown"}
+    VALID_SEVERITY_LEVELS = BSEEIncidentsImporter.VALID_SEVERITY_LEVELS | {"unknown"}
 
-    Public Data Source:
-        https://www.data.bsee.gov/Other/DataTables/IncidentInvestigations.aspx
-        - Incident investigation records reported under 30 CFR 250.188
-        - Updated regularly by BSEE
-        - Typical file size: 5-15 MB compressed
-
-    TODO: The exact raw data download URL for incident investigations should be
-        confirmed from https://www.data.bsee.gov/Other/DataTables/IncidentInvestigations.aspx
-        as BSEE may change their file hosting paths. The current URL follows the
-        standard BSEE naming convention for raw data downloads.
-
-    Usage:
-        importer = BSEEIncidentsImporterURL(db_session)
-        stats = importer.import_data()
-        logger.info(f"Imported: {stats['imported_count']}, Skipped: {stats['skipped_count']}")
-    """
-
-    # Incident investigation raw data (not APDRawData.zip which is well permit data)
-    BSEE_INCIDENT_DATA_URL = (
-        "https://www.data.bsee.gov/Other/Files/IncidentInvestigationsRawData.zip"
-    )
+    BSEE_INCIDENT_DATA_URL = BSEE_DATASETS["incident_investigations"]
 
     def __init__(self, db_session, use_optimized: bool = True):
-        """
-        Initialize URL-based BSEE incidents importer.
-
-        Args:
-            db_session: SQLAlchemy database session
-            use_optimized: Whether to use optimized processing for large files (default True)
-        """
         super().__init__(db_session, csv_file_path=None)
         self.use_optimized = use_optimized
         self.scraper = BSEEWebScraper()
-        self.processor = MemoryProcessor(use_optimized=use_optimized)
+        mapper = BSEEIncInvImporter(".")
 
-    def fetch_data(self) -> List[Dict[str, Any]]:
-        """
-        Fetch raw incident investigation data from BSEE public API.
+        def investigations(row, suffix):
+            """Map a stripped investigation row and stable numeric suffix."""
+            record = mapper._normalize_row(row, suffix)
+            if record is None:
+                raise ValueError(f"Invalid DATE_OCCURRED in {INCINV_FILENAME}")
+            return [record]
 
-        Downloads incident investigation raw data from BSEE, extracts contents
-        in memory, and returns records as list of dictionaries.
+        self.processor = ArchiveProcessor(
+            INCINV_FILENAME,
+            {"DATE_OCCURRED", "ACCIDENT_TYPE", "AREA_BLOCK", "LEASE_NUMBER"},
+            investigations,
+            use_optimized,
+            identity_fields=(
+                "DATE_OCCURRED",
+                "MILITARY_TIME",
+                "LEASE_NUMBER",
+                "AREA_BLOCK",
+                "ACCIDENT_TYPE",
+                "PANEL_DISTRICT",
+            ),
+        )
 
-        Returns:
-            List of dictionaries containing raw incident investigation data
+    def normalize_data(self, raw_data):
+        normalized = super().normalize_data(raw_data)
+        normalized["investigation_status"] = raw_data.get("investigation_status")
+        return normalized
 
-        Raises:
-            ValueError: If download fails after all retries
-            RuntimeError: If ZIP extraction or processing fails
-        """
-        # Download ZIP file to memory
+    def fetch_data(self) -> list[dict]:
+        """Read the primary investigation table from IncInvRawData.zip."""
         zip_data = self.scraper.download_zip_to_memory(
             self.BSEE_INCIDENT_DATA_URL, data_type="default"
         )
@@ -80,26 +63,8 @@ class BSEEIncidentsImporterURL(BSEEIncidentsImporter):
                 f"Failed to download data from {self.BSEE_INCIDENT_DATA_URL}"
             )
 
-        # Process ZIP contents in memory using generic processor
-        # Incident investigation data is not well/production/WAR specific
-        processed_data = self.processor.process_zip_in_memory(zip_data)
-
-        # Convert DataFrames to list of dictionaries for BaseImporter compatibility
         records = []
-        for _filename, file_data in processed_data.items():
-            if isinstance(file_data, dict) and "data" in file_data:
-                df = file_data["data"]
-            else:
-                df = file_data
-            file_records = df.to_dict("records")
-            records.extend(file_records)
-
+        for table in self.processor.process_zip_in_memory(zip_data).values():
+            frame = table["data"] if isinstance(table, dict) else table
+            records.extend(frame.to_dict("records"))
         return records
-
-    # normalize_data() inherited unchanged from BSEEIncidentsImporter
-    # Performs field mapping:
-    #   - incident_id → bsee_incident_id
-    #   - incident_date (string) → incident_date (datetime)
-    #   - operator_name → operator
-    #   - facility → facility_name
-    #   - lat/lon (string) → latitude/longitude (float)

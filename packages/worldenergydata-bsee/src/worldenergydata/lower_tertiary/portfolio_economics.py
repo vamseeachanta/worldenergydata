@@ -91,6 +91,7 @@ class PortfolioEconomicsRun:
     timestamp_utc: str = field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )
+    royalty_rate: float = DEFAULT_FEDERAL_ROYALTY
 
     def to_summary_frame(self) -> pd.DataFrame:
         """Compact table — one row per field, no nested sensitivity/citations."""
@@ -426,6 +427,7 @@ def run_portfolio(
         reinvestment_rate=reinvestment_rate,
         oil_price_usd_per_bbl=oil_price_usd_per_bbl,
         sensitivity_prices=tuple(float(p) for p in sensitivity_prices),
+        royalty_rate=royalty_rate,
         project_years=project_years,
         plateau_years=plateau_years,
         annual_decline=annual_decline,

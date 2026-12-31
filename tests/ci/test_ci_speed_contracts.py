@@ -48,14 +48,18 @@ def test_lint_checks_only_changed_python_under_the_linted_trees(tmp_path):
     }
 
 
-def test_lint_skips_what_a_full_tree_run_would_skip(tmp_path):
-    _touch(tmp_path, "src/build/a.py", "tests/.venv/b.py", "src/ignored.py")
-    result = lint.select(
-        ["src/build/a.py", "tests/.venv/b.py", "src/ignored.py"],
-        {"src/ignored.py"},
-        tmp_path,
-    )
-    assert result["mode"] == "none"
+def test_flake8_checks_black_exclusions_and_tracked_ignored_files(tmp_path):
+    paths = ["src/build/a.py", "src/_build/rates.py", "src/ignored.py"]
+    changed = paths + ["tests/.venv/b.py", "src/.venv/c.py"]
+    _touch(tmp_path, *changed)
+    result = lint.select(changed, {"src/ignored.py"}, tmp_path)
+    assert result == {"mode": "changed", "format": [], "flake8": paths}
+
+
+def test_flake8_applies_its_own_exclusions(tmp_path):
+    paths = ["src/__pycache__/a.py", "src/demo.egg-info/b.py"]
+    _touch(tmp_path, *paths)
+    assert lint.select(paths, set(), tmp_path)["flake8"] == []
 
 
 @pytest.mark.parametrize("path", sorted(lint.FULL_LINT_PATHS))
@@ -74,7 +78,7 @@ def test_wide_changes_lint_the_full_tree(tmp_path):
 def test_lint_selector_cli_writes_nul_lists(tmp_path):
     _touch(tmp_path, "src/a b.py", "tests/t.py")
     changed = tmp_path / "changed.txt"
-    changed.write_text("src/a b.py\ntests/t.py\n", encoding="utf-8")
+    changed.write_bytes(b"src/a b.py\0tests/t.py\0")
     out = tmp_path / "out"
     result = subprocess.run(
         [
@@ -366,6 +370,42 @@ def _overlaps(matrix: dict) -> list[tuple[str, str]]:
         for b in targets[i + 1 :]
         if a == b or a.startswith(b + "/") or b.startswith(a + "/")
     ]
+
+
+@pytest.mark.parametrize("fast", [False, True])
+def test_audit_suite_covers_the_always_on_curation_test_once(fast):
+    matrix = selector.to_matrix(
+        ["tests/unit/audit/test_curation_report.py"], ROOT, fast=fast
+    )
+    targets = [t for shard in matrix["include"] for t in shard["targets"].split()]
+    assert "tests/unit/audit" in targets
+    assert not _overlaps(matrix)
+
+
+def test_matrix_requires_relative_paths_directory_and_boolean_mode(tmp_path):
+    import numpy as np
+
+    invalid_values = (
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.int32(1),
+        np.timedelta64(1, "s"),
+        np.datetime64("2020-01-01"),
+        1j,
+        "../outside",
+    )
+    for invalid in invalid_values:
+        with pytest.raises(ValueError, match="fast"):
+            selector.to_matrix([], tmp_path, fast=invalid)
+    for invalid in (True, *invalid_values):
+        with pytest.raises(ValueError, match="changed"):
+            selector.to_matrix(invalid, tmp_path)
+        with pytest.raises(ValueError, match="changed"):
+            selector.to_matrix([invalid], tmp_path)
+        with pytest.raises(ValueError, match="root"):
+            selector.to_matrix([], invalid)
 
 
 def test_no_selected_test_path_runs_in_two_shards():

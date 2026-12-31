@@ -13,7 +13,7 @@ Two responsibilities live here:
 1.  **OGOR-A ``.bin`` fallback loader.** The V30 reproducer reads OGOR-A from
     yearly ``.zip`` archives. When a checkout only carries the pickled ``.bin``
     DataFrames, :func:`ensure_ogor_loader` monkeypatches ``load_ogor_production``
-    to read the headerless ``.bin`` files using the exact same column schema /
+    to read legacy and rebuilt ``.bin`` files using the same column schema /
     normalisation as the zip loader, so downstream aggregation is identical.
 
 2.  **Operations timeline.** Deterministic well-operation milestones (well-added
@@ -31,34 +31,13 @@ from pathlib import Path
 import pandas as pd
 
 from worldenergydata.bsee.analysis import war_activity_codes as _war_activity_codes
+from worldenergydata.bsee.analysis.annual_duration_summary import _integer
+from worldenergydata.bsee.data.ogor import OGOR_COLUMN_NAMES as OGOR_COLUMNS
+from worldenergydata.bsee.data.ogor import read_ogor_history
 from worldenergydata.common.data_resolver import get_module_data_safe
 from worldenergydata.lower_tertiary import v30_reproducer
 
 logger = logging.getLogger(__name__)
-
-# Column schema for headerless OGOR-A files (identical to the zip loader's).
-OGOR_COLUMNS = [
-    "LEASE_NUMBER",
-    "COMPLETION_NAME",
-    "PRODUCTION_DATE",
-    "DAYS_ON_PROD",
-    "PRODUCT_CODE",
-    "MON_O_PROD_VOL",
-    "MON_G_PROD_VOL",
-    "MON_WTR_PROD_VOL",
-    "API_WELL_NUMBER",
-    "WELL_STAT_CD",
-    "AREA_CODE_BLOCK_NUM",
-    "OPERATOR_NUM",
-    "SORT_NAME",
-    "BOEM_FIELD",
-    "INJECTION_VOLUME",
-    "PROD_INTERVAL_CD",
-    "FIRST_PROD_DATE",
-    "UNIT_AGT_NUMBER",
-    "UNIT_ALOC_SUFFIX",
-]
-
 
 # WAR activity-code -> display string, derived from the canonical definition
 # file ``bsee/analysis/data/war_activity_codes.yml`` (#1065).
@@ -122,7 +101,10 @@ def _load_ogor_from_bin_cached(start_year: int, end_year: int) -> pd.DataFrame:
 
 
 def load_ogor_from_bin(start_year: int = 2000, end_year: int = 2026) -> pd.DataFrame:
-    """Read OGOR-A production from headerless pickled ``.bin`` DataFrames.
+    """Read legacy or rebuilt OGOR-A pickles for inclusive integer years.
+
+    Python and NumPy integer years are accepted, excluding booleans and
+    durations. Validate before cache lookup so equal floats cannot hit it.
 
     Replicates the normalisation that
     :func:`v30_reproducer.load_ogor_production` applies to the zip-sourced
@@ -130,16 +112,17 @@ def load_ogor_from_bin(start_year: int = 2000, end_year: int = 2026) -> pd.DataF
 
     The yearly archives are named ``ogora<year>delimit.bin``. BSEE keeps the
     most-recent (in-progress) year in an *un-suffixed* ``ogoradelimit.bin``
-    (currently 2026: periods 202601-202604); that file is enumerated whenever
-    its in-file year falls within ``[start_year, end_year]`` so the latest
-    months are not silently dropped.
+    file. Its months within ``[start_year, end_year]`` are included unless
+    already covered by a yearly file.
 
     The parsed frame is memoized and returned as a copy: a benchmark run reads
     the same window several times (well selection, per-well production, decline)
     and the ~300MB deserialization otherwise dominates. Callers always slice +
     ``.copy()`` before mutating, so handing out copies keeps this safe.
     """
-    return _load_ogor_from_bin_cached(start_year, end_year).copy()
+    return _load_ogor_from_bin_cached(
+        _integer(start_year, "start_year"), _integer(end_year, "end_year")
+    ).copy()
 
 
 def _parse_days_on_prod(raw: pd.Series) -> pd.Series:
@@ -168,7 +151,7 @@ def _parse_days_on_prod(raw: pd.Series) -> pd.Series:
 def _parse_production_month(raw: pd.Series) -> pd.Series:
     """``PRODUCTION_DATE`` as ``YYYYMM`` numbers; a blank stays NaN.
 
-    OGOR-A gives the production month as six positions, ``YYYYMM``. One
+    We interpret the six production month positions as ``YYYYMM``. One
     surrounding pair of quotes is removed. Any other nonblank value that is
     not an integral six-digit ``YYYYMM`` with month 01-12 that converts to
     the loader's date type (``2024/02``, ``202413``, ``202402.5``,
@@ -233,6 +216,9 @@ def _refuse_undated_volume(frame: pd.DataFrame, periods: pd.Series, name: str) -
 def _load_ogor_from_bin_uncached(
     start_year: int = 2000, end_year: int = 2026
 ) -> pd.DataFrame:
+    """Load the inclusive range of Python or NumPy integer years."""
+    start_year = _integer(start_year, "start_year")
+    end_year = _integer(end_year, "end_year")
     bin_dir = _ogor_bin_dir()
 
     bin_paths: list[Path] = []
@@ -247,15 +233,7 @@ def _load_ogor_from_bin_uncached(
     historical_months: set[int] = set()
     frames: list[pd.DataFrame] = []
     for bin_path in bin_paths:
-        raw = pd.read_pickle(bin_path)
-        # Headerless: column names are the first data row. Rebuild with the
-        # canonical column names and prepend the header row as data.
-        header_as_row = pd.DataFrame(
-            [list(raw.columns)], columns=OGOR_COLUMNS[: raw.shape[1]]
-        )
-        body = raw.copy()
-        body.columns = OGOR_COLUMNS[: raw.shape[1]]
-        frame = pd.concat([header_as_row, body], ignore_index=True)
+        frame = read_ogor_history(bin_path)
         periods = _parse_production_month(frame["PRODUCTION_DATE"])
         frame["PRODUCTION_DATE"] = periods
         _refuse_undated_volume(frame, periods, bin_path.name)
@@ -319,11 +297,8 @@ def detect_latest_ogor_month() -> pd.Timestamp:
     for bin_path in sorted(bin_dir.glob("ogora*delimit.bin")):
         if ".bak" in bin_path.name:
             continue
-        raw = pd.read_pickle(bin_path)
-        # Same parser as the loader: a quoted month counts, a bad one raises.
-        periods = _parse_production_month(
-            pd.Series([raw.columns[2]] + list(raw.iloc[:, 2]))
-        ).dropna()
+        frame = read_ogor_history(bin_path)
+        periods = _parse_production_month(frame["PRODUCTION_DATE"]).dropna()
         if len(periods):
             file_max = int(periods.max())
             if max_period is None or file_max > max_period:

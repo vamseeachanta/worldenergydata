@@ -14,8 +14,8 @@ Conventions of the wrapped function, stated here and in every result:
   (that is #900).
 - The annual discount rate is converted to the period rate by
   ``(1 + r_annual) ** (1 / 12) - 1`` for monthly cash flows.
-- MIRR uses the discount rate as both finance and reinvestment rate, after
-  trimming leading and trailing zero cash flows (Excel ``MIRR`` method).
+- MIRR uses the discount rate as both finance and reinvestment rate. Annual
+  streams retain all years. Monthly streams trim leading and trailing zeros.
 - A stream that changes sign more than once can have several IRRs. The only one at
   or above zero is returned and ``warnings`` gives the others; without exactly one,
   IRR is ``null`` and ``undefined`` lists the rates per period (#2419).
@@ -240,8 +240,12 @@ def mcp_tool(payload: dict) -> dict:
                 else "discount_rate_annual"
             ),
             "mirr": (
-                "Excel MIRR method; finance and reinvestment rate equal the "
-                "discount rate; leading and trailing zero cash flows trimmed"
+                "Finance and reinvestment rates equal the discount rate. "
+                + (
+                    "Leading and trailing zero months are trimmed."
+                    if periods_per_year == 12
+                    else "All years count, including zero cash flows."
+                )
             ),
             "irr": (
                 "the only rate at or above zero when several give a zero NPV; "

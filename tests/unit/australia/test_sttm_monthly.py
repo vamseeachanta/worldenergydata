@@ -7,7 +7,14 @@ conversion happens in this slice.
 """
 
 from datetime import date
-from decimal import Decimal, Inexact, localcontext
+from decimal import (
+    ROUND_DOWN,
+    ROUND_HALF_EVEN,
+    Decimal,
+    Inexact,
+    Overflow,
+    localcontext,
+)
 
 import pytest
 
@@ -175,9 +182,25 @@ def test_the_callers_decimal_context_does_not_change_the_monthly_price():
     )
     expected = monthly_hub_prices(report, "AAA", basis="daily_mean").prices
     with localcontext() as context:
+        context.rounding = ROUND_DOWN
         context.prec = 4
         context.traps[Inexact] = True
         out = monthly_hub_prices(report, "AAA", basis="daily_mean")
     assert out.prices == expected
     assert out.prices["2026-01"] != Decimal("1.667")
     assert len(out.prices["2026-01"].as_tuple().digits) == 28
+
+
+@pytest.mark.parametrize(
+    "rounding,trap",
+    [(ROUND_DOWN, False), (ROUND_HALF_EVEN, False), (ROUND_HALF_EVEN, True)],
+)
+def test_daily_mean_can_sum_above_callers_exponent_limit(rounding, trap):
+    report = _inspect(*_january_full(["35.0000"] * 31))
+    with localcontext() as context:
+        context.Emax = 2
+        context.rounding = rounding
+        context.traps[Overflow] = trap
+        out = monthly_hub_prices(report, "AAA", basis="daily_mean")
+    assert out.prices == {"2026-01": Decimal("35.0000")}
+    assert out.complete_months == ("2026-01",)

@@ -19,10 +19,16 @@ The schema is documented in ``docs/modules/cost/SANCTIONED_REGISTER_2016_2026.md
 from __future__ import annotations
 
 import csv
+import math
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
+
+from worldenergydata.cost.data_collection.operator_statement_registry import (
+    validate_url,
+)
 
 #: Tranche key -> file name under ``data/modules/cost/staging``.
 TRANCHES: dict[str, str] = {
@@ -166,7 +172,12 @@ def _blank(value: str | None) -> bool:
 
 
 def _float(value: str | None) -> float | None:
-    return None if _blank(value) else float(str(value).strip().replace(",", ""))
+    if _blank(value):
+        return None
+    number = float(str(value).strip().replace(",", ""))
+    if not math.isfinite(number):
+        raise ValueError(f"expected a finite number, got {value!r}")
+    return number
 
 
 def _int(value: str | None) -> int | None:
@@ -193,6 +204,11 @@ def _text(record: dict[str, str], column: str) -> str:
 
 
 def _row(tranche: str, record: dict[str, str]) -> RegisterRow:
+    """Parse a nonblank tranche name and a dictionary of CSV text fields."""
+    if not isinstance(tranche, str) or _blank(tranche):
+        raise ValueError("expected a nonblank tranche name")
+    if not isinstance(record, dict):
+        raise TypeError("expected a CSV record")
     usd = _float(record.get("SANCTIONED_CAPEX_USD_MM"))
     local = _float(record.get("CAPEX_LOCAL"))
     currency = _text(record, "CURRENCY") or None
@@ -218,7 +234,8 @@ def _row(tranche: str, record: dict[str, str]) -> RegisterRow:
         riser_type=_text(record, "RISER_TYPE"),
         partners=_text(record, "PARTNERS"),
         source_title=_text(record, "SOURCE_TITLE"),
-        source_url=_text(record, "SOURCE_URL"),
+        # Stripping a bare URL could hide whitespace at the end of its host.
+        source_url=record.get("SOURCE_URL") or "",
         page_reference=_text(record, "PAGE_REFERENCE"),
         quoted_text=_text(record, "QUOTED_TEXT"),
         accessed_date=_text(record, "ACCESSED_DATE"),
@@ -234,14 +251,37 @@ def _row(tranche: str, record: dict[str, str]) -> RegisterRow:
 
 
 def check_row(row: RegisterRow, record: dict[str, str]) -> list[str]:
-    """Rule violations for one row (empty when the row is valid)."""
+    """Check a parsed RegisterRow and its original CSV record.
+
+    Citations require an HTTP(S) URL without whitespace or credentials
+    and a calendar date written as YYYY-MM-DD. Return all violations.
+    """
+    if not isinstance(row, RegisterRow) or not isinstance(record, dict):
+        raise TypeError("expected a RegisterRow and its CSV record")
     problems: list[str] = []
     if not row.project:
         problems.append("PROJECT is blank")
     if row.confidence not in CONFIDENCE_LEVELS:
         problems.append(f"CONFIDENCE {row.confidence!r} not in high/medium/low")
-    if not row.source_url.startswith(("https://", "http://")):
-        problems.append("SOURCE_URL is not an http(s) URL")
+    url = row.source_url
+    try:
+        valid_url = isinstance(url, str) and validate_url(url).startswith(
+            ("https://", "http://")
+        )
+    except ValueError:
+        valid_url = False
+    if not valid_url:
+        problems.append(
+            "SOURCE_URL must be an http(s) URL with a hostname and no whitespace or credentials"
+        )
+    try:
+        valid_date = (
+            date.fromisoformat(row.accessed_date).isoformat() == row.accessed_date
+        )
+    except (TypeError, ValueError):
+        valid_date = False
+    if not valid_date:
+        problems.append("ACCESSED_DATE must be a calendar date in YYYY-MM-DD format")
     if not row.page_reference:
         problems.append("PAGE_REFERENCE is blank")
     low, high = FID_YEAR_RANGE

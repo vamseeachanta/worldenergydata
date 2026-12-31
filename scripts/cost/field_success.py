@@ -1,0 +1,563 @@
+"""Rebuild the public comparison in docs/modules/cost/FIELD_SUCCESS.md.
+
+From the repository root with the project environment active, run
+
+    git fetch --no-tags origin refs/pull/2955/head refs/pull/2956/head refs/pull/2980/head
+    OPENBLAS_NUM_THREADS=1 python -m scripts.cost.field_success "$TMPDIR/fields" --fetch
+
+Reuse the saved directory without --fetch. outcomes.csv contains field results
+and comparisons.csv all eligible tests, including counts for absent factors.
+The heads below are fixed. Fetch those commits by ID if the branches advance.
+Regulators can revise exports. The public input vintage is 30 December 2026.
+
+Production and approvals
+    BSEE OGOR-A, US government data, 2007 through September 2026
+    https://www.data.bsee.gov/Main/Production.aspx
+    Sodir FactMaps, Norwegian Licence for Open Government Data
+    https://factmaps.sodir.no/api/rest/services/DataService/Data/FeatureServer
+    https://data.norge.no/nlod/en/2.0
+    Layer 7300 gives saleable products. Use the first plan approval or
+    exemption in 7112 and the operator at that date in 7110. Experience
+    counts earlier approvals for that operator in the sea area (7100).
+    The Gulf proxy counts earlier sanction years' projects by operator
+    in the register. Operator name changes can shorten these histories.
+    In 7102 take the first named geological interval and the stated
+    separation to a verified receiving field. For Ballymore use the
+    published tieback length. Missing inputs stay unknown. Start dates
+    and facility types can reflect information after approval.
+    Match the original promises in promised_delivered.csv, including
+    resource bounds and midpoints. Only the separate Norwegian investment
+    sample can use 7113 end-of-approval-year reserves as a size proxy.
+    No latest-vintage reserve is substituted for a promise.
+
+Financial inputs
+    US public series from EIA, BLS and the Federal Reserve via FRED.
+    WTI uses the repository snapshot (data/wti-monthly.PROVENANCE.md).
+    https://www.eia.gov/dnav/pet/PET_PRI_SPT_S1_M.htm
+    https://fred.stlouisfed.org/series/MHHNGSP
+    https://fred.stlouisfed.org/series/MCOILBRENTEU
+    https://fred.stlouisfed.org/series/CPIAUCNS
+    https://fred.stlouisfed.org/series/AEXNOUS
+    International Monetary Fund, Global price of Natural gas, EU,
+    retrieved from FRED, Federal Reserve Bank of St. Louis. Copyright IMF.
+    https://fred.stlouisfed.org/series/PNGASEUUSDM
+
+    All NPVs are inferred. Average available months by year (through
+    September in 2026), convert nominal NOK at annual rates and restate
+    USD by CPI to 2024. Use WTI and Henry Hub for the Gulf, Brent and EU
+    gas for Norway. Value all liquids at oil and assume one MMBtu/Mcf.
+    Actual local sales terms are unknown. Use either stated budgets paid
+    at approval or reported annual investments including pre-approval
+    spend, with annual discounting to approval. Exclude cost floors and
+    the revised Hanz budget. Later investments can raise field output.
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import re
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import requests
+
+from worldenergydata.analysis.field_success import (
+    MIN_FIELDS,
+    evaluate,
+    paired_npv,
+    production_window,
+    share,
+)
+from worldenergydata.bsee.data.production_duplicates import check_production_duplicates
+from worldenergydata.common.units import GasUnits, OilUnits
+
+COST = Path("data/modules/cost")
+HEADS = {
+    2955: "3c1a1e8b933ef53c872ada70d99f8154d0369147",
+    2956: "1b29d930f36c545a742b88a780e6f85e83f2ab63",
+    2980: "d7c6e56d061a3f799125d33e3a16ed71153c9122",
+}
+OUTCOMES = [
+    "share1",
+    "share5",
+    "share10",
+    "budget_fixed",
+    "budget_real",
+    "budget5_fixed",
+    "budget5_real",
+    "spend_fixed",
+    "spend_real",
+    "positive_fixed",
+    "positive_real",
+    "positive_budget5_fixed",
+    "positive_budget5_real",
+]
+
+
+def branch_tables():
+    """Read pinned git objects only. Never import code or check out a PR."""
+
+    def read(pr, path):
+        raw = subprocess.check_output(["git", "show", f"{HEADS[pr]}:{path}"])
+        return pd.read_csv(io.BytesIO(raw))
+
+    curated = COST / "curated"
+    norway = Path("data/modules/field_development/norway")
+    register = read(2955, curated / "sanctioned_projects.csv")
+    # #2955 publishes group medians, not individual model costs. Check
+    # coverage only. Never assign a group median to an unpriced field.
+    report = subprocess.check_output(
+        ["git", "show", f"{HEADS[2955]}:docs/modules/cost/FIELD_DEVELOPMENT.md"]
+    ).decode()
+    groups = {
+        (region, kind): int(n)
+        for region, kind, n in re.findall(
+            r"^\| ([^|]+) \| (new_host_\w+|subsea_tieback) \| (\d+) \| [0-9.]+ \|",
+            report,
+            re.M,
+        )
+    }
+    register["cost_group_n"] = [
+        groups.get(key, 0) for key in zip(register.REGION, register.DEVELOPMENT_TYPE)
+    ]
+    fields = read(2956, norway / "fields.csv")
+    spend = read(2956, norway / "investment_yearly.csv")
+    for kind in (
+        "energy_industry_projects",
+        "data_center_campuses",
+        "lng_export_terminals",
+    ):
+        stem = f"megaprojects_{kind}"
+        projects = read(2980, curated / f"{stem}.csv")
+        sources = read(2980, curated / f"{stem}_sources.csv")
+        key = projects.columns[0]
+        if not projects[key].isin(sources[key]).all():
+            raise ValueError(f"missing source for {kind}")
+        if "KIND" in projects:
+            nonfields = {
+                "carbon_storage",
+                "hv_power_link",
+                "hydro_power",
+                "hydrogen_ammonia",
+                "nuclear_power",
+                "offshore_wind",
+                "refinery_petrochemical",
+            }
+            if not projects.KIND.isin(nonfields).all():
+                raise ValueError("review new project kinds before exclusion")
+        print(f"#2980 excluded {len(projects)} {kind} rows ({len(sources)} sources)")
+    return register, fields, spend
+
+
+def fetch(directory, promised):
+    """Save only regulator exports and price series, outside the checkout."""
+    directory.mkdir(parents=True, exist_ok=True)
+
+    def save(name, url, **params):
+        response = requests.get(url, params=params, timeout=90)
+        response.raise_for_status()
+        (directory / name).write_bytes(response.content)
+
+    for year in range(2007, 2027):
+        name = f"ogora{year}delimit.zip"
+        base = "https://www.data.bsee.gov/Production/Files/"
+        if year == 2026:
+            # BSEE serves HTML at the dated URL until the archive closes.
+            dated = requests.get(base + name, timeout=90)
+            if dated.ok and dated.content.startswith(b"PK"):
+                (directory / name).write_bytes(dated.content)
+            else:
+                save(name, base + "ogoradelimit.zip")
+        else:
+            save(name, base + name)
+    for series in ("AEXNOUS", "CPIAUCNS", "MHHNGSP", "MCOILBRENTEU", "PNGASEUUSDM"):
+        save(
+            f"{series}.csv",
+            "https://fred.stlouisfed.org/graph/fredgraph.csv",
+            id=series,
+        )
+
+    codes = ",".join(promised.loc[promised.country == "Norway", "codes"])
+    queries = {
+        "monthly": (7300, f"prfMonth > 0 AND prfNpdidInformationCarrier IN ({codes})"),
+        "early": (7300, "prfMonth = 0 AND prfYear >= 1992 AND prfYear < 1997"),
+        "yearly": (7300, "prfMonth = 0 AND prfYear >= 1997 AND prfYear <= 2010"),
+        "yearly2": (7300, "prfMonth = 0 AND prfYear >= 2011 AND prfYear <= 2024"),
+        "reserves": (7113, "fldVersion < 2012"),
+        "reserves2": (7113, "fldVersion >= 2012 AND fldVersion <= 2024"),
+    }
+    for layer in (7100, 7102, 7110, 7112):
+        queries[str(layer)] = (layer, "1=1")
+    for name, (layer, where) in queries.items():
+        url = f"https://factmaps.sodir.no/api/rest/services/DataService/Data/FeatureServer/{layer}/query"
+        save(
+            f"{name}.json",
+            url,
+            where=where,
+            outFields="*",
+            returnGeometry="false",
+            f="json",
+        )
+
+
+def facts(directory, *names):
+    rows = []
+    for name in names:
+        data = json.loads((directory / f"{name}.json").read_bytes())
+        if data.get("exceededTransferLimit") or not data.get("features"):
+            raise ValueError(f"incomplete Sodir export {name}")
+        rows.extend(f["attributes"] for f in data["features"])
+    return pd.DataFrame(rows)
+
+
+def annual_prices(directory, region):
+    def annual(file):
+        frame = pd.read_csv(file, index_col=0, parse_dates=True).loc[:"2026-09"]
+        return frame.iloc[:, 0].groupby(frame.index.year).mean()
+
+    oil, gas = {
+        "US Gulf": (Path("data/wti-monthly.csv"), directory / "MHHNGSP.csv"),
+        "Norway": (directory / "MCOILBRENTEU.csv", directory / "PNGASEUUSDM.csv"),
+    }[region]
+    cpi = annual(directory / "CPIAUCNS.csv")
+    factor = cpi.loc[2024] / cpi
+    return pd.DataFrame(
+        {
+            "oil": annual(oil) * factor,
+            "gas": annual(gas) * factor,
+            "nok": factor / annual(directory / "AEXNOUS.csv"),
+            "usd": factor,
+        }
+    )
+
+
+def gulf_months(directory, codes, years=range(2007, 2027)):
+    frames = []
+    for year in years:
+        path = directory / f"ogora{year}delimit.zip"
+        # OGOR-A. Key includes interval, agreement and allocation suffix.
+        rows = pd.read_csv(
+            path,
+            header=None,
+            dtype=str,
+            encoding="latin1",
+            keep_default_na=False,
+            names=[str(i) for i in range(19)],
+        )
+        rows = rows[rows["13"].isin(codes)]
+        rows = check_production_duplicates(
+            rows, key="0 8 1 2 15 17 18 4".split(), source=path.name
+        )
+        production = rows[["5", "6"]].astype(float)
+        if not np.isfinite(production.to_numpy()).all():
+            raise ValueError(f"missing oil or gas in {year}")
+        summed = production.groupby([rows["13"], rows["2"]]).sum()
+        summed = summed.reset_index()
+        summed.columns = ["code", "month", "oil", "gas"]
+        summed["month"] = pd.PeriodIndex(summed.month, freq="M")
+        if not (summed.month.dt.year == year).all():
+            raise ValueError(f"wrong archive year {year}")
+        frames.append(summed)
+    data = pd.concat(frames, ignore_index=True)
+    data[["oil", "gas"]] /= 1e6
+    data["liquids"] = data.oil
+    return data
+
+
+def products(rows):
+    """Net saleable volumes in million bbl and million Mcf."""
+    oil = rows.prfPrdOilNetMillSm3 * OilUnits.SM3_TO_BBL
+    other = rows.prfPrdNGLNetMillSm3 + rows.prfPrdCondensateNetMillSm3
+    return pd.DataFrame(
+        dict(
+            oil=oil,
+            liquids=oil + other * OilUnits.SM3_TO_BBL,
+            gas=rows.prfPrdGasNetBillSm3 * GasUnits.SM3_TO_SCF,
+        )
+    )
+
+
+def first_approvals(plans, operators, areas):
+    """Prior fields of the operator of record at the first PDO in the same sea."""
+    dates = plans.groupby("fldNpdidField").fldPudApproved.min().dropna()
+    joined = operators.join(dates, on="fldNpdidField")
+    active = joined[
+        (joined.fldOperatorFrom <= joined.fldPudApproved)
+        & (joined.fldOperatorTo.fillna(np.inf) >= joined.fldPudApproved)
+    ]
+    result = dates.to_frame()
+    result["operator"] = active.set_index(
+        "fldNpdidField", verify_integrity=True
+    ).cmpNpdidCompany
+    result["area"] = areas
+    result["experience"] = (
+        result.groupby(["area", "operator"]).fldPudApproved.rank(method="min") - 1
+    )
+    result["approval"] = pd.to_datetime(dates, unit="ms").dt.year
+    return result
+
+
+# Sodir Development text. These named locations are also the receiving
+# fields. Other nearby platforms and pipeline lengths are not distances.
+HOSTS = {
+    "Norne": ["ALVE", "URD", "MARULK"],
+    "Heimdal": ["SKIRNE", "VALE", "ATLA"],
+    "Alvheim": ["BØYLA", "VOLUND", "VILJE", "TYRVING", "SKOGUL"],
+    "Njord": ["HYME", "FENJA", "BAUGE"],
+    "Ula": ["OSELVAR", "ODA"],
+    "Åsgard": ["YTTERGRYTA", "MORVIN", "TRESTAKK"],
+    "Grane": ["BREIDABLIKK", "SVALIN"],
+    "Gjøa": ["NOVA"],
+    "Ivar Aasen": ["HANZ"],
+    "Oseberg": ["TUNE"],
+    "Kristin": ["MARIA"],
+    "Jotun": ["JETTE"],
+}
+
+
+def norwegian_factors(directory, fields):
+    areas = facts(directory, 7100).set_index("fldNpdidField").fldMainArea
+    factors = first_approvals(facts(directory, 7112), facts(directory, 7110), areas)
+    fields = fields.set_index("field_id", verify_integrity=True)
+    factors = fields.join(factors)
+    descriptions = facts(directory, 7102)
+    for heading in ("Reservoir", "Development"):
+        section = descriptions[descriptions.fldDescriptionHeading == heading]
+        text = section.set_index(
+            "fldNpdidField", verify_integrity=True
+        ).fldDescriptionText
+        if heading == "Reservoir":
+            factors["reservoir"] = text.str.extract(
+                r"(Jurassic|Triassic|Cretaceous|Paleocene|Eocene|Miocene|Permian|Oligocene)",
+                expand=False,
+            )
+        else:
+            for host, names in HOSTS.items():
+                selected = text.reindex(factors.index[factors.field_name.isin(names)])
+                distance = selected.str.extract(
+                    rf"(\d+|five|six|ten) kilomet(?:er|re)s? [a-z]+ of (?:the )?{host}",
+                    expand=False,
+                )
+                factors.loc[selected.index, "distance"] = pd.to_numeric(
+                    distance.replace({"five": "5", "six": "6", "ten": "10"})
+                )
+    # End of approval year only. Never substitute #2956's 2025 hindsight figures.
+    reserves = facts(directory, "reserves", "reserves2")
+    reserves = reserves.set_index(
+        ["fldNpdidField", "fldVersion"], verify_integrity=True
+    )
+    keys = pd.MultiIndex.from_arrays([factors.index, factors.approval])
+    size = reserves.fldRecoverableOE.reindex(keys).to_numpy() * OilUnits.SM3_TO_BBL
+    factors["size"] = np.where(size > 0, size, np.nan)
+    factors["host"] = factors.host_kind.replace(
+        {"subsea_only": None, "semisub_fps": "semi", "fixed_jacket": "fixed"}
+    )
+    return factors
+
+
+def matched_projects(directory, promised, register, norway, markets):
+    """The original promise panel. Never divide by a revised reserve."""
+    gulf = register[register.REGION.str.startswith("US GOM")].copy()
+    gulf["experience"] = gulf.groupby("OPERATOR").FID_YEAR.rank(method="min") - 1
+    staging = pd.read_csv(COST / "staging/europe-2016-2026.csv")
+    projects = pd.concat([register, staging], ignore_index=True)
+    projects = projects[projects.PROJECT.isin(promised.project)].set_index(
+        "PROJECT", verify_integrity=True
+    )
+    gulf = gulf.set_index("PROJECT")
+
+    codes = promised.codes.str.split("+").explode()
+    if codes.duplicated().any():
+        raise ValueError("approval panels share a field")
+    us = gulf_months(directory, codes)
+    raw = facts(directory, "monthly")
+    no = products(raw)
+    no["code"] = raw.prfNpdidInformationCarrier.astype(str)
+    no["month"] = pd.PeriodIndex.from_fields(
+        year=raw.prfYear, month=raw.prfMonth, freq="M"
+    )
+    monthly = pd.concat([us, no], ignore_index=True)
+    monthly = monthly[monthly.month <= pd.Period("2026-09")]
+    for record in promised.itertuples():
+        if record.field == "Utgard":  # Norwegian production vs UK + Norwegian promise
+            continue
+        project = projects.loc[record.project]
+        start = pd.Period(record.first_production, freq="M").year
+        size = record.promised_million
+        row = dict(
+            field=record.codes,
+            name=record.field,
+            size=size,
+            depth=project.WATER_DEPTH_M,
+            host=record.host_group,
+            wells=project.WELL_COUNT / size,
+            start=start,
+        )
+        if record.country == "USA":
+            approval = int(project.FID_YEAR)
+            row.update(
+                region="US Gulf", experience=gulf.at[record.project, "experience"]
+            )
+            if record.project == "Ballymore":
+                row["distance"] = project.SURF_KM  # Only this route is the tieback.
+        else:
+            source = norway.loc[int(record.codes)]
+            approval = int(source.approval)
+            row.update(
+                region="Norway",
+                experience=source.experience,
+                reservoir=source.reservoir,
+                distance=source.distance,
+            )
+            if pd.isna(row["depth"]):
+                row["depth"] = source.water_depth_m
+        prices = markets[row["region"]]
+        row.update(
+            approval=approval, lead=start - approval, price=prices.at[approval, "oil"]
+        )
+        windows = {
+            age: production_window(monthly, record.codes, record.first_production, age)
+            for age in (1, 5, 10)
+        }
+        for age, window in windows.items():
+            row[f"share{age}"] = share(window, size, record.volume_unit)
+
+        # Reverse the equipment escalator to recover the stated USD amount
+        # before using the common CPI basis. A floor is not a point budget.
+        if pd.notna(record.cost_2026_usd_m) and record.field not in {
+            "Atlantis",
+            "Eirin",
+            "Hanz",
+        }:
+            if record.country == "USA" and pd.notna(size) and not project.cost_group_n:
+                raise ValueError(f"{record.project} is outside #2955's US cost groups")
+            budget = record.cost_2026_usd_m / record.escalation_factor
+            budget *= prices.at[record.cost_base_year, "usd"]
+            row["cost"] = budget / size
+            for age, key in [(1, "budget"), (5, "budget5")]:
+                window = windows[age]
+                if window is not None:
+                    volumes = window.groupby(window.index.year).sum()
+                    npvs = paired_npv(
+                        approval, volumes, pd.Series({approval: budget}), prices
+                    )
+                    if npvs:
+                        row[key + "_fixed"], row[key + "_real"] = npvs
+                        if age == 5:
+                            row["positive_budget5_fixed"] = int(npvs[0] > 0)
+                            row["positive_budget5_real"] = int(npvs[1] > 0)
+        yield row
+
+
+def investment_panel(directory, norway, spend, prices):
+    """Field-matched reported investment, never combined with approval budgets."""
+    raw = facts(directory, "early", "yearly", "yearly2")
+    raw = raw[raw.prfInformationCarrierKind == "FIELD"].set_index(
+        ["prfNpdidInformationCarrier", "prfYear"], verify_integrity=True
+    )
+    output = products(raw)
+    capex = spend[spend.in_history].set_index(
+        ["field_id", "year"], verify_integrity=True
+    )
+    for field, r in norway.iterrows():
+        # The European gas series starts in 1992. Exclude pre-approval test starts and
+        # windows that run beyond the final year of reported investment.
+        if not (1992 <= r.approval <= r.first_production_year <= 2020):
+            continue
+        start = int(r.first_production_year)
+        end = start + 4
+        if pd.isna(r.first_spend_year) or r.first_spend_year > end:
+            continue
+        years = range(int(r.first_spend_year), end + 1)
+        costs = capex.loc[field].nominal_mnok.reindex(years) * prices.nok.reindex(years)
+        volumes = output.loc[field].reindex(range(start, end + 1))
+        pair = paired_npv(int(r.approval), volumes, costs, prices)
+        if pair is None:
+            continue
+        yield dict(
+            field=str(field),
+            name=r.field_name,
+            region="Norway",
+            size=r["size"],
+            depth=r.water_depth_m,
+            host=r.host,
+            distance=r.distance,
+            approval=r.approval,
+            start=start,
+            lead=start - r.approval,
+            experience=r.experience,
+            reservoir=r.reservoir,
+            price=prices.at[r.approval, "oil"],
+            spend_fixed=pair[0],
+            spend_real=pair[1],
+            positive_fixed=int(pair[0] > 0),
+            positive_real=int(pair[1] > 0),
+        )
+
+
+def build(directory, promised):
+    register, fields, spend = branch_tables()
+    markets = {r: annual_prices(directory, r) for r in ("US Gulf", "Norway")}
+    norway = norwegian_factors(directory, fields)
+    projects = pd.DataFrame(
+        matched_projects(directory, promised, register, norway, markets)
+    )
+    reported = pd.DataFrame(
+        investment_panel(directory, norway, spend, markets["Norway"])
+    )
+    # How much does using US rather than European prices change the
+    # positive count for the same fields? Henry Hub starts in 1997.
+    sensitivity = pd.DataFrame(
+        investment_panel(directory, norway, spend, markets["US Gulf"])
+    )
+    overlap = sensitivity.merge(
+        reported, on="field", validate="one_to_one", suffixes=("_us", "_eu")
+    )
+    print(
+        "Norway sensitivity",
+        len(overlap),
+        "fields, positive with US / European prices",
+        overlap.positive_real_us.sum(),
+        overlap.positive_real_eu.sum(),
+    )
+    # Keep original project features on overlap. Norwegian reserve editions
+    # are available as size proxies only in the reported investment panel.
+    return (
+        projects.set_index("field", verify_integrity=True)
+        .combine_first(reported.set_index("field", verify_integrity=True))
+        .reset_index()
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--fetch", action="store_true")
+    args = parser.parse_args()
+    promised = pd.read_csv(COST / "promised_delivered.csv")
+    if args.fetch:
+        fetch(args.directory, promised)
+    data = build(args.directory, promised)
+    scores = evaluate(data, OUTCOMES)
+    data.to_csv(args.directory / "outcomes.csv", index=False)
+    scores.to_csv(args.directory / "comparisons.csv")
+    for group, rows in [("All", data), *data.groupby("region")]:
+        for key in OUTCOMES:
+            values = rows[key].dropna()
+            print(group, key, len(values), "fields", end=" ")
+            if len(values) and (group == "All" or len(values) >= MIN_FIELDS):
+                print(
+                    "median", round(values.median(), 4), "positive", (values > 0).sum()
+                )
+            else:
+                print()
+    print(scores.p.count(), "comparisons")
+    print(scores.loc[scores.verdict == "shown"].to_string())
+
+
+if __name__ == "__main__":
+    main()

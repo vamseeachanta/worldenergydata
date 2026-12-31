@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -17,7 +16,7 @@ from worldenergydata.modules.state_regulators.colorado_ecmc.facility_detail impo
     classify_facility_detail_pressures,
     parse_facility_detail_html,
 )
-from worldenergydata.modules.state_regulators.fetch.http import urlopen
+from worldenergydata.modules.state_regulators.fetch.http import save_download, urlopen
 
 BASE_URL = "https://ecmc.state.co.us/cogisdb/Facility/FacilityDetail.aspx"
 
@@ -26,8 +25,11 @@ def load_source_discovery_config(path: str | Path) -> dict:
     with Path(path).open("r", encoding="utf-8") as handle:
         config = yaml.safe_load(handle)
     scout = config["facility_detail"]
-    if int(scout["max_requests"]) > len(scout["sample_apis"]):
-        raise ValueError("ECMC source discovery max_requests exceeds sample_apis")
+    cap = scout["max_requests"]
+    if type(cap) is not int or not 0 <= cap <= len(scout["sample_apis"]):
+        raise ValueError(
+            "max_requests must be an integer from zero to the sample count"
+        )
     return config
 
 
@@ -50,23 +52,15 @@ def build_facility_detail_url(api_fragment: str, base_url: str = BASE_URL) -> st
 def fetch_facility_detail(url: str, destination: str | Path, timeout: int = 60) -> dict:
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
-    digest = hashlib.sha256()
-    size = 0
-    with urlopen(url, timeout=timeout) as response, path.open("wb") as handle:
-        while True:
-            chunk = response.read(1 << 20)
-            if not chunk:
-                break
-            handle.write(chunk)
-            digest.update(chunk)
-            size += len(chunk)
+    with urlopen(url, timeout=timeout) as response:
+        size, checksum = save_download(response, path)
         headers = response.headers
         return {
             "source_url": url,
             "raw_path": str(path),
             "status_code": response.getcode(),
             "size_bytes": size,
-            "sha256": digest.hexdigest(),
+            "sha256": checksum,
             "last_modified": headers.get("Last-Modified"),
             "etag": headers.get("ETag"),
             "downloaded_at": datetime.now(timezone.utc).isoformat(),

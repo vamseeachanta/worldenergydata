@@ -253,10 +253,14 @@ class AssumptionsManager:
         try:
             df = pd.read_excel(file_path, sheet_name=sheet_name)
 
-            # Check if file is in transposed format (DEV_SYSTEM as first column with param names)
-            if "DEV_SYSTEM" in df.columns and len(df.columns) > 2:
-                # File is transposed - DEV_SYSTEM column contains parameter names
-                # Columns are development systems
+            # Exported tables have parameter headers. Transposed sheets list
+            # parameters under DEV_SYSTEM and use systems as headers.
+            parameters = DEFAULT_ASSUMPTIONS.keys() - {"DEV_SYSTEM"}
+            if (
+                "DEV_SYSTEM" in df.columns
+                and len(df.columns) > 2
+                and parameters.isdisjoint(df.columns)
+            ):
                 dev_systems = [
                     col for col in df.columns if col not in ["DEV_SYSTEM", "Notes"]
                 ]

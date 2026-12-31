@@ -25,9 +25,11 @@ and converted to **mm** internally (STEP convention), consistent with v1.
 from __future__ import annotations
 
 import math
+from numbers import Integral, Real
 from pathlib import Path
 
 import cadquery as cq
+import numpy as np
 from cadquery import Solid, Vector
 from cadquery.occ_impl.exporters.assembly import exportAssembly
 
@@ -49,6 +51,37 @@ def _save_assembly_step(assy: cq.Assembly, path: str | Path) -> Path:
 # --------------------------------------------------------------------------- #
 # Mooring spread
 # --------------------------------------------------------------------------- #
+def _validate_mooring(
+    n_lines: int,
+    radius_m: float,
+    fairlead_z_m: float,
+    anchor_radius_m: float,
+    depth_m: float,
+) -> None:
+    """Require an integer count and finite real geometry, excluding durations.
+
+    Python and NumPy counts must be positive. Radii may be zero, depth must
+    be positive and fairleads must lie above the seabed.
+    """
+    if (
+        isinstance(n_lines, (bool, np.timedelta64))
+        or not isinstance(n_lines, Integral)
+        or n_lines < 1
+    ):
+        raise ValueError("n_lines must be a positive integer")
+    for value in (radius_m, fairlead_z_m, anchor_radius_m, depth_m):
+        if (
+            isinstance(value, (bool, np.timedelta64))
+            or not isinstance(value, Real)
+            or not math.isfinite(value)
+        ):
+            raise ValueError("mooring dimensions must be finite numbers")
+    if radius_m < 0 or anchor_radius_m < 0 or depth_m <= 0:
+        raise ValueError("mooring radii must be nonnegative and depth positive")
+    if fairlead_z_m <= -float(depth_m):
+        raise ValueError("fairlead must be above the seabed")
+
+
 def mooring_total_length_m(
     n_lines: int,
     radius_m: float,
@@ -58,13 +91,16 @@ def mooring_total_length_m(
 ) -> float:
     """Total straight-line length (m) of all mooring lines combined.
 
+    Counts and dimensions must satisfy ``_validate_mooring``.
     Each line runs from a fairlead at ``(radius_m, z=fairlead_z_m)`` to an anchor
     at ``(anchor_radius_m, z=-depth_m)``; the per-line length is the 2D hypot of
     the radial offset and the vertical drop (catenary sag is not modelled).
     """
-    horiz = anchor_radius_m - radius_m
-    vert = fairlead_z_m - (-depth_m)
-    return float(n_lines * math.hypot(horiz, vert))
+    _validate_mooring(n_lines, radius_m, fairlead_z_m, anchor_radius_m, depth_m)
+    # Convert before arithmetic to avoid fixed-width integer wraparound.
+    horiz = float(anchor_radius_m) - float(radius_m)
+    vert = float(fairlead_z_m) + float(depth_m)
+    return int(n_lines) * math.hypot(horiz, vert)
 
 
 def build_mooring_spread(
@@ -81,6 +117,8 @@ def build_mooring_spread(
     thin solid cylinder from its fairlead point on the host's fairlead circle
     (radius ``radius_m``, elevation ``fairlead_z_m``) down to its seabed anchor
     (radius ``anchor_radius_m``, elevation ``-depth_m``).
+    Counts and dimensions must satisfy ``_validate_mooring``. The diameter
+    must be a finite positive real length.
 
     Args:
         n_lines: Number of mooring lines (≥1).
@@ -94,10 +132,16 @@ def build_mooring_spread(
         A :class:`cadquery.Assembly` with one named ``line_<i>`` child per line.
 
     Raises:
-        ValueError: if ``n_lines < 1``.
+        ValueError: if the count or mooring geometry is invalid.
     """
-    if n_lines < 1:
-        raise ValueError(f"n_lines must be >= 1 (got {n_lines})")
+    _validate_mooring(n_lines, radius_m, fairlead_z_m, anchor_radius_m, depth_m)
+    if (
+        isinstance(line_diameter_m, (bool, np.timedelta64))
+        or not isinstance(line_diameter_m, Real)
+        or not math.isfinite(line_diameter_m)
+        or line_diameter_m <= 0
+    ):
+        raise ValueError("line diameter must be finite and positive")
 
     r_line_mm = (line_diameter_m / 2.0) * _M_TO_MM
     assy = cq.Assembly(name="mooring_spread")
@@ -111,7 +155,7 @@ def build_mooring_spread(
         anchor = Vector(
             anchor_radius_m * math.cos(az) * _M_TO_MM,
             anchor_radius_m * math.sin(az) * _M_TO_MM,
-            -depth_m * _M_TO_MM,
+            -float(depth_m) * _M_TO_MM,
         )
         span = anchor - fair
         height = span.Length

@@ -26,6 +26,7 @@ from worldenergydata.common.logging import get_logger
 from ..core.config import AssumptionsManager
 from ..core.financial import calculate_npv
 from ..fiscal.terms import FiscalTerms
+from .fx_basis import _require_mapping
 from .gas_revenue import monthly_gas_revenue
 
 logger = get_logger(__name__)
@@ -371,32 +372,38 @@ class CashflowEngine:
         gas_prices: Optional[Dict[str, float]],
         by_marker: Optional[Dict[str, Dict[str, float]]],
     ) -> Optional[Dict[str, float]]:
-        """Resolve the USD/Mcf gas series from the deck's gas marker (#824)."""
+        """Select one monthly USD/Mcf mapping, or None for unpriced gas.
+
+        A deck naming a gas marker requires that key in ``by_marker``.
+        Otherwise ``gas_prices`` is optional and ``by_marker`` must be absent.
+        ``monthly_gas_revenue`` validates prices for each production month.
+        """
         marker = self.fiscal_terms.gas_price_marker if self.fiscal_terms else None
-        if by_marker is None:
-            if marker is not None and gas_prices is not None:
-                raise CashflowError(
-                    f"Fiscal deck gas_price_marker is {marker}; supply "
-                    "gas_prices_by_marker instead of an unlabelled gas_prices series"
-                )
-            return gas_prices
-        if gas_prices is not None:
+        if gas_prices is not None and by_marker is not None:
             raise CashflowError(
                 "Give either gas_prices or gas_prices_by_marker, not both"
             )
         if marker is None:
-            raise CashflowError(
-                "gas_prices_by_marker needs a fiscal deck with a gas_price_marker"
-            )
-        self._require_usd()
-        if not isinstance(by_marker, Mapping) or marker not in by_marker:
-            raise CashflowError(f"Missing gas price series for marker {marker}")
-        prices = by_marker[marker]
-        if not isinstance(prices, Mapping):
-            raise CashflowError(
-                f"Invalid {marker} gas price series: expected a mapping"
-            )
-        return prices
+            if by_marker is not None:
+                raise CashflowError(
+                    "gas_prices_by_marker needs a fiscal deck with a gas_price_marker"
+                )
+            if gas_prices is None:
+                return None
+            label = "gas_prices"
+        else:
+            if not isinstance(by_marker, Mapping) or marker not in by_marker:
+                raise CashflowError(
+                    f"Missing gas price series for marker {marker} in gas_prices_by_marker"
+                )
+            self._require_usd()
+            gas_prices = by_marker[marker]
+            label = f"{marker} gas price series"
+        try:
+            _require_mapping(gas_prices, label)
+        except ValueError as exc:
+            raise CashflowError(str(exc)) from exc
+        return gas_prices
 
     def _require_usd(self) -> None:
         if self.fiscal_terms is not None and self.fiscal_terms.currency != "USD":
@@ -622,22 +629,22 @@ class CashflowEngine:
         Generate complete monthly cashflow projection.
 
         Args:
-            production_monthly: Monthly production DataFrame
+            production_monthly: One row per YEAR_MONTH (YYYY-MM) with
+                MONTHLY_OIL_BBL. Pricing gas also requires MONTHLY_GAS_MCF.
+                Gas volumes and prices must be finite, nonnegative real
+                quantities, including NumPy integers or numeric text.
             drilling_timeline: Drilling/completion timeline dict
             wti_prices: WTI price deck
             first_oil_date: First oil date
-            gas_prices: Optional YYYY-MM realized USD/Mcf deck. When supplied,
-                MONTHLY_GAS_MCF and a finite nonnegative price for each
-                production month are required. No hidden heating-value factor
-                or escalation is applied; no deck preserves legacy oil output.
+            gas_prices: Optional YYYY-MM to realized USD/Mcf mapping when
+                there is no gas marker. Supply a price for each production
+                month or omit the mapping for oil-only output.
             oil_prices_by_marker: Explicit marker-keyed monthly USD/BBL series,
                 passed to calculate_revenue. Required for a Brent fiscal deck.
             gas_prices_by_marker: Marker-keyed monthly realized USD/Mcf series
-                (#824). The fiscal deck's ``gas_price_marker`` selects one;
-                it is then priced as ``gas_prices``. Give either this or
-                ``gas_prices``, not both. A deck that names a gas marker
-                refuses an unlabelled ``gas_prices`` series. No FX, heating
-                value or marker basis conversion is applied.
+                (#824). Required when the fiscal deck names a gas marker.
+                Supply that marker's series and omit ``gas_prices``. No FX,
+                heating value or marker basis conversion is applied.
 
         Returns:
             List of MonthlyCashflowModel objects
@@ -681,7 +688,8 @@ class CashflowEngine:
 
         # The month-keyed dict below keeps only the last row of a repeated
         # month, so the earlier rows' oil would leave revenue without a message.
-        repeated = production_monthly["YEAR_MONTH"].astype(str).duplicated(keep=False)
+        production_months = production_monthly["YEAR_MONTH"].astype(str)
+        repeated = production_months.duplicated(keep=False)
         if repeated.any():
             raise CashflowError(
                 f"Duplicate production months in cashflow: {int(repeated.sum())} "
@@ -744,11 +752,12 @@ class CashflowEngine:
                 self.cost_notes.append(note)
                 logger.warning(note)
         producing_mask = production_monthly["MONTHLY_OIL_BBL"].fillna(0) > 0
-        if "MONTHLY_GAS_MCF" in production_monthly:
+        if gas_prices is not None:
+            # Use the same validated volumes for production timing and revenue.
+            producing_mask |= production_months.map(gas_volumes) > 0
+        elif "MONTHLY_GAS_MCF" in production_monthly:
             producing_mask |= production_monthly["MONTHLY_GAS_MCF"].fillna(0) > 0
-        producing = sorted(
-            production_monthly.loc[producing_mask, "YEAR_MONTH"].astype(str)
-        )
+        producing = sorted(production_months[producing_mask])
         fixed_opex_monthly: Dict[str, float] = {}
         if producing:
             fixed_opex_monthly = self.calculate_fixed_opex(

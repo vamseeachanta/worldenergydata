@@ -124,7 +124,7 @@ def _tree_count(c: FieldConcept) -> int:
     return 1
 
 
-def concept_to_graph(c: FieldConcept) -> GraphSpec:
+def concept_to_graph(c: FieldConcept, *, schematic_counts: bool = True) -> GraphSpec:
     """Map a :class:`FieldConcept` to a :class:`GraphSpec` (deterministic).
 
     Wet-tree fields route trees → manifold(s) → host with control umbilicals;
@@ -133,6 +133,8 @@ def concept_to_graph(c: FieldConcept) -> GraphSpec:
 
     Args:
         c: The field concept to map.
+        schematic_counts: Use the default schematic tree for sparse inputs.
+            Disable to draw only reported trees or wells.
 
     Returns:
         A :class:`GraphSpec` with nodes + typed edges and no coordinates.
@@ -141,8 +143,11 @@ def concept_to_graph(c: FieldConcept) -> GraphSpec:
     host = _host_node(c)
     g.nodes.append(host)
 
-    n_trees = _tree_count(c)
     wet = _uses_wet_trees(c)
+    if schematic_counts:
+        n_trees = _tree_count(c)
+    else:
+        n_trees = c.num_trees if wet and c.num_trees is not None else c.num_wells or 0
 
     if wet:
         _build_subsea(g, c, host, n_trees)

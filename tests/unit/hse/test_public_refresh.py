@@ -4,6 +4,7 @@ import csv
 import hashlib
 import importlib.util
 import json
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -92,6 +93,27 @@ def public_case(case):
         json.dumps(manifest), encoding="utf-8", newline="\n"
     )
     return cfg, raw, manifest
+
+
+def test_public_refresh_from_installed_layout(public_case, tmp_path, monkeypatch):
+    package = tmp_path / "site-packages/worldenergydata"
+    for name in (
+        "public_refresh.py",
+        "annual_statistics.py",
+        "importers/input_quality.py",
+    ):
+        target = package / "hse" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(MODULE.parent / name, target)
+    (package / "reporting").mkdir()
+    shutil.copy(
+        ROOT
+        / "packages/worldenergydata-reporting/src/worldenergydata/reporting/chart_bundle.py",
+        package / "reporting",
+    )
+    monkeypatch.setattr(refresh, "__file__", str(package / "hse/public_refresh.py"))
+    cfg, _, _ = public_case
+    assert refresh.analyze(cfg)["drill_by_year"] == {"2020": 1, "2021": 0, "2022": 1}
 
 
 def reseal(cfg, raw, manifest):

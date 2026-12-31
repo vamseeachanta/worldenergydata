@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from worldenergydata.production.unified import UnifiedProductionClient
 from worldenergydata.production.unified.adapters.brazil_anp_adapter import (
     BrazilAnpAdapter,
 )
@@ -83,3 +84,17 @@ def test_field_filter_skips_unnamed_rows():
         named_query.fields,
     )
     assert named["oil_bbl"].sum() == pytest.approx(100.0)
+
+
+@pytest.mark.parametrize("adapter_cls, column, named", CASES)
+def test_unnamed_rows_are_excluded_from_duplicate_warning(adapter_cls, column, named):
+    client = UnifiedProductionClient()
+    client._router.get_adapter(adapter_cls.region).loader = _Loader(column)
+    result = client.query(ProductionQuery(regions=[adapter_cls.region]))
+
+    assert result.data["oil_bbl"].sum() == 160.0
+    assert result.summary["field_name"].tolist() == [named]
+    assert result.summary["cumulative_oil_bbl"].tolist() == [100.0]
+    assert [
+        (issue["kind"], issue["rows"], issue["oil_bbl"]) for issue in result.row_issues
+    ] == [("missing_key", 3, 60.0)]

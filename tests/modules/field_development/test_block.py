@@ -6,11 +6,20 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from worldenergydata.field_development import (
     ConceptType,
     FieldConcept,
     concept_to_graph,
     render_block_diagram,
+)
+from worldenergydata.field_development.graph import (
+    Edge,
+    EdgeKind,
+    GraphSpec,
+    Node,
+    NodeType,
 )
 
 
@@ -115,3 +124,29 @@ def test_deterministic():
         name="X", concept_type=ConceptType.SEMISUB_FPS, num_wells=5, num_manifolds=2
     )
     assert render_block_diagram(c) == render_block_diagram(c)
+
+
+def _connection(source="B", target="A"):
+    return GraphSpec(
+        "Synthetic",
+        [Node("A", NodeType.HOST, "Host", ""), Node("B", NodeType.MANIFOLD, "Hub", "")],
+        [Edge(source, target, EdgeKind.PRODUCTION)],
+    )
+
+
+@pytest.mark.parametrize("defect", ["blank", "unknown", "duplicate"])
+def test_invalid_graph_refused_before_layout(defect):
+    graph = _connection(target="") if defect == "blank" else _connection()
+    if defect == "unknown":
+        graph = _connection(source="C")
+    if defect == "duplicate":
+        graph.nodes.append(graph.nodes[0])
+    with pytest.raises(ValueError):
+        render_block_diagram(graph)
+
+
+@pytest.mark.parametrize("source,target,tip_y", [("B", "A", 160), ("A", "B", 220)])
+def test_arrow_tip_on_facing_edge_of_target(source, target, tip_y):
+    svg = render_block_diagram(_connection(source, target))
+    assert svg.count('marker-end="url(#ah)"') == 1
+    assert f'y2="{tip_y:.1f}"' in svg

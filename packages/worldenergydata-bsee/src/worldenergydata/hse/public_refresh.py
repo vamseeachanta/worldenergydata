@@ -563,7 +563,7 @@ def _qualify(config, qa, inspect=None):
 def _write_charts(out, result, entry):
     """Use the shared contract, including from the dependency-free CLI."""
     here = Path(__file__).resolve()
-    module = here.parents[2] / "reporting/chart_bundle.py"
+    module = here.parents[1] / "reporting/chart_bundle.py"
     if not module.is_file():
         module = (
             here.parents[4]

@@ -4,7 +4,7 @@ ABOUTME: Tests data validation workflows with Dict, DataFrame, and file inputs
 """
 
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -16,6 +16,7 @@ from worldenergydata.validation import schema
 from worldenergydata.validation.base import BaseValidator, ValidationResult
 from worldenergydata.validation.exceptions import (
     ConsistencyError,
+    DataTypeError,
     DateFormatError,
     RangeValidationError,
     ValidationError,
@@ -444,6 +445,19 @@ class TestValidateWithPatternMatching:
 
 class TestValidateWithDateFields:
     """Test date field validation."""
+
+    def test_invalid_offset_is_a_field_error_before_date_order(self):
+        dates = ValidationSchema("Dates")
+        for name in ("start", "end"):
+            dates.add_field(FieldSchema(name, DataType.DATETIME))
+        dates.add_cross_field_rule(
+            {"type": "date_consistency", "fields": ["start", "end"]}
+        )
+        record = {"start": "2024-02-29 00:00:00+00:60", "end": "2024-02-28T23:30:00Z"}
+        valid, errors = DataValidator(dates, strict=False).validate(record)
+        assert not valid
+        assert len(errors) == 1 and isinstance(errors[0], DataTypeError)
+        assert errors[0].field == "start"
 
     def test_validate_valid_date_format_passes(
         self, production_schema, valid_dict_data_production
@@ -936,3 +950,114 @@ def test_month_constraint_survives_schema_round_trip(tmp_path):
     assert manager.validate_with_schema("Monthly", {"month": "202512"}) == (True, [])
     with pytest.raises(DateFormatError):
         manager.validate_with_schema("Monthly", {"month": "202513"})
+
+
+def test_date_consistency_uses_format_from_yaml(tmp_path):
+    path = tmp_path / "dates.yaml"
+    path.write_text(
+        """name: Dates
+fields:
+  - {name: start, data_type: date, date_format: MM/DD/YYYY}
+  - {name: end, data_type: date, date_format: MM/DD/YYYY}
+cross_field_rules:
+  - {type: date_consistency, fields: [start, end]}
+"""
+    )
+    manager = ValidationManager()
+    manager.load_schema_from_file(path)
+    record = {"start": "01/02/2024", "end": "03/04/2025"}
+    assert manager.validate_with_schema("Dates", record) == (True, [])
+
+
+def test_optional_depth_from_yaml(tmp_path):
+    path = tmp_path / "wells.yaml"
+    path.write_text(
+        """name: Wells
+fields:
+  - {name: well_id, data_type: string}
+  - {name: water_depth_ft, data_type: float, required: false}
+"""
+    )
+    manager = ValidationManager()
+    wells = manager.load_schema_from_file(path)
+    row = {"well_id": "A-1"}
+    assert manager.validate_with_schema("Wells", row) == (True, [])
+    with pytest.raises(DataTypeError):
+        manager.validate_with_schema("Wells", dict(row, water_depth_ft=None))
+
+    frame = pd.DataFrame([row, row])
+    assert DataValidator(wells, strict=False).validate(frame) == (True, [])
+    assert wells.validate(frame).is_valid
+    frame["water_depth_ft"] = np.nan
+    valid, errors = DataValidator(wells, strict=False).validate(frame)
+    assert not valid and [e.row_index for e in errors] == [0, 1]
+    assert not wells.validate(frame).is_valid
+
+
+INVALID_DEPTHS = (
+    None,
+    np.nan,
+    True,
+    np.bool_(False),
+    np.ma.masked,
+    timedelta(days=1),
+    np.timedelta64(1),
+    datetime(2024, 2, 29),
+    np.datetime64("2024-02-29"),
+    1j,
+    "bad",
+)
+
+
+def test_optional_depth_in_memory():
+    wells = schema.ValidationSchema(name="Wells")
+    wells.add_field(schema.FieldSchema("well_id", schema.DataType.STRING))
+    depth = schema.FieldSchema("depth", schema.DataType.FLOAT, required=False)
+    wells.add_field(depth)
+    validator = DataValidator(wells, strict=False)
+    row = {"well_id": "A-1"}
+    assert validator.validate(row) == (True, [])
+    assert validator.validate(dict(row, depth=np.int32(10))) == (True, [])
+    for value in INVALID_DEPTHS:
+        valid, errors = validator.validate(dict(row, depth=value))
+        assert not valid and isinstance(errors[0], DataTypeError)
+    depth.nullable = True
+    assert validator.validate(dict(row, depth=None)) == (True, [])
+    valid, errors = validator.validate({})
+    assert not valid and [e.field for e in errors] == ["well_id"]
+
+
+def test_record_arguments(simple_schema, valid_dict_data):
+    validator = DataValidator(simple_schema)
+    validator._validate_record(valid_dict_data, np.int32(0))
+    for invalid in (*INVALID_DEPTHS, -1):
+        with pytest.raises(DataTypeError):
+            validator._validate_record(valid_dict_data, invalid)
+        with pytest.raises(DataTypeError):
+            validator._validate_record(invalid, 0)
+
+
+def test_timestamp_precision_from_pandas_csv(tmp_path):
+    events = ValidationSchema(name="Events")
+    for field in ("start", "end"):
+        events.add_field(FieldSchema(field, DataType.DATETIME))
+    events.add_cross_field_rule(
+        {"type": "date_consistency", "fields": ["start", "end"]}
+    )
+    validator = DataValidator(events, strict=False)
+    path = tmp_path / "events.csv"
+    start = pd.Timestamp("2024-02-29 00:00:00.123456999+00:00")
+    end = pd.Timestamp("2024-02-29 00:00:00.123456001+00:00")
+    pd.DataFrame({"start": [start], "end": [end]}).to_csv(path, index=False)
+    valid, errors = validator.validate_file(path)
+    assert not valid and [e.field for e in errors] == ["start", "end"]
+    assert all(isinstance(e, DataTypeError) for e in errors)
+
+    early = "2024-02-29 00:00:00.123456+00:00"
+    late = "2024-02-29T00:00:00.123457Z"
+    assert validator.validate({"start": early, "end": late}) == (True, [])
+    assert validator.validate({"start": early, "end": early}) == (True, [])
+    assert not validator.validate({"start": late, "end": early})[0]
+    assert not validator.validate(
+        {"start": early, "end": "2024-02-29T00:00:00,1234567Z"}
+    )[0]

@@ -268,3 +268,20 @@ def test_additional_provenance_is_preserved(regional) -> None:
     )
     assert result.candidate == before
     assert regional == before
+
+
+@pytest.mark.parametrize("port", ["abc", "90000"])
+def test_invalid_port_falls_back(regional, global_depth, port):
+    regional.update(source_url=f"https://example.org:{port}/grid", depth_m=70)
+    global_depth["depth_m"] = 700
+    result = resolve_depth(
+        "X", 1, 1, ["synthetic-regional", "synthetic-global"], [regional, global_depth]
+    )
+    assert result.depth_m == 700 and result.candidate is global_depth
+
+
+def test_null_candidates_do_not_hide_depth(global_depth):
+    global_depth["depth_m"] = 700
+    for candidates in ([None, global_depth], [global_depth, None]):
+        result = resolve_depth("X", 1, 1, ["synthetic-global"], candidates)
+        assert result.depth_m == 700 and result.candidate is global_depth

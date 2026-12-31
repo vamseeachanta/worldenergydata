@@ -22,6 +22,10 @@ modules:
       cost_component_timeseries:
         source_url: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL
         notes: "Reference series (CPI/PPI/Brent/WTI) auto-fetched from FRED. Rig/vessel day rates are hand-curated from Transocean/Valaris fleet status reports, Tidewater/GulfMark 10-Ks, Bourbon and Seabrokers — each row carries SOURCE_URL and QUOTED_TEXT. Refresh: scripts/cost/seed_cost_timeseries.py"
+      promised_delivered:
+        source_url: https://www.data.bsee.gov/Main/Production.aspx
+        update_frequency: static
+        notes: "September 2026 comparison. Sodir monthly saleable production, BSEE OGOR-A, approval sources and currency basis in docs/modules/cost/PROMISED_DELIVERED.md."
       sanctioned_projects:
         source_url: https://corporate.exxonmobil.com/news/news-releases
         notes: "Operator FID press releases (ExxonMobil Guyana, Equinor, TotalEnergies, Santos, INPEX) plus OGJ/JPT/World Oil where operator sites block fetchers. Refresh on every deepwater FID."
@@ -50,6 +54,11 @@ modules:
     license: "US Government Public Domain"
     default_update_frequency: quarterly
     datasets:
+      gulf_uptime:
+        source_url: https://www.data.bsee.gov/Main/OGOR-A.aspx
+        update_frequency: on_demand
+        refresh_command: python scripts/bsee/build_gulf_uptime.py --download --raw-dir <new_directory>
+        notes: "OGOR-A, boreholes and end-of-operations reports. See data/modules/bsee/gulf_uptime/sources.csv for inputs and README.md for the observation window."
       well_data:
         source_url: https://www.data.bsee.gov/Well/Files/APDRawData.zip
       production:
