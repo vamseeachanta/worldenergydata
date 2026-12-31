@@ -12,7 +12,7 @@ _DEFAULTS = (datetime(2000, 1, 1), datetime(2001, 2, 2))
 _DATE_UNITS = {"D", "h", "m", "s", "ms", "us", "ns", "ps", "fs", "as"}
 
 
-def has_calendar_date(value):
+def has_calendar_date(value: object) -> bool:
     """Return True only for a value that states a year, a month and a day.
 
     Accepts ``datetime.date``/``datetime``/``pd.Timestamp`` objects, day or

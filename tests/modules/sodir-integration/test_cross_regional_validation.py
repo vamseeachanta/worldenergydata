@@ -851,7 +851,12 @@ class TestCompatibilityGuards:
 
     @pytest.mark.parametrize(
         "date",
-        ["14-Jan-2024", "20240114", np.datetime64("2024-01-14"), pd.Timestamp("2024-01-14")],
+        [
+            "14-Jan-2024",
+            "20240114",
+            np.datetime64("2024-01-14"),
+            pd.Timestamp("2024-01-14"),
+        ],
     )
     def test_temporal_accepts_complete_dates(self, date):
         data = pd.DataFrame({"date": [date], "oil_production": [np.int32(7)]})
