@@ -159,6 +159,43 @@ def test_duplicate_scope_deduction_is_refused(inputs, index, name):
         cb.build_cost_basis(dict(inputs, figures=[duplicate]))
 
 
+SLIDE_65 = "NREL slide 65, https://docs.nlr.gov/docs/fy25osti/91775.pdf#page=65"
+
+
+# NREL slide 37 says "Construction financing" and "Decommissioning"; slide 65
+# says "Construction finance" and "Decommissioning bond" for the same 240 and
+# 145 USD/kW. Before the fix they certified 4,755.2 and 4,853.0 USD/kW.
+@pytest.mark.parametrize(
+    "index,name", [(1, "Construction finance"), (2, "Decommissioning bond")]
+)
+def test_published_alias_is_a_duplicate_and_preserves_csv(
+    inputs, tmp_path, index, name
+):
+    bad = deepcopy(inputs)
+    steps = bad["figures"][0]["scope_steps"]
+    steps.append(dict(steps[index], item=name, source=SLIDE_65))
+    with pytest.raises(cb.BasisError, match="duplicate"):
+        cb.build_cost_basis(bad)
+    (tmp_path / cb.INPUTS_FILE).write_text(json.dumps(bad))
+    output = tmp_path / cb.OUTPUT_FILE
+    output.write_text("previous output")
+    with pytest.raises(cb.BasisError, match="duplicate"):
+        cb.main(["cost_basis", str(tmp_path)])
+    assert output.read_text() == "previous output"
+
+
+@pytest.mark.parametrize(
+    "index,name", [(1, "Construction finance"), (2, "Decommissioning bond")]
+)
+def test_published_alias_completes_the_scope(inputs, index, name):
+    fig = deepcopy(inputs["figures"][0])
+    fig["scope_steps"][index].update(item=name, source=SLIDE_65)
+    rows = cb.build_cost_basis(dict(inputs, figures=[fig]))
+    expected = (5411 - 167 - 240 - 145) * 313.689 / 304.702
+    assert rows[-1]["strict_scope_usd_per_kw"] == pytest.approx(expected)
+    assert round(expected, 1) == 5002.3
+
+
 @pytest.mark.parametrize("label", [None, "", " \t ", float("nan")])
 def test_unidentified_unsourced_lease_keeps_reported_cost(inputs, label):
     bvg = deepcopy(inputs["figures"][1])

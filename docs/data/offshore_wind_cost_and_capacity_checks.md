@@ -49,9 +49,15 @@ tabs, hyphens and underscores never make two names differ. It rejects names
 with unprintable characters or without any letter or digit. Omitting a step
 leaves the strict result unresolved. An unsourced step with a missing, null,
 NaN or blank label appears as `not established` and keeps the subtotal.
-Every other step needs a usable name. The converter rejects a repeated name,
-such as `LeasePrice` after `Lease price`, before applying the adjustment, and
-stops before writing the CSV.
+Every other step needs a usable name. A name that starts with `lease`,
+`constructionfinanc`, `decommission` or `transmission` after that
+normalization counts as that scope category, because NREL names the same
+fixed-bottom costs "Construction financing" and "Decommissioning" on slide 37
+and "Construction finance" and "Decommissioning bond" on slide 65 (240 and
+145 USD/kW on both). The converter rejects a second step in the same category,
+such as `LeasePrice` after `Lease price` or `Construction finance` after
+`Construction financing`, before applying the adjustment, and stops before
+writing the CSV.
 
 ## 2. IRENA yearly series: `irena_offshore_installed_cost_2010_2025_usd2025.csv`
 

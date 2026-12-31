@@ -81,6 +81,26 @@ def _key(text: str) -> str:
     return "".join(c for c in text.casefold() if c.isalnum())
 
 
+# Strict-scope categories by key prefix. NREL's ATB slides name the same
+# fixed-bottom costs "Construction financing" and "Decommissioning" (slide 37)
+# and "Construction finance" and "Decommissioning bond" (slide 65), so a
+# category is matched by its stem, not by one spelling.
+SCOPE_STEMS = {
+    "lease": "leaseprice",
+    "constructionfinanc": "constructionfinancing",
+    "decommission": "decommissioning",
+    "transmission": "transmissionassets",
+}
+
+
+def _category(name: str) -> str:
+    """Strict-scope category of a ``_key`` name, or the name itself."""
+    for stem, category in SCOPE_STEMS.items():
+        if name.startswith(stem):
+            return category
+    return name
+
+
 def _row(fig, step, kind, item, input_value, factor, value, unit, source, note):
     if not source or not source.strip():
         raise BasisError(f"missing source for {item} in {fig['id']}")
@@ -106,8 +126,9 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
     adjustments nonnegative (see ``_number``). Identifiers, labels and sources
     are nonblank UTF-8 text; the identifier must be printable apart from
     whitespace. Identifiers and scope names are compared with ``_key``, so case,
-    whitespace and punctuation never make them differ. Each scope step needs
-    a distinct name unless it reports missing evidence.
+    whitespace and punctuation never make them differ. A scope name that
+    starts with a ``SCOPE_STEMS`` stem counts as that category. Each scope
+    step needs a distinct category unless it reports missing evidence.
     Unidentified unsourced steps retain the subtotal and never establish a
     strict cost.
     """
@@ -172,6 +193,7 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
             name = _key(label)
             if not name or name == _key(UNKNOWN):
                 raise BasisError(f"invalid scope item in {fig['id']}")
+            name = _category(name)
             if name in seen:
                 raise BasisError(f"duplicate scope item {name!r} in {fig['id']}")
             seen.add(name)
