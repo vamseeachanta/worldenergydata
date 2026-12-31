@@ -48,6 +48,15 @@ def _info_table_names() -> set[str]:
 
 
 def _scheduler_job_flags(jobs: list[dict]) -> dict[str, bool]:
+    """Map each job name to its enabled flag, refusing duplicate names.
+
+    The scheduler's ``get_job_config()`` returns the first job with a name, so a
+    later duplicate must not silently replace it in this map.
+    """
+    names = [j["name"] for j in jobs]
+    duplicates = sorted({n for n in names if names.count(n) > 1})
+    if duplicates:
+        raise ValueError(f"Duplicate scheduler job names: {duplicates}")
     return {j["name"]: j.get("enabled", True) is True for j in jobs}
 
 
@@ -186,6 +195,12 @@ class TestSchedulerIndexMatchesConfig:
     def test_omitted_enabled_defaults_to_enabled(self):
         job = "spain_cores_refresh"
         assert _scheduler_job_flags([{"name": job}]) == {job: True}
+
+    @pytest.mark.parametrize("job", ["spain_cores_refresh", "eia_us_refresh"])
+    def test_duplicate_job_names_are_refused(self, job):
+        # The scheduler uses the first (disabled) entry; a dict would keep the last.
+        with pytest.raises(ValueError, match=job):
+            _scheduler_job_flags([{"name": job, "enabled": False}, {"name": job}])
 
     def test_eia_refresh_uses_eia_ingestion_and_bulk_clients(self):
         assert _module_index_scheduler_rows()["eia_us_refresh"][0] == "eia"
