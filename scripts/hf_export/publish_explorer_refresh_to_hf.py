@@ -3,21 +3,21 @@
 ABOUTME: committed Explorer bundle: corrected curated EUR (#979), surfaced
 ABOUTME: life-to-date economics (#976/#981), and the parametric economics grid.
 
-What it does
-------------
+The Atlas source hold blocks both refresh and dry run before any Hub access.
+Once the source and bundle are available, the refresh proceeds as follows.
+
 1. Downloads the live ``fields.parquet`` from the HF dataset.
-2. Patches ``eur_mmbbl`` from the committed bundle's curated reserves (#979 —
-   the live values are the retired ~2-6.6x-inflated decline-fit numbers) and
-   appends the economics columns (``npv_mm``, ``breakeven_wti``,
+2. Sets ``eur_mmbbl`` from the performance contract's curated reserves (#979)
+   and refreshes the economics columns (``npv_mm``, ``breakeven_wti``,
    ``sens_mm_per_dollar``, ``economics_status``, ``economics_basis``,
    ``eur_confidence``, ``eur_source``). All other columns are left untouched.
 3. Publishes the parametric economics grid
-   (``reports/lower_tertiary/parametric/lt_economics_parametric.csv``) as a new
+   (``reports/lower_tertiary/parametric/lt_economics_parametric.json``) as the
    ``parametric_economics`` config — SURFACED fields only, per #971/#976.
 4. Rewrites the dataset card (README) with the new configs, provenance shas,
    and a revision note.
 
-Deps: pandas, pyarrow, huggingface_hub (token from ~/.cache/huggingface/token).
+Deps: worldenergydata, pandas, pyarrow, huggingface_hub.
 
     <python-with-deps> scripts/hf_export/publish_explorer_refresh_to_hf.py [--dry-run]
 """
@@ -33,7 +33,12 @@ from pathlib import Path
 
 import pandas as pd
 
+# Use this checkout's source policy even when invoked as a standalone script.
 REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "src"))
+from worldenergydata.field_development.catalog_inputs import require, strict_json
+from worldenergydata.field_development.data_availability import require_available_source
+
 DATASET = "aceengineer/worldenergydata-explorer"
 BUNDLE = REPO_ROOT / "reports" / "field-atlas" / "results" / "explorer_results_bundle.json"
 PERFORMANCE = REPO_ROOT / "reports" / "lower_tertiary" / "lifecycle" / "_performance.json"
@@ -244,6 +249,21 @@ Schema version `1.0.0`. Derived from the committed Explorer results bundle
 
 
 def main() -> int:
+    """Refresh only with an available Atlas feed and a populated Explorer bundle.
+
+    The bundle builder emits a fields mapping without a top-level status.
+    A notice cannot authorize publication, even if stale rows remain attached.
+    """
+    require_available_source(REPO_ROOT / "reports/field-atlas/_atlas_feed.json")
+    bundle = strict_json(BUNDLE.read_bytes())
+    require(
+        isinstance(bundle, dict)
+        and "status" not in bundle
+        and isinstance(bundle.get("fields"), dict)
+        and bundle["fields"],
+        "Explorer bundle withheld or missing field records",
+    )
+
     from huggingface_hub import HfApi, hf_hub_download
 
     dry = "--dry-run" in sys.argv
