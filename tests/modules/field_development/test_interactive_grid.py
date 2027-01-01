@@ -22,7 +22,7 @@ from worldenergydata.field_development.interactive_grid import (
     interpolate_nearest_recommendation,
 )
 from worldenergydata.field_development.models import FieldConcept
-from worldenergydata.field_development.recommendation import recommend
+from worldenergydata.field_development.recommendation import Thresholds, recommend
 
 _BUILD = (
     Path(__file__).resolve().parents[3]
@@ -164,25 +164,15 @@ def test_axes_are_non_negative():
 # --------------------------------------------------------------------------- #
 # Nearest-neighbour edge cases
 # --------------------------------------------------------------------------- #
-def test_lookup_snaps_out_of_range_to_endpoints():
+def test_lookup_beyond_last_tieback_checks_hard_limit():
     grid = build_recommendation_grid(region="us", fluid=FluidType.OIL)
-    lo = interpolate_nearest_recommendation(grid, -500, -10, -10, 0)
-    hi = interpolate_nearest_recommendation(grid, 99999, 99999, 99999, 99999)
-    # Snaps to the corner grid points (== exact recommend at those corners).
-    assert lo == interpolate_nearest_recommendation(
-        grid,
-        DEFAULT_DEPTHS[0],
-        DEFAULT_RESERVES[0],
-        DEFAULT_TIEBACKS[0],
-        DEFAULT_WELLS[0],
-    )
-    assert hi == interpolate_nearest_recommendation(
-        grid,
-        DEFAULT_DEPTHS[-1],
-        DEFAULT_RESERVES[-1],
-        DEFAULT_TIEBACKS[-1],
-        DEFAULT_WELLS[-1],
-    )
+    with pytest.raises(ValueError):
+        interpolate_nearest_recommendation(grid, -500, -10, -10, 0)
+    assert not interpolate_nearest_recommendation(grid, 99999, 99999, 99999, 99999)[
+        "top"
+    ]
+    top = interpolate_nearest_recommendation(grid, 1300, 50, 201, 4)["top"]
+    assert top and all(c["concept"] != ConceptType.SUBSEA_TIEBACK.value for c in top)
 
 
 def test_k_greater_than_one_not_implemented():
@@ -229,7 +219,8 @@ def test_embedded_json_blocks_parse():
             re.DOTALL,
         ).group(1)
     )
-    assert grids["us"]["oil"]["axes"]["depth"]
+    for name, axis in grids["us"]["oil"]["axes"].items():
+        assert f'id="{name}" min="0" max="{len(axis)-1}" step="1"' in html
 
 
 @pytest.mark.slow
@@ -258,3 +249,39 @@ def test_fluid_does_not_change_ranking():
         )
     ]
     assert oil_recs == gas_recs
+
+
+def test_actual_depth_controls_feasibility():
+    grid = build_recommendation_grid("us", FluidType.OIL, depths=(1500, 1800))
+    top = interpolate_nearest_recommendation(grid, 1640, 150, 0, 8)["top"]
+    assert top and all(c["concept"] != ConceptType.TLP.value for c in top)
+
+
+def test_actual_offset_controls_warning_and_score():
+    grid = build_recommendation_grid("us", FluidType.OIL, depths=(1300,))
+    best = interpolate_nearest_recommendation(grid, 1300, 50, 85, 4)["top"][0]
+    assert best["score"] == 0.8468
+    assert any("long offset" in w for w in best["warnings"])
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), False, True, None])
+def test_invalid_grid_coordinate(bad):
+    grid = build_recommendation_grid(
+        depths=(0,), reserves=(150,), tiebacks=(0,), wells=(8,)
+    )
+    for i in range(4):
+        query = [0, 150, 0, 8]
+        query[i] = bad
+        with pytest.raises(ValueError):
+            interpolate_nearest_recommendation(grid, *query)
+
+
+def test_off_grid_query_retains_custom_thresholds():
+    grid = build_recommendation_grid(
+        "us",
+        FluidType.OIL,
+        depths=(1300,),
+        thresholds=Thresholds(tieback_hard_max_km=65),
+    )
+    top = interpolate_nearest_recommendation(grid, 1300, 50, 70, 4)["top"]
+    assert top and all(c["concept"] != ConceptType.SUBSEA_TIEBACK.value for c in top)
