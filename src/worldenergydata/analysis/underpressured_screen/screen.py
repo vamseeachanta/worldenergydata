@@ -247,14 +247,18 @@ def _identified(keys: pd.Series) -> pd.Series:
 def earliest_per_well(frame: pd.DataFrame) -> pd.DataFrame:
     """Select the earliest usable observation for each identified well.
 
+    Input is a DataFrame with well_key, test_year and bhp_gradient_psi_ft.
     Screened rows need a finite gradient and an integral calendar year.
     Within a year, source priority precedes the optional test date. Accept
     complete calendar dates (including timestamps and text) and eight-digit
     integral YYYYMMDD numbers. A numeric offset must be ±HH, ±HHMM or ±HH:MM
     with minutes 00–59 (``has_calendar_date``); a malformed offset such as
-    -05:60 counts as invalid. Missing or invalid dates sort last and leave
+    -05:60 counts as invalid. A trailing zone comment cannot change the
+    numeric offset. Missing or invalid dates sort last and leave
     the year and priority usable even when the entire column is missing.
     """
+    if not isinstance(frame, pd.DataFrame):
+        raise TypeError("Expected a pressure observation DataFrame")
     gradient = frame["bhp_gradient_psi_ft"]
     # Python 3.12 datetime: MINYEAR = 1 and MAXYEAR = 9999. _positive_number
     # refuses booleans, timedeltas, text, None and NaN; categorical columns
@@ -280,6 +284,10 @@ def earliest_per_well(frame: pd.DataFrame) -> pd.DataFrame:
             dates = []
             for value in column.array:
                 if has_calendar_date(value):
+                    # The full timestamp passed validation. Keep its offset
+                    # without letting pandas interpret a comment as local time.
+                    if isinstance(value, str):
+                        value = value.partition("(")[0].rstrip()
                     dates.append(value)
                     continue
                 # A null can promote YYYYMMDD integers to floats. Only strip

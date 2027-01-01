@@ -785,6 +785,16 @@ def test_first_date_within_year_and_priority_decides_gate(december, january):
     assert not _severe_gate(wells)["passed"]
 
 
+def test_zone_comment_cannot_override_numeric_offset():
+    # 10:00 at -0600 is 16:00 UTC, after the 15:30 UTC test.
+    wells = _selected(
+        _observation(test_date="Mon, 1 Jul 2024 10:00:00 -0600 (UTC)"),
+        _observation(test_date="2024-07-01T15:30:00Z", pressure_psia=2500),
+    )
+    assert wells.loc[0, "bhp_gradient_psi_ft"] == 0.50
+    assert not _severe_gate(wells)["passed"]
+
+
 @pytest.mark.parametrize("missing", [None, np.nan])
 def test_missing_numeric_date_cannot_flip_severe_gate(missing):
     wells = _selected(
