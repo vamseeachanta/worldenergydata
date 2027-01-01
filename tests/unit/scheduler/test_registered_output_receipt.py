@@ -17,7 +17,7 @@ SCRIPT = REPO / "scripts/validation/verify_scheduler_output_run.py"
 
 
 @pytest.fixture
-def verifier(monkeypatch):
+def verifier(monkeypatch, external_storage):
     spec = importlib.util.spec_from_file_location("output_receipt", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -523,3 +523,34 @@ def test_december_live_receipt_matches_source_row_counts():
         assert dataset["disposition"] == "written"
         assert dataset["sha256"] == receipt["payload_sha256"][dataset["file"]]
     assert receipt["result"]["records_updated"] == sum(expected.values())
+
+
+def test_readback_rejects_invalid_inputs_before_opening_files(verifier, tmp_path):
+    from datetime import datetime, timedelta
+
+    import numpy as np
+
+    from worldenergydata.scheduler.jobs.base import JobResult
+    from worldenergydata.scheduler.jobs.bsee_refresh import BSEE_DATASETS
+
+    now = datetime.now()
+    result = JobResult(verifier.JOB, now, now, "success", 5, None)
+    for bad in [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        1j,
+        np.timedelta64(1, "s"),
+        np.datetime64("2026-12-31"),
+        now,
+        timedelta(days=1),
+        np.int32(1),
+        "bad\0path",
+    ]:
+        for index in range(5):
+            args = [tmp_path, BSEE_DATASETS, result, set(), {"datasets": {}}]
+            args[index] = bad
+            with pytest.raises(ValueError):
+                verifier.readback(*args)

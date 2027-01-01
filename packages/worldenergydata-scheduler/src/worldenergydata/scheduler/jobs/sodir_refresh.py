@@ -13,6 +13,7 @@ from worldenergydata.scheduler.jobs.base import (
     JobResult,
     write_refresh_metadata,
 )
+from worldenergydata.scheduler.output import validate_output_dir
 from worldenergydata.sodir.api_client import SodirAPIClient
 from worldenergydata.sodir.endpoints import SODIR_ENDPOINTS
 from worldenergydata.sodir.errors import SodirAPIError
@@ -106,12 +107,14 @@ class SodirRefreshJob(AbstractJob):
             config: Configuration dictionary.  Recognised keys:
                 - base_url: SODIR API base URL (default https://factmaps.sodir.no)
                 - output_dir: Directory for Parquet output (default data/modules/sodir)
-                - max_records: Row limit per dataset, for trials only. Without
+                - max_records: Positive integer row limit per dataset for trials. Without
                   it every row is read.
 
         Returns:
             JobResult; "success" only when every dataset was written.
         """
+        if not isinstance(config, dict):
+            raise ValueError("expected a scheduler job configuration")
         start = datetime.now()
         if "output_dir" not in config:
             return JobResult(
@@ -124,16 +127,16 @@ class SodirRefreshJob(AbstractJob):
             )
 
         base_url = config.get("base_url", "https://factmaps.sodir.no")
+        validate_output_dir(config["output_dir"])
+        if not isinstance(base_url, str) or not base_url.strip() or "\0" in base_url:
+            raise ValueError("expected a nonblank base URL")
         output_dir = Path(config["output_dir"])
-        output_dir.mkdir(parents=True, exist_ok=True)
-
-        client = SodirAPIClient(base_url=base_url)
-
         total_records = 0
         failures = []
         limit = config.get("max_records")
-        max_records = int(limit) if limit is not None else None
-        if max_records is not None and max_records <= 0:
+        if "max_records" in config and (
+            not pd.api.types.is_integer(limit) or limit <= 0
+        ):
             return JobResult(
                 job_name=self.name,
                 start_time=start,
@@ -144,6 +147,9 @@ class SodirRefreshJob(AbstractJob):
                 retryable=False,
             )
 
+        max_records = int(limit) if limit is not None else None
+        output_dir.mkdir(parents=True, exist_ok=True)
+        client = SodirAPIClient(base_url=base_url)
         for dataset_key, output_file in SODIR_DATASETS.items():
             try:
                 endpoint_path = SODIR_ENDPOINTS[dataset_key]["endpoint"]
@@ -209,4 +215,5 @@ class SodirRefreshJob(AbstractJob):
             status="success",
             records_updated=total_records,
             error_msg=None,
+            row_limit_applied=max_records is not None,
         )

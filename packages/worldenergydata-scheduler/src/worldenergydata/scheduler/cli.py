@@ -203,6 +203,39 @@ def _dry_run(config_path: str, job_name: str | None) -> None:
             print(f"{name} {describe_schedule(job)}")
 
 
+def _data_dir_ok(config_path: str) -> bool:
+    """Check enabled destinations for a nonblank scheduler YAML path (str or Path)."""
+    from pathlib import Path
+
+    from worldenergydata.scheduler.config import load_config
+    from worldenergydata.scheduler.output import (
+        DataDirError,
+        require_data_dir,
+        resolve_output_dir,
+        validate_output_dir,
+    )
+
+    validate_output_dir(config_path)
+
+    config_dir = Path(config_path).resolve().parent
+    repo_root = (
+        config_dir.parent.parent
+        if config_dir.name == "scheduler" and config_dir.parent.name == "config"
+        else None
+    )
+    try:
+        data_dir = require_data_dir(repo_root)
+        for job in load_config(config_path).get_enabled_jobs():
+            resolve_output_dir(
+                job["name"], {**job, "_scheduler_repo_root": repo_root or config_dir}
+            )
+    except (DataDirError, ValueError) as exc:
+        print(f"Refresh stopped: {exc}", file=sys.stderr)
+        return False
+    logger.info("Refresh data folder: %s", data_dir)
+    return True
+
+
 def main(argv: Optional[list[str]] = None) -> None:
     """Entry point for CLI invocation.
 
@@ -238,6 +271,8 @@ def main(argv: Optional[list[str]] = None) -> None:
         if command == "run-job" and (len(args) < 2 or args[1].startswith("-")):
             raise SystemExit("run-job requires a job name")
         _dry_run(config_path, args[1] if command == "run-job" else None)
+    elif command in ("start", "run-job") and not _data_dir_ok(config_path):
+        sys.exit(2)
     elif command == "start":
         logger.info("Starting scheduler with config: %s", config_path)
         scheduler = _build_scheduler(config_path, get_all_jobs())

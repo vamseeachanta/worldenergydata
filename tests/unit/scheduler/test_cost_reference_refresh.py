@@ -1,10 +1,11 @@
 """Exercise the shipped monthly job without a network connection."""
 
 import shutil
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+import numpy as np
 import pytest
 
 from worldenergydata.cost import monthly_refresh
@@ -86,3 +87,50 @@ def test_scheduler_reports_validation_failure_without_retry(checkout):
     assert not result.retryable and "non-positive" in result.error_msg
     assert {path: path.read_bytes() for path in products if path.exists()} == before
     assert not (checkout / crosswalk.COST / "manifest.json").exists()
+
+
+def test_cli_run_with_data_dir_set_keeps_cost_in_the_checkout(checkout, monkeypatch):
+    """Review round 3, point 1: the variable must not move or fail the cost job."""
+    # Only the checkout is writable. The external path need not exist.
+    data = Path(checkout.anchor) / "permanent" / checkout.name
+    monkeypatch.setenv("WORLDENERGYDATA_DATA_DIR", str(data))
+    results = []
+    real = cli.cmd_run_job
+    monkeypatch.setattr(
+        cli, "cmd_run_job", lambda **kw: results.append(real(**kw)) or results[-1]
+    )
+    config = str(checkout / cli.DEFAULT_CONFIG)
+    with patch.object(monthly_refresh, "run_refresh", return_value=7) as refresh:
+        cli.main(["run-job", NAME, "--config", config])
+    refresh.assert_called_once_with(checkout)
+    assert [r.status for r in results] == ["success"], results[0].error_msg
+    assert (checkout / "data/modules/cost/manifest.json").is_file()
+    assert not (data / "modules" / "cost").exists()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        np.int32(3),
+        np.timedelta64(1, "D"),
+        float("nan"),
+        None,
+        complex(1, 2),
+        datetime(2026, 1, 1),
+        timedelta(days=1),
+        np.ma.masked,
+        "",
+        "  ",
+        "a\0b",
+    ],
+    ids=repr,
+)
+def test_cost_output_dir_refuses_odd_values(bad, monkeypatch, tmp_path):
+    """The checkout exemption still validates output_dir (validate_output_dir)."""
+    from worldenergydata.scheduler.output import resolve_output_dir
+
+    monkeypatch.setenv("WORLDENERGYDATA_DATA_DIR", str(tmp_path))
+    with pytest.raises(ValueError):
+        resolve_output_dir(NAME, {"output_dir": bad, "_scheduler_repo_root": "/r"})

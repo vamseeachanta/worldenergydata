@@ -20,6 +20,8 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REGISTER_PATH = REPO_ROOT / "config" / "source_freshness_register.yml"
 DOC_PATH = REPO_ROOT / "docs" / "data-freshness-register.md"
+# Written by scripts/audit/source_state.py, which measures the data folder.
+STATE_PATH = REPO_ROOT / "docs" / "data-sources" / "source-state.json"
 
 # Length of one publishing cycle, in days, for each repo_cadence keyword.
 CADENCE_DAYS = {
@@ -62,7 +64,55 @@ def _cell(value: object) -> str:
     return str(value).replace("|", "\\|").replace("\n", " ").strip()
 
 
-def render(register: dict) -> str:
+def load_state(path: Path = STATE_PATH) -> dict | None:
+    if not path.exists():
+        return None
+    import json
+
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def render_state(state: dict) -> list[str]:
+    """Render a source_state inventory with an optional text measurement note."""
+    counts = state.get("counts", {})
+    lines = [
+        "",
+        f"## State on disk ({state['measured_on']})",
+        "",
+        "The inventory in `docs/data-sources/source-state.json` reports "
+        + ", ".join(f"{counts.get(s, 0)} {s}" for s in state["states"])
+        + ".",
+        "",
+        *([state["measurement_note"], ""] if state.get("measurement_note") else []),
+        "| Source | State | Records | Date | Folder |",
+        "|---|---|---:|---|---|",
+    ]
+    for row in state["sources"]:
+        records = row.get("records")
+        lines.append(
+            "| "
+            + " | ".join(
+                [
+                    _cell(row["name"]),
+                    row["state"],
+                    "" if records is None else f"{records:,}",
+                    row.get("date") or "",
+                    _cell(row.get("folder") or ""),
+                ]
+            )
+            + " |"
+        )
+    lines += [
+        "",
+        "## Continual improvement",
+        "",
+        "Track the verification date of each external inventory alongside its source.",
+    ]
+    return lines
+
+
+def render(register: dict, state: dict | None = None) -> str:
+    state = load_state() if state is None else state
     as_of = date.fromisoformat(str(register["as_of"]))
     sources = register["sources"]
     lines = [
@@ -146,6 +196,8 @@ def render(register: dict) -> str:
             + "; ".join(unknown)
             + ".",
         ]
+    if state:
+        lines += render_state(state)
     return "\n".join(lines) + "\n"
 
 

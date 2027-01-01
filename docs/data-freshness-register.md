@@ -59,3 +59,30 @@ Rule: newest data older than two repo-cadence cycles on the as-of date (one whol
 These sources are fetched at run time or kept on external storage, so the repository holds no business date to judge: ANP open data (Brazil); Mexico hydrocarbons statistics (SIH, SENER, datos.gob.mx); Alberta Energy Regulator and Petrinex; BC Energy Regulator; C-NLOER production statistics (Newfoundland and Labrador); CNSOER production (Nova Scotia); Texas Railroad Commission; Kansas Geological Survey; Colorado ECMC; Oklahoma Corporation Commission; NUPRC production status reports (Nigeria); EITI open data; Argentina and Colombia open data portals; Marine safety authorities (USCG, NTSB, ATSB, TSB, EMSA, MAIB, IMO GISIS); BOEM raw lease files (lease owners, serial register, lease-area-block, deepwater fields); Monthly public HSE sources (UK HSE, OPRED, Havtil, NOPSEMA, CSB, PHMSA, USCG NRC, IMCA); OSHA severe injury reports; EPA Toxics Release Inventory (Envirofacts); USGS earthquake catalog (FDSN); Baker Hughes rig count; GIE ALSI LNG transparency platform; IRENASTAT.
 
 Dated, but with no recorded cadence to judge against: EIA weekly petroleum and gas storage series (2026-12-11); NOPTA and DataVic (Australia) (2026-07-04); UK MAIB Data Portal (marine occurrences) (2026-05-14).
+
+## State on disk (2026-12-31)
+
+The inventory in `docs/data-sources/source-state.json` reports 9 loaded, 1 raw only, 3 sample, 1 planned.
+
+External figures and loaded states carry over from the 31 Dec snapshot. The data directory was unavailable for rechecking the manifests and table totals. Treat those results as unverified. Repository counts were checked against the tracked files.
+
+| Source | State | Records | Date | Folder |
+|---|---|---:|---|---|
+| BSEE platform and deepwater structures, pipeline permits and locations, qualified fields | loaded | 2,043,460 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/bsee/loaded |
+| EIA energy statistics | loaded | 790,603 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/eia/loaded |
+| Offshore safety (BSEE incidents) | loaded | 482,777 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/hse/loaded |
+| Norway (Sodir) | loaded | 11,867 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/sodir/loaded |
+| United Kingdom (NSTA) | loaded | 2,782 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/ukcs/loaded |
+| Open-Meteo forecasts (NDBC percentile sample) | loaded | 48 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/metocean/loaded |
+| Wind farms and turbines (USWTDB) | loaded | 77,839 | 2026-12-18 | repo:data/modules/wind/uswtdbCSV.zip |
+| Oil prices (monthly and annual) | loaded | 800 | 2026-12-18 | repo:data/modules/oil_price/us_crude_oil_first_purchase_price.csv |
+| Ship accidents (marine incident snapshot) | loaded | 9,042 | 2026-12-19 | repo:data/modules/marine_safety/mcp/marine_incident_snapshot.csv |
+| Cost component series | sample | 678 | 2026-12-26 | repo:data/modules/cost/curated/cost_component_timeseries.csv |
+| Installation vessels and rigs | sample | 163 | 2026-12-18 | repo:packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data/curated/construction_vessels.csv |
+| LNG terminals | sample | 227 | 2026-12-30 | repo:packages/worldenergydata-lng_terminals/src/worldenergydata/lng_terminals/_data/curated/terminals_seed.csv |
+| Texas RRC (with Oklahoma, Kansas, Colorado) | raw only |  | 2026-07-04 | $WORLDENERGYDATA_DATA_DIR/modules/texas_rrc, $WORLDENERGYDATA_DATA_DIR/modules/oklahoma_occ, $WORLDENERGYDATA_DATA_DIR/modules/kansas_kgs, $WORLDENERGYDATA_DATA_DIR/modules/colorado_ecmc |
+| Mexico, Brazil, Canada | planned | 0 |  |  |
+
+## Continual improvement
+
+Track the verification date of each external inventory alongside its source.

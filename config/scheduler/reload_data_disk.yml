@@ -1,0 +1,57 @@
+# One-off reload of the public sources into the permanent data folder.
+# Run with WORLDENERGYDATA_DATA_DIR set to that folder (the CLI stops otherwise):
+#   python -m worldenergydata.scheduler run-job <name> --config config/scheduler/reload_data_disk.yml
+# Each loaded table goes to modules/<source>/loaded below the data folder, next to
+# the raw files and never over them. The scheduler copies the whole output folder
+# into runs/ after each success, so the output folder must not hold the raw files.
+jobs:
+  - name: bsee_refresh
+    interval: weekly
+    time: "02:00"
+    enabled: true
+    output_dir: data/modules/bsee/loaded
+
+  - name: hse_refresh
+    interval: weekly
+    time: "02:30"
+    enabled: true
+    # Downloads into loaded/raw/bsee; the older raw files in hse/raw stay as they are.
+    output_dir: data/modules/hse/loaded
+
+  - name: sodir_refresh
+    interval: daily
+    time: "03:00"
+    enabled: true
+    output_dir: data/modules/sodir/loaded
+
+  - name: eia_us_refresh
+    interval: monthly
+    day: 5
+    time: "04:00"
+    enabled: true
+    output_dir: data/modules/eia/loaded
+    bulk_without_key: true
+
+  - name: metocean_refresh
+    interval: daily
+    time: "01:00"
+    enabled: true
+    output_dir: data/modules/metocean/loaded
+    locations:
+      - {lat: 28.5, lon: -88.5, name: "GOM"}
+      - {lat: 60.0, lon: 2.0, name: "NCS"}
+
+  - name: ukcs_refresh
+    interval: monthly
+    day: 7
+    time: "06:00"
+    enabled: true
+    output_dir: data/modules/ukcs/loaded
+
+monitoring:
+  log_dir: logs/scheduler/
+  log_retention_days: 30
+  retry_max: 2
+  retry_backoff_seconds: 60
+  webhook_url: null
+  status_file: logs/scheduler/status.json

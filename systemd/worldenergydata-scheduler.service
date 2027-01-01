@@ -1,6 +1,8 @@
 # Systemd service unit for the worldenergydata data collection scheduler.
 #
-# Installation:
+# Installation (adjust User, Group and paths below first):
+#   sudo install -d -o youruser -g youruser /opt/worldenergydata/logs
+#   sudo install -d -o youruser -g youruser /var/lib/worldenergydata
 #   sudo cp worldenergydata-scheduler.service /etc/systemd/system/
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable worldenergydata-scheduler
@@ -11,7 +13,7 @@
 
 [Unit]
 Description=Worldenergydata Data Collection Scheduler
-Documentation=https://github.com/username/worldenergydata
+Documentation=https://github.com/vamseeachanta/worldenergydata
 After=network-online.target
 Wants=network-online.target
 
@@ -24,6 +26,16 @@ Group=youruser
 # --- Paths ---
 # Adjust WorkingDirectory to the absolute path of your worldenergydata clone.
 WorkingDirectory=/opt/worldenergydata
+
+# --- Permanent data folder ---
+# The scheduler stops (exit 2) unless WORLDENERGYDATA_DATA_DIR is an absolute
+# path outside every Git checkout. The shipped relative data outputs use this
+# folder by default. Absolute output paths take precedence.
+# It is listed in ReadWritePaths below. Two jobs still write inside the clone,
+# because they update files kept in Git: cost_reference_refresh
+# (data/modules/cost) and spain_cores_refresh (its fixture, when
+# refresh_fixture is true).
+Environment=WORLDENERGYDATA_DATA_DIR=/var/lib/worldenergydata
 
 # --- Python environment ---
 # If using uv-managed virtualenv, activate it via ExecStart.
@@ -51,7 +63,12 @@ CPUQuota=50%
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
+# Logs, the clone's data folder (cost tables kept in Git), the Spain fixture
+# folder (spain_cores_refresh with refresh_fixture: true) and the permanent
+# data folder named by WORLDENERGYDATA_DATA_DIR above.
 ReadWritePaths=/opt/worldenergydata/logs /opt/worldenergydata/data
+ReadWritePaths=/opt/worldenergydata/packages/worldenergydata-spain/src/worldenergydata/spain/data/cores
+ReadWritePaths=/var/lib/worldenergydata
 
 [Install]
 WantedBy=multi-user.target
