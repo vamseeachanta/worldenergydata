@@ -110,6 +110,23 @@ def test_w6_boundary_uses_declared_province(province, expected):
     assert result.exit_code == expected, result.output
 
 
+def test_shared_w6_range_requires_province_only_when_rules_differ():
+    # AER 2026 Subsurface Pressure Survey Schedule, p. 21, Pouce Coupe South.
+    for uwi in ("100041407613W6 2", "100041407613W602"):
+        assert runner.invoke(canada.app, ["validate-uwi", uwi]).exit_code == 0
+
+    for uwi, accepted, refused in (
+        ("100041407613W612", "BC", "AB"),
+        ("1AA060608813W600", "AB", "BC"),
+    ):
+        args = ["validate-uwi", uwi]
+        result = runner.invoke(canada.app, args)
+        assert result.exit_code == 1, result.output
+        assert "--province" in result.output
+        assert runner.invoke(canada.app, [*args, "--province", accepted]).exit_code == 0
+        assert runner.invoke(canada.app, [*args, "--province", refused]).exit_code == 1
+
+
 def test_province_codes_are_complete_tokens(tmp_path):
     (tmp_path / "BC_wells_table.csv").touch()
     result = runner.invoke(canada.app, ["status", "-d", str(tmp_path)])

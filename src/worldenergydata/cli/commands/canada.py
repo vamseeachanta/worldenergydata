@@ -448,9 +448,10 @@ def validate_uwi(
     Validate and parse a Canadian UWI.
 
     Accept compact or separated DLS text with an event and a boolean verbose
-    flag. In auto mode infer B.C. within the Peace River Block township and
-    range bounds. Use --province AB or BC for shared range 13. This checks
-    format and component bounds, not whether a surveyed parcel exists.
+    flag. Province must be auto, AB or BC. In W6 range 13, townships 076–088,
+    auto accepts only forms valid in both provinces. Use --province AB or BC
+    for province-specific codes. This checks format and component bounds
+    without establishing whether a surveyed parcel exists.
 
     Examples:
         worldenergydata canada validate-uwi 100/06-01-048-09W4/0
@@ -483,22 +484,24 @@ def validate_uwi(
         # B.C. Ministry of Energy, Petroleum Tenure presentation, slide 30.
         # Compare fixed-width fields. The component checks below reject
         # non-digits. Range 13 straddles the provincial boundary.
-        peace_river = (
+        in_bc = (
             meridian == "W6"
             and "076" <= validation_result["township"] <= "088"
             and "13" <= validation_result["range"] <= "26"
         )
-        bc = peace_river and not (
-            province == "AB" and validation_result["range"] == "13"
+        in_alberta = meridian in {"W4", "W5", "W6"} and (
+            not in_bc or validation_result["range"] == "13"
         )
-        alberta = meridian in {"W4", "W5", "W6"} and not bc
-        if (province == "BC" and not bc) or (province == "AB" and not alberta):
+        if (province == "BC" and not in_bc) or (province == "AB" and not in_alberta):
             errors.append("Location outside the selected province")
+        # In auto mode both sets of rules apply where the bounds overlap.
+        bc = in_bc and province != "AB"
+        alberta = in_alberta and province != "BC"
         exception = validation_result["location_exception"]
         # Numeric, oil sands, quadrant/road allowance and water source codes.
         pattern = (
             r"00|0[2-9]|[1-9][0-9]|[A-H][A-HJ-NP-Z]|[A-DSW][02-9]|[FO][1-9]"
-            if alberta
+            if alberta and not bc
             else r"[0-9]{2}"
         )
         if not re.fullmatch(pattern, exception) or (bc and exception == "01"):
@@ -520,11 +523,14 @@ def validate_uwi(
         # BC Energy Regulator, Unique Well Identifier Format, p. 1.
         # Position 15 is numeric in B.C. and the event never uses 1.
         event = cleaned[14:]
-        if len(event) == 2 and re.fullmatch("[0-9]" if bc else "0", event[0]):
+        padding = "[0-9]" if bc and not alberta else "0"
+        if len(event) == 2 and re.fullmatch(padding, event[0]):
             event = event[1]
         validation_result["event_sequence"] = event
         if not re.fullmatch("[02-9]" if alberta or bc else "[0-9]", event):
             errors.append(f"Invalid event sequence: '{event}'")
+        if errors and alberta and bc:
+            errors.append("For province-specific codes use --province AB or BC")
 
         # Display results
         if not errors:
