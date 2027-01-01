@@ -9,8 +9,10 @@ No engineering calculation, coefficient or numerical acceptance limit is used.
 
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
+from worldenergydata import wiki_publication as wiki
 from worldenergydata.wiki_publication import (
     Bundle,
     Review,
@@ -418,3 +420,115 @@ def test_control_character_in_citation_is_blocked(bundle, source):
 
     changed = replace(source, source_url="\x00https://www.data.bsee.gov/")
     assert plan_publication(replace(bundle, sources=(changed,))).writes == ()
+
+
+def test_array_decisions_cannot_authorize_publication(bundle):
+    for field, value in (("safety_status", "passed"), ("content_kind", "insight")):
+        for invalid in (np.array([value]), np.ma.masked):
+            changed = replace(bundle, **{field: invalid})
+            assert route_bundle(changed).target is Target.NO_PUBLISH
+
+
+@pytest.fixture
+def reviewed_pair(bundle, tmp_path):
+    import hashlib
+
+    root = tmp_path / "worldenergydata-wiki"
+    root.mkdir()
+    page, manifest = wiki.plan_publication(bundle).writes
+    pin = hashlib.sha256(manifest.content.encode()).hexdigest()
+    return root, pin, (page, manifest)
+
+
+def test_publish_reviewed_pair_once(bundle, reviewed_pair):
+    root, pin, writes = reviewed_pair
+    args = dict(wiki_root=root, reviewed_manifest_sha256=pin)
+    wiki.publish_reviewed(bundle, **args)
+    paths = [root / write.path for write in writes]
+    initial = [path.stat().st_ino for path in paths]
+    wiki.publish_reviewed(bundle, **args)
+    assert [path.stat().st_ino for path in paths] == initial
+    assert [path.read_bytes() for path in paths] == [w.content.encode() for w in writes]
+
+
+def test_publish_reviewed_rollback(bundle, reviewed_pair, monkeypatch):
+    import os
+
+    root, pin, (page, manifest) = reviewed_pair
+    original = os.replace
+
+    def fail_page(src, dst):
+        if dst == root / page.path:
+            raise OSError("page write failed")
+        original(src, dst)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", fail_page)
+        with pytest.raises(OSError, match="page write failed"):
+            wiki.publish_reviewed(bundle, wiki_root=root, reviewed_manifest_sha256=pin)
+    assert not (root / manifest.path).exists()
+    assert not (root / page.path).exists()
+
+
+def test_publish_reviewed_rechecks_route_and_bytes(bundle, source, reviewed_pair):
+    root, pin, _ = reviewed_pair
+    private = Review(Target.PRIVATE_GENERIC, Target.PRIVATE_GENERIC, "review")
+    restricted = replace(
+        source,
+        review=private,
+        source_class="private",
+        terms_class="restricted-publication-permitted",
+    )
+    for changed in (
+        replace(bundle, review=private, sources=(restricted,)),
+        replace(bundle, safety_status="NOT_EVALUATED"),
+        replace(bundle, scope="caller-selected enriched WAR snapshot"),
+        replace(bundle, sources=(replace(source, source_class="private"),)),
+        replace(bundle, findings="Changed after review"),
+        replace(bundle, run_id="different-run"),
+        replace(bundle, slug="different-page"),
+    ):
+        with pytest.raises(ValueError):
+            wiki.publish_reviewed(changed, wiki_root=root, reviewed_manifest_sha256=pin)
+    assert not list(root.iterdir())
+
+
+def test_publish_reviewed_refuses_invalid_arguments(bundle, reviewed_pair):
+    root, pin, _ = reviewed_pair
+    args = dict(bundle=bundle, wiki_root=root, reviewed_manifest_sha256=pin)
+    invalid = (
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.int32(1),
+        1j,
+        "bad",
+    )
+    dates = (np.timedelta64(1, "D"), np.datetime64("2026-10-01"))
+    for field in args:
+        for bad in invalid + dates:
+            with pytest.raises(ValueError):
+                wiki.publish_reviewed(**{**args, field: bad})
+    assert not list(root.iterdir())
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_publish_reviewed_preserves_conflicting_file(bundle, reviewed_pair, index):
+    root, pin, writes = reviewed_pair
+    conflict = root / writes[index].path
+    conflict.parent.mkdir(parents=True)
+    conflict.write_bytes(b"existing")
+    with pytest.raises(FileExistsError):
+        wiki.publish_reviewed(bundle, wiki_root=root, reviewed_manifest_sha256=pin)
+    assert conflict.read_bytes() == b"existing"
+    assert not (root / writes[1 - index].path).exists()
+
+
+def test_publish_reviewed_refuses_linked_folder(bundle, reviewed_pair, tmp_path):
+    root, pin, _ = reviewed_pair
+    (root / "wiki").symlink_to(tmp_path, target_is_directory=True)
+    with pytest.raises(ValueError):
+        wiki.publish_reviewed(bundle, wiki_root=root, reviewed_manifest_sha256=pin)
+    assert not (tmp_path / "bsee").exists()
