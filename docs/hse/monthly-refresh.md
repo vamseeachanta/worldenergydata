@@ -42,7 +42,7 @@ below are required. Boolean fields require YAML booleans.
 | `required` | Source | Whether an enabled source failure fails the run |
 | `enabled` | Source | Whether collection is enabled |
 | `urls` | Source | Non-empty unique HTTPS URLs without credentials |
-| `manual_drop_dir` | Manual source | Required relative directory under the output root |
+| `manual_drop_dir` | Manual source | Nonempty relative path that resolves strictly below the output root, without traversal |
 | `link_patterns` | Listing source | Optional list of regular expressions searched against absolute URLs |
 | `link_classes` | Listing source | Optional list of single anchor class tokens |
 
@@ -106,11 +106,17 @@ record validity. Other formats receive a light signature or syntax check.
 
 A failure of any URL fails that source. Required `manual_pending` and `no_links`
 also fail the run. Disabled sources and dry runs do not count as required failures.
-Manual presence records received files; it does not validate their contents.
-The publisher's `<id>/.refresh.lock` and `<id>/latest.json` are never counted as
-manual files, for any source id in the config (enabled or not), even when
-`manual_drop_dir` is a source directory. Files with those names in any other
-folder, such as `<id>/manual/latest.json`, are counted as downloads.
+Manual presence records received files without validating their contents.
+The runner scans only direct files in the drop directory. It rejects symlink
+entries and any drop directory that resolves to the output root itself.
+Publisher locks live directly in the root, outside all manual drop directories.
+Renaming or removing a source therefore leaves its lock out of the inventory.
+
+In a configured source directory (including a disabled source) the runner
+ignores `latest.json` and the old `.refresh.lock` file. It applies the same rule
+to a top-level directory containing a `YYYY-MM/manifest.json` from a prior run.
+Other files in those directories count. In a separate inbox or a nested folder
+such as `<id>/manual/`, both names can be genuine downloads.
 
 Freshness is reported separately. `refresh-summary.json` lists
 `stale_manual_sources`: each enabled manual source whose newest dropped file is
@@ -140,7 +146,7 @@ the collection scope described in [the source registry](source-registry.md).
       manifest.json
       links.json          # listing pages only
     latest.json
-    .refresh.lock         # shared by publishers for this source
+  .<source_id>.refresh.lock  # shared by publishers for this source
   refresh-summary.json
   refresh.log             # cron wrapper only
 ```
@@ -154,7 +160,8 @@ byte count describe the fetched page held in memory, not a retained HTML file.
 
 Downloads can overlap. Each publisher locks the source on disk before checking
 retained files and holds the lock through the manifest and latest updates.
-Keep the lock file in place between runs.
+Keep the lock file in place between runs. Finish any refresh using the older
+in-directory lock before running this version on the same output root.
 
 Bulk payload files are write-once. Identical bytes reuse an existing path. If a
 month's basename already contains different bytes, the new file uses the first

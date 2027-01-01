@@ -7,16 +7,22 @@ import hashlib
 import io
 import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from zipfile import ZIP_DEFLATED, ZIP_LZMA, ZipFile, ZipInfo
 
 import httpx
+import numpy as np
 import pytest
 import yaml
 
-from worldenergydata.hse.monthly_refresh import load_config, main, run_refresh
+from worldenergydata.hse.monthly_refresh import (
+    _publication_lock,
+    load_config,
+    main,
+    run_refresh,
+)
 from worldenergydata.hse.monthly_refresh_fetch import check_content
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -1144,7 +1150,7 @@ def test_publisher_lock_is_not_a_manual_download(tmp_path, drop_dir):
         assert [s["source_id"] for s in summary["stale_manual_sources"]] == [
             "synthetic"
         ]
-    assert (tmp_path / "output/synthetic/.refresh.lock").is_file()
+    assert (tmp_path / "output/.synthetic.refresh.lock").is_file()
     (tmp_path / "output/synthetic/manual.zip").write_bytes(archive())
     summary = refresh(tmp_path, _no_network, row)
     assert summary["sources"][0]["status"] == "manual_present"
@@ -1168,27 +1174,116 @@ def test_other_source_lock_is_not_a_manual_download(tmp_path):
         assert [s["source_id"] for s in summary["stale_manual_sources"]] == [
             "phmsa_pipeline_incidents"
         ]
-    assert (tmp_path / "output/phmsa/.refresh.lock").is_file()
+    assert (tmp_path / "output/.phmsa.refresh.lock").is_file()
     config = config_file(tmp_path, old, new)
     assert (
         main(["--config", str(config), "--output-root", str(tmp_path / "output")]) == 1
     )
 
 
-def test_other_source_latest_is_not_a_manual_download(tmp_path):
+def test_removed_source_lock_is_not_a_manual_download(tmp_path):
+    old = source(
+        id="phmsa",
+        enabled=False,
+        required=False,
+        kind="manual",
+        manual_drop_dir="phmsa/manual",
+    )
+    new = source(id="phmsa_pipeline_incidents", kind="manual", manual_drop_dir="phmsa")
+    refresh(tmp_path, _no_network, old)
+    output = tmp_path / "output"
+    assert (output / ".phmsa.refresh.lock").is_file()
+
+    summary = refresh(tmp_path, _no_network, new)
+    assert summary["sources"][0]["status"] == "manual_pending"
+    assert summary["sources"][0]["files"] == []
+    assert summary["required_failures"] == [new["id"]]
+    assert summary["stale_manual_sources"] == [
+        {"source_id": new["id"], "newest_file_utc": None, "age_days": None}
+    ]
+    args = ["--config", str(tmp_path / "sources.yml"), "--output-root", str(output)]
+    assert main(args) == 1
+
+    (output / "phmsa/manual.zip").write_bytes(archive())
+    summary = refresh(tmp_path, _no_network, new)
+    assert summary["sources"][0]["status"] == "manual_present"
+    assert [f["name"] for f in summary["sources"][0]["files"]] == ["manual.zip"]
+    assert summary["required_failures"] == []
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        np.int32(1),
+        None,
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        NOW,
+        np.datetime64("2024-01-01"),
+        1j,
+        "",
+        "../escape",
+        "bad-id",
+    ],
+)
+def test_publication_lock_rejects_invalid_source_ids(tmp_path, invalid):
+    with pytest.raises(ValueError):
+        with _publication_lock(tmp_path, invalid):
+            pass
+    assert not list(tmp_path.iterdir())
+
+
+def test_interrupted_publication_leaves_no_lock_in_drop_folder(tmp_path):
+    # Stop after creating the lock, before the first manifest is written.
+    with _publication_lock(tmp_path / "output", "phmsa"):
+        pass
+    new = source(id="phmsa_pipeline_incidents", kind="manual", manual_drop_dir="phmsa")
+    summary = refresh(tmp_path, _no_network, new)
+    assert summary["sources"][0]["files"] == []
+    assert summary["required_failures"] == [new["id"]]
+
+
+def test_manual_drop_cannot_alias_output_root(tmp_path):
+    output = tmp_path / "output"
+    output.mkdir()
+    (output / ".phmsa.refresh.lock").touch()
+    try:
+        (output / "inbox").symlink_to(output, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks are unavailable")
+    row = source(kind="manual", manual_drop_dir="inbox")
+    summary = refresh(tmp_path, _no_network, row)
+    assert summary["sources"][0]["status"] == "failed"
+    assert summary["sources"][0]["files"] == []
+
+
+@pytest.mark.parametrize("removed", [False, True])
+def test_other_source_latest_is_not_a_manual_download(tmp_path, removed):
     other = source(id="feed")
     manual = source(id="drop", kind="manual", manual_drop_dir="feed")
     refresh(tmp_path, response_handler(archive()), other)
     assert (tmp_path / "output/feed/latest.json").is_file()
-    summary = refresh(tmp_path, response_handler(archive()), other, manual)
-    assert summary["sources"][1]["status"] == "manual_pending"
+    # Older refreshes kept the lock alongside latest.json.
+    (tmp_path / "output/feed/.refresh.lock").touch()
+    rows = (manual,) if removed else (other, manual)
+    summary = refresh(tmp_path, response_handler(archive()), *rows)
+    assert summary["sources"][-1]["status"] == "manual_pending"
+    assert summary["sources"][-1]["files"] == []
     assert summary["required_failures"] == ["drop"]
 
 
-def test_genuine_latest_json_in_a_separate_drop_folder_counts(tmp_path):
-    row = source(kind="manual", manual_drop_dir="synthetic/manual")
-    drop = tmp_path / "output/synthetic/manual"
+@pytest.mark.parametrize("folder", ["synthetic/manual", "inbox"])
+def test_genuine_latest_json_in_a_separate_drop_folder_counts(tmp_path, folder):
+    row = source(kind="manual", manual_drop_dir=folder)
+    drop = tmp_path / "output" / folder
     drop.mkdir(parents=True)
+    # This is not a publisher month.
+    (drop / "2026-13").mkdir()
+    (drop / "2026-13/manifest.json").write_text("{}")
     (drop / "latest.json").write_text("{}")
     (drop / ".refresh.lock").write_bytes(b"")
     summary = refresh(tmp_path, _no_network, row)

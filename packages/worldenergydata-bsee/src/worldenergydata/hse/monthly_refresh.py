@@ -40,12 +40,12 @@ from worldenergydata.hse.monthly_refresh_fetch import (
 # monthly job cannot wait without end on a stalled connection.
 REQUEST_TIMEOUT_S = 300
 
-# Per-source lock file kept by the publisher across runs.
-LOCK_NAME = ".refresh.lock"
-
 # A manual source is stale when its newest dropped file is older than this
 # many days (monthly cadence plus a few days of slack).
 MANUAL_STALE_DAYS = 35
+
+_SOURCE_ID = re.compile(r"[a-z][a-z0-9_]*")
+_MONTH = re.compile(r"(?!0000)\d{4}-(0[1-9]|1[0-2])")
 
 
 @dataclass(frozen=True)
@@ -156,7 +156,7 @@ def _source(value: Any) -> SourceConfig:
     for field in ("id", "authority", "description", "licence", "kind", "expect"):
         if not isinstance(value[field], str) or not value[field].strip():
             raise ValueError(f"{field} must be a non-empty string")
-    if not re.fullmatch(r"[a-z][a-z0-9_]*", value["id"]):
+    if not _SOURCE_ID.fullmatch(value["id"]):
         raise ValueError("id must match [a-z][a-z0-9_]*")
     if value["kind"] not in {"bulk_file", "listing_page", "manual"}:
         raise ValueError("invalid kind")
@@ -285,25 +285,32 @@ def _latest(root: Path, source_id: str) -> dict:
     return value
 
 
-def _publisher_files(root: Path, source_ids: Iterable[str]) -> frozenset[Path]:
-    """Lock and latest.json paths the publisher keeps for every configured source."""
-    return frozenset(
-        _contained(root, f"{source_id}/{name}").resolve()
-        for source_id in source_ids
-        for name in (LOCK_NAME, "latest.json")
-    )
-
-
 def _manual(
-    source: SourceConfig, root: Path, manifest: dict, publisher: frozenset[Path]
+    source: SourceConfig, root: Path, manifest: dict, source_dirs: set[Path]
 ) -> None:
-    drop = _contained(root, source.manual_drop_dir or "")
-    # The publisher writes these files itself, for this source or any other
-    # configured source; they are never a manual download.
-    for path in sorted(drop.iterdir()) if drop.is_dir() else []:
+    """Inventory a validated manual source's relative drop directory under root."""
+    drop = _contained(root, _relative_path(source.manual_drop_dir))
+    directory = drop.resolve()
+    if directory == root:
+        raise ValueError("manual_drop_dir must be below output_root")
+    entries = sorted(drop.iterdir()) if drop.is_dir() else []
+    # Even disabled sources leave monthly manifests behind after an ID change.
+    # Earlier publishers kept their lock beside latest.json.
+    published = directory in source_dirs or (
+        directory.parent == root
+        and any(
+            _MONTH.fullmatch(entry.name)
+            and not entry.is_symlink()
+            and (entry / "manifest.json").is_file()
+            for entry in entries
+        )
+    )
+    for path in entries:
         if path.is_symlink():
             raise ValueError("manual files must not be symlinks")
-        if path.is_file() and path.resolve() not in publisher:
+        if published and path.name in {".refresh.lock", "latest.json"}:
+            continue
+        if path.is_file():
             manifest["files"].append(
                 {
                     "name": path.name,
@@ -471,9 +478,12 @@ def _store(
 
 @contextmanager
 def _publication_lock(root: Path, source_id: str):
-    """Keep the same lock file across runs. Closing it releases the OS lock."""
-    path = _contained(root, f"{source_id}/{LOCK_NAME}")
-    path.parent.mkdir(parents=True, exist_ok=True)
+    """Lock a validated source ID directly under the resolved output root."""
+    if not isinstance(source_id, str) or not _SOURCE_ID.fullmatch(source_id):
+        raise ValueError("invalid source id")
+    # No manual drop can scan the root, even if the source is later renamed.
+    path = _contained(root, f".{source_id}.refresh.lock")
+    root.mkdir(parents=True, exist_ok=True)
     with path.open("a+b") as lock:
         if os.name == "nt":
             import msvcrt
@@ -494,7 +504,7 @@ def _run_source(
     dry_run: bool,
     fetcher: CitizenFetcher,
     timestamp: str | None,
-    publisher: frozenset[Path],
+    source_dirs: set[Path],
 ) -> dict:
     manifest: dict[str, Any] = {
         "source_id": source.id,
@@ -515,7 +525,7 @@ def _run_source(
         elif dry_run:
             manifest["status"] = "dry_run"
         elif source.kind == "manual":
-            _manual(source, root, manifest, publisher)
+            _manual(source, root, manifest, source_dirs)
         else:
             payloads = _downloads(source, fetcher, manifest, timestamp)
     except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -564,7 +574,7 @@ def run_refresh(
     """Collect configured sources; dry runs return a summary without IO or requests."""
     started = _utc(now)
     month = month if month is not None else started[:7]
-    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month) or month.startswith("0000"):
+    if not _MONTH.fullmatch(month):
         raise ValueError("month must be YYYY-MM")
     destination = (
         output_root
@@ -585,7 +595,7 @@ def run_refresh(
                 httpx.Client(timeout=REQUEST_TIMEOUT_S, trust_env=False)
             )
         fetcher = CitizenFetcher(client, config.user_agent, sleep, clock)
-        publisher = _publisher_files(root, (s.id for s in config.sources))
+        source_dirs = {_contained(root, s.id).resolve() for s in config.sources}
         sources = [
             _run_source(
                 s,
@@ -594,7 +604,7 @@ def run_refresh(
                 dry_run,
                 fetcher,
                 started if now is not None else None,
-                publisher,
+                source_dirs,
             )
             for s in config.sources
             if selected is None or s.id in selected
