@@ -2,6 +2,8 @@
 
 import importlib.util
 import json
+import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -99,8 +101,58 @@ def test_golden_diffs(tree, diff, expected):
     )
 
 
-def test_git_rename_and_deletion_protocol(tree, monkeypatch):
-    """Git -z output places status and paths in separate tokens; both rename ends survive."""
+def test_pr_rename_selects_both_modules(tree):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+    def git(*args):
+        subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+            cwd=tree,
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+
+    git("init", "--template=")
+    git("add", ".")
+    git("commit", "-m", "base")
+    git("mv", "tests/unit/alpha/test_a.py", "tests/unit/beta/test_moved.py")
+    git("commit", "-m", "move")
+    script = load()
+    for changes in (
+        script.git_changes(tree, "HEAD^", "HEAD"),
+        script.parse_lines(
+            "R100\ttests/unit/alpha/test_a.py\ttests/unit/beta/test_moved.py"
+        ),
+    ):
+        result = script.explain(changes, tree)
+        assert [row["name"] for row in result["matrix"]["include"]] == [
+            "_always",
+            "unit-alpha",
+            "unit-beta",
+        ]
+
+
+def test_git_quoted_name_status_routes_module(tree):
+    script = load()
+    changes = script.parse_lines('M\t"tests/unit/beta/test_qu\\303\\251bec.py"\n')
+    result = script.explain(changes, tree)
+    assert result["paths"][0]["path"] == "tests/unit/beta/test_québec.py"
+    assert result["selection"]["scope"] == "modules"
+    assert "tests/unit/beta" in result["selection"]["xdist"]
+
+
+def test_git_quoted_gate_input_routes_module(tree, capsys, monkeypatch):
+    paths = tree / "changed.txt"
+    paths.write_text('"tests/unit/beta/test_qu\\303\\251bec.py"\n', encoding="utf-8")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    selector = load()._selector()
+    selector.main(["--root", str(tree), "--files-from", str(paths), "--emit-matrix"])
+    assert "unit-beta" in capsys.readouterr().out
+
+
+def test_git_no_renames_protocol(tree, monkeypatch):
+    """Git -z output places status and paths in separate tokens; a move yields D and A."""
     from types import SimpleNamespace
 
     script = load()
@@ -108,11 +160,12 @@ def test_git_rename_and_deletion_protocol(tree, monkeypatch):
 
     def run(command, **kwargs):
         calls.append((command, kwargs))
-        return SimpleNamespace(stdout="R100\0old name.py\0new name.py\0D\0gone.py\0")
+        return SimpleNamespace(stdout="D\0old name.py\0A\0new name.py\0D\0gone.py\0")
 
     monkeypatch.setattr(script.subprocess, "run", run)
     assert script.git_changes(tree, "base", "head") == [
-        {"status": "R100", "paths": ["old name.py", "new name.py"]},
+        {"status": "D", "paths": ["old name.py"]},
+        {"status": "A", "paths": ["new name.py"]},
         {"status": "D", "paths": ["gone.py"]},
     ]
     assert calls[0][0] == [
@@ -120,7 +173,7 @@ def test_git_rename_and_deletion_protocol(tree, monkeypatch):
         "diff",
         "--name-status",
         "-z",
-        "--find-renames",
+        "--no-renames",
         "--end-of-options",
         "base...head",
         "--",
@@ -367,8 +420,6 @@ def test_unavailable_input_reports_usage_error(tree, capsys):
 
 def test_git_failure_retains_its_reason(tree, capsys, monkeypatch):
     """A failed ref query retains Git's captured diagnostic."""
-    import subprocess
-
     script = load()
 
     def fail(*args, **kwargs):

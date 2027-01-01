@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import codecs
 import json
 import os
 import re
@@ -821,6 +822,13 @@ def to_matrix(changed: list[str], root: Path, fast: bool = False) -> dict:
     return {"scope": scope, "include": shards}
 
 
+def decode_git_path(path: str) -> str:
+    """Git quotes path bytes with C escapes, including octal UTF-8 bytes."""
+    if len(path) >= 2 and path[0] == path[-1] == '"':
+        return codecs.escape_decode(path[1:-1].encode("utf-8"))[0].decode("utf-8")
+    return path
+
+
 def _read_changed(args) -> list[str]:
     if args.files_from == "-":
         text = sys.stdin.read()
@@ -828,7 +836,7 @@ def _read_changed(args) -> list[str]:
         text = Path(args.files_from).read_text(encoding="utf-8")
     else:
         return list(args.files)
-    return [ln.strip() for ln in text.splitlines() if ln.strip()]
+    return [decode_git_path(ln.strip()) for ln in text.splitlines() if ln.strip()]
 
 
 def main(argv: list[str] | None = None) -> int:

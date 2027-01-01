@@ -2,9 +2,8 @@
 """Explain individual path rules, combined test selection and emitted matrix shards.
 
 Accept name-only lines, tab-separated git --name-status lines, or a JSON list of
-{status, paths} records. Rename sources are context only; destinations and deleted
-paths determine selection even when they no longer exist. No tests or workflow
-jobs are executed.
+{status, paths} records. PR mode selects both sides of a rename, matching
+the gate's deletion and addition. No tests or workflow jobs are executed.
 """
 
 from __future__ import annotations
@@ -48,15 +47,14 @@ def _validate(changes: list[dict]) -> list[dict]:
 def parse_lines(text: str, *, json_input: bool = False) -> list[dict]:
     if json_input:
         return _validate(json.loads(text))
+    decode = _selector().decode_git_path
     changes = []
     for line in text.splitlines():
         if not line:
             continue
         fields = line.split("\t")
-        if len(fields) == 1:
-            changes.append({"status": "M", "paths": fields})
-        else:
-            changes.append({"status": fields[0], "paths": fields[1:]})
+        status = fields.pop(0) if len(fields) > 1 else "M"
+        changes.append({"status": status, "paths": [decode(p) for p in fields]})
     return _validate(changes)
 
 
@@ -68,7 +66,7 @@ def git_changes(root: Path, base: str, head: str) -> list[dict]:
             "diff",
             "--name-status",
             "-z",
-            "--find-renames",
+            "--no-renames",
             "--end-of-options",
             f"{base}...{head}",
             "--",
@@ -132,7 +130,10 @@ def explain(changes: list[dict], root: Path, *, mode: str = "pr") -> dict:
     rows, paths = [], []
     for change in _validate(changes):
         for index, path in enumerate(change["paths"]):
-            context_only = change["status"].startswith(("R", "C")) and index == 0
+            context_only = index == 0 and (
+                change["status"].startswith("C")
+                or (not fast and change["status"].startswith("R"))
+            )
             selection = select([path], root)
             rows.append(
                 {

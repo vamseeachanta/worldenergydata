@@ -111,25 +111,23 @@ root-distribution imports, metadata dependencies and non-Python dependencies
 are outside this static inventory. Parse failures are listed as
 `not_evaluated` by path, line and error kind; resulting closure is incomplete.
 
-The tests record the current missing dependent-selection behavior as
-`xfail(strict=True)`, both for a hand-built chain and for the real workspace.
-An eventual selector fix makes these tests unexpectedly pass and requires
-removing the corresponding expected-failure marker. Ordinary audit, graph and
-explanation assertions remain normal failures.
+The full-mode tests check dependent selection on a hand-built chain and
+the workspace graph. See `tests/ci/test_package_closure.py`.
 
 ## Explain a diff
 
 ```sh
 python scripts/ci/explain_selection.py --base origin/main --head HEAD
-git diff --name-status --find-renames origin/main...HEAD > "$TMPDIR/changes.txt"
+git diff --no-renames --name-status origin/main...HEAD > "$TMPDIR/changes.txt"
 python scripts/ci/explain_selection.py --files-from "$TMPDIR/changes.txt"
 python scripts/ci/explain_selection.py --mode full --base origin/main --head HEAD
 ```
 
-Ref mode uses `git diff BASE...HEAD`, matching the merge-base input documented
+Ref mode uses `git diff --no-renames BASE...HEAD`, matching the merge-base input documented
 by the selector. It reads NUL-separated name-status output and preserves spaces,
 tabs and newlines in paths. File mode accepts name-only lines or tab-separated
-name-status records. Add `--json` to parse a JSON list such as
+name-status records. Both forms decode Git’s quoted UTF-8 paths.
+Add `--json` to parse a JSON list such as
 `[{"status":"D","paths":["src/worldenergydata/testing/old.py"]}]` instead.
 Use explicit JSON mode for filenames containing tabs or newlines; a leading
 bracket in ordinary file mode remains part of the path. `--files-from -` reads
@@ -149,7 +147,12 @@ command in the same checkout with the same `BASE_SHA`, then pass the result
 explicitly:
 
 ```sh
-git diff --name-only "$BASE_SHA"...HEAD > "$TMPDIR/gate-files.txt"
+if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+  git fetch --no-tags --quiet --depth=1 origin "$BASE_SHA"
+  git diff --no-renames --name-only "$BASE_SHA" HEAD > "$TMPDIR/gate-files.txt"
+else
+  git diff --no-renames --name-only "$BASE_SHA"...HEAD > "$TMPDIR/gate-files.txt"
+fi
 python scripts/ci/explain_selection.py --mode pr --files-from "$TMPDIR/gate-files.txt"
 ```
 
@@ -163,9 +166,10 @@ Labels derive from public selector results;
 private regexes and routing tables are not mirrored. The combined block shows
 the scope, targets and shards returned by the same selector mode. A full-mode
 core edit can dominate combined scope; the fast gate retains its bounded core
-selection. Rename/copy sources are labelled **context only** and excluded from
-combined selection, matching name-only diff input. Destinations and deleted
-paths determine combined selection. A route may fire without an existing target,
+selection. The gate and ref mode see a move as a deletion and an addition.
+For explicit rename records, PR mode also selects both paths. Full mode treats
+an explicit rename source as **context only**, as both modes do for copy sources.
+A route may fire without an existing target,
 so inspect the targets as well as the label. Successful explanations exit zero.
 
 ## Reproduce the worked example

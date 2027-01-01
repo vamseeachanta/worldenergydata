@@ -66,7 +66,7 @@ def staged_repo(tmp_path):
         )
         return path
 
-    def scan(file_limit=False, hangup="default", **overrides):
+    def scan(file_limit=0, hangup="default", **overrides):
         index = tmp_path / ".git/index"
         before = index.read_bytes()
         command = ["bash", str(SCANNER)]
@@ -74,9 +74,10 @@ def staged_repo(tmp_path):
             command = [
                 "bash",
                 "-c",
-                'ulimit -c 0; ulimit -f 1; exec bash "$1"',
+                'trap "" XFSZ; ulimit -c 0; ulimit -f "$2"; exec bash "$1"',
                 "scanner-test",
                 str(SCANNER),
+                str(file_limit),
             ]
         result = subprocess.run(
             command,
@@ -269,11 +270,21 @@ def test_temporary_file_creation_failure_is_blocking(staged_repo, tmp_path):
     assert b"ERROR: Cannot create staged-content snapshot." in result.stderr
 
 
+def test_diagnostic_limit_cannot_hide_conflicts(staged_repo):
+    stage, scan = staged_repo
+    # The staged blob fits in 64 KiB, but cat -v doubles the control bytes.
+    stage("a.bin", b"<<<<<<< " + b"\x01" * 40000 + b"\n>>>>>>> theirs\n")
+    stage("z.txt", b"clean\n")
+    result = scan(file_limit=64, BASH_COMPAT="5.0")
+    assert result.returncode == 1
+    assert b"Unresolved merge-conflict markers" in result.stderr
+
+
 def test_incomplete_snapshot_is_blocking(staged_repo):
     stage, scan = staged_repo
     # A truncated snapshot has no markers and would pass an incomplete scan.
     stage("sample.txt", b"padding\n" * 1024 + MARKERS)
-    result = scan(file_limit=True)
+    result = scan(file_limit=1)
     assert result.returncode != 0
     assert b"ERROR: Cannot snapshot staged content: sample.txt" in result.stderr
 
