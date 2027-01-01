@@ -1,6 +1,7 @@
 """Offline identity-join guards; synthetic names carry no engineering values."""
 
 import csv
+import hashlib
 import importlib.util
 import json
 import shutil
@@ -362,6 +363,29 @@ def test_crosswalk_reader_revalidates_and_manifest_pins_inputs(api, tmp_path):
         api.verify_manifest(ROOT, manifest)
 
 
+def test_complete_register_matches_committed_inputs(api):
+    # A reduced register can validate against its own regenerated manifest.
+    inputs = json.loads((ROOT / api.MANIFEST).read_text(encoding="utf-8"))["inputs"]
+    assert len(inputs) == 15
+    # Read the UTF-8/LF text independently of the manifest builder.
+    for path, expected in inputs.items():
+        text = (ROOT / path).read_text(encoding="utf-8-sig")
+        assert hashlib.sha256(text.encode("utf-8")).hexdigest() == expected, path
+
+    tranche = "data/modules/cost/staging/africa-middle-east-2016-2026.csv"
+    assert tranche in inputs
+    _, projects = api.read_csv(ROOT / tranche)
+    names = {row["PROJECT"] for row in projects}
+    assert len(names) == 41
+    _, rows = api.read_csv(ROOT / api.CROSSWALK)
+    explained = {
+        row["PROJECT"]
+        for row in rows
+        if not row["CATALOG_FIELD_ID"] and row["REASON"].strip()
+    }
+    assert names <= explained
+
+
 def test_cli_validates_local_checkout_and_rejects_missing_file(api, tmp_path):
     before = {
         p: (ROOT / p).read_bytes()
@@ -376,7 +400,14 @@ def test_cli_validates_local_checkout_and_rejects_missing_file(api, tmp_path):
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["accounted_for"] >= 80
+    assert json.loads(result.stdout) == {
+        "projects": 268,
+        "mapped": 9,
+        "explained": 259,
+        "accounted_for": 268,
+        "links": 9,
+        "partial": 1,
+    }
     result = subprocess.run(
         command + ["--crosswalk", str(tmp_path / "absent.csv")],
         capture_output=True,
