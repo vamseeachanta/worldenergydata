@@ -6,6 +6,17 @@
 #   python3 scripts/generate_data_catalog.py --report
 
 modules:
+  field_development:
+    source_base_url: https://factpages.sodir.no/en/
+    license: Sodir FactPages under NLOD and Statistics Norway under CC BY 4.0. Retain the table note in norway/README.md.
+    default_update_frequency: annual
+    datasets:
+      fields:
+        source_url: https://factpages.sodir.no/en/
+        notes: Norwegian investment, reserves, facilities and production joined by field number. See data/modules/field_development/norway/README.md for column sources.
+      investment_yearly:
+        source_url: https://factpages.sodir.no/en/field/tableview/investment/yearlybyfield
+        notes: Annual CPI from https://www.ssb.no/en/statbank/table/14711/ applied by scripts/field_development/build_norway.py.
   fields_international:
     source_base_url: https://globalenergymonitor.org/projects/global-oil-gas-extraction-tracker
     license: "Global Oil and Gas Extraction Tracker data CC BY 4.0. National and operator sources retain their own terms. See data/modules/fields_international/DATA_DICTIONARY.md."

@@ -53,7 +53,7 @@ fields:
     dev_system: subsea15
     water_depth_ft: 8200
     status: producing
-    first_oil: '2014-01-01'
+    first_oil: 2012-02
     validated_economics:
       total_oil_bbl: 34322807
       revenue_usd: 2326873535.6
@@ -179,7 +179,7 @@ fields:
     - D
     dev_system: subsea20
     water_depth_ft: 5860
-    status: pre-FID
+    status: non_producing
     first_oil: null
     validated_economics:
       total_oil_bbl: 0
@@ -201,7 +201,7 @@ fields:
     - D
     dev_system: subsea20
     water_depth_ft: 4130
-    status: pre-FID
+    status: non_producing
     first_oil: null
     validated_economics:
       total_oil_bbl: 0
