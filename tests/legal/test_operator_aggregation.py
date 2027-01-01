@@ -181,6 +181,9 @@ def test_alternate_operator_forms_block(tmp_path, text):
         "_BP America_",
         "__Hess__",
         "_BP\nAmerica_",
+        "*Owner: BP **America**.*",
+        "See `_id`: _Hess_",
+        "**Operator**s A and B",
     ],
 )
 def test_markdown_emphasis_keeps_operator_block_and_line(tmp_path, text):
@@ -199,6 +202,20 @@ def test_nested_emphasis_preserves_boundaries_and_line(tmp_path, text):
     assert result.stdout.splitlines() == [
         "BLOCK memo.md:2",
         f"WARN memo.md:{2 + len(text.splitlines())}",
+        "Scanned 1 report files; BLOCK",
+    ]
+
+
+def test_raw_match_and_emphasis_after_multiline_code_keep_source_lines(tmp_path):
+    result = run_check(
+        tmp_path,
+        "**Marker**\n``_id\n`value``\n**Compan**ies 12",
+        external={"patterns": [{"pattern": "**Marker**"}]},
+        filename="memo.markdown",
+    )
+    assert result.stdout.splitlines() == [
+        "BLOCK memo.markdown:1",
+        "BLOCK memo.markdown:4",
         "Scanned 1 report files; BLOCK",
     ]
 
@@ -682,6 +699,16 @@ def test_scan_requires_directory_path_and_loaded_rules(tmp_path, checker_module)
         checker_module.scan_reports(tmp_path, "")
     with pytest.raises(ValueError):
         checker_module.scan_reports(tmp_path, [])
+
+
+@pytest.mark.parametrize("invalid", [None, True, float("nan"), "BLOCK"])
+def test_scan_rejects_malformed_rule_fields(tmp_path, checker_module, invalid):
+    (tmp_path / "memo.md").write_text("Peer aggregate", encoding="utf-8")
+    pattern, severity = checker_module.load_rules(POLICY)[0]
+    with pytest.raises(TypeError):
+        checker_module.scan_reports(tmp_path, [(pattern, invalid)])
+    with pytest.raises(TypeError):
+        checker_module.scan_reports(tmp_path, [(invalid, severity)])
 
 
 @pytest.mark.parametrize("location", ["root", "nested"])

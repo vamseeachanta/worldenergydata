@@ -92,7 +92,8 @@ not applied inside the explicitly selected report directory. There is no whole-f
 
 ## Usage and results
 
-Run from the repository with Python and PyYAML available:
+Run from the project environment with Python, PyYAML and markdown-it-py
+(installed with Rich) available:
 
 ```sh
 bash scripts/legal/check-operator-aggregation.sh
@@ -117,9 +118,11 @@ Every regular file under the report directory is read as UTF-8, including
 machine-readable sidecars. Linked inputs, unreadable or binary files, invalid
 policies, missing directories and empty directories produce an input error.
 HTML entities are decoded in `.html` and `.htm` files. For `.md` and `.markdown`,
-the checker scans both the original text and a copy with paired emphasis
-removed within each paragraph, including nested emphasis. It preserves
-underscores within identifiers and reports physical source line numbers.
+the checker scans the original text and a second copy parsed for inline
+emphasis, code spans and escapes within each paragraph. Nested emphasis
+and asterisks inside words follow CommonMark delimiter rules. Underscores
+inside identifiers and code spans stay literal. Both passes report physical
+source line numbers, including after multiline code spans.
 Other formats are scanned as text. Images, PDFs, names split by
 HTML elements and multiply encoded content require separate review.
 The checker reports relative file locations and line numbers, without matched

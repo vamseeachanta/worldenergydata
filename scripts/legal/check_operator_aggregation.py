@@ -14,10 +14,13 @@ from html import unescape
 from pathlib import Path
 
 import yaml
+from markdown_it import MarkdownIt
 
 ROOT = Path(__file__).resolve().parents[2]
-# Only paired emphasis outside words, so underscores in identifiers stay intact.
-_EMPHASIS = re.compile(r"(?<!\w)(_{1,3}|\*{1,3})(?=\S)(.+?)(?<!\s)\1(?!\w)", re.DOTALL)
+# Keep link targets, entities and HTML literal in the emphasis pass.
+_MARKDOWN = MarkdownIt("commonmark").disable(
+    ["link", "image", "autolink", "entity", "html_inline"]
+)
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -117,7 +120,11 @@ def report_files(directory):
 
 
 def scan_reports(reports: Path, rules: list[tuple[re.Pattern, str]]) -> int:
-    """Scan a nonempty directory of unlinked UTF-8 files with load_rules output."""
+    """Scan a directory Path of unlinked UTF-8 files with a nonempty load_rules list.
+
+    At least one file is required. Each rule pairs a compiled text pattern
+    with the severity 'block' or 'warn'.
+    """
     if not isinstance(reports, Path) or not isinstance(rules, list):
         raise TypeError("expected a report directory Path and a list of rules")
     metadata = reports.lstat()
@@ -128,6 +135,16 @@ def scan_reports(reports: Path, rules: list[tuple[re.Pattern, str]]) -> int:
         raise ValueError("report directory is empty")
     if not rules:
         raise ValueError("no report rules supplied")
+    for rule in rules:
+        if (
+            not isinstance(rule, tuple)
+            or len(rule) != 2
+            or not isinstance(rule[0], re.Pattern)
+            or not isinstance(rule[0].pattern, str)
+            or not isinstance(rule[1], str)
+            or rule[1] not in ("block", "warn")
+        ):
+            raise TypeError("expected a compiled text pattern and a valid severity")
     blocked = False
     for path in files:
         text = path.read_text(encoding="utf-8")
@@ -141,13 +158,15 @@ def scan_reports(reports: Path, rules: list[tuple[re.Pattern, str]]) -> int:
         if path.suffix.lower() in (".md", ".markdown"):
             paragraphs = text.split("\n\n")
             for index, paragraph in enumerate(paragraphs):
-                # Each pass removes paired delimiters only, exposing nested
-                # emphasis without consuming line breaks or identifier underscores.
-                while True:
-                    paragraph, count = _EMPHASIS.subn(r"\2", paragraph)
-                    if not count:
-                        break
-                paragraphs[index] = paragraph
+                # read_text normalized all line endings to LF. Use CR as
+                # whitespace here so even code spans cannot fold LF to a space.
+                tokens = []
+                _MARKDOWN.inline.parse(
+                    paragraph.replace("\n", "\r"), _MARKDOWN, {}, tokens
+                )
+                paragraphs[index] = "".join(token.content for token in tokens).replace(
+                    "\r", "\n"
+                )
             plain = "\n\n".join(paragraphs)
             if plain != text:
                 variants.append(plain.split("\n"))
