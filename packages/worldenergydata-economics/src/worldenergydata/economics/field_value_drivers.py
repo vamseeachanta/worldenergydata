@@ -22,11 +22,13 @@ Limits
 * A pair is tried at all four combinations of its two drivers' ends and
   keeps the lowest negative NPV, because one driver's worse end can depend
   on the other's value. Pairs containing a driver that alone turns the NPV
-  negative are left out.
+  negative at either end are left out. These tests do not search for an
+  interior minimum of NPV between the discount-rate ends.
 * Scaling production keeps opex, capex and abandonment fixed: no cost per
   barrel is implied.
-* Because tax is linear in each profile, the NPV is affine in each profile
-  factor and in the tax rate, and the break-even values are exact.
+* The NPV is affine in each profile factor and in the tax rate. Using the
+  decimal inputs, we check the slope and root bounds exactly before rounding
+  to float. A flat NPV has no unique break-even, even if it is zero.
 * For discount rates, each input's decimal representation determines the
   exact polynomial. Distinct real roots on 0 % to 500 % are isolated before
   rounding to floats. A repeated root counts once. Only a single distinct
@@ -206,13 +208,13 @@ def _net_flow(case: FieldCase) -> np.ndarray:
         "first_year_offset",
     ):
         value = getattr(case, name)
-        kind = _INTEGER if name == "amortisation_years" else _REAL
         if value is None or np.ma.is_masked(value):
             raise ValueError(f"{name} is missing")
-        if isinstance(value, _NOT_REAL) or not isinstance(value, kind):
-            what = "an integer" if kind is _INTEGER else "a real number"
-            raise TypeError(f"{name} must be {what}, got {type(value).__name__}")
+        if isinstance(value, _NOT_REAL) or not isinstance(value, _REAL):
+            raise TypeError(f"{name} must be a real number, got {type(value).__name__}")
         _require(name, value)
+        if name == "amortisation_years" and not isinstance(value, _INTEGER):
+            raise TypeError(f"{name} must be an integer, got {type(value).__name__}")
     flow = after_tax_cash_flow(
         p["production"] * p["price"],
         p["opex"],
@@ -288,11 +290,13 @@ def discount_rate_roots(cash_flow) -> tuple[float, ...]:
     return _distinct_rates([Rational(str(value)) for value in cash_flow])
 
 
-def _case_rates(case: FieldCase) -> tuple[float, ...]:
-    """Form the exact NPV numerator for a FieldCase validated by field_npv.
+def _case_break_evens(
+    case: FieldCase,
+) -> tuple[dict[str, float | None], tuple[float, ...]]:
+    """Solve all drivers for a FieldCase already validated by field_npv.
 
     Even rounding a single revenue or deduction to float can remove a
-    repeated root. Apply the same tax rules in rational arithmetic here.
+    repeated root, introduce a slope or move a tax root outside [0, 1].
     """
     profiles = {
         name: [Rational(str(value)) for value in getattr(case, field)]
@@ -310,33 +314,47 @@ def _case_rates(case: FieldCase) -> tuple[float, ...]:
         for i, cost in enumerate(capex)
     ]
     deductions[-1] += sum(capex) - sum(deductions)
-    net = []
+    revenue = [q * p for q, p in zip(profiles["production"], profiles["price"])]
+    net, taxable = [], []
     for i, cost in enumerate(capex):
-        margin = (
-            profiles["production"][i] * profiles["price"][i]
-            - profiles["opex"][i]
-            - profiles["abandonment"][i]
-        )
-        net.append(margin - cost - tax * (margin - deductions[i]))
-    return _distinct_rates(net)
+        margin = revenue[i] - profiles["opex"][i] - profiles["abandonment"][i]
+        taxable.append(margin - deductions[i])
+        net.append(margin - cost - tax * taxable[i])
 
+    # At fixed discount rate, the positive mid-year and offset multiplier
+    # cancels in the ratio of the NPV to its slope. Use the same polynomial
+    # as _distinct_rates, evaluated by Horner's rule.
+    y = 1 + Rational(str(case.discount_rate))
 
-def _break_even(case: FieldCase, driver: str, roots: tuple) -> float | None:
-    if driver == "discount_rate":
-        # One root is the break-even; none or several give no single rate.
-        return roots[0] if len(roots) == 1 else None
-    # NPV is affine in a profile factor and in the tax rate.
-    origin = 0.0
-    at_origin = field_npv(_with(case, driver, origin))
-    unit = _base_input(case, driver) if driver == "tax_rate" else 1.0
-    if unit == origin:
-        unit = 1.0
-    slope = (field_npv(_with(case, driver, unit)) - at_origin) / (unit - origin)
-    if slope == 0.0:
-        return None
-    root = origin - at_origin / slope
-    upper = 1.0 if driver == "tax_rate" else np.inf
-    return float(root) if 0.0 <= root <= upper else None
+    def numerator(flows: list[Rational]) -> Rational:
+        total = Rational(0)
+        for flow in flows:
+            total = total * y + flow
+        return total
+
+    base = numerator(net)
+    revenue_slope = (1 - tax) * numerator(revenue)
+    slopes = {
+        "price": revenue_slope,
+        "production": revenue_slope,
+        "opex": -(1 - tax) * numerator(profiles["opex"]),
+        "capex": tax * numerator(deductions) - numerator(capex),
+        "abandonment": -(1 - tax) * numerator(profiles["abandonment"]),
+        "tax_rate": -numerator(taxable),
+    }
+    break_even: dict[str, float | None] = dict.fromkeys(DRIVERS)
+    for driver, slope in slopes.items():
+        if slope == 0:
+            continue
+        base_input = tax if driver == "tax_rate" else 1
+        root = base_input - base / slope
+        if root >= 0 and (driver != "tax_rate" or root <= 1):
+            break_even[driver] = float(root)
+
+    roots = _distinct_rates(net)
+    if len(roots) == 1:
+        break_even["discount_rate"] = roots[0]
+    return break_even, roots
 
 
 def value_drivers(
@@ -345,6 +363,8 @@ def value_drivers(
     """Rank the drivers of the NPV of *case* and find where it turns negative.
 
     *case*, *ranges* and *step* follow the module's accepted input domain.
+    A break-even is a nonnegative profile factor, a tax rate in [0, 1] or
+    a discount rate in [0, 5]. It is None if there is no unique solution.
     *step* is the equal fractional change applied to every driver's base
     input. *ranges* maps a driver to its (low, high) input from the user: a
     profile factor, or the tax or discount rate itself. Adverse pairs are
@@ -426,12 +446,12 @@ def value_drivers(
             pairs.append(NegativePair(first, second, *lowest))
     pairs.sort(key=lambda pair: pair.npv_usd_million)
 
-    roots = _case_rates(case)
+    break_even, roots = _case_break_evens(case)
     return DriversResult(
         base_npv_usd_million=base_npv,
         equal_step=by_swing(equal),
         user_range=by_swing(user),
-        break_even={d: _break_even(case, d, roots) for d in DRIVERS},
+        break_even=break_even,
         negative_pairs=pairs,
         single_negative=single_negative,
         discount_rate_roots=roots,

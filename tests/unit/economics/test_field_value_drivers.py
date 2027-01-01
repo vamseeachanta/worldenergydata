@@ -70,6 +70,46 @@ def test_discount_rate_break_even_is_the_irr():
     )
 
 
+def test_full_tax_leaves_only_deductions_minus_capex():
+    # At 100% tax, net = deductions - capex, independent of operating margin.
+    result = value_drivers(_case(tax_rate=1.0))
+    assert result.base_npv_usd_million == pytest.approx(
+        _mid_year_pv([-18, 4.5, 4.5, 4.5, 4.5], 0.10)
+    )
+    for driver in ("price", "production", "opex", "abandonment"):
+        assert result.break_even[driver] is None
+    assert result.break_even["capex"] == 0.0
+
+
+def test_nearly_full_tax_preserves_a_small_nonzero_price_slope():
+    # Deductions of 1 in each year and y = 2 give the numerator
+    # 2(-2 + t) + t + (1 - t)f. Its zero is f = 3 + 1/(1 - t).
+    case = FieldCase([0, 1], [1, 1], [0, 0], [2, 0], [0, 0], 0.999999999999, 0, 2, 1)
+    assert value_drivers(case).break_even["price"] == 10**12 + 3
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        dict(expensed_fraction=1, discount_rate=0.05),
+        dict(expensed_fraction=1, discount_rate=0.08),
+        dict(expensed_fraction=1, discount_rate=0.10),
+        dict(capex_usd_million=np.zeros(5, dtype=np.int32)),
+    ],
+)
+def test_tax_break_even_is_exactly_one_when_deductions_equal_capex(changes):
+    # Taxable and pre-tax flows coincide, so NPV(t) = (1 - t) * NPV(0).
+    result = value_drivers(_case(**changes))
+    assert result.break_even["tax_rate"] == 1.0
+
+
+def test_tax_root_just_above_one_is_out_of_range():
+    # At 30 USD/bbl the pre-tax PV is negative. Delaying even a tiny part
+    # of the deduction leaves PV negative at 100% tax, too.
+    case = _case(price_usd_per_bbl=[30] * 5, expensed_fraction=np.nextafter(1.0, 0.0))
+    assert value_drivers(case).break_even["tax_rate"] is None
+
+
 def test_tax_rate_break_even_is_pre_tax_pv_over_taxable_pv():
     # NPV(t) = PV(pre-tax flow) - t PV(taxable income), so t* is their ratio.
     # Taxable income: revenue - opex - abandonment - deductions (132, then 4.5).
@@ -309,6 +349,12 @@ def test_refuses_missing_scalars_profiles_and_a_float_year_count():
         field_npv(_case(price_usd_per_bbl=masked))
     with pytest.raises(TypeError, match="amortisation_years must be an integer"):
         field_npv(_case(amortisation_years=5.0))
+
+
+@pytest.mark.parametrize("evaluate", [field_npv, value_drivers])
+def test_nan_amortisation_years_is_a_missing_value(evaluate):
+    with pytest.raises(ValueError, match="amortisation_years"):
+        evaluate(_case(amortisation_years=np.nan))
 
 
 def test_numpy_integer_and_float_inputs_match_python_ones():
