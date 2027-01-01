@@ -119,7 +119,10 @@ machine-readable sidecars. Linked inputs, unreadable or binary files, invalid
 policies, missing directories and empty directories produce an input error.
 HTML entities are decoded in `.html` and `.htm` files. For `.md` and `.markdown`,
 the checker scans the original text and a second copy parsed for inline
-emphasis, code spans and escapes within each paragraph. Nested emphasis
+emphasis, code spans and escapes within each paragraph. That copy first drops
+block quote markers (`>`, nested or not) and the backslash of a backslash hard
+break from each line, so a name wrapped by either is still matched; an even
+run of backslashes stays literal. Nested emphasis
 and asterisks inside words follow CommonMark delimiter rules. Underscores
 inside identifiers and code spans stay literal. Both passes report physical
 source line numbers, including after multiline code spans.

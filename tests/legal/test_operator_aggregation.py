@@ -206,6 +206,33 @@ def test_nested_emphasis_preserves_boundaries_and_line(tmp_path, text):
     ]
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "_BP\\\nAmerica_",
+        "Operator\\\n**X**",
+        "> _BP\n> America_",
+        "> **Operator**\n> X",
+        ">> _BP\n>> America_",
+        "- > _BP\n  > America_",
+        "> _BP\\\n> America_",
+    ],
+)
+def test_rendered_breaks_and_quote_markers_block_on_source_line(tmp_path, text):
+    result = run_check(tmp_path, f"Aggregate.\n{text}\nPeer aggregate.")
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == [
+        "BLOCK memo.md:2",
+        "Scanned 1 report files; BLOCK",
+    ]
+
+
+def test_escaped_backslash_before_newline_is_literal(tmp_path):
+    # An even run of backslashes is literal text, not a hard break.
+    result = run_check(tmp_path, "Aggregate.\nOperator\\\\\nX is the peer.")
+    assert result.returncode == 0
+
+
 def test_raw_match_and_emphasis_after_multiline_code_keep_source_lines(tmp_path):
     result = run_check(
         tmp_path,

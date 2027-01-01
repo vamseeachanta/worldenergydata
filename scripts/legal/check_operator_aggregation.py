@@ -22,6 +22,10 @@ _MARKDOWN = MarkdownIt("commonmark").disable(
     ["link", "image", "autolink", "entity", "html_inline"]
 )
 
+# Leading block quote markers, nested or not, and an odd trailing backslash run.
+_QUOTE_MARKERS = re.compile(r"^(?:[ \t]*>[ ]?)+")
+_HARD_BREAK = re.compile(r"(?<!\\)((?:\\\\)*)\\$")
+
 
 class UniqueKeyLoader(yaml.SafeLoader):
     """Reject duplicate keys throughout the policy, including merged mappings."""
@@ -156,7 +160,13 @@ def scan_reports(reports: Path, rules: list[tuple[re.Pattern, str]]) -> int:
         # Keep raw policy matches too, including literal Markdown punctuation.
         variants = [lines]
         if path.suffix.lower() in (".md", ".markdown"):
-            paragraphs = text.split("\n\n")
+            # Per physical line, so line numbers survive: drop block quote
+            # markers and the backslash of a hard break (CommonMark 5.1, 6.7).
+            source = "\n".join(
+                _HARD_BREAK.sub(r"\1", _QUOTE_MARKERS.sub("", line))
+                for line in text.split("\n")
+            )
+            paragraphs = source.split("\n\n")
             for index, paragraph in enumerate(paragraphs):
                 # read_text normalized all line endings to LF. Use CR as
                 # whitespace here so even code spans cannot fold LF to a space.
