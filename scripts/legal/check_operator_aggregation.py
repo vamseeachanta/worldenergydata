@@ -217,7 +217,10 @@ def main():
     parser.add_argument(
         "--workspace-denylist",
         type=Path,
-        help="Defaults to WORKSPACE_DENYLIST, FLEET_OPS_ROOT, the parent policy or a fleet-ops checkout.",
+        help=(
+            "Defaults to WORKSPACE_DENYLIST, FLEET_OPS_ROOT, "
+            "the parent policy or a fleet-ops checkout."
+        ),
     )
     parser.add_argument(
         "--operator-denylist",
