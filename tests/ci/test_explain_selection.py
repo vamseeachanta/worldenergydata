@@ -278,6 +278,85 @@ def test_redirected_flat_targets_are_utf8(tree):
     assert output.read_bytes() == expected.encode("utf-8")
 
 
+@pytest.mark.skipif(os.name != "posix", reason="requires POSIX filenames")
+@pytest.mark.parametrize("matrix", [False, True], ids=["flat", "matrix"])
+def test_runner_collects_quoted_targets(tree, git, monkeypatch, capsys, matrix):
+    catalog = "tests/modules/field_development"
+    integration = "tests/integration/modules"
+    names = (
+        f"{catalog}/test_catalog_Québec Nord.py",
+        f"{catalog}/test_catalog_qu\nbec.py",
+        f"{catalog}/test_catalog_regular.py",
+        f"{integration}/a\tb/test_tab.py",
+        "tests/unit/north\u2028sea/test_unit.py",
+    )
+    for name in names:
+        path = tree / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("def test_ok(): pass\n", encoding="utf-8")
+    changes = tree / "changes.txt"
+    changes.write_bytes(
+        git("-c", "core.quotePath=true", "ls-files", "--others", "tests")
+    )
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    args = ["--root", str(tree), "--files-from", str(changes)]
+    load()._selector().main(args + (["--emit-matrix"] if matrix else []))
+    output = capsys.readouterr().out
+    if not matrix:
+        assert output == (
+            "scope=modules\n"
+            f"xdist_targets=tests/contracts tests/unit {catalog}\n"
+            f"seq_targets={integration}\n"
+        )
+        return
+
+    shards = json.loads(output.split("matrix=")[1])["include"]
+    # scripts/test_changed.sh splits each shard before invoking pytest.
+    targets = [arg for shard in shards for arg in shard["targets"].split()]
+    run = subprocess.run(
+        [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q", *targets],
+        cwd=tree,
+        env={**os.environ, "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1", "PYTEST_ADDOPTS": ""},
+        capture_output=True,
+    )
+    assert run.returncode == 0, run.stderr
+    assert f"{len(names)} passed".encode() in run.stdout
+
+
+def test_target_inputs_require_relative_paths_and_directory(tree):
+    from datetime import datetime, timedelta
+
+    import numpy as np
+
+    existing = load()._selector()._existing_unique
+    for value in (
+        True,
+        np.bool_(False),
+        np.int32(1),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        timedelta(days=1),
+        datetime(2026, 1, 1),
+        1j,
+        "",
+        "tests/../tests",
+        "tests//unit",
+        "/tests",
+        "tests/\0",
+    ):
+        with pytest.raises((TypeError, ValueError)):
+            existing([value], tree)
+        with pytest.raises((TypeError, ValueError)):
+            existing(value, tree)
+        with pytest.raises((TypeError, ValueError)):
+            existing([], value)
+    with pytest.raises(ValueError):
+        existing([], tree / "missing")
+
+
 def test_git_readers_preserve_unquoted_whitespace(tree):
     import argparse
 

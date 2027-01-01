@@ -140,6 +140,15 @@ shard names. The selector uses the same escape in its flat `xdist_targets`
 and `seq_targets` lists. Both commands write UTF-8 with LF line endings,
 so Québec and 海 stay readable when output goes to a file or pipe.
 
+The PR gate passes space-separated targets to pytest. When an existing
+target contains whitespace or a shell glob character (`*`, `?` or `[`), the
+selector uses the directory above the first such path component. For example,
+`tests/modules/field_development/test_catalog_Québec Nord.py` selects
+`tests/modules/field_development`. This can run sibling tests too. The matrix
+and flat lists use the same directory, and a newline in a filename cannot
+add a fourth line to the PR gate's flat output. The explainer still shows
+the original changed path.
+
 Add `--json` to the explainer to parse a UTF-8 JSON list such as
 `[{"status":"D","paths":["src/worldenergydata/testing/old.py"]}]` instead.
 Use explicit JSON mode for filenames containing tabs or newlines; a leading

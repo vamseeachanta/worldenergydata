@@ -670,15 +670,35 @@ def is_fast_gate(environ=os.environ) -> bool:
 
 
 def _existing_unique(targets: list[str], root: Path) -> list[str]:
+    """Filter a list of relative POSIX target paths under an existing root Path."""
+    if not isinstance(root, Path) or not root.is_dir():
+        raise ValueError("Expected a root directory")
+    if not isinstance(targets, list):
+        raise TypeError("Expected a list of test targets")
     seen, out = set(), []
     for t in targets:
+        if (
+            not isinstance(t, str)
+            or "\0" in t
+            or any(part in ("", ".", "..") for part in t.split("/"))
+        ):
+            raise ValueError("Expected a relative target path")
         target = root / t
         is_test_file = (
             target.is_file()
             and target.name.startswith("test_")
             and target.suffix == ".py"
         )
-        if t not in seen and (target.is_dir() or is_test_file):
+        if not (target.is_dir() or is_test_file):
+            continue
+        # Both runners split on whitespace and the shell expands globs.
+        # Collect from the directory above the first unsafe component.
+        unsafe = re.search(r"[\s*?\[]", t)
+        if unsafe:
+            t = t[: unsafe.start()].rpartition("/")[0]
+            if not t:
+                raise ValueError("No safe enclosing test directory")
+        if t not in seen:
             seen.add(t)
             out.append(t)
     # A direct page route and its owning suite may both be touched.
