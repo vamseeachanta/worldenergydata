@@ -470,9 +470,10 @@ _UNSTATED = (
 # Only a negative that governs a basis word denies it: ``gross cost not public``,
 # ``net basis unknown``, ``not a gross cost``, ``gross = net``. A negative about
 # another noun (``gross cost not including the FPSO``) leaves the basis standing.
-_NEGATED_BASIS = (
+_NEGATED_BASIS = re.compile(
     r"\b(?:not|no|never|" + _UNSTATED + r")\s+(?:(?:a|an|the)\s+)?"
-    r"(?:(?!incl)[\w-]+\s+)?" + _BASIS_WORD
+    r"(?:(?!incl)[\w-]+\s+)?" + _BASIS_WORD,
+    re.IGNORECASE,
 )
 _BASIS_NEGATED = (
     _BASIS_WORD + r"(?:\s+[^\s;,|()]+){0,3}?\s+"
@@ -480,7 +481,7 @@ _BASIS_NEGATED = (
     r"(?:not\b(?!\s+incl)|never\b|\w*n't\b|" + _UNSTATED + r")"
 )
 _BASIS_DENIAL = re.compile(
-    "|".join([r"gross\s*[/=]\s*net|gross-up", _NEGATED_BASIS, _BASIS_NEGATED]),
+    r"gross\s*[/=]\s*net|gross-up|" + _BASIS_NEGATED,
     re.IGNORECASE,
 )
 # Clause ends for the plant rule; abbreviation points (excl., incl., No. 3) are not.
@@ -516,6 +517,8 @@ def gross_or_net(text: str, basis: str = "") -> str:
     if any(not isinstance(t, str) or "\x00" in t for t in (text, basis)):
         raise ValueError("expected scope and basis text")
     for part in (text, basis):
+        # Remove "not net" before a trailing denial can consume "gross cost not".
+        part = _NEGATED_BASIS.sub(" ", part)
         part = _BASIS_DENIAL.sub(" ", part)
         main = re.sub(r"\([^)]*\)", " ", part)
         if _GROSS.search(main) or _NET.search(main):
@@ -529,38 +532,33 @@ def gross_or_net(text: str, basis: str = "") -> str:
     return ""
 
 
-def _clause_has_plant(clause: str) -> bool:
-    excluded = False  # an open exclusion list (``excl. drilling, LNG plant``)
-    for part in _PART.split(clause):
-        if not part or not part.strip():
-            continue
-        if part.startswith("("):
-            # A bracketed aside with no negative of its own, such as a capacity,
-            # belongs to the part before it.
-            negated = bool(_NEGATIVE.search(part)) or excluded
-        else:
-            if _INCLUSION.match(part):
-                excluded = False
-            negated = bool(_NEGATIVE.search(part)) or excluded
-            excluded = excluded or bool(_EXCLUSION_LIST.search(part))
-        if _LNG_PLANT.search(part) and not negated:
-            return True
-    return False
-
-
 def includes_lng_plant(text: str) -> bool:
-    """True when a part of the text names a plant and no negative governs it.
+    """Read NUL-free text, either a scope or ``project | scope | basis``.
 
-    Accepts NUL-free text. Clauses end at ``;``, ``|`` or a full stop that is
-    neither a decimal point nor an abbreviation point (``excl.``, ``No. 3``).
-    Within a clause each comma part and bracketed aside decides alone, except
-    that a bracketed aside without its own negative (``(3.8 mtpa)``) and the
-    comma parts of an exclusion list (``excl. drilling, LNG plant``) take the
-    negative of the part before them.
+    A plant mention in the cost fields takes precedence over the name.
+    Parenthetical capacities inherit the preceding exclusion. An explicit
+    inclusion can still identify another train. Blank text returns False.
     """
     if not isinstance(text, str) or "\x00" in text:
         raise ValueError("expected scope text")
-    return any(_clause_has_plant(c) for c in _CLAUSE_END.split(text))
+    name, _, cost = text.partition("|")
+    evidence = cost if _LNG_PLANT.search(cost) else name
+    for clause in _CLAUSE_END.split(evidence):
+        in_exclusion_list = negated = False
+        for part in _PART.split(clause):
+            if not part or not part.strip():
+                continue
+            if not part.startswith("("):
+                if _INCLUSION.match(part):
+                    in_exclusion_list = False
+                negated = in_exclusion_list or bool(_NEGATIVE.search(part))
+                if _EXCLUSION_LIST.search(part):
+                    in_exclusion_list = True
+            elif _NEGATIVE.search(part):
+                continue
+            if not negated and _LNG_PLANT.search(part):
+                return True
+    return False
 
 
 # --- names, phases and duplicates -----------------------------------------------------

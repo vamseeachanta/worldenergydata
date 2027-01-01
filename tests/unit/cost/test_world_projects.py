@@ -808,6 +808,39 @@ def _edit_source(root, path, project, **cells):
     [
         (
             wp.REGISTER_CSV,
+            "Ichthys LNG",
+            {
+                "CAPEX_BASIS": "gross project cost not net to the operator; includes the LNG plant"
+            },
+            "COST_GROSS_NET",
+            "gross",
+        ),
+        (
+            wp.STAGING_DIR / TRANCHES["asia-pacific-caspian"],
+            "Pluto offshore water handling project",
+            {"CAPEX_SCOPE": "net cost not gross"},
+            "COST_GROSS_NET",
+            "net",
+        ),
+        (
+            wp.STAGING_DIR / TRANCHES["asia-pacific-caspian"],
+            "Tangguh Expansion (Train 3 + two offshore platforms)",
+            {
+                "CAPEX_SCOPE": "gross, upstream only, no LNG plant (3.8 mtpa)",
+                "CAPEX_BASIS": "gross upstream only",
+            },
+            "COST_INCLUDES_LNG_PLANT",
+            "False",
+        ),
+        (
+            wp.REGISTER_CSV,
+            "Coral South FLNG",
+            {"CAPEX_BASIS": "gross upstream only; excludes the FLNG unit"},
+            "COST_INCLUDES_LNG_PLANT",
+            "False",
+        ),
+        (
+            wp.REGISTER_CSV,
             "Mozambique LNG (Area 1)",
             {
                 "CAPEX_BASIS": "total post-FID investment per operator statement "
@@ -859,6 +892,8 @@ def test_negative_scope_wording_is_not_evidence(
         "gross, upstream only, excl. LNG plant (3.8 mtpa)",
         "Excl. LNG train 3",
         "no liquefaction",
+        "no LNG plant (3.8 mtpa)",
+        "Coral South FLNG | upstream only; excludes FLNG",
         "upstream without the LNG plant",
         "LNG plant isn't included",
     ],
@@ -876,6 +911,9 @@ def test_negated_plant_wording_is_not_a_plant(text):
         ("Stage 1 only; net basis not established", ""),
         ("net basis unknown, gross 100%", "gross"),
         ("net cost of 2.5bn not disclosed", ""),
+        ("gross cost not net", "gross"),
+        ("net cost not gross", "net"),
+        ("gross project cost not net to the operator", "gross"),
     ],
 )
 def test_denied_basis_is_not_a_basis(scope, expected):

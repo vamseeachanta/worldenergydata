@@ -91,11 +91,11 @@ and the build is then run again. Current readers of `sanctioned_projects.csv` an
   `sanctioned_projects_2026.csv`. Balder’s sanctioned cost comes from staging.
 - **Gross or net.** `COST_GROSS_NET` is `gross`, `net`, or blank when the source
   does not say, or says both. The staging `CAPEX_SCOPE` column is read first,
-  then the basis text. A basis word that a negative governs is dropped first:
-  "net basis not established", "gross cost not public", "not a gross cost"
-  and "gross = net" provide no evidence for either classification. A negative
-  about another noun leaves the basis standing, so "gross cost not including
-  the leased FPSO" and "gross cost with no FX applied" are gross. A text that opens with a named share, such as
+  then the basis text if the scope is silent. The builder removes a denied
+  alternative first. "Gross cost not net" stays gross and "net cost not gross"
+  stays net. "Net basis not established", "gross cost not public", "not a gross
+  cost" and "gross = net" give no basis. "Gross cost not including the leased
+  FPSO" and "gross cost with no FX applied" are gross. A named share, as in
   "Woodside share; gross cost not public", counts as net.
   WP-00154 records
   [Woodside’s second quarter 2018 report](https://www.woodside.com/docs/default-source/investor-documents/quarterly-and-half-yearly-pdfs-and-data-tables/19-07-2018-second-quarter-2018-report6e46e0809497497ba5e529698ccf1359.pdf).
@@ -104,8 +104,10 @@ and the build is then run again. Current readers of `sanctioned_projects.csv` an
   Woodside’s share unless stated otherwise. The table therefore counts
   WP-00154 as net. Of the 166 published costs, 137 are gross, 6 are net and
   23 are unclassified.
-- **LNG plant.** The builder checks the project name, cost scope and basis.
-  It sets `COST_INCLUDES_LNG_PLANT` to `True` when a clause mentions
+- **LNG plant.** The builder uses the project name only if neither the cost
+  scope nor the basis mentions a plant. For example, "excludes the FLNG unit"
+  overrides "Coral South FLNG" in the name. The builder sets
+  `COST_INCLUDES_LNG_PLANT` to `True` when a clause mentions
   liquefaction, an LNG train or plant, an FLNG unit or mtpa capacity and no
   negative wording (`excl`, `exclude`, `not`, `no`, `n't`, `without`,
   `except`, `outside`) governs it. Clauses end at `;`, `|` or a full stop that
@@ -113,8 +115,8 @@ and the build is then run again. Current readers of `sanctioned_projects.csv` an
   `No. 3`. Inside a clause each comma part and bracketed aside decides alone,
   except that a bracketed aside with no negative of its own, such as a
   capacity, and the later parts of an exclusion list take the negative before
-  them. So "does not include the LNG plant", "excl. LNG plant (3.8 mtpa)" and
-  "excl. drilling, LNG plant" leave the flag false, while "upstream and LNG
+  them. Both "no LNG plant (3.8 mtpa)" and "excl. LNG plant (3.8 mtpa)"
+  leave the flag false. A separate included train still counts. "Upstream and LNG
   plant, excl. pipeline" and "INCLUDES the 13 mtpa LNG plant (not the
   upstream)" set it. Ten costs are marked.
   Barossa excludes the Darwin LNG life extension and is unmarked.
