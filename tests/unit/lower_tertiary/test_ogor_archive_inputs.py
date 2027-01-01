@@ -137,6 +137,61 @@ def test_partial_month_retains_other_well(tmp_path, monkeypatch):
     }
 
 
+@pytest.mark.parametrize("yearly_start, rolling_start", [(2, 3), (0, 5)])
+def test_partial_month_keeps_one_first_production_for_padded_api(
+    tmp_path, monkeypatch, yearly_start, rolling_start
+):
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    monkeypatch.setattr(
+        v30, "load_ogor_production", ops_timeline._load_ogor_from_bin_uncached
+    )
+    fixture = Path(__file__).parents[2] / "fixtures/bsee/gulf_uptime/ogoradelimit.csv"
+    lines = fixture.read_text().splitlines(keepends=True)
+    # Put the padded API in one inferred header and the other file's numeric body.
+    for name, records in [
+        ("ogora2026delimit.bin", lines[yearly_start:5]),
+        ("ogoradelimit.bin", lines[rolling_start:6]),
+    ]:
+        BSEERefreshOrchestrator._read_csv_text("".join(records)).to_pickle(
+            tmp_path / name
+        )
+
+    data = v30.load_ogor_production(np.int32(2026), np.int32(2026))
+    well = data.loc[data.LEASE_NUMBER == "S00538"]
+    assert well.MON_O_PROD_VOL.tolist() == [64, 154]
+    assert well.MON_O_PROD_VOL.sum() == 218
+    events = ops_timeline.derive_first_production_dates("S00538", "2026-02-28")
+    assert events.API_WELL_NUMBER.tolist() == ["012032029300"]
+    assert events.date.tolist() == [pd.Timestamp("2026-01-01")]
+    assert well.API_WELL_NUMBER.tolist() == ["012032029300"] * 2
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(12032029300, "s"),
+        np.datetime64("2026-01-01"),
+        12032029300 + 0j,
+        12032029300.5,
+        "01203202930X",
+        "1203202930",
+        "0012032029300",
+    ],
+)
+def test_legacy_bin_rejects_invalid_api_without_overlap(tmp_path, monkeypatch, bad):
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    first = row(202601, 64)
+    first[8] = bad
+    pd.DataFrame([first], columns=first).to_pickle(tmp_path / "ogora2026delimit.bin")
+    with pytest.raises(ValueError, match="API"):
+        ops_timeline._load_ogor_from_bin_uncached(2026, 2026)
+
+
 def test_zero_oil_rolling_well_is_absent_from_first_production(tmp_path, monkeypatch):
     monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
     monkeypatch.setattr(

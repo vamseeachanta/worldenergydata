@@ -32,6 +32,7 @@ import pandas as pd
 
 from worldenergydata.bsee.analysis import war_activity_codes as _war_activity_codes
 from worldenergydata.bsee.analysis.annual_duration_summary import _integer
+from worldenergydata.bsee.analysis.gulf_uptime import _api12
 from worldenergydata.bsee.data.ogor import OGOR_COLUMN_NAMES as OGOR_COLUMNS
 from worldenergydata.bsee.data.ogor import read_ogor_history
 from worldenergydata.bsee.data.production_duplicates import OGOR_RECORD_KEY
@@ -114,8 +115,9 @@ def load_ogor_from_bin(start_year: int = 2000, end_year: int = 2026) -> pd.DataF
 
     The yearly archives are named ``ogora<year>delimit.bin``. BSEE keeps the
     most-recent (in-progress) year in an *un-suffixed* ``ogoradelimit.bin``
-    file. Its months within ``[start_year, end_year]`` are included unless
-    already covered by a yearly file.
+    file. Include its records within ``[start_year, end_year]`` unless a
+    yearly file already covers the same OGOR-A record key. The returned
+    API well numbers are 12-digit strings.
 
     The parsed frame is memoized and returned as a copy: a benchmark run reads
     the same window several times (well selection, per-well production, decline)
@@ -282,7 +284,12 @@ def _bin_record_keys(frame: pd.DataFrame) -> pd.MultiIndex:
 def _load_ogor_from_bin_uncached(
     start_year: int = 2000, end_year: int = 2026
 ) -> pd.DataFrame:
-    """Load the inclusive range of Python or NumPy integer years."""
+    """Load inclusive Python or NumPy integer years, excluding bool and durations.
+
+    Legacy BINs may store API12 as text or integral numbers. The Gulf
+    validator also accepts 11 digits starting with 1 or 4 when the initial
+    zero was lost. Missing and malformed identifiers raise ValueError.
+    """
     start_year = _integer(start_year, "start_year")
     end_year = _integer(end_year, "end_year")
     bin_dir = _ogor_bin_dir()
@@ -300,6 +307,9 @@ def _load_ogor_from_bin_uncached(
     frames: list[pd.DataFrame] = []
     for bin_path in bin_paths:
         frame = read_ogor_history(bin_path)
+        # The inferred header keeps the leading zero that the numeric body loses.
+        # Keep the same well identity for both overlap checks and first production.
+        frame["API_WELL_NUMBER"] = _api12(frame["API_WELL_NUMBER"])
         periods = _parse_production_month(frame["PRODUCTION_DATE"])
         frame["PRODUCTION_DATE"] = periods
         _refuse_undated_volume(frame, periods, bin_path.name)
