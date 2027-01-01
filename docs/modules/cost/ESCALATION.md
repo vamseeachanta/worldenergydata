@@ -81,8 +81,9 @@ discontinuities; factor monotonicity across path switches is not asserted.
 `INDEX_BASE_YEAR` is the purchasing-power year of the nominal cost, not the
 reference year printed in an index's units. Precedence is:
 
-1. Explicit `COST_STATEMENT_YEAR` for sanctioned amounts, or independently
-   `ACTUAL_COST_STATEMENT_YEAR` for actual/revised amounts, in the project input.
+1. Sanctioned amounts use `COST_STATEMENT_YEAR` or the staging column
+   `CAPEX_STATEMENT_YEAR`. If both are populated, they must agree.
+   Actual/revised amounts use `ACTUAL_COST_STATEMENT_YEAR` independently.
 2. A matching held-evidence decision in
    `data/modules/cost/curated/sanctioned_project_cost_years.csv`.
 3. FID, labeled `FID year fallback: cost statement year unestablished`.
@@ -107,16 +108,14 @@ The revised 2017 amount has its own statement year, separate from its historical
 restatement carries an inherited FX-basis limitation, recorded in the sidecar;
 the escalation module does not invent another FX rate.
 
-Two actual/revised statement years are not established by the held dated
-evidence. They retain the issue-authorized FID fallback (2009 and 2019) with a
-visible chronology and bias warning. Bias direction is unknown and path-dependent:
-the fallback can overstate or understate escalation. Its magnitude cannot be
-established until that year is obtained. The 2009 actual-cost fallback explicitly
-predates the related held 2010 first-oil statement: this chronology inversion is
-flagged rather than presenting 2009 as an established outturn price vintage.
-The issue's fallback rule is retained because a lower-bound year is not a known
-cost-statement year. These results are approximate on that
-basis. Obtaining dated actual/revised statements is an open data point.
+All three held actual/revised amounts have dated evidence. The
+[Balder X operator update](https://varenergi.no/news/update-on-balder-x-project/)
+dates the revised gross estimate of $4,300 million to 19 September 2022.
+For Jubilee Phase 1, [Offshore, 1 December 2010](https://www.offshore-mag.com/production/article/16763668/jubilee-brings-ghana-into-deepwater-fold)
+attributes the $3,350 million estimate to earlier in 2010. It predates the
+$3,300 million first-oil announcement on 15 December. The two statements
+share a base year and remain separate estimates. For other inputs, an
+undated actual/revised cost using FID can overstate or understate escalation.
 
 Floors, ceilings, approximate labels, gross/net ownership, integrated onshore LNG
 scope, phase boundaries and disputed currency labels remain in the original
@@ -218,8 +217,9 @@ python -m worldenergydata.cost.escalation \
   --output data/modules/cost/curated/sanctioned_projects_2026.csv
 ```
 
-An input named `sanctioned_projects.csv` automatically selects an existing year
-sidecar beside its resolved input path, independent of the working directory.
+Both `build_projects` and the CLI select `sanctioned_project_cost_years.csv`
+beside the resolved `sanctioned_projects.csv` input when it exists, unless
+the caller supplies a sidecar explicitly.
 For future staging tables, pass `--projects`, `--indices` and optionally
 `--statement-years` explicitly, using the existing sanctioned-project schema.
 Omitting a sidecar for a custom table uses its explicit year columns or labeled
