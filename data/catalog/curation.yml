@@ -902,7 +902,7 @@ modules:
       path: data/modules/cost/curated/sanctioned_project_cost_years.csv
       format: csv
       description: Statement year for selected cost figures
-      row_count: 10
+      row_count: 12
       source: SOURCE_URL
       last_refreshed: null
       status: draft

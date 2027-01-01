@@ -123,11 +123,10 @@ They cannot establish a final overrun rate.
 
 | Project | Sanction column (year) | Actual column (year) | Change |
 |---|---:|---:|---:|
-| Jubilee Phase 1 | 4,013 (2010) | 4,093 (2009*) | +2.0% |
+| Jubilee Phase 1 | 4,013 (2010) | 4,073 (2010) | +1.5% |
 | Kraken | 3,517 (2013) | 3,130 (2017) | -11.0% |
 
 - Jubilee Phase 1 uses a first-oil disclosure in the sanction column.
-- Jubilee Phase 1 has an assumed actual price year that precedes the sanction column year.
 - Kraken uses a first-oil revision in the actual column.
 - Balder X / Balder Future has an actual or revised cost but no USD sanction.
 

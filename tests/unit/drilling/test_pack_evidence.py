@@ -63,6 +63,17 @@ def test_pack_source_ranges_and_regression_nodes_resolve():
                 definitions = definition.body
 
 
+def test_pack_distinguishes_rounding_from_no_break_even():
+    text = PACK.read_text()
+    example = text.split("For example, `break_even_n_wells", 1)[1].split("\n\n", 1)[0]
+    rows = re.findall(r"^\| (?:C9|50) \|.*", text, re.M)
+    assert len(rows) == 2
+    for passage in (example, *rows):
+        assert "CPython 3.11" in passage and "21" in passage
+        assert "CPython 3.12 raises `NoBreakEvenError`" in passage
+    assert re.search(r"^\| C7 \|.*`NoBreakEvenError`", text, re.M)
+
+
 def test_pack_inventory_and_detector_failure_rows():
     """Six proposed families are distinct from the unchanged external inventory."""
     text = PACK.read_text()
