@@ -72,6 +72,22 @@ Source records and URLs are sorted so input enumeration order does not alter the
 plan. Unchanged input yields identical proposed bytes. Repeated planning does
 not create history or ledger events.
 
+## Checking a run manifest before review
+
+Use `plan_manifest_publication(manifest, bundle)` for a public dry run with a
+validated v1 `RunManifest` and a separately reviewed `Bundle`. The run must
+pass `readiness()` and the bundle must pass public routing. The planner matches
+run, attempt and code references. Supply `catalog_ref` as
+`catalog_id:catalog_version:content_sha256` without colons inside fields.
+Generation must be at or after run creation. Retain every run limitation.
+
+Each dataset ID must occur once on both sides. Versions, URLs, retrieval text,
+vintages, digests and derivation paths must agree exactly. A mismatch returns
+`no-publish` with no writes. A match preserves the original proposed bytes for
+review. The caller must still verify the findings against the upstream outputs
+and check inventory completeness against the actual run. The local writer
+accepts only the bundle and review pin as evidence and cannot repeat this check.
+
 ## Reviewed local publication
 
 After independent review of both proposed files, call
