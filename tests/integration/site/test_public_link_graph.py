@@ -254,6 +254,25 @@ def test_insights_links_to_populated_comparisons(public):
         assert "<td" in table
 
 
+@pytest.mark.parametrize(
+    "page, target",
+    [
+        ("index.html", "field_benchmark/index.html"),
+        ("capabilities/insights.html", "../field_benchmark/index.html#benchmark"),
+    ],
+)
+def test_benchmark_cards_explain_regional_provenance(public, page, target):
+    html = (public / page).read_text(encoding="utf-8")
+    link = f'href="{target}"'
+    assert link in html
+    card = html.split(link, 1)[1].split("</a>", 1)[0]
+    text = " ".join(card.lower().split())
+    assert "all source tags in a region" in text
+    assert "illustrative seed" in text
+    assert "unverified provenance" in text
+    assert "may include regulatory records or synthetic data" in text
+
+
 def test_insights_names_withheld_reports(public):
     hub = (public / "capabilities/insights.html").read_text()
     assert "Atlas coverage" not in hub

@@ -1082,8 +1082,10 @@ def _insights_section() -> str:
         cards.append(
             '<a class="card" href="field_benchmark/index.html">'
             "<h3>Cross-country field benchmark &rarr;</h3><p>Compare peak oil "
-            "production and development concepts by region. The benchmark labels "
-            "regulatory data and illustrative examples separately.</p></a>"
+            "production and development concepts by region. Badges show whether "
+            "the benchmark recognizes all source tags in a region. “Illustrative "
+            "seed” means unverified provenance. Rows with this badge may include "
+            "regulatory records or synthetic data.</p></a>"
         )
     if (PUBLIC / "decommissioning" / "pa-liability-wave.html").exists():
         cards.append(
@@ -1225,10 +1227,13 @@ def build_index() -> None:
         "report artifact, and rendered to static HTML. There is no server and no API "
         "key &mdash; the numbers are identical for everyone, every time. Where the "
         "underlying data is incomplete, each page says so explicitly rather than "
-        "filling the gap with a guess.</p>",
+        "filling the gap with a guess.</p>"
+        "<h2>Continual improvement</h2>"
+        "<p>Make each field’s production figures traceable to their source records "
+        "even when a region combines several sources.</p>",
         provenance=(
-            "Sources vary by report. The cross-country field benchmark includes "
-            "illustrative examples alongside regulatory records."
+            "Sources vary by report. The cross-country field benchmark may include "
+            "regulatory records and illustrative synthetic data."
         ),
         data_limits=(
             "Lower-Tertiary economics use US Gulf of Mexico BSEE data. "
