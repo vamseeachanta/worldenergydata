@@ -96,10 +96,12 @@ Historical counts come from earlier inventories.
 | `cost/curated/lng_pre_fid_projects.csv` | 20 | draft | current 2026-12-17 |
 | `cost/curated/lng_trade_observations.csv` | 126 | draft | current 2026-12-17 |
 | `cost/curated/lng_trade_sources.csv` | 22 | draft | current 2026-12-17 |
-| `cost/curated/megaprojects_data_center_campuses.csv` | 108 | draft | current 2026-12-20 |
-| `cost/curated/megaprojects_data_center_campuses_sources.csv` | 372 | draft | current 2026-12-20 |
-| `cost/curated/megaprojects_lng_export_terminals.csv` | 66 | draft | current 2026-12-17 |
-| `cost/curated/megaprojects_lng_export_terminals_sources.csv` | 230 | draft | current 2026-12-17 |
+| `cost/curated/megaprojects_data_center_campuses.csv` | 108 | draft | current 2026-12-30 |
+| `cost/curated/megaprojects_data_center_campuses_sources.csv` | 388 | draft | current 2026-12-30 |
+| `cost/curated/megaprojects_energy_industry_projects.csv` | 63 | draft | current 2026-12-30 |
+| `cost/curated/megaprojects_energy_industry_projects_sources.csv` | 334 | draft | current 2026-12-30 |
+| `cost/curated/megaprojects_lng_export_terminals.csv` | 66 | draft | current 2026-12-30 |
+| `cost/curated/megaprojects_lng_export_terminals_sources.csv` | 269 | draft | current 2026-12-30 |
 | `cost/curated/megaprojects_lng_sites.csv` | 66 | draft | current 2026-12-17 |
 | `cost/curated/project_asset_requirements.csv` | 8 | draft | unknown |
 | `cost/curated/project_cost_statements.csv` | 19 | draft | stale 2026-07-15 |
