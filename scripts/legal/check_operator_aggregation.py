@@ -14,8 +14,17 @@ from html import unescape
 from pathlib import Path
 
 import yaml
+from markdown_it import MarkdownIt
 
 ROOT = Path(__file__).resolve().parents[2]
+# Keep link targets, entities and HTML literal in the emphasis pass.
+_MARKDOWN = MarkdownIt("commonmark").disable(
+    ["link", "image", "autolink", "entity", "html_inline"]
+)
+
+# Leading block quote markers, nested or not, and an odd trailing backslash run.
+_QUOTE_MARKERS = re.compile(r"^(?:[ \t]*>[ ]?)+")
+_HARD_BREAK = re.compile(r"(?<!\\)((?:\\\\)*)\\$")
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -114,14 +123,32 @@ def report_files(directory):
             raise ValueError("unsupported report input")
 
 
-def scan_reports(reports, rules):
-    """Scan every UTF-8 report file; missing, binary or linked inputs are errors."""
+def scan_reports(reports: Path, rules: list[tuple[re.Pattern, str]]) -> int:
+    """Scan a directory Path of unlinked UTF-8 files with a nonempty load_rules list.
+
+    At least one file is required. Each rule pairs a compiled text pattern
+    with the severity 'block' or 'warn'.
+    """
+    if not isinstance(reports, Path) or not isinstance(rules, list):
+        raise TypeError("expected a report directory Path and a list of rules")
     metadata = reports.lstat()
     if is_link(metadata) or not stat.S_ISDIR(metadata.st_mode):
         raise ValueError("report directory missing or linked")
     files = sorted(report_files(reports))
     if not files:
         raise ValueError("report directory is empty")
+    if not rules:
+        raise ValueError("no report rules supplied")
+    for rule in rules:
+        if (
+            not isinstance(rule, tuple)
+            or len(rule) != 2
+            or not isinstance(rule[0], re.Pattern)
+            or not isinstance(rule[0].pattern, str)
+            or not isinstance(rule[1], str)
+            or rule[1] not in ("block", "warn")
+        ):
+            raise TypeError("expected a compiled text pattern and a valid severity")
     blocked = False
     for path in files:
         text = path.read_text(encoding="utf-8")
@@ -130,16 +157,47 @@ def scan_reports(reports, rules):
         lines = text.split("\n")
         if path.suffix.lower() in (".html", ".htm"):
             lines = [unescape(line) for line in lines]
-        # Entity-encoded newlines retain the original physical source location.
-        line_starts = [0]
-        for line in lines[:-1]:
-            line_starts.append(line_starts[-1] + len(line) + 1)
-        text = "\n".join(lines)
+        # Keep raw policy matches too, including literal Markdown punctuation.
+        variants = [lines]
+        if path.suffix.lower() in (".md", ".markdown"):
+            # Per physical line, so line numbers survive: drop block quote
+            # markers and the backslash of a hard break (CommonMark 5.1, 6.7).
+            source = "\n".join(
+                _HARD_BREAK.sub(r"\1", _QUOTE_MARKERS.sub("", line))
+                for line in text.split("\n")
+            )
+            plain_lines = source.split("\n")
+            # Inline-parse each paragraph, heading or HTML block separately, as
+            # the block parser bounds it. Code blocks stay raw, so a blank line
+            # inside a fence cannot pair two fences (CommonMark 4.5).
+            for block in _MARKDOWN.parse(text):
+                if block.type not in ("inline", "html_block") or not block.map:
+                    continue
+                start, end = block.map
+                # read_text normalized all line endings to LF. Use CR as
+                # whitespace here so even code spans cannot fold LF to a space.
+                tokens = []
+                _MARKDOWN.inline.parse(
+                    "\r".join(plain_lines[start:end]), _MARKDOWN, {}, tokens
+                )
+                rendered = "".join(token.content for token in tokens).split("\r")
+                if len(rendered) != end - start:
+                    raise ValueError("Markdown line map changed")
+                plain_lines[start:end] = rendered
+            plain = "\n".join(plain_lines)
+            if plain != text:
+                variants.append(plain.split("\n"))
         findings = {}
-        for pattern, severity in rules:
-            for match in pattern.finditer(text):
-                number = bisect_right(line_starts, match.start())
-                findings.setdefault(number, set()).add(severity)
+        for variant in variants:
+            # Entity-encoded newlines retain the original physical source location.
+            line_starts = [0]
+            for line in variant[:-1]:
+                line_starts.append(line_starts[-1] + len(line) + 1)
+            text = "\n".join(variant)
+            for pattern, severity in rules:
+                for match in pattern.finditer(text):
+                    number = bisect_right(line_starts, match.start())
+                    findings.setdefault(number, set()).add(severity)
         for number, severities in sorted(findings.items()):
             severity = "block" if "block" in severities else "warn"
             print(f"{severity.upper()} {path.relative_to(reports).as_posix()}:{number}")
@@ -176,7 +234,10 @@ def main():
     parser.add_argument(
         "--workspace-denylist",
         type=Path,
-        help="Defaults to WORKSPACE_DENYLIST, FLEET_OPS_ROOT, the parent policy or a fleet-ops checkout.",
+        help=(
+            "Defaults to WORKSPACE_DENYLIST, FLEET_OPS_ROOT, "
+            "the parent policy or a fleet-ops checkout."
+        ),
     )
     parser.add_argument(
         "--operator-denylist",

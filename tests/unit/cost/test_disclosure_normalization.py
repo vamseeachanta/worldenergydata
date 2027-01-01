@@ -424,6 +424,65 @@ def test_comparison_gate_rechecks_metadata(money, policy, field, value):
     assert not money_values_are_comparable(copied, original)
 
 
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("period_basis", None),
+        ("price_basis", "constant"),
+        ("magnitude_scale", "billion"),
+        ("unit", "USD"),
+        ("annual_escalation_rate", None),
+        ("escalation_source", None),
+        ("fx_source", " "),
+        ("fx_rate", Decimal("1.2")),
+        ("normalized_amount", Decimal("2282")),
+    ],
+)
+def test_ineligible_or_stale_results_cannot_be_compared(money, policy, field, value):
+    original = normalize_disclosure_money(money, policy)
+    if field in DisclosureMoney.model_fields:
+        updates = {"as_reported": money.model_copy(update={field: value})}
+    else:
+        updates = {field: value}
+    copied = original.model_copy(update=updates)
+    assert not money_values_are_comparable(copied, copied)
+    with pytest.raises(ValidationError):
+        NormalizedDisclosureMoney.model_validate_json(copied.model_dump_json())
+
+
+def test_conflicting_fx_for_same_currency_and_year(money, policy):
+    eur = normalize_disclosure_money(money, policy)
+    gbp_row = changed(money, currency="GBP", unit="GBP")
+    gbp = normalize_disclosure_money(gbp_row, policy)
+    earlier = normalize_disclosure_money(changed(gbp_row, fiscal_year=2019), policy)
+    assert money_values_are_comparable(eur, gbp)
+    assert money_values_are_comparable(earlier, gbp)
+
+    # Relabeling the EUR row preserves its arithmetic but contradicts the GBP quote.
+    payload = json.loads(eur.model_dump_json())
+    payload["as_reported"].update(currency="GBP", unit="GBP")
+    stale = NormalizedDisclosureMoney.model_validate_json(json.dumps(payload))
+    assert stale.normalized_amount == Decimal(2282000)
+    assert gbp.normalized_amount == Decimal(2565800)
+    assert not money_values_are_comparable(stale, gbp)
+    assert not money_values_are_comparable(gbp, stale)
+
+
+def test_missing_period_and_stale_scale_on_round_trip(money, policy):
+    original = normalize_disclosure_money(money, policy)
+    with pytest.raises(ValidationError):
+        NormalizedDisclosureMoney.model_validate_json(
+            original.model_dump_json(exclude={"as_reported": {"period_basis"}})
+        )
+    # Same EUR/2020 quote as the worked example, with a 1,000-fold scale change.
+    larger = changed(money, magnitude_scale="billion")
+    stale = original.model_copy(update={"as_reported": larger})
+    assert not money_values_are_comparable(original, stale)
+    corrected = normalize_disclosure_money(larger, policy)
+    assert corrected.normalized_amount == Decimal(2282000000)
+    assert money_values_are_comparable(original, corrected)
+
+
 @pytest.mark.parametrize("field", ["annual_escalation_rate", "fx_table", "both"])
 def test_equivalent_decimal_policies_share_fingerprint(money, policy, field):
     """Trailing decimal zeros change representation, not the numeric assumption."""
