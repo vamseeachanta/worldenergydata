@@ -4,6 +4,8 @@ Case A is the tool example of ``after_tax_field_value`` (aceengineer-website#819
 with its capex split over host, subsea and wells; all inputs are invented.
 """
 
+from datetime import datetime, timedelta
+
 import numpy as np
 import pytest
 
@@ -151,3 +153,105 @@ def test_break_even_uptime_when_one_exists():
 def test_refuses_impossible_cases_by_name(cases, match):
     with pytest.raises(ValueError, match=match):
         compare_cases(cases, 70.0, 0.10, **TERMS)
+
+
+@pytest.mark.parametrize("quote", [np.int32(0), 1e20])
+def test_break_even_price_is_independent_of_the_quote(quote):
+    cases = [_case(), _case("B", uptime=0.8), _case("C", production_mmbbl=[0] * 5)]
+    result = compare_cases(cases, quote, 0.10, **TERMS)
+    for case, row in zip(cases[:2], result.cases):
+        price = row.break_even_price_usd_per_bbl
+        assert price == pytest.approx(51.1878993841 / case.uptime, rel=1e-11)
+        assert case_npv(case, price, 0.10, **TERMS) == pytest.approx(0, abs=1e-10)
+        if quote == 0:
+            assert row.break_even_recovery_factor is None
+            assert row.break_even_uptime is None
+    assert result.cases[2].break_even_price_usd_per_bbl is None
+
+
+PROFILES = [name for name, value in vars(_case()).items() if isinstance(value, list)]
+INVALID = (
+    None,
+    np.nan,
+    np.inf,
+    True,
+    np.bool_(False),
+    np.ma.masked,
+    timedelta(days=1),
+    datetime(2020, 1, 1),
+    np.timedelta64(1, "D"),
+    np.datetime64("2020-01-01"),
+    1 + 0j,
+    "bad",
+    "1",
+)
+
+
+@pytest.mark.parametrize("evaluate", [case_npv, compare_cases])
+def test_requires_at_least_one_year(evaluate):
+    empty = _case("B", **{name: [] for name in PROFILES})
+    with pytest.raises(ValueError, match="at least one year"):
+        evaluate(empty if evaluate is case_npv else [_case(), empty], 70, 0.1, **TERMS)
+
+
+@pytest.mark.parametrize("evaluate", [case_npv, compare_cases])
+@pytest.mark.parametrize("field", ["name", "uptime", "intervention_cost_usd_million"])
+def test_invalid_case_fields_name_the_field(evaluate, field):
+    invalid = (None, np.nan, True, [], "", "   ") if field == "name" else INVALID
+    for bad in invalid:
+        case = _case(**{"name": "B", field: bad})
+        with pytest.raises(ValueError, match=field):
+            evaluate(
+                case if evaluate is case_npv else [_case(), case], 70, 0.1, **TERMS
+            )
+
+
+@pytest.mark.parametrize("evaluate", [case_npv, compare_cases])
+@pytest.mark.parametrize("field", ["price_usd_per_bbl", "discount_rate", *TERMS])
+def test_invalid_valuation_terms_name_the_field(evaluate, field):
+    cases = _case() if evaluate is case_npv else [_case(), _case("B")]
+    for bad in INVALID + ([1],):
+        args = dict(price_usd_per_bbl=70, discount_rate=0.1, **TERMS)
+        args[field] = bad
+        with pytest.raises(ValueError, match=field):
+            evaluate(cases, **args)
+
+
+@pytest.mark.parametrize("evaluate", [case_npv, compare_cases])
+@pytest.mark.parametrize("field", PROFILES)
+def test_bad_years_cannot_be_coerced_to_numbers(evaluate, field):
+    for profile in (
+        *([0, 1, bad, 1, 0] for bad in INVALID),
+        [1, [2], 3, 4, 5],
+        None,
+        np.full(5, np.nan),
+        np.ma.masked_all(5),
+        np.arange(5).astype("timedelta64[ns]"),
+        np.ones(5, dtype=complex),
+        1,
+    ):
+        case = _case("B", **{field: profile})
+        with pytest.raises(ValueError, match=field):
+            evaluate(
+                case if evaluate is case_npv else [_case(), case], 70, 0.1, **TERMS
+            )
+
+
+@pytest.mark.parametrize("evaluate", [case_npv, compare_cases])
+def test_amortisation_requires_integer_years(evaluate):
+    cases = _case() if evaluate is case_npv else [_case(), _case("B")]
+    with pytest.raises(ValueError, match="amortisation_years"):
+        evaluate(cases, 70, 0.1, 0.21, amortisation_years=1.5)
+    args = dict(TERMS, amortisation_years=np.int32(5))
+    result = evaluate(cases, np.int32(70), 0.1, **args)
+    npv = result if evaluate is case_npv else result.cases[0].npv_usd_million
+    assert npv == pytest.approx(58.81478818793923, rel=1e-12)
+
+
+def test_missing_case_is_refused_by_name():
+    with pytest.raises(ValueError, match="case"):
+        case_npv(None, 70, 0.1, **TERMS)
+    with pytest.raises(ValueError, match="cases"):
+        compare_cases(None, 70, 0.1, **TERMS)
+    with pytest.raises(ValueError, match="case"):
+        compare_cases([_case(), None], 70, 0.1, **TERMS)

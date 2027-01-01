@@ -16,7 +16,19 @@ Per case
 Because tax is linear in each of these lines (losses lower tax at once), the
 NPV is a sum of one after-tax term per line. The difference between a case
 and the first case is therefore split over the lines exactly, and the
-break-even price, recovery factor and uptime are closed forms.
+break-even price, recovery factor and uptime are closed forms. Price divides
+after-tax costs by discounted after-tax production, even at a quoted price
+of zero. A zero denominator gives no unique break-even value.
+
+Inputs for both valuations
+--------------------------
+Each DevelopmentCase needs a nonblank text name and seven nonempty, equally
+long one-dimensional profiles of nonnegative annual values. Uptime is in
+(0, 1]. Intervention cost, price and discount rate are nonnegative. Tax and
+expensed fractions are in [0, 1]. Numbers must be finite Python or NumPy
+integers or floats. Amortisation years must be a positive integer. Missing
+or masked values, booleans, text in numeric fields, dates, durations and
+complex numbers are refused.
 
 Limits
 ------
@@ -86,26 +98,49 @@ class ComparisonResult:
     cases: list  # CaseResult, in the order given
 
 
-def _lines(case: DevelopmentCase, price: float) -> dict:
-    """Annual flows of each line: revenue positive, the rest as spend."""
-    arrays = {
-        name: _require_finite_array(name, getattr(case, name)) for name in _PROFILES
-    }
-    n = len(arrays["production_mmbbl"])
-    for name, array in arrays.items():
-        if array.ndim != 1 or len(array) != n:
-            raise ValueError(
-                f"{case.name}: {name} must have {n} entries, one per year, "
-                f"got shape {array.shape}"
-            )
-        if np.any(array < 0):
-            raise ValueError(f"{case.name}: {name} must not be negative")
-    if not (np.isfinite(case.uptime) and 0.0 < case.uptime <= 1.0):
-        raise ValueError(f"{case.name}: uptime must be above 0 and at most 1")
-    _require(
-        f"{case.name}: intervention_cost_usd_million",
-        case.intervention_cost_usd_million,
+def _lines(
+    case: DevelopmentCase, price: float, discount_rate: float, terms: dict
+) -> dict:
+    """Validate the case and valuation inputs above and return annual flows."""
+    if not isinstance(case, DevelopmentCase):
+        raise ValueError("case must be a DevelopmentCase")
+    if not isinstance(case.name, str) or not case.name.strip():
+        raise ValueError("case name must be nonblank text")
+
+    scalars = dict(
+        uptime=case.uptime,
+        intervention_cost_usd_million=case.intervention_cost_usd_million,
+        price_usd_per_bbl=price,
+        discount_rate=discount_rate,
+        **terms,
     )
+    for name, value in scalars.items():
+        kinds = "iu" if name == "amortisation_years" else "iuf"
+        if not np.isscalar(value) or np.asarray(value).dtype.kind not in kinds:
+            expected = "an integer" if kinds == "iu" else "a real number"
+            raise ValueError(f"{case.name}: {name} must be {expected}")
+        _require(f"{case.name}: {name}", value)
+    if not 0.0 < case.uptime <= 1.0:
+        raise ValueError(f"{case.name}: uptime must be above 0 and at most 1")
+
+    arrays = {}
+    for name in _PROFILES:
+        values = getattr(case, name)
+        label = f"{case.name}: {name}"
+        if not isinstance(values, (list, tuple)) and getattr(values, "ndim", None) != 1:
+            raise ValueError(f"{label} must be an annual profile")
+        if not len(values):
+            raise ValueError(f"{label} must contain at least one year")
+        # Check before float conversion, which can turn True or a duration into 1.
+        for index, value in enumerate(values):
+            if not np.isscalar(value) or np.asarray(value).dtype.kind not in "iuf":
+                raise ValueError(f"{label}[{index}] must be a real number")
+        array = _require_finite_array(label, values)
+        if arrays and len(array) != len(arrays["production_mmbbl"]):
+            raise ValueError(f"{label} must have one entry per production year")
+        if np.any(array < 0):
+            raise ValueError(f"{label} must not be negative")
+        arrays[name] = array
     return {
         "revenue": price * arrays["production_mmbbl"] * case.uptime,
         "host": arrays["host_capex_usd_million"],
@@ -144,15 +179,14 @@ def case_npv(
     expensed_fraction: float = 1.0,
     amortisation_years: int = 5,
 ) -> float:
-    """After-tax NPV of one case (USD million), from mid-year at *discount_rate*."""
-    _require("price_usd_per_bbl", price_usd_per_bbl)
-    _require("discount_rate", discount_rate)
+    """Mid-year after-tax NPV in USD million for one case. See module inputs."""
     terms = dict(
         tax_rate=tax_rate,
         expensed_fraction=expensed_fraction,
         amortisation_years=amortisation_years,
     )
-    return _npv_of(_lines(case, price_usd_per_bbl), discount_rate, terms)
+    lines = _lines(case, price_usd_per_bbl, discount_rate, terms)
+    return _npv_of(lines, discount_rate, terms)
 
 
 def compare_cases(
@@ -163,59 +197,54 @@ def compare_cases(
     expensed_fraction: float = 1.0,
     amortisation_years: int = 5,
 ) -> ComparisonResult:
-    """Value two to four cases and set each against the first."""
-    cases = list(cases)
+    """Compare an iterable of two to four uniquely named cases. See module inputs."""
+    try:
+        cases = list(cases)
+    except TypeError as exc:
+        raise ValueError("cases must be an iterable of development cases") from exc
     if not 2 <= len(cases) <= 4:
         raise ValueError(f"give two to four cases, got {len(cases)}")
-    names = [case.name for case in cases]
-    if len(set(names)) != len(names):
-        raise ValueError(f"each case needs its own name, got {names}")
-    _require("price_usd_per_bbl", price_usd_per_bbl)
-    _require("discount_rate", discount_rate)
     terms = dict(
         tax_rate=tax_rate,
         expensed_fraction=expensed_fraction,
         amortisation_years=amortisation_years,
     )
 
-    parts = [
-        _line_terms(_lines(case, price_usd_per_bbl), discount_rate, terms)
-        for case in cases
-    ]
-    first_npv = sum(parts[0].values())
     results = []
-    for case, part in zip(cases, parts):
-        npv = sum(part.values())
-        revenue = part["revenue"]  # after-tax value of revenue, linear in it
-        rest = npv - revenue
+    names = set()
+    for case in cases:
+        lines = _lines(case, price_usd_per_bbl, discount_rate, terms)
+        if case.name in names:
+            raise ValueError(f"each case needs its own name, got {case.name!r} twice")
+        names.add(case.name)
+        part = _line_terms(lines, discount_rate, terms)
+        revenue = part["revenue"]
+        # Sum costs directly so even a very large quoted price cannot erase them.
+        rest = sum(part[name] for name in LINES if name != "revenue")
+        npv = revenue + rest
+        if not results:
+            first_part = part
+            first_npv = npv
 
-        def scale_to(target: float, upper: float | None) -> float | None:
-            if revenue == 0.0:
-                return None
-            factor = (target - rest) / revenue
-            if factor < 0 or (upper is not None and factor > upper):
-                return None
-            return float(factor)
-
-        price = scale_to(0.0, None)
-        recovery = scale_to(first_npv, None)
-        uptime_factor = scale_to(first_npv, 1.0 / case.uptime)
+        volume = mid_year_npv(case.production_mmbbl, discount_rate)
+        unit_revenue = volume * case.uptime * (1.0 - tax_rate)
+        price = -rest / unit_revenue if unit_revenue and rest <= 0 else None
+        recovery = None
+        uptime = None
+        if revenue and first_npv >= rest:
+            recovery = (first_npv - rest) / revenue
+            if 0 < recovery <= 1.0 / case.uptime:
+                uptime = recovery * case.uptime
         results.append(
             CaseResult(
                 name=case.name,
                 npv_usd_million=npv,
-                break_even_price_usd_per_bbl=(
-                    None if price is None else price * price_usd_per_bbl
-                ),
+                break_even_price_usd_per_bbl=price,
                 difference_by_line_usd_million={
-                    name: part[name] - parts[0][name] for name in LINES
+                    name: part[name] - first_part[name] for name in LINES
                 },
                 break_even_recovery_factor=recovery,
-                break_even_uptime=(
-                    None
-                    if uptime_factor is None or uptime_factor == 0.0
-                    else uptime_factor * case.uptime
-                ),
+                break_even_uptime=uptime,
             )
         )
     return ComparisonResult(cases=results)
