@@ -42,7 +42,10 @@ def _table():
             break
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         assert len(cells) == 6, line
-        rows[cells[0]] = dict(zip(["value", "units", "used", "basis", "range"], cells[1:]))
+        assert cells[0] not in rows, f"duplicate constant: {cells[0]}"
+        rows[cells[0]] = dict(
+            zip(["value", "units", "used", "basis", "range"], cells[1:])
+        )
     return rows
 
 
@@ -76,6 +79,7 @@ def test_table_lists_every_constant_once_and_unverified():
         assert row["basis"].startswith("UNVERIFIED") and "#1342" in row["basis"], name
         assert row["range"] == "none established", name
         assert row["units"], name
+        assert row["used"], name
 
 
 def test_learning_factor_rows_match_the_code_defaults():
