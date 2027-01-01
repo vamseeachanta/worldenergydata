@@ -161,13 +161,19 @@ Lots, irregular surveys and multi-section tracts are not evaluated.</p>
 
 
 def write_outputs(
-    result: AcreageEvidenceResult, result_folder: str | Path, label: str
+    result: AcreageEvidenceResult,
+    result_folder: str | Path,
+    label: str,
+    *,
+    fixture: str | Path | None = None,
 ) -> dict[str, Path]:
     """Publish a validated acreage result to a nonblank directory path.
 
     Labels contain only ASCII letters, digits, underscores and hyphens.
     Writers for the same pair wait up to 30 seconds for the previous export.
     If rollback fails, the exception identifies the saved JSON for recovery.
+    ``fixture`` (a string, Path or None) names an input file that neither
+    output may replace; a collision is refused before any lock or staging.
     """
     if not isinstance(result, AcreageEvidenceResult):
         raise TypeError("Expected an AcreageEvidenceResult")
@@ -177,6 +183,8 @@ def write_outputs(
         raise ValueError("Output folder must be a nonblank directory path")
     if not isinstance(label, str):
         raise TypeError("Output label must be a string")
+    if fixture is not None and not isinstance(fixture, (str, Path)):
+        raise TypeError("Fixture must be a string, Path or None")
     if not re.fullmatch(r"[A-Za-z0-9_-]+", label):
         raise ValueError("Output label must be a simple filename slug")
     folder = Path(result_folder)
@@ -185,6 +193,10 @@ def write_outputs(
         "result_json": folder / f"{label}_result.json",
         "report_html": folder / f"{label}_report.html",
     }
+    if fixture is not None:
+        for path in outputs.values():
+            if path.exists() and path.samefile(fixture):
+                raise ValueError("Output would overwrite the input fixture")
     data, html = outputs["result_json"], outputs["report_html"]
     # Atomic directory creation coordinates threads and processes, including
     # on Windows. Hold it from the first destination check through rollback.

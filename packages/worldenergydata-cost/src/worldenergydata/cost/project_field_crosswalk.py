@@ -42,6 +42,7 @@ COLUMNS = (
     "REASON",
 )
 LIMITATION = "Field identity only; project scope retained; no cost allocation or scope equivalence."
+PARTIAL = "partial field coverage"
 
 
 def _require(condition, message):
@@ -251,6 +252,7 @@ def match_project(project, fields):
     Matching is intentionally stricter than canonical punctuation-insensitive
     field resolution: scope-bearing project labels are not rewritten.
     """
+    fields = tuple(fields)
     name = _norm(project["name"])
     rules = (
         ("exact_name", "high", lambda f: name == _norm(f["name"])),
@@ -261,7 +263,9 @@ def match_project(project, fields):
         if candidates:
             return _match_result(candidates, method, confidence, project["name"])
     operator, blocks = _norm(project.get("operator")), set(project.get("blocks", []))
-    scope_label = re.search(r"\b(phase|cluster|bundle|infill)\b|[/+&]", name)
+    scope_label = re.search(
+        r"\b(?:phases?|stages?|ph)(?=\b|\d)|\b(?:cluster|bundle|infill)\b|[/+&]", name
+    )
     if operator and blocks and not scope_label:
         candidates = [
             f["field_id"]
@@ -344,16 +348,51 @@ def _evidence(row, project):
         and all(isinstance(s, str) and s.strip() for s in unmapped),
         "invalid evidence unmapped scope",
     )
-    if unmapped and expected:
+    if expected:
+        detail = _norm(evidence["limitation"].removeprefix(LIMITATION))
+        _, declared, uncovered = detail.partition(PARTIAL)
         _require(
-            all(s in evidence["limitation"] for s in unmapped),
+            unmapped or not declared,
+            "missing unmapped scope for partial field coverage",
+        )
+        _require(
+            declared or not unmapped,
+            "unmapped scope without a partial field coverage declaration",
+        )
+        _require(
+            all(_mentions(uncovered, s) for s in unmapped),
             "unmapped scope missing from limitation",
+        )
+        _require(
+            all(_mentions(project["name"], s) for s in unmapped),
+            "unmapped scope is not part of the project name",
         )
     return evidence
 
 
+def _mentions(text, name):
+    """True when ``name`` occurs in ``text`` as whole words (case/space-insensitive)."""
+    return bool(re.search(rf"(?<!\w){re.escape(_norm(name))}(?!\w)", _norm(text)))
+
+
+def _reject_mapped_scope(unmapped, linked):
+    """Refuse an unmapped name that names, or is named by, a linked catalog field."""
+    for name in unmapped:
+        for field in linked:
+            for label in (field["name"], *field.get("aliases", [])):
+                _require(
+                    isinstance(label, str) and label.strip(),
+                    "invalid linked field label",
+                )
+                _require(
+                    not (_mentions(label, name) or _mentions(name, label)),
+                    "unmapped scope names a linked field: " + name,
+                )
+
+
 def validate_crosswalk(rows, projects, fields):
     """Reject invalid joins and require a mapping or explanation for every project."""
+    rows, fields = tuple(rows), tuple(fields)
     project_index = _unique_index(projects, "project_id", "project")
     field_index = _unique_index(fields, "field_id", "field")
     groups, seen, partial = defaultdict(list), set(), set()
@@ -400,7 +439,7 @@ def validate_crosswalk(rows, projects, fields):
         evidence = _evidence(row, project_index[pid])
         if fid and evidence.get("unmapped_scope"):
             partial.add(pid)
-        groups[pid].append(row)
+        groups[pid].append((row, evidence))
     _require(
         set(groups) == set(project_index),
         "missing crosswalk projects: "
@@ -408,7 +447,10 @@ def validate_crosswalk(rows, projects, fields):
     )
     mapped = 0
     for pid, links in groups.items():
-        ids = {r["CATALOG_FIELD_ID"] for r in links}
+        ids = {r["CATALOG_FIELD_ID"] for r, _ in links}
+        linked = [field_index[i] for i in sorted(ids - {""})]
+        for _, evidence in links:
+            _reject_mapped_scope(evidence.get("unmapped_scope", []), linked)
         _require(not ("" in ids and len(ids) > 1), "mixed mapped/unmapped project")
         expected = set(match_project(project_index[pid], fields)["field_ids"])
         _require(
@@ -417,9 +459,9 @@ def validate_crosswalk(rows, projects, fields):
         )
         mapped += bool(ids - {""})
     return dict(
-        projects=len(projects),
+        projects=len(project_index),
         mapped=mapped,
-        explained=len(projects) - mapped,
+        explained=len(project_index) - mapped,
         accounted_for=len(groups),
         links=sum(bool(r["CATALOG_FIELD_ID"]) for r in rows),
         partial=len(partial),
@@ -543,6 +585,7 @@ def validate_repository(root, crosswalk=None):
 
 def build_crosswalk(projects, fields):
     """Generate deterministic candidate rows; manual scope decisions remain explicit."""
+    projects, fields = tuple(projects), tuple(fields)
     rows = []
     for project in projects:
         match = match_project(project, fields)

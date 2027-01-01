@@ -86,7 +86,7 @@
 <p>Inputs are validated before evaluation. Acreage values are returned together with their availability state and source reference, so an unknown quantity remains distinguishable from a true zero.</p>
 <h3>4.1 Input contract</h3>
 <p>The tract supplies its identifier, descriptive label, state, principal meridian, township, range, section, distinct quarter-quarter cells and gross area. Gross area equals the cell count multiplied by the fixed cell area. Each record supplies a distinct serial, record type and status, area and units, geometry or an explicit missing-geometry value, source identifier and optional effective and expiry dates.</p>
-<p>Every source supplies a unique identifier, dataset description, fixture-or-live classification, timezone-aware retrieval time and licence note. Duplicate serials, missing source references, unsupported aliquot labels, non-finite areas and reversed date intervals are rejected by the public contracts (<a href="#ref-models">models</a>; <a href="#ref-evidence">evaluation</a>).</p>
+<p>Every source supplies a unique identifier, dataset description, fixture-or-live classification, retrieval timestamp and licence note. The timestamp must be text with an explicit offset or a UTC suffix (<code>Z</code> or <code>z</code>). Invalid offsets and numeric epochs stop the workflow before screening. Record areas must be finite, nonnegative real numbers. The workflow also rejects duplicate serials, missing source references, unsupported aliquot labels and reversed date intervals (<a href="#ref-models">models</a> and <a href="#ref-evidence">evaluation</a>).</p>
 <h3>4.2 Output contract</h3>
 <p>The result contains gross area, record coverage, active-lease area, expired-or-nonleased area and derived no-record area, together with per-record converted and intersecting areas, exceptions, sources, an evidence disposition and a separate title-chain gap. The serializer writes a structured-data file and an escaped HTML report from that result (<a href="#ref-serializer">output writer</a>).</p>
 <p>Complete evidence means full supplied-record coverage without exceptions. Partial evidence means coverage exists but exceptions or uncovered area remain. Blocked evidence means no intersecting geometry is available; every rollup quantity, including gross area, is then unavailable in the returned rollup. None of these dispositions establishes title.</p>
@@ -104,8 +104,9 @@
 <p>The active-lease set L is the union of intersections for records with active lease status and resolved date and unit checks. The expired-or-nonleased set E is the corresponding union for lease records with any other resolved status. Reported category areas are a |L| and a |E|. If L ∩ E ≠ ∅, intersecting records have unresolved dates or units, an intersecting record is a parcel, or a lease has no geometry, both category areas become ambiguous; the geometric coverage remains available (<a href="#ref-evidence">category policy</a>).</p>
 <p>A pairwise overlap has area a |I<sub>i</sub> ∩ I<sub>j</sub>|, using the same cited intersection definition. An overlap exception does not add area to C. Missing geometry is excluded; geometry outside the tract gives no intersection. The expired-or-nonleased category is not a finding that the land is available for leasing.</p>
 <h3>5.3 Unit conversion and time basis</h3>
-<p>For hectare input H, the conversion basis is A = H × 10,000 / [43,560 × (0.3048)²] acres. The hectare supplies 10,000 square metres (<a href="#ref-si">SI Brochure, ninth edition, version 4.01, Section 4, Table 8</a>); the acre contains 43,560 square feet and the international foot is 0.3048 metre (<a href="#ref-acre">2026 revision, acre and foot rows</a>). The module uses a rounded coefficient for this ratio; the report calls that implementation.</p>
-<p>Date checks use each record source's retrieval date. An active record is unresolved when it expires before that date or becomes effective after it; pending and unknown status are unresolved. The aggregate data date is the earliest supplied retrieval timestamp, not the current date. Retrieval time is not proof of when a legal change took effect (<a href="#ref-evidence">date and provenance policy</a>).</p>
+<p>For hectare input H, the conversion basis is A = H × 10,000 / [43,560 × (0.3048)²] acres. The hectare supplies 10,000 square metres (<a href="#ref-si">SI Brochure, ninth edition, version 4.01, Section 4, Table 8</a>); the acre contains 43,560 square feet and the international foot is 0.3048 metre (<a href="#ref-acre">2026 revision, acre and foot rows</a>). The module divides the supplied hectares by 0.40468564224 before checking the discrepancy.</p>
+<p>For provenance, <code>data_as_of</code> records the earliest retrieval instant across all sources. To set the aggregate screening date, the module reads each timestamp in its own UTC offset and uses the earliest calendar date stated by any source. A later retrieval can therefore supply an earlier calendar date.</p>
+<p>The module checks each lease on both its source’s retrieval date and the aggregate screening date. The effective and expiration dates are inclusive. An active lease can start or end on a screening date. For an expired lease, any known start or end date must precede both screening dates. Even when the expiration date is missing, a lease cannot already be expired on its first effective day. A conflicting status on either date leaves both lease totals ambiguous for an intersecting lease. Pending and unknown statuses are also unresolved. Retrieval time is not proof of when a legal change took effect (<a href="#ref-evidence">date and provenance policy</a>).</p>
 </section>
 
 <section id="section-6"><h2>6. Worked example</h2>
@@ -168,7 +169,7 @@ print(result.acreage.model_dump())
 
 PYTHONPATH=src python scripts/reports/build_federal_acreage_report.py
 PYTHONPATH=src python -m pytest --noconftest -o addopts='' tests/unit/federal_acreage</pre>
-<p>The module is imported from the source tree with its declared validation dependency installed. The report browser checks require Playwright and a Chromium browser. The wider energy-data suite is outside this report's validation scope.</p>
+<p>The module loads from the source tree with NumPy and Pydantic installed. The report browser checks require Playwright and a Chromium browser. The wider energy-data suite is outside this report's validation scope.</p>
 </section>
 
 <section id="section-10"><h2>10. Appendices and comments</h2>
@@ -202,6 +203,8 @@ PYTHONPATH=src python -m pytest --noconftest -o addopts='' tests/unit/federal_ac
 <p id="comment-status" role="status">No comments have been saved from this page.</p>
 <ol id="comment-list"></ol>
 <noscript>Interactive chart details, the change panel and comments require JavaScript. All calculation results and source references remain readable without it.</noscript>
+<h3>Continual improvement</h3>
+<p>Before extending the pilot to live records, compare retrieval dates and lease histories against dated source snapshots and verify the geometry against filed surveys.</p>
 </section>
 </main></div>
 <script type="application/json" id="chart-data">@@chart_data@@</script>
