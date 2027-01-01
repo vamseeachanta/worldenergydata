@@ -43,8 +43,14 @@ def main():
         "oil_quota": production.permitted_production_bbls,
         "oil_actual": production.actual_production_bbls,
     }
-    for name, html in template.generate_compliance_visualizations(inputs).items():
-        (output / f"{name}.html").write_text(html, encoding="utf-8")
+    charts = template.generate_compliance_visualizations(inputs)
+    reports = {output / f"{name}.html": html for name, html in charts.items()}
+    for path in reports:
+        if path.exists() or path.is_symlink():
+            parser.error(f"Refusing to overwrite {path}")
+    for path, html in reports.items():
+        with path.open("x", encoding="utf-8") as report:
+            report.write(html)
     print(
         json.dumps(
             {
