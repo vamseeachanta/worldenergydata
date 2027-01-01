@@ -1,9 +1,12 @@
 """Provider seam for future live MLRS acquisition in issue #913."""
 
+from operator import attrgetter
 from pathlib import Path
 from typing import Literal, Protocol
 
 from .models import Contract, FederalLandRecord, SourceRef, TractOfInterest
+
+_grid = attrgetter("state", "principal_meridian", "township", "range", "section")
 
 
 class FederalLandRecordProvider(Protocol):
@@ -31,11 +34,11 @@ class FixtureRecordProvider:
         if any(source.kind != "fixture" for source in self.data.sources):
             raise ValueError("Fixture sources must carry kind=fixture")
         self.tract = self.data.tract
+        self._fixture_grid = _grid(self.tract)
 
     def records_for_tract(
         self, tract: TractOfInterest
     ) -> tuple[list[FederalLandRecord], list[SourceRef]]:
-        grid = ("state", "principal_meridian", "township", "range", "section")
-        if any(getattr(tract, key) != getattr(self.tract, key) for key in grid):
+        if _grid(tract) != self._fixture_grid:
             raise ValueError("Fixture records belong to a different section grid")
         return self.data.records, self.data.sources

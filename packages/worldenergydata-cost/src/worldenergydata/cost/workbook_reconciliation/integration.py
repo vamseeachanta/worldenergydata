@@ -184,3 +184,40 @@ def attach_existing_evidence(result, repository):
             "reason": "Correlated-estimator manifest and project-level backtests unavailable; no substitute prediction.",
         },
     }
+
+
+def attach_estimator(result, estimator, targets):
+    """Add public CAPEX predictions and holdouts to a reconciliation in place.
+
+    Call after attaching any asset evidence. Supply a configured CapexEstimator
+    and a nonempty list or tuple of FeatureSnapshots, unique by project/scope.
+    The JSON includes comparable evidence. Workbook rows remain independent.
+    """
+    from dataclasses import asdict
+
+    from ..calibration.capex_estimator import CapexEstimator
+    from ..calibration.capex_estimator_schema import FeatureSnapshot
+
+    if not isinstance(result, dict) or not isinstance(result.get("upstream"), dict):
+        raise ValueError("expected reconciliation with upstream evidence")
+    if not isinstance(estimator, CapexEstimator):
+        raise ValueError("expected a configured CapexEstimator")
+    if not isinstance(targets, (list, tuple)) or not targets:
+        raise ValueError("expected at least one estimator target")
+    if not all(isinstance(t, FeatureSnapshot) for t in targets):
+        raise ValueError("expected FeatureSnapshot targets")
+    if len({(t.project_id, t.basis.scope_basis) for t in targets}) != len(targets):
+        raise ValueError("duplicate target project/scope")
+
+    estimates = [asdict(estimator.predict(t)) for t in targets]
+    modeled = sum(e["status"] == "modeled" for e in estimates)
+    result["estimates"] = estimates
+    result["upstream"]["estimator"] = {
+        "status": (
+            "modeled"
+            if modeled == len(targets)
+            else "PARTIAL" if modeled else "NOT_EVALUATED"
+        ),
+        "reason": f"{modeled} of {len(targets)} targets modeled. Workbook equivalence remains unverified.",
+        "model_hashes": [e["model_hash"] for e in estimates],
+    }

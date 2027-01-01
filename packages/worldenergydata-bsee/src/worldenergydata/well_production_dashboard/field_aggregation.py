@@ -878,7 +878,7 @@ class FieldEconomicSummary:
             return None
         if position is None:
             return float("inf")  # Never pays back
-        return position + 1  # Months (1-indexed)
+        return float(position + 1)  # Months (1-indexed)
 
     @staticmethod
     def _payback_flows(revenue: pd.Series, opex: pd.Series, capex: float) -> np.ndarray:
