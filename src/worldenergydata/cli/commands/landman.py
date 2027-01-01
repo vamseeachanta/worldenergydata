@@ -12,7 +12,7 @@ Usage:
     worldenergydata landman <command> [options]
 
 Examples:
-    worldenergydata landman search --state TX --county MIDLAND
+    worldenergydata landman search -s TX -c MIDLAND -p fixture
     worldenergydata landman lookup --state TX --county MIDLAND --document-number 12345
     worldenergydata landman county-info --state TX --county MIDLAND
     worldenergydata landman providers
@@ -20,10 +20,15 @@ Examples:
 """
 
 import json
+import os
+import re
+import stat
+from dataclasses import replace
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from tempfile import TemporaryDirectory
+from typing import Annotated, Optional
 
 import typer
 from rich.console import Console
@@ -57,7 +62,6 @@ class OutputFormat(str, Enum):
 
     table = "table"
     json = "json"
-    csv = "csv"
 
 
 _PROVIDER_STATUS_TEXT = {
@@ -67,6 +71,13 @@ _PROVIDER_STATUS_TEXT = {
     "reference_only": "[dim]Reference only[/dim]",
     "configured_only": "[dim]Configured only[/dim]",
 }
+
+
+_TOWNSHIP = r"[0-9]{1,3}-?[NS]"
+_RANGE = r"[0-9]{1,3}-?[EW]"
+_SECTION = (
+    r"[0-9]+(?:,\s*BLOCK\s+[0-9]+)?" rf"(?:,\s*T-?{_TOWNSHIP})?(?:,\s*R-?{_RANGE})?"
+)
 
 
 @app.command()
@@ -111,21 +122,29 @@ def search(
     """
     Search for mineral/lease records by location.
 
-    No record provider is implemented yet, so this command reports that and
-    fails. Use county-info to find the county clerk's own search. The
-    "fixture" provider searches packaged synthetic records offline, for
-    ownership and (with --type leases) leases; they are examples, not county
-    records. "all" means ownership; title and deeds are refused.
+    Use --provider fixture for offline synthetic ownership and lease records.
+    "all" means ownership. Live records, title and deeds are unavailable.
 
-    Searches county records for mineral ownership, leases, and title documents
-    based on location criteria (state, county, section-township-range).
+    Fixture sections accept digits, optionally followed by a block, township
+    and range as in "12, Block 42, T-1-S". Township and range take one to
+    three digits and N/S or E/W respectively. Prefixes and hyphens are
+    optional on separate options. Omit all three to search the county.
 
     Examples:
-        worldenergydata landman search --state TX --county MIDLAND
-        worldenergydata landman search --state TX --county REEVES --owner "SMITH"
-        worldenergydata landman search --state NM --county LEA --section 12 --township 24S --range 36E  # noqa: E501
-        worldenergydata landman search --state TX --county MIDLAND --format json --output results.json  # noqa: E501
+        worldenergydata landman search -s TX -c MIDLAND -p fixture --type leases --township 1S
+        worldenergydata landman search -s NM -c LEA -p fixture --section 12 --township 24S --range 36E  # noqa: E501
     """
+    for option, value in (
+        ("--section", section),
+        ("--township", township),
+        ("--range", range_),
+    ):
+        if value is not None and (not isinstance(value, str) or not value.strip()):
+            raise typer.BadParameter("Expected nonblank text", param_hint=option)
+    for option, value in (("--owner", owner), ("--lessee", lessee)):
+        if value is not None and not isinstance(value, str):
+            raise typer.BadParameter("Expected text", param_hint=option)
+
     try:
         # Display search parameters
         params_table = Table(show_header=False)
@@ -194,23 +213,51 @@ def search(
 
                 landman = Landman()
 
-                # Build legal description if components provided
-                legal_description = None
-                if section or township or range_:
-                    parts = []
+                # An explicit name must be valid for every record type:
+                # search_ownership drops an empty owner as "not given".
+                for hint, name in (("--owner", owner), ("--lessee", lessee)):
+                    if name is not None:
+                        ok, why = landman.validator.validate_owner_name(name)
+                        if not ok:
+                            raise typer.BadParameter(why, param_hint=hint)
+
+                parts = []
+                if section:
+                    parts.append(f"Section {section.strip()}")
+                # A full description can pass validation on the word "Section"
+                # alone. Check each fixture code before combining the options.
+                for prefix, value, pattern, option in (
+                    ("T", township, _TOWNSHIP, "--township"),
+                    ("R", range_, _RANGE, "--range"),
+                ):
+                    if value is None:
+                        continue
+                    code = value.strip().upper()
+                    if provider == "fixture" and not re.fullmatch(
+                        rf"(?:{prefix}-?)?{pattern}", code
+                    ):
+                        raise typer.BadParameter(f"Invalid {option} designation")
+                    parts.append(prefix + code.removeprefix(prefix))
+                legal_description = ", ".join(parts) or None
+
+                # Only the fixture returns a complete county result. Its API
+                # matches whole descriptions, so filter components here.
+                fixture_location = None
+                if provider == "fixture" and legal_description:
                     if section:
-                        parts.append(f"Section {section}")
-                    if township:
-                        parts.append(f"T{township}")
-                    if range_:
-                        parts.append(f"R{range_}")
-                    legal_description = ", ".join(parts)
+                        ok, why = landman.validator.validate_legal_description(
+                            legal_description
+                        )
+                        if not ok:
+                            raise typer.BadParameter(why)
+                        if not re.fullmatch(_SECTION, section.strip().upper()):
+                            raise typer.BadParameter("Invalid --section description")
+                    fixture_location = legal_description
+                    legal_description = None
 
                 progress.update(
                     task, advance=20, description="[cyan]Querying provider..."
                 )
-
-                # Perform search
                 if record_type == RecordType.leases:
                     result = _search_leases(
                         landman,
@@ -230,6 +277,9 @@ def search(
                         provider=provider,
                     )
 
+                if fixture_location:
+                    result = _filter_location(result, fixture_location)
+
                 progress.update(
                     task, advance=50, description="[cyan]Processing results..."
                 )
@@ -242,19 +292,6 @@ def search(
                     task, advance=20, description="[cyan]Formatting output..."
                 )
 
-                # Handle output
-                if output_format == OutputFormat.json:
-                    result_dict = result.to_dict()
-                    if output_file:
-                        with open(output_file, "w") as f:
-                            json.dump(result_dict, f, indent=2, default=str)
-                        console.print(f"[green]Results saved to {output_file}[/green]")
-                    else:
-                        console.print_json(data=result_dict)
-                else:
-                    # Display as table
-                    _display_search_results(result, verbose)
-
                 # Show warnings/errors
                 if result.warnings:
                     for warning in result.warnings:
@@ -263,6 +300,18 @@ def search(
                     for error in result.errors:
                         console.print(f"[red]Error:[/red] {error}")
                     raise typer.Exit(1)
+
+                # Handle output
+                if output_format == OutputFormat.json:
+                    result_dict = result.to_dict()
+                    if output_file:
+                        _save_json(output_file, result_dict)
+                        console.print(f"[green]Results saved to {output_file}[/green]")
+                    else:
+                        console.print_json(data=result_dict)
+                else:
+                    # Display as table
+                    _display_search_results(result, verbose)
 
                 console.print(
                     f"\n[dim]Total records found: {result.total_records}[/dim]"
@@ -704,27 +753,39 @@ def providers(
 
 @app.command()
 def status(
-    data_path: Path = typer.Option(
-        Path("./data/landman"),
-        "--data-path",
-        "-d",
-        help="Path to Landman data directory",
-    ),
-    verbose: bool = typer.Option(
-        False, "--verbose", "-v", help="Show detailed status information"
-    ),
+    data_path: Annotated[
+        Optional[str],
+        typer.Option(
+            "--data-path",
+            "-d",
+            help="Readable Landman data directory (default: ./data/landman)",
+        ),
+    ] = None,
+    verbose: Annotated[
+        bool, typer.Option("--verbose", "-v", help="Show detailed status information")
+    ] = False,
 ) -> None:
     """
     Show module status, cache info, and provider availability.
 
     Displays information about the Landman module status including
-    cached data, provider availability, and system health.
+    cached data, provider availability, and system health. An explicit
+    data path must name an existing, readable directory.
 
     Examples:
         worldenergydata landman status
         worldenergydata landman status --verbose
         worldenergydata landman status --data-path ./custom/path
     """
+    if not isinstance(verbose, bool):
+        raise typer.BadParameter("Expected a flag", param_hint="--verbose")
+    # Preserve the raw option until after validation. Path("") is ".".
+    if data_path is not None and (
+        not isinstance(data_path, str) or not data_path.strip()
+    ):
+        raise typer.BadParameter("Expected a directory", param_hint="--data-path")
+    directory = Path(data_path or "./data/landman")
+
     try:
         with Progress(
             SpinnerColumn(),
@@ -777,29 +838,31 @@ def status(
                 task, advance=30, description="[cyan]Checking data directories..."
             )
 
-            # Check data directory
-            if data_path.exists():
-                total_files = 0
-                total_size = 0
+            # Only an omitted, absent cache is empty by default. rglob hides
+            # scan errors, so enumerate each directory once and surface failures.
+            pending = [directory] if data_path is not None or directory.exists() else []
+            total_size = 0
+            latest = None
+            try:
+                while pending:
+                    with os.scandir(pending.pop()) as entries:
+                        for entry in entries:
+                            if entry.is_dir(follow_symlinks=False):
+                                pending.append(Path(entry.path))
+                            elif entry.is_file():
+                                info = entry.stat()
+                                status_data["data_files"] += 1
+                                total_size += info.st_size
+                                if latest is None or info.st_mtime > latest:
+                                    latest = info.st_mtime
+            except (OSError, ValueError) as exc:
+                raise typer.BadParameter(
+                    f"Cannot read directory: {exc}", param_hint="--data-path"
+                ) from exc
 
-                for f in data_path.rglob("*"):
-                    if f.is_file():
-                        total_files += 1
-                        total_size += f.stat().st_size
-
-                        # Get most recent modification time
-                        mtime = datetime.fromtimestamp(f.stat().st_mtime)
-                        if status_data["last_updated"] == "Unknown":
-                            status_data["last_updated"] = mtime.isoformat()
-                        else:
-                            existing = datetime.fromisoformat(
-                                status_data["last_updated"]
-                            )
-                            if mtime > existing:
-                                status_data["last_updated"] = mtime.isoformat()
-
-                status_data["data_files"] = total_files
-                status_data["data_size_mb"] = total_size / (1024 * 1024)
+            status_data["data_size_mb"] = total_size / 1_000_000
+            if latest is not None:
+                status_data["last_updated"] = datetime.fromtimestamp(latest).isoformat()
 
             progress.update(task, advance=40, description="[cyan]Formatting results...")
 
@@ -878,7 +941,7 @@ def status(
         else:
             table.add_row("Data Files", "[yellow]No data files found[/yellow]", "")
 
-        table.add_row("Data Directory", str(data_path), "")
+        table.add_row("Data Directory", str(directory), "")
 
         console.print(table)
 
@@ -914,6 +977,8 @@ def status(
             "[/dim]"
         )
 
+    except typer.BadParameter:
+        raise
     except Exception as e:
         console.print(f"[red]Error:[/red] {str(e)}")
         if verbose:
@@ -934,22 +999,88 @@ def callback() -> None:
     pass
 
 
+def _save_json(destination: Path, data: dict) -> None:
+    """Replace writable regular files atomically; write streams directly.
+
+    ``destination`` is the Path typer built from ``--output``; ``data`` is a
+    JSON-serializable result dict. An existing regular file must open for
+    writing (checked without truncation); otherwise ``PermissionError`` is
+    raised and the file keeps its bytes.
+    """
+    try:
+        mode = destination.lstat().st_mode
+    except FileNotFoundError:
+        mode = None
+    if mode is not None and not stat.S_ISREG(mode):
+        with destination.open("w", encoding="utf-8") as stream:
+            json.dump(data, stream, indent=2, default=str)
+        return
+    if mode is not None:
+        # rename() needs only directory access; refuse what open() would refuse.
+        os.close(os.open(destination, os.O_WRONLY))
+
+    # A private staging directory lets open() honor the caller's umask.
+    with TemporaryDirectory(dir=destination.parent) as directory:
+        path = Path(directory) / "results.json"
+        with path.open("w", encoding="utf-8") as pending:
+            json.dump(data, pending, indent=2, default=str)
+        if mode is not None:
+            path.chmod(stat.S_IMODE(mode))
+        path.replace(destination)
+
+
+def _location_components(description: str) -> set[str]:
+    """Match comma-separated fixture section, block, township and range text."""
+    from worldenergydata.landman.validators import is_valid_legal_description
+
+    if not isinstance(description, str):
+        raise typer.BadParameter("Expected fixture location text")
+    text = description.strip().upper()
+    if text.startswith(("SECTION", "BLOCK")) and not is_valid_legal_description(text):
+        raise typer.BadParameter("Invalid fixture legal description")
+
+    components = set()
+    for raw in text.split(","):
+        part = " ".join(raw.split())
+        if not re.fullmatch(
+            rf"(?:SECTION|BLOCK) [0-9]+|T-?{_TOWNSHIP}|R-?{_RANGE}", part
+        ):
+            raise typer.BadParameter("Invalid fixture location component")
+        # Keep one digit for zero, and leave internal and trailing zeros intact.
+        components.add(re.sub(r"^([^0-9]+)0+([0-9])", r"\1\2", part.replace("-", "")))
+    return components
+
+
+def _filter_location(result, description):
+    components = _location_components(description)
+
+    def matching(records):
+        return [
+            row
+            for row in records
+            if components <= _location_components(row.legal_description)
+        ]
+
+    # Rebuild the result so its total reflects the matching records.
+    return replace(
+        result,
+        legal_description=description,
+        search_criteria={**result.search_criteria, "legal_description": description},
+        ownership_records=matching(result.ownership_records),
+        lease_records=matching(result.lease_records),
+    )
+
+
 def _search_leases(landman, state, county, legal, owner, lessee, provider):
     """Search leases and return them in an OwnerSearchResult (lease_records).
 
-    owner (the lessor) and lessee are None or a name the validator accepts;
-    an empty or malformed name is refused, not dropped as "not given".
+    owner (the lessor) and lessee are None or a name the caller has already
+    checked with validate_owner_name.
     """
     import uuid
 
     from worldenergydata.landman.models import OwnerSearchResult
-    from worldenergydata.landman.validators import LandmanDataValidator
 
-    for hint, name in (("--owner", owner), ("--lessee", lessee)):
-        if name is not None:
-            ok, why = LandmanDataValidator().validate_owner_name(name)
-            if not ok:
-                raise typer.BadParameter(why, param_hint=hint)
     start = datetime.now()
     criteria = {"state": state.upper(), "county": county.upper()}
     for key, value in (
