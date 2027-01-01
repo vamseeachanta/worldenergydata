@@ -239,3 +239,69 @@ def test_cli_import_failure_fails(monkeypatch):
     assert "Could not import Landman module:" in result.output
     assert "synthetic missing dependency" in result.output
     assert "Total records found:" not in result.output
+
+
+def test_failed_provider_preserves_previous_export(monkeypatch, tmp_path):
+    def fail(criteria):
+        raise RuntimeError("synthetic provider failure")
+
+    monkeypatch.setattr(
+        Landman, "_get_provider", lambda *args: SimpleNamespace(search_ownership=fail)
+    )
+    out = tmp_path / "results.json"
+    previous = '{"lease_records": [{"gross_acres": 160}]}'
+    out.write_text(previous)
+    result = CliRunner().invoke(
+        app, ["search", "-s", "NM", "-c", "LEA", "-f", "json", "--output", str(out)]
+    )
+    assert result.exit_code == 1
+    assert "synthetic provider failure" in result.output
+    assert out.read_text() == previous
+    assert "Results saved" not in result.output
+
+
+@pytest.mark.parametrize(
+    ("filters", "description", "matches"),
+    [
+        (["--section", "12"], "Section 12", True),
+        (["--section", "1"], "Section 1", False),
+        (["--township", "T1S"], "T1S", True),
+        (["--type", "all", "--township", "01S"], "T01S", True),
+        (
+            ["--type", "ownership", "--section", "012, Block 042, T-001-S"],
+            "Section 012, Block 042, T-001-S",
+            True,
+        ),
+        (
+            ["--type", "ownership", "--section", "12", "-t", "2S"],
+            "Section 12, T2S",
+            False,
+        ),
+    ],
+)
+def test_fixture_ownership_components(tmp_path, filters, description, matches):
+    out = tmp_path / "ownership.json"
+    result = CliRunner().invoke(
+        app,
+        [
+            "search",
+            "-s",
+            "TX",
+            "-c",
+            "MIDLAND",
+            "-p",
+            "fixture",
+            *filters,
+            "-f",
+            "json",
+            "--output",
+            str(out),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    data = json.loads(out.read_text())
+    expected = ["SYN-TX-MIDLAND-001"] if matches else []
+    assert [row["record_id"] for row in data["ownership_records"]] == expected
+    assert data["total_records"] == len(expected)
+    assert data["legal_description"] == description
+    assert data["search_criteria"]["legal_description"] == description
