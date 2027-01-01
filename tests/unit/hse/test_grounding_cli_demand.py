@@ -85,6 +85,29 @@ def test_unwritable_log_preserves_cli_result(tmp_path, capsys, mode, status):
         assert not output.out
 
 
+@pytest.mark.parametrize("path", ["   ", "", "bad\x00path"])
+@pytest.mark.parametrize("mode, status", [("mooring_fatigue", 0), ("scour", 2)])
+def test_invalid_log_path_preserves_cli_result(
+    tmp_path, monkeypatch, capsys, path, mode, status
+):
+    from worldenergydata.hse import grounding_demand as demand
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(demand, "DEFAULT_LOG", tmp_path / "default.jsonl")
+    assert grounding._main(["--mode", mode, "--log", path]) == status
+    output = capsys.readouterr()
+    assert "Warning: cannot write demand log" in output.err
+    if status == 0:
+        assert output.out == grounding.ground(mode).render_card() + "\n"
+    else:
+        assert "unknown failure_mode" in output.err
+        assert not output.out
+
+    with pytest.raises(ValueError):
+        demand.record_demand(mode, covered=False, n_incidents=0, log_path=path)
+    assert not list(tmp_path.iterdir())
+
+
 def test_explicit_mode_requests_have_provenance(tmp_path):
     log = tmp_path / "requests.jsonl"
     for mode, status in [("mooring_fatigue", 0), ("subsea_landslide", 2)]:
