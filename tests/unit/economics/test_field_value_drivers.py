@@ -2,7 +2,7 @@
 
 The base case is the tool example of the Deckhand tool ``after_tax_field_value``
 (aceengineer-website#819): invented inputs, NPV 58.81478818793923 USD million
-at 10 % and IRR 40.04038605261441 %.
+at 10 % and IRR 40.0403860526144 %.
 """
 
 import datetime as dt
@@ -66,7 +66,7 @@ def test_price_break_even_is_the_closed_form_of_an_affine_npv():
 def test_discount_rate_break_even_is_the_irr():
     result = value_drivers(_case())
     assert result.break_even["discount_rate"] == pytest.approx(
-        0.4004038605261441, rel=1e-9
+        0.400403860526144, rel=1e-9
     )
 
 
@@ -205,7 +205,7 @@ def test_two_root_flow_lists_both_and_a_unique_root_is_the_break_even():
     # -100 + 230 x - 132 x**2 = -132 (x - 1/1.1)(x - 1/1.2): 10 % and 20 %.
     assert discount_rate_roots([-100, 230, -132]) == pytest.approx((0.1, 0.2), rel=1e-9)
     result = value_drivers(_case())
-    assert result.discount_rate_roots == pytest.approx((0.4004038605261441,))
+    assert result.discount_rate_roots == pytest.approx((0.400403860526144,))
     assert result.break_even["discount_rate"] == result.discount_rate_roots[0]
     # No root on 0 % to 500 %, and no root for an all-zero flow.
     assert value_drivers(_case(price_usd_per_bbl=[30] * 5)).discount_rate_roots == ()
