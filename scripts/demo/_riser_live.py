@@ -15,12 +15,12 @@ The riser *section* (OD / WT) and the wave+VIV scatter are a representative SCR 
 riser *counts*, not per-riser stress histograms. The solver, DNV S-N curve, Miner damage
 and fatigue life are all live digitalmodel.
 
-The detail is the root of a girth weld made from the outside only, the usual riser weld.
-DNV-RP-C203 (October 2011) Sec.2.10.1 and Table 2-4 put it in class F1 when the wall
-offset is at most min(0.15 t, 3 mm); a larger offset is class F3. The curve is Table 2-2,
-seawater with cathodic protection: log a = 11.299, m = 3 up to 1e6 cycles, then
-log a = 14.832, m = 5. The first card (825 years) came from a digitalmodel that held the
-first slope up to 1e7 cycles; its pull request 2192 corrected that.
+The example assumes a single-sided girth weld with a class F1 root. The offset
+boundary between F1 and F3 and the applicability of SCF 1.0 are unverified.
+The wave calculation uses SCF 1.15. The F1 curve is from DNV-RP-C203 (October 2011)
+Table 2-2, seawater with cathodic protection. The first card (825 years) came from
+a digitalmodel that held the first slope up to 1e7 cycles. Its pull request 2192
+corrected that to 1e6 cycles.
 """
 
 from __future__ import annotations
@@ -46,9 +46,7 @@ SN_CURVE = {
     "curve": "F1",
     "environment": "seawater_cp",
     "basis": (
-        "DNV-RP-C203 (October 2011) Sec.2.10.1 and Table 2-4: root of a girth weld made "
-        "from the outside only, wall offset at most min(0.15 t, 3 mm), is class F1; "
-        "curve from Table 2-2, seawater with cathodic protection"
+        "DNV-RP-C203 (October 2011) Table 2-2, class F1 in seawater with cathodic protection"
     ),
 }
 
@@ -142,12 +140,15 @@ def build_live_analysis() -> AnalysisSummary:
             "LIVE digitalmodel riser_fatigue run (subprocess, dm's own venv). Representative "
             "SCR section (273 mm × 22 mm, API 5L X65) + illustrative wave/VIV stress scatter; "
             "field registers carry riser counts, not per-riser stress histograms, so this is "
-            "not a verdict on a real riser. The wave stresses carry a factor of 1.15, although "
-            "Table 2-4 allows 1.0 for this class. The weld offset is assumed to meet the class "
-            "F1 limit. The weld root faces the bore: the in-air curve gives the same life at "
-            "these low stresses, but a corrosive fluid needs the free-corrosion curve, which "
-            "gives about 64 yr, below the required life. The 825 yr first published here is "
-            "withdrawn: it used a curve whose slope changed at 1e7 cycles, not at 1e6 as in "
-            "Table 2-2. #771, #2343."
+            "not a verdict on a real riser. We model the single-sided girth weld as class F1. "
+            "The assumed F1/F3 offset boundary is min(0.15 t, 3 mm). We assume the root offset "
+            "does not exceed it. "
+            "We use a wave SCF of 1.15. Permission to use SCF 1.0 is unverified. "
+            "The root faces the bore. The in-air curve gives the same life at these stresses. "
+            "An assumed seawater free-corrosion sensitivity case gives about 64 yr, below "
+            "the required 250 yr. Applicability to the bore fluid is unknown. "
+            "The 825 yr first published here is "
+            "withdrawn. It used a slope change at 1e7 cycles. The 1e6-cycle knee follows "
+            "Table 2-2. #771."
         ),
     )
