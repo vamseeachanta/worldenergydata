@@ -284,8 +284,26 @@ def _fluid_from_reserve_type(reserve_type: str) -> Optional[FluidType]:
     return None
 
 
+_MONTHS = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+)
+
+
 def _year(text: object) -> Optional[int]:
-    """Accept a four-digit 19xx/20xx year or a valid ISO day in that period."""
+    """Accept a 19xx/20xx year as an int, "YYYY", an ISO day "YYYY-MM-DD",
+    or the catalogue's month form "Jul 1997" (English three-letter month).
+    """
     if isinstance(text, np.generic) and text.dtype.kind in "iu":
         text = int(text)
     if type(text) is int:
@@ -293,6 +311,14 @@ def _year(text: object) -> Optional[int]:
     if not _has_text(text):
         return None
     text = text.strip()
+    month = re.fullmatch(r"([A-Za-z]{3}) ((?:19|20)[0-9]{2})", text)
+    if month:
+        name = month.group(1).title()
+        if name not in _MONTHS:
+            return None
+        iso = f"{month.group(2)}-{_MONTHS.index(name) + 1:02d}"
+        validate_date({"precision": "month", "event_date": iso})
+        return int(month.group(2))
     if not re.fullmatch(r"(19|20)[0-9]{2}(-[0-9]{2}-[0-9]{2})?", text):
         return None
     if len(text) == 10:

@@ -14,7 +14,7 @@ from worldenergydata.field_development import (
     crosswalk_summary,
     load_subseaiq_fields,
 )
-from worldenergydata.field_development.subseaiq import HOST_TYPE_MAP, key_to_code
+from worldenergydata.field_development.subseaiq import HOST_TYPE_MAP, _year, key_to_code
 from worldenergydata.private_data import PrivateDataMissing
 
 
@@ -132,3 +132,49 @@ def test_crosswalk_retains_unparsed_external_rows(sources):
     assert len(rows) == 3
     assert rows[-1].match_type == "unparsed"
     assert not any(r.matched for r in rows)
+
+
+@pytest.mark.parametrize(
+    "value,year",
+    [
+        ("Jul 1997", 1997),
+        ("Mar 2014", 2014),
+        (" jul 1997 ", 1997),
+        ("1997", 1997),
+        ("1997-07-01", 1997),
+        (np.int32(2008), 2008),
+        (2004, 2004),
+        ("Jly 1997", None),
+        ("July 1997", None),
+        ("Jul 1897", None),
+        ("Jul 97", None),
+        ("Jul 1997 est.", None),
+        ("1997-02-30", None),
+        ("", None),
+        (None, None),
+        (np.nan, None),
+        (np.ma.masked, None),
+        (True, None),
+        (np.bool_(True), None),
+        (np.timedelta64(1997, "D"), None),
+        (np.datetime64("1997-07-01"), None),
+        (timedelta(days=1), None),
+        (datetime(1997, 7, 1), None),
+        (1997 + 0j, None),
+        (1997.0, None),
+    ],
+)
+def test_first_oil_year_domain(value, year):
+    assert _year(value) == year
+
+
+def test_loader_reads_month_year_production_start(tmp_path):
+    fields = tmp_path / "fields.csv"
+    fields.write_text(
+        "FIELD_ID,FIELD_NAME,COUNTRY,BLOCK,RESERVE_TYPE,WATER_DEPTH_M,"
+        "US_GOM_FLAG,PRODUCTION_START\n"
+        "1,Synthetic Alpha,US,GC123,Oil,123,Y,Jul 1997\n"
+        "2,Synthetic Beta,US,MC456,Gas,456,Y,\n"
+    )
+    loaded = load_subseaiq_fields(fields)
+    assert [f.year_first_oil for f in loaded] == [1997, None]
