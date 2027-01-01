@@ -17,7 +17,7 @@
   "sources": [
     {
       "id": "bsee",
-      "name": "BSEE wells, leases, production",
+      "name": "BSEE platform and deepwater structures, pipeline permits and locations, qualified fields",
       "state": "loaded",
       "records": 2043460,
       "date": "2026-12-31",
@@ -121,7 +121,7 @@
     },
     {
       "id": "metocean",
-      "name": "Waves and wind (Open-Meteo, NDBC, ERA5)",
+      "name": "Open-Meteo forecasts (NDBC percentile sample)",
       "state": "loaded",
       "records": 48,
       "date": "2026-12-31",
@@ -152,7 +152,7 @@
     },
     {
       "id": "oil_price",
-      "name": "Oil price",
+      "name": "Oil prices (monthly and annual)",
       "state": "loaded",
       "records": 800,
       "date": "2026-12-18",
@@ -163,7 +163,7 @@
     },
     {
       "id": "marine_safety",
-      "name": "Ship accidents (MAIB, USCG, OSHA)",
+      "name": "Ship accidents (MAIB)",
       "state": "loaded",
       "records": 9042,
       "date": "2026-12-19",
@@ -178,7 +178,7 @@
     },
     {
       "id": "cost",
-      "name": "Cost index (PPI)",
+      "name": "Cost component series",
       "state": "sample",
       "records": 678,
       "date": "2026-12-26",
@@ -259,5 +259,6 @@
       },
       "run_18dec_records": null
     }
-  ]
+  ],
+  "measurement_note": "External figures and loaded states carry over from the 31 Dec snapshot. The data directory was unavailable for rechecking the manifests and table totals. Treat those results as unverified. Repository counts were checked against the tracked files."
 }

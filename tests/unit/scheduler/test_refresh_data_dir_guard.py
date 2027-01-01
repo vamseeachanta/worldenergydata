@@ -5,6 +5,7 @@ deleted with it. These tests keep that from happening again.
 """
 
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -50,8 +51,8 @@ def test_folder_inside_the_repo_root_stops(tmp_path):
 
 
 def test_folder_outside_every_checkout_is_returned(tmp_path):
-    data = tmp_path / "permanent" / "data"
-    data.mkdir(parents=True)
+    # The test temp directory can itself be inside a checkout. No writes needed.
+    data = Path(tmp_path.anchor) / "permanent" / tmp_path.name
     got = require_data_dir(
         repo_root=tmp_path / "repo", environ={"WORLDENERGYDATA_DATA_DIR": str(data)}
     )
@@ -152,7 +153,7 @@ def test_tilde_and_whitespace_values_are_refused(index, tmp_path, monkeypatch):
 
 
 def test_absolute_value_matches_the_writer(tmp_path, monkeypatch):
-    perm = tmp_path / "perm"
+    perm = Path(tmp_path.anchor) / "permanent" / tmp_path.name
     got, landed, checkout = _guard_and_writer(str(perm), tmp_path, monkeypatch)
     assert got == perm.resolve()
     assert landed == perm.resolve() / "modules" / "bsee" / "loaded"
@@ -210,5 +211,6 @@ def test_nul_in_value_is_refused():
 
 
 def test_path_value_is_accepted(tmp_path):
-    got = require_data_dir(environ={"WORLDENERGYDATA_DATA_DIR": tmp_path / "d"})
-    assert got == (tmp_path / "d").resolve()
+    data = Path(tmp_path.anchor) / "permanent" / tmp_path.name
+    got = require_data_dir(environ={"WORLDENERGYDATA_DATA_DIR": data})
+    assert got == data.resolve()

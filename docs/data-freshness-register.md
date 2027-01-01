@@ -62,21 +62,27 @@ Dated, but with no recorded cadence to judge against: EIA weekly petroleum and g
 
 ## State on disk (2026-12-31)
 
-Measured in the files by `scripts/audit/source_state.py` (`docs/data-sources/source-state.json`): 9 loaded, 1 raw only, 3 sample, 1 planned.
+The inventory in `docs/data-sources/source-state.json` reports 9 loaded, 1 raw only, 3 sample, 1 planned.
+
+External figures and loaded states carry over from the 31 Dec snapshot. The data directory was unavailable for rechecking the manifests and table totals. Treat those results as unverified. Repository counts were checked against the tracked files.
 
 | Source | State | Records | Date | Folder |
 |---|---|---:|---|---|
-| BSEE wells, leases, production | loaded | 2,043,460 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/bsee/loaded |
+| BSEE platform and deepwater structures, pipeline permits and locations, qualified fields | loaded | 2,043,460 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/bsee/loaded |
 | EIA energy statistics | loaded | 790,603 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/eia/loaded |
 | Offshore safety (BSEE incidents) | loaded | 482,777 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/hse/loaded |
 | Norway (Sodir) | loaded | 11,867 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/sodir/loaded |
 | United Kingdom (NSTA) | loaded | 2,782 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/ukcs/loaded |
-| Waves and wind (Open-Meteo, NDBC, ERA5) | loaded | 48 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/metocean/loaded |
+| Open-Meteo forecasts (NDBC percentile sample) | loaded | 48 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/metocean/loaded |
 | Wind farms and turbines (USWTDB) | loaded | 77,839 | 2026-12-18 | repo:data/modules/wind/uswtdbCSV.zip |
-| Oil price | loaded | 800 | 2026-12-18 | repo:data/modules/oil_price/us_crude_oil_first_purchase_price.csv |
-| Ship accidents (MAIB, USCG, OSHA) | loaded | 9,042 | 2026-12-19 | repo:data/modules/marine_safety/mcp/marine_incident_snapshot.csv |
-| Cost index (PPI) | sample | 678 | 2026-12-26 | repo:data/modules/cost/curated/cost_component_timeseries.csv |
+| Oil prices (monthly and annual) | loaded | 800 | 2026-12-18 | repo:data/modules/oil_price/us_crude_oil_first_purchase_price.csv |
+| Ship accidents (MAIB) | loaded | 9,042 | 2026-12-19 | repo:data/modules/marine_safety/mcp/marine_incident_snapshot.csv |
+| Cost component series | sample | 678 | 2026-12-26 | repo:data/modules/cost/curated/cost_component_timeseries.csv |
 | Installation vessels and rigs | sample | 163 | 2026-12-18 | repo:packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data/curated/construction_vessels.csv |
 | LNG terminals | sample | 227 | 2026-12-30 | repo:packages/worldenergydata-lng_terminals/src/worldenergydata/lng_terminals/_data/curated/terminals_seed.csv |
 | Texas RRC (with Oklahoma, Kansas, Colorado) | raw only |  | 2026-07-04 | $WORLDENERGYDATA_DATA_DIR/modules/texas_rrc, $WORLDENERGYDATA_DATA_DIR/modules/oklahoma_occ, $WORLDENERGYDATA_DATA_DIR/modules/kansas_kgs, $WORLDENERGYDATA_DATA_DIR/modules/colorado_ecmc |
 | Mexico, Brazil, Canada | planned | 0 |  |  |
+
+## Continual improvement
+
+Track the verification date of each external inventory alongside its source.

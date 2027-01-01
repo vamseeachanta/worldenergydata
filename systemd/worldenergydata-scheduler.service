@@ -1,6 +1,8 @@
 # Systemd service unit for the worldenergydata data collection scheduler.
 #
-# Installation (set WORLDENERGYDATA_DATA_DIR below first):
+# Installation (adjust User, Group and paths below first):
+#   sudo install -d -o youruser -g youruser /opt/worldenergydata/logs
+#   sudo install -d -o youruser -g youruser /var/lib/worldenergydata
 #   sudo cp worldenergydata-scheduler.service /etc/systemd/system/
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable worldenergydata-scheduler
@@ -28,8 +30,7 @@ WorkingDirectory=/opt/worldenergydata
 # --- Permanent data folder ---
 # The scheduler stops (exit 2) unless WORLDENERGYDATA_DATA_DIR is an absolute
 # path outside every Git checkout. Refreshed tables go below it, so they outlive
-# the clone. Create it first and give it to User, for example:
-#   sudo install -d -o youruser -g youruser /var/lib/worldenergydata
+# the clone. Create it as shown above.
 # It is listed in ReadWritePaths below. Two jobs still write inside the clone,
 # because they update files kept in Git: cost_reference_refresh
 # (data/modules/cost) and spain_cores_refresh (its fixture, when

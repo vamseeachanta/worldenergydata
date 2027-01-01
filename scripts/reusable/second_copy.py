@@ -1,7 +1,7 @@
 """Second copy of data sets on a backup disk, checked by checksum. It never deletes.
 
 The list of sets is private and stays with the data: a TSV with two columns,
-name and source path, one set per line. Each set is copied with rsync at low
+unique name and nonblank source path, one set per line. Each set is copied with rsync at low
 priority (nice 19, ionice idle) to DEST_ROOT/<name>, then compared file by file
 by checksum (rsync -c dry run). One line per set is appended to the record TSV:
 
@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import math
 import os
 import shutil
 import subprocess
@@ -75,20 +76,25 @@ def differences(src: Path, dst: Path, low=LOW) -> tuple[int, list[str]]:
 
 
 def read_list(path: Path) -> list[tuple[str, Path]]:
-    out = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if not line.strip() or line.startswith("#"):
+    """Read a UTF-8 TSV Path with one unique destination and source per row."""
+    sets: dict[str, Path] = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if not line or line.startswith("#"):
             continue
         if "\t" not in line:
             raise ValueError(f"no tab between name and source: {line!r}")
-        name, src = line.split("\t")[:2]
-        if not name or "/" in name or name in (".", ".."):
+        name, src = line.split("\t")
+        if not name.strip() or "/" in name or name in (".", "..") or "\0" in name:
             raise ValueError(f"bad set name: {name!r}")
+        if name in sets:
+            raise ValueError(f"duplicate set name: {name!r}")
         if not src.strip():
             # Path("") is ".", which would copy whatever the current folder is.
             raise ValueError(f"empty source for set {name!r}")
-        out.append((name, Path(src)))
-    return out
+        if "\0" in src:
+            raise ValueError(f"bad source for set {name!r}")
+        sets[name] = Path(src)
+    return list(sets.items())
 
 
 def record(rec: Path, name, machine, src, dst, state):
@@ -170,6 +176,7 @@ def cmd_check(a) -> int:
 
 
 def main(argv=None) -> int:
+    """Parse CLI text, with at least one set per explicit --only option."""
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("copy")
@@ -177,12 +184,20 @@ def main(argv=None) -> int:
     c.add_argument("--dest-root", required=True)
     c.add_argument("--min-free-gb", type=float, default=500)
     k = sub.add_parser("check")
-    k.add_argument("--only", nargs="*")
+    k.add_argument("--only", nargs="+", action="extend")
     for s in (c, k):
         s.add_argument("--record", required=True)
         s.add_argument("--machine", required=True)
         s.add_argument("--dry-run", action="store_true")
-    a = p.parse_args(argv)
+    args = sys.argv[1:] if argv is None else argv
+    if any(
+        not isinstance(arg, str) or not arg.strip() or any(c in arg for c in "\0\t\r\n")
+        for arg in args
+    ):
+        p.error("arguments must be nonblank, single-field text")
+    a = p.parse_args(args)
+    if a.cmd == "copy" and (a.min_free_gb < 0 or not math.isfinite(a.min_free_gb * 1e9)):
+        p.error("--min-free-gb must specify a finite, nonnegative number of bytes")
     return cmd_copy(a) if a.cmd == "copy" else cmd_check(a)
 
 

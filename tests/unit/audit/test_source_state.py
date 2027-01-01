@@ -3,9 +3,12 @@
 import importlib.util
 import json
 import subprocess
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+import pytest
 
 SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "audit" / "source_state.py"
 
@@ -51,7 +54,14 @@ def _fixture(tmp_path):
     loaded.mkdir(parents=True)
     pd.DataFrame({"x": range(98)}).to_parquet(loaded / "t.parquet")
     (loaded / "manifest.json").write_text(
-        json.dumps({"status": "success", "last_success_ts": "2026-12-30T04:00:00Z"})
+        json.dumps(
+            {
+                "status": "success",
+                "last_success_ts": "2026-12-29T22:00:00-06:00",
+                "records_updated": 98,
+                "error_msg": None,
+            }
+        )
     )
     # A retained run copy must not be counted twice.
     (loaded / "runs" / "r1").mkdir(parents=True)
@@ -162,3 +172,184 @@ def test_git_date_is_the_utc_date(tmp_path):
     )
     assert module.git_date(repo, ["f.csv"]) == "2026-12-31"
     assert module.git_date(repo, ["nosuch.csv"]) is None
+
+
+@pytest.mark.parametrize(
+    ("updated", "error"),
+    [(24, "Partial metocean refresh failures: NCS"), (24, None), (48, "NCS failed")],
+)
+def test_retained_location_does_not_complete_a_refresh(tmp_path, updated, error):
+    module = _module()
+    spec = next(s for s in module.SOURCES if s["id"] == "metocean")
+    folder = tmp_path / spec["loaded"]
+    folder.mkdir(parents=True)
+    for location in ("gom", "ncs"):
+        pd.DataFrame({"wave": range(24)}).to_parquet(
+            folder / f"open_meteo_{location}.parquet"
+        )
+    manifest = {
+        "status": "success",
+        "records_updated": updated,
+        "last_success_ts": "2026-12-31T00:00:00Z",
+        "error_msg": error,
+    }
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    row = module.classify(spec, tmp_path, tmp_path)
+    assert row["state"] != "loaded"
+    assert "change_vs_18dec_pct" not in row
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"status": None},
+        {"records_updated": True},
+        {"records_updated": None},
+        {"records_updated": float("nan")},
+        {"records_updated": "1"},
+        {"last_success_ts": None},
+        {"last_success_ts": "not a timestamp"},
+        {"last_success_ts": 1},
+    ],
+)
+def test_incomplete_manifest_is_not_proof_of_a_load(tmp_path, bad):
+    module = _module()
+    (tmp_path / "data.csv").write_text("h\n1\n")
+    manifest = {
+        "status": "success",
+        "records_updated": 1,
+        "error_msg": None,
+        "last_success_ts": "2026-12-30T23:52:34-06:00",
+    }
+    path = tmp_path / "manifest.json"
+    for key, value in bad.items():
+        manifest.pop(key)
+        path.write_text(json.dumps(manifest))
+        assert module.measure_loaded(tmp_path) is None
+        manifest[key] = value
+        path.write_text(json.dumps(manifest))
+        assert module.measure_loaded(tmp_path) is None
+
+
+def test_empty_table_alongside_a_valid_table_is_incomplete(tmp_path):
+    module = _module()
+    (tmp_path / "one.csv").write_text("h\n1\n")
+    (tmp_path / "empty.csv").write_text("h\n")
+    (tmp_path / "manifest.json").write_text(
+        json.dumps(
+            {
+                "status": "success",
+                "records_updated": 1,
+                "last_success_ts": "2026-12-31T00:00:00Z",
+                "error_msg": None,
+            }
+        )
+    )
+    assert module.measure_loaded(tmp_path) is None
+
+
+@pytest.mark.parametrize("value", ["", "   "])
+@pytest.mark.parametrize("explicit", [True, False])
+def test_blank_data_dir_never_publishes_cwd(tmp_path, monkeypatch, value, explicit):
+    module = _module()
+    monkeypatch.chdir(tmp_path)
+    if value:
+        (tmp_path / value).mkdir()
+    monkeypatch.setenv("WORLDENERGYDATA_DATA_DIR", str(tmp_path) if explicit else value)
+    args = ["--data-dir", value] if explicit else []
+    with pytest.raises(SystemExit) as err:
+        module.main([*args, "--json-output", "state.json", "--md-output", "state.md"])
+    assert err.value.code == 2
+    assert not (tmp_path / "state.json").exists()
+    assert not (tmp_path / "state.md").exists()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.int32(1),
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-12-30"),
+        datetime(2026, 1, 1),
+        timedelta(days=1),
+        1j,
+        "a\0b",
+    ],
+    ids=repr,
+)
+def test_audit_rejects_non_path_inputs(bad):
+    module = _module()
+    with pytest.raises(ValueError):
+        module.measure_loaded(bad)
+    with pytest.raises(SystemExit) as err:
+        module.main(["--data-dir", bad])
+    assert err.value.code == 2
+
+
+@pytest.mark.parametrize("text", ["", "null", "[]", '{"status":"success"}'])
+def test_invalid_manifest_is_not_loaded(tmp_path, text):
+    (tmp_path / "manifest.json").write_text(text)
+    (tmp_path / "sample.csv").write_text("h\n1\n")
+    assert _module().measure_loaded(tmp_path) is None
+
+
+def test_raw_download_alone_cannot_replace_normalized_table(tmp_path):
+    (tmp_path / "raw").mkdir()
+    pd.DataFrame({"x": [1]}).to_parquet(tmp_path / "raw" / "download.parquet")
+    (tmp_path / "manifest.json").write_text(
+        json.dumps(
+            {
+                "status": "success",
+                "records_updated": 1,
+                "last_success_ts": "2026-12-31T00:00:00Z",
+                "error_msg": None,
+            }
+        )
+    )
+    assert _module().measure_loaded(tmp_path) is None
+
+
+def test_source_names_match_inventory_scope():
+    names = {spec["id"]: spec["name"] for spec in _module().SOURCES}
+    assert (
+        names["bsee"]
+        == "BSEE platform and deepwater structures, pipeline permits and locations, qualified fields"
+    )
+    assert names["oil_price"] == "Oil prices (monthly and annual)"
+    assert names["marine_safety"] == "Ship accidents (MAIB)"
+    assert names["metocean"] == "Open-Meteo forecasts (NDBC percentile sample)"
+    assert names["cost"] == "Cost component series"
+
+
+def test_both_pages_disclose_unverified_snapshot(tmp_path, monkeypatch):
+    from scripts.audit import render_freshness_register as register
+
+    module = _module()
+    monkeypatch.setattr(module, "SOURCES", _specs())
+    state = module.build(*_fixture(tmp_path), "2026-12-30")
+    state["measurement_note"] = "External measurements remain unverified."
+    assert state["measurement_note"] in module.render(state)
+    assert state["measurement_note"] in register.render_state(state)
+
+
+def test_only_hse_counts_raw_bsee_text_as_its_output(tmp_path):
+    module = _module()
+    raw = tmp_path / "raw/bsee/incidents"
+    raw.mkdir(parents=True)
+    (raw / "data.txt").write_text("h\n1\n")
+    manifest = {
+        "status": "success",
+        "records_updated": 1,
+        "last_success_ts": "2026-12-31T00:00:00Z",
+        "error_msg": None,
+    }
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps(dict(manifest, job_name="ukcs_refresh")))
+    assert module.measure_loaded(tmp_path) is None
+    path.write_text(json.dumps(dict(manifest, job_name="hse_refresh")))
+    assert module.measure_loaded(tmp_path)["records"] == 1

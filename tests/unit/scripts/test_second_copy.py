@@ -166,3 +166,43 @@ def test_empty_source_or_missing_tab_is_refused(line, tmp_path):
     lst.write_text(line)
     with pytest.raises(ValueError, match="empty source|no tab"):
         sc.read_list(lst)
+
+
+@pytest.mark.parametrize(
+    "suffix", ["alpha\t/other", "beta\t/b\textra", "  \t/b", "beta\t/b\0"]
+)
+def test_invalid_list_rejected_before_first_copy(sets, suffix, monkeypatch):
+    src, _, lst, dest, rec = sets
+    lst.write_text(f"alpha\t{src}\n{suffix}\n")
+    monkeypatch.setattr(sc, "rsync_copy", lambda *_: pytest.fail("started copying"))
+    with pytest.raises(ValueError):
+        run_copy(lst, dest, rec)
+    assert not rec.exists()
+
+
+def test_only_requires_a_name(tmp_path):
+    rec = _one_record(tmp_path)
+    with pytest.raises(SystemExit) as err:
+        _check(rec, "--dry-run", "--only")
+    assert err.value.code == 2
+
+
+def test_repeated_only_does_not_drop_an_unknown_set(tmp_path):
+    rec = _one_record(tmp_path)
+    assert _check(rec, "--dry-run", "--only", "missing", "--only", "alpha") == 2
+
+
+@pytest.mark.parametrize("value", ["nan", "-1", "inf"])
+def test_invalid_space_limit_fails_before_copy(sets, value):
+    _, _, lst, dest, rec = sets
+    with pytest.raises(SystemExit) as err:
+        run_copy(lst, dest, rec, "--min-free-gb", value, "--dry-run")
+    assert err.value.code == 2
+
+
+@pytest.mark.parametrize("value", ["", " ", "bad\0name", "a\tb", True, None, 1j])
+def test_invalid_cli_fields_refused_before_backup(tmp_path, value):
+    rec = _one_record(tmp_path)
+    with pytest.raises(SystemExit) as err:
+        _check(rec, "--dry-run", "--only", value)
+    assert err.value.code == 2

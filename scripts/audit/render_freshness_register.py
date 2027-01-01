@@ -73,17 +73,17 @@ def load_state(path: Path = STATE_PATH) -> dict | None:
 
 
 def render_state(state: dict) -> list[str]:
-    """The on-disk state of the 14 public sources, as measured."""
+    """Render a source_state inventory with an optional text measurement note."""
     counts = state.get("counts", {})
     lines = [
         "",
         f"## State on disk ({state['measured_on']})",
         "",
-        "Measured in the files by `scripts/audit/source_state.py` "
-        "(`docs/data-sources/source-state.json`): "
+        "The inventory in `docs/data-sources/source-state.json` reports "
         + ", ".join(f"{counts.get(s, 0)} {s}" for s in state["states"])
         + ".",
         "",
+        *([state["measurement_note"], ""] if state.get("measurement_note") else []),
         "| Source | State | Records | Date | Folder |",
         "|---|---|---:|---|---|",
     ]
@@ -102,6 +102,12 @@ def render_state(state: dict) -> list[str]:
             )
             + " |"
         )
+    lines += [
+        "",
+        "## Continual improvement",
+        "",
+        "Track the verification date of each external inventory alongside its source.",
+    ]
     return lines
 
 

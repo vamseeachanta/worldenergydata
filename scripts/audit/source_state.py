@@ -4,7 +4,7 @@
 Each source is classed by what is on disk now, never by what a run reported:
 
 - loaded: the full table is on disk (a successful refresh in the data folder
-  whose tables hold at least one row, or a full table kept in this repository);
+  whose nonempty tables match the manifest, or a full repository table);
 - raw only: the publisher's files are in the data folder, but no loaded table;
 - sample: only a small table or an example is kept;
 - planned: nothing usable is kept.
@@ -24,13 +24,26 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 import zipfile
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from worldenergydata.common.paths import is_link
+from worldenergydata.scheduler.output import (
+    DATA_DIR_VARIABLE,
+    current_output_files,
+    validate_output_dir,
+)
+
+if __name__ == "__main__":
+    from data_freshness_scorecard import _parse_datetime
+else:
+    from scripts.audit.data_freshness_scorecard import _parse_datetime
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DATA_VAR = "$WORLDENERGYDATA_DATA_DIR"
+DATA_VAR = "$" + DATA_DIR_VARIABLE
 TABLE_SUFFIXES = {".parquet", ".csv", ".txt"}
 
 # loaded: folder below the data folder written by config/scheduler/reload_data_disk.yml
@@ -38,7 +51,7 @@ TABLE_SUFFIXES = {".parquet", ".csv", ".txt"}
 # repo: tables kept in this repository; repo_full marks them as the full table
 # run_18dec: record count reported by the 18 Dec 2026 refresh (its tables were lost)
 SOURCES: list[dict[str, Any]] = [
-    {"id": "bsee", "name": "BSEE wells, leases, production",
+    {"id": "bsee", "name": "BSEE platform and deepwater structures, pipeline permits and locations, qualified fields",
      "loaded": "modules/bsee/loaded",
      "raw": ["modules/bsee/zip", "modules/bsee/bin", "modules/bsee/PUB61121024711"],
      "run_18dec": 2043054},
@@ -57,20 +70,20 @@ SOURCES: list[dict[str, Any]] = [
     {"id": "ukcs", "name": "United Kingdom (NSTA)", "loaded": "modules/ukcs/loaded",
      "repo": ["examples/workflows/ukcs-reference-report/sample_nsta_production.csv"],
      "run_18dec": 2782},
-    {"id": "metocean", "name": "Waves and wind (Open-Meteo, NDBC, ERA5)",
+    {"id": "metocean", "name": "Open-Meteo forecasts (NDBC percentile sample)",
      "loaded": "modules/metocean/loaded",
      "repo": ["data/modules/metocean/first_set_percentiles.csv"], "run_18dec": 48},
     {"id": "uswtdb", "name": "Wind farms and turbines (USWTDB)",
      "repo": ["data/modules/wind/uswtdbCSV.zip"], "repo_full": True,
      "run_18dec": 77839},
-    {"id": "oil_price", "name": "Oil price",
+    {"id": "oil_price", "name": "Oil prices (monthly and annual)",
      "repo": ["data/modules/oil_price/us_crude_oil_first_purchase_price.csv"],
      "repo_full": True, "run_18dec": 800},
-    {"id": "marine_safety", "name": "Ship accidents (MAIB, USCG, OSHA)",
+    {"id": "marine_safety", "name": "Ship accidents (MAIB)",
      "raw": ["modules/marine_safety/raw"],
      "repo": ["data/modules/marine_safety/mcp/marine_incident_snapshot.csv"],
      "repo_full": True},
-    {"id": "cost", "name": "Cost index (PPI)",
+    {"id": "cost", "name": "Cost component series",
      "repo": ["data/modules/cost/curated/cost_component_timeseries.csv"]},
     {"id": "vessel_fleet", "name": "Installation vessels and rigs",
      "repo": ["packages/worldenergydata-vessel_fleet/src/worldenergydata/"
@@ -110,10 +123,11 @@ def table_rows(path: Path) -> int:
     return 0
 
 
-def walk_files(folder: Path, skip_runs: bool = False):
-    for root, dirs, files in os.walk(folder):
-        if skip_runs and Path(root) == folder:
-            dirs[:] = [d for d in dirs if d != "runs"]
+def walk_files(folder: Path):
+    """Yield files from a raw download directory (local Path)."""
+    if is_link(folder):
+        return
+    for root, _, files in os.walk(folder):
         for name in files:
             path = Path(root, name)
             if not path.is_symlink():
@@ -121,29 +135,56 @@ def walk_files(folder: Path, skip_runs: bool = False):
 
 
 def measure_loaded(folder: Path) -> dict[str, Any] | None:
-    """A successful refresh with at least one row in its tables, or None."""
+    """Accept a local output Path only with a complete scheduler manifest.
+
+    This inventory measures full reloads. An incremental update alone cannot
+    establish that all the rows in the retained tables came from that run.
+    """
+    if is_link(folder):
+        return None
     manifest_path = folder / "manifest.json"
-    if not manifest_path.is_file():
+    if not manifest_path.is_file() or is_link(manifest_path):
         return None
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("status", "success") != "success":
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except ValueError:
         return None
-    files = [p for p in walk_files(folder, skip_runs=True)
-             if p.suffix.lower() in TABLE_SUFFIXES]
-    # The tables the job wrote (Parquet outside its raw/ download folder); a job
-    # that only downloads (offshore safety) is counted by its raw tables.
-    parquet = [p for p in files if p.suffix.lower() == ".parquet"
-               and "raw" not in p.relative_to(folder).parts[:-1]]
-    tables = parquet or files
-    records = sum(table_rows(p) for p in tables)
-    if not records:
-        # No table, or only empty ones: the full table is not on disk.
+    if not isinstance(manifest, dict) or manifest.get("status") != "success":
+        return None
+    # BSEE and metocean can report success with an error for a partial run.
+    updated = manifest.get("records_updated")
+    stamp = manifest.get("last_success_ts")
+    if (
+        manifest.get("error_msg") is not None
+        or type(updated) is not int
+        or updated <= 0
+        or not isinstance(stamp, str)
+    ):
+        return None
+    success = _parse_datetime(stamp)
+    if success is None:
+        return None
+
+    # The HSE job verifies raw/bsee TXT files directly. For other jobs, a
+    # download in raw/ cannot stand in for a missing normalized table.
+    tables = []
+    download_only = manifest.get("job_name") == "hse_refresh"
+    for path in current_output_files(folder):
+        relative = path.relative_to(folder)
+        if download_only:
+            if relative.parts[:2] == ("raw", "bsee") and path.suffix == ".txt":
+                tables.append(path)
+        elif "raw" not in relative.parts[:-1] and path.suffix.lower() in TABLE_SUFFIXES:
+            tables.append(path)
+    counts = [table_rows(path) for path in tables]
+    records = sum(counts)
+    if records != updated or not all(counts):
         return None
     return {
         "records": records,
         "tables": len(tables),
         "bytes": sum(p.stat().st_size for p in tables),
-        "date": str(manifest.get("last_success_ts", ""))[:10] or None,
+        "date": success.astimezone(timezone.utc).date().isoformat(),
     }
 
 
@@ -242,6 +283,7 @@ def _num(value: Any) -> str:
 
 
 def render(state: dict[str, Any]) -> str:
+    """Render a build() inventory with an optional text measurement note."""
     counts = state["counts"]
     summary = ", ".join(
         f"{counts.get(s, 0)} {s}" for s in state["states"]
@@ -249,12 +291,12 @@ def render(state: dict[str, Any]) -> str:
     lines = [
         f"# The 14 public sources: state on disk, {state['measured_on']}",
         "",
-        f"**Answer.** Measured on disk on {state['measured_on']}: {summary}.",
+        f"**Answer.** The {state['measured_on']} inventory reports {summary}.",
         "",
-        "Generated by `scripts/audit/source_state.py` from the files themselves; "
-        "the freshness register reads `source-state.json` next to this page. "
+        *([state["measurement_note"], ""] if state.get("measurement_note") else []),
+        "The freshness register reads `source-state.json` from this directory. "
         "Folders "
-        f"marked `{DATA_VAR}` are in the permanent data folder, outside Git; "
+        f"marked `{DATA_VAR}` are in the data directory. "
         "`repo:` marks files in this repository.",
         "",
         "| Source | State | Records | Date | Folder | 18 Dec run (records) | Change |",
@@ -272,26 +314,40 @@ def render(state: dict[str, Any]) -> str:
         )
     lines += [
         "",
-        "Dates: a loaded refresh gives its success time; raw only gives the newest "
-        "raw file; a repository file gives its last commit.",
+        "Dates are UTC. Refresh dates come from the success manifest, raw dates "
+        "from the newest file and repository dates from the last commit.",
+        "",
+        "## Continual improvement",
+        "",
+        "Retain the manifest and per-table row counts with each inventory so "
+        "that later reviews can check refresh completeness.",
         "",
     ]
     return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Take CLI text, an existing data directory and an ISO date."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--data-dir", type=Path,
-                        default=os.environ.get("WORLDENERGYDATA_DATA_DIR"))
+    parser.add_argument("--data-dir", default=os.environ.get(DATA_DIR_VARIABLE))
     parser.add_argument("--repo-root", type=Path, default=REPO_ROOT)
-    parser.add_argument("--date",
-                        default=datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    parser.add_argument("--date", type=date.fromisoformat, default=datetime.now(timezone.utc).date())
     parser.add_argument("--json-output", type=Path)
     parser.add_argument("--md-output", type=Path)
+    argv = sys.argv[1:] if argv is None else argv
+    if any(
+        not isinstance(arg, str) or not arg.strip() or "\0" in arg for arg in argv
+    ):
+        parser.error("arguments must be nonblank text without NUL characters")
     args = parser.parse_args(argv)
-    if not args.data_dir or not Path(args.data_dir).is_dir():
+    try:
+        validate_output_dir(args.data_dir)
+    except ValueError:
+        parser.error("--data-dir (or WORLDENERGYDATA_DATA_DIR) must not be blank")
+    data_dir = Path(args.data_dir)
+    if not data_dir.is_dir():
         parser.error("--data-dir (or WORLDENERGYDATA_DATA_DIR) must name a folder")
-    state = build(Path(args.data_dir), args.repo_root, args.date)
+    state = build(data_dir, args.repo_root, args.date.isoformat())
     out_dir = args.repo_root / "docs" / "data-sources"
     json_out = args.json_output or out_dir / "source-state.json"
     md_out = args.md_output or out_dir / "source-state.md"
@@ -300,8 +356,6 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{json_out}: " + ", ".join(f"{v} {k}" for k, v in state["counts"].items()))
     if args.json_output is None and args.repo_root == REPO_ROOT:
         # The freshness register page shows this state; keep the two in step.
-        import sys
-
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import render_freshness_register as register
 

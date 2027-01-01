@@ -29,3 +29,11 @@ def test_unit_sets_a_data_folder_outside_the_checkout_and_may_write_it():
     assert str(checkout / "data") in writable
     spain = "packages/worldenergydata-spain/src/worldenergydata/spain/data/cores"
     assert str(checkout / spain) in writable
+
+
+def test_install_creates_writable_directories_missing_from_git():
+    settings = _settings()
+    checkout = Path(settings["WorkingDirectory"][0])
+    install = [line for line in UNIT.read_text().splitlines() if "install -d" in line]
+    for folder in (checkout / "logs", Path("/var/lib/worldenergydata")):
+        assert any(str(folder) in line.split() for line in install)

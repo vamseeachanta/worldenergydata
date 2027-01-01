@@ -89,12 +89,10 @@ def test_scheduler_reports_validation_failure_without_retry(checkout):
     assert not (checkout / crosswalk.COST / "manifest.json").exists()
 
 
-def test_cli_run_with_data_dir_set_keeps_cost_in_the_checkout(
-    checkout, tmp_path_factory, monkeypatch
-):
+def test_cli_run_with_data_dir_set_keeps_cost_in_the_checkout(checkout, monkeypatch):
     """Review round 3, point 1: the variable must not move or fail the cost job."""
-    data = tmp_path_factory.mktemp("permanent") / "data"
-    data.mkdir()
+    # Only the checkout is writable. The external path need not exist.
+    data = Path(checkout.anchor) / "permanent" / checkout.name
     monkeypatch.setenv("WORLDENERGYDATA_DATA_DIR", str(data))
     results = []
     real = cli.cmd_run_job
