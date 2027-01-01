@@ -106,7 +106,7 @@ class TestCheckAndAlert:
     """Tests for StatusReporter.check_and_alert integration."""
 
     @patch("worldenergydata.scheduler.alerting.smtplib.SMTP")
-    def test_alert_on_failed_jobs(self, mock_smtp_class):
+    def test_alert_on_failed_jobs(self, mock_smtp_class, tmp_path):
         """Test 4: check_and_alert fires alert for each failed job."""
         mock_server = MagicMock()
         mock_smtp_class.return_value.__enter__ = MagicMock(return_value=mock_server)
@@ -114,7 +114,7 @@ class TestCheckAndAlert:
 
         from worldenergydata.scheduler.monitor import StatusReporter
 
-        reporter = StatusReporter(status_file="/tmp/test_status.json")
+        reporter = StatusReporter(status_file=str(tmp_path / "status.json"))
         alert_sender = AlertSender(
             smtp_host="smtp.example.com",
             smtp_user="user@example.com",
@@ -138,7 +138,7 @@ class TestCheckAndAlert:
 
     @patch("worldenergydata.scheduler.alerting.smtplib.SMTP")
     @patch("worldenergydata.scheduler.staleness.datetime")
-    def test_alert_on_stale_jobs(self, mock_dt, mock_smtp_class):
+    def test_alert_on_stale_jobs(self, mock_dt, mock_smtp_class, tmp_path):
         """Test 5: check_and_alert fires alert for each stale job."""
         from datetime import timedelta
 
@@ -152,7 +152,7 @@ class TestCheckAndAlert:
 
         from worldenergydata.scheduler.monitor import StatusReporter
 
-        reporter = StatusReporter(status_file="/tmp/test_status_stale.json")
+        reporter = StatusReporter(status_file=str(tmp_path / "status.json"))
         alert_sender = AlertSender(
             smtp_host="smtp.example.com",
             smtp_user="user@example.com",
@@ -186,7 +186,7 @@ class TestCheckAndAlert:
         assert any("sodir_refresh" in s for s in subjects)
 
     @patch("worldenergydata.scheduler.alerting.smtplib.SMTP")
-    def test_no_alert_on_partial_success(self, mock_smtp_class):
+    def test_no_alert_on_partial_success(self, mock_smtp_class, tmp_path):
         """Test 6: No alert for jobs with status=success and records_updated=0 (D-16)."""
         mock_server = MagicMock()
         mock_smtp_class.return_value.__enter__ = MagicMock(return_value=mock_server)
@@ -194,7 +194,7 @@ class TestCheckAndAlert:
 
         from worldenergydata.scheduler.monitor import StatusReporter
 
-        reporter = StatusReporter(status_file="/tmp/test_status_partial.json")
+        reporter = StatusReporter(status_file=str(tmp_path / "status.json"))
         alert_sender = AlertSender(
             smtp_host="smtp.example.com",
             smtp_user="user@example.com",

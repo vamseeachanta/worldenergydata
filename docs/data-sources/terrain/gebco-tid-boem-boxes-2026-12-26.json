@@ -1,0 +1,95 @@
+{
+  "issue": "worldenergydata#934",
+  "run_utc": "2026-12-26T06:53:21+00:00",
+  "source": {
+    "final_url": "https://dap.ceda.ac.uk/bodc/gebco/global/gebco_2024/type_identifier_grid/netcdf/gebco_2024_tid.zip",
+    "member": "GEBCO_2024_TID.nc",
+    "member_sha256": "2e8ffbb6bf4774149e4a973c4d92a094cf655838f371dd85a6eeb9a90257fcff",
+    "retrieval_date_utc": "2026-12-26"
+  },
+  "method": "Cells whose centres lie inside each box, selected as the GEBCO depth reader selects them; every cell counted by TID code. TID codes the source-data type, not the contributing survey.",
+  "boxes": [
+    {
+      "cells": 3600,
+      "by_code": {
+        "12": {
+          "group": "direct",
+          "label": "Seismic",
+          "cells": 3600,
+          "fraction": 1.0
+        }
+      },
+      "by_group": {
+        "direct": 3600
+      },
+      "name": "lower_slope_93.50W_27.00N",
+      "bbox_wgs84": [
+        -93.5,
+        27.0,
+        -93.25,
+        27.25
+      ]
+    },
+    {
+      "cells": 3600,
+      "by_code": {
+        "11": {
+          "group": "direct",
+          "label": "Multibeam",
+          "cells": 1009,
+          "fraction": 0.2802777777777778
+        },
+        "12": {
+          "group": "direct",
+          "label": "Seismic",
+          "cells": 2570,
+          "fraction": 0.7138888888888889
+        },
+        "40": {
+          "group": "indirect",
+          "label": "Predicted from satellite-derived gravity",
+          "cells": 16,
+          "fraction": 0.0044444444444444444
+        },
+        "44": {
+          "group": "indirect",
+          "label": "Bathymetric sounding, gravity-guided interpolation",
+          "cells": 5,
+          "fraction": 0.001388888888888889
+        }
+      },
+      "by_group": {
+        "direct": 3579,
+        "indirect": 21
+      },
+      "name": "sigsbee_plain_92.25W_25.75N",
+      "bbox_wgs84": [
+        -92.25,
+        25.75,
+        -92.0,
+        26.0
+      ]
+    },
+    {
+      "cells": 3600,
+      "by_code": {
+        "12": {
+          "group": "direct",
+          "label": "Seismic",
+          "cells": 3600,
+          "fraction": 1.0
+        }
+      },
+      "by_group": {
+        "direct": 3600
+      },
+      "name": "western_slope_94.75W_26.25N",
+      "bbox_wgs84": [
+        -94.75,
+        26.25,
+        -94.5,
+        26.5
+      ]
+    }
+  ]
+}

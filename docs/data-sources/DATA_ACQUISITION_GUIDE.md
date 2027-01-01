@@ -283,7 +283,7 @@ session.close()
 | FLAG_STATE | flag_state | ✅ Tested |
 | DAMAGE_USD | estimated_damage_usd | ✅ Tested |
 
-See `src/worldenergydata/modules/marine_safety/importers/misle_importer.py` for complete field mappings.
+See `packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/importers/misle_importer.py` for complete field mappings.
 
 ---
 

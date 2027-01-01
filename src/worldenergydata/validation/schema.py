@@ -242,7 +242,13 @@ class BSEESchemas:
             {
                 "type": "production_consistency",
                 "description": "If DAYS_ON_PROD is 0, all production volumes should be 0",
-                "fields": ["DAYS_ON_PROD", "MON_O_PROD_VOL", "MON_G_PROD_VOL"],
+                "fields": [
+                    "PRODUCTION_DATE",
+                    "DAYS_ON_PROD",
+                    "MON_O_PROD_VOL",
+                    "MON_G_PROD_VOL",
+                    "MON_W_PROD_VOL",
+                ],
             }
         )
 

@@ -281,6 +281,17 @@ class TestFieldEconomicSummary(unittest.TestCase):
         self.assertIsInstance(payback, float)
         self.assertGreater(payback, 0)
 
+    def test_payback_reached_in_last_month_returns_float(self):
+        """Each month nets 125,000, so month 12 recovers exactly 1,500,000."""
+        payback = self.summary_generator.calculate_payback_period(
+            revenue=pd.Series([175_000.0] * 12),
+            opex=pd.Series([50_000.0] * 12),
+            capex=1_500_000.0,
+        )
+
+        self.assertIsInstance(payback, float)
+        self.assertEqual(payback, 12.0)
+
     def test_generate_economic_summary(self):
         """Test comprehensive economic summary generation."""
         summary = self.summary_generator.generate_summary(self.economic_data)

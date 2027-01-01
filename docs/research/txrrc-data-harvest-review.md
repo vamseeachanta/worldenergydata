@@ -1,6 +1,6 @@
 # Review: mlbelobraydi/TXRRC_data_harvest (issue #18)
 
-**Answer: Don't adopt the code. Keep the repo as a layout reference for the RRC Full Wellbore EBCDIC file (`dbf900.ebc`).** Its record layouts cover casing, perforation, tubing and plugging records that our Texas RRC sources lack. Port them when a job needs that detail. Until then, nothing here needs to change.
+**Answer: Don't adopt the code. Keep the repo as a layout reference for the RRC Full Wellbore EBCDIC file (`dbf900.ebc`).** Check the existing completion feed and online well records before porting any layouts.
 
 Reviewed on 22 December 2026 against `main` and the public GitHub repository.
 
@@ -30,7 +30,9 @@ It has no EBCDIC reader. A search of `src`, `packages` and `scripts` for `ebcdic
 
 - **Production:** don't adopt. The PDQ CSV dump we already read covers the same lease production, and its format is easier to work with than the EBCDIC ledgers.
 - **Well header:** don't adopt. The wellbore query CSV already serves as our spine.
-- **Casing, perforations, tubing and plugging:** this is the useful part. These records exist only in the Full Wellbore file. They would feed well-integrity, plugging and abandonment, and completion-design work. That data is not available to us today.
+- **Casing and tubing:** The RRC [Completion Data Subscriptions manual, PDF pages 16–17](https://www.rrc.texas.gov/media/ltudbyql/cmpldatasubscriptions_usermanual_20171101.pdf#page=16) describes separate G-1/W-2 records for sizes and setting depths. Our `lifecycle/completion_packets.py` reader extracts the main forms and skips those detail records.
+- **Plugging:** The RRC provides W-3 plugging reports through [online well records](https://www.rrc.texas.gov/oil-and-gas/research-and-statistics/obtaining-commission-records/oil-and-gas-well-records-online/). Check whether those reports cover the wells and fields needed for the job.
+- **Perforations:** Compare the required intervals with Full Wellbore record 07 and check coverage in the completion feed.
 - **Code quality:** use the layouts, not the code. The parser has no tests, and one layout is flagged as wrong. If we port it, we should write our own reader and test it against a few records checked by hand against the RRC field manual.
 
 ## Open points
@@ -40,4 +42,4 @@ It has no EBCDIC reader. A search of `src`, `packages` and `scripts` for `ebcdic
 
 ## Recommendation for #18
 
-Close #18 with a pointer to this note. Open a new issue only when a job needs casing, perforation or plugging detail for Texas wells. That issue should name the record types needed (06, 07 and 14 to 18 are the likely ones), and its first step should be to confirm the file's current location.
+Close #18 with a pointer to this note. If a job needs more detail, first compare extending the existing completion reader and using W-3 reports with building a Full Wellbore reader. Consider a port for gaps in field coverage, history or bulk access. Confirm the current file location and select only the layouts needed (05 tubing, 06 casing, 07 perforations, 14 to 18 plugging).

@@ -3,7 +3,7 @@
 import csv
 from collections import Counter
 from dataclasses import fields
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -99,6 +99,14 @@ def sample_file(tmp_path, **changes):
     [
         {"field": "d1/d3", "country": "India"},
         {"source_url": ""},
+        {"source_url": "https://hcu.gov.bd:65536/"},
+        {"supporting_urls": "https://hcu.gov.bd:bad/"},
+        {
+            "source_url": "https://gem.wiki/",
+            "gem_url": "https://www.gem.wiki/Main_Page",
+            "verification": "cross_checked",
+            "production_source": "primary",
+        },
         {"gem_url": "https://example.org/record"},
         {"verification": "gem_only"},
         {"discovery_year": "1980"},
@@ -139,3 +147,26 @@ def test_rejects_missing_header_and_empty_dataset(tmp_path):
     )
     with pytest.raises(ValueError, match="empty"):
         load_fields(path)
+
+
+@pytest.mark.parametrize("as_of", [False, 0, ""])
+def test_freshness_rejects_invalid_reference_dates(tmp_path, as_of):
+    with pytest.raises(ValueError, match="as_of"):
+        check_freshness(sample_file(tmp_path), as_of=as_of)
+
+
+def test_freshness_uses_calendar_day_of_datetime(tmp_path):
+    path = sample_file(tmp_path, accessed_on="2026-12-16")
+    check_freshness(path, as_of=datetime(2026, 12, 26, 12))
+
+
+def test_gem_alias_cannot_supply_primary_production(tmp_path):
+    sources = dict(
+        source_url="https://gem.wiki/Main_Page",
+        gem_url="https://www.gem.wiki/Main_Page",
+        verification="gem_only",
+    )
+    with pytest.raises(ValueError, match="production source"):
+        load_fields(sample_file(tmp_path, **sources, production_source="primary"))
+    records = load_fields(sample_file(tmp_path, **sources, production_source="gem"))
+    assert records[-1].verification == "gem_only"

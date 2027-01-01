@@ -15,7 +15,7 @@ to the external storage mount:
 data/ -> /mnt/ace/worldenergydata/data/
 ```
 
-The `DataResolver` (`src/worldenergydata/common/data_resolver.py`) resolves
+The `DataResolver` (`packages/worldenergydata-core/src/worldenergydata/common/data_resolver.py`) resolves
 paths in this order:
 
 1. `WED_DATA_ROOT` env var (explicit override)

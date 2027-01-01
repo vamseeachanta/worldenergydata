@@ -6,8 +6,13 @@ boem_fields, well_type) and enriches with worldenergydata data: BSEE leases
 (golden_baseline_v30.yml). Writes:
   config/ong_field_development/<Field>.yml      (per-field input, one per field)
   config/ong_field_development/fields_registry.yml  (canonical combined registry)
+
+Use --refresh-milestones to update only the lifecycle dates and statuses in
+the existing records from the public lifecycle facts.
 """
 from __future__ import annotations
+import json
+import sys
 from pathlib import Path
 import yaml
 
@@ -68,6 +73,35 @@ ENRICH = {
               "reported_capex_usd": 5.7e9, "plateau_bopd": 75000},
 }
 
+# Public project milestones take precedence over the economics window.
+# The tracked lifecycle facts cite the field histories and sanction dates.
+facts_path = REPO / "reports/lower_tertiary/lifecycle/_facts.json"
+facts = {f["id"]: f for f in json.loads(facts_path.read_text(encoding="utf-8"))}
+milestones = {
+    "cascade_chinook": {"first_oil": facts["cascade_chinook"]["gates"]["first_oil"]},
+    **{
+        fid: {"status": "non_producing"}
+        for fid in ("kaskida", "tiber")
+        if facts[fid]["status"] == "execution" and facts[fid]["gates"]["fid_year"]
+    },
+}
+
+if sys.argv[1:] == ["--refresh-milestones"]:
+    # Update the published inputs without needing the original economics files.
+    def refresh(path, updates):
+        text = path.read_text(encoding="utf-8")
+        header = text[:text.index("meta:" if "fields_registry" in path.stem else "field:")]
+        data = yaml.safe_load(text)
+        for fid, values in updates.items():
+            record = data["fields"][fid] if "fields" in data else data["field"]
+            record.update(values)
+        path.write_text(header + yaml.safe_dump(data, sort_keys=False, width=100), encoding="utf-8")
+
+    refresh(OUT / "fields_registry.yml", milestones)
+    for fid, values in milestones.items():
+        refresh(OUT / f"{FILE_NAME[fid]}.yml", {fid: values})
+    sys.exit(0)
+
 lease_map = yaml.safe_load((LT / "lease_mapping_fdas.yml").read_text())
 baseline = yaml.safe_load((LT / "golden_baseline_v30.yml").read_text())
 base_by_id = baseline["projects"]
@@ -110,15 +144,16 @@ for fid, fdata in lease_map["fields"].items():
         },
         "public_metadata": ENRICH.get(fid, {}),
     }
+    rec.update(milestones.get(fid, {}))
     registry["fields"][fid] = rec
 
     # per-field input file (clean, self-contained, worldenergydata-native)
     e = rec["validated_economics"]
     per = {
         "field": {
-            "nickname": name, "id": fid, "status": status,
+            "nickname": name, "id": fid, "status": rec["status"],
             "dev_system": rec["dev_system"], "water_depth_ft": rec["water_depth_ft"],
-            "first_oil": b.get("first_oil"),
+            "first_oil": rec["first_oil"],
         },
         "location": {
             "boem_fields": BOEM[fid],          # BOEM area-block (aceengineercode)

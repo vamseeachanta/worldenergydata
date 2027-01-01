@@ -52,7 +52,8 @@ class SpecPdfCollector(BaseCollector):
         cache_dir: Optional[Path] = None,
         cache_ttl_days: float = SPEC_CACHE_TTL_DAYS,
     ) -> None:
-        super().__init__(name=name, rate_limit=rate_limit)
+        # Only the disk cache may decide whether a PDF is still fresh.
+        super().__init__(name=name, rate_limit=rate_limit, cache_enabled=False)
         if not (math.isfinite(cache_ttl_days) and cache_ttl_days > 0):
             raise ValueError("cache_ttl_days must be a finite positive number")
         self.owner = owner

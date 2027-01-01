@@ -10,8 +10,8 @@ class TestFieldProcessorInit:
         assert fp.error_count == 0
 
     def test_constants(self):
-        assert FieldProcessor.SM3_TO_BARRELS == 6.29
-        assert FieldProcessor.BILLION_SM3_TO_BCF == 35.3
+        assert FieldProcessor.SM3_TO_BARRELS == 6.2898
+        assert FieldProcessor.BILLION_SM3_TO_BCF == 35.3147
 
 
 class TestNormalizeFieldStatus:
@@ -83,8 +83,8 @@ class TestConvertToMmbbl:
 
     def test_valid_value(self):
         fp = FieldProcessor()
-        result = fp._convert_to_mmbbl(10.0)
-        assert result == round(10.0 * 6.29, 2)
+        result = fp._convert_to_mmbbl(100.0)
+        assert result == 628.98  # 100 x 6.2898
 
     def test_zero(self):
         fp = FieldProcessor()
@@ -92,8 +92,8 @@ class TestConvertToMmbbl:
 
     def test_string_value(self):
         fp = FieldProcessor()
-        result = fp._convert_to_mmbbl("5.0")
-        assert result == round(5.0 * 6.29, 2)
+        result = fp._convert_to_mmbbl("50.0")
+        assert result == 314.49  # 50 x 6.2898
 
     def test_invalid_string(self):
         fp = FieldProcessor()
@@ -108,7 +108,7 @@ class TestConvertToBcf:
     def test_valid_value(self):
         fp = FieldProcessor()
         result = fp._convert_to_bcf(1.0)
-        assert result == round(1.0 * 35.3, 2)
+        assert result == 35.31  # 1 x 35.3147
 
     def test_zero(self):
         fp = FieldProcessor()
@@ -326,13 +326,13 @@ class TestProcess:
         result = fp.process(
             {
                 "fldName": "Test",
-                "fldOriginalReservesOil": 10.0,
-                "fldRemainingReservesOil": 3.0,
+                "fldOriginalReservesOil": 1000.0,
+                "fldRemainingReservesOil": 300.0,
             }
         )
         assert result is not None
-        assert result["original_reserves_oil_mmbbl"] == round(10.0 * 6.29, 2)
-        assert result["remaining_reserves_oil_mmbbl"] == round(3.0 * 6.29, 2)
+        assert result["original_reserves_oil_mmbbl"] == 6289.8  # 1000 x 6.2898
+        assert result["remaining_reserves_oil_mmbbl"] == 1886.94  # 300 x 6.2898
         assert result["recovery_factor_oil"] == 0.7
 
     def test_process_increments_count(self):

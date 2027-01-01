@@ -81,6 +81,9 @@ phase name is not a validated interpretation of every operation during a week.
 
 ### Interval method
 
+A bound counts only when it states a year, a month and a day, for example
+`2024-01-07`, `20240107` or `14-Jan-2024`, with an optional time. Clock-only,
+month-only and missing bounds give no coverage rather than a guessed date.
 For calendar dates $s_i$ and $e_i$, retain valid intervals with
 
 $$
@@ -94,8 +97,9 @@ D = \left|\bigcup_i I_i\right|
   = \sum_{j\in\text{merged spans}} ((e_j-s_j).\mathrm{days}+1).
 $$
 
-The endpoint convention follows [30 CFR 250.743(b), 2024 edition](https://www.govinfo.gov/content/pkg/CFR-2024-title30-vol2/pdf/CFR-2024-title30-vol2-sec250-743.pdf):
-the reporting week runs Sunday through Saturday and covers at most seven
+For the Gulf of Mexico, the endpoint convention follows
+[30 CFR 250.743(a), 2024 edition](https://www.govinfo.gov/content/pkg/CFR-2024-title30-vol2/pdf/CFR-2024-title30-vol2-sec250-743.pdf).
+The reporting week runs Sunday through Saturday and covers at most seven
 calendar days. Inclusive counting makes a complete reporting week seven days.
 Unioning overlapping intervals is the analysis method, not a regulatory
 equation. Adjacent intervals can be merged without changing the set of days.

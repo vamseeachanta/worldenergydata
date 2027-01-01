@@ -802,3 +802,551 @@ def test_manual_download_rejects_bad_input(inputs, case):
             root, source_id, download, retrieved, manifest_path
         )
     assert manifest_path.read_bytes() == before
+
+
+NEWER_TSB = (
+    "OccID,OccDate,Summary,AccIncTypeDisplayEng,TotalDeaths\n"
+    "A,2020-01-01,hatch failure,Sinking,1\n"
+    "B,2020-01-02,,Collision,0\n"
+    "C,2020-01-06,engine room fire,Fire,3\n"
+    "D,2020-01-07,took on water,Sinking,0\n"
+)
+
+
+def record_newer_tsb(root, manifest_path):
+    """Record a 4-row TSB export over a manifest whose counts were derived."""
+    download = root / "browser" / "MARSISdb_OCCURRENCE.csv"
+    download.parent.mkdir(exist_ok=True)
+    download.write_text(NEWER_TSB, encoding="utf-8", newline="\n")
+    return download
+
+
+@pytest.mark.parametrize(
+    "damage",
+    ["missing-dir", "row-count", "row-count-nan", "escape", "bytes", "missing-column"],
+)
+def test_manual_rerecord_drops_stale_counts_when_other_source_fails(inputs, damage):
+    """#2662 follow-up: no stale counts, readiness or exit 0 beside a new input."""
+    import shutil
+    import subprocess
+    import sys
+
+    root, manifest_path, manifest = inputs
+    manifest["readiness"] = "count-agreement-only"
+    dlp = manifest["sources"][1]
+    if damage == "missing-dir":
+        shutil.rmtree(root / "dlp_historical")
+    elif damage == "row-count":
+        dlp["row_count"] = 99
+    elif damage == "row-count-nan":
+        dlp["row_count"] = float("nan")
+    elif damage == "escape":
+        outside = root.parent / f"{root.name}-outside.csv"
+        outside.write_bytes((root / dlp["path"]).read_bytes())
+        dlp["path"] = f"../{outside.name}"
+    elif damage == "bytes":
+        (root / dlp["path"]).write_text("tampered\n", encoding="utf-8")
+    elif damage == "missing-column":
+        path = root / dlp["path"]
+        path.write_text("BARDID,Date\nC,2020-01-03\n", encoding="utf-8")
+        dlp["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        dlp["row_count"] = 1
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8", newline="\n")
+    download = record_newer_tsb(root, manifest_path)
+    completed = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "scripts/marine_safety/incident_inputs.py"),
+            "--raw-dir",
+            str(root),
+            "--manifest",
+            str(manifest_path),
+            "--record-manual",
+            f"canadian_tsb={download}",
+            "--retrieved-utc",
+            "2026-12-24T10:00:00Z",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    saved = json.loads(manifest_path.read_text(encoding="utf-8"))
+    tsb = saved["sources"][0]
+    assert tsb["row_count"] == 4
+    assert tsb["sha256"] == hashlib.sha256(download.read_bytes()).hexdigest()
+    assert saved["counts"] == "NOT_EVALUATED"
+    assert saved["readiness"] == "unavailable"
+    assert completed.returncode == 1, completed.stdout + completed.stderr
+
+
+def test_manual_rerecord_rederives_counts_from_new_bytes(inputs):
+    """Both sources verify: counts come from the new TSB file, worked by hand.
+
+    TSB A (Sinking, 1 death), B (empty), C (Fire, 3), D (Sinking, 0) plus DLP
+    C (Collision, 0), D (Capsizing, 2), E (blank): 7 input rows, 2 excluded,
+    5 analysed, 3 foundering (A, D, DLP D), 3 fatal (A, C, DLP D).
+    """
+    root, manifest_path, manifest = inputs
+    manifest["readiness"] = "count-agreement-only"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8", newline="\n")
+    download = record_newer_tsb(root, manifest_path)
+    fetcher = module("incident_inputs")
+    result = fetcher.record_manual_input(
+        root, "canadian_tsb", download, "2026-12-24T10:00:00Z", manifest_path
+    )
+    expected = {
+        "input_rows": 7,
+        "excluded_empty_description_rows": 2,
+        "analysed_rows": 5,
+        "foundering_rows": 3,
+        "fatal_incident_rows": 3,
+    }
+    assert result["counts"] == expected
+    assert result["readiness"] == "count-agreement-only"
+    assert all(type(value) is int for value in result["counts"].values())
+    assert fetcher.load_inputs(root, manifest_path)["counts"] == expected
+
+
+@pytest.mark.parametrize(
+    ("tsb_status", "dlp_status"), [(403, 200), (403, 403), (200, 200)]
+)
+def test_scripted_fetch_after_manual_record_keeps_provenance(
+    inputs, monkeypatch, tsb_status, dlp_status
+):
+    """#2662 follow-up: a 403 reuse keeps retrieval_method; a download drops it."""
+    root, manifest_path, manifest = inputs
+    download, expected = blocked_tsb(manifest_path, manifest)
+    fetcher = module("incident_inputs")
+    for item, definition in zip(manifest["sources"], fetcher.SOURCES):
+        item["url"] = definition["url"]
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8", newline="\n")
+    fetcher.record_manual_input(
+        root, "canadian_tsb", download, "2026-12-24T10:00:00Z", manifest_path
+    )
+    tsb_bytes = download.read_bytes()
+    dlp_bytes = (root / manifest["sources"][1]["path"]).read_bytes()
+
+    class Response:
+        def __init__(self, url):
+            self.tsb = "tsb.gc.ca" in url
+            self.status_code = tsb_status if self.tsb else dlp_status
+            self.reason = "Forbidden" if self.status_code == 403 else "OK"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                from requests import HTTPError
+
+                raise HTTPError(response=self)
+
+        def iter_content(self, chunk_size):
+            yield tsb_bytes if self.tsb else dlp_bytes
+
+    monkeypatch.setattr(fetcher, "get", lambda url, **kwargs: Response(url))
+    result = fetcher.fetch_inputs(root, manifest_path)
+    tsb, dlp = result["sources"]
+    assert tsb["status"] == "FETCHED"
+    if tsb_status == 403:
+        assert tsb["error"].startswith("HTTP 403")
+        assert tsb["download_date_utc"] == "2026-12-24T10:00:00Z"
+        assert tsb["retrieval_method"] == "manual-browser"
+    else:
+        assert "error" not in tsb
+        assert "retrieval_method" not in tsb
+    assert tsb["sha256"] == hashlib.sha256(tsb_bytes).hexdigest()
+    assert result["counts"] == expected
+    assert "retrieval_method" not in dlp
+    assert json.loads(manifest_path.read_text(encoding="utf-8")) == result
+
+
+@pytest.fixture
+def sinkings():
+    import pandas as pd
+
+    return pd.DataFrame(
+        {
+            "OccID": ["A", "B"],
+            "OccDate": ["2020-01-01", "2020-02-01"],
+            "Summary": ["sank", "sank"],
+            "AccIncTypeDisplayEng": ["Sinking", "Sinking"],
+            "TotalDeaths": [2, None],
+            "TotalMinorInjuries": [0, 1],
+            "TotalSeriousInjuries": [0, None],
+        }
+    )
+
+
+def test_unknown_casualties_excluded_from_statistics(sinkings, tmp_path):
+    import pandas as pd
+
+    data = module("incident_inputs").analyse_frames({"canadian_tsb": sinkings})
+    report = module("generate_incident_report")
+    foundering = report.analyze_founderings(data["foundering"])
+    assert foundering["avg_fatalities"] == 2
+    assert foundering["by_fatality_range"] == {"0": 0, "1-2": 1, "3-5": 0, "6+": 0}
+    assert pd.isna(foundering["by_month"]["2020-02"]["fatalities"])
+    charts = dict(
+        report.create_foundering_visualizations(data["foundering"], foundering)
+    )
+    assert pd.isna(charts["trend"].data[1].y[1])
+    analyses = {
+        "hatch": {"detected": 0, "total": 2, "by_severity": {}},
+        "foundering": foundering,
+        "fatality": report.analyze_fatalities(data["fatality"]),
+    }
+    report.generate_executive_summary(data, analyses, tmp_path, False)
+    html = (tmp_path / "executive_summary.html").read_text(encoding="utf-8")
+    assert "Death counts known for 1 of 2" in html
+    assert "Injury counts known for 1 of 2" in html
+    # Both the overall and the foundering paragraph are rendered.
+    assert html.count("Death counts known for 1 of 2") == 2
+    assert "_casualty_coverage" not in html
+
+
+@pytest.mark.parametrize(
+    "writer",
+    ["generate_incident_report", "generate_optimized_report", "export_incident_data"],
+)
+def test_missing_casualties_export_as_blanks(sinkings, writer, tmp_path):
+    import pandas as pd
+
+    df = module("incident_inputs").normalize(sinkings, "canadian_tsb")
+    path = module(writer).export_incident_data_to_csv(df, "foundering", tmp_path)
+    counts = pd.read_csv(path, dtype=str, keep_default_na=False)
+    assert counts["fatalities"].tolist() == ["2", ""]
+    assert counts["injuries"].tolist() == ["0", ""]
+
+
+@pytest.mark.parametrize("clock", ["13:50", "1:50 p.m.", "13:50 EST"])
+def test_time_only_has_no_incident_month(sinkings, clock):
+    import pandas as pd
+
+    sinkings["OccDate"] = ["2020-01-01 13:50", clock]
+    frame = module("incident_inputs").normalize(sinkings, "canadian_tsb")
+    assert pd.isna(frame.loc[1, "date"])
+    report = module("generate_incident_report")
+    assert list(report.analyze_founderings(frame)["by_month"]) == ["2020-01"]
+
+
+@pytest.mark.parametrize(
+    "dates, expected",
+    [
+        (
+            ["2020-01-01", "13:50:00,123"],
+            {"2020-01": {"incident_id": 1, "fatalities": 2}},
+        ),
+        (
+            ["2020-01-01", "13:50:00 -0500 (EST)"],
+            {"2020-01": {"incident_id": 1, "fatalities": 2}},
+        ),
+        (["13:50:00 -0500 (EST)"] * 2, {}),
+        (
+            ["2020-01-01 00:30:00-05", "2020-01-31 23:30:00-05"],
+            {"2020-01": {"incident_id": 2, "fatalities": 3}},
+        ),
+    ],
+    ids=["decimal-comma", "mixed-offset-clock", "only-offset-clocks", "whole-hours"],
+)
+def test_csv_incident_months(sinkings, tmp_path, dates, expected):
+    sinkings["OccDate"] = dates
+    sinkings["TotalDeaths"] = [2, 1]
+    path = tmp_path / "occurrence.csv"
+    sinkings.to_csv(path, index=False)
+    inputs = module("incident_inputs")
+    source = inputs.read_source(path, "canadian_tsb")
+    data = inputs.analyse_frames({"canadian_tsb": source})
+    report = module("generate_incident_report")
+    foundering = report.analyze_founderings(data["foundering"])
+    fatality = report.analyze_fatalities(data["fatality"])
+
+    assert foundering["total"] == fatality["total"] == 2
+    assert foundering["total_fatalities"] == fatality["total_deaths"] == 3
+    assert foundering["by_month"] == fatality["by_month"] == expected
+
+
+@pytest.mark.parametrize(
+    "dates, expected",
+    [
+        (
+            ["2020-01-01T12:00:00Z", "13:50:00 -0500 (EST)"],
+            {"2020-01": {"incident_id": 2, "fatalities": 4}},
+        ),
+        (
+            ["20200101", None],
+            {"2020-01": {"incident_id": 2, "fatalities": 4}},
+        ),
+        (
+            ["2020-01-01", "2020-01-31 23:30:00-05"],
+            {"2020-01": {"incident_id": 3, "fatalities": 5}},
+        ),
+        (
+            ["2020-01-31T23:30:00-05", "2020-02-01T00:30:00+05"],
+            {
+                "2020-01": {"incident_id": 2, "fatalities": 4},
+                "2020-02": {"incident_id": 1, "fatalities": 1},
+            },
+        ),
+        (
+            ["2020-01-31T23:30:00-05:00", "2020-02-01T00:30:00+05:00"],
+            {
+                "2020-01": {"incident_id": 2, "fatalities": 4},
+                "2020-02": {"incident_id": 1, "fatalities": 1},
+            },
+        ),
+        (
+            ["2020-01-01", "1/31/2020 1:50 PM"],
+            {"2020-01": {"incident_id": 3, "fatalities": 5}},
+        ),
+        (
+            ["2020-01-01", "1/31/2020 12:00 AM"],
+            {"2020-01": {"incident_id": 3, "fatalities": 5}},
+        ),
+        (
+            ["2020-01-01", "32/1/20"],
+            {"2020-01": {"incident_id": 2, "fatalities": 4}},
+        ),
+        (
+            ["2020-01-01", "13/01/2020"],
+            {"2020-01": {"incident_id": 2, "fatalities": 4}},
+        ),
+        (
+            ["2020-01-01", "2020-01-31 23:59:60"],
+            {"2020-01": {"incident_id": 2, "fatalities": 4}},
+        ),
+        (
+            ["2020-01-01", "2020-01-31 23:59:61"],
+            {"2020-01": {"incident_id": 2, "fatalities": 4}},
+        ),
+        (
+            ["2020-01-01", "1/31/2020  1:50:00 PM"],
+            {"2020-01": {"incident_id": 3, "fatalities": 5}},
+        ),
+        (
+            ["2020-01-01", "2020-01-31  1:50:00"],
+            {"2020-01": {"incident_id": 3, "fatalities": 5}},
+        ),
+        (
+            ["2020-01-01", "2020-01-31\t1:50:00"],
+            {"2020-01": {"incident_id": 3, "fatalities": 5}},
+        ),
+        (
+            ["2020-01-01", "20200131T235959"],
+            {"2020-01": {"incident_id": 3, "fatalities": 5}},
+        ),
+        (
+            ["2020-01-01", "20200131T2359"],
+            {"2020-01": {"incident_id": 3, "fatalities": 5}},
+        ),
+    ],
+    ids=[
+        "utc-and-clock",
+        "compact-and-blank",
+        "whole-hour-and-date",
+        "whole-hour-month-boundary",
+        "local-month-boundary",
+        "dated-pm",
+        "dated-midnight-am",
+        "day-32-as-month",
+        "month-13",
+        "second-60",
+        "second-61",
+        "padded-hour-pm",
+        "padded-hour-24h",
+        "tab-before-hour",
+        "compact-clock-seconds",
+        "compact-clock-minutes",
+    ],
+)
+def test_verified_incident_months(inputs, sinkings, dates, expected):
+    root, manifest_path, manifest = inputs
+    fetcher = module("incident_inputs")
+    tsb = manifest["sources"][0]
+    path = root / tsb["path"]
+    sinkings["OccDate"] = dates
+    sinkings["TotalDeaths"] = [2, 1]
+    sinkings.to_csv(path, index=False)
+    tsb["sha256"] = fetcher.sha256(path)
+    # Only E is blank. A, B and D are fatal founderings with 2 + 1 + 2 deaths.
+    manifest["counts"].update(
+        excluded_empty_description_rows=1,
+        analysed_rows=4,
+        foundering_rows=3,
+        fatal_incident_rows=3,
+    )
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    data = fetcher.load_inputs(root, manifest_path)
+    report = module("generate_incident_report")
+    foundering = report.analyze_founderings(data["foundering"])
+    fatality = report.analyze_fatalities(data["fatality"])
+    assert foundering["total"] == fatality["total"] == 3
+    assert foundering["total_fatalities"] == fatality["total_deaths"] == 5
+    assert foundering["by_month"] == fatality["by_month"] == expected
+
+
+def test_dlp_compact_date_survives_blank(inputs):
+    root, _, manifest = inputs
+    path = root / manifest["sources"][1]["path"]
+    fetcher = module("incident_inputs")
+    dlp = fetcher.read_source(path, "dlp_historical")
+    dlp["Date"] = [None, "20200104", None]
+    dlp.to_csv(path, index=False)
+    source = fetcher.read_source(path, "dlp_historical")
+    dates = fetcher.normalize(source, "dlp_historical")["date"]
+    assert dates.isna().tolist() == [True, False, True]
+    assert dates.iloc[1].isoformat() == "2020-01-04T00:00:00"
+
+
+def test_normalize_keeps_local_time_without_zone(sinkings):
+    sinkings["OccDate"] = ["2020-01-31T23:30:00-05:00", "02/01/20 00:30:00"]
+    dates = module("incident_inputs").normalize(sinkings, "canadian_tsb")["date"]
+    assert dates.dt.tz is None
+    assert dates.dt.strftime("%Y-%m-%d %H:%M").tolist() == [
+        "2020-01-31 23:30",
+        "2020-02-01 00:30",
+    ]
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("1/31/2020 1:50 PM", "2020-01-31 13:50"),
+        ("1/31/2020 12:00 AM", "2020-01-31 00:00"),
+        ("1/31/2020 12:30 p.m.", "2020-01-31 12:30"),
+        ("1/31/2020 1:50PM -0500", "2020-01-31 13:50"),
+        ("2/29/2020", "2020-02-29 00:00"),
+        ("1/1/69", "1969-01-01 00:00"),
+        ("1/1/68", "2068-01-01 00:00"),
+        ("32/1/20", None),
+        ("13/01/2020", None),
+        ("1/32/2020", None),
+        ("2/29/2021", None),
+        ("1/31/2020 13:50 PM", None),
+        ("1/31/2020 0:50 AM", None),
+        ("2020-01-01 24:00", None),
+        ("2020-01-01 23:60", None),
+        ("2020-01-01 23:59:60", None),
+        ("2020-01-01 23:59:61", None),
+        ("2020-01-31  1:50:00", "2020-01-31 01:50"),
+        ("1/31/2020  1:50:00 PM", "2020-01-31 13:50"),
+        ("  1:50:00 PM", None),
+        ("0000-01-01", None),
+        ("1:50 PM", None),
+        ("20200131T235959", "2020-01-31 23:59"),
+        ("20200131T2359", "2020-01-31 23:59"),
+        ("2020-01-31T235959.5", "2020-01-31 23:59"),
+        ("20200131 0000", "2020-01-31 00:00"),
+        ("20200131T235959-0500", "2020-01-31 23:59"),
+        ("1/31/2020 2359", "2020-01-31 23:59"),
+        ("20200131T2400", None),
+        ("20200131T2360", None),
+        ("20200131T235960", None),
+        ("20200131T235", None),
+        ("20200131T23595", None),
+        ("20200131T2359 PM", None),
+        ("T235959", None),
+        ("235959", None),
+    ],
+)
+def test_month_first_dates_are_validated(sinkings, text, expected):
+    sinkings["OccDate"] = ["2020-01-01", text]
+    date = module("incident_inputs").normalize(sinkings, "canadian_tsb")["date"][1]
+    found = None if date != date else date.strftime("%Y-%m-%d %H:%M")
+    assert found == expected
+
+
+def test_only_complete_date_text_supplies_a_month(sinkings):
+    from datetime import datetime, timedelta
+
+    import numpy as np
+    import pandas as pd
+
+    invalid = [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "s"),
+        timedelta(days=1),
+        np.datetime64("2020-01-01"),
+        datetime(2020, 1, 1),
+        np.int32(20200101),
+        1j,
+        "2020",
+        "2020-02",
+        "2020-02-30",
+        "2020-01-01 garbage",
+        "2020-01-01T",
+        "2020-01-01T00:00:00+00:90",
+    ]
+    normalize = module("incident_inputs").normalize
+    frame = sinkings.reindex(range(len(invalid)))
+    frame["OccDate"] = pd.Series(invalid, dtype=object)
+    assert normalize(frame, "canadian_tsb")["date"].isna().all()
+    frame["OccDate"] = np.nan
+    assert normalize(frame, "canadian_tsb")["date"].isna().all()
+
+
+def test_incident_input_arguments(sinkings, inputs):
+    from datetime import datetime, timedelta
+
+    import numpy as np
+
+    fetcher = module("incident_inputs")
+    root, _, manifest = inputs
+    path = root / manifest["sources"][0]["path"]
+    for invalid in (
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "s"),
+        timedelta(days=1),
+        np.datetime64("2020-01-01"),
+        datetime(2020, 1, 1),
+        np.int32(1),
+        1j,
+        "unknown",
+    ):
+        with pytest.raises(ValueError, match="source"):
+            fetcher.normalize(sinkings, invalid)
+        with pytest.raises(ValueError, match="DataFrame"):
+            fetcher.normalize(invalid, "canadian_tsb")
+        with pytest.raises(ValueError, match="source"):
+            fetcher.read_source(path, invalid)
+        with pytest.raises(ValueError, match="path"):
+            fetcher.read_source(invalid, "canadian_tsb")
+
+
+@pytest.mark.parametrize("action", ["fetch", "verify"])
+def test_header_only_source_cannot_establish_agreement(inputs, action, monkeypatch):
+    root, manifest_path, manifest = inputs
+    fetcher = module("incident_inputs")
+    tsb = manifest["sources"][0]
+    path = root / tsb["path"]
+    path.write_bytes(path.read_bytes().splitlines(keepends=True)[0])
+    tsb.update(row_count=0, sha256=fetcher.sha256(path))
+    manifest["counts"].update(
+        input_rows=3,
+        excluded_empty_description_rows=1,
+        analysed_rows=2,
+        foundering_rows=1,
+        fatal_incident_rows=1,
+    )
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8", newline="\n")
+
+    def download(source, temporary):
+        temporary.write_bytes((root / source["path"]).read_bytes())
+
+    monkeypatch.setattr(fetcher, "download_input", download)
+    with pytest.raises(ValueError, match="no records"):
+        if action == "fetch":
+            fetcher.fetch_inputs(root, manifest_path)
+        else:
+            fetcher.load_inputs(root, manifest_path)

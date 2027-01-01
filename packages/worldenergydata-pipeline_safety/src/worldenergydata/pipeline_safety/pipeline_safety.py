@@ -8,7 +8,10 @@ from typing import Any
 
 import pandas as pd
 
-from worldenergydata.common.config_keys import refuse_unknown_keys
+from worldenergydata.common.config_keys import (
+    refuse_analysis_flag_false,
+    refuse_unknown_keys,
+)
 from worldenergydata.pipeline_safety.workflow import (
     ASSESSMENT_UNITS,
     PipelineSafetyWorkflow,
@@ -40,6 +43,7 @@ class PipelineSafety:
         # configuration (#2506).
         refuse_unknown_keys(cfg.get("data"), _DATA, "pipeline_safety data")
         refuse_unknown_keys(cfg.get("analysis"), _ANALYSIS, "pipeline_safety analysis")
+        refuse_analysis_flag_false(cfg.get("analysis"), "pipeline_safety")
         analysis_type = cfg.get("analysis", {}).get("type", "ffs")
         if analysis_type != "ffs":
             raise ValueError(

@@ -5,7 +5,7 @@ with [Plotly](https://plotly.com/python/). Each well is drawn as its **full**
 minimum-curvature polyline (not just a straight surface-to-TD line), so deviated
 and horizontal wells are shown faithfully.
 
-- Module: `src/worldenergydata/bsee/visualization/well_path_plotly.py`
+- Module: `packages/worldenergydata-bsee/src/worldenergydata/bsee/visualization/well_path_plotly.py`
 - Public API: `render_well_paths_plotly(payload, output_path, *, title=None) -> str`
 - Demo: `scripts/bsee/demo_well_path_plotly.py`
 - Tests: `tests/unit/bsee/visualization/test_well_path_plotly.py`
@@ -28,7 +28,7 @@ graceful placeholder HTML page instead of an empty plot.
 ## Input contract
 
 The payload is the frozen schema produced by
-`src/worldenergydata/bsee/visualization/well_path_export.py`
+`packages/worldenergydata-bsee/src/worldenergydata/bsee/visualization/well_path_export.py`
 (`build_well_paths_payload(...)` for real pipeline data, or `demo_payload()` for
 synthetic data). Key fields the renderer reads:
 

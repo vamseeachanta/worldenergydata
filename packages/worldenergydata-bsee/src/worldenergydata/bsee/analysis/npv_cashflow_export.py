@@ -9,7 +9,9 @@ value of the last row equals the NPV that path returns.
 """
 
 import csv
+import re
 from copy import deepcopy
+from datetime import datetime
 from pathlib import Path
 
 from worldenergydata.bsee.analysis.npv_sensitivity_export import _finite_number
@@ -34,6 +36,34 @@ FIELDS = (
 )
 
 
+def _validate_months(table):
+    """Check calendar spacing before _revenue_inputs filters blank months."""
+    months = table["Month"]
+    # The API12 generator appends a subtotal with both of these cells blank.
+    if (
+        len(months)
+        and not str(months.iloc[-1]).strip()
+        and not str(table["Monthly Oil Production"].iloc[-1]).strip()
+    ):
+        months = months.iloc[:-1]
+
+    previous = None
+    for value in months:
+        text = str(value).strip()
+        if re.fullmatch(r"[0-9]{6}(?:\.0+)?", text):
+            text = f"{text[:4]}-{text[4:6]}-01"
+        elif re.fullmatch(r"[0-9]{4}-[0-9]{2}", text):
+            text += "-01"
+        try:
+            date = datetime.fromisoformat(text)
+        except ValueError as exc:
+            raise ValueError(f"invalid operating month: {value!r}") from exc
+        current = date.year * 12 + date.month
+        if previous is not None and current != previous + 1:
+            raise ValueError("operating months must be consecutive and increasing")
+        previous = current
+
+
 def build_monthly_cashflow(cfg, revenue_df, *, field_id, api12):
     """Return (rows, summary) without writing anything or changing the inputs.
 
@@ -56,6 +86,7 @@ def build_monthly_cashflow(cfg, revenue_df, *, field_id, api12):
     if not rate > -1:
         raise ValueError("discount_rate_annual must be greater than -1")
 
+    _validate_months(revenue_df)
     working = _revenue_inputs(revenue_df.copy(deep=True))
     monthly_rate = (1.0 + rate) ** (1 / 12) - 1.0
 

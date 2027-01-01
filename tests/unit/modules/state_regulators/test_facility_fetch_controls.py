@@ -204,9 +204,9 @@ def test_recorded_fixture_identity_run(tmp_path, monkeypatch):
     retained, _ = parse_facility_detail_pages(kept)
     candidates, _ = build_form5a_pressure_candidates(
         classify_facility_detail_pressures(retained),
-        {"pressure_observations": {"atmospheric_psi": 0}},
+        {},
     )
-    # Synthetic zero offset is an input: p + 0 = p; no physical correction claimed.
+    assert set(candidates["pressure_psia"]) == {1714.7, 1314.7}
     assert set(candidates["identity_status"]) == {"matched", "identity_mismatch"}
     assert candidates["api12_status"].eq("NOT_EVALUATED").all()
     # Two pressure measures per page: 3 * 2 = 6, including 2 * 2 = 4 flagged.

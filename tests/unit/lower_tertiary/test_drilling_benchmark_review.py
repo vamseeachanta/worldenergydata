@@ -132,12 +132,33 @@ def test_calendar_drill_card_names_its_basis_separately_from_rig_days():
     )
     card = result["cards"][0]
     assert card["big"] == "999 rig-days"
-    assert card["badge"] == "Calendar days vs depth · 2.0× fitted"
+    assert card["badge"] == "Calendar days vs depth · 2.00× fitted"
     assert "Fitted 30.0 calendar days; 2 other API wellbores" in card["li"]
     assert result["cAxis"]["end"] == 999
 
 
-@pytest.mark.parametrize("scale,display", [(1, "0.033"), (1000, "3.3e-05")])
+def test_drill_card_shows_small_positive_calendar_fit():
+    # Peer mean (25000, 40) and slope 0.008 give 0.04 days at 20005 ft.
+    well = dict(_dated_well(), max_tvd_ft=20005, td_date="2020-01-02")
+    rows = [
+        {
+            "api_well_number": str(100000000001 + i),
+            "max_well_bore_tvd_ft": depth,
+            CALENDAR_DAYS: days,
+        }
+        for i, (depth, days) in enumerate(
+            [(20005, 1), (20000, 10), (25000, 20), (30000, 90)]
+        )
+    ]
+    result = _builder().facts_to_well(
+        well, {"display_name": "Example"}, drilling_rows=rows
+    )
+    card = result["cards"][0]
+    assert "Fitted 0.04 calendar days; 3 other API wellbores" in card["li"]
+    assert card["badge"] == "Calendar days vs depth · 25.0× fitted"
+
+
+@pytest.mark.parametrize("scale,display", [(1, "0.0333"), (1000, "3.33e-05")])
 def test_small_positive_ratio_remains_visible(scale, display):
     builder = _builder()
     well = dict(_dated_well(), drilling_rig_days=1)
@@ -187,7 +208,12 @@ def test_generator_reads_committed_inputs_and_writes_utf8_pages(
         assert "calendar" in result["limitation"].lower()
         if result["status"] == "EVALUATED":
             evaluated += 1
-            assert payload["cards"][0]["badge"].startswith("Calendar days vs depth")
+            badge = payload["cards"][0]["badge"]
+            assert badge.startswith("Calendar days vs depth")
+            shown = float(badge.split(" · ")[1].removesuffix("× fitted"))
+            assert shown == pytest.approx(
+                result["observed_to_fitted"], rel=0.005, abs=0
+            )
         else:
             assert result["reason"] in payload["cards"][0]["li"]
             assert result["observed_to_fitted"] is None

@@ -6,6 +6,17 @@
 #   python3 scripts/generate_data_catalog.py --report
 
 modules:
+  field_development:
+    source_base_url: https://factpages.sodir.no/en/
+    license: Sodir FactPages under NLOD and Statistics Norway under CC BY 4.0. Retain the table note in norway/README.md.
+    default_update_frequency: annual
+    datasets:
+      fields:
+        source_url: https://factpages.sodir.no/en/
+        notes: Norwegian investment, reserves, facilities and production joined by field number. See data/modules/field_development/norway/README.md for column sources.
+      investment_yearly:
+        source_url: https://factpages.sodir.no/en/field/tableview/investment/yearlybyfield
+        notes: Annual CPI from https://www.ssb.no/en/statbank/table/14711/ applied by scripts/field_development/build_norway.py.
   fields_international:
     source_base_url: https://globalenergymonitor.org/projects/global-oil-gas-extraction-tracker
     license: "Global Oil and Gas Extraction Tracker data CC BY 4.0. National and operator sources retain their own terms. See data/modules/fields_international/DATA_DICTIONARY.md."
@@ -22,6 +33,10 @@ modules:
       cost_component_timeseries:
         source_url: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL
         notes: "Reference series (CPI/PPI/Brent/WTI) auto-fetched from FRED. Rig/vessel day rates are hand-curated from Transocean/Valaris fleet status reports, Tidewater/GulfMark 10-Ks, Bourbon and Seabrokers — each row carries SOURCE_URL and QUOTED_TEXT. Refresh: scripts/cost/seed_cost_timeseries.py"
+      promised_delivered:
+        source_url: https://www.data.bsee.gov/Main/Production.aspx
+        update_frequency: static
+        notes: "September 2026 comparison. Sodir monthly saleable production, BSEE OGOR-A, approval sources and currency basis in docs/modules/cost/PROMISED_DELIVERED.md."
       sanctioned_projects:
         source_url: https://corporate.exxonmobil.com/news/news-releases
         notes: "Operator FID press releases (ExxonMobil Guyana, Equinor, TotalEnergies, Santos, INPEX) plus OGJ/JPT/World Oil where operator sites block fetchers. Refresh on every deepwater FID."
@@ -50,6 +65,11 @@ modules:
     license: "US Government Public Domain"
     default_update_frequency: quarterly
     datasets:
+      gulf_uptime:
+        source_url: https://www.data.bsee.gov/Main/OGOR-A.aspx
+        update_frequency: on_demand
+        refresh_command: python scripts/bsee/build_gulf_uptime.py --download --raw-dir <new_directory>
+        notes: "OGOR-A, boreholes and end-of-operations reports. See data/modules/bsee/gulf_uptime/sources.csv for inputs and README.md for the observation window."
       well_data:
         source_url: https://www.data.bsee.gov/Well/Files/APDRawData.zip
       production:

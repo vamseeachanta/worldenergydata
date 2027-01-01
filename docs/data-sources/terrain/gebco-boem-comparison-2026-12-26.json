@@ -1,0 +1,105 @@
+{
+  "issue": "worldenergydata#934",
+  "run_utc": "2026-12-26T06:31:10+00:00",
+  "candidate": {
+    "source_id": "gebco_global_bathymetry",
+    "sha256": "cc9db9155d5070839d3d2ba65e5b64a07a15689b3479085a3d83d15675d1d6a7"
+  },
+  "reference": {
+    "source_id": "boem_gom_bathymetry",
+    "sha256": "002b07455edc9b8da2a174310822a373dd6213a8f8c62c5d5a3ea54849f21581"
+  },
+  "method": "BOEM west metre GeoTIFF warped to EPSG:4326 by nearest cell (read_depth_grid); BOEM cells assigned to the GEBCO 15 arc-second cell holding their centre and averaged; a GEBCO cell is paired only when every assigned BOEM cell is finite. Difference is GEBCO minus BOEM block mean, positive when GEBCO is deeper.",
+  "boxes": [
+    {
+      "candidate_cells": 3600,
+      "paired_cells": 3422,
+      "paired_fraction": 0.9505555555555556,
+      "excluded": {
+        "outside_reference_extent": 178,
+        "candidate_missing": 0,
+        "reference_incomplete": 0
+      },
+      "min_valid_fraction": 1.0,
+      "reference_cells_per_candidate_cell": 1225,
+      "mean_difference_m": -8.514707701975718,
+      "median_difference_m": -9.11963271783327,
+      "std_difference_m": 27.848781925723323,
+      "rms_difference_m": 29.12138221301624,
+      "p95_abs_difference_m": 62.80442153868378,
+      "max_abs_difference_m": 140.8988553600151,
+      "median_abs_relative_difference": 0.014522455707225233,
+      "p95_abs_relative_difference": 0.06133590747831486,
+      "median_reference_sub_cell_std_m": 6.102487653263315,
+      "median_reference_depth_m": 951.1510429787149,
+      "status": "compared",
+      "name": "lower_slope_93.50W_27.00N",
+      "bbox_wgs84": [
+        -93.5,
+        27.0,
+        -93.25,
+        27.25
+      ]
+    },
+    {
+      "candidate_cells": 3600,
+      "paired_cells": 2360,
+      "paired_fraction": 0.6555555555555556,
+      "excluded": {
+        "outside_reference_extent": 178,
+        "candidate_missing": 0,
+        "reference_incomplete": 1062
+      },
+      "min_valid_fraction": 1.0,
+      "reference_cells_per_candidate_cell": 1225,
+      "mean_difference_m": -20.014411710220163,
+      "median_difference_m": -14.84309713924631,
+      "std_difference_m": 27.273790398003822,
+      "rms_difference_m": 33.829518453274545,
+      "p95_abs_difference_m": 75.03973682637104,
+      "max_abs_difference_m": 162.24600327435655,
+      "median_abs_relative_difference": 0.006400280413642181,
+      "p95_abs_relative_difference": 0.027727350621474252,
+      "median_reference_sub_cell_std_m": 5.736396558481468,
+      "median_reference_depth_m": 2705.9765567203444,
+      "status": "compared",
+      "name": "sigsbee_plain_92.25W_25.75N",
+      "bbox_wgs84": [
+        -92.25,
+        25.75,
+        -92.0,
+        26.0
+      ]
+    },
+    {
+      "candidate_cells": 3600,
+      "paired_cells": 3540,
+      "paired_fraction": 0.9833333333333333,
+      "excluded": {
+        "outside_reference_extent": 60,
+        "candidate_missing": 0,
+        "reference_incomplete": 0
+      },
+      "min_valid_fraction": 1.0,
+      "reference_cells_per_candidate_cell": 1225,
+      "mean_difference_m": -7.083752195880606,
+      "median_difference_m": -4.96516531221846,
+      "std_difference_m": 13.856167912039517,
+      "rms_difference_m": 15.561906514925377,
+      "p95_abs_difference_m": 33.24883305001685,
+      "max_abs_difference_m": 70.04185327646701,
+      "median_abs_relative_difference": 0.003645020263847905,
+      "p95_abs_relative_difference": 0.015288562202352772,
+      "median_reference_sub_cell_std_m": 8.83111234235857,
+      "median_reference_depth_m": 2308.505489790643,
+      "status": "compared",
+      "name": "western_slope_94.75W_26.25N",
+      "bbox_wgs84": [
+        -94.75,
+        26.25,
+        -94.5,
+        26.5
+      ]
+    }
+  ]
+}

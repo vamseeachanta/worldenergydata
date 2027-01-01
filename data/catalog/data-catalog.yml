@@ -1,9 +1,10 @@
 # Original scan date retained. Added fields_international and support_fleet and reconciled totals on 2026-12-21.
+# The Norway field development entries were added on 2026-12-29.
 version: 1.1.0
 generated_at: '2026-02-13T20:03:48.574643+00:00'
-total_modules: 12
-total_datasets: 236
-total_size_bytes: 8547871470
+total_modules: 13
+total_datasets: 238
+total_size_bytes: 8548072224
 modules:
   bsee:
     name: bsee
@@ -5459,6 +5460,70 @@ modules:
     datasets: []
     binary_stores: []
     documentation: {}
+  field_development:
+    name: field_development
+    description: Norwegian field development and investment history
+    path: data/modules/field_development
+    domains:
+    - general
+    datasets:
+    - name: fields
+      path: data/modules/field_development/norway/fields.csv
+      format: csv
+      domain: general
+      size_bytes: 18866
+      row_count: 142
+      columns:
+      - field_id
+      - field_name
+      - reserves_version
+      - reserves_as_of
+      - recoverable_million_sm3_oe_hindsight
+      - recoverable_mmboe_hindsight
+      - first_production_year
+      - water_depth_m
+      - host_kind
+      - last_investment_year
+      - gap_years
+      - first_spend_year
+      - to_date_nominal_mnok
+      - through_plus3_nominal_mnok
+      - to_date_real_mnok
+      - through_plus3_real_mnok
+      - money_year
+      - read_on
+      update_frequency: annual
+      source_url: https://factpages.sodir.no/en/
+      last_modified: '2026-12-29'
+      description: Norwegian field investment, recoverable volume, water depth, host and first production
+      last_refreshed: '2026-12-29T00:00:00+00:00'
+      is_lfs_stub: false
+      data_status: real
+    - name: investment_yearly
+      path: data/modules/field_development/norway/investment_yearly.csv
+      format: csv
+      domain: general
+      size_bytes: 181888
+      row_count: 3650
+      columns:
+      - field_id
+      - year
+      - nominal_mnok
+      - in_history
+      - cpi
+      - real_mnok
+      - money_year
+      - read_on
+      update_frequency: annual
+      source_url: https://factpages.sodir.no/en/field/tableview/investment/yearlybyfield
+      last_modified: '2026-12-29'
+      description: Norwegian field investment in nominal and CPI-adjusted million NOK
+      last_refreshed: '2026-12-29T00:00:00+00:00'
+      is_lfs_stub: false
+      data_status: real
+    binary_stores: []
+    documentation:
+      readme: data/modules/field_development/norway/README.md
   fields_international:
     name: fields_international
     description: Curated international oil and gas fields and grouped developments

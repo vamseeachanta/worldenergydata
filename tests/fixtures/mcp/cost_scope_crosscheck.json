@@ -3,7 +3,7 @@
     "datasets": {
       "cost_indices": {
         "files": {
-          "data/modules/cost/curated/cost_component_timeseries.csv": "32d76423cd3de3d1d7e1c7400592a2739f659d7dc797cd7018bae407e49dafce"
+          "data/modules/cost/curated/cost_component_timeseries.csv": "0c3b1a1deceac0bda2d963f89b62f30e74f35b93d02088746a8424cca0a4a15f"
         },
         "status": "loaded"
       },
@@ -16,9 +16,9 @@
       "sanctioned_register": {
         "files": {
           "data/modules/cost/staging/africa-middle-east-2016-2026.csv": "f9a772b0c492d41e889d9acdc7effde525a99e603aa98c0cf3ce114a58aa5ce6",
-          "data/modules/cost/staging/americas-2016-2026.csv": "7a8775fb1a4cd5e32d53ca8728a611695a64c6257819a0d971df830b10cb00b4",
+          "data/modules/cost/staging/americas-2016-2026.csv": "2a9ab9ed72a8bd5e25825d9ffd630a2b4d988487a103c8b99b5a4323dc0aaf79",
           "data/modules/cost/staging/asia-pacific-caspian-2016-2026.csv": "0e66d03576a5045ea0e786d55ea5c1d8656a76c93e52c58d5d9e82d1136aae59",
-          "data/modules/cost/staging/europe-2016-2026.csv": "321b52a9df6d4e18350c0c63bc97bd5917a52e9211ab5b6addfa2a3eb11a748c"
+          "data/modules/cost/staging/europe-2016-2026.csv": "0605b49a31f5b06a85f95f8039476fe3dbcdc5454924cc87c79df746b22e4289"
         },
         "status": "loaded"
       },
@@ -769,7 +769,7 @@
           "unit": "USD_MM_2026/well"
         },
         "rate_unit": "USD_MM_2026/well",
-        "rows_with_capex_left_out": 51,
+        "rows_with_capex_left_out": 49,
         "scaled_range": {
           "high": 4200.0,
           "low": 338.1816,
@@ -2058,8 +2058,8 @@
         "position": {
           "row_positions": {
             "above": 0,
-            "below": 3,
-            "within": 1
+            "below": 2,
+            "within": 2
           },
           "span_position": "within span",
           "unit_value": 1
@@ -2115,7 +2115,7 @@
             "source_title": "Aberdeen Business News - Major project to extend the life of one of the North Sea's largest producing oil fields is deferred (2020)",
             "source_url": "https://aberdeenbusinessnews.co.uk/major-project-to-extend-the-life-of-one-of-the-north-seas-largest-producing-oil-fields-is-deferred/",
             "tranche": "europe",
-            "value": 2.0
+            "value": 1.0
           },
           {
             "confidence": "medium",
@@ -2614,7 +2614,7 @@
             {
               "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/staging/americas-2016-2026.csv",
               "path": "data/modules/cost/staging/americas-2016-2026.csv",
-              "sha256": "7a8775fb1a4cd5e32d53ca8728a611695a64c6257819a0d971df830b10cb00b4"
+              "sha256": "2a9ab9ed72a8bd5e25825d9ffd630a2b4d988487a103c8b99b5a4323dc0aaf79"
             },
             {
               "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/staging/asia-pacific-caspian-2016-2026.csv",
@@ -2624,7 +2624,7 @@
             {
               "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/staging/europe-2016-2026.csv",
               "path": "data/modules/cost/staging/europe-2016-2026.csv",
-              "sha256": "321b52a9df6d4e18350c0c63bc97bd5917a52e9211ab5b6addfa2a3eb11a748c"
+              "sha256": "0605b49a31f5b06a85f95f8039476fe3dbcdc5454924cc87c79df746b22e4289"
             }
           ],
           "licence": null,
@@ -2744,7 +2744,7 @@
             {
               "address": "https://github.com/vamseeachanta/worldenergydata/blob/main/data/modules/cost/curated/cost_component_timeseries.csv",
               "path": "data/modules/cost/curated/cost_component_timeseries.csv",
-              "sha256": "32d76423cd3de3d1d7e1c7400592a2739f659d7dc797cd7018bae407e49dafce"
+              "sha256": "0c3b1a1deceac0bda2d963f89b62f30e74f35b93d02088746a8424cca0a4a15f"
             }
           ],
           "licence": null,

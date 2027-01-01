@@ -13,7 +13,10 @@ import copy
 import re
 from collections import defaultdict
 from datetime import datetime
+from numbers import Integral, Real
 from typing import Any
+
+import numpy as np
 
 from ..fetch.policy import origin_of
 
@@ -68,15 +71,40 @@ def features(value: Any) -> list[dict]:
     return value
 
 
-def _key(value: Any) -> str | None:
-    if value is None or str(value).strip() == "":
+def _key(value: Any, name: str = "join key", *, integer: bool = False) -> str | None:
+    """Return a normalised join key, ``None`` only when the key is absent.
+
+    Absent: ``None`` or blank text (the service publishes nullable keys).
+    Accepted: nonblank text (all-digit text loses leading zeros) and integral
+    numbers, Python or NumPy, including an integral float such as ``42.0``.
+    With ``integer`` (a field the service types as an integer) text must be
+    decimal digits. Refused with ``ValueError``: booleans (NumPy included), NaN, infinity,
+    fractional numbers, ``np.timedelta64`` (a NumPy integer), datetime,
+    timedelta, complex and masked values, and any other type. A supplied key
+    that is invalid is never treated as absent.
+    """
+    if value is None:
         return None
-    text = str(value).strip()
-    return str(int(text)) if text.isdecimal() else text
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        if text.isdecimal():
+            return str(int(text))
+        if not integer:
+            return text
+        raise ValueError(f"Invalid {name}: {value!r}")
+    if (
+        isinstance(value, Real)
+        and not isinstance(value, (bool, np.bool_, np.timedelta64))
+        and (isinstance(value, Integral) or float(value).is_integer())
+    ):
+        return str(int(value))
+    raise ValueError(f"Invalid {name}: {value!r}")
 
 
 def _required_key(value: Any, name: str) -> str:
-    key = _key(value)
+    key = _key(value, name)
     if key is None:
         raise ValueError(f"Missing {name}")
     return key
@@ -145,7 +173,7 @@ def build_inventory(snapshot: dict, *, operator: str) -> dict:
     for feature in wells:
         attrs = feature["attributes"]
         key = _required_key(attrs.get("igs_id"), "well igs_id")
-        if _key(attrs.get("igs_int")) not in (None, key):
+        if _key(attrs.get("igs_int"), "well igs_int", integer=True) not in (None, key):
             raise ValueError("Well IGS relationship key disagrees with igs_id")
         oid = _required_key(attrs.get("objectid"), "well objectid")
         if key in identities or oid in objectids:
@@ -155,7 +183,9 @@ def build_inventory(snapshot: dict, *, operator: str) -> dict:
         if normalize_operator(attrs.get("operator_name") or "") != stem:
             continue
         extra = supplements.get(key, {})
-        if extra and _key(extra["permit_no"]) != _key(attrs.get("permit_number")):
+        if extra and _key(extra["permit_no"], "supplement permit_no") != _key(
+            attrs.get("permit_number"), "well permit_number"
+        ):
             raise ValueError("Supplement permit does not match well permit")
         selected.append(
             _well(
@@ -213,7 +243,9 @@ def _well(feature, key, extra, completions, images, source, captured, spatial_re
             **copy.deepcopy(f["attributes"]),
             "source_record": _source(source, 2, f["attributes"], captured),
         }
-        for f in images.get(_key(attrs.get("permit_int")), [])
+        for f in images.get(
+            _key(attrs.get("permit_int"), "well permit_int", integer=True), []
+        )
     ]
     result = {
         "igs_id": attrs["igs_id"],

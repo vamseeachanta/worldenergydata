@@ -132,9 +132,9 @@ def demo_performance_analysis():
             print(
                 f"Duration trend: {trends['duration_trend']} ({trends['duration_trend_rate']:.4f}s/day)"
             )
-            print(
-                f"Recent performance change: {trends['recent_performance_change']:+.1f}%"
-            )
+            change = trends["recent_performance_change"]
+            percent = f"{change:+.1f}%" if change is not None else "N/A"
+            print(f"Recent performance change: {percent}")
 
         # 2. Show slowest tests
         print("\n🐌 SLOWEST TESTS")
@@ -158,7 +158,9 @@ def demo_performance_analysis():
                 print(
                     f"  Recent: {reg['recent_avg']:.3f}s | Historical: {reg['historical_avg']:.3f}s"
                 )
-                print(f"  Regression: {reg['regression_factor']:.2f}x slower")
+                factor = reg["regression_factor"]
+                slowdown = f"{factor:.2f}x slower" if factor is not None else "N/A"
+                print(f"  Regression: {slowdown}")
         else:
             print("No regressions detected")
 

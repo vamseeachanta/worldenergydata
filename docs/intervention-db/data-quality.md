@@ -150,9 +150,12 @@ slopes through it.
 The intervention dashboard applies this rule through
 `worldenergydata.bsee.analysis.intervention.war_reporting_lag` (issue #2690): it
 states the reliable-through year, shades the later years on by-year charts and
-leaves them out of per-year means and year-over-year comparisons. Treating an
-earlier tail year as incomplete when its count is under 0.5 x the median of the
-five years before it is our screening inference, not a BSEE definition.
+leaves them out of per-year means and year-over-year comparisons. Each range
+total (2015-2025, 2020-2025) names only the incomplete years inside that range,
+and with no complete year the comparison is reported as not established.
+Treating an earlier tail year as incomplete when its count is under 0.5 x the
+median of the five years before it is our screening inference, not a BSEE
+definition.
 
 ---
 

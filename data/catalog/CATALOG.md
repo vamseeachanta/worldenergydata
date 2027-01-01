@@ -1,4 +1,4 @@
-# Dataset catalog, 2026-12-21
+# Dataset catalog, 2026-12-30
 
 See [curation records](curation.yml) for sources, licences, owners and gaps.
 Run `python scripts/curation_report.py --json` for all fields and past entries.
@@ -37,6 +37,11 @@ Historical counts come from earlier inventories.
 | `bsee/fieldreserves/2023 Hist.zip` | 42,044 | draft / external | current 2026-10-12 |
 | `bsee/fieldreserves/appendbdelimit.zip` | not established | draft / external | current 2026-10-12 |
 | `bsee/fieldreserves/mastproddelimit.zip` | 4,044 | draft / external | current 2026-10-12 |
+| `bsee/gulf_uptime/annual.csv` | 792 | draft | on_demand 2026-12-30 |
+| `bsee/gulf_uptime/depth.csv` | 279 | draft | on_demand 2026-12-30 |
+| `bsee/gulf_uptime/overall.csv` | 9 | draft | on_demand 2026-12-30 |
+| `bsee/gulf_uptime/sources.csv` | 24 | draft | on_demand 2026-12-30 |
+| `bsee/gulf_uptime/wells.csv` | 10,162 | draft | on_demand 2026-12-30 |
 | `bsee/jackup_liftboat_activity/activity_1997_2025.csv.gz` | 38,492 | draft | on_demand 2026-10-29 |
 | `bsee/leases/compalldelimit.zip` | 5,555 | draft / external | current 2026-12-18 |
 | `bsee/leases/leases.json` | 20 | draft | current 2026-12-18 |
@@ -79,14 +84,13 @@ Historical counts come from earlier inventories.
 | `cost/curated/award_asset_links.csv` | 2 | draft | unknown |
 | `cost/curated/contract_awards.csv` | 110 | draft | stale 2026-07-15 |
 | `cost/curated/cost_award_identity.csv` | 2 | draft | unknown |
-| `cost/curated/cost_component_timeseries.csv` | 441 | draft | current 2026-12-18 |
+| `cost/curated/cost_component_timeseries.csv` | 678 | draft | current 2026-12-18 |
 | `cost/curated/cost_event_identity.csv` | 5 | draft | unknown |
 | `cost/curated/cost_project_identity.csv` | 1 | draft | unknown |
 | `cost/curated/cost_requirement_identity.csv` | 8 | draft | unknown |
 | `cost/curated/cost_revision_trail_qualifiers.csv` | 16 | draft | unknown |
 | `cost/curated/cost_revision_trails.csv` | 49 | draft | current 2026-11-12 |
 | `cost/curated/data_center_load_statements.csv` | 10 | draft | current 2026-12-19 |
-| `cost/curated/fdas_project_cost_crosswalk.csv` | 23 | draft | unknown |
 | `cost/curated/field_opex_observations.csv` | 8 | draft | unknown |
 | `cost/curated/lng_operating_plants.csv` | 54 | draft | current 2026-12-17 |
 | `cost/curated/lng_pre_fid_projects.csv` | 20 | draft | current 2026-12-17 |
@@ -100,16 +104,17 @@ Historical counts come from earlier inventories.
 | `cost/curated/project_asset_requirements.csv` | 8 | draft | unknown |
 | `cost/curated/project_cost_statements.csv` | 19 | draft | stale 2026-07-15 |
 | `cost/curated/project_field_crosswalk.csv` | 268 | draft | unknown |
-| `cost/curated/sanctioned_project_cost_years.csv` | 10 | draft | unknown |
+| `cost/curated/sanctioned_project_cost_years.csv` | 12 | draft | unknown |
 | `cost/curated/sanctioned_projects.csv` | 80 | draft | stale 2026-07-15 |
 | `cost/curated/sanctioned_projects_2026.csv` | 83 | draft | stale 2026-07-15 |
 | `cost/curated/unit_rates.csv` | 32 | draft | stale 2026-07-15 |
+| `cost/promised_delivered.csv` | 27 | draft | static 2026-12-30 |
 | `cost/staging/africa-middle-east-2016-2026.csv` | 41 | draft | current 2026-11-12 |
 | `cost/staging/americas-2016-2026.csv` | 33 | draft | current 2026-11-12 |
 | `cost/staging/asia-pacific-caspian-2016-2026.csv` | 43 | draft | current 2026-11-12 |
 | `cost/staging/europe-2016-2026.csv` | 66 | draft | current 2026-11-12 |
-| `eia/weekly/gas_storage_weekly.csv` | 885 | draft | current 2026-12-19 |
-| `eia/weekly/petroleum_weekly.csv` | 2,307 | draft | current 2026-12-19 |
+| `eia/weekly/gas_storage_weekly.csv` | 885 | draft | stale 2026-12-19 |
+| `eia/weekly/petroleum_weekly.csv` | 2,307 | draft | stale 2026-12-19 |
 | `facility_specs/curated/fpso_basic_info.csv` | not established | draft / withheld | unknown |
 | `facility_specs/curated/fpso_riser_info.csv` | not established | draft / withheld | unknown |
 | `facility_specs/curated/mooring_facility_matrix.csv` | 21 | draft | unknown |
@@ -118,9 +123,11 @@ Historical counts come from earlier inventories.
 | `facility_specs/curated/spar_basic_info.csv` | not established | draft / withheld | unknown |
 | `facility_specs/curated/spar_riser_info.csv` | not established | draft / withheld | unknown |
 | `facility_specs/curated/tlp_basic_info.csv` | not established | draft / withheld | unknown |
+| `field_development/norway/fields.csv` | 142 | draft | current 2026-12-29 |
+| `field_development/norway/investment_yearly.csv` | 3,650 | draft | current 2026-12-29 |
 | `fields_international/curated/fields.csv` | 73 | draft | current 2026-12-16 |
 | `frontier_basins/curated/frontier_discoveries.csv` | 51 | draft | stale 2026-06-26 |
-| `hse/equipment_failures/offshore_equipment_failures.csv` | 1,069 | draft | current 2026-12-19 |
+| `hse/equipment_failures/offshore_equipment_failures.csv` | 477 | draft | current 2026-12-19 |
 | `hse/incident_statistics/annual_counts.csv` | 200 | draft | current 2026-12-18 |
 | `hse/incident_statistics/fatalities.csv` | 20 | draft | current 2026-12-18 |
 | `hse/incident_statistics/fatalities.json` | 20 | draft | current 2026-12-18 |
@@ -136,7 +143,7 @@ Historical counts come from earlier inventories.
 | `hse/offshore/source_registry.json` | 11 | draft | stale 2026-10-17 |
 | `hse/offshore/source_review.json` | 5 | draft | on_demand 2026-10-17 |
 | `hse/safety_alerts/safety_alert_index.csv` | 618 | draft | current 2026-12-19 |
-| `hse/source_inventory.yml` | 38 | draft | current 2026-11-12 |
+| `hse/source_inventory.yml` | 38 | draft | stale 2026-11-12 |
 | `hse/source_inventory.yml#bsee_incident_investigations` | 1,987 | draft / external | stale 2026-02-16 |
 | `hse/source_inventory.yml#bsee_incident_statistics` | not established | draft / external | unknown |
 | `hse/source_inventory.yml#bsee_incs` | 51,872 | draft / external | stale 2026-02-16 |
@@ -472,3 +479,7 @@ Historical counts come from earlier inventories.
 | `vessel_fleet/raw/xls_historical/floaters.parquet` | not established | draft / historical | unknown |
 
 </details>
+
+## Continual improvement
+
+Track changes in coverage and source vintages across successive releases.

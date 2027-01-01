@@ -22,6 +22,10 @@ from __future__ import annotations
 
 import pandas as pd
 
+# The bsee integer check: refuses bool, NumPy bool, timedelta64, datetime64 and
+# every non-Integral value (float, NaN, None, masked, complex, text, dates).
+from worldenergydata.bsee.analysis.annual_duration_summary import _integer
+
 RULE_SOURCE = "docs/intervention-db/data-quality.md section 6"
 # Inference: screening threshold for a collapsed tail year (see module docstring).
 TAIL_RATIO = 0.5
@@ -61,16 +65,58 @@ def reliable_through_year(
     return year
 
 
-def lag_years(reliable_through: int | None, last_year: int) -> tuple[int, int] | None:
-    """Return the (first, last) incomplete years, or None when there are none."""
-    if reliable_through is None or reliable_through >= last_year:
+def lag_years(
+    reliable_through: int | None,
+    last_year: int,
+    *,
+    lo: int | None = None,
+    hi: int | None = None,
+) -> tuple[int, int] | None:
+    """Return the (first, last) incomplete years, or None when there are none.
+
+    ``lo`` and ``hi`` clip the span to a year range (for example a page's
+    2015-2025 totals), so a lag year outside the range is not named.
+
+    Accepted: ``reliable_through`` an integer year or None; ``last_year``, and
+    ``lo`` / ``hi`` when given, integer years (Python or NumPy integers), with
+    ``lo <= hi``. Booleans (NumPy ones too), floats, NaN, None for
+    ``last_year``, masked entries, complex, text, dates, datetimes and
+    durations (``np.timedelta64`` included) raise ValueError.
+    """
+    last = _integer(last_year, "last_year")
+    rt = (
+        None
+        if reliable_through is None
+        else _integer(reliable_through, "reliable_through")
+    )
+    a = None if lo is None else _integer(lo, "lo")
+    b = None if hi is None else _integer(hi, "hi")
+    if a is not None and b is not None and a > b:
+        raise ValueError("lo must not be after hi")
+    if rt is None or rt >= last:
         return None
-    return reliable_through + 1, last_year
+    first, end = rt + 1, last
+    if a is not None:
+        first = max(first, a)
+    if b is not None:
+        end = min(end, b)
+    if first > end:
+        return None
+    return first, end
 
 
-def lag_label(reliable_through: int | None, last_year: int) -> str:
-    """Return e.g. ``"2023-2025"`` or ``"2025"`` for the incomplete years, or ``""``."""
-    span = lag_years(reliable_through, last_year)
+def lag_label(
+    reliable_through: int | None,
+    last_year: int,
+    *,
+    lo: int | None = None,
+    hi: int | None = None,
+) -> str:
+    """Return e.g. ``"2023-2025"`` or ``"2025"`` for the incomplete years, or ``""``.
+
+    Same inputs and refusals as :func:`lag_years`.
+    """
+    span = lag_years(reliable_through, last_year, lo=lo, hi=hi)
     if span is None:
         return ""
     a, b = span

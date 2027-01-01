@@ -209,7 +209,6 @@ reports/lower_tertiary/cascade_chinook_npv_stackup.html,undetermined,no decisive
 reports/lower_tertiary/comprehensive_2026.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/lower_tertiary/dc-drilldown.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/drilling_insights.html,current,scripts/build_pages.py::build_lower_tertiary
-reports/lower_tertiary/fdas-rig-days-validation.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/jack_st_malo_npv_stackup.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/lower_tertiary/julia_fdp.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/lower_tertiary/julia_npv_stackup.html,undetermined,no decisive publication or replacement evidence under these rules
@@ -299,7 +298,6 @@ reports/lower_tertiary/lifecycle/wells/well_lifecycle_template.html,undetermined
 reports/lower_tertiary/portfolio_economics.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/lower_tertiary/shenandoah_npv_stackup.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/lower_tertiary/stones_npv_stackup.html,undetermined,no decisive publication or replacement evidence under these rules
-reports/lower_tertiary/v30_v50_brief.html,undetermined,no decisive publication or replacement evidence under these rules
 reports/lower_tertiary/war-activity-codes.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary/wo-april-2026-qaqc-hub.html,current,scripts/build_pages.py::build_lower_tertiary
 reports/lower_tertiary_field_summary.html,undetermined,no decisive publication or replacement evidence under these rules

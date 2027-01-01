@@ -52,6 +52,9 @@ ALWAYS_XDIST = [
     "tests/workflows",
     "tests/governance",
     "tests/integration/reporting",
+    # Catalog row counts and coverage, about 1 s: any data edit can drift them
+    # and no module owns data/catalog/curation.yml (#2864).
+    "tests/unit/audit/test_curation_report.py",
 ]
 
 # Changing any of these can affect every module -> run the whole tree.
@@ -89,6 +92,7 @@ CATALOG_SCHEMA_CONTRACT = (
 
 # Exact paths may select one contract suite or several related test files.
 CONTRACT_ROUTES = {
+    "scripts/capabilities/build_field_onepagers.py": "tests/test_field_onepagers.py",
     "data/modules/vessel_hull_models/INVENTORY.md": "tests/unit/vessel_fleet",
     "data/modules/offshore_assets/schema.yaml": CATALOG_SCHEMA_CONTRACT,
     "data/modules/offshore_assets/catalog_integration_schema.json": CATALOG_SCHEMA_CONTRACT,
@@ -110,8 +114,6 @@ CONTRACT_ROUTES = {
     "scripts/build_pages.py": PAGES_CONTRACTS,
     "scripts/pages_scope.py": "tests/test_pages_scope.py",
     ".github/workflows/pages.yml": PAGES_CONTRACTS,
-    "config/analysis/lower_tertiary/v50_assumptions_change_log.html": PAGES_CONTRACTS,
-    "reports/lower_tertiary/fdas_revision_comparison.md": PAGES_CONTRACTS,
     "tests/test_build_pages_assets.py": "tests/test_build_pages_assets.py",
     "tests/test_pages_scope.py": "tests/test_pages_scope.py",
     "tests/modules/field_development/catalog_test_support.py": CATALOG_CONTRACTS,
@@ -456,7 +458,7 @@ def select(changed: list[str], root: Path, *, graph: dict | None = None) -> dict
 # CI contract suite. To run the full tree for a branch, dispatch "Main full
 # run" on it.
 FAST_CORE_TARGETS = (
-    # (core path prefix, extra target)
+    # (changed path prefix, extra target)
     ("scripts/ci/", "tests/ci"),
     (".github/workflows/", "tests/ci"),
 )
@@ -473,14 +475,14 @@ def select_fast(changed: list[str], root: Path) -> dict:
     """
     core = [p for p in changed if _is_core(p)]
     result = _select_direct([p for p in changed if not _is_core(p)], root)
-    if not core:
-        return result
     extra = [
         target
-        for path in core
+        for path in changed
         for prefix, target in FAST_CORE_TARGETS
         if path.startswith(prefix)
     ]
+    if not core and not extra:
+        return result
     extra += [f"tests/unit/{m}" for m in sorted(importer_modules(core, root))]
     return {
         "scope": "modules",
@@ -701,6 +703,9 @@ def _full_tree(root: Path) -> list[str]:
 def to_matrix(changed: list[str], root: Path, fast: bool = False) -> dict:
     """Build a GitHub-Actions matrix of per-domain shards from changed files.
 
+    Accept a list of repository-relative POSIX paths (possibly empty), an
+    existing root directory as a Path, and a Python bool for fast mode.
+
     Each shard is ``{"name", "targets", "mode"}`` where ``mode`` is ``xdist``
     (parallel, ``-n auto``) or ``seq`` (sequential, for integration/perf).
 
@@ -718,6 +723,19 @@ def to_matrix(changed: list[str], root: Path, fast: bool = False) -> dict:
     ``fast=True`` (pull requests) selects with :func:`select_fast`, so a core
     change runs the always-on shard plus the touched modules, never the tree.
     """
+    # Git paths may contain tabs, newlines and colons. A leading slash,
+    # doubled slash or trailing slash produces an empty component.
+    if not isinstance(changed, list) or not all(
+        isinstance(p, str)
+        and "\0" not in p
+        and all(part not in ("", ".", "..") for part in p.split("/"))
+        for p in changed
+    ):
+        raise ValueError("Expected changed files as a list of relative paths")
+    if not isinstance(root, Path) or not root.is_dir():
+        raise ValueError("Expected a root directory")
+    if not isinstance(fast, bool):
+        raise ValueError("Expected a boolean fast mode")
     result = select_fast(changed, root) if fast else select(changed, root)
     scope = result["scope"]
     shards: list[dict] = []
@@ -775,8 +793,9 @@ def to_matrix(changed: list[str], root: Path, fast: bool = False) -> dict:
                     }
                 )
     else:
-        # modules / skip: the always-on shard guarantees a non-empty matrix.
-        always = _existing_unique(list(ALWAYS_XDIST), root)
+        # Keep the selector's deduplication when a module already covers
+        # an always-on file, e.g. the audit suite and its curation test.
+        always = [t for t in result["xdist"] if t in ALWAYS_XDIST]
         if always:
             shards.append(
                 {"name": "_always", "targets": " ".join(always), "mode": "xdist"}

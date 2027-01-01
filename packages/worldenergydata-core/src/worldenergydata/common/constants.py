@@ -24,6 +24,8 @@ Example usage:
 from enum import Enum
 from typing import Dict, Union
 
+import numpy as np
+
 
 class EnergyUnits(str, Enum):
     """
@@ -284,15 +286,19 @@ def convert_units(
     Convert a value from one unit to another.
 
     Args:
-        value: The numeric value to convert
-        from_unit: The source unit
-        to_unit: The target unit
+        value: A real number (int, float, NumPy integer or float) or a
+            NumPy array or pandas Series of them. NaN stays NaN.
+        from_unit: The source unit, an EnergyUnits member or its exact name
+        to_unit: The target unit, an EnergyUnits member or its exact name
 
     Returns:
         The converted value
 
     Raises:
-        ValueError: If conversion is not supported
+        TypeError: If value is None, a bool, a date, datetime, timedelta,
+            complex, text, list or object array, or a unit is not text
+        ValueError: If value is a masked array with masked entries, a unit
+            name is unknown, or the conversion is not supported
 
     Example:
         # Convert 1000 barrels of oil to BTU
@@ -301,6 +307,25 @@ def convert_units(
         # Convert using string units
         mcf = convert_units(100, "BBL_OIL", "MCF")
     """
+    # Refuse what multiplication would silently misread (#2786): a bool as
+    # 0/1, a timedelta64 truncated to whole units, a list repeated.
+    if isinstance(value, (list, tuple)) or value is None:
+        raise TypeError(f"value must be a real number or array, got {value!r}")
+    if not (isinstance(value, (int, float)) and not isinstance(value, bool)):
+        kind = np.asarray(value).dtype.kind
+        if kind not in "iuf":
+            raise TypeError(
+                f"value must be a real number or array, got {type(value).__name__}"
+                f" of dtype kind {kind!r}"
+            )
+        if np.ma.is_masked(value):
+            raise ValueError("value has masked entries; fill or drop them first")
+    for name, unit in (("from_unit", from_unit), ("to_unit", to_unit)):
+        if not isinstance(unit, str):
+            raise TypeError(
+                f"{name} must be an EnergyUnits member or its name, got {unit!r}"
+            )
+
     # Handle string inputs
     if isinstance(from_unit, str):
         from_unit = EnergyUnits(from_unit)

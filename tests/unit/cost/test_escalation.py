@@ -274,6 +274,8 @@ def test_existing_named_readers_and_derived_composite_key():
             "installation_per_km",
             "subsea_package_per_tree",
             "floating_production_unit",
+            "well_cost_drill",
+            "opex_fixed",
         }
         for observation in observations
     )
@@ -484,24 +486,130 @@ def test_held_projects_preserve_nominal_and_complete_every_disclosed_capex():
             )
 
 
-def test_actual_costs_have_separate_years_and_fallbacks():
+@pytest.mark.parametrize(
+    "amount, year, evidence",
+    [
+        (2500, 2017, "$2.5bn (first oil 2017)"),
+        (3350, 2010, "earlier in 2010"),
+        (4300, 2022, "19 September 2022"),
+    ],
+)
+def test_actual_costs_use_dated_evidence(amount, year, evidence):
+    indices = CURATED / "cost_component_timeseries.csv"
     rows = build_projects(
         CURATED / "sanctioned_projects.csv",
-        CURATED / "cost_component_timeseries.csv",
+        indices,
         CURATED / "sanctioned_project_cost_years.csv",
     )
     actual = [row for row in rows if row["NOMINAL_COST_COLUMN"] == "ACTUAL_COST_USD_MM"]
     assert len(actual) == 3
-    by_value = {float(row["ACTUAL_COST_USD_MM"]): row for row in actual}
-    assert by_value[2500]["INDEX_BASE_YEAR"] == "2017"
-    assert by_value[3350]["INDEX_BASE_YEAR"] == "2009"
-    assert by_value[4300]["INDEX_BASE_YEAR"] == "2019"
-    assert "FID year fallback" in by_value[4300]["ESCALATION_NOTE"]
-    assert "Chronology inversion" in by_value[3350]["ESCALATION_NOTE"]
-    assert all(
-        "unknown and path-dependent" in by_value[value]["ESCALATION_NOTE"]
-        for value in (3350, 4300)
+    [row] = [r for r in actual if float(r["ACTUAL_COST_USD_MM"]) == amount]
+    assert int(row["INDEX_BASE_YEAR"]) == year
+    assert evidence in row["ESCALATION_NOTE"]
+    assert "Chronology inversion" not in row["ESCALATION_NOTE"]
+    factor = CostEscalator(read_timeseries_csv(indices)).factor(year).factor
+    assert float(row["CAPEX_USD_MM_2026"]) == pytest.approx(amount * factor)
+
+
+def test_undated_actual_does_not_infer_disclosure_order(tmp_path):
+    with (CURATED / "sanctioned_project_cost_years.csv").open(encoding="utf-8") as f:
+        decisions = [
+            row
+            for row in csv.DictReader(f)
+            if row["COST_COLUMN"] != "ACTUAL_COST_USD_MM"
+        ]
+    path = tmp_path / "years.csv"
+    write_csv(path, decisions)
+    rows = build_projects(
+        CURATED / "sanctioned_projects.csv",
+        CURATED / "cost_component_timeseries.csv",
+        path,
     )
+    [actual] = [
+        row
+        for row in rows
+        if row["PROJECT"] == "Jubilee Phase 1"
+        and row["NOMINAL_COST_COLUMN"] == "ACTUAL_COST_USD_MM"
+    ]
+    assert actual["INDEX_BASE_YEAR"] == "2009"
+    assert "FID year fallback" in actual["ESCALATION_NOTE"]
+    assert "unknown and path-dependent" in actual["ESCALATION_NOTE"]
+    assert "Chronology inversion" not in actual["ESCALATION_NOTE"]
+
+
+def test_python_api_selects_adjacent_reviewed_years():
+    projects = CURATED / "sanctioned_projects.csv"
+    indices = CURATED / "cost_component_timeseries.csv"
+    assert build_projects(projects, indices) == build_projects(
+        projects, indices, CURATED / "sanctioned_project_cost_years.csv"
+    )
+
+
+@pytest.mark.parametrize(
+    "region, project, year, amount",
+    [
+        ("asia-pacific-caspian", "Barossa (cost update", 2024, 4600),
+        ("asia-pacific-caspian", "Scarborough Energy Project", 2024, 12500),
+        ("europe", "Hod redevelopment", 2020, 600),
+    ],
+)
+def test_staging_capex_statement_year(tmp_path, region, project, year, amount):
+    table = CURATED.parent / "staging" / f"{region}-2016-2026.csv"
+    with table.open(encoding="utf-8", newline="") as handle:
+        [row] = [r for r in csv.DictReader(handle) if r["PROJECT"].startswith(project)]
+    path = tmp_path / "projects.csv"
+    write_csv(path, [row])
+    indices = CURATED / "cost_component_timeseries.csv"
+    [result] = build_projects(path, indices)
+    assert int(result["INDEX_BASE_YEAR"]) == year
+    assert "CAPEX_STATEMENT_YEAR" in result["ESCALATION_NOTE"]
+    factor = CostEscalator(read_timeseries_csv(indices)).factor(year).factor
+    assert float(result["CAPEX_USD_MM_2026"]) == pytest.approx(amount * factor)
+
+
+def test_conflicting_sanctioned_year_columns_are_rejected(tmp_path):
+    with (CURATED / "sanctioned_projects.csv").open(encoding="utf-8") as handle:
+        row = next(csv.DictReader(handle))
+    row.update(COST_STATEMENT_YEAR="2021", CAPEX_STATEMENT_YEAR="2024")
+    path = tmp_path / "projects.csv"
+    write_csv(path, [row])
+    with pytest.raises(ValueError, match="conflict"):
+        build_projects(path, CURATED / "cost_component_timeseries.csv")
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    "option, table, missing",
+    [
+        ("--projects", "sanctioned_projects.csv", "ACTUAL_COST_USD_MM"),
+        ("--indices", "cost_component_timeseries.csv", "VALUE"),
+    ],
+)
+def test_cli_reports_missing_column(tmp_path, option, table, missing):
+    with (CURATED / table).open(encoding="utf-8") as handle:
+        row = next(csv.DictReader(handle))
+    del row[missing]
+    path = tmp_path / "incomplete.csv"
+    write_csv(path, [row])
+    output = tmp_path / "output.csv"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "worldenergydata.cost.escalation",
+            option,
+            str(path),
+            "--output",
+            str(output),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 2
+    assert missing in result.stderr and "Traceback" not in result.stderr
+    assert not output.exists()
 
 
 def test_explicit_statement_year_precedes_fid_and_works_without_fid(tmp_path):

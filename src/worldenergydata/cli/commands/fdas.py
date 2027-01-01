@@ -17,6 +17,7 @@ import json
 import math
 from enum import Enum
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import List, Optional, Tuple
 
 import typer
@@ -55,8 +56,10 @@ def parse_cashflows(cashflows_str: str) -> List[float]:
     """Parse cashflows from JSON string."""
     try:
         cashflows = json.loads(cashflows_str)
-        if not isinstance(cashflows, list):
-            raise ValueError("Cashflows must be a list")
+        if not isinstance(cashflows, list) or any(
+            type(x) not in (int, float) or not math.isfinite(x) for x in cashflows
+        ):
+            raise typer.BadParameter("Cashflows must be a list of finite JSON numbers")
         return [float(x) for x in cashflows]
     except json.JSONDecodeError:
         raise typer.BadParameter("Invalid JSON format for cashflows")
@@ -222,20 +225,15 @@ def calculate_npv(
                 results_table.add_row("Discount Rate", f"{discount_rate:.2%}")
                 results_table.add_row("Period", period.value)
                 results_table.add_row("Net Present Value", f"${npv:,.2f}")
+                investment = math.fsum(-x for x in cf_list if x < 0)
                 results_table.add_row(
-                    "Investment",
-                    f"${abs(min(cf_list)):,.2f}" if min(cf_list) < 0 else "N/A",
+                    "Investment", f"${investment:,.2f}" if investment else "N/A"
                 )
 
                 console.print(results_table)
 
             except ImportError as e:
-                console.print(
-                    f"[yellow]Warning:[/yellow] Could not import FDAS module: {e}"
-                )
-                console.print(f"[dim]Cashflows: {cf_list}[/dim]")
-                console.print(f"[dim]Discount Rate: {discount_rate}[/dim]")
-                progress.update(task, completed=True)
+                raise RuntimeError(f"Could not import FDAS module: {e}") from e
 
     except typer.BadParameter as e:
         console.print(f"[red]Error:[/red] {str(e)}")
@@ -322,11 +320,7 @@ def calculate_mirr(
                 console.print(results_table)
 
             except ImportError as e:
-                console.print(
-                    f"[yellow]Warning:[/yellow] Could not import FDAS module: {e}"
-                )
-                console.print(f"[dim]Cashflows: {cf_list}[/dim]")
-                progress.update(task, completed=True)
+                raise RuntimeError(f"Could not import FDAS module: {e}") from e
 
     except typer.BadParameter as e:
         console.print(f"[red]Error:[/red] {str(e)}")
@@ -392,10 +386,7 @@ def calculate_irr(
                 console.print(results_table)
 
             except ImportError as e:
-                console.print(
-                    f"[yellow]Warning:[/yellow] Could not import FDAS module: {e}"
-                )
-                progress.update(task, completed=True)
+                raise RuntimeError(f"Could not import FDAS module: {e}") from e
 
     except typer.BadParameter as e:
         console.print(f"[red]Error:[/red] {str(e)}")
@@ -467,10 +458,7 @@ def calculate_all(
                 console.print(results_table)
 
             except ImportError as e:
-                console.print(
-                    f"[yellow]Warning:[/yellow] Could not import FDAS module: {e}"
-                )
-                progress.update(task, completed=True)
+                raise RuntimeError(f"Could not import FDAS module: {e}") from e
 
     except typer.BadParameter as e:
         console.print(f"[red]Error:[/red] {str(e)}")
@@ -522,6 +510,9 @@ def analyze(
         worldenergydata fdas analyze --field "Thunder Horse" --discount-rate 0.10
         worldenergydata fdas analyze --lease OCS-G-12345 --oil-price 80
     """
+    if royalty_rate is not None and not 0 <= royalty_rate <= 1:
+        raise typer.BadParameter("--royalty-rate must be a fraction between 0 and 1")
+
     try:
         if not any([field, lease]):
             console.print("[red]Error:[/red] Either --field or --lease is required")
@@ -649,22 +640,23 @@ def analyze(
 
                 # Save output if specified
                 if output:
-                    import json
-
                     output.parent.mkdir(parents=True, exist_ok=True)
-                    with open(output, "w") as f:
-                        json.dump(analysis_results, f, indent=2, default=str)
+                    stream = NamedTemporaryFile(
+                        mode="w", encoding="utf-8", dir=output.parent, delete=False
+                    )
+                    temporary = Path(stream.name)
+                    try:
+                        with stream:
+                            json.dump(
+                                analysis_results, stream, indent=2, allow_nan=False
+                            )
+                        temporary.replace(output)
+                    finally:
+                        temporary.unlink(missing_ok=True)
                     console.print(f"\n[dim]Analysis saved to: {output}[/dim]")
 
             except ImportError as e:
-                progress.update(task, completed=100)
-                console.print(
-                    f"[yellow]Warning:[/yellow] Could not import FDAS modules: {e}"
-                )
-                if verbose:
-                    import traceback
-
-                    console.print(f"[dim]{traceback.format_exc()}[/dim]")
+                raise RuntimeError(f"Could not import FDAS module: {e}") from e
 
         console.print(f"\n[yellow]{ANALYZE_CLOSING_TEXT}[/yellow]")
 
@@ -694,6 +686,9 @@ def classify(
         worldenergydata fdas classify 5000
         worldenergydata fdas classify 10000
     """
+    if not math.isfinite(water_depth) or water_depth < 0:
+        raise typer.BadParameter("Water depth must be finite and nonnegative")
+
     try:
         from worldenergydata.fdas.core.config import classify_dev_system_by_depth
 

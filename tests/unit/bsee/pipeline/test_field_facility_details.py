@@ -4,6 +4,7 @@ import json
 from xml.etree import ElementTree as ET
 
 import pandas as pd
+import pytest
 
 from worldenergydata.bsee.pipeline.field_facility_details import (
     render_facility_details,
@@ -99,6 +100,35 @@ def test_two_structures_with_one_name_and_block_are_ambiguous_not_linked():
     assert "more than one structure" in html
 
 
+@pytest.mark.parametrize("complex_id", ["", "  ", None, float("nan")])
+def test_missing_complex_id_leaves_endpoint_unresolved(complex_id):
+    html, root = _section(
+        [_structure("A", complex_id=complex_id)],
+        [_segment("101", origin=("A", "WR", "508"))],
+    )
+    assert _links(root, 1) == []
+    assert (
+        root.findtext(".//details[@id='facility-unresolved']//a")
+        == "Segment 101 (origin)"
+    )
+    assert "No segment endpoint names this facility" not in html
+
+
+def test_missing_segment_number_keeps_matching_endpoint_without_an_anchor():
+    html, root = _section(
+        [_structure("A & B")],
+        [_segment("", origin=("A & B", "WR", "508")), _segment("102")],
+    )
+    unresolved = root.find(".//details[@id='facility-unresolved']")
+    assert unresolved is not None and unresolved.find(".//a") is None
+    evidence = "".join(unresolved.itertext())
+    assert "missing segment number" in evidence
+    assert "origin" in evidence and "A & B" in evidence
+    assert _links(root, 1) == []
+    assert "No segment endpoint names this facility" not in html
+    assert "1 segment records name no structure" in html
+
+
 def test_repeated_rows_of_one_structure_still_link():
     """Platform and decommissioning rows of one complex are one facility."""
     structures = [
@@ -133,14 +163,23 @@ def test_markup_is_escaped_and_empty_inputs_say_so():
     assert "No structure records in this bundle." in html
 
 
-def test_package_links_facility_to_the_rendered_segment_anchor(tmp_path):
+@pytest.mark.parametrize("structure_name", ["Host A", "01"])
+def test_package_links_facility_to_the_rendered_segment_anchor(
+    tmp_path, structure_name
+):
     bundle = tmp_path / "bundle"
     bundle.mkdir()
     for name in ("field_context", "engineering_summary"):
         (bundle / f"{name}.json").write_text(json.dumps({"field_name": "Synthetic"}))
     tables = {
-        "structures": [_structure("Host A")],
-        "pipeline_segments": [_segment("55", origin=("Host A", "WR", "508"))],
+        "structures": [_structure(structure_name)],
+        "pipeline_segments": [
+            _segment(
+                "55",
+                origin=(structure_name, "WR", "508"),
+                destination=("1", "WR", "508"),
+            )
+        ],
         "appurtenances": [],
         "documents": [],
     }
@@ -150,6 +189,7 @@ def test_package_links_facility_to_the_rendered_segment_anchor(tmp_path):
     page = build_field_package(bundle, tmp_path / "out")["html_report"].read_text()
     assert '<section id="facility-segments"' in page
     assert 'href="#pipeline-segment-1">Segment 55 (origin)</a>' in page
+    assert 'href="#pipeline-segment-1">Segment 55 (destination)' not in page
     assert 'id="pipeline-segment-1"' in page
     assert "<summary>Segment 55</summary>" in page
     assert page.index('id="facility-segments"') < page.index('id="pipeline-components"')

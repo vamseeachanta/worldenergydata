@@ -361,3 +361,35 @@ def test_sidecars_have_sources_and_counts():
             assert s["url"].startswith("https://")
             assert s["licence_or_terms"]
             assert len(s["sha256"]) == 64
+
+
+@pytest.mark.parametrize("value", [True, -4000, 0, float("nan"), float("inf")])
+def test_invalid_unadjusted_cost_is_refused(inputs, value):
+    fig = dict(inputs["figures"][0], value=value, price_year=2024, scope_steps=[])
+    with pytest.raises(cb.BasisError):
+        cb.convert_figure(fig, inputs["target"], {}, {})
+
+
+@pytest.mark.parametrize("field", ["scope", "2023", "2024", "fx"])
+def test_boolean_adjustment_is_refused(inputs, field):
+    bad = json.loads(json.dumps(inputs))
+    if field == "scope":
+        bad["figures"][0]["scope_steps"][0]["value"] = True
+    elif field == "fx":
+        bad["exchange_rates"]["GBP"]["units_per_usd"] = True
+    else:
+        bad["price_indices"]["USD"]["values"][field] = True
+    with pytest.raises(cb.BasisError):
+        cb.build_cost_basis(bad)
+
+
+def test_2023_prices_cannot_overwrite_2024_file(inputs, tmp_path):
+    data = dict(
+        inputs,
+        figures=inputs["figures"][:1],
+        target=dict(inputs["target"], price_year=2023),
+    )
+    (tmp_path / cb.INPUTS_FILE).write_text(json.dumps(data))
+    with pytest.raises(cb.BasisError, match="2024"):
+        cb.main(["cost_basis", str(tmp_path)])
+    assert not (tmp_path / cb.OUTPUT_FILE).exists()

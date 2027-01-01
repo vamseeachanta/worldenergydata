@@ -215,11 +215,11 @@ class EPATRIImporter:
                 report["shadowed"],
             )
 
-        # Normalize columns
-        df = self._normalize_columns(df)
-
-        # Process records in batches
-        records = df.to_dict("records")
+        # Select the reported winners before case and whitespace can collide.
+        stored = report["stored"]
+        df = df[list(stored)].rename(columns=stored)
+        # With no mapped headers pandas would drop even the row count.
+        records = df.to_dict("records") if stored else [{} for _ in df.index]
         batch = []
         before = (self.imported_count, self.skipped_count, self.error_count)
         # Keys already taken from this file; the database cannot see a row
@@ -315,32 +315,6 @@ class EPATRIImporter:
                 logger.error(f"Failed to import {csv_file.name}: {e}")
 
         return total_stats
-
-    def _normalize_columns(self, df: pd.DataFrame) -> pd.DataFrame:
-        """
-        Normalize DataFrame column names using the column mapping.
-
-        Args:
-            df: Raw DataFrame
-
-        Returns:
-            DataFrame with normalized column names
-        """
-        # First uppercase all columns for consistent matching
-        upper_cols = {c: c.upper().strip() for c in df.columns}
-        df = df.rename(columns=upper_cols)
-
-        # Apply column mapping
-        rename_map = {}
-        for old_col in df.columns:
-            if old_col in COLUMN_MAPPINGS:
-                new_name = COLUMN_MAPPINGS[old_col]
-                # Only map if we haven't already mapped to this target
-                if new_name not in rename_map.values():
-                    rename_map[old_col] = new_name
-
-        df = df.rename(columns=rename_map)
-        return df
 
     def _normalize_record(self, record: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         """

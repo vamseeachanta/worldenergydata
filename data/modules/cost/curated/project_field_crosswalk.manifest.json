@@ -1,5 +1,5 @@
 {
-  "crosswalk_sha256": "0b046a3dcae75d0c9e8b921ca3b70193c540549810dcff906d6cda0b2f16bd5b",
+  "crosswalk_sha256": "c9dbafeb11b56f5b5271195b4be151d3ee428c5dd27d0ad70adf93e07b1d96ed",
   "dataset_id": "cost-project-field-crosswalk",
   "digest_domain": "utf8-lf",
   "inputs": {
@@ -8,17 +8,16 @@
     "data/modules/cost/curated/contract_awards.csv": "55062aa7dd443999af2ea3794118a2d0b0a1e6629d1b4cda9a49ed24578a1160",
     "data/modules/cost/curated/cost_project_identity.csv": "b8848a968b8d5b2d38bc18dbabfdc6c03f81c7f903fb6d6f9fa24cfca725d6bd",
     "data/modules/cost/curated/cost_revision_trails.csv": "c729dd50e55e9af3f165500ab96e38261830550f02b466c9297dd7b481100bb9",
-    "data/modules/cost/curated/fdas_project_cost_crosswalk.csv": "f5e2fb5f0f3619964e100bee02c12bc4bd1c6e5be102d02f606d238ec093c236",
     "data/modules/cost/curated/project_asset_requirements.csv": "3fa8344ebf78976a06ea39455d9cd1ac45e0339a88efe0e061517361ccf86b80",
     "data/modules/cost/curated/project_cost_statements.csv": "7c1a32b8a5fd51409a217a314f07a9fcb984140a37b1b285dd2cf72530eca1e7",
-    "data/modules/cost/curated/sanctioned_project_cost_years.csv": "d36b870e50377dc99d566fb02b74e7260221852ddd18f15b2a1066c326e7fe1a",
-    "data/modules/cost/curated/sanctioned_projects.csv": "b71e98598f3b46d8e088a700cd8b0a21b6055b1a843d96243a4a7e103b515d09",
-    "data/modules/cost/curated/sanctioned_projects_2026.csv": "c22bf612d19821e285a655572223ee5f5c81da70737d633032bfa0a846ee5c0a",
+    "data/modules/cost/curated/sanctioned_project_cost_years.csv": "16f7ec64f3a6231ea852b1d14eaaed18ca1655569ce1dc13748460affa46a5db",
+    "data/modules/cost/curated/sanctioned_projects.csv": "53c8e666e5deca8b0f5e28a2011f8a440859aa057f2b43b96a9f2051d70cdb25",
+    "data/modules/cost/curated/sanctioned_projects_2026.csv": "0d8cee8ae2f3b363470b56eb8a4e657941d8c63cf04b3da4ace95eba2486e2fe",
     "data/modules/cost/staging/africa-middle-east-2016-2026.csv": "f9a772b0c492d41e889d9acdc7effde525a99e603aa98c0cf3ce114a58aa5ce6",
-    "data/modules/cost/staging/americas-2016-2026.csv": "7a8775fb1a4cd5e32d53ca8728a611695a64c6257819a0d971df830b10cb00b4",
+    "data/modules/cost/staging/americas-2016-2026.csv": "2a9ab9ed72a8bd5e25825d9ffd630a2b4d988487a103c8b99b5a4323dc0aaf79",
     "data/modules/cost/staging/asia-pacific-caspian-2016-2026.csv": "0e66d03576a5045ea0e786d55ea5c1d8656a76c93e52c58d5d9e82d1136aae59",
-    "data/modules/cost/staging/europe-2016-2026.csv": "321b52a9df6d4e18350c0c63bc97bd5917a52e9211ab5b6addfa2a3eb11a748c",
-    "src/worldenergydata/field_development/past_projects.yml": "ccfe6d3c790be6eed7c2c0b7edb878166b3cd6955fd675e31d215ccb1c6c1928"
+    "data/modules/cost/staging/europe-2016-2026.csv": "0605b49a31f5b06a85f95f8039476fe3dbcdc5454924cc87c79df746b22e4289",
+    "src/worldenergydata/field_development/past_projects.yml": "7ac0c02e885d93d23f75b12c2bea5a21f65952a32d548fd1aa51c7f0ca70072a"
   },
   "schema_version": 1,
   "units": "identity links; no monetary quantities"
