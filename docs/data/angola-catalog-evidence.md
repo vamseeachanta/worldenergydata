@@ -80,6 +80,11 @@ An in-memory draft can also be queried locally after building it.
   record ID and source reference against the observations. They rebuild
   supported `part_of` and `phase_of` memberships from that independent registry.
   A development can have field memberships without any direct observations.
+  If a development is withheld, eligible fields keep its name without a
+  membership. In a partial export, only exact development names in the
+  registry can establish supplemental identities from field memberships.
+  For example, withholding `Mafumeira Sul` leaves a separate `Mafumeira-Sul`
+  publishable even though the names produce the same slug.
 - Each bound of a date range can be a year, half-year (`YYYY-H1` or `YYYY-H2`),
   month or calendar day, with ASCII digits. For ordering, the first day of
   the starting period must be on or before the last day of the ending period.

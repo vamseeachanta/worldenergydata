@@ -825,3 +825,61 @@ def test_link_target_requires_typed_inputs(api, inputs):
                 api.storage.link_builder._linked_entity(
                     *args[:index], invalid, *args[index + 1 :]
                 )
+
+
+@pytest.mark.parametrize("registered", ["both", "first", "second"])
+def test_partial_export_with_same_slug_developments(api, inputs, tmp_path, registered):
+    """Withhold registered developments but keep both fields and any real supplement."""
+    cameia, dalia = support.field_rows()[:2]
+    cameia["development"] = "Mafumeira Sul"
+    dalia["development"] = "Mafumeira-Sul"
+    fields = [cameia, dalia]
+    parents = []
+    for which, key, field in [
+        ("first", "ao-dev", cameia),
+        ("second", "ao-second", dalia),
+    ]:
+        if registered in ("both", which):
+            parents.append(
+                dict(
+                    support.field_rows()[-1],
+                    entity_type="development",
+                    entity_id=key,
+                    name=field["development"],
+                )
+            )
+    replace_table(inputs, "field_observations", fields + parents)
+    replace_table(inputs, "milestone_observations", [])
+    full = read_public(api, inputs, tmp_path)
+    assert len(full["relationships"]) == 2
+
+    matrix = support.reviewed_matrix(api.build_integration(*inputs))
+    for decision in matrix:
+        if decision["record_id"].endswith((":ao-dev", ":ao-second")):
+            decision["decision"] = "prohibited"
+    partial = api.public_export(api.build_integration(*inputs, eligibility=matrix))
+    out = tmp_path / "partial"
+    api.write_bundle(partial, out)
+    public = api.read_bundle(out, public_only=True)
+    assert public["evidence"]["field_observations"] == fields
+    dataset = public["manifest"]["dataset_id"]
+    target = f"{dataset}:development:mafumeira-sul"
+    names = {e["entity_id"]: e["primary_name"] for e in public["entities"]}
+    assert names[f"{dataset}:ao-cameia"] == "Cameia"
+    assert names[f"{dataset}:ao-dalia"] == "Dalia"
+    if registered == "both":
+        assert target not in names
+        assert public["relationships"] == []
+    else:
+        retained = dalia if registered == "first" else cameia
+        assert names[target] == retained["development"]
+        (membership,) = public["relationships"]
+        assert membership["subject_entity_id"] == f"{dataset}:{retained['entity_id']}"
+        assert membership["object_entity_id"] == target
+
+
+def test_field_development_filter_requires_a_set_of_names(api):
+    evidence = support.evidence_tables([])
+    for value in (*NON_TEXT, None, "Alpha", {" "}, {None}, {np.int32(1)}):
+        with pytest.raises(ValueError, match="development"):
+            api.supplement_registry("synthetic", evidence, [], field_developments=value)
