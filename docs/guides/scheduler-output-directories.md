@@ -1,6 +1,10 @@
 # Scheduler output directories
 
-Scheduled refreshes receive a resolved `output_dir` before the adapter runs.
+Scheduled refreshes receive an absolute `output_dir` before the adapter runs.
+The scheduler preserves symbolic links and junctions in the configured path
+so adapters can check the destination before writing. For example,
+`canada_offshore_refresh` rejects a linked cache directory before downloading
+reports, including when a data-root override relocates the cache.
 Payloads, freshness metadata and scheduler manifests therefore share a root,
 including when the scheduler starts from a different working directory.
 Successful runs retain timestamped payload copies without changing the stable
@@ -111,3 +115,8 @@ coefficients or acceptance limits enter this filesystem contract.
 The requirements and naming convention come from issue #271 and
 `docs/plans/2026-05-04-issue-271-scheduler-output-dir.md`. Linked issues #264,
 #266, #267 and #273 describe source-readiness work outside this path contract.
+
+## Continual improvement
+
+Exercise new destination safeguards through the registered scheduler with both
+the shipped path and data-root overrides.
