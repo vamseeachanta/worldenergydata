@@ -16,6 +16,12 @@ basis in ``fx_basis.FRB_H10_AUD_USD``). Its markup, observed on 2026-12-26:
 The reader takes page text the caller fetched; it makes no request and
 commits no rate. It refuses a page whose AUD row or footnote does not carry
 the USD-per-AUD quote, rather than inverting a rate.
+
+Only displayed text is read: comments and the content of ``script``,
+``style``, ``template`` and ``title`` elements, and of elements marked
+``hidden`` or styled ``display: none`` / ``visibility: hidden``, are skipped
+everywhere (table, footnote, release date). A header or AUSTRALIA row that
+carries such hidden content is refused as ambiguous rather than read.
 """
 
 import re
@@ -27,6 +33,12 @@ from math import isfinite
 G5_TABLE_TITLE = "Foreign Exchange Rates -- G.5 Monthly"
 USD_PER_UNIT_FOOTNOTE = "U.S. dollars per currency unit"
 NO_DATA = "ND"
+AUD_COUNTRY = "AUSTRALIA"
+USD_PER_UNIT_MARKER = "*"
+_NOT_DISPLAYED = ("script", "style", "template", "title")
+_VOID = frozenset(
+    "area base br col embed hr img input link meta source track wbr".split()
+)
 
 
 @dataclass(frozen=True)
@@ -44,7 +56,12 @@ def read_g5_usd_per_aud(html: str) -> G5Rates:
     """Read the Australian dollar row of a G.5 monthly release page.
 
     Args:
-        html: Text of the G.5 release page, as fetched by the caller.
+        html: Text of the G.5 release page, as fetched by the caller. The
+            accepted domain is ``str`` (page text) only: ``None``, booleans,
+            NumPy booleans, numbers (NaN included), NumPy integers and
+            ``np.timedelta64``, dates, times, complex values, bytes and
+            masked entries are refused; text that is not a G.5 page (empty,
+            ``"nan"``, truncated markup) fails the table checks.
 
     Returns:
         ``G5Rates`` with ``YYYY-MM`` -> USD per AUD for each numeric month,
@@ -52,10 +69,13 @@ def read_g5_usd_per_aud(html: str) -> G5Rates:
         date as ``YYYY-MM-DD`` when the page states one.
 
     Raises:
-        ValueError: not the G.5 monthly table, no AUD row, an AUD row
-            without the asterisk, no USD-per-unit footnote, an unreadable
-            month header, a cell count unlike the header, or a rate that is
-            not a finite positive number.
+        ValueError: not page text, not the G.5 monthly table, not exactly one
+            row labelled ``AUSTRALIA``, an AUD row whose marker is not the
+            footnote's USD-per-unit marker ``*``, no single USD-per-unit
+            footnote, hidden content in the header or AUD row, an unreadable
+            month header, a cell count unlike the header, a rate that is not
+            a finite positive number, or two different displayed release
+            dates.
     """
     if not isinstance(html, str):
         raise ValueError("html must be the page text")
@@ -65,22 +85,36 @@ def read_g5_usd_per_aud(html: str) -> G5Rates:
     if not parser.found_table:
         raise ValueError(f"No table titled {G5_TABLE_TITLE!r}: not the G.5 page")
     note = " ".join("".join(parser.footnote).split())
-    if not re.match(r"\*\s*" + re.escape(USD_PER_UNIT_FOOTNOTE) + r"(?:\.|$)", note):
-        raise ValueError(
-            f"No footnote '*  {USD_PER_UNIT_FOOTNOTE}': the AUD quote is not established"
-        )
+    _require_usd_per_unit_footnote(note)
+    if parser.header_hidden:
+        raise ValueError("G.5 header carries hidden content: ambiguous, refused")
 
     months = [_month_key(text) for text in parser.header[2:]]
     if not months:
         raise ValueError("No month columns in the G.5 table header")
-    aud = [row for row in parser.rows if row and "AUSTRALIA" in row[0].upper()]
+    aud = [
+        (row, hidden)
+        for row, hidden in zip(parser.rows, parser.row_hidden)
+        if row and _country(row[0])[1] == AUD_COUNTRY
+    ]
     if len(aud) != 1:
-        raise ValueError(f"Expected one AUSTRALIA row, found {len(aud)}")
-    row = aud[0]
-    if not row[0].lstrip().startswith("*"):
+        raise ValueError(f"Expected one {AUD_COUNTRY} row, found {len(aud)}")
+    row, hidden = aud[0]
+    if hidden:
+        raise ValueError(
+            "AUSTRALIA row carries hidden content: the displayed rate is "
+            "ambiguous, refused"
+        )
+    marker = _country(row[0])[0]
+    if not marker:
         raise ValueError(
             "AUSTRALIA row has no asterisk: the rate would be AUD per USD, "
             "not USD per AUD; refused rather than inverted"
+        )
+    if marker != USD_PER_UNIT_MARKER:
+        raise ValueError(
+            f"AUSTRALIA row marker {marker!r} is not the USD-per-unit marker "
+            f"{USD_PER_UNIT_MARKER!r} of the footnote: refused"
         )
     if len(row) != len(parser.header):
         raise ValueError(
@@ -99,26 +133,30 @@ def read_g5_usd_per_aud(html: str) -> G5Rates:
             continue
         rates[month] = _rate(cell, month)
     return G5Rates(
-        release_date=_release_date(html),
+        release_date=_release_date("".join(parser.text)),
         rates=rates,
         no_data_months=tuple(no_data),
     )
 
 
 class _G5TableParser(HTMLParser):
-    """Collect the G.5 rows and the note immediately following the table."""
+    """Collect displayed G.5 rows, the note after the table and page text."""
 
     def __init__(self) -> None:
-        super().__init__()
+        super().__init__(convert_charrefs=True)
         self.found_table = False
         self.header: list[str] = []
+        self.header_hidden = False
         self.rows: list[list[str]] = []
+        self.row_hidden: list[bool] = []
         self.footnote: list[str] = []
+        self.text: list[str] = []
         self._after_table = False
         self._ignored: list[str] = []
         self._in_table = False
         self._in_head = False
         self._row: list[str] | None = None
+        self._row_has_hidden = False
         self._cell: list[str] | None = None
 
     def handle_starttag(self, tag, attrs):
@@ -126,17 +164,15 @@ class _G5TableParser(HTMLParser):
             if tag == self._ignored[-1]:
                 self._ignored.append(tag)
             return
+        if _not_displayed(tag, attrs):
+            if self._row is not None:
+                self._row_has_hidden = True
+            if tag not in _VOID:
+                self._ignored.append(tag)
+            return
         if self._after_table:
-            attributes = dict(attrs)
-            style = attributes.get("style") or ""
             if tag == "table":
                 self._after_table = False
-            elif (
-                tag in ("script", "style", "template")
-                or "hidden" in attributes
-                or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", style, re.I)
-            ):
-                self._ignored.append(tag)
             return
         if tag == "table" and not self.found_table:
             if (dict(attrs).get("title") or "").strip() == G5_TABLE_TITLE:
@@ -147,6 +183,7 @@ class _G5TableParser(HTMLParser):
             self._in_head = True
         elif tag == "tr":
             self._row = []
+            self._row_has_hidden = False
         elif tag in ("th", "td") and self._row is not None:
             self._cell = []
 
@@ -165,8 +202,10 @@ class _G5TableParser(HTMLParser):
         elif tag == "tr" and self._row is not None:
             if self._in_head:
                 self.header = self._row
+                self.header_hidden = self._row_has_hidden
             else:
                 self.rows.append(self._row)
+                self.row_hidden.append(self._row_has_hidden)
             self._row = None
         elif tag == "thead":
             self._in_head = False
@@ -177,10 +216,42 @@ class _G5TableParser(HTMLParser):
     def handle_data(self, data):
         if self._ignored:
             return
+        self.text.append(data)
         if self._after_table and (self.footnote or data.strip()):
             self.footnote.append(data)
         elif self._cell is not None:
             self._cell.append(data)
+
+
+def _not_displayed(tag: str, attrs) -> bool:
+    attributes = dict(attrs)
+    style = attributes.get("style") or ""
+    return (
+        tag in _NOT_DISPLAYED
+        or "hidden" in attributes
+        or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", style, re.I)
+        is not None
+    )
+
+
+def _country(label: str) -> tuple[str, str]:
+    """Split a country cell into its footnote marker and normalized name."""
+    match = re.fullmatch(r"(\**)\s*(.*)", " ".join(label.split()))
+    return match.group(1), match.group(2).upper()
+
+
+def _require_usd_per_unit_footnote(note: str) -> None:
+    """Require the note to define the ``*`` marker once, as USD per unit."""
+    definitions = re.findall(r"(\*+)\s*([^*]*)", note)
+    star = [text for marker, text in definitions if marker == USD_PER_UNIT_MARKER]
+    if (
+        not note.startswith(USD_PER_UNIT_MARKER)
+        or len(star) != 1
+        or not re.match(re.escape(USD_PER_UNIT_FOOTNOTE) + r"(?:\.|$)", star[0].strip())
+    ):
+        raise ValueError(
+            f"No footnote '*  {USD_PER_UNIT_FOOTNOTE}': the AUD quote is not established"
+        )
 
 
 def _month_key(text: str) -> str:
@@ -199,8 +270,15 @@ def _rate(cell: str, month: str) -> float:
     return value
 
 
-def _release_date(html: str) -> str | None:
-    match = re.search(r"Release Date:\s*([A-Z][a-z]+ [0-9]{1,2}, [0-9]{4})", html)
-    if match is None:
-        return None
-    return datetime.strptime(match.group(1), "%B %d, %Y").strftime("%Y-%m-%d")
+def _release_date(text: str) -> str | None:
+    """Release date from the displayed page text; two different dates refuse."""
+    found = {
+        datetime.strptime(date, "%B %d, %Y").strftime("%Y-%m-%d")
+        for date in re.findall(
+            r"Release Date:\s*([A-Z][a-z]+ [0-9]{1,2}, [0-9]{4})",
+            " ".join(text.split()),
+        )
+    }
+    if len(found) > 1:
+        raise ValueError(f"Conflicting displayed release dates {sorted(found)}")
+    return found.pop() if found else None
