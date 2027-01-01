@@ -113,6 +113,14 @@ def test_project_key_unique_and_present(name):
     assert not dupes, dupes
 
 
+def test_nbp_phase_four_field_name():
+    # ONGC renamed D-1 after N B Prasad. Bassein & Satellites manages the field.
+    _, rows = _rows("asia-pacific-caspian-2016-2026.csv")
+    assert "NBP (N B Prasad-D1) field 4th phase development" in {
+        row["PROJECT"] for row in rows
+    }
+
+
 def test_project_key_unique_across_tranches():
     seen: dict[str, str] = {}
     clashes = []
