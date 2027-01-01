@@ -136,11 +136,24 @@ class StructuredFormatter(logging.Formatter):
         }
 
 
+# Keys that logging.Logger.makeRecord refuses in ``extra``: every attribute
+# a LogRecord sets for itself, plus "message" and "asctime".
+_RESERVED_RECORD_KEYS = frozenset(
+    logging.LogRecord("", logging.INFO, "", 0, "", (), None).__dict__
+) | {"message", "asctime"}
+
+_RESERVED_KEY_PREFIX = "wed_"
+
+
 class LoggerAdapter(logging.LoggerAdapter):
     """
     Logger adapter that supports structured logging with persistent context.
 
     Allows setting context that will be included in all log messages.
+    Context or ``extra`` keys that clash with a LogRecord attribute (for
+    example ``"module"`` or ``"name"``) are passed to the record as
+    ``"wed_<key>"``. If that key is already in use, repeat the prefix until
+    both values have distinct keys.
     """
 
     def process(
@@ -151,11 +164,16 @@ class LoggerAdapter(logging.LoggerAdapter):
         Python 3.10 logging reference, LoggerAdapter: messages can be arbitrary
         objects and keyword arguments can be mutable mappings other than dict.
         """
-        # Merge adapter's extra with call-specific extra
-        extra = kwargs.get("extra", {})
-        if self.extra:
-            extra = {**self.extra, **extra}
-        kwargs["extra"] = extra
+        # Merge first so call-specific values override matching context keys.
+        extra = {**(self.extra or {}), **(kwargs.get("extra") or {})}
+        record_extra = {}
+        for key, value in extra.items():
+            if key in _RESERVED_RECORD_KEYS:
+                # Check all caller keys, including those later in the mapping.
+                while key in extra:
+                    key = f"{_RESERVED_KEY_PREFIX}{key}"
+            record_extra[key] = value
+        kwargs["extra"] = record_extra
         return msg, kwargs
 
 
@@ -260,7 +278,9 @@ def get_module_logger(
         component: Optional component within the module (e.g., "data", "analysis")
 
     Returns:
-        LoggerAdapter instance
+        LoggerAdapter instance. Its context is ``{"module": module_name,
+        "component": component}``. Records normally carry the module as
+        ``wed_module`` because ``module`` is a LogRecord attribute.
 
     Example:
         logger = get_module_logger("bsee", "data")
