@@ -128,8 +128,9 @@ by the selector. It reads NUL-separated name-status output and preserves spaces,
 tabs and newlines in paths. File mode accepts name-only lines or tab-separated
 name-status records. Both forms decode Git’s quoted paths. Ref mode and
 Git-quoted file input use UTF-8 with `surrogateescape` to preserve undecodable
-bytes. For example, Git quotes a lone `0xe9` byte as `\351`. The explainer
-displays it as `\udce9` and includes the path in test selection.
+bytes. For example, Git quotes a lone `0xe9` byte as `\351`. The selector uses
+the original byte for matching. The explainer displays it as `\udce9` in
+paths, target lists and shard names so the entire report is valid UTF-8.
 Add `--json` to parse a JSON list such as
 `[{"status":"D","paths":["src/worldenergydata/testing/old.py"]}]` instead.
 Use explicit JSON mode for filenames containing tabs or newlines; a leading

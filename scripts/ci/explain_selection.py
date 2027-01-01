@@ -166,7 +166,9 @@ def explain(changes: list[dict], root: Path, *, mode: str = "pr") -> dict:
 
 
 def render(result: dict) -> str:
-    """Format an explain() result, escaping undecodable bytes for UTF-8 output."""
+    """Format the result dictionary from explain() as UTF-8-safe text."""
+    if not isinstance(result, dict):
+        raise TypeError("result must be an explain() dictionary")
     lines = [f"mode={result['mode']}"]
     for row in result["paths"]:
         path = row["path"]
@@ -189,7 +191,9 @@ def render(result: dict) -> str:
     )
     for shard in result["matrix"]["include"]:
         lines.append(f"  {shard['name']} [{shard['mode']}]: {shard['targets']}")
-    return "\n".join(lines) + "\n"
+    # A byte from a filename can also appear in a target or a shard name.
+    report = "\n".join(lines) + "\n"
+    return report.encode("utf-8", errors="backslashreplace").decode("utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -176,6 +176,57 @@ def test_non_utf8_git_path_preserves_mixed_selection(tree, capsys, monkeypatch):
 
 
 @pytest.mark.skipif(os.name != "posix", reason="requires byte filenames")
+@pytest.mark.parametrize(
+    "path,target,shard",
+    [
+        (
+            b"tests/modules/field_development/test_catalog_qu\xe9bec.py",
+            r"tests/modules/field_development/test_catalog_qu\udce9bec.py",
+            r"modules-field_development-test_catalog_qu\udce9bec.py",
+        ),
+        (
+            b"tests/unit/qu\xe9bec/test_a.py",
+            r"tests/unit/qu\udce9bec",
+            r"unit-qu\udce9bec",
+        ),
+    ],
+)
+def test_non_utf8_selected_target_renders_as_utf8(tree, path, target, shard):
+    file = tree / os.fsdecode(path)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.touch()
+    script = load()
+    quoted = '"' + path.replace(b"\xe9", b"\\351").decode("ascii") + '"'
+    result = script.explain(script.parse_lines(quoted), tree)
+
+    rendered = script.render(result)
+    rendered.encode("utf-8")
+    assert f"targets=tests/contracts {target}\n" in rendered
+    assert f"xdist=tests/contracts {target}\n" in rendered
+    assert f"  {shard} [xdist]: {target}\n" in rendered
+
+
+def test_render_requires_explanation_dict():
+    import numpy as np
+
+    script = load()
+    for value in (
+        np.int32(1),
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        1j,
+        "invalid",
+    ):
+        with pytest.raises(TypeError):
+            script.render(value)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="requires byte filenames")
 def test_non_utf8_git_refs_match_quoted_diff(tree, git):
     path = b"tests/unit/beta/test_qu\xe9bec.py"
     (tree / os.fsdecode(path)).touch()
