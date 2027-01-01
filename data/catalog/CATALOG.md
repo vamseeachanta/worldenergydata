@@ -104,7 +104,7 @@ Historical counts come from earlier inventories.
 | `cost/curated/project_asset_requirements.csv` | 8 | draft | unknown |
 | `cost/curated/project_cost_statements.csv` | 19 | draft | stale 2026-07-15 |
 | `cost/curated/project_field_crosswalk.csv` | 268 | draft | unknown |
-| `cost/curated/sanctioned_project_cost_years.csv` | 10 | draft | unknown |
+| `cost/curated/sanctioned_project_cost_years.csv` | 12 | draft | unknown |
 | `cost/curated/sanctioned_projects.csv` | 80 | draft | stale 2026-07-15 |
 | `cost/curated/sanctioned_projects_2026.csv` | 83 | draft | stale 2026-07-15 |
 | `cost/curated/unit_rates.csv` | 32 | draft | stale 2026-07-15 |
@@ -123,6 +123,8 @@ Historical counts come from earlier inventories.
 | `facility_specs/curated/spar_basic_info.csv` | not established | draft / withheld | unknown |
 | `facility_specs/curated/spar_riser_info.csv` | not established | draft / withheld | unknown |
 | `facility_specs/curated/tlp_basic_info.csv` | not established | draft / withheld | unknown |
+| `field_development/norway/fields.csv` | 142 | draft | current 2026-12-29 |
+| `field_development/norway/investment_yearly.csv` | 3,650 | draft | current 2026-12-29 |
 | `fields_international/curated/fields.csv` | 73 | draft | current 2026-12-16 |
 | `frontier_basins/curated/frontier_discoveries.csv` | 51 | draft | stale 2026-06-26 |
 | `hse/equipment_failures/offshore_equipment_failures.csv` | 477 | draft | current 2026-12-19 |
@@ -477,3 +479,7 @@ Historical counts come from earlier inventories.
 | `vessel_fleet/raw/xls_historical/floaters.parquet` | not established | draft / historical | unknown |
 
 </details>
+
+## Continual improvement
+
+Track changes in coverage and source vintages across successive releases.

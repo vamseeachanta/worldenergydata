@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from worldenergydata.field_development.landman import PENDING_ATTRS, build_landman
 
 FACTS = {
@@ -70,3 +72,19 @@ def test_lease_normalization():
     }
     lm = build_landman(FACTS, ["OCS-G 25806"], ["KC872"], rows, 959)
     assert lm["leases"][0]["water_depth_ft"] == 6800
+
+
+@pytest.mark.parametrize("shares", [[60, 60], [101], [True]])
+def test_impossible_field_ownership(shares):
+    with pytest.raises(ValueError, match="working interest"):
+        build_landman(
+            {"working_interest": [{"wi": x} for x in shares]}, [], [], {}, 959
+        )
+
+
+def test_rounded_field_shares():
+    facts = {"working_interest": [{"wi": x} for x in (33.34, 33.34, 33.33)]}
+    assert (
+        build_landman(facts, [], [], {}, 959)["working_interest"]
+        == facts["working_interest"]
+    )
