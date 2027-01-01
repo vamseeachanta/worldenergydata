@@ -8,10 +8,10 @@ Writes ``data/modules/cost/curated/cost_component_timeseries.csv`` and
 ``sanctioned_projects.csv`` from the imported research records, then appends the
 FRED reference series (CPI / PPI / Brent / WTI) pulled live.
 On reruns, keep hand-curated records and add only missing seed entries.
-Within a series and source, a sourced row can match one seed by quote or
-value in the same segment. Across different or missing segment labels,
-the quote and value must together identify a unique seed. Currency and
-figure type do not split a series here.
+Within a series and source, a unique quote and page identify a seed even
+after a rate or segment correction. A quote and rate also survive a page
+edit. For remaining rows, match a unique quote or rate within the same
+normalized segment. Currency and figure type do not split a series here.
 Only real prices distinguish basis years. Unsourced rows never replace seeds.
 Only fetched FRED series-years replace existing observations.
 
@@ -66,6 +66,7 @@ from pandas.api.types import is_float, is_integer
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
+from worldenergydata.common.fields_registry import normalize_name  # noqa: E402
 from worldenergydata.cost.timeseries.dataset import (  # noqa: E402
     SANCTIONED_CSV,
     TIMESERIES_CSV,
@@ -141,9 +142,10 @@ def _observation_key(row: CostObservation) -> tuple:
 def main() -> int:
     """Reseed from validated cost records and CSVs with the required headers.
 
-    Takes no arguments. Existing files may have no rows. Segment labels are
-    optional text and the entire column may be blank. A missing file is
-    seeded from scratch.
+    Takes no arguments. Validate held, research and reference observations
+    with _observation_key before writing. Segment labels are optional text.
+    Compare them without case or punctuation and keep the original spelling.
+    Empty files and a wholly blank segment column are accepted.
     """
     curated = curated_dir(PROJECT_ROOT)
 
@@ -174,38 +176,37 @@ def main() -> int:
         missing[_observation_key(row)].append(row)
 
     held = []
-    sourced = []
+    pending = []
     for row in existing:
         key = _observation_key(row)
         if (row.component, row.source_url, row.year) in replaced:
             continue
         held.append(row)
-        if row.provenance is Provenance.SOURCED and key in missing:
-            sourced.append((row, missing[key]))
-
-    # Resolve explicit segments first without changing the curated output order.
-    for row, group in sorted(sourced, key=lambda pair: pair[0].segment is None):
-        candidates = [
+        group = missing.get(key)
+        if row.provenance is not Provenance.SOURCED or not group:
+            continue
+        # Resolve citations before a rate-only match can take their seed.
+        cited = [
             r
             for r in group
-            if r.segment == row.segment
+            if r.quoted_text == row.quoted_text
+            and (r.page_reference == row.page_reference or r.value == row.value)
+        ]
+        if len(cited) == 1:
+            group.remove(cited[0])
+        else:
+            pending.append((row, group))
+
+    for row, group in pending:
+        segment = normalize_name(row.segment or "")
+        matches = [
+            r
+            for r in group
+            if normalize_name(r.segment or "") == segment
             and (r.quoted_text == row.quoted_text or r.value == row.value)
         ]
-        if candidates:
-            # A quote can survive a rate correction, and vice versa.
-            match = max(
-                candidates,
-                key=lambda r: (r.quoted_text == row.quoted_text, r.value == row.value),
-            )
-            group.remove(match)
-        else:
-            exact = [
-                r
-                for r in group
-                if r.quoted_text == row.quoted_text and r.value == row.value
-            ]
-            if len(exact) == 1:
-                group.remove(exact[0])
+        if len(matches) == 1:
+            group.remove(matches[0])
     research_rows = held + [r for group in missing.values() for r in group]
 
     project_path = curated / SANCTIONED_CSV

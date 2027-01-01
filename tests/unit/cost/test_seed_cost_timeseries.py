@@ -190,16 +190,59 @@ def test_reclassified_segment_keeps_one_rate(offline_seed, rate, segment, expect
         assert result == rows
 
 
+@pytest.mark.parametrize("segment", ["Benign", "deepwater", None])
+def test_reclassified_rate_keeps_the_corrected_quarter(offline_seed, segment):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    component = CostComponent.RIG_DAY_RATE_SEMI
+    row = next(
+        r
+        for r in rows
+        if r.component == component and r.year == 2016 and r.segment == "benign"
+    )
+    # The same report row quotes both Q1 and Q2. Use Q1 for both segments.
+    assert row.value == 221000
+    rows[rows.index(row)] = row.model_copy(
+        update={
+            "segment": segment,
+            "value": np.int32(320000),
+            "notes": "Use Q1 2016 to match Harsh Environment.",
+        }
+    )
+    write_timeseries_csv(rows, path)
+
+    for _ in range(2):
+        assert seed.main() == 0
+        result = read_timeseries_csv(path)
+        assert annual_means(result, component)[2016] == (361000 + 320000) / 2
+        assert result == rows
+
+
+def test_equivalent_segment_spelling_allows_a_quote_edit(offline_seed):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    row = next(
+        r for r in rows if r.segment == "harsh_environment" and r.value == 416000
+    )
+    rows[rows.index(row)] = row.model_copy(
+        update={"segment": "Harsh Environment", "quoted_text": "$416,000"}
+    )
+    write_timeseries_csv(rows, path)
+
+    assert seed.main() == 0
+    assert read_timeseries_csv(path) == rows
+
+
+@pytest.mark.parametrize("segment", [None, "other"])
 @pytest.mark.parametrize(
-    "edit",
+    "edit, restore",
     [
-        {"segment": None, "quoted_text": "Other fixture"},
-        {"segment": None, "value": 396000},
-        {"segment": "other", "quoted_text": "Other fixture"},
-        {"segment": "other", "value": 396000},
+        ({"quoted_text": "Other fixture"}, True),
+        ({"value": 396000, "page_reference": "Other page"}, True),
+        ({"value": 396000}, False),
     ],
 )
-def test_segment_fallback_preserves_distinct_fixtures(offline_seed, edit):
+def test_reclassified_fixture_identity(offline_seed, segment, edit, restore):
     _, tmp_path, rows = offline_seed
     path = tmp_path / seed.TIMESERIES_CSV
     component = CostComponent.RIG_DAY_RATE_SEMI
@@ -207,13 +250,15 @@ def test_segment_fallback_preserves_distinct_fixtures(offline_seed, edit):
     encourage = next(r for r in rows if r.component == component and r.value == 416000)
     rows.remove(enabler)
     rows.remove(encourage)
-    other = enabler.model_copy(update=edit)
+    other = enabler.model_copy(update={"segment": segment, **edit})
     held = encourage.model_copy(update={"segment": None})
     write_timeseries_csv([*rows, other, held], path)
 
     assert seed.main() == 0
     result = read_timeseries_csv(path)
-    assert result.count(enabler) == result.count(other) == result.count(held) == 1
+    # A new rate with Enabler's exact citation is a correction to Enabler.
+    assert result.count(enabler) == int(restore)
+    assert result.count(other) == result.count(held) == 1
     assert encourage not in result
 
 
