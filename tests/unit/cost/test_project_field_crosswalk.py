@@ -678,8 +678,33 @@ def test_manifest_fails_when_an_input_changes_mid_build(api, tmp_path, monkeypat
         api.build_manifest(root)
 
 
-@pytest.mark.parametrize("scope", [None, [], ["Tiber"], ["Guad"]])
-def test_partial_limitation_requires_matching_scope(api, tmp_path, scope):
+TIBER_SUFFIX = (
+    " Partial field coverage: Tiber is mapped, Guadalupe is absent from the catalog."
+)
+
+
+@pytest.mark.parametrize(
+    "scope,suffix",
+    [
+        (None, None),
+        ([], None),
+        (["Tiber"], None),
+        (["Guad"], None),
+        # Review round 2: a coverage label is not uncovered scope.
+        (["partial"], None),
+        (["Partial field coverage"], None),
+        (["coverage"], None),
+        # Review round 2: the linked field is named after the declaration.
+        (["tiber"], TIBER_SUFFIX),
+        (["Tiber-Guadalupe"], None),
+        # Named in the limitation but outside the held project scope.
+        (["catalog"], None),
+        (["Guadalupe", "catalog"], None),
+        # A name is not unmapped scope without a partial-coverage declaration.
+        (["Guadalupe"], " Guadalupe is absent."),
+    ],
+)
+def test_partial_limitation_requires_matching_scope(api, tmp_path, scope, suffix):
     _, rows = api.read_csv(ROOT / api.CROSSWALK)
     row = next(r for r in rows if r["PROJECT"] == "Tiber-Guadalupe")
     evidence = json.loads(row["EVIDENCE"])
@@ -687,6 +712,8 @@ def test_partial_limitation_requires_matching_scope(api, tmp_path, scope):
         del evidence["unmapped_scope"]
     else:
         evidence["unmapped_scope"] = scope
+    if suffix is not None:
+        evidence["limitation"] = api.LIMITATION + suffix
     row["EVIDENCE"] = json.dumps(evidence)
     candidate = tmp_path / "candidate.csv"
     write_csv(candidate, api.COLUMNS, rows)
@@ -721,3 +748,59 @@ def test_phase_labels_prevent_operator_block_links(api, projects, fields, suffix
     row = link(PROJECT=name, MATCH_METHOD="operator_block", CONFIDENCE="medium")
     with pytest.raises(ValueError, match="unsupported deterministic match"):
         api.validate_crosswalk([row], [project], fields)
+
+
+@pytest.mark.parametrize("scope", [["Guadalupe"], ["guadalupe"], [" GUADALUPE "]])
+def test_held_partial_scope_passes_in_any_case(api, tmp_path, scope):
+    _, rows = api.read_csv(ROOT / api.CROSSWALK)
+    row = next(r for r in rows if r["PROJECT"] == "Tiber-Guadalupe")
+    evidence = json.loads(row["EVIDENCE"])
+    evidence["unmapped_scope"] = scope
+    row["EVIDENCE"] = json.dumps(evidence)
+    candidate = tmp_path / "candidate.csv"
+    write_csv(candidate, api.COLUMNS, rows)
+    assert api.validate_repository(ROOT, candidate)["partial"] == 1
+
+
+def _partial_link(api, scope, project="Example A North"):
+    projects = [
+        dict(
+            project_id="cost-a",
+            name=project,
+            sources=["curated/example.csv#PROJECT=Example A"],
+        )
+    ]
+    row = link(PROJECT=project, MATCH_METHOD="manual", CONFIDENCE="medium")
+    evidence = json.loads(row["EVIDENCE"])
+    evidence["limitation"] = (
+        api.LIMITATION + " Partial field coverage: North is absent; no ID."
+    )
+    evidence["unmapped_scope"] = scope
+    row["EVIDENCE"] = json.dumps(evidence)
+    return row, projects
+
+
+@pytest.mark.parametrize(
+    "scope,message",
+    [
+        (["North"], None),
+        (["Example A"], "unmapped scope"),
+        (["Alias A"], "unmapped scope"),
+        (["partial"], "unmapped scope"),
+        ([True], "invalid evidence unmapped scope"),
+        ([None], "invalid evidence unmapped scope"),
+        ([1.5], "invalid evidence unmapped scope"),
+        ([" "], "invalid evidence unmapped scope"),
+        ("North", "invalid evidence unmapped scope"),
+        ({"North": 1}, "invalid evidence unmapped scope"),
+    ],
+)
+def test_unmapped_scope_excludes_linked_fields_and_labels(api, fields, scope, message):
+    row, projects = _partial_link(api, scope)
+    if scope == ["Alias A"]:
+        projects[0]["name"] = row["PROJECT"] = "Example A Alias A North"
+    if message is None:
+        assert api.validate_crosswalk([row], projects, fields)["partial"] == 1
+    else:
+        with pytest.raises(ValueError, match=message):
+            api.validate_crosswalk([row], projects, fields)

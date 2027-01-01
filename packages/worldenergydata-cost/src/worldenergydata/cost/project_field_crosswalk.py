@@ -42,6 +42,7 @@ COLUMNS = (
     "REASON",
 )
 LIMITATION = "Field identity only; project scope retained; no cost allocation or scope equivalence."
+PARTIAL = "partial field coverage"
 
 
 def _require(condition, message):
@@ -349,16 +350,44 @@ def _evidence(row, project):
     )
     if expected:
         detail = _norm(evidence["limitation"].removeprefix(LIMITATION))
-        if "partial field coverage" in detail:
-            _require(unmapped, "missing unmapped scope for partial field coverage")
+        _, declared, uncovered = detail.partition(PARTIAL)
         _require(
-            all(
-                re.search(rf"(?<!\w){re.escape(_norm(s))}(?!\w)", detail)
-                for s in unmapped
-            ),
+            unmapped or not declared,
+            "missing unmapped scope for partial field coverage",
+        )
+        _require(
+            declared or not unmapped,
+            "unmapped scope without a partial field coverage declaration",
+        )
+        _require(
+            all(_mentions(uncovered, s) for s in unmapped),
             "unmapped scope missing from limitation",
         )
+        _require(
+            all(_mentions(project["name"], s) for s in unmapped),
+            "unmapped scope is not part of the project name",
+        )
     return evidence
+
+
+def _mentions(text, name):
+    """True when ``name`` occurs in ``text`` as whole words (case/space-insensitive)."""
+    return bool(re.search(rf"(?<!\w){re.escape(_norm(name))}(?!\w)", _norm(text)))
+
+
+def _reject_mapped_scope(unmapped, linked):
+    """Refuse an unmapped name that names, or is named by, a linked catalog field."""
+    for name in unmapped:
+        for field in linked:
+            for label in (field["name"], *field.get("aliases", [])):
+                _require(
+                    isinstance(label, str) and label.strip(),
+                    "invalid linked field label",
+                )
+                _require(
+                    not (_mentions(label, name) or _mentions(name, label)),
+                    "unmapped scope names a linked field: " + name,
+                )
 
 
 def validate_crosswalk(rows, projects, fields):
@@ -410,7 +439,7 @@ def validate_crosswalk(rows, projects, fields):
         evidence = _evidence(row, project_index[pid])
         if fid and evidence.get("unmapped_scope"):
             partial.add(pid)
-        groups[pid].append(row)
+        groups[pid].append((row, evidence))
     _require(
         set(groups) == set(project_index),
         "missing crosswalk projects: "
@@ -418,7 +447,10 @@ def validate_crosswalk(rows, projects, fields):
     )
     mapped = 0
     for pid, links in groups.items():
-        ids = {r["CATALOG_FIELD_ID"] for r in links}
+        ids = {r["CATALOG_FIELD_ID"] for r, _ in links}
+        linked = [field_index[i] for i in sorted(ids - {""})]
+        for _, evidence in links:
+            _reject_mapped_scope(evidence.get("unmapped_scope", []), linked)
         _require(not ("" in ids and len(ids) > 1), "mixed mapped/unmapped project")
         expected = set(match_project(project_index[pid], fields)["field_ids"])
         _require(
