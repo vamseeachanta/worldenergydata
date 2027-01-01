@@ -1,10 +1,12 @@
 # Scheduler output directories
 
-Scheduled refreshes receive an absolute `output_dir` before the adapter runs.
-The scheduler preserves symbolic links and junctions in the configured path
-so adapters can check the destination before writing. For example,
-`canada_offshore_refresh` rejects a linked cache directory before downloading
-reports, including when a data-root override relocates the cache.
+Before each attempt, the scheduler rejects a symlink or junction at the
+selected `output_dir` or its `runs` directory. The adapter never runs in
+that case, so the previous payloads, freshness metadata and success manifest
+stay intact. This applies to absolute paths, relative paths and data-root
+overrides. A link higher up the path, such as a mounted data root, is allowed.
+
+Adapters receive the absolute path of the selected directory.
 Payloads, freshness metadata and scheduler manifests therefore share a root,
 including when the scheduler starts from a different working directory.
 Successful runs retain timestamped payload copies without changing the stable
@@ -118,5 +120,5 @@ The requirements and naming convention come from issue #271 and
 
 ## Continual improvement
 
-Exercise new destination safeguards through the registered scheduler with both
-the shipped path and data-root overrides.
+Keep testing new adapters through the registered scheduler with both the
+shipped path and data-root overrides.
