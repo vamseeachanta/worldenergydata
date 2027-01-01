@@ -342,6 +342,36 @@ def test_apply_run_checks_arguments_and_inventory_counts():
     assert type(row["record_count"]) is int
 
 
+@pytest.mark.parametrize(
+    "name,total,interval,day",
+    [("wind", 77_839, 92, "2027-03-21"), ("oil_price", 800, 31, "2027-01-19")],
+)
+def test_zero_checkout_count_keeps_saved_evidence_and_ages_it(
+    tmp_path, name, total, interval, day
+):
+    save(
+        tmp_path,
+        name,
+        last_refresh="2026-12-18",
+        record_count=total,
+        refresh_interval_days=interval,
+    )
+    folder = tmp_path / "data/modules" / name
+    folder.mkdir(parents=True)
+    (folder / "_metadata.json").write_text(
+        json.dumps(dict(last_refresh="2026-12-30", record_count=0))
+    )
+    now = datetime.fromisoformat(day).replace(tzinfo=timezone.utc)
+    for card in (
+        scorecard.read_scorecard(tmp_path, now=now),
+        scorecard.build_scorecard(tmp_path, day),
+    ):
+        row = card["modules"][name]
+        assert row["record_count"] == total
+        assert row["last_refresh"] == "2026-12-18"
+        assert row["freshness_status"] == "stale"
+
+
 def test_newer_checkout_metadata_replaces_saved_run_for_both_readers(tmp_path):
     save(
         tmp_path,

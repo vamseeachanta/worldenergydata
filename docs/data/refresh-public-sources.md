@@ -31,8 +31,11 @@ published total. If a job supplies an inventory, it must list the complete
 cost index or all configured EIA feeds. Both readers ignore an empty or
 partial list, including its date and headers.
 
-For wind and oil price, checkout metadata can supply a count when there is
-no manifest and the check date is at least as recent as the saved date.
+For wind and oil price, checkout metadata can replace the saved count and
+date only when there is no manifest, the count is positive and the date is
+at least as recent as the saved date. The metadata generator writes zero
+and the newest file modification date. Both readers ignore that pair and
+continue to measure age from the saved check.
 Other timed sources keep the saved date until a table inventory is available.
 
 A source is due once the elapsed time since its last successful check

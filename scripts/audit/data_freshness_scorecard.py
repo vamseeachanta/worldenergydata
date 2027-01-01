@@ -212,10 +212,11 @@ def _refresh_record(
 def _apply_run(
     name: str, row: dict, metadata: dict, manifest: dict, now: datetime
 ) -> None:
-    """Age a module ID's row, metadata and manifest dictionaries at an aware instant.
+    """Age a module's scorecard row at a timezone-aware datetime.
 
-    Inventory rows are positive Python or NumPy integers. Only standalone
-    checkout metadata can supply a nonnegative total without an inventory.
+    The module name must be an identifier and the row, metadata and manifest
+    must be dictionaries. Inventory counts and standalone wind or oil price
+    totals must be positive Python or NumPy integers to replace saved counts.
     """
     from worldenergydata.bsee.analysis.annual_duration_summary import _integer, _label
 
@@ -258,12 +259,12 @@ def _apply_run(
             and "record_count" in metadata
         ):
             total = _integer(metadata["record_count"], "record_count")
-            if total < 0:
-                raise ValueError(f"{name} invalid record count")
-            stamp = metadata["last_refresh"]
-            row.update(last_refresh=stamp, record_count=total)
-            if checked != saved:
-                row["scheduler_last_success_ts"] = None
+            # generate_metadata writes zero and a file modification date.
+            if total > 0:
+                stamp = metadata["last_refresh"]
+                row.update(last_refresh=stamp, record_count=total)
+                if checked != saved:
+                    row["scheduler_last_success_ts"] = None
     if days is not None or manifest:
         row["freshness_status"] = _age_status(stamp, days, now)
 
