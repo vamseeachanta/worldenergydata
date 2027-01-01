@@ -342,8 +342,17 @@ def test_invalid_owner_with_township_preserves_export(tmp_path, record_type, own
 @pytest.mark.parametrize("name", ["owner", "lessee"])
 @pytest.mark.parametrize(
     "value",
-    [float("nan"), np.int32(7), True, np.bool_(True), np.timedelta64(1, "D"),
-     timedelta(days=1), datetime(2026, 12, 30), 1j, np.ma.masked],
+    [
+        float("nan"),
+        np.int32(7),
+        True,
+        np.bool_(True),
+        np.timedelta64(1, "D"),
+        timedelta(days=1),
+        datetime(2026, 12, 30),
+        1j,
+        np.ma.masked,
+    ],
 )
 def test_non_text_owner_or_lessee_is_refused(name, value):
     kwargs = dict(section=None, township=None, range_=None, owner=None, lessee=None)

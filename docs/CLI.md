@@ -745,7 +745,9 @@ Leading zeros do not affect matching. For example, `--township " 1S "`,
 `--township T-01-S` and `--section "012, Block 042, T-1-S"` all find the
 same Midland lease. All supplied components must match. The assembled legal
 description, including the `Section ` prefix and separators, may contain up to
-1,000 characters.
+1,000 characters. An explicit `--owner` or `--lessee` must be a valid name
+(2 to 200 characters, at least two letters) for every `--type`; `--owner ""`
+is refused, not treated as omitted.
 
 Use `--format json --output results.json` to save a search. A valid search
 with no matches saves an empty result. Invalid fixture filters and provider
