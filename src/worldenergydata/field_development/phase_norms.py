@@ -204,13 +204,15 @@ def _mdy(v) -> date | None:
     text, including a space inside a field (``"01/ 1/2020"``, which
     ``strptime`` alone would read as January 1).
 
-    The text check is the repository's ``validation.rules._calendar_dates``
-    with ``DateFormat.MM_DD_YYYY`` (full match on ``\\d{2}/\\d{2}/\\d{4}``,
-    then ``strptime``, whose numeric fields take ASCII digits only).
+    Check ASCII before calling the shared calendar validator because its
+    digit patterns also match Unicode decimal digits.
     """
     if type(v) is not str:
         return None
-    dates = _calendar_dates(v.strip(), DateFormat.MM_DD_YYYY)
+    text = v.strip()
+    if not text.isascii():
+        return None
+    dates = _calendar_dates(text, DateFormat.MM_DD_YYYY)
     return dates.pop().date() if len(dates) == 1 else None
 
 
