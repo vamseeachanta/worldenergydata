@@ -201,6 +201,57 @@ def test_capabilities_overview_is_a_redirect_stub_to_the_hub(bp):
     assert "Capability Showcase" not in html
 
 
+def test_capability_publication_scope_matches_built_reports(bp):
+    """Check every work card and every generated field page, including unpaired ones."""
+    from scripts.capabilities.build_onepagers import SPECS
+
+    bp.build()
+    routes = {s["id"]: s["path"] for s in SPECS if s["kind"] == "work"}
+    for key in routes:
+        card = bp.PUBLIC / "capabilities/pdf" / f"{key}.html"
+        withheld = "<title>Data unavailable" in card.read_text(encoding="utf-8")
+        assert withheld == key.startswith("fd-"), key
+    for page in bp.PUBLIC.glob("economics-*.html"):
+        assert routes.setdefault(page.stem, page.name) == page.name
+
+    doc = (bp.ROOT / "docs/modules/repository-architecture.md").read_text(
+        encoding="utf-8"
+    )
+    section = doc.partition("## Capability publication scope\n")[2].split("\n## ")[0]
+    rows = {}
+    for line in section.splitlines():
+        if line.startswith("| `"):
+            key, path, group, backing, evidence = line.strip("| ").split(" | ")
+            key = key.strip("`")
+            assert key not in rows, key
+            rows[key] = (path.strip("`"), group, backing, evidence)
+    assert {key: row[0] for key, row in rows.items()} == routes
+
+    source = bp.REPORTS / "lower_tertiary/lifecycle/_performance.json"
+    fields = json.loads(source.read_text(encoding="utf-8"))["fields"]
+    for key, (path, group, backing, evidence) in rows.items():
+        page = bp.PUBLIC / path
+        if page.is_dir():
+            page /= "index.html"
+        html = page.read_text(encoding="utf-8")
+        assert group in {
+            "economics",
+            "explorer",
+            "field-development",
+            "marine-safety",
+            "standards",
+        }
+        assert backing == ("release" if key in {"well-path", "ms-exec"} else "table")
+        assert (evidence == "unverified") == ('<p class="unverified">' in html), key
+        assert (evidence == "unavailable") == ("<title>Data unavailable" in html), key
+        if key.startswith("economics-"):
+            assert group == "economics"
+            slug = key.removeprefix("economics-")
+            assert evidence == (
+                fields[slug]["economics_status"] if slug in fields else "absent"
+            ), slug
+
+
 def test_calendar_insight_download_and_labels(bp):
     """Published report downloads must resolve beside their HTML page."""
     bp.build(domains=["lower_tertiary", "capabilities"])

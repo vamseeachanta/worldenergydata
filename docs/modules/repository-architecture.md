@@ -192,6 +192,82 @@ The five `kind="section"` summaries are navigation summaries, not additional wor
 the API HTML surfaces do not. The landing redirect already exists through
 [PR 1001](https://github.com/vamseeachanta/worldenergydata/pull/1001).
 
+## Capability publication scope
+
+Start the Hugging Face review with the well benchmark. Its generator
+identifies public production and activity records and distinguishes calendar
+days from rig time. Keep the landing redirect and the self-contained cards.
+The migration targets the reports those cards describe.
+
+The Pages build produces 22 routes in scope for #1082. Table 3 accounts for
+21 of them. Buckskin has a field report but no work card. The table uses
+paths relative to the built site root. Groups and backing types are proposals
+for review. A table supplies rows to a report. A release supplies a complete
+artifact pinned by digest. No row grants permission to upload.
+
+| Work or report ID | Pages path | Group | Backing | Current evidence |
+| --- | --- | --- | --- | --- |
+| `benchmark` | `benchmark.html` | explorer | table | public source identified |
+| `completion` | `completion/` | explorer | table | workbook dependency |
+| `well-path` | `well-path.html` | explorer | release | frozen geometry |
+| `economics-anchor` | `economics-anchor.html` | economics | table | early_life |
+| `economics-big_foot` | `economics-big_foot.html` | economics | table | early_life |
+| `economics-buckskin` | `economics-buckskin.html` | economics | table | absent |
+| `economics-cascade_chinook` | `economics-cascade_chinook.html` | economics | table | early_life |
+| `economics-jack_st_malo` | `economics-jack_st_malo.html` | economics | table | surfaced |
+| `economics-julia` | `economics-julia.html` | economics | table | surfaced |
+| `economics-shenandoah` | `economics-shenandoah.html` | economics | table | early_life |
+| `economics-stones` | `economics-stones.html` | economics | table | early_life |
+| `portfolio` | `portfolio.html` | economics | table | field roll-up |
+| `fd-showcase` | `field-development/showcase.html` | field-development | table | unavailable |
+| `fd-playbook` | `field-development/playbook.html` | field-development | table | card withheld |
+| `fd-portfolio` | `field-development/portfolio/` | field-development | table | card withheld |
+| `fd-bsee-matched` | `field-development/bsee-matched/` | field-development | table | unavailable |
+| `ms-exec` | `marine_safety/executive_summary.html` | marine-safety | release | unverified |
+| `ms-fatality` | `marine_safety/fatality_analysis.html` | marine-safety | table | unverified |
+| `ms-foundering` | `marine_safety/foundering_analysis.html` | marine-safety | table | unverified |
+| `ms-hatch` | `marine_safety/hatch_analysis.html` | marine-safety | table | unverified |
+| `imo` | `IMO_GISIS_Executive_Report.html` | marine-safety | table | unverified |
+| `mooring` | `hse/mooring-fatigue-grounded-card.html` | standards | table | screening calculation |
+
+### What each group needs
+
+- **Explorer.** Regenerate the well benchmark with
+  `scripts/lower_tertiary/build_well_benchmark.py` and reconcile each well
+  and reporting window against public inputs. The completion builder in
+  `scripts/completion/build_completion_report.py` depends on a separate
+  workbook. Reproduce those spans from public records before mapping them
+  to any existing drilling and completion config. Pin the shared Julia
+  geometry by digest so both well-path renderers use the same release.
+- **Economics.** Use the field slug between `field_economics_` and `.md`
+  in `reports/lower_tertiary/` as the key for one table and one page with
+  a field selector. Route old links to their fields. The evidence column
+  records `economics_status` from `reports/lower_tertiary/lifecycle/_performance.json`.
+  An absent field has no entry there. Keep its economic values and those of
+  early-life fields withheld, including in the portfolio. For surfaced fields
+  apply the basis and value checks in `scripts/hf_export/publish_explorer_refresh_to_hf.py`
+  and reconcile against source before release.
+- **Field development.** All four cards carry a redistribution hold. Showcase
+  and BSEE matched serve notices. Playbook and portfolio still have report
+  content. Keep all four on hold pending source rights review.
+  `scripts/hf_export/build_field_development_dataset.py` is an offline candidate.
+- **Marine safety.** Reproduce the analyses under the conditions in
+  `reports/marine_safety/README.md`. Keep IMO separate from the public-input
+  comparison. Pin a verified executive summary as a release if retained.
+- **Standards.** Recheck the incident selection and mooring calculation.
+  Limit any export to public inputs, derived results and clause identifiers.
+
+Review each group independently for source rights, identifiers and accuracy.
+Record source addresses, retrieval dates, coverage limits and regeneration
+steps. Publish approved public tables under `aceengineer/` with `cc-by-4.0`
+and `--no-deploy-hook`. Verify config names and columns against
+the website registry before switching report builds to fetch the same tables.
+Check rendered values against the approved snapshot and rebuild once after
+registration. Keep bulk inputs out of Git and LFS.
+
+Run `python -m pytest tests/test_build_pages.py -k capability_publication_scope`
+to compare this map with a local Pages build and the field status records.
+
 ## Report classification rules
 
 Classification covers every existing HTML file recursively under reports, including templates.
@@ -343,3 +419,8 @@ The classification is deliberately evidence-limited: unresolved older reports re
 retention review. Mermaid rendering and live upstream source availability are not verified.
 All source statements above are attributed to repository files; they are not independent
 endorsements of external source availability, licensing, currency or engineering readiness.
+
+## Continual improvement
+
+As groups are published, track their snapshot revisions and test each report
+against the same rows the website uses.
