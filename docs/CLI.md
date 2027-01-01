@@ -753,6 +753,7 @@ Use `--format json --output results.json` to save a search. A valid search
 with no matches saves an empty result. Invalid fixture filters and provider
 errors leave the previous file intact. The command replaces a regular file
 only after writing the complete JSON and preserves its permission bits.
+A read-only export is refused (exit 1) and keeps its bytes.
 It writes directly to streams and symbolic links. CSV is unsupported.
 
 ---

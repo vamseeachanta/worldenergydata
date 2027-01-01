@@ -1000,7 +1000,13 @@ def callback() -> None:
 
 
 def _save_json(destination: Path, data: dict) -> None:
-    """Replace regular files atomically and write directly to streams."""
+    """Replace writable regular files atomically; write streams directly.
+
+    ``destination`` is the Path typer built from ``--output``; ``data`` is a
+    JSON-serializable result dict. An existing regular file must open for
+    writing (checked without truncation); otherwise ``PermissionError`` is
+    raised and the file keeps its bytes.
+    """
     try:
         mode = destination.lstat().st_mode
     except FileNotFoundError:
@@ -1009,6 +1015,9 @@ def _save_json(destination: Path, data: dict) -> None:
         with destination.open("w", encoding="utf-8") as stream:
             json.dump(data, stream, indent=2, default=str)
         return
+    if mode is not None:
+        # rename() needs only directory access; refuse what open() would refuse.
+        os.close(os.open(destination, os.O_WRONLY))
 
     # A private staging directory lets open() honor the caller's umask.
     with TemporaryDirectory(dir=destination.parent) as directory:

@@ -306,6 +306,28 @@ def test_json_export_permissions(tmp_path, existing_mode):
     assert stat.S_IMODE(out.stat().st_mode) == (existing_mode or 0o644)
 
 
+@pytest.mark.skipif(
+    os.name != "posix" or os.geteuid() == 0,
+    reason="POSIX write permission; root bypasses it",
+)
+def test_read_only_export_keeps_its_bytes(tmp_path):
+    """A 0444 export in a writable directory is refused, not replaced (r7-1)."""
+    out = tmp_path / "saved.json"
+    assert _run("-f", "json", "--output", str(out)).exit_code == 0
+    saved = out.read_bytes()
+    assert json.loads(saved)["total_records"] == 1
+    out.chmod(0o444)
+    try:
+        result = _run("--section", "13", "-f", "json", "--output", str(out))
+        assert result.exit_code == 1, result.output
+        assert "Results saved" not in result.output
+        assert out.read_bytes() == saved
+        assert stat.S_IMODE(out.stat().st_mode) == 0o444
+        assert list(tmp_path.iterdir()) == [out]
+    finally:
+        out.chmod(0o644)
+
+
 @pytest.mark.skipif(os.name != "posix", reason="POSIX device paths")
 @pytest.mark.parametrize("device", ["/dev/stdout", "/dev/null"])
 def test_json_device_export(tmp_path, capfd, device):
