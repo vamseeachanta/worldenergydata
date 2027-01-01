@@ -513,3 +513,97 @@ def test_stale_dimensions_keep_every_downloaded_row(existing, monkeypatch, tmp_p
     rows = read_completion_workbook(existing)
     observations = build_pressure_observations(rows, settings)
     assert observations["gradient_psi_ft"].tolist() == [pytest.approx(0.30294)]
+
+
+_DEPTH_SETTINGS = {
+    "atmospheric_psi": 14.7,
+    "test_type": "OCC Form 1002A initial completion test",
+    "gradient_method": "completion_pressure_over_reference_depth_screening_only",
+    "min_test_year": 2010,
+    "max_test_year": 2026,
+    "depth_priority": ["True_Vertical_Depth", "Formation_Depth"],
+}
+
+
+def _hide_last_column(frame, tmp_path):
+    """Write ``frame`` and shrink <dimension> by one column, as a stale ref."""
+    source = tmp_path / "incoming.xlsx"
+    frame.to_excel(source, index=False)
+    last = chr(ord("A") + len(frame.columns) - 1)
+    stale = chr(ord(last) - 1)
+    buffer = io.BytesIO()
+    with ZipFile(source) as original, ZipFile(buffer, "w") as target:
+        for name in original.namelist():
+            data = original.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                old = f'ref="A1:{last}2"'.encode()
+                assert old in data
+                data = data.replace(old, f'ref="A1:{stale}2"'.encode())
+            target.writestr(name, data)
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("duplicate", "keep_formation_depth"),
+    [(None, True), (7500, True), (None, False)],
+    ids=["blank", "7500ft", "blank-no-fallback"],
+)
+def test_duplicate_depth_header_preserves_workbook(
+    tmp_path, monkeypatch, duplicate, keep_formation_depth
+):
+    """A second True_Vertical_Depth header must not replace the workbook.
+
+    Without the check the reader keeps the last copy: 1514.7 / 4500 = 0.33660
+    (blank, Formation_Depth fallback), 1514.7 / 7500 = 0.20196, or no
+    observation at all. The kept workbook gives 1514.7 / 5000 = 0.30294 psi/ft.
+    """
+    completion = pd.DataFrame(
+        {
+            "API_Number": ["3500323456"],
+            "Completion_No": ["01"],
+            "Test_Date": ["2020-01-01"],
+            "Shut_In_Pressure": [1500],
+            "Flow_Tubing_Pressure": [1000],
+            "True_Vertical_Depth": [5000],
+            "Formation_Depth": [4500],
+        }
+    )
+    if not keep_formation_depth:
+        completion = completion.drop(columns="Formation_Depth")
+    destination = tmp_path / "completions.xlsx"
+    completion.to_excel(destination, index=False)
+    original = destination.read_bytes()
+    incoming = completion.copy()
+    incoming.insert(
+        len(incoming.columns),
+        "True_Vertical_Depth",
+        duplicate,
+        allow_duplicates=True,
+    )
+    payload = _hide_last_column(incoming, tmp_path)
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    with pytest.raises(OSError, match="True_Vertical_Depth"):
+        download_source("https://example.test/completions.xlsx", destination)
+    assert destination.read_bytes() == original
+    observations = build_pressure_observations(
+        read_completion_workbook(destination), _DEPTH_SETTINGS
+    )
+    assert observations["gradient_psi_ft"].tolist() == [pytest.approx(0.30294)]
+    # The reader refuses the same file if it arrives by another route.
+    (tmp_path / "copy.xlsx").write_bytes(payload)
+    with pytest.raises(ValueError, match="True_Vertical_Depth"):
+        read_completion_workbook(tmp_path / "copy.xlsx")
+
+
+def test_optional_depth_columns_stay_optional(existing, monkeypatch, tmp_path):
+    """No depth column at all is still a valid workbook; it yields no gradient."""
+    frame = read_completion_workbook(existing).drop(columns="True_Vertical_Depth")
+    buffer = io.BytesIO()
+    frame.to_excel(buffer, index=False)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    download_source("https://example.test/completions.xlsx", existing)
+    assert existing.read_bytes() == payload
+    rows = read_completion_workbook(existing)
+    assert "True_Vertical_Depth" not in rows
+    assert build_pressure_observations(rows, _DEPTH_SETTINGS).empty

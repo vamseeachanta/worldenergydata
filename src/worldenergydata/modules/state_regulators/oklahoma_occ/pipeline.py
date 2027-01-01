@@ -26,6 +26,7 @@ from worldenergydata.modules.state_regulators.fetch.policy import (
 from worldenergydata.modules.state_regulators.fetch.storage import validate_response
 from worldenergydata.modules.state_regulators.oklahoma_occ.parsers import (
     CORE_COLUMNS,
+    READ_COLUMNS,
     _validate_columns,
     build_pressure_observations,
     build_quality_stats,
@@ -65,7 +66,9 @@ def download_source(
     ``validate_response`` and opens as a workbook whose every member passes
     its ZIP CRC check. The declared active tab must resolve to an internal
     worksheet that no other tab targets. All rows must be readable. A completion
-    needs every core header exactly once and a populated core cell below them.
+    needs every core header exactly once, no other column the reader uses
+    (``READ_COLUMNS``, depths included) more than once, and a populated core
+    cell below them.
     A dictionary needs one populated cell anywhere. Zero counts as data,
     blank text does not. Otherwise ``OSError`` leaves the previous file unchanged.
     """
@@ -152,7 +155,11 @@ def download_source(
                 rows = sheet.iter_rows(values_only=True)
                 if completion:
                     header = next(rows, ())
-                    _validate_columns(header, CORE_COLUMNS, path.name)
+                    # A repeated optional column (a second depth header, say)
+                    # would let the reader keep the wrong copy.
+                    _validate_columns(
+                        header, CORE_COLUMNS, path.name, set(READ_COLUMNS)
+                    )
                 has_data = False
                 for row in rows:
                     # Keep reading through the end to detect truncated XML.

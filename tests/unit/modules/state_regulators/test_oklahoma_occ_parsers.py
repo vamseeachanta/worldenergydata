@@ -10,7 +10,9 @@ from openpyxl.utils.datetime import MAC_EPOCH, WINDOWS_EPOCH
 
 from worldenergydata.modules.state_regulators.oklahoma_occ.parsers import (
     CORE_COLUMNS,
+    READ_COLUMNS,
     _test_dates,
+    _validate_columns,
     build_pressure_observations,
     build_quality_stats,
     read_completion_workbook,
@@ -595,3 +597,43 @@ def test_flowing_pressure_outside_domain_is_missing(completion):
     )
     obs = build_pressure_observations(frame, SETTINGS)
     assert pd.isna(obs.loc[0, "flow_tubing_pressure_psig"])
+
+
+def test_duplicate_depth_column_in_frame_is_refused():
+    """A frame with two True_Vertical_Depth columns is ambiguous, so refused."""
+    frame = pd.DataFrame(
+        [["3500323456", "01", 1000, 1500, "2020-01-01", 5000, 7500]],
+        columns=sorted(CORE_COLUMNS) + ["True_Vertical_Depth"] * 2,
+    )
+    with pytest.raises(ValueError, match="repeats.*True_Vertical_Depth"):
+        build_pressure_observations(frame, SETTINGS)
+
+
+@pytest.mark.parametrize(
+    "optional",
+    [
+        ["True_Vertical_Depth"],
+        frozenset({"True_Vertical_Depth"}),
+        "True_Vertical_Depth",
+        np.int32(1),
+        np.timedelta64(1, "D"),
+        np.nan,
+        True,
+    ],
+    ids=repr,
+)
+def test_validate_columns_refuses_non_set_optional(optional):
+    with pytest.raises(TypeError):
+        _validate_columns(tuple(CORE_COLUMNS), CORE_COLUMNS, "x", optional)
+
+
+@pytest.mark.parametrize("name", ["", "  ", None, np.int32(1), np.nan, 1 + 0j])
+def test_validate_columns_refuses_malformed_optional_names(name):
+    with pytest.raises(ValueError):
+        _validate_columns(tuple(CORE_COLUMNS), CORE_COLUMNS, "x", {name})
+
+
+def test_validate_columns_optional_names_may_be_absent_or_single():
+    header = tuple(sorted(CORE_COLUMNS)) + ("Formation_Depth", None, "Notes", "Notes")
+    _validate_columns(header, CORE_COLUMNS, "x", set(READ_COLUMNS))
+    _validate_columns(header, CORE_COLUMNS, "x", None)

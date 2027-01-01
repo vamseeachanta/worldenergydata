@@ -222,7 +222,12 @@ def _read_selected_columns(path: Path, wanted_columns: list[str]) -> pd.DataFram
         except StopIteration:
             return pd.DataFrame(columns=wanted_columns)
         # Check before building the index map, which would hide a duplicate.
-        _validate_columns(header, CORE_COLUMNS.intersection(wanted_columns), path.name)
+        _validate_columns(
+            header,
+            CORE_COLUMNS.intersection(wanted_columns),
+            path.name,
+            set(wanted_columns),
+        )
         column_indexes = {
             name: index for index, name in enumerate(header) if name in wanted_columns
         }
@@ -247,7 +252,7 @@ def build_pressure_observations(
 ) -> pd.DataFrame:
     """Build curated pressure observations from structured OCC completions."""
     frame = completions.copy()
-    _validate_columns(frame, CORE_COLUMNS, "OCC completions")
+    _validate_columns(frame, CORE_COLUMNS, "OCC completions", set(READ_COLUMNS))
     for column in CONTEXT_COLUMNS + NUMERIC_COLUMNS:
         if column not in frame:
             frame[column] = pd.NA
@@ -437,17 +442,37 @@ def _api14(api_number: str | None, completion_no: str | None) -> str | None:
 
 
 def _validate_columns(
-    frame: pd.DataFrame | tuple[object, ...], required: set[str], source_name: str
+    frame: pd.DataFrame | tuple[object, ...],
+    required: set[str],
+    source_name: str,
+    optional: set[str] | None = None,
 ) -> None:
-    """Check a frame or raw Excel header against required names for a named source."""
+    """Check a frame or raw Excel header for a named source.
+
+    Accepted inputs: ``frame`` is a DataFrame or a header tuple; ``required``
+    and ``optional`` are sets of nonblank text names (``optional`` may be
+    None); ``source_name`` is nonblank text. Every required name must appear
+    exactly once. An optional name may be absent but must not repeat: a
+    reader would otherwise silently keep one of the copies (for example a
+    second ``True_Vertical_Depth`` column would replace the reference depth).
+    Other types raise ``TypeError``; blank names raise ``ValueError``.
+    """
     if isinstance(frame, pd.DataFrame):
         frame = tuple(frame.columns)
-    if not isinstance(frame, tuple) or not isinstance(required, set):
-        raise TypeError("Expected a header tuple or DataFrame and a set of names")
+    if optional is None:
+        optional = set()
+    if (
+        not isinstance(frame, tuple)
+        or not isinstance(required, set)
+        or not isinstance(optional, set)
+    ):
+        raise TypeError("Expected a header tuple or DataFrame and sets of names")
     if (
         not isinstance(source_name, str)
         or not source_name.strip()
-        or not all(isinstance(name, str) and name.strip() for name in required)
+        or not all(
+            isinstance(name, str) and name.strip() for name in required | optional
+        )
     ):
         raise ValueError("Expected nonblank source and column names")
     names = [name for name in frame if isinstance(name, str)]
@@ -456,6 +481,11 @@ def _validate_columns(
         raise ValueError(
             f"{source_name} must contain each required OCC completion column "
             f"exactly once: {', '.join(invalid)}"
+        )
+    repeated = sorted(name for name in optional - required if names.count(name) > 1)
+    if repeated:
+        raise ValueError(
+            f"{source_name} repeats OCC completion column: {', '.join(repeated)}"
         )
 
 
