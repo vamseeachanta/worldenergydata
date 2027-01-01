@@ -1,16 +1,16 @@
 # Explorer economics release decision
 
-The committed economics can be released as explicitly labelled life-to-date
-values for records already marked `surfaced`. Every other status remains
-withheld, including records whose stale inputs still contain numbers. This
-decision covers export preparation and the repository's Field Atlas display;
-it does not record a new external publication or a full-cycle valuation.
+**Keep NPV and breakeven WTI withheld from the Explorer refresh.** The Atlas
+feed awaits redistribution clearance and the owner has requested a publishing
+review in #978. A field marked `surfaced` qualifies for offline preparation
+only. The public Field Atlas links to its release policy in place of the figures.
 
 ## Revision history
 
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | Initial | 2026-10-19 | Document the conditional release and enforce withholding at export and display boundaries. |
+| Publication hold | 2026-12-31 | Apply the Atlas source hold before Hub access and check the breakevens against the field reports. |
 
 ## Basis and sources
 
@@ -45,18 +45,30 @@ production forecast or a discounted model implementation.
 
 ## Evidence and release policy
 
-The offline propagation test compares each exported economics level with the
-committed performance contract. While the Explorer bundle is withheld, the
-committed file holds no records to compare, and the tests that read it check
-only that it is a notice; the contract-to-bundle comparison is not established
-on main. The sensitivity snapshot's recorded baseline NPV still equals the
-surfaced performance NPV (Jack/St. Malo -804.5 USD MM, Julia -482.8 USD MM,
-difference 0.0 on 2026-12-20). This establishes
-propagation of the reviewed correction, not independent validation of the cost
-model or reserves.
+The offline test compares prepared fields with the performance contract and
+checks the baseline NPV against the sensitivity grid. The withheld bundle has
+no records to compare. The [Hugging Face dataset card](https://huggingface.co/datasets/aceengineer/worldenergydata-explorer)
+already describes a conditional release. Its performance hash prefix matches
+the committed contract, but its bundle hash prefix differs from the current
+notice. The card alone cannot verify the rows in the hosted Parquet file.
+
+Both baseline NPVs are negative because realized WTI was below breakeven.
+Using the reports' rounded values, the check is
+`breakeven WTI = realized WTI - NPV / price sensitivity`.
+The results match the contract to the nearest dollar per barrel.
+
+- [Jack/St. Malo](../../reports/lower_tertiary/field_economics_jack_st_malo.md)
+  gives `64 - (-804.5 / 52.3) ≈ 79`. The report shows negative NPV at $74/bbl
+  and positive NPV at $84/bbl, bracketing that breakeven.
+- [Julia](../../reports/lower_tertiary/field_economics_julia.md)
+  gives `67 - (-482.8 / 17.2) ≈ 95`. The highest price in the report's
+  sensitivity table is $87/bbl, so its NPV stays negative throughout.
 
 The release boundaries enforce the following rules:
 
+- The Hugging Face refresh, including a dry run, checks the Atlas feed's
+  availability before contacting the Hub. A top-level bundle status or a
+  missing or empty field mapping also blocks the refresh.
 - Field levels require `economics_status == surfaced`, the known life-to-date
   basis and finite numeric NPV, breakeven and sensitivity. A surfaced record
   with an unsupported basis or invalid levels stops export preparation.
@@ -77,8 +89,10 @@ current external dataset contents are **NOT_EVALUATED** by this change.
 The existing reserve and early-life policy is inherited without a new
 financial acceptance claim. No source production data or valuation is changed.
 
-External dataset publication and the separate website's `capabilities.yaml`
-remain follow-up work. That registry must preserve its `status: withheld`
+## Continual improvement
+
+Review each proposed dataset revision together with the separate website's
+`capabilities.yaml`. That registry must preserve its `status: withheld`
 guard and exclude withheld columns from `highlight_columns` and rendered
 output. Local row-level `surfaced` status does not override registry-level
 withholding or authorize changing it. A publishing review must pin the final

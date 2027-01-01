@@ -7,6 +7,8 @@ import json
 from decimal import Decimal
 from html import escape
 
+from ..scope_crosscheck import _number
+
 
 def _json(value):
     return json.dumps(value, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
@@ -49,6 +51,9 @@ def _range(value):
 
 
 def render_report(result):
+    """Render a reconcile_workbooks result, optionally enriched by attach_estimator."""
+    if not isinstance(result, dict):
+        raise ValueError("expected a workbook reconciliation")
     projects = result["projects"]
     parts = [
         """<!doctype html><html lang="en"><meta charset="utf-8">
@@ -254,8 +259,55 @@ th{background:#eaf0f4}details{margin:1rem 0}summary{cursor:pointer;font-weight:b
                     for k, v in sorted(result["upstream"].items())
                 ],
             ),
-            "<h2>Estimator backtests</h2><p>NOT_EVALUATED: the correlated-estimator manifest and "
-            "project-level holdout results are required. The existing calibration predictor is not substituted.</p>",
+            "<h2>Estimator backtests</h2>",
+        ]
+    )
+    if not result.get("estimates"):
+        parts.append("<p>NOT_EVALUATED: no estimator results supplied.</p>")
+    for estimate in result.get("estimates", []):
+        basis = estimate["basis"]
+        rows = []
+        for row in [estimate, *estimate["backtests"]]:
+            amounts = [
+                (
+                    _money(str(_number(row.get(key), key)))
+                    if row["status"] == "modeled"
+                    else "NOT_EVALUATED"
+                )
+                for key in ("estimate", "lower", "upper")
+            ]
+            target = row is estimate
+            rows.append(
+                (
+                    "Target" if target else "Held out",
+                    row["project_id"],
+                    row["status"],
+                    (
+                        "—"
+                        if target
+                        else _money(str(_number(row.get("observed"), "observed")))
+                    ),
+                    *amounts,
+                    row.get("reason", ""),
+                )
+            )
+        parts.extend(
+            [
+                f"<h3>{_text(estimate['project_id'])} / {_text(basis['scope_basis'])}</h3>",
+                f"<p>{_text(basis['currency'])} million, {_text(basis['price_basis'])} "
+                f"{_text(basis['basis_year'])}, {_text(basis['ownership_basis'])}, "
+                f"{_text(basis['capex_basis'])}. Normalization source "
+                f"{_text(basis['normalization_source'])}. "
+                f"Model vintage {_text(estimate['model_vintage'])}, "
+                f"hash <code>{_text(estimate['model_hash'])}</code>.</p>",
+                _table(
+                    "Role Project Status Observed Modeled Lower Upper Reason".split(),
+                    rows,
+                ),
+            ]
+        )
+    parts.extend(
+        [
             "<h2>Provenance legend</h2>",
             _table(
                 ["Label", "Meaning"],
