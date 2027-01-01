@@ -13,6 +13,7 @@ we redirect those to a tmp dir so tests never touch the working tree.
 
 from __future__ import annotations
 
+import csv
 import importlib.util
 import json
 from pathlib import Path
@@ -62,6 +63,53 @@ def test_field_atlas_withholds_global_feed(bp):
     assert not (bp.PUBLIC / "field-atlas/_atlas_feed.json").exists()
     page = (bp.PUBLIC / "field-atlas/index.html").read_text()
     assert "held privately pending redistribution-terms review" in page
+
+
+def test_all_regions_gulf_card_matches_public_reports(bp):
+    from catalog_badges import badge_for, load_scorecard
+
+    bp.build(domains=["field_development", "lower_tertiary"])
+    page = (bp.PUBLIC / "all-regions-atlas.html").read_text(encoding="utf-8")
+    source = (
+        bp.REPORTS / "lower_tertiary/lt_well_benchmark_lower_tertiary_2010_latest.csv"
+    )
+    with source.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    wells = {row["api12"] for row in rows}
+    fields = {row["field"] for row in rows}
+    assert wells and all(
+        w and w.isascii() and w.isdigit() and len(w) == 12 for w in wells
+    )
+    assert fields and all(f and f.strip() for f in fields)
+    assert f"{len(wells)} producing wells across {len(fields)} fields" in page
+    assert "<h1>All-regions field atlas</h1>" in page
+    assert "held privately pending redistribution-terms review" in page
+    assert "<table" not in page and "<script" not in page
+    assert "bsee-matched/" not in page
+    statuses = load_scorecard(bp.ROOT / "data/freshness-scorecard.json")
+    badge, _, _ = badge_for("US", statuses)
+    assert f'<span class="badge">{badge}</span> US Gulf of Mexico' in page
+
+    posters = list((bp.PUBLIC / "lifecycle").glob("*_lifecycle.html"))
+    assert posters and f"{len(posters)} field life-cycle pages" in page
+    for target in ("benchmark.html", "lifecycle/index.html", "economics-julia.html"):
+        assert f'href="{target}"' in page
+        assert (bp.PUBLIC / target).is_file()
+
+
+def test_all_regions_entry_points_describe_available_coverage(bp):
+    bp.build(domains=["field_development", "capabilities"])
+    home = (bp.PUBLIC / "index.html").read_text(encoding="utf-8")
+    hub = (bp.PUBLIC / "capabilities/insights.html").read_text(encoding="utf-8")
+    for text, prefix in ((home, ""), (hub, "../")):
+        card = text.split(f'href="{prefix}all-regions-atlas.html"')[1].split("</a>")[0]
+        assert "Lower Tertiary" in card
+        assert "held privately pending redistribution-terms review" in card
+        assert "205 countries" not in card
+    matched = home.split('href="field-development/bsee-matched/index.html"')[1].split(
+        "</a>"
+    )[0]
+    assert "withheld" in matched and "115" not in matched
 
 
 def test_partial_build_only_touches_its_domain(bp):
