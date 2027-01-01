@@ -72,7 +72,7 @@ is JSON with the following keys:
 | `catalog_fields` | The single linked catalog ID, or an empty list for an explanation. |
 | `basis` | Nonempty description of the held evidence and interpretation. |
 | `limitation` | Required for mapped rows: identity link only; project scope retained; no allocation or scope equivalence. |
-| `unmapped_scope` | Explicit remaining scope names for a partial link; those names also appear in the limitation. Empty when no partial coverage is declared. |
+| `unmapped_scope` | Explicit remaining scope names for a partial link. Required, and allowed only, when the limitation declares `Partial field coverage`. Each name must appear as whole words after that declaration and in the held project name, and must not name or be named by a linked field's catalog name or alias, so coverage labels (`partial`) and mapped fields (`Tiber`) are refused. Empty when no partial coverage is declared. |
 
 Table 1. Evidence fields are revalidated against the inventory and linked ID.
 
