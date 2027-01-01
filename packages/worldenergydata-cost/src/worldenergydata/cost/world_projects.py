@@ -442,7 +442,10 @@ def staging_source(row: RegisterRow, actual_cost_usd_mm: str = "") -> Source:
 
 # --- scope rules ---------------------------------------------------------------------
 
-_GROSS = re.compile(r"\bgross\b|\b100\s*%|100 per cent", re.IGNORECASE)
+# Ownership percentages qualify a basis but cannot establish one.
+_PERCENT = r"\b\d+(?:\.\d+)?\s*(?:%|per\s*cent\b)"
+_PERCENTAGE = re.compile(rf"\(\s*{_PERCENT}\s*\)|{_PERCENT}", re.IGNORECASE)
+_GROSS = re.compile(r"\bgross\b", re.IGNORECASE)
 _NET = re.compile(r"\bnet\b(?![- ]zero)", re.IGNORECASE)
 _LNG_PLANT = re.compile(
     r"liquefaction|\bflng\b|\blng (?:plant|train|facilit|terminal)|pluto train|"
@@ -461,7 +464,7 @@ _EXCLUSION_LIST = re.compile(
     r"\b(?:does|do|did)\s*n[o']t\s+(?:incl|cover)",
     re.IGNORECASE,
 )
-_INCLUSION = re.compile(r"\s*(?:and\s+|but\s+)?(?:incl|plus\b|with\b)", re.IGNORECASE)
+_INCLUSION = re.compile(r"\s*(?:and\s+)?(?:incl|plus\b|with\b)", re.IGNORECASE)
 _BASIS_WORD = r"\b(?:gross|net)\b(?![- ]zero)"
 _UNSTATED = (
     r"un(?:available|disclosed|known|stated|reported|specified|published|"
@@ -476,7 +479,7 @@ _NEGATED_BASIS = re.compile(
     re.IGNORECASE,
 )
 _BASIS_NEGATED = (
-    _BASIS_WORD + r"(?:\s+[^\s;,|()]+){0,3}?\s+"
+    rf"{_BASIS_WORD}(?:\s+(?!{_BASIS_WORD})[^\s;,|()]+){{0,3}}?\s+"
     r"(?:(?:is|are|was|were|has|have|been)\s+)*"
     r"(?:not\b(?!\s+incl)|never\b|\w*n't\b|" + _UNSTATED + r")"
 )
@@ -484,13 +487,15 @@ _BASIS_DENIAL = re.compile(
     r"gross\s*[/=]\s*net|gross-up|" + _BASIS_NEGATED,
     re.IGNORECASE,
 )
-# Clause ends for the plant rule; abbreviation points (excl., incl., No. 3) are not.
+# A contrast starts another clause unless it supplies the plant's predicate.
+_PREDICATE = r"\b(?:included|excluded|covered)\b"
 _CLAUSE_END = re.compile(
-    r"[;|]|(?<!\bexcl)(?<!\bincl)(?<!\bapprox)(?!(?<=\bno)\.\s*\d)\.(?!\d)",
+    rf"[;|]|\bbut\b(?!\s+(?:not\s+)?{_PREDICATE})|"
+    r"(?<!\bexcl)(?<!\bincl)(?<!\bapprox)(?!(?<=\bno)\.\s*\d)\.(?!\d)",
     re.IGNORECASE,
 )
-# Parts of a clause: comma parts (not thousands commas) and bracketed asides.
-_PART = re.compile(r"(\([^()]*\)?)|,(?!\d)")
+_ASIDE = re.compile(r"\([^()]*\)")
+_PLANT_DETAIL = re.compile(rf"{_LNG_PLANT.pattern}|{_PREDICATE}", re.IGNORECASE)
 
 
 def _basis(text: str) -> str:
@@ -503,20 +508,22 @@ def _basis(text: str) -> str:
 def gross_or_net(text: str, basis: str = "") -> str:
     """``gross``, ``net`` or blank when the scope text does not say, or says both.
 
-    Both inputs accept NUL-free text, including blanks.
+    Both inputs accept NUL-free UTF-8 text, including blanks.
     ``text`` is the scope (the staging ``CAPEX_SCOPE`` column, which exists to
     say gross or net); ``basis`` is read only when the scope is silent.
 
-    A basis word that a negative governs is dropped first: ``gross cost not
-    public``, ``net basis unknown``, ``not a gross cost``, ``gross = net``.
+    Percentages alone give no basis. Discard denied alternatives such as
+    ``gross (100%) cost not public`` before reading any affirmative basis.
     A negative about another noun (``gross cost not including the FPSO``,
     ``gross cost with no FX``) leaves the basis standing. Text outside
     brackets decides; a leading ``X share`` (not ``no share``) means net;
     bracketed asides decide only when the main text is silent.
     """
-    if any(not isinstance(t, str) or "\x00" in t for t in (text, basis)):
+    if any(not isinstance(t, str) or b"\x00" in t.encode() for t in (text, basis)):
         raise ValueError("expected scope and basis text")
     for part in (text, basis):
+        # Read "not 100% gross" as "not gross" and "gross (100%)" as "gross".
+        part = _PERCENTAGE.sub(" ", part)
         # Remove "not net" before a trailing denial can consume "gross cost not".
         part = _NEGATED_BASIS.sub(" ", part)
         part = _BASIS_DENIAL.sub(" ", part)
@@ -524,7 +531,7 @@ def gross_or_net(text: str, basis: str = "") -> str:
         if _GROSS.search(main) or _NET.search(main):
             return _basis(main)
         if re.match(
-            r"^\s*(?!(?:no|not|non|un\w+)[- ])[\w’']+[- ]share\b", main, re.IGNORECASE
+            r"^\s*(?!(?:no|not|non|un\w+)[- ])[\w’']+[- ]+share\b", main, re.IGNORECASE
         ):
             return "net"
         if _GROSS.search(part) or _NET.search(part):
@@ -533,30 +540,32 @@ def gross_or_net(text: str, basis: str = "") -> str:
 
 
 def includes_lng_plant(text: str) -> bool:
-    """Read NUL-free text, either a scope or ``project | scope | basis``.
+    """Read NUL-free UTF-8 text, either a scope or ``project | scope | basis``.
 
     A plant mention in the cost fields takes precedence over the name.
-    Parenthetical capacities inherit the preceding exclusion. An explicit
-    inclusion can still identify another train. Blank text returns False.
+    Read the whole expression around a parenthetical capacity. A contrast
+    with another asset starts a separate clause. Blank text returns False.
     """
-    if not isinstance(text, str) or "\x00" in text:
+    if not isinstance(text, str) or b"\x00" in text.encode():
         raise ValueError("expected scope text")
     name, _, cost = text.partition("|")
     evidence = cost if _LNG_PLANT.search(cost) else name
+    # Keep bracketed plant details in the same expression, ignoring unrelated
+    # asides and punctuation that would split a capacity from its predicate.
+    evidence = _ASIDE.sub(
+        lambda m: re.sub(r"[,;.]", " ", m[0]) if _PLANT_DETAIL.search(m[0]) else " ",
+        evidence,
+    )
     for clause in _CLAUSE_END.split(evidence):
-        in_exclusion_list = negated = False
-        for part in _PART.split(clause):
-            if not part or not part.strip():
+        in_exclusion_list = False
+        for part in re.split(r",(?!\d)", clause):
+            if _INCLUSION.match(part):
+                in_exclusion_list = False
+            if _EXCLUSION_LIST.search(part):
+                in_exclusion_list = True
+            if in_exclusion_list or _NEGATIVE.search(part):
                 continue
-            if not part.startswith("("):
-                if _INCLUSION.match(part):
-                    in_exclusion_list = False
-                negated = in_exclusion_list or bool(_NEGATIVE.search(part))
-                if _EXCLUSION_LIST.search(part):
-                    in_exclusion_list = True
-            elif _NEGATIVE.search(part):
-                continue
-            if not negated and _LNG_PLANT.search(part):
+            if _LNG_PLANT.search(part):
                 return True
     return False
 

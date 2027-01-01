@@ -1025,3 +1025,102 @@ def test_negative_about_another_noun_keeps_the_basis(scope):
 )
 def test_negated_basis_word_is_dropped(scope):
     assert wp.gross_or_net(scope) == ""
+
+
+@pytest.mark.parametrize(
+    "scope, expected",
+    [
+        ("Woodside share; 100% gross cost not public", "net"),
+        ("Woodside share; gross (100%) cost not public", "net"),
+        ("net 50% BHP share not 100% gross", "net"),
+        ("net 50% BHP share not 100 per cent gross", "net"),
+        ("net share 100% gross cost not public", "net"),
+        ("gross (100 %) investment not disclosed", ""),
+        ("operator owns 100% of the field", ""),
+    ],
+)
+def test_percentage_does_not_establish_a_cost_basis(scope, expected):
+    assert wp.gross_or_net(scope) == expected
+    assert wp.gross_or_net("", scope) == expected
+
+
+@pytest.mark.parametrize(
+    "scope, expected",
+    [
+        ("LNG plant (3.8 mtpa) not included", False),
+        ("LNG plant (3.8 mtpa) excluded", False),
+        ("LNG plant (3.8 mtpa, Train 3) is excluded", False),
+        ("LNG plant (3.8 mtpa; Train 3) excluded", False),
+        ("LNG plant (not included)", False),
+        ("LNG plant (3.8 mtpa) but not included", False),
+        ("LNG plant (not upstream)", True),
+        ("includes the LNG plant but not the export pipeline", True),
+        ("excludes the pipeline but includes the LNG plant", True),
+    ],
+)
+def test_plant_expression_includes_its_qualifiers(scope, expected):
+    assert wp.includes_lng_plant(scope) is expected
+
+
+@pytest.mark.parametrize(
+    "classifier, args",
+    [
+        (wp.gross_or_net, ("gross\ud800",)),
+        (wp.gross_or_net, ("net", "\ud800")),
+        (wp.includes_lng_plant, ("LNG plant\ud800",)),
+    ],
+)
+def test_scope_requires_well_formed_unicode(classifier, args):
+    with pytest.raises(ValueError):
+        classifier(*args)
+
+
+@pytest.mark.parametrize(
+    "project, cells, field, expected",
+    [
+        (
+            "Pluto offshore water handling project",
+            {"CAPEX_SCOPE": "Woodside share; 100% gross cost not public"},
+            "COST_GROSS_NET",
+            "net",
+        ),
+        (
+            "West Barracouta",
+            {"CAPEX_SCOPE": "net 50% BHP share not 100% gross"},
+            "COST_GROSS_NET",
+            "net",
+        ),
+        (
+            "Tangguh Expansion (Train 3 + two offshore platforms)",
+            {
+                "CAPEX_SCOPE": "gross, upstream only; LNG plant (3.8 mtpa) not included",
+                "CAPEX_BASIS": "gross upstream only",
+            },
+            "COST_INCLUDES_LNG_PLANT",
+            "False",
+        ),
+        (
+            "Ichthys LNG",
+            {
+                "CAPEX_BASIS": "gross project cost at FID; includes the LNG plant "
+                "but not the export pipeline"
+            },
+            "COST_INCLUDES_LNG_PLANT",
+            "True",
+        ),
+    ],
+)
+def test_qualified_cost_scope_in_published_csv(
+    project_root, project, cells, field, expected
+):
+    path = (
+        wp.REGISTER_CSV
+        if project == "Ichthys LNG"
+        else wp.STAGING_DIR / TRANCHES["asia-pacific-caspian"]
+    )
+    _edit_source(project_root, path, project, **cells)
+    args = ["--root", str(project_root)]
+    assert wp.main(args) == wp.main([*args, "--check"]) == 0
+    with (project_root / wp.PROJECTS_CSV).open(encoding="utf-8") as handle:
+        row = next(r for r in csv.DictReader(handle) if r["PROJECT"] == project)
+    assert row[field] == expected

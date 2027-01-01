@@ -89,14 +89,23 @@ and the build is then run again. Current readers of `sanctioned_projects.csv` an
   value to 2026 with the existing `CostEscalator`. For the 67 costs sourced
   from the register, the result matches `CAPEX_USD_MM_2026` in
   `sanctioned_projects_2026.csv`. Balder’s sanctioned cost comes from staging.
+- **Scope inputs.** `gross_or_net(text, basis)` and `includes_lng_plant(text)`
+  accept strings that can be encoded as UTF-8 and contain no NUL. Both
+  classifiers accept blanks. With no evidence they return an empty string
+  and `False`, respectively. Both flags are inferred from the source text.
 - **Gross or net.** `COST_GROSS_NET` is `gross`, `net`, or blank when the source
   does not say, or says both. The staging `CAPEX_SCOPE` column is read first,
-  then the basis text if the scope is silent. The builder removes a denied
-  alternative first. "Gross cost not net" stays gross and "net cost not gross"
-  stays net. "Net basis not established", "gross cost not public", "not a gross
-  cost" and "gross = net" give no basis. "Gross cost not including the leased
-  FPSO" and "gross cost with no FX applied" are gross. A named share, as in
-  "Woodside share; gross cost not public", counts as net.
+  then the basis text if the scope is silent. A percentage by itself says
+  nothing about the cost basis. The builder ignores percentage modifiers
+  before removing denied alternatives. A leading named share still counts as
+  net when the source says "100% gross cost not public" or "gross (100%)
+  cost not public". "Gross cost not net" stays gross. "Net basis not
+  established" and "gross = net" give no basis. An exclusion about another
+  asset, as in "gross cost not including the leased FPSO", leaves gross intact.
+  In the regression test, adding "not 100% gross" to the scope of WP-00116
+  preserves the stated net basis.
+  [BHP’s filing](https://www.sec.gov/Archives/edgar/data/811809/000119312519013343/d689954d6k.htm)
+  identifies the AUD 200 million West Barracouta investment as BHP’s share.
   WP-00154 records
   [Woodside’s second quarter 2018 report](https://www.woodside.com/docs/default-source/investor-documents/quarterly-and-half-yearly-pdfs-and-data-tables/19-07-2018-second-quarter-2018-report6e46e0809497497ba5e529698ccf1359.pdf).
   PDF page 5 (printed page 4) gives the Pluto water handling cost of about
@@ -112,13 +121,13 @@ and the build is then run again. Current readers of `sanctioned_projects.csv` an
   negative wording (`excl`, `exclude`, `not`, `no`, `n't`, `without`,
   `except`, `outside`) governs it. Clauses end at `;`, `|` or a full stop that
   is neither a decimal point nor the point of `excl.`, `incl.`, `approx.` or
-  `No. 3`. Inside a clause each comma part and bracketed aside decides alone,
-  except that a bracketed aside with no negative of its own, such as a
-  capacity, and the later parts of an exclusion list take the negative before
-  them. Both "no LNG plant (3.8 mtpa)" and "excl. LNG plant (3.8 mtpa)"
-  leave the flag false. A separate included train still counts. "Upstream and LNG
-  plant, excl. pipeline" and "INCLUDES the 13 mtpa LNG plant (not the
-  upstream)" set it. Ten costs are marked.
+  `No. 3`. Parenthetical capacities stay with the plant through any trailing
+  exclusion. Both "no LNG plant (3.8 mtpa)" and "LNG plant (3.8 mtpa)
+  excluded" leave the flag false. An exclusion list extends across commas
+  until an explicit inclusion. A contrast with another asset starts a new
+  clause, so "includes the LNG plant but not the export pipeline" sets the
+  flag. An aside such as "(not the upstream)" also leaves an included plant
+  intact. A separate included train still counts. Ten costs are marked.
   Barossa excludes the Darwin LNG life extension and is unmarked.
 - **Blank stays blank.** A value the source does not give is left empty. No
   estimate fills a gap. The builder rejects malformed or nonfinite numeric
