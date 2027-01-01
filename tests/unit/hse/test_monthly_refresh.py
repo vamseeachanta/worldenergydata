@@ -1442,7 +1442,9 @@ def _robots_case(tmp_path, rules, url=MAIB, agent=UA):
         requested.append(str(request.url))
         return httpx.Response(200, json={"results": []})
 
-    path = config_file(tmp_path, source(id="uk_maib_reports", expect="json", urls=[url]))
+    path = config_file(
+        tmp_path, source(id="uk_maib_reports", expect="json", urls=[url])
+    )
     text = path.read_text(encoding="utf-8").replace(UA, agent)
     path.write_text(text, encoding="utf-8")
     with httpx.Client(transport=httpx.MockTransport(handle)) as client:
@@ -1475,8 +1477,12 @@ def test_robots_end_anchor_after_query(tmp_path, rule, allowed):
 
 @pytest.mark.parametrize(
     "url_text,rule_text",
-    [("maib%5Freport", "maib_report"), ("maib_report", "maib%5Freport"),
-     ("maib%5freport", "maib%5Freport"), ("%6Daib_report", "maib_report")],
+    [
+        ("maib%5Freport", "maib_report"),
+        ("maib_report", "maib%5Freport"),
+        ("maib%5freport", "maib%5Freport"),
+        ("%6Daib_report", "maib_report"),
+    ],
 )
 def test_robots_decode_unreserved_query_characters(tmp_path, url_text, rule_text):
     url = MAIB.replace("maib_report", url_text)
@@ -1533,9 +1539,19 @@ def test_user_agent_needs_product_token(tmp_path, agent):
 
 
 BAD_INPUTS = [
-    None, True, np.bool_(True), np.int32(1), float("nan"), 1 + 2j,
-    timedelta(1), np.timedelta64(1, "D"), datetime(2026, 1, 1),
-    np.ma.masked, "", "not a url", "http://example.org/x",
+    None,
+    True,
+    np.bool_(True),
+    np.int32(1),
+    float("nan"),
+    1 + 2j,
+    timedelta(1),
+    np.timedelta64(1, "D"),
+    datetime(2026, 1, 1),
+    np.ma.masked,
+    "",
+    "not a url",
+    "http://example.org/x",
 ]
 
 
