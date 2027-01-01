@@ -11,12 +11,16 @@ Usage:
   python -I scripts/reusable/second_copy.py copy  --list L.tsv --dest-root D --record R.tsv --machine M
   python -I scripts/reusable/second_copy.py check --record R.tsv --machine M [--only NAME ...]
 
-copy   copies each listed set and checks it. Before each set it stops (exit 3) when
+copy   copies each listed set and checks it. It refuses (exit 2), before copying,
+       a list with no sets and any set whose copy would be its source, lie inside
+       it or hold it (links resolved). Before each set it stops (exit 3) when
        the free space on the backup disk minus the set's size would fall under
-       --min-free-gb (default 500). Copies add and update files; nothing in the
+       --min-free-gb (default 500); a destination not yet made is measured on its
+       nearest existing parent folder. Copies add and update files; nothing in the
        copy or the source is ever removed.
-check  re-checks the newest record line of every set of MACHINE by checksum and
-       appends one line per set (for a scheduled check). Exit 1 if any differ;
+check  re-checks the newest record line of every set of MACHINE by checksum
+       (a copy that is its source fails) and appends one line per set (for a
+       scheduled check). Exit 1 if any differ;
        exit 2 if the record is missing, holds no set of MACHINE, or lacks a set
        named by --only (so a mistyped name never passes).
 Both print one line per set. --dry-run prints what would be done.
@@ -55,7 +59,19 @@ def size_bytes(path: Path) -> int:
 
 
 def free_bytes(path: Path) -> int:
+    """Free bytes on the disk that holds ``path`` or, if absent, its nearest existing parent."""
+    path = Path(path).absolute()
+    while not path.exists() and path != path.parent:
+        path = path.parent
     return shutil.disk_usage(path).free
+
+
+def overlaps(src: Path, dst: Path) -> bool:
+    """True when the copy would be the source, inside it, or would hold it (links resolved)."""
+    s, d = Path(src).resolve(), Path(dst).resolve()
+    if s == d or s in d.parents or d in s.parents:
+        return True
+    return d.exists() and s.exists() and os.path.samefile(s, d)
 
 
 def _src_arg(src: Path) -> str:
@@ -109,14 +125,23 @@ def state_of(rc: int, vrc: int, diff: list[str]) -> str:
 def cmd_copy(a) -> int:
     dest_root, rec = Path(a.dest_root), Path(a.record)
     floor = int(a.min_free_gb * 1e9)
+    sets = read_list(Path(a.list))
+    if not sets:
+        # An emptied list must not pass as a successful backup.
+        print(f"no sets in {a.list}; nothing copied")
+        return 2
+    same = [name for name, src in sets if overlaps(src, dest_root / name)]
+    if same:
+        print(f"copy would be the source or overlap it for set(s) {', '.join(same)}; nothing copied")
+        return 2
     bad = 0
-    for name, src in read_list(Path(a.list)):
+    for name, src in sets:
         if not src.exists():
             print(f"{name}: source missing, skipped")
             bad += 1
             continue
         need = size_bytes(src)
-        free = free_bytes(dest_root if dest_root.exists() else dest_root.parent)
+        free = free_bytes(dest_root)
         if free - need < floor:
             print(f"STOP before {name}: {need / 1e9:.2f} GB would leave {(free - need) / 1e9:.0f} GB free, "
                   f"under {a.min_free_gb:g} GB")
@@ -166,6 +191,8 @@ def cmd_check(a) -> int:
             continue
         if not src.exists() or not dst.exists():
             st = "FAILED " + ("source missing" if not src.exists() else "copy missing")
+        elif overlaps(src, dst):
+            st = "FAILED copy is the source"
         else:
             vrc, diff = differences(src, dst)
             st = state_of(0, vrc, diff)

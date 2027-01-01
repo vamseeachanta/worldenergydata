@@ -163,7 +163,7 @@
     },
     {
       "id": "marine_safety",
-      "name": "Ship accidents (MAIB)",
+      "name": "Ship accidents (marine incident snapshot)",
       "state": "loaded",
       "records": 9042,
       "date": "2026-12-19",

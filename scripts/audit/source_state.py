@@ -4,7 +4,8 @@
 Each source is classed by what is on disk now, never by what a run reported:
 
 - loaded: the full table is on disk (a successful refresh in the data folder
-  whose nonempty tables match the manifest, or a full repository table);
+  whose nonempty tables match the manifest, or a full repository table
+  with at least one row);
 - raw only: the publisher's files are in the data folder, but no loaded table;
 - sample: only a small table or an example is kept;
 - planned: nothing usable is kept.
@@ -79,7 +80,7 @@ SOURCES: list[dict[str, Any]] = [
     {"id": "oil_price", "name": "Oil prices (monthly and annual)",
      "repo": ["data/modules/oil_price/us_crude_oil_first_purchase_price.csv"],
      "repo_full": True, "run_18dec": 800},
-    {"id": "marine_safety", "name": "Ship accidents (MAIB)",
+    {"id": "marine_safety", "name": "Ship accidents (marine incident snapshot)",
      "raw": ["modules/marine_safety/raw"],
      "repo": ["data/modules/marine_safety/mcp/marine_incident_snapshot.csv"],
      "repo_full": True},
@@ -220,11 +221,14 @@ def git_date(repo_root: Path, paths: list[str]) -> str | None:
 
 
 def measure_repo(repo_root: Path, paths: list[str]) -> dict[str, Any] | None:
+    """Measure repository tables; None when none is present or they hold no rows."""
     present = [p for p in paths if (repo_root / p).is_file()]
-    if not present:
+    records = sum(table_rows(repo_root / p) for p in present)
+    if not present or records <= 0:
+        # A header-only table is not a loaded (or sample) table.
         return None
     return {
-        "records": sum(table_rows(repo_root / p) for p in present),
+        "records": records,
         "files": present,
         "date": git_date(repo_root, present),
     }

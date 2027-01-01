@@ -321,7 +321,7 @@ def test_source_names_match_inventory_scope():
         == "BSEE platform and deepwater structures, pipeline permits and locations, qualified fields"
     )
     assert names["oil_price"] == "Oil prices (monthly and annual)"
-    assert names["marine_safety"] == "Ship accidents (MAIB)"
+    assert names["marine_safety"] == "Ship accidents (marine incident snapshot)"
     assert names["metocean"] == "Open-Meteo forecasts (NDBC percentile sample)"
     assert names["cost"] == "Cost component series"
 
@@ -353,3 +353,31 @@ def test_only_hse_counts_raw_bsee_text_as_its_output(tmp_path):
     assert module.measure_loaded(tmp_path) is None
     path.write_text(json.dumps(dict(manifest, job_name="hse_refresh")))
     assert module.measure_loaded(tmp_path)["records"] == 1
+
+
+def test_header_only_repository_tables_are_not_loaded(tmp_path):
+    """r4-1: a full repository table must hold at least one row to be loaded."""
+    import zipfile
+
+    module = _module()
+    repo = tmp_path / "repo"
+    (repo / "t").mkdir(parents=True)
+    (repo / "t" / "oil.csv").write_text("month,price\n")
+    with zipfile.ZipFile(repo / "t" / "wind.zip", "w") as archive:
+        archive.writestr("wind.csv", "id,lat\n")
+    data = tmp_path / "data"
+    data.mkdir()
+    for name in ("oil.csv", "wind.zip"):
+        spec = {"id": name, "name": name, "repo": [f"t/{name}"], "repo_full": True}
+        row = module.classify(spec, data, repo)
+        assert row["state"] == "planned" and row["records"] == 0
+    (repo / "t" / "oil.csv").write_text("month,price\n2026-01,70\n")
+    spec = {"id": "oil", "name": "oil", "repo": ["t/oil.csv"], "repo_full": True}
+    row = module.classify(spec, data, repo)
+    assert row["state"] == "loaded" and row["records"] == 1
+
+
+def test_marine_label_does_not_name_one_publisher():
+    """r4-4: the snapshot builder accepts MAIB and TSB records, so no single source is named."""
+    spec = {s["id"]: s for s in _module().SOURCES}["marine_safety"]
+    assert "MAIB" not in spec["name"] and "TSB" not in spec["name"]

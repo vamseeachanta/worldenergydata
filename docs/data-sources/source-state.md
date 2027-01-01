@@ -16,7 +16,7 @@ The freshness register reads `source-state.json` from this directory. Folders ma
 | Open-Meteo forecasts (NDBC percentile sample) | loaded | 48 | 2026-12-31 | $WORLDENERGYDATA_DATA_DIR/modules/metocean/loaded | 48 | +0.00 % |
 | Wind farms and turbines (USWTDB) | loaded | 77,839 | 2026-12-18 | repo:data/modules/wind/uswtdbCSV.zip | 77,839 |  |
 | Oil prices (monthly and annual) | loaded | 800 | 2026-12-18 | repo:data/modules/oil_price/us_crude_oil_first_purchase_price.csv | 800 |  |
-| Ship accidents (MAIB) | loaded | 9,042 | 2026-12-19 | repo:data/modules/marine_safety/mcp/marine_incident_snapshot.csv |  |  |
+| Ship accidents (marine incident snapshot) | loaded | 9,042 | 2026-12-19 | repo:data/modules/marine_safety/mcp/marine_incident_snapshot.csv |  |  |
 | Cost component series | sample | 678 | 2026-12-26 | repo:data/modules/cost/curated/cost_component_timeseries.csv |  |  |
 | Installation vessels and rigs | sample | 163 | 2026-12-18 | repo:packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet/_data/curated/construction_vessels.csv |  |  |
 | LNG terminals | sample | 227 | 2026-12-30 | repo:packages/worldenergydata-lng_terminals/src/worldenergydata/lng_terminals/_data/curated/terminals_seed.csv |  |  |

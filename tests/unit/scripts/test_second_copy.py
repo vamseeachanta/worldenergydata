@@ -206,3 +206,55 @@ def test_invalid_cli_fields_refused_before_backup(tmp_path, value):
     with pytest.raises(SystemExit) as err:
         _check(rec, "--dry-run", "--only", value)
     assert err.value.code == 2
+
+
+@pytest.mark.parametrize("text", ["", "# only a comment\n\n"])
+def test_empty_list_fails_without_copying(sets, text, monkeypatch, capsys):
+    """r4-2: an emptied list must not report a successful backup."""
+    _, _, lst, dest, rec = sets
+    lst.write_text(text)
+    monkeypatch.setattr(sc, "rsync_copy", lambda *_: pytest.fail("started copying"))
+    assert run_copy(lst, dest, rec) == 2
+    assert not rec.exists()
+    assert "no sets" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("how", ["same", "alias", "inside", "holds"])
+def test_copy_onto_its_own_source_is_refused(tmp_path, how, monkeypatch):
+    """r4-3: a copy that is (or overlaps) its source is no second copy."""
+    data = tmp_path / "data"
+    src = data / "alpha"
+    src.mkdir(parents=True)
+    (src / "a.csv").write_text("x\n1\n")
+    dest = {"same": data, "inside": src, "holds": tmp_path}[how] if how != "alias" else tmp_path / "link"
+    name = {"same": "alpha", "alias": "alpha", "inside": "sub", "holds": "data"}[how]
+    if how == "alias":
+        dest.symlink_to(data)
+    lst = tmp_path / "l.tsv"
+    lst.write_text(f"{name}\t{src}\n")
+    rec = tmp_path / "r.tsv"
+    monkeypatch.setattr(sc, "rsync_copy", lambda *_: pytest.fail("started copying"))
+    monkeypatch.setattr(sc, "differences", lambda *_: pytest.fail("started checking"))
+    for extra in ((), ("--dry-run",)):
+        assert run_copy(lst, dest, rec, *extra) == 2
+    assert not rec.exists()
+
+
+def test_check_of_a_copy_that_is_its_source_fails(tmp_path, monkeypatch):
+    """r4-3: a record naming the source as its copy fails the check."""
+    src = tmp_path / "alpha"
+    src.mkdir()
+    rec = tmp_path / "r.tsv"
+    rec.write_text(f"alpha\tm1\t{src}\t{src}\t2026-12-31T00:00:00Z\tchecksum\tok\n")
+    monkeypatch.setattr(sc, "differences", lambda *_: (0, []))
+    assert sc.main(["check", "--record", str(rec), "--machine", "m1"]) == 1
+    assert rec.read_text().splitlines()[-1].endswith("FAILED copy is the source")
+
+
+def test_new_nested_destination_measures_nearest_parent(sets, capsys):
+    """r4-5: a destination two levels deep that does not exist yet is measured, not a crash."""
+    _, _, lst, dest, rec = sets
+    target = dest / "new" / "vault"
+    assert run_copy(lst, target, rec, "--dry-run") == 0
+    assert "alpha: would copy" in capsys.readouterr().out
+    assert not (dest / "new").exists()
