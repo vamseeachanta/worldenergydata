@@ -75,13 +75,25 @@ def test_all_regions_gulf_card_matches_public_reports(bp):
     )
     with source.open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
-    wells = {row["api12"] for row in rows}
-    fields = {row["field"] for row in rows}
-    assert wells and all(
-        w and w.isascii() and w.isdigit() and len(w) == 12 for w in wells
+    wellbores = {row["api12"] for row in rows}
+    groups = {row["field"] for row in rows}
+    assert len(wellbores) == len(rows)
+    assert wellbores and all(
+        w and w.isascii() and w.isdigit() and len(w) == 12 for w in wellbores
     )
-    assert fields and all(f and f.strip() for f in fields)
-    assert f"{len(wells)} producing wells across {len(fields)} fields" in page
+    assert groups and all(f and f.strip() for f in groups)
+    wells = {w[:10] for w in wellbores}  # API10 well number; suffix is the wellbore
+    big_foot = sum(row["field"] == "Big Foot" for row in rows)
+    assert (len(rows), len(wells), len(groups), big_foot) == (56, 55, 7, 8)
+    assert (
+        f"{len(wellbores)} producing wellbores across {len(groups)} "
+        "benchmark development groups" in page
+    )
+    assert f"share {len(wells)} well numbers" in page
+    assert "the 7 groups cover 9 fields" in page
+    assert f"Big Foot ({big_foot} of {len(rows)} wellbores)" in page
+    assert "Miocene" in page
+    assert " fields</p>" not in page and "Lower Tertiary wells" not in page
     assert "<h1>All-regions field atlas</h1>" in page
     assert "held privately pending redistribution-terms review" in page
     assert "<table" not in page and "<script" not in page
@@ -103,7 +115,8 @@ def test_all_regions_entry_points_describe_available_coverage(bp):
     hub = (bp.PUBLIC / "capabilities/insights.html").read_text(encoding="utf-8")
     for text, prefix in ((home, ""), (hub, "../")):
         card = text.split(f'href="{prefix}all-regions-atlas.html"')[1].split("</a>")[0]
-        assert "Lower Tertiary" in card
+        assert "Gulf benchmark wellbores" in card
+        assert "Lower Tertiary wells" not in card
         assert "held privately pending redistribution-terms review" in card
         assert "205 countries" not in card
     matched = home.split('href="field-development/bsee-matched/index.html"')[1].split(

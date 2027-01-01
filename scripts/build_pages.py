@@ -1085,7 +1085,7 @@ def _insights_section() -> str:
     if (PUBLIC / "all-regions-atlas.html").exists():
         cards.append(
             '<a class="card" href="all-regions-atlas.html">'
-            "<h3>All-regions field atlas &rarr;</h3><p>Explore Lower Tertiary wells "
+            "<h3>All-regions field atlas &rarr;</h3><p>Explore Gulf benchmark wellbores "
             "and field economics. The global inventory is held privately pending "
             "redistribution-terms review.</p></a>"
         )
