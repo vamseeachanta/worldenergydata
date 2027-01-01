@@ -496,3 +496,30 @@ class TestReservedContextKeys:
         _, kwargs = adapter.process("m", {"extra": {"count": 1}})
 
         assert kwargs["extra"] == {"source": "api", "count": 1}
+
+    def test_explicit_prefixed_keys_survive_renaming(self):
+        from worldenergydata.common.logging import get_module_logger
+
+        logger = get_module_logger("bsee")
+        extra = {"wed_module": "caller", "wed_wed_module": "detail"}
+        _, kwargs = logger.process("loaded", {"extra": extra})
+
+        assert kwargs["extra"] == {
+            "wed_module": "caller",
+            "wed_wed_module": "detail",
+            "wed_wed_wed_module": "bsee",
+            "component": None,
+        }
+        assert extra == {"wed_module": "caller", "wed_wed_module": "detail"}
+        assert logger.extra == {"module": "bsee", "component": None}
+
+    @pytest.mark.parametrize(
+        "context, expected", [({}, {}), ({"module": "bsee"}, {"wed_module": "bsee"})]
+    )
+    def test_none_extra_keeps_adapter_context(self, context, expected):
+        from worldenergydata.common.logging import LoggerAdapter
+
+        adapter = LoggerAdapter(logging.getLogger("test.none"), context)
+        _, kwargs = adapter.process("loaded", {"extra": None})
+
+        assert kwargs["extra"] == expected
