@@ -23,13 +23,12 @@ classifiers = [
 ]
 
 # Per-domain dependency set (ADR 0001 Phase 2 — domain split, batch 1, #529).
-# A deliberate SUBSET of the root package's flat dependency list, measured from
-# this domain's import footprint. Always depends on worldenergydata-core, which
-# ships worldenergydata.common (config/logging/exceptions/types/units).
+# SymPy isolates distinct real discount-rate roots with exact coefficients.
 dependencies = [
     "worldenergydata-core",
     "numpy>=2.2.6,<3.0",
     "scipy>=1.11.0,<2.0",
+    "sympy>=1.14,<2",
 ]
 
 [project.urls]

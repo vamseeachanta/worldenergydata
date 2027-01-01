@@ -305,3 +305,151 @@ def test_equal_step_tax_end_is_capped_at_one(tax_rate):
     assert row.npv_high_usd_million == pytest.approx(
         field_npv(_case(tax_rate=1.0)), rel=1e-12
     )
+
+
+def test_repeated_root_alongside_simple_root_withholds_break_even():
+    # With y = 1 + r, the numerator is -(5y - 6)(y - 2)**4.
+    case = FieldCase(
+        (0, 1, 0, 4, 0, 2),
+        (100,) * 6,
+        (0, 54, 0, 96, 0, 104),
+        (5, 0, 168, 0, 272, 0),
+        (0,) * 6,
+        0,
+        1,
+        1,
+        0.10,
+    )
+    for rate in (0.2, 1.0):
+        assert field_npv(replace(case, discount_rate=rate)) == pytest.approx(
+            0.0, abs=1e-12
+        )
+    result = value_drivers(case)
+    assert result.break_even["discount_rate"] is None
+    assert result.discount_rate_roots == pytest.approx((0.2, 1.0))
+
+
+def test_fourfold_root_counts_once_even_with_zero_padding():
+    # -(y - 2)**4 has just one distinct root. Padding scales NPV by 1/y.
+    flow = np.array([0, -1, 8, -24, 32, -16, 0], dtype=np.int32)
+    assert discount_rate_roots(flow) == (1.0,)
+
+
+def test_close_distinct_rates_are_not_merged():
+    # -(y - 2)(10_000_000 y - 20_000_001)
+    assert discount_rate_roots([-10_000_000, 40_000_001, -40_000_002]) == (
+        1.0,
+        1.0000001,
+    )
+
+
+def test_near_zero_npv_is_not_a_root():
+    # -(y - 2)**2 - 2**-44 is strictly negative.
+    assert discount_rate_roots([-1, 4, -4 - 2**-44]) == ()
+
+
+def test_root_just_outside_interval_is_not_clipped_to_endpoint():
+    assert discount_rate_roots([-1, np.nextafter(6.0, np.inf)]) == ()
+
+
+@pytest.mark.parametrize(
+    "flow, index",
+    [
+        (np.ma.array([-100, 120], mask=[False, True]), 1),
+        (np.ma.array([-100, 120], mask=True), 0),
+        ([-100, np.ma.masked], 1),
+        ([-100, None], 1),
+        ([1, None, 3], 1),
+        ([-100, np.nan], 1),
+        (np.full(3, np.nan), 0),
+        ([np.inf, 120], 0),
+    ],
+)
+def test_root_input_refuses_missing_year_by_index(flow, index):
+    with pytest.raises(ValueError, match=rf"cash_flow\[{index}\]"):
+        discount_rate_roots(flow)
+
+
+@pytest.mark.parametrize("flow", [None, [], 5, [[-100], [120]]])
+def test_root_input_requires_a_nonempty_vector(flow):
+    with pytest.raises(ValueError, match="cash_flow"):
+        discount_rate_roots(flow)
+
+
+@pytest.mark.parametrize("value", _NOT_REAL, ids=repr)
+def test_root_input_refuses_non_real_year_before_conversion(value):
+    with pytest.raises(TypeError, match=r"cash_flow\[1\]"):
+        discount_rate_roots([-100, value])
+
+
+@pytest.mark.parametrize("dtype", ["datetime64[ns]", "timedelta64[ns]"])
+def test_root_input_preserves_temporal_array_types_during_validation(dtype):
+    with pytest.raises(TypeError, match=r"cash_flow\[0\]"):
+        discount_rate_roots(np.array([-100, 120], dtype=dtype))
+
+
+@pytest.mark.parametrize("dtype", ["datetime64[ns]", "timedelta64[ns]"])
+def test_profile_refuses_temporal_arrays_before_computing_net_flow(dtype):
+    case = _case(price_usd_per_bbl=np.full(5, 70, dtype=dtype))
+    with pytest.raises(TypeError, match=r"price_usd_per_bbl\[0\]"):
+        value_drivers(case)
+
+
+def test_root_input_preserves_integers_beyond_float_precision():
+    # (2**53 + 1) / 2**53 - 1 = 2**-53.
+    assert discount_rate_roots([-(2**53), 2**53 + 1]) == (2**-53,)
+
+
+def test_profile_refuses_a_masked_value_in_a_python_list_as_missing():
+    with pytest.raises(ValueError, match=r"price_usd_per_bbl\[1\]"):
+        field_npv(_case(price_usd_per_bbl=[70, np.ma.masked, 70, 70, 70]))
+
+
+@pytest.mark.parametrize("tax_rate", [0, 0.21])
+def test_decimal_revenue_preserves_stationary_root_after_tax(tax_rate):
+    # 0.68 * 75 - 9 = 42. Immediate expensing scales -(3y - 4)**2 (y - 2)
+    # by 1 - tax_rate. Rounding revenue first can erase the double root.
+    case = FieldCase(
+        (0, 0.68, 0, 0.6),
+        (75,) * 4,
+        (0, 9, 0, 13),
+        (9, 0, 64, 0),
+        (0,) * 4,
+        tax_rate,
+        1,
+        1,
+        0.10,
+    )
+    result = value_drivers(case)
+    assert result.break_even["discount_rate"] is None
+    assert result.discount_rate_roots == pytest.approx((1 / 3, 1))
+
+
+def test_fractional_deductions_preserve_repeated_rate_and_last_year_balance():
+    # Deductions 3, 3, 3 + 112/3, 224/3 give net -7.5, 50, -280/3, 160/3.
+    # The numerator is -(5/6)(3y - 4)**2 (y - 4).
+    case = FieldCase(
+        (0, 1, 0, 1),
+        (100,) * 4,
+        (0, 3, 3, 0),
+        (9, 0, 112, 0),
+        (0, 0, 0, 68),
+        0.5,
+        0,
+        np.int32(3),
+        0.10,
+    )
+    result = value_drivers(case)
+    assert result.discount_rate_roots == pytest.approx((1 / 3, 3))
+    assert result.break_even["discount_rate"] is None
+
+
+@pytest.mark.parametrize("evaluate", [field_npv, value_drivers])
+def test_missing_case_is_refused_by_name(evaluate):
+    with pytest.raises(TypeError, match="case must be a FieldCase"):
+        evaluate(None)
+
+
+def test_scalar_array_is_not_a_range():
+    with pytest.raises(ValueError, match="price range"):
+        value_drivers(_case(), ranges={"price": np.array(0.8)})

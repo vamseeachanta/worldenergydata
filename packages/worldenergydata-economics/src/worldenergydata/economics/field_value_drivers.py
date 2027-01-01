@@ -23,16 +23,20 @@ Limits
   barrel is implied.
 * Because tax is linear in each profile, the NPV is affine in each profile
   factor and in the tax rate, and the break-even values are exact.
-* The discount-rate break-even is given only when the NPV has exactly one
-  zero on 0 % to 500 %. Every zero found there is listed in
-  :attr:`DriversResult.discount_rate_roots`: none, one, or several (a flow
-  that changes sign more than once can have several, and then no single
-  rate is the break-even).
+* For discount rates, each input's decimal representation determines the
+  exact polynomial. Distinct real roots on 0 % to 500 % are isolated before
+  rounding to floats. A repeated root counts once. Only a single distinct
+  root gives a break-even. An all-zero flow has no isolated roots.
+* Input precision already lost before the call cannot be recovered. The
+  floating-point NPV at a returned rate may differ slightly from zero.
 * The equal-step high end of ``tax_rate`` is capped at 1 (100 %).
 
 Accepted inputs
 ---------------
-* Profiles: a one-dimensional sequence or array of at least one year, the
+* ``discount_rate_roots`` takes a nonempty, one-dimensional sequence or
+  array of finite annual cash flows. Both signs and zero are allowed.
+* ``field_npv`` and ``value_drivers`` require a ``FieldCase``. Each profile is
+  a one-dimensional sequence or array of at least one year, the
   same length for all five, each entry a finite real number at least 0.
 * ``tax_rate``, ``expensed_fraction``: finite real numbers from 0 to 1.
   ``amortisation_years``: an integer at least 1. ``discount_rate`` and
@@ -54,12 +58,12 @@ from dataclasses import dataclass, replace
 from itertools import combinations
 
 import numpy as np
+from sympy import QQ, Poly, Rational, Symbol
 
 from worldenergydata.economics.field_valuation import (
     _require,
     _require_finite_array,
     after_tax_cash_flow,
-    internal_rate_of_return,
     mid_year_npv,
 )
 
@@ -75,11 +79,11 @@ _NOT_REAL = (bool, np.bool_, np.timedelta64)
 _INTEGER = (int, np.integer)
 
 # Discount-rate search interval, the same as internal_rate_of_return.
-RATE_LOW, RATE_HIGH = 0.0, 5.0
+RATE_LOW, RATE_HIGH = 0, 5
 
 _FIELD = {
-    "price": "price_usd_per_bbl",
     "production": "production_mmbbl",
+    "price": "price_usd_per_bbl",
     "opex": "opex_usd_million",
     "capex": "capex_usd_million",
     "abandonment": "abandonment_usd_million",
@@ -136,51 +140,60 @@ class DriversResult:
     break_even: dict  # driver -> input at NPV 0, or None if no single one
     negative_pairs: list  # NegativePair, lowest NPV first
     single_negative: list  # drivers that alone, at their worse end, give NPV < 0
-    # Every discount rate on 0 % to 500 % at which the NPV is 0, lowest first.
-    # Empty: no root; one: the break-even; several: no single break-even.
+    # Distinct, isolated discount-rate roots from 0 % to 500 %, lowest first.
+    # Only one distinct, isolated root gives a single break-even.
     discount_rate_roots: tuple = ()
 
 
-def _profiles(case: FieldCase) -> dict:
+def _profiles(profiles: Mapping) -> dict:
+    """Check nonempty, equal-length annual vectors. Only cash_flow may be signed."""
     arrays = {}
-    for name, field in _FIELD.items():
-        values = getattr(case, field)
-        # A masked entry is refused by _require_finite_array; np.asarray
-        # below would drop its mask.
-        if not np.ma.is_masked(values):
-            entries = np.asarray(values, dtype=object)
+    years = None
+    for name, values in profiles.items():
+        field = _FIELD.get(name, name)
+        # Keep array masks and temporal dtypes. Boxing nanosecond dates and
+        # durations can turn them into integers. Mixed lists need object dtype
+        # so a boolean alongside an integer cannot silently become 0 or 1.
+        entries = (
+            values
+            if isinstance(values, np.ndarray)
+            else np.asarray(values, dtype=object)
+        )
+        if not np.ma.is_masked(entries):
             for index, item in enumerate(entries.flat):
                 where = field if entries.ndim == 0 else f"{field}[{index}]"
-                if item is None:
-                    raise ValueError(f"{where} is missing (None)")
+                if item is None or np.ma.is_masked(item):
+                    raise ValueError(f"{where} is missing")
                 if isinstance(item, _NOT_REAL) or not isinstance(item, _REAL):
                     raise TypeError(
                         f"{where} must be a real number, got {type(item).__name__}"
                     )
-        arrays[name] = _require_finite_array(field, values)
-    for name, array in arrays.items():
+        array = _require_finite_array(field, entries)
         if array.ndim != 1:
             raise ValueError(
-                f"{_FIELD[name]} must be a sequence with one entry per year, "
+                f"{field} must be a sequence with one entry per year, "
                 f"got shape {array.shape}"
             )
-    n = len(arrays["production"])
-    if n == 0:
-        # No year of data is missing data, not a case worth 0.
-        raise ValueError("production_mmbbl must have at least one year, got none")
-    for name, array in arrays.items():
-        if len(array) != n:
+        if not array.size:
+            raise ValueError(f"{field} must have at least one year, got none")
+        if years is None:
+            years = len(array)
+        if len(array) != years:
             raise ValueError(
-                f"{_FIELD[name]} must have {n} entries, one per year, "
+                f"{field} must have {years} entries, one per year, "
                 f"got shape {array.shape}"
             )
-        if np.any(array < 0):
-            raise ValueError(f"{_FIELD[name]} must not be negative")
+        if name != "cash_flow" and np.any(array < 0):
+            raise ValueError(f"{field} must not be negative")
+        arrays[name] = array
     return arrays
 
 
 def _net_flow(case: FieldCase) -> np.ndarray:
-    p = _profiles(case)
+    """Compute floating-point net flows for the FieldCase domain above."""
+    if not isinstance(case, FieldCase):
+        raise TypeError(f"case must be a FieldCase, got {type(case).__name__}")
+    p = _profiles({name: getattr(case, field) for name, field in _FIELD.items()})
     for name in (
         "tax_rate",
         "expensed_fraction",
@@ -241,37 +254,67 @@ def _swing(case: FieldCase, driver: str, low: float, high: float) -> DriverSwing
     )
 
 
-def discount_rate_roots(cash_flow) -> tuple:
-    """Every rate on 0 % to 500 % at which the mid-year NPV of *cash_flow* is 0.
+def _distinct_rates(flows: list[Rational]) -> tuple[float, ...]:
+    """Isolate rates for nonempty, exact rational flows in year order.
 
-    With x = 1 / (1 + r), NPV(r) = x ** 0.5 * sum(f_i * x ** i), so the roots
-    are those of the polynomial sum(f_i * x ** i) with x from 1/6 to 1. A
-    first-year offset multiplies every term alike and moves no root. An
-    all-zero flow is 0 at every rate: no rate is its root, the answer is ().
+    For y = 1 + r, multiplying mid-year NPV by y**(n - 0.5 + offset)
+    leaves the flows as descending polynomial coefficients. The multiplier
+    is positive throughout the search. An all-zero flow has no isolated root.
     """
-    flow = np.asarray(cash_flow, dtype=float)
-    if not np.any(flow):
+    polynomial = Poly.from_list(flows, Symbol("y"), domain=QQ)
+    if polynomial.is_zero:
         return ()
-    scale = np.max(np.abs(flow))
-    x_low, x_high = 1.0 / (1.0 + RATE_HIGH), 1.0 / (1.0 + RATE_LOW)
-    tol = 1e-9
-    rates = []
-    for x in np.polynomial.Polynomial(flow / scale).roots():
-        # A double root (NPV touching 0) comes back as a near-real pair.
-        if abs(x.imag) > 1e-6 or not x_low - tol <= x.real <= x_high + tol:
-            continue
-        x = min(max(x.real, x_low), x_high)
-        rate = 1.0 / x - 1.0
-        # Polish a simple root on a sign change; keep the polynomial root else.
-        a, b = max(RATE_LOW, rate - 1e-6), min(RATE_HIGH, rate + 1e-6)
-        if mid_year_npv(flow, a) * mid_year_npv(flow, b) < 0:
-            rate = internal_rate_of_return(flow, a, b)
-        rates.append(float(rate))
-    distinct = []
-    for rate in sorted(rates):
-        if not distinct or rate - distinct[-1] > 1e-6:
-            distinct.append(rate)
-    return tuple(distinct)
+    # One rational interval per distinct real root, regardless of multiplicity.
+    # Width controls only the reported precision, never which roots count.
+    intervals = polynomial.intervals(
+        inf=1 + RATE_LOW, sup=1 + RATE_HIGH, eps=Rational(1, 10**18)
+    )
+    return tuple(float((low + high) / 2 - 1) for (low, high), _ in intervals)
+
+
+def discount_rate_roots(cash_flow) -> tuple[float, ...]:
+    """Return each distinct rate from 0 % to 500 % with zero mid-year NPV.
+
+    Supply a nonempty, one-dimensional sequence or array of signed finite
+    Python or NumPy integers or floats. Each number's decimal representation
+    defines its coefficient. Missing years and nonnumeric entries are errors.
+    An all-zero flow or a flow with no root in the interval returns ().
+    """
+    _profiles({"cash_flow": cash_flow})
+    return _distinct_rates([Rational(str(value)) for value in cash_flow])
+
+
+def _case_rates(case: FieldCase) -> tuple[float, ...]:
+    """Form the exact NPV numerator for a FieldCase validated by field_npv.
+
+    Even rounding a single revenue or deduction to float can remove a
+    repeated root. Apply the same tax rules in rational arithmetic here.
+    """
+    profiles = {
+        name: [Rational(str(value)) for value in getattr(case, field)]
+        for name, field in _FIELD.items()
+    }
+    tax = Rational(str(case.tax_rate))
+    expensed = Rational(str(case.expensed_fraction))
+    years = int(case.amortisation_years)
+    capex = profiles["capex"]
+    # Straight-line deductions start in the spend year. Deduct any remaining
+    # balance at the end of the horizon, as in field_valuation.tax_deductions.
+    annual = (1 - expensed) / years
+    deductions = [
+        expensed * cost + annual * sum(capex[max(0, i + 1 - years) : i + 1])
+        for i, cost in enumerate(capex)
+    ]
+    deductions[-1] += sum(capex) - sum(deductions)
+    net = []
+    for i, cost in enumerate(capex):
+        margin = (
+            profiles["production"][i] * profiles["price"][i]
+            - profiles["opex"][i]
+            - profiles["abandonment"][i]
+        )
+        net.append(margin - cost - tax * (margin - deductions[i]))
+    return _distinct_rates(net)
 
 
 def _break_even(case: FieldCase, driver: str, roots: tuple) -> float | None:
@@ -297,6 +340,7 @@ def value_drivers(
 ) -> DriversResult:
     """Rank the drivers of the NPV of *case* and find where it turns negative.
 
+    *case*, *ranges* and *step* follow the module's accepted input domain.
     *step* is the equal fractional change applied to every driver's base
     input. *ranges* maps a driver to its (low, high) input from the user: a
     profile factor, or the tax or discount rate itself. Adverse pairs are
@@ -317,7 +361,11 @@ def value_drivers(
             raise ValueError(f"{driver!r} is not a driver; use one of {DRIVERS}")
         if bounds is None or np.ma.is_masked(bounds):
             raise ValueError(f"{driver} range is missing, give (low, high)")
-        if not isinstance(bounds, (tuple, list, np.ndarray)) or len(bounds) != 2:
+        if (
+            not isinstance(bounds, (tuple, list, np.ndarray))
+            or (isinstance(bounds, np.ndarray) and bounds.ndim != 1)
+            or len(bounds) != 2
+        ):
             raise ValueError(
                 f"{driver} range must be a (low, high) pair, got {bounds!r}"
             )
@@ -372,7 +420,7 @@ def value_drivers(
             )
     pairs.sort(key=lambda pair: pair.npv_usd_million)
 
-    roots = discount_rate_roots(_net_flow(case))
+    roots = _case_rates(case)
     return DriversResult(
         base_npv_usd_million=base_npv,
         equal_step=by_swing(equal),
