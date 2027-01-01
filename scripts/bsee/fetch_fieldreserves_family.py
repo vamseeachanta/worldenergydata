@@ -2,6 +2,10 @@
 """Fetch annual BOEM archives to a caller-required cache and curate supported members.
 
 Run with --cached to verify and curate a previous fetch without network access.
+Use --gulf-fields --cache-root DIR to print a field development CSV from the
+verified cache without downloading or writing files. This mode joins the BOEM
+reserve history to the production master by field code. It includes fields
+without matched production, so a row alone does not establish development.
 Monthly Access decoding remains unimplemented and is reported as fetch-only.
 """
 
@@ -10,12 +14,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
+import numpy as np
 import pandas as pd
 
-from worldenergydata.bsee.fieldreserves_fetch import BASE, FILES, fetch_family
+from worldenergydata.bsee.fieldreserves_fetch import BASE, FILES, VINTAGE, fetch_family
 from worldenergydata.bsee.fieldreserves_loader import (
     load_appendix,
     load_history,
@@ -81,11 +87,68 @@ def curate_cache(root: Path) -> dict:
     return counts
 
 
+def gulf_fields(root: Path) -> pd.DataFrame:
+    """Read a FieldReserves cache directory (pathlib.Path), one row per history code.
+
+    Use the latest reported original BOE (hindsight, in millions) even when
+    blank. First production is the earliest reported month across leases,
+    expressed as a year. Both archive citations apply to the whole lookup.
+    Neither archive gives water depth, host kind or development cost.
+    """
+    if not isinstance(root, Path):
+        raise TypeError("cache root must be a Path")
+    metadata = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    history = _cached_frame(root, metadata, FILES[1], load_history)
+    master = _cached_frame(root, metadata, FILES[2], load_master)
+    code = "FIELD_NAME_CODE"
+    for frame, key in ((history, "YEAR"), (master, "LEASE_NUMBER")):
+        valid = frame[code].str.fullmatch(r"[A-Za-z]{2} ?[0-9]{3,4}[A-Za-z]?", na=False)
+        if frame.empty or not valid.all():
+            raise ValueError("missing or malformed FIELD_NAME_CODE")
+        frame[code] = frame[code].str.upper().str.replace(" ", "", regex=False)
+        if frame[key].isna().any() or frame.duplicated([code, key]).any():
+            raise ValueError(f"missing or duplicate field and {key}")
+        stamp = datetime.fromisoformat(frame["RETRIEVED_UTC"].iloc[0])
+        if stamp.utcoffset() != timedelta(0):
+            raise ValueError("retrieval timestamp must be UTC")
+    if not history["YEAR"].between(1, VINTAGE).all():
+        raise ValueError("YEAR outside reserve vintage")
+    boe = history["ORIGINAL_BOE"].dropna()
+    if boe.empty or not np.isfinite(boe).all() or (boe < 0).any():
+        raise ValueError("missing or invalid ORIGINAL_BOE")
+    if master["FIRST_PRODUCTION_DATE"].isna().all():
+        raise ValueError("missing FIRST_PRODUCTION_DATE")
+
+    latest = history.sort_values([code, "YEAR"]).drop_duplicates(code, keep="last")
+    starts = master.groupby(code)["FIRST_PRODUCTION_DATE"].min().dt.year
+    return pd.DataFrame(
+        {
+            "field_id": latest[code],
+            "reserves_version": latest["YEAR"],
+            "recoverable_mmboe_hindsight": latest["ORIGINAL_BOE"] / 1_000_000,
+            "first_production_year": latest[code].map(starts).astype("Int64"),
+            "water_depth_m": pd.NA,
+            "host_kind": pd.NA,
+            "cost": pd.NA,
+            "reserves_source": latest["SOURCE_URL"],
+            "reserves_read_utc": latest["RETRIEVED_UTC"],
+            "production_source": master["SOURCE_URL"].iloc[0],
+            "production_read_utc": master["RETRIEVED_UTC"].iloc[0],
+        }
+    ).reset_index(drop=True)
+
+
 def main() -> None:
+    """Accept a cache directory and at most one offline mode on the CLI."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache-root", required=True, type=Path)
-    parser.add_argument("--cached", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--cached", action="store_true")
+    mode.add_argument("--gulf-fields", action="store_true")
     args = parser.parse_args()
+    if args.gulf_fields:
+        print(gulf_fields(args.cache_root).to_csv(index=False), end="")
+        return
     if not args.cached:
         fetch_family(args.cache_root)
     counts = curate_cache(args.cache_root)
