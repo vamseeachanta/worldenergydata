@@ -44,8 +44,7 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
     is a finite positive int or float, NumPy ``float64`` included as a float
     subclass (the fetch package's rule in ``FetchConfig``, which refuses
     booleans, NumPy integers, ``np.timedelta64``, NaN, infinity and other
-    types). Anything else is refused before any
-    request or file write.
+    types). Anything else is refused before any request or file write.
 
     The staged file replaces the previous workbook only if the response is a
     200 (RFC 9110, section 15.3.7: the length of a 206 response counts only
@@ -53,8 +52,9 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
     ``Content-Range``, matches any ``Content-Length``, passes
     ``validate_response`` and opens as a workbook whose every member passes
     its ZIP CRC check. The declared active tab must resolve to an internal
-    worksheet in the archive, contain data and have readable rows. Otherwise
-    ``OSError`` is raised and the previous file is left unchanged.
+    worksheet that no other tab targets. All rows must be readable and at
+    least one cell must contain a value other than None or blank text. Zero
+    counts as data. Otherwise ``OSError`` leaves the previous file unchanged.
     """
     if not isinstance(url, str):
         raise TypeError("url must be text")
@@ -111,6 +111,13 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
                     or relation.Target not in archive.namelist()
                 ):
                     raise ValueError("Invalid active worksheet relationship")
+                # openpyxl resolves relative targets against the workbook.
+                if any(
+                    reader.parser.rels[other.id].Target == relation.Target
+                    for other in reader.parser.sheets
+                    if other is not declared
+                ):
+                    raise ValueError("Shared active worksheet target")
                 sheet = book.active
                 if sheet not in book.worksheets or sheet.title != declared.name:
                     raise ValueError("Missing active worksheet")
@@ -119,7 +126,11 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
                 has_data = False
                 for row in sheet.iter_rows(values_only=True):
                     if not has_data:
-                        has_data = any(value is not None for value in row)
+                        has_data = any(
+                            value is not None
+                            and (not isinstance(value, str) or value.strip())
+                            for value in row
+                        )
                 if not has_data:
                     raise ValueError("Empty active worksheet")
         except (

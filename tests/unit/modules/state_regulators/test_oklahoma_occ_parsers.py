@@ -9,6 +9,7 @@ from openpyxl import Workbook
 from openpyxl.utils.datetime import MAC_EPOCH, WINDOWS_EPOCH
 
 from worldenergydata.modules.state_regulators.oklahoma_occ.parsers import (
+    _test_dates,
     build_pressure_observations,
     build_quality_stats,
     read_completion_workbook,
@@ -318,6 +319,29 @@ def test_mixed_dates_preserve_earliest_test(completion, tmp_path):
         )
 
 
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2020, 1, 1),
+        1j,
+        "bad epoch",
+    ],
+    ids=repr,
+)
+def test_test_dates_requires_series_and_workbook_epoch(invalid):
+    with pytest.raises((TypeError, ValueError)):
+        _test_dates(pd.Series([np.int32(43831)]), epoch=invalid)
+    with pytest.raises(TypeError):
+        _test_dates(invalid)
+
+
 @pytest.mark.parametrize("epoch,serial", [(WINDOWS_EPOCH, 43831), (MAC_EPOCH, 42369)])
 def test_numeric_test_date_uses_workbook_epoch(completion, tmp_path, epoch, serial):
     path = tmp_path / "serial.xlsx"
@@ -355,19 +379,27 @@ def _two_tests(completion, dates):
         "0001-01-01",
         "01/01/0202",
         "2019-12-31T12:00:00-05:60",
+        "2019-12-31T12:00:00-05:060",
+        "2019-12-31T12:00:00-05:600",
+        "2019-12-31T12:00:00-05:1",
+        "2019-12-31T120000+05:059",
+        "20191231120000-05:060",
+        "2019-12-31 12-0560",
         "2019-12-31T12:00:00+05:90",
         "2019-12-31T12:00:00+0560",
     ],
 )
-def test_invalid_date_preserves_valid_test(completion, tmp_path, invalid):
+@pytest.mark.parametrize("workbook", [False, True], ids=["frame", "workbook"])
+def test_invalid_date_preserves_valid_test(completion, tmp_path, invalid, workbook):
     rows = _two_tests(completion, ["2020-01-01", invalid])
-    path = tmp_path / "mixed_dates.xlsx"
-    rows.to_excel(path, index=False)
-    for frame in (rows, read_completion_workbook(path)):
-        obs = build_pressure_observations(frame, SETTINGS)
-        assert obs["gradient_psi_ft"].tolist() == [pytest.approx(0.30294)]
-        quality = build_quality_stats(frame, obs, SETTINGS)
-        assert quality["filtered_missing_test_date_count"] == 1
+    if workbook:
+        path = tmp_path / "mixed_dates.xlsx"
+        rows.to_excel(path, index=False)
+        rows = read_completion_workbook(path)
+    obs = build_pressure_observations(rows, SETTINGS)
+    assert obs["gradient_psi_ft"].tolist() == [pytest.approx(0.30294)]
+    quality = build_quality_stats(rows, obs, SETTINGS)
+    assert quality["filtered_missing_test_date_count"] == 1
 
 
 def test_mixed_offsets_keep_reported_dates(completion, tmp_path):
@@ -419,6 +451,7 @@ def test_test_date_outside_domain_is_missing(completion, value):
 @pytest.mark.parametrize(
     "value,expected",
     [
+        (np.int32(43831), "2020-01-01"),
         (np.int64(43831), "2020-01-01"),
         (np.float64(43831.5), "2020-01-01 12:00"),
         (datetime(2020, 1, 1, 8), "2020-01-01 08:00"),
@@ -427,6 +460,8 @@ def test_test_date_outside_domain_is_missing(completion, value):
         (pd.Timestamp("2020-01-01 23:00", tz="America/Chicago"), "2020-01-01 23:00"),
         ("2020-01-01T23:00:00-06:00", "2020-01-01 23:00"),
         ("2020-01-01T23:00:00-05:59", "2020-01-01 23:00"),
+        ("2020-01-01T23:00:00+2359", "2020-01-01 23:00"),
+        ("31-Dec-2019", "2019-12-31"),
         ("1/2/2020", "2020-01-02"),
     ],
     ids=repr,

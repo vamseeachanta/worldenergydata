@@ -12,6 +12,10 @@ import pytest
 import yaml
 from openpyxl import Workbook
 
+from worldenergydata.modules.state_regulators.oklahoma_occ.parsers import (
+    CORE_COLUMNS,
+    read_completion_workbook,
+)
 from worldenergydata.modules.state_regulators.oklahoma_occ.pipeline import (
     download_source,
     load_config,
@@ -177,7 +181,11 @@ def _serve(monkeypatch, body, status=200, headers=None):
 @pytest.fixture
 def existing(tmp_path):
     destination = tmp_path / "existing.xlsx"
-    destination.write_bytes(_workbook_bytes("previous"))
+    book = Workbook()
+    book.active.append(sorted(CORE_COLUMNS))
+    book.active.append(["3500323456", "01", 1000, 1500, "2020-01-01"])
+    book.save(destination)
+    assert len(read_completion_workbook(destination)) == 1
     return destination
 
 
@@ -248,7 +256,44 @@ def test_unreadable_worksheet_preserves_workbook(existing, monkeypatch, damage):
     assert existing.read_bytes() == original
 
 
-@pytest.mark.parametrize("damage", ["missing_member", "wrong_relationship"])
+@pytest.mark.parametrize("cell", [b"", b"  "])
+def test_blank_text_preserves_workbook(existing, monkeypatch, cell):
+    original = existing.read_bytes()
+    buffer = io.BytesIO()
+    # Force an actual inline text element even for the empty string.
+    with (
+        ZipFile(io.BytesIO(_workbook_bytes())) as source,
+        ZipFile(buffer, "w") as target,
+    ):
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                data = data.replace(b"Test_Date", cell).replace(b"2020-01-01", cell)
+            target.writestr(name, data)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    with pytest.raises(OSError, match="Empty active worksheet"):
+        download_source("https://example.test/completions.xlsx", existing)
+    assert existing.read_bytes() == original
+
+
+def test_zero_in_last_active_sheet_is_data(existing, monkeypatch):
+    book = Workbook()
+    book.active.append(["Notes"])
+    book.active = book.create_sheet("Dictionary")
+    book.active.append(["  "])
+    book.active.append([0])
+    buffer = io.BytesIO()
+    book.save(buffer)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    download_source("https://example.test/dictionary.xlsx", existing)
+    assert existing.read_bytes() == payload
+
+
+@pytest.mark.parametrize(
+    "damage", ["missing_member", "wrong_relationship", "shared_target", "shared_id"]
+)
 def test_notes_cannot_replace_active_worksheet(existing, monkeypatch, damage):
     original = existing.read_bytes()
     book = Workbook()
@@ -260,11 +305,15 @@ def test_notes_cannot_replace_active_worksheet(existing, monkeypatch, damage):
     buffer = io.BytesIO()
     with ZipFile(complete) as source, ZipFile(buffer, "w") as target:
         for name in source.namelist():
-            if damage == "missing_member" and name == "xl/worksheets/sheet1.xml":
+            if damage != "wrong_relationship" and name == "xl/worksheets/sheet1.xml":
                 continue
             data = source.read(name)
             if damage == "wrong_relationship" and name == "xl/_rels/workbook.xml.rels":
                 data = data.replace(b'/worksheet"', b'/styles"', 1)
+            if damage == "shared_target" and name == "xl/_rels/workbook.xml.rels":
+                data = data.replace(b"sheet1.xml", b"sheet2.xml")
+            if damage == "shared_id" and name == "xl/workbook.xml":
+                data = data.replace(b'r:id="rId1"', b'r:id="rId2"')
             target.writestr(name, data)
     payload = buffer.getvalue()
     _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})

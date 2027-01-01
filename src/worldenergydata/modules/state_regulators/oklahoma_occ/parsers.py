@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from datetime import date as date_type
 from datetime import datetime, time, timedelta, timezone
 from numbers import Real
 from pathlib import Path
@@ -12,7 +11,9 @@ import numpy as np
 import pandas as pd
 from dateutil.parser import parse as parse_date
 from openpyxl import load_workbook
-from openpyxl.utils.datetime import WINDOWS_EPOCH
+from openpyxl.utils.datetime import MAC_EPOCH, WINDOWS_EPOCH
+
+from worldenergydata.common.observation_dates import has_calendar_date
 
 CORE_COLUMNS = {
     "API_Number",
@@ -128,19 +129,21 @@ def _measurements(values: pd.Series) -> pd.Series:
 
 
 def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series:
-    """Return naive test timestamps; a value outside the domain becomes NaT.
+    """Return wall-clock timestamps for a Series and a Windows or Mac epoch.
 
-    Accepted, element by element: a datetime, date, pandas or NumPy timestamp;
-    a finite real workbook serial day count from ``epoch`` (Python or NumPy
-    integer or float); and text stating a full calendar date, with or without
-    a time and an offset of less than a day. A stated offset is dropped and the reported wall-clock
-    date kept, so every value is compared on one naive scale.
-    Refused (NaT, so the row counts as missing its test date): None, NaN, NA,
-    NaT, masked entries, booleans (NumPy included), timedelta values
-    (``np.timedelta64`` included, although NumPy makes it an integer), time
-    values, complex numbers, infinite serials, time-only or partial-date text,
-    text with an offset of a day or more, and malformed text.
+    Accept dates, datetimes, pandas timestamps, NumPy timestamps with day
+    or finer precision, finite real Excel serials and full calendar date
+    text with optional time. Numeric offsets must be ±HH:MM or ±HHMM, with
+    hours 00–23 and minutes 00–59. Drop the offset without shifting the time.
+
+    Missing or masked cells, booleans, durations (including np.timedelta64),
+    complex numbers, infinities, time-only values, incomplete or malformed
+    dates and timestamps outside the nanosecond range yield NaT.
     """
+    if not isinstance(values, pd.Series):
+        raise TypeError("Test dates must be a Series")
+    if not isinstance(epoch, datetime) or epoch not in (WINDOWS_EPOCH, MAC_EPOCH):
+        raise ValueError("Expected a Windows or Mac workbook epoch")
     if pd.api.types.is_datetime64_any_dtype(values):
         return values.dt.tz_localize(None) if values.dt.tz is not None else values
     parsed_text: dict[str, pd.Timestamp] = {}
@@ -152,30 +155,28 @@ def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series
         elif isinstance(value, str):
             text = value.strip()
             if text not in parsed_text:
-                # A component missing from the text is filled from ``default``:
-                # two different defaults disagree unless a full date is stated.
                 try:
-                    # dateutil carries excess offset minutes into the hour.
-                    if re.search(r"[+-]\d{1,2}:[6-9]\d\b", text) or re.search(
-                        r"[Tt\s]\d.*[+-]\d{2}[6-9]\d\b", text
+                    # A sign after a complete date starts the offset. Ignore
+                    # hyphens within a date, e.g. 31-Dec-2019. Check the whole
+                    # suffix before dateutil can carry minutes into hours.
+                    offset = re.search(r"[+-][^+-]*\Z", text)
+                    if (
+                        offset
+                        and not re.fullmatch(
+                            r"[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9]", offset[0]
+                        )
+                        and has_calendar_date(text[: offset.start()])
                     ):
-                        raise ValueError("Invalid offset minutes")
-                    first, second = (
-                        parse_date(text, default=default)
-                        for default in (datetime(2000, 1, 1), datetime(2001, 2, 2))
-                    )
-                    # utcoffset() raises ValueError for an offset of a day or
-                    # more (``+99:00``), which Python's datetime cannot hold.
-                    first.utcoffset()
-                    parsed_text[text] = (
-                        pd.Timestamp(first.replace(tzinfo=None))
-                        if first.date() == second.date()
-                        else pd.NaT
-                    )
+                        raise ValueError("Invalid time zone offset")
+                    if not has_calendar_date(text):
+                        raise ValueError("Incomplete calendar date")
+                    parsed = parse_date(text)
+                    parsed.utcoffset()
+                    parsed_text[text] = pd.Timestamp(parsed.replace(tzinfo=None))
                 except (ValueError, OverflowError):
                     parsed_text[text] = pd.NaT
             date = parsed_text[text]
-        elif isinstance(value, (datetime, date_type, np.datetime64)):
+        elif has_calendar_date(value):
             try:
                 date = pd.Timestamp(value)
             except (ValueError, OverflowError):
