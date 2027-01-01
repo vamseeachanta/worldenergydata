@@ -18,7 +18,10 @@ NPV is a sum of one after-tax term per line. The difference between a case
 and the first case is therefore split over the lines exactly, and the
 break-even price, recovery factor and uptime are closed forms. Price divides
 after-tax costs by discounted after-tax production, even at a quoted price
-of zero. A zero denominator gives no unique break-even value.
+of zero. A zero denominator gives no unique break-even value. The first
+case matches itself at recovery 1 and its own uptime; a later break-even
+uptime within a relative 1e-12 of 1 is reported as exactly 1, so rounding
+cannot drop a break-even that lies on the limit.
 
 Inputs for both valuations
 --------------------------
@@ -52,6 +55,9 @@ from worldenergydata.economics.field_valuation import (
 )
 
 LINES = ("revenue", "host", "subsea", "wells", "opex", "interventions", "abandonment")
+
+# Relative tolerance within which a break-even uptime counts as exactly 1.
+_ONE_TOLERANCE = 1e-12
 
 _PROFILES = (
     "production_mmbbl",
@@ -228,13 +234,21 @@ def compare_cases(
 
         volume = mid_year_npv(case.production_mmbbl, discount_rate)
         unit_revenue = volume * case.uptime * (1.0 - tax_rate)
-        price = -rest / unit_revenue if unit_revenue and rest <= 0 else None
+        # "+ 0.0" turns -0.0 (no costs at all) into 0.0.
+        price = -rest / unit_revenue + 0.0 if unit_revenue and rest <= 0 else None
         recovery = None
         uptime = None
-        if revenue and first_npv >= rest:
+        if revenue and len(results) == 0:
+            # The first case matches itself exactly; do not let rounding decide.
+            recovery, uptime = 1.0, float(case.uptime)
+        elif revenue and first_npv >= rest:
             recovery = (first_npv - rest) / revenue
-            if 0 < recovery <= 1.0 / case.uptime:
-                uptime = recovery * case.uptime
+            full = recovery * float(case.uptime)
+            if abs(full - 1.0) <= _ONE_TOLERANCE:
+                # Break-even exactly at full uptime, a few ulp off after rounding.
+                recovery, uptime = 1.0 / float(case.uptime), 1.0
+            elif 0 < full < 1.0:
+                uptime = full
         results.append(
             CaseResult(
                 name=case.name,

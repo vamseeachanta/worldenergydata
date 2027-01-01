@@ -135,6 +135,40 @@ def test_break_even_uptime_when_one_exists():
     )
 
 
+@pytest.mark.parametrize("price", [4.0, 7.0, 9.0, 70.0, np.int32(79)])
+def test_first_case_breaks_even_with_itself_exactly(price):
+    # Rounding once gave 1 + 2 ulp here, so the uptime came out as None.
+    a = _case(
+        production_mmbbl=[0, 2.9, 2.4, 1.7, 2.6],
+        opex_usd_million=[0, 12, 17, 21, 16],
+        host_capex_usd_million=[110, 0, 0, 0, 0],
+    )
+    for first in (a, _case(), _case(uptime=0.9)):
+        row = compare_cases([first, _case("B")], price, 0.10, **TERMS).cases[0]
+        assert row.break_even_recovery_factor == 1.0
+        assert row.break_even_uptime == first.uptime
+
+
+@pytest.mark.parametrize("price", [60.0, 70.0, 80.0, 100.0])
+def test_break_even_uptime_of_exactly_one_is_reported(price):
+    # B is A at uptime 0.8: it matches A at uptime 1, recovery 1 / 0.8 = 1.25.
+    row = compare_cases([_case(), _case("B", uptime=0.8)], price, 0.10, **TERMS)
+    assert row.cases[1].break_even_recovery_factor == 1.25
+    assert row.cases[1].break_even_uptime == 1.0
+
+
+def test_break_even_price_of_zero_is_positive_zero():
+    free = _case(
+        **{name: [0] * 5 for name in ("host_capex_usd_million",
+                                      "subsea_capex_usd_million",
+                                      "wells_capex_usd_million",
+                                      "opex_usd_million",
+                                      "abandonment_usd_million")}
+    )
+    price = compare_cases([free, _case("B")], 70.0, 0.10, **TERMS).cases[0]
+    assert str(price.break_even_price_usd_per_bbl) == "0.0"
+
+
 @pytest.mark.parametrize(
     "cases, match",
     [
