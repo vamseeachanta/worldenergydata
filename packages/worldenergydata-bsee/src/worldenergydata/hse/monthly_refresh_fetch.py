@@ -144,22 +144,28 @@ def robots_allowed(policy: bytes, user_agent: str, url: str) -> bool:
     Accepts fetched robots bytes, a configured identity beginning with a
     product token, and a URL accepted by validate_url. The path and query are
     compared after the fragment is dropped; "*" matches any octets and a final
-    "$" anchors the end, after any query.
+    "$" anchors the end, after any query. Encoded stars and dollars are literals.
     """
     validate_url(url)
     token = PRODUCT_TOKEN.match(user_agent) if isinstance(user_agent, str) else None
     if not isinstance(policy, bytes) or token is None:
         raise ValueError("expected robots bytes and a product token")
-    parts = urlsplit(url.partition("#")[0])
+    url = url.partition("#")[0]
+    parts = urlsplit(url)
     target = parts.path or "/"
-    if "?" in url.partition("#")[0]:
+    if "?" in url:
         target += "?" + parts.query
-    target = _normalize_octets(target)
+    target = _normalize_octets(target).replace("%2A", "*").replace("%24", "$")
     best: tuple[int, bool] = (-1, True)
     for allow, raw in _robots_groups(policy, token.group()):
         anchored = raw.endswith("$")
-        pattern = _normalize_octets(raw[:-1] if anchored else raw)
-        regex = ".*".join(re.escape(piece) for piece in pattern.split("*"))
+        pattern = _normalize_octets(raw.removesuffix("$"))
+        # Split off operators before decoding the literals in RFC 9309 Figure 6.
+        # Escape each piece so a decoded star or dollar can only match itself.
+        regex = ".*".join(
+            re.escape(piece.replace("%2A", "*").replace("%24", "$"))
+            for piece in pattern.split("*")
+        )
         if re.match(regex + (r"\Z" if anchored else ""), target):
             best = max(best, (len(pattern) + anchored, allow))
     return best[1]

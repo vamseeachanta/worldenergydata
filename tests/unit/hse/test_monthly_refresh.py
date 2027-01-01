@@ -1433,13 +1433,15 @@ SHIPPED_UA = (
 )
 
 
-def _robots_case(tmp_path, rules, url=MAIB, agent=UA):
+def _robots_case(tmp_path, rules, url=MAIB, agent=UA, *, redirect_to=None):
     requested = []
 
     def handle(request):
         if request.url.path == "/robots.txt":
             return httpx.Response(200, text=rules)
         requested.append(str(request.url))
+        if redirect_to and request.url == url:
+            return httpx.Response(302, headers={"Location": redirect_to})
         return httpx.Response(200, json={"results": []})
 
     path = config_file(
@@ -1490,6 +1492,39 @@ def test_robots_decode_unreserved_query_characters(tmp_path, url_text, rule_text
     requested, result, published = _robots_case(tmp_path, rules, url)
     assert (requested, published) == ([], False)
     assert result["counts"] == {"disallowed_by_robots": 1}
+
+
+@pytest.mark.parametrize(
+    "target,pattern,redirect",
+    [
+        # RFC 9309, Figure 6. A literal star is unsafe as a local filename,
+        # so reach that path via a redirect from a safe filename.
+        ("/path/foo-$", "/path/foo-%24", False),
+        ("/path/file-with-a-*.html", "/path/file-with-a-%2A.html", True),
+        ("/api/search.json?q=*", "/api/search.json?q=%2A", False),
+        ("/api/reports?$select=id", "/api/reports?%24select=", False),
+        ("/api/search.json?q=*$", "/api/*?q=%2a%24$", True),
+    ],
+)
+def test_robots_encoded_literals_block_publication(tmp_path, target, pattern, redirect):
+    url = "https://example.org" + ("/start.json" if redirect else target)
+    rules = f"User-agent: *\nDisallow: {pattern}\n"
+    requested, result, published = _robots_case(
+        tmp_path, rules, url, SHIPPED_UA, redirect_to=target if redirect else None
+    )
+    assert requested == ([url] if redirect else [])
+    assert result["counts"] == {"disallowed_by_robots": 1}
+    assert result["required_failures"] == ["uk_maib_reports"]
+    assert not published
+
+
+@pytest.mark.parametrize("literal,suffix", [("*", "A"), ("$", "4")])
+def test_robots_wildcard_cannot_split_an_encoded_literal(literal, suffix):
+    from worldenergydata.hse.monthly_refresh_fetch import robots_allowed
+
+    rules = f"User-agent: *\nDisallow: /\nAllow: /*{suffix}$\n".encode()
+    for value in (literal, f"%{ord(literal):02X}"):
+        assert not robots_allowed(rules, SHIPPED_UA, f"https://example.org/{value}")
 
 
 def test_robots_reserved_encoding_stays_distinct(tmp_path):

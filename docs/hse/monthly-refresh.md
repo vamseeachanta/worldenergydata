@@ -66,8 +66,10 @@ itself, before each request and after each redirect:
 - Rules are compared with the path and query, without the fragment. `*`
   matches any characters and a final `$` anchors the end of the query too.
 - Both the request and each rule decode percent-encoded unreserved characters
-  (`%5F` is `_`) and encode non-ASCII ones as UTF-8. Encoded reserved
-  characters such as `%26` stay distinct from `&`.
+  (`%5F` is `_`) and encode non-ASCII ones as UTF-8. In a rule, `%2A` and
+  `%24` match literal `*` and `$` in the path or query, whether sent raw or
+  encoded, as in [RFC 9309, Figure 6](https://www.rfc-editor.org/rfc/rfc9309.html#figure-6).
+  Other reserved escapes such as `%26` stay distinct from `&`.
 - The longest matching rule wins and Allow wins a tie. Permission for
   `index.html` does not grant its parent directory. A matching prohibition
   prevents the request.
