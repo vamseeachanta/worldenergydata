@@ -805,3 +805,23 @@ def test_link_inputs_require_typed_rows_and_identifiers(api, inputs):
         del milestone["subject"]
     with pytest.raises(ValueError, match="subject"):
         api.build_links(*args)
+
+
+def test_link_target_requires_typed_inputs(api, inputs):
+    bundle = api.build_integration(*inputs)
+    registry = bundle["entities"]
+    args = [
+        bundle["manifest"]["dataset_id"],
+        "milestone_observations",
+        bundle["evidence"]["milestone_observations"][0],
+        registry,
+        {entity["entity_id"]: entity for entity in registry},
+    ]
+    for invalid in (*NON_TEXT, None, "  ", "bad input"):
+        for index in range(len(args)):
+            if index == 3 and isinstance(invalid, list):
+                continue  # An empty registry is valid.
+            with pytest.raises(ValueError):
+                api.storage.link_builder._linked_entity(
+                    *args[:index], invalid, *args[index + 1 :]
+                )

@@ -12,7 +12,7 @@ bounds and uncertainty. They do not establish current engineering suitability.
 
 ## Contract and method
 
-The [extension overview for issue 1144](../../data/modules/offshore_assets/README.md#angola-evidence-extension)
+The [catalog integration interface](../../data/modules/offshore_assets/README.md#catalog-integration-interface)
 and the [artifact contract](../../data/modules/offshore_assets/schema.yaml)
 define the method. The issue's final dispositions (2026) require exact evidence
 identities, separate field/development/phase scopes, and preservation of upper

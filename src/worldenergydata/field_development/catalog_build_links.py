@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-from collections import Counter
 from pathlib import Path
 
 if __package__:
@@ -26,11 +25,56 @@ validation = common.validation.evidence
 
 
 def build_links(dataset, evidence, entities, parent_csv):
-    """Link a dataset slug, evidence row lists, registry and parent CSV path or pair.
+    """Group observation links and attach parent costs from a CSV path or parsed pair."""
+    if isinstance(parent_csv, tuple):
+        require(
+            len(parent_csv) == 2
+            and isinstance(parent_csv[0], list)
+            and all(nonblank(k) for k in parent_csv[0])
+            and isinstance(parent_csv[1], list)
+            and all(
+                isinstance(r, dict)
+                and all(isinstance(r.get(k), str) for k in parent_csv[0])
+                for r in parent_csv[1]
+            ),
+            "invalid parent CSV",
+        )
+        parents = parent_csv
+    else:
+        require(
+            (isinstance(parent_csv, Path) or nonblank(parent_csv))
+            and Path(parent_csv).is_file(),
+            "invalid parent CSV path",
+        )
+        parents = read_csv(parent_csv)
+    records, parent_records = {}, {}
+    for row, link in _observation_links(dataset, evidence, entities):
+        rid = link["record_id"]
+        if rid in records:
+            require(
+                records[rid]["sha256"] == link["sha256"], "record identifier collision"
+            )
+            records[rid]["multiplicity"] += 1
+            continue
+        if link["table"] == "inherited_cost_records":
+            parent = input_contract.parent_link(row, parents, row_fingerprint)
+            pid = parent["record_id"]
+            parent_records[pid] = parent
+            link.update(
+                parent_row_fingerprint=parent["sha256"],
+                parent_record_id=pid,
+                link_status="parent_reference",
+            )
+            link["dependencies"].append(pid)
+        records[rid] = link
+    return {
+        "records": [records[key] for key in sorted(records)],
+        "parent_references": [parent_records[key] for key in sorted(parent_records)],
+    }
 
-    Check link inputs here. The import and publication gates validate dates
-    and agreement between parent identities independently of the links.
-    """
+
+def _observation_links(dataset, evidence, entities):
+    """Yield rows and links for a dataset slug, evidence table lists and typed registry."""
     require(
         nonblank(dataset) and input_contract.DATASET_ID.fullmatch(dataset),
         "invalid dataset identity",
@@ -53,44 +97,13 @@ def build_links(dataset, evidence, entities, parent_csv):
             and entity["entity_type"] in common.TYPES,
             "invalid registry",
         )
-    if isinstance(parent_csv, tuple):
-        require(
-            len(parent_csv) == 2
-            and isinstance(parent_csv[0], list)
-            and all(nonblank(k) for k in parent_csv[0])
-            and isinstance(parent_csv[1], list)
-            and all(
-                isinstance(r, dict)
-                and all(isinstance(r.get(k), str) for k in parent_csv[0])
-                for r in parent_csv[1]
-            ),
-            "invalid parent CSV",
-        )
-        parents = parent_csv
-    else:
-        require(
-            (isinstance(parent_csv, Path) or nonblank(parent_csv))
-            and Path(parent_csv).is_file(),
-            "invalid parent CSV path",
-        )
-        parents = read_csv(parent_csv)
     by_id = {e["entity_id"]: e for e in entities}
     developments = validation._development_ids(evidence["field_observations"])
     parent_forms = {}
-    records, parent_records = [], {}
     for table in TABLES:
         for row in evidence[table]:
-            if table != "inherited_cost_records":
-                require(nonblank(row.get("source_ref")), "invalid source reference")
-            if table == "cost_observations":
-                validation.validate_cost(row)
-            elif table == "inherited_cost_records":
-                validation.validate_inherited_parent(row)
-            elif table == "milestone_observations":
-                require(nonblank(row.get("scope")), "invalid milestone scope")
-                require(nonblank(row.get("subject")), "invalid milestone subject")
-            rid = record_id(dataset, table, row)
             name, entity = _linked_entity(dataset, table, row, entities, by_id)
+            rid = record_id(dataset, table, row)
             link = _record_link(dataset, table, row, rid, name, entity)
             # Fields precede milestones. Without an assigned registered parent,
             # the first assigned milestone supplies the form that can stand alone.
@@ -105,48 +118,38 @@ def build_links(dataset, evidence, entities, parent_csv):
                         link["dependencies"].append(
                             by_id[f"{dataset}:{value}"]["evidence_record_id"]
                         )
-            if table == "inherited_cost_records":
-                parent = input_contract.parent_link(row, parents, row_fingerprint)
-                pid = parent["record_id"]
-                parent_records[pid] = parent
-                link.update(
-                    parent_row_fingerprint=parent["sha256"],
-                    parent_record_id=pid,
-                    link_status="parent_reference",
-                )
-                link["dependencies"].append(pid)
-            records.append(link)
-    fingerprints = {}
-    for row in records:
-        previous = fingerprints.setdefault(row["record_id"], row["sha256"])
-        if previous != row["sha256"]:
-            raise ValueError("record identifier collision")
-    counts = Counter(row["record_id"] for row in records)
-    unique = {
-        row["record_id"]: dict(row, multiplicity=counts[row["record_id"]])
-        for row in records
-    }
-    return {
-        "records": sorted(unique.values(), key=lambda r: r["record_id"]),
-        "parent_references": sorted(
-            parent_records.values(), key=lambda r: r["record_id"]
-        ),
-    }
+            yield row, link
 
 
 def _linked_entity(dataset, table, row, entities, by_id):
+    """Resolve a typed evidence row against the registry and its ID index."""
+    require(
+        nonblank(dataset) and input_contract.DATASET_ID.fullmatch(dataset),
+        "invalid dataset identity",
+    )
+    require(nonblank(table) and table in TABLES, "invalid evidence table")
+    require(isinstance(row, dict), "invalid evidence row")
+    require(isinstance(entities, list) and isinstance(by_id, dict), "invalid registry")
+    if table != "inherited_cost_records":
+        require(nonblank(row.get("source_ref")), "invalid source reference")
+    else:
+        validation.validate_inherited_parent(row)
     name = row.get("name", row.get("project", ""))
     entity = None
     if table == "field_observations":
+        require(nonblank(row.get("entity_id")), "invalid original entity identity")
         entity = by_id.get(f"{dataset}:{row['entity_id']}")
         if not entity:
             raise ValueError("missing original entity identity")
     if table == "cost_observations":
+        validation.validate_cost(row)
         name = row["entity_or_scope"]
         entity = input_contract.name_candidate(
             entities, input_contract.cost_scope(row), name
         )
     if table == "milestone_observations":
+        require(nonblank(row.get("scope")), "invalid milestone scope")
+        require(nonblank(row.get("subject")), "invalid milestone subject")
         name = row["subject"]
         if row["scope"] in {"field", "well", "phase", "development"}:
             entity = input_contract.name_candidate(entities, row["scope"], name)
