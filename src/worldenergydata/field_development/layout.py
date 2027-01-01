@@ -30,6 +30,7 @@ import math
 from dataclasses import dataclass
 
 from worldenergydata.field_development.graph import (
+    EdgeKind,
     GraphSpec,
     NodeType,
     concept_to_graph,
@@ -94,7 +95,8 @@ def compute_positions(
     g = graph or concept_to_graph(concept)
     pos: dict[str, Point] = {}
 
-    manifolds = [n for n in g.nodes if n.type == NodeType.MANIFOLD]
+    manifolds = [n for n in g.nodes if n.type in (NodeType.MANIFOLD, NodeType.PLET)]
+    hosts = [n for n in g.nodes if n.type in (NodeType.HOST, NodeType.ONSHORE_TERMINAL)]
     trees = [n for n in g.nodes if n.type == NodeType.TREE]
     wellheads = [n for n in g.nodes if n.type == NodeType.WELLHEAD]
 
@@ -104,14 +106,24 @@ def compute_positions(
         x = (i - (n_mf - 1) / 2.0) * MANIFOLD_SPACING_KM
         pos[mf.id] = Point(x, 0.0)
 
-    # Subsea trees ringed around their owning manifold (round-robin owner).
-    if manifolds:
-        owners: dict[str, list[str]] = {mf.id: [] for mf in manifolds}
-        for t_idx, tree in enumerate(trees):
-            owner = manifolds[t_idx % n_mf]
-            owners[owner.id].append(tree.id)
-        for mf in manifolds:
-            _ring_around(pos, pos[mf.id], owners[mf.id])
+    # Production goes from tree to manifold or directly to a host.
+    targets = {e.source: e.target for e in g.edges if e.kind == EdgeKind.PRODUCTION}
+    owners: dict[str, list[str]] = {mf.id: [] for mf in manifolds}
+    direct = []
+    for tree in trees:
+        target = targets.get(tree.id)
+        if target in owners:
+            owners[target].append(tree.id)
+        elif any(h.id == target for h in hosts):
+            direct.append(tree.id)
+        else:
+            raise ValueError(f"Missing production destination for tree {tree.id}")
+    for mf in manifolds:
+        _ring_around(pos, pos[mf.id], owners[mf.id])
+    if len(direct) == 1:
+        pos[direct[0]] = Point(0.0, 0.0)
+    else:
+        _ring_around(pos, Point(0.0, 0.0), direct)
 
     # Pack section 3, E5: explicit tieback, then host distance, then schematic.
     host_offset = (
@@ -121,14 +133,17 @@ def compute_positions(
     )
     if host_offset is None:
         host_offset = DEFAULT_HOST_OFFSET_KM
-    pos["host"] = Point(0.0, host_offset)
+    for host in hosts:
+        pos[host.id] = Point(0.0, host_offset)
+        _ring_around(
+            pos, pos[host.id], [w.id for w in wellheads if targets.get(w.id) == host.id]
+        )
 
-    # Dry-tree wellheads ring around the host (no manifold).
-    if wellheads:
-        _ring_around(pos, pos["host"], [w.id for w in wellheads])
-
-    if "export" in g.node_ids():
-        pos["export"] = Point(0.0, host_offset + EXPORT_BEYOND_HOST_KM)
+    for node in g.nodes:
+        if node.type == NodeType.EXPORT:
+            pos[node.id] = Point(0.0, host_offset + EXPORT_BEYOND_HOST_KM)
+    if set(pos) != set(g.node_ids()):
+        raise ValueError("Cannot place all graph nodes from production edges")
 
     return pos
 
@@ -253,11 +268,11 @@ def _scale_bar(scale_px_per_km: float, height: float) -> str:
     x0, y0 = 20.0, height - 24.0
     return (
         f'<g stroke="#222" fill="#222">'
-        f'<line x1="{x0:.0f}" y1="{y0:.0f}" x2="{x0 + bar_px:.0f}" y2="{y0:.0f}" '
+        f'<line x1="{x0:.0f}" y1="{y0:.0f}" x2="{x0 + bar_px:g}" y2="{y0:.0f}" '
         f'stroke-width="2"/>'
         f'<line x1="{x0:.0f}" y1="{y0 - 4:.0f}" x2="{x0:.0f}" y2="{y0 + 4:.0f}" '
         f'stroke-width="2"/>'
-        f'<line x1="{x0 + bar_px:.0f}" y1="{y0 - 4:.0f}" x2="{x0 + bar_px:.0f}" '
+        f'<line x1="{x0 + bar_px:g}" y1="{y0 - 4:.0f}" x2="{x0 + bar_px:g}" '
         f'y2="{y0 + 4:.0f}" stroke-width="2"/>'
         f'<text x="{x0:.0f}" y="{y0 - 8:.0f}" font-family="sans-serif" '
         f'font-size="10" stroke="none">1 km</text></g>'
