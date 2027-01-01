@@ -20,6 +20,7 @@ from __future__ import annotations
 import csv
 import json
 import sys
+from decimal import Decimal
 from html import escape
 from math import isfinite
 from pathlib import Path
@@ -175,7 +176,10 @@ def load_payload(*, intensity_denominator: Literal["md", "tvd"] | None = None) -
     Normalization units: SPE-87117-MS (2004), abstract paragraph 4.
     The shared computation module owns the equation and matched-pair rollups.
     No basis is inferred or ratified here. Unlabelled sources yield null ratios.
-    Choose "md" or "tvd" for previews. None retains the legacy payload and page.
+    Choose the scalar string "md" or "tvd" for previews. None retains the
+    legacy integer conversion and page. Preview drilling days accept finite
+    nonnegative CSV numbers, including fractions and zero. Missing, negative
+    or nonfinite days are gaps. Malformed numeric text raises ValueError.
     """
     if intensity_denominator is not None and (
         not isinstance(intensity_denominator, str)
@@ -203,9 +207,17 @@ def load_payload(*, intensity_denominator: Literal["md", "tvd"] | None = None) -
         api12 = row["API_WELL_NUMBER"].strip()
         field = DEV_OF_LEASE.get(row["LEASE_NAME"].strip(), row["LEASE_NAME"].strip())
         v = vintage.get(api12, {})
-        if intensity_denominator is not None:
-            # Preserve gaps before the legacy integer display conversion.
-            for key in ("DRILLING_DAYS", "MAX_BH_TOTAL_MD", "MAX_WELL_BORE_TVD"):
+        drill: int | float | None
+        if intensity_denominator is None:
+            drill = _int(row["DRILLING_DAYS"])
+        else:
+            # Use the same measurement for source days and matched pairs.
+            drill = _intensity_number(row.get("DRILLING_DAYS") or "")
+            if drill is None or not _valid_number(drill):
+                drill = None
+            elif drill.is_integer():
+                drill = int(drill)
+            for key in ("MAX_BH_TOTAL_MD", "MAX_WELL_BORE_TVD"):
                 raw = (row.get(key) or "").strip()
                 if not raw or not isfinite(float(raw)):
                     row[key] = ""
@@ -220,7 +232,7 @@ def load_payload(*, intensity_denominator: Literal["md", "tvd"] | None = None) -
                 "wd": _int(row["WATER_DEPTH"]),
                 "spud": _iso(row["WELL_SPUD_DATE"]),
                 "td": _iso(row["TOTAL_DEPTH_DATE"]),
-                "drill": _int(row["DRILLING_DAYS"]),
+                "drill": drill,
                 "compl": _int(row["COMPLETION_DAYS"]),
                 "md": _int(row["MAX_BH_TOTAL_MD"]),
                 "tvd": _int(row["MAX_WELL_BORE_TVD"]),
@@ -233,16 +245,13 @@ def load_payload(*, intensity_denominator: Literal["md", "tvd"] | None = None) -
         if carries_basis(row):
             validate_day_schema(bores[-1])
         if intensity_denominator is not None:
-            # Unknown drilling days stay a gap; a measured zero stays zero.
-            if not _valid_number(_intensity_number(row["DRILLING_DAYS"])):
-                bores[-1]["drill"] = None
             if api12 in intensity_rows:
                 raise ValueError("drilling intensity requires unique bore identifiers")
             intensity_rows[api12] = {
                 "basis": bores[-1].get("basis"),
                 "field": field,
                 "block": bores[-1]["block"],
-                "drilling_days": _intensity_number(row["DRILLING_DAYS"]),
+                "drilling_days": drill,
                 "MAX_BH_TOTAL_MD": _intensity_number(row["MAX_BH_TOTAL_MD"]),
                 "MAX_WELL_BORE_TVD": _intensity_number(row["MAX_WELL_BORE_TVD"]),
             }
@@ -251,6 +260,10 @@ def load_payload(*, intensity_denominator: Literal["md", "tvd"] | None = None) -
     fields: dict[str, dict] = {}
     blocks: dict[str, dict] = {}
     for b in bores:
+        # Sum fractional source days in decimal before emitting JSON numbers.
+        known = b["drill"] or 0
+        if isinstance(known, float):
+            known = Decimal(str(known))
         f = fields.setdefault(
             b["field"],
             {
@@ -267,7 +280,7 @@ def load_payload(*, intensity_denominator: Literal["md", "tvd"] | None = None) -
             },
         )
         f["bores"] += 1
-        f["drill"] += b["drill"] or 0
+        f["drill"] += known
         f["compl"] += b["compl"]
         f["prod"] += 1 if b["prod"] else 0
         if intensity_denominator is not None:
@@ -289,7 +302,7 @@ def load_payload(*, intensity_denominator: Literal["md", "tvd"] | None = None) -
             },
         )
         k["bores"] += 1
-        k["drill"] += b["drill"] or 0
+        k["drill"] += known
         k["compl"] += b["compl"]
         k["prod"] += 1 if b["prod"] else 0
         if intensity_denominator is not None:
@@ -297,6 +310,8 @@ def load_payload(*, intensity_denominator: Literal["md", "tvd"] | None = None) -
 
     for groups, key in ((fields, "field"), (blocks, "block")):
         for name, group in groups.items():
+            if isinstance(group["drill"], Decimal):
+                group["drill"] = float(group["drill"])
             group.update(aggregate_provenance(b for b in bores if b[key] == name))
 
     payload = {
@@ -679,22 +694,40 @@ def intensity_html(payload: dict) -> str:
     )
 
 
-# Preview-only rewrites of the legacy day cells, so unknown days are not zero.
-GAP_SLOTS = (
+# Preview source days use the decimal totals from Python. Seventeen significant
+# digits round-trip a binary64 value without the default three-decimal cutoff.
+PREVIEW_SLOTS = (
+    (
+        "n.toLocaleString('en-US')",
+        "n.toLocaleString('en-US',{maximumSignificantDigits:17})",
+    ),
     ("<b>${fmt(n.drill)}</b>", "<b>${fmt(n.drill)}${gap(n)}</b>"),
-    ("<dd>${fmt(drill)}</dd>", "<dd>${fmt(drill)}${gap(node)}</dd>"),
-    ("<dd>${fmt(drill+compl)}</dd>", "<dd>${fmt(drill+compl)}${gap(node)}</dd>"),
+    ("<dd>${fmt(drill)}</dd>", "<dd>${fmt(node.drill)}${gap(node)}</dd>"),
+    ("<dd>${fmt(drill+compl)}</dd>", "<dd>${fmt(node.drill+compl)}${gap(node)}</dd>"),
     ("${b.drill+b.compl}", "${days(b.drill,b.compl)}"),
     ("${b.drill}", "${days(b.drill)}"),
 )
 
 
 def build_html(payload: dict) -> str:
-    """Render a load_payload result, adding interactive ratios only for previews."""
+    """Render a load_payload dictionary. Preview drilling days must be finite
+    nonnegative numbers, with None allowed only for unknown bores.
+    """
     # Empty slots preserve the frozen page byte for byte.
-    note = header = cell = ""
-    script_slots: list[tuple[str, str]] = []
+    note = header = cell = helpers = ""
+    script = JS
+    b = payload["bores"]
     if "drilling_intensity" in payload:
+        from worldenergydata.bsee.analysis.drilling_intensity import _valid_number
+
+        for surface in ("bores", "fields", "blocks"):
+            for record in payload[surface]:
+                value = record["drill"]
+                if surface == "bores" and value is None:
+                    continue
+                if not _valid_number(value):
+                    raise ValueError(f"Invalid drilling days in {surface}")
+        drill = sum(Decimal(str(x["drill"])) for x in b if x["drill"] is not None)
         label = "Days/10K (${esc(DATA.drilling_intensity.denominator.toUpperCase())})"
         note = (
             f'<span class="note" style="display:block"><strong>{label} '
@@ -706,27 +739,22 @@ def build_html(payload: dict) -> str:
         )
         header = f'<th class="num">{label}</th>'
         cell = '<td class="num">${esc(b.days_per_10k_display)}</td>'
-    helpers = ""
-    if "drilling_intensity" in payload:
         # Unknown bore days render as a gap; group totals name their gaps.
         helpers = """
 const days=(d,c=0)=>d===null?'—':d+c;
 const gap=n=>n.drill_unknown?` <small>(known only; ${n.drill_unknown} of ${n.bores} bores unknown)</small>`:'';"""
-        for old, new in GAP_SLOTS:
-            if old not in JS:
+        for old, new in PREVIEW_SLOTS:
+            if old not in script:
                 raise AssertionError(f"missing drill display slot: {old}")
-            script_slots.append((old, new))
-    script = JS
-    for old, new in script_slots:
-        script = script.replace(old, new)
+            script = script.replace(old, new)
+    else:
+        drill = sum(x["drill"] for x in b)
     script = (
         script.replace("@@intensity_helpers@@", helpers)
         .replace("@@intensity_note@@", note)
         .replace("@@intensity_header@@", header)
         .replace("@@intensity_cell@@", cell)
     )
-    b = payload["bores"]
-    drill = sum(x["drill"] or 0 for x in b)
     unknown = sum(x["drill"] is None for x in b)
     gap_note = (
         f" ({unknown} of {len(b)} bores unknown; totals use known days only)"

@@ -471,6 +471,97 @@ def test_unknown_drilling_days_are_a_gap_not_zero(builder, raw):
         assert "source days</dt><dd>52</dd>" in views[-2]
 
 
+@pytest.mark.parametrize(
+    "drill,bore_dc,total_dc",
+    [(10.5, 22.5, 34.5), (0.5, 12.5, 24.5), (0.0001, 12.0001, 24.0001)],
+)
+def test_fractional_drilling_days_with_a_gap(builder, drill, bore_dc, total_dc):
+    """Each bore contributes 12 completion days. Only the first has known drilling."""
+    write_bores(
+        builder,
+        {"DRILLING_DAYS": drill, "COMPLETION_DAYS": "12"},
+        {"DRILLING_DAYS": "NaN", "COMPLETION_DAYS": "12"},
+    )
+    payload = builder.load_payload(intensity_denominator="md")
+    assert [b["drill"] for b in payload["bores"]] == [drill, None]
+    for surface in ("fields", "blocks"):
+        group = payload[surface][0]
+        assert group["drill"] == group["total_drilling_days_md"] == drill
+        assert group["drill_unknown"] == 1
+    page = builder.build_html(payload)
+    assert f'D&amp;C source days</div><div class="v">{total_dc}</div>' in page
+    assert f"drilling-category source days: {drill} ·" in page
+    assert "1 of 2 bores unknown" in page
+    index, field, block, known, unknown = _views(builder, payload)
+    assert f"drilling-category source days<b>{drill} <small>" in index
+    for view in (field, block):
+        assert f"drilling-category source days</dt><dd>{drill} <small>" in view
+        assert f"D&amp;C source days</dt><dd>{total_dc} <small>" in view
+        assert (
+            f'<td class="num">{drill}</td><td class="num">12</td>'
+            f'<td class="num">{bore_dc}</td>' in view
+        )
+    assert f"drilling-category source days</dt><dd>{drill}</dd>" in known
+    assert f"D&amp;C source days</dt><dd>{bore_dc}</dd>" in known
+    assert "D&amp;C source days</dt><dd>—</dd>" in unknown
+
+
+def test_preview_adds_fractions_even_without_matched_depth(builder):
+    """0.5 + 1.75 = 2.25 drilling days, plus 24 completion days gives 26.25."""
+    write_bores(
+        builder,
+        {"DRILLING_DAYS": "0.5", "COMPLETION_DAYS": np.int32(12)},
+        {"DRILLING_DAYS": "1.75", "COMPLETION_DAYS": "12", "MAX_WELL_BORE_TVD": ""},
+    )
+    legacy = builder.load_payload()
+    assert [b["drill"] for b in legacy["bores"]] == [0, 1]
+    payload = builder.load_payload(intensity_denominator="tvd")
+    for surface in ("fields", "blocks"):
+        group = payload[surface][0]
+        assert group["drill"] == 2.25
+        assert group["total_drilling_days_tvd"] == 0.5
+        assert group["drill_unknown"] == 0
+    page = builder.build_html(payload)
+    assert 'D&amp;C source days</div><div class="v">26.25</div>' in page
+
+
+def test_preview_sums_decimal_days_without_binary_roundoff(builder):
+    """A tenth and two tenths of a day add to three tenths on every surface."""
+    write_bores(
+        builder,
+        {"DRILLING_DAYS": "0.1", "COMPLETION_DAYS": "0"},
+        {"DRILLING_DAYS": "0.2", "COMPLETION_DAYS": "0"},
+        labelled=False,
+    )
+    payload = builder.load_payload(intensity_denominator="md")
+    for surface in ("fields", "blocks"):
+        assert payload[surface][0]["drill"] == 0.3
+    page = builder.build_html(payload)
+    assert 'D&amp;C source days</div><div class="v">0.3</div>' in page
+    for view in _views(builder, payload)[1:3]:
+        assert "D&amp;C source days</dt><dd>0.3</dd>" in view
+
+
+@pytest.mark.parametrize("surface", ["bores", "fields", "blocks"])
+def test_preview_refuses_invalid_drilling_values_before_rendering(builder, surface):
+    write_bores(builder)
+    payload = builder.load_payload(intensity_denominator="md")
+    for invalid in (
+        np.nan,
+        -0.5,
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.timedelta64(1, "ns"),
+        np.datetime64("2026-01-01"),
+        1j,
+        "bad",
+    ):
+        payload[surface][0]["drill"] = invalid
+        with pytest.raises(ValueError, match="drilling days"):
+            builder.build_html(payload)
+
+
 def test_measured_zero_drilling_days_stay_zero(builder):
     """0 drilling + 12 completion = 12 D&C days; no gap qualifier."""
     write_bores(builder, {"DRILLING_DAYS": "0", "COMPLETION_DAYS": "12"})
