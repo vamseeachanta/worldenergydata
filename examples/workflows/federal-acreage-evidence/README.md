@@ -27,8 +27,10 @@ writing either output. It checks leases on their source date and on the
 earliest calendar date any source states, each read in its own offset. Source
 identifiers never choose that date: `2026-01-02T00:00:00Z` and
 `2026-01-01T17:00:00-07:00` are one instant, and the screening date is
-1 January. `data_as_of` keeps that earliest instant. A conflicting lease status
-leaves the geometric coverage intact and both lease totals ambiguous.
+1 January. `data_as_of` keeps that earliest instant. For an intersecting lease,
+a conflicting status leaves geometric coverage intact and makes both lease
+totals ambiguous. A status conflict on a lease known to lie outside the tract
+leaves both totals unchanged.
 
 Supply record areas as finite, nonnegative numbers in acres or hectares.
 The Python model accepts real numeric scalars, including NumPy integers.
