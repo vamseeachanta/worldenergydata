@@ -784,6 +784,51 @@ def test_first_date_within_year_and_priority_decides_gate(december, january):
     assert not _severe_gate(wells)["passed"]
 
 
+@pytest.mark.parametrize("missing", [None, np.nan])
+def test_missing_numeric_date_cannot_flip_severe_gate(missing):
+    wells = _selected(
+        _observation(test_date=20241201),
+        _observation(test_date=np.int32(20240101), pressure_psia=2500),
+        _observation(test_date=missing, pressure_psia=2500),
+    )
+    assert wells.loc[0, "bhp_gradient_psi_ft"] == 0.5
+    assert not _severe_gate(wells)["passed"]
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        None,
+        np.nan,
+        np.timedelta64(20240101, "D"),
+        complex(20240101, 0),
+        20240101.5,
+        20240230,
+        "2024",
+        "12:34",
+        "malformed",
+    ],
+    ids=repr,
+)
+def test_invalid_date_sorts_after_complete_date(invalid):
+    wells = _selected(
+        _observation(test_date=invalid),
+        _observation(test_date="2024-12-01", pressure_psia=2500),
+    )
+    assert wells.loc[0, "bhp_gradient_psi_ft"] == 0.5
+
+
+def test_all_missing_dates_keep_earliest_year():
+    wells = _selected(
+        _observation(test_date=None),
+        _observation(test_date=np.nan, test_year=np.int32(2023), pressure_psia=2500),
+    )
+    assert wells["test_year"].tolist() == [2023]
+
+
 def test_unmatched_observation_cannot_borrow_later_field():
     wells = _selected(
         _observation(test_year=2023, field=None), _observation(pressure_psia=2500)

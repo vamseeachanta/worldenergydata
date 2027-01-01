@@ -32,6 +32,7 @@ from worldenergydata.analysis.underpressured_screen.observations import (
     FLUID_OIL,
     load_observations,
 )
+from worldenergydata.common.observation_dates import has_calendar_date
 
 TIER_NORMAL = "normal"
 TIER_MILD = "mildly_underpressured"
@@ -244,7 +245,14 @@ def _identified(keys: pd.Series) -> pd.Series:
 
 
 def earliest_per_well(frame: pd.DataFrame) -> pd.DataFrame:
-    """One row per well: its earliest test with a usable gradient."""
+    """Select the earliest usable observation for each identified well.
+
+    Screened rows need a finite gradient and an integral calendar year.
+    Within a year, source priority precedes the optional test date. Accept
+    complete calendar dates (including timestamps and text) and eight-digit
+    integral YYYYMMDD numbers. Missing or invalid dates sort last and leave
+    the year and priority usable even when the entire column is missing.
+    """
     gradient = frame["bhp_gradient_psi_ft"]
     # Python 3.12 datetime: MINYEAR = 1 and MAXYEAR = 9999. _positive_number
     # refuses booleans, timedeltas, text, None and NaN; categorical columns
@@ -267,10 +275,20 @@ def earliest_per_well(frame: pd.DataFrame) -> pd.DataFrame:
 
     def sort_key(column):
         if column.name == "test_date":
-            # Parse YYYYMMDD as calendar text, never as nanoseconds since 1970.
-            return pd.to_datetime(
-                column.astype("string"), format="mixed", errors="coerce", utc=True
-            )
+            dates = []
+            for value in column.array:
+                if has_calendar_date(value):
+                    dates.append(value)
+                    continue
+                # A null can promote YYYYMMDD integers to floats. Only strip
+                # the decimal part of an exact integer, never round a date.
+                number = _rate(value)
+                if number is not None and number == number.to_integral_value():
+                    digits = str(int(number))
+                    dates.append(digits if len(digits) == 8 else None)
+                else:
+                    dates.append(None)
+            return pd.to_datetime(dates, format="mixed", errors="coerce", utc=True)
         return column
 
     ordered = usable.sort_values(sort_columns, key=sort_key)

@@ -248,6 +248,32 @@ def test_unreadable_worksheet_preserves_workbook(existing, monkeypatch, damage):
     assert existing.read_bytes() == original
 
 
+@pytest.mark.parametrize("damage", ["missing_member", "wrong_relationship"])
+def test_notes_cannot_replace_active_worksheet(existing, monkeypatch, damage):
+    original = existing.read_bytes()
+    book = Workbook()
+    book.active.title = "Completions"
+    book.active.append(["Test_Date"])
+    book.create_sheet("Notes").append(["Read me"])
+    complete = io.BytesIO()
+    book.save(complete)
+    buffer = io.BytesIO()
+    with ZipFile(complete) as source, ZipFile(buffer, "w") as target:
+        for name in source.namelist():
+            if damage == "missing_member" and name == "xl/worksheets/sheet1.xml":
+                continue
+            data = source.read(name)
+            if damage == "wrong_relationship" and name == "xl/_rels/workbook.xml.rels":
+                data = data.replace(b'/worksheet"', b'/styles"', 1)
+            target.writestr(name, data)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    with pytest.raises(OSError):
+        download_source("https://example.test/completions.xlsx", existing)
+    assert existing.read_bytes() == original
+    assert list(existing.parent.iterdir()) == [existing]
+
+
 def test_complete_workbook_without_length_replaces(existing, monkeypatch):
     payload = _workbook_bytes("new")
     _serve(monkeypatch, payload)

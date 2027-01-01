@@ -6,16 +6,16 @@ import argparse
 import hashlib
 import json
 import zlib
-from contextlib import closing
 from datetime import datetime, timezone
 from os import PathLike
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from xml.etree.ElementTree import ParseError
-from zipfile import BadZipFile, ZipFile
+from zipfile import BadZipFile
 
 import yaml
-from openpyxl import load_workbook
+from openpyxl.reader.excel import ExcelReader
+from openpyxl.xml.constants import REL_NS
 
 from worldenergydata.modules.state_regulators.fetch.http import urlopen
 from worldenergydata.modules.state_regulators.fetch.policy import (
@@ -52,9 +52,9 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
     the part sent, so it cannot show the file is complete), carries no
     ``Content-Range``, matches any ``Content-Length``, passes
     ``validate_response`` and opens as a workbook whose every member passes
-    its ZIP CRC check. The active sheet must contain data and all its rows
-    must be readable. Otherwise ``OSError`` is raised and the previous file
-    is left unchanged.
+    its ZIP CRC check. The declared active tab must resolve to an internal
+    worksheet in the archive, contain data and have readable rows. Otherwise
+    ``OSError`` is raised and the previous file is left unchanged.
     """
     if not isinstance(url, str):
         raise TypeError("url must be text")
@@ -89,17 +89,32 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
             )
         try:
             validate_response(url, pending.read_bytes(), dict(headers), status)
-            with ZipFile(pending) as archive:
+            reader = ExcelReader(pending, read_only=True, data_only=True)
+            with reader.archive as archive:
                 damaged = archive.testzip()
-            if damaged is not None:
-                raise BadZipFile(f"CRC check failed for {damaged}")
-            # Read-only mode defers worksheet parsing until row iteration.
-            with closing(
-                load_workbook(pending, read_only=True, data_only=True)
-            ) as book:
-                sheet = book.active
-                if sheet not in book.worksheets:
+                if damaged is not None:
+                    raise BadZipFile(f"CRC check failed for {damaged}")
+                reader.read()
+                book = reader.wb
+                # openpyxl skips missing ZIP members. Resolve the active tab
+                # against the original declarations before trusting book.active.
+                active = next(
+                    (v.activeTab for v in book.views if v.activeTab is not None), 0
+                )
+                if not 0 <= active < len(reader.parser.sheets):
                     raise ValueError("Missing active worksheet")
+                declared = reader.parser.sheets[active]
+                relation = reader.parser.rels[declared.id]
+                if (
+                    relation.Type != f"{REL_NS}/worksheet"
+                    or relation.TargetMode not in (None, "Internal")
+                    or relation.Target not in archive.namelist()
+                ):
+                    raise ValueError("Invalid active worksheet relationship")
+                sheet = book.active
+                if sheet not in book.worksheets or sheet.title != declared.name:
+                    raise ValueError("Missing active worksheet")
+                # Read-only mode defers worksheet parsing until row iteration.
                 sheet.reset_dimensions()
                 has_data = False
                 for row in sheet.iter_rows(values_only=True):
@@ -111,6 +126,7 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
             ValueError,
             BadZipFile,
             ParseError,
+            IndexError,
             KeyError,
             OSError,
             EOFError,
