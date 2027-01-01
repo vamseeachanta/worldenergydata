@@ -61,7 +61,6 @@ python -I scripts/reusable/second_copy.py copy  --list L.tsv --dest-root D --rec
 python -I scripts/reusable/second_copy.py check --record R.tsv --machine M
 ```
 
-
 ## Continual improvement
 
 Track which downloads still lack a retrieval date or checksum and test restores from recorded copies.

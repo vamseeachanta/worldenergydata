@@ -13,7 +13,7 @@
 
 [Unit]
 Description=Worldenergydata Data Collection Scheduler
-Documentation=https://github.com/username/worldenergydata
+Documentation=https://github.com/vamseeachanta/worldenergydata
 After=network-online.target
 Wants=network-online.target
 
@@ -29,8 +29,8 @@ WorkingDirectory=/opt/worldenergydata
 
 # --- Permanent data folder ---
 # The scheduler stops (exit 2) unless WORLDENERGYDATA_DATA_DIR is an absolute
-# path outside every Git checkout. Refreshed tables go below it, so they outlive
-# the clone. Create it as shown above.
+# path outside every Git checkout. The shipped relative data outputs use this
+# folder by default. Absolute output paths take precedence.
 # It is listed in ReadWritePaths below. Two jobs still write inside the clone,
 # because they update files kept in Git: cost_reference_refresh
 # (data/modules/cost) and spain_cores_refresh (its fixture, when
