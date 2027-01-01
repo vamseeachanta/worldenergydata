@@ -410,3 +410,59 @@ def test_nonfinite_rate_is_refused_before_writing(offline_seed, value, component
     with pytest.raises(ValueError, match="finite"):
         seed.main()
     assert path.read_bytes() == original
+
+
+# Transocean February 2016 Fleet Status Report, page 5: one table row per
+# segment quotes four distinct quarterly averages for 2016.
+QUARTERS = {
+    "harsh_environment": (361000, 335000, 346000, 384000),
+    "benign": (320000, 221000, 242000, 267000),
+}
+
+
+@pytest.mark.parametrize(
+    "segment, missing, held_rate",
+    [("harsh_environment", 361000, 221000), ("benign", 221000, 361000)],
+    ids=["harsh-q1", "deepwater-q2"],
+)
+def test_other_quarters_of_one_quote_do_not_replace_missing_seed(
+    offline_seed, segment, missing, held_rate
+):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    component = CostComponent.RIG_DAY_RATE_SEMI
+    seeds = {
+        r.segment: r
+        for r in rows
+        if r.component == component and r.year == 2016 and r.region == "global"
+    }
+    assert {s: r.value for s, r in seeds.items()} == {
+        "harsh_environment": 361000,
+        "benign": 221000,
+    }
+    added = [
+        seeds[name].model_copy(
+            update={
+                "value": np.int32(rate),
+                "page_reference": f"p. 5, 2016 Q{q}",
+                "notes": f"Q{q} 2016 {name} average.",
+            }
+        )
+        for name, rates in QUARTERS.items()
+        for q, rate in enumerate(rates, start=1)
+        if rate != seeds[name].value
+    ]
+    rows = [r for r in rows if r is not seeds[segment]] + added
+    write_timeseries_csv(rows, path)
+
+    for _ in range(2):
+        assert seed.main() == 0
+        result = read_timeseries_csv(path)
+        assert len(result) == len(rows) + 1
+        assert result.count(seeds[segment]) == 1
+        assert [r.value for r in result if r == seeds[segment]] == [missing]
+        assert any(r.value == held_rate for r in result)
+        means = annual_means(result, component, region="global")
+        assert (
+            means[2016] == sum(QUARTERS["harsh_environment"] + QUARTERS["benign"]) / 8
+        )
