@@ -193,6 +193,10 @@ def load_payload(*, intensity_denominator: Literal["md", "tvd"] | None = None) -
     for row in vintage.values():
         validate_vintage_row(row)
 
+    if intensity_denominator is not None:
+        # Lazy import keeps the legacy builder independent of packages.
+        from worldenergydata.bsee.analysis.drilling_intensity import _valid_number
+
     bores: list[dict] = []
     intensity_rows: dict[str, dict] = {}
     for row in csv.DictReader(SOURCE_CSV.open(encoding="utf-8")):
@@ -229,6 +233,9 @@ def load_payload(*, intensity_denominator: Literal["md", "tvd"] | None = None) -
         if carries_basis(row):
             validate_day_schema(bores[-1])
         if intensity_denominator is not None:
+            # Unknown drilling days stay a gap; a measured zero stays zero.
+            if not _valid_number(_intensity_number(row["DRILLING_DAYS"])):
+                bores[-1]["drill"] = None
             if api12 in intensity_rows:
                 raise ValueError("drilling intensity requires unique bore identifiers")
             intensity_rows[api12] = {
@@ -260,9 +267,12 @@ def load_payload(*, intensity_denominator: Literal["md", "tvd"] | None = None) -
             },
         )
         f["bores"] += 1
-        f["drill"] += b["drill"]
+        f["drill"] += b["drill"] or 0
         f["compl"] += b["compl"]
         f["prod"] += 1 if b["prod"] else 0
+        if intensity_denominator is not None:
+            # Group totals cover known days only; the count qualifies them.
+            f["drill_unknown"] = f.get("drill_unknown", 0) + (b["drill"] is None)
         if b["block"] not in f["blocks"]:
             f["blocks"].append(b["block"])
 
@@ -279,9 +289,11 @@ def load_payload(*, intensity_denominator: Literal["md", "tvd"] | None = None) -
             },
         )
         k["bores"] += 1
-        k["drill"] += b["drill"]
+        k["drill"] += b["drill"] or 0
         k["compl"] += b["compl"]
         k["prod"] += 1 if b["prod"] else 0
+        if intensity_denominator is not None:
+            k["drill_unknown"] = k.get("drill_unknown", 0) + (b["drill"] is None)
 
     for groups, key in ((fields, "field"), (blocks, "block")):
         for name, group in groups.items():
@@ -449,7 +461,7 @@ JS = """
 const $=s=>document.querySelector(s);
 const fmt=n=>n.toLocaleString('en-US');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let axis='field', q='';
+let axis='field', q='';@@intensity_helpers@@
 
 function boresFor(kind,id){
   return DATA.bores.filter(b=>kind==='field'?b.field===id:b.block===id);
@@ -667,10 +679,21 @@ def intensity_html(payload: dict) -> str:
     )
 
 
+# Preview-only rewrites of the legacy day cells, so unknown days are not zero.
+GAP_SLOTS = (
+    ("<b>${fmt(n.drill)}</b>", "<b>${fmt(n.drill)}${gap(n)}</b>"),
+    ("<dd>${fmt(drill)}</dd>", "<dd>${fmt(drill)}${gap(node)}</dd>"),
+    ("<dd>${fmt(drill+compl)}</dd>", "<dd>${fmt(drill+compl)}${gap(node)}</dd>"),
+    ("${b.drill+b.compl}", "${days(b.drill,b.compl)}"),
+    ("${b.drill}", "${days(b.drill)}"),
+)
+
+
 def build_html(payload: dict) -> str:
     """Render a load_payload result, adding interactive ratios only for previews."""
     # Empty slots preserve the frozen page byte for byte.
     note = header = cell = ""
+    script_slots: list[tuple[str, str]] = []
     if "drilling_intensity" in payload:
         label = "Days/10K (${esc(DATA.drilling_intensity.denominator.toUpperCase())})"
         note = (
@@ -683,13 +706,33 @@ def build_html(payload: dict) -> str:
         )
         header = f'<th class="num">{label}</th>'
         cell = '<td class="num">${esc(b.days_per_10k_display)}</td>'
+    helpers = ""
+    if "drilling_intensity" in payload:
+        # Unknown bore days render as a gap; group totals name their gaps.
+        helpers = """
+const days=(d,c=0)=>d===null?'—':d+c;
+const gap=n=>n.drill_unknown?` <small>(known only; ${n.drill_unknown} of ${n.bores} bores unknown)</small>`:'';"""
+        for old, new in GAP_SLOTS:
+            if old not in JS:
+                raise AssertionError(f"missing drill display slot: {old}")
+            script_slots.append((old, new))
+    script = JS
+    for old, new in script_slots:
+        script = script.replace(old, new)
     script = (
-        JS.replace("@@intensity_note@@", note)
+        script.replace("@@intensity_helpers@@", helpers)
+        .replace("@@intensity_note@@", note)
         .replace("@@intensity_header@@", header)
         .replace("@@intensity_cell@@", cell)
     )
     b = payload["bores"]
-    drill = sum(x["drill"] for x in b)
+    drill = sum(x["drill"] or 0 for x in b)
+    unknown = sum(x["drill"] is None for x in b)
+    gap_note = (
+        f" ({unknown} of {len(b)} bores unknown; totals use known days only)"
+        if unknown
+        else ""
+    )
     compl = sum(x["compl"] for x in b)
     basis = aggregate_provenance(b).get("basis") or "unqualified"
     basis_note = f"Basis: {escape(basis)}; no calendar-only or active rig-time claim."
@@ -748,7 +791,7 @@ def build_html(payload: dict) -> str:
       <div class="tile"><div class="k">Bores</div><div class="v">{len(b)}</div>
         <div class="sub">incl. sidetracks</div></div>
       <div class="tile"><div class="k">Retained D&amp;C source days</div><div class="v">{drill + compl:,}</div>
-        <div class="sub">Retained drilling-category source days: {drill:,} · Retained completion-category source days: {compl:,}</div>
+        <div class="sub">Retained drilling-category source days: {drill:,} · Retained completion-category source days: {compl:,}{gap_note}</div>
         <div class="sub">{basis_note}</div></div>
     </div>
     <p class="note">This frozen-source drill-down is separate from the benchmark's

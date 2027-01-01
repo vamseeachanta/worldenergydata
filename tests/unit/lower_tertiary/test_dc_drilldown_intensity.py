@@ -388,3 +388,113 @@ def test_preview_requires_scalar_denominator(builder):
     ):
         with pytest.raises(ValueError, match="denominator"):
             builder.load_payload(intensity_denominator=bad)
+
+
+def _views(builder, payload):
+    """Render index, field, block and every bore view in Node."""
+    script = (
+        builder.build_html(payload).split("<script>", 1)[1].split("</script>", 1)[0]
+    )
+    harness = """
+const nodes = {};
+const document = {querySelector: s => nodes[s] ??= {addEventListener(){}},
+  querySelectorAll: () => [], addEventListener(){}};
+const window = {addEventListener(){}}, location = {hash:'#/'};
+"""
+    routes = """
+const views = [$('#index').innerHTML];
+for (const kind of ['field','block']) {
+  renderNode(kind,'synthetic-'+kind); views.push($('#detail').innerHTML);
+}
+for (const b of DATA.bores) { renderBore(b.api); views.push($('#detail').innerHTML); }
+console.log(JSON.stringify(views));
+"""
+    result = subprocess.run(
+        ["node", "-"],
+        input=harness + script + routes,
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=10,
+    )
+    return json.loads(result.stdout)
+
+
+@pytest.mark.parametrize(
+    "raw", ["NaN", "inf", "", "-1", None], ids=["nan", "inf", "blank", "neg", "absent"]
+)
+def test_unknown_drilling_days_are_a_gap_not_zero(builder, raw):
+    """Known bore: 40 drilling + 12 completion = 52 D&C days.
+
+    Unknown bore: drilling and D&C render as gaps; 12 completion days stay.
+    Groups and page: 40 known drilling days, qualified as 1 of 2 bores unknown;
+    D&C 40 + 12 + 12 = 64 known days.
+    """
+    write_bores(
+        builder,
+        {"COMPLETION_DAYS": "12"},
+        {"DRILLING_DAYS": "NaN" if raw is None else raw, "COMPLETION_DAYS": "12"},
+    )
+    if raw is None:
+        with builder.SOURCE_CSV.open() as stream:
+            rows = list(csv.DictReader(stream))
+        for row in rows:
+            row.pop("DRILLING_DAYS")
+        with builder.SOURCE_CSV.open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=rows[0])
+            writer.writeheader()
+            writer.writerows(rows)
+    payload = builder.load_payload(intensity_denominator="md")
+    json.dumps(payload, allow_nan=False)
+    unknown = 2 if raw is None else 1
+    drills = [b["drill"] for b in payload["bores"]]
+    assert drills == ([None, None] if raw is None else [40, None])
+    for surface in ("fields", "blocks"):
+        group = payload[surface][0]
+        assert group["drill"] == (0 if raw is None else 40)
+        assert group["drill_unknown"] == unknown
+        assert group["compl"] == 24
+    page = builder.build_html(payload)
+    assert f"({unknown} of 2 bores unknown; totals use known days only)" in page
+    views = _views(builder, payload)
+    for view in views[:3]:
+        assert f"(known only; {unknown} of 2 bores unknown)" in view
+    gap_bore = views[-1]
+    assert "source days</dt><dd>—</dd>" in gap_bore
+    assert "completion-category source days</dt><dd>12</dd>" in gap_bore
+    assert "D&amp;C source days</dt><dd>—</dd>" in gap_bore
+    rows = re.findall(r'<tr tabindex="0".*?</tr>', views[1], re.S)
+    assert (
+        '<td class="num">—</td><td class="num">12</td><td class="num">—</td>' in rows[1]
+    )
+    if raw is not None:
+        assert "source days</dt><dd>52</dd>" in views[-2]
+
+
+def test_measured_zero_drilling_days_stay_zero(builder):
+    """0 drilling + 12 completion = 12 D&C days; no gap qualifier."""
+    write_bores(builder, {"DRILLING_DAYS": "0", "COMPLETION_DAYS": "12"})
+    payload = builder.load_payload(intensity_denominator="md")
+    assert payload["bores"][0]["drill"] == 0
+    assert payload["fields"][0]["drill_unknown"] == 0
+    assert "totals use known days only" not in builder.build_html(payload)
+    views = _views(builder, payload)
+    assert not any("bores unknown" in view for view in views)
+    bore = views[-1]
+    assert "drilling-category source days</dt><dd>0</dd>" in bore
+    assert "D&amp;C source days</dt><dd>12</dd>" in bore
+
+
+@pytest.mark.parametrize("raw", ["abc", "True", "1j", "2026-01-01", "1 day"])
+def test_malformed_drilling_text_is_refused(builder, raw):
+    write_bores(builder, {"DRILLING_DAYS": raw})
+    with pytest.raises(ValueError):
+        builder.load_payload(intensity_denominator="md")
+
+
+def test_legacy_payload_has_no_gap_fields(builder):
+    write_bores(builder)
+    payload = builder.load_payload()
+    assert "drill_unknown" not in payload["fields"][0]
+    page = builder.build_html(payload)
+    assert "@@" not in page and "gap(" not in page and "days(" not in page
