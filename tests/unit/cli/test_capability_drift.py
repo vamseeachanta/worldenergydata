@@ -47,11 +47,17 @@ def _info_table_names() -> set[str]:
     return set(INFO_ROW_ORDER)
 
 
-def _scheduler_job_names() -> set[str]:
-    """Extract job names from scheduler_config.yml."""
-    cfg = _load_scheduler_config()
-    jobs = cfg.get("jobs", [])
-    return {j["name"] for j in jobs if isinstance(j, dict) and "name" in j}
+def _scheduler_job_flags(jobs: list[dict]) -> dict[str, bool]:
+    """Map each job name to its enabled flag, refusing duplicate names.
+
+    The scheduler's ``get_job_config()`` returns the first job with a name, so a
+    later duplicate must not silently replace it in this map.
+    """
+    names = [j["name"] for j in jobs]
+    duplicates = sorted({n for n in names if names.count(n) > 1})
+    if duplicates:
+        raise ValueError(f"Duplicate scheduler job names: {duplicates}")
+    return {j["name"]: j.get("enabled", True) is True for j in jobs}
 
 
 def _index_section(title: str) -> str:
@@ -173,10 +179,7 @@ class TestSchedulerIndexMatchesConfig:
     """MODULE_INDEX.md scheduler table must match scheduler_config.yml."""
 
     def test_index_lists_every_job_with_its_enabled_flag(self):
-        cfg_jobs = {
-            j["name"]: j.get("enabled") is True
-            for j in _load_scheduler_config().get("jobs", [])
-        }
+        cfg_jobs = _scheduler_job_flags(_load_scheduler_config().get("jobs", []))
         index_rows = _module_index_scheduler_rows()
         assert set(index_rows) == set(cfg_jobs), (
             "MODULE_INDEX.md scheduler table and scheduler_config.yml list "
@@ -188,6 +191,19 @@ class TestSchedulerIndexMatchesConfig:
             if index_rows[job][1] != enabled
         }
         assert not wrong, f"Enabled flag differs (index, config): {wrong}"
+
+    def test_omitted_enabled_defaults_to_enabled(self):
+        job = "spain_cores_refresh"
+        assert _scheduler_job_flags([{"name": job}]) == {job: True}
+
+    @pytest.mark.parametrize("job", ["spain_cores_refresh", "eia_us_refresh"])
+    def test_duplicate_job_names_are_refused(self, job):
+        # The scheduler uses the first (disabled) entry; a dict would keep the last.
+        with pytest.raises(ValueError, match=job):
+            _scheduler_job_flags([{"name": job, "enabled": False}, {"name": job}])
+
+    def test_eia_refresh_uses_eia_ingestion_and_bulk_clients(self):
+        assert _module_index_scheduler_rows()["eia_us_refresh"][0] == "eia"
 
     def test_scheduler_owners_are_packages(self):
         owners = {module for module, _ in _module_index_scheduler_rows().values()}
@@ -217,6 +233,25 @@ class TestSchedulerIndexMatchesConfig:
 
 class TestIndexCoversSourcePackages:
     """Every source package is in MODULE_INDEX.md, and every indexed name is a package."""
+
+    def test_drilling_cost_comparison_is_undiscounted(self):
+        rows = {row[0]: row[1] for row in _table_rows(_index_section("Modules added"))}
+        package = (
+            _REPO / "packages/worldenergydata-drilling/src/worldenergydata/drilling"
+        )
+        for text in (
+            rows["drilling"],
+            (package / "batch_economics/__init__.py").read_text(),
+        ):
+            assert "undiscounted campaign cost comparison" in text
+            assert "NPV" not in text
+
+    def test_international_sources_includes_bounded_observations(self):
+        rows = {row[0]: row[1] for row in _table_rows(_index_section("Modules added"))}
+        purpose = rows["international_sources"]
+        assert "metadata" in purpose and "monthly production observations" in purpose
+        assert "not qualified inputs for the economics module" in purpose
+        assert "metadata only" not in purpose
 
     def test_every_source_package_is_indexed(self):
         missing = _source_packages() - _module_index_modules()
