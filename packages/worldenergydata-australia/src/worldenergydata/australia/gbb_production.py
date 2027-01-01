@@ -1,20 +1,23 @@
 """Offline inspection of AEMO Gas Bulletin Board actual-flow CSV bytes.
 
 Schema source: AEMO GasBBActualFlowStorageLast31.CSV, observed 2026-10-19.
-This is a facility/location report, not a field production series. Units and
-reuse rights are unconfirmed; values are retained without conversion. No live
-retrieval, aggregation, field allocation or economics is performed here.
+Production facility deliveries are reported by location in TJ per gas day.
+See docs/data-sources/australia/gbb-production-readiness.html for AEMO's
+definitions and reuse conditions. No field allocation or economics is inferred.
 """
 
 from __future__ import annotations
 
+import calendar
 import csv
 import hashlib
 import io
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Context, Decimal, localcontext
+
+from worldenergydata.common.validation.rules import PatternRule
 
 SOURCE_URL = (
     "https://nemweb.com.au/Reports/Current/GBB/GasBBActualFlowStorageLast31.CSV"
@@ -28,6 +31,8 @@ MEASURES = (
     "HeldInStorage",
     "CushionGasStorage",
 )
+# AEMO Guide to Gas Bulletin Board Reports v2.3 §4.1.2, number(15,3).
+_QUANTITY = PatternRule("amount", r"-?[0-9]{1,12}(?:\.[0-9]{1,3})?\Z")
 COLUMNS = (
     "GasDate",
     "FacilityName",
@@ -77,8 +82,36 @@ class GBBInspection:
 
     @property
     def units(self) -> None:
-        """The CSV header does not establish units; no engineering use is qualified."""
+        """There is no single unit for the whole report."""
         return None
+
+    def monthly_supply_tj(self) -> dict[tuple[str, str, str], Decimal | None]:
+        """Return PROD deliveries by (facility ID, location ID, YYYY-MM).
+
+        Use an inspect_gbb_csv result with unique gas dates per site. Each
+        observed month needs nonnegative Supply on every calendar day. A
+        missing day or blank gives None, a negative raises ValueError, and
+        wholly absent months have no key. No locations are combined.
+        """
+        groups: dict[tuple[str, str, date], list[Decimal | None]] = {}
+        for row in self.records:
+            if row.facility_type != "PROD":
+                continue
+            if row.supply is not None and row.supply < 0:
+                raise ValueError("negative PROD Supply")
+            key = (row.facility_id, row.location_id, row.gas_date.replace(day=1))
+            groups.setdefault(key, []).append(row.supply)
+
+        totals = {}
+        # At most 31 quantities of 15 digits need at most 17 digits in sum.
+        with localcontext(Context(prec=17)):
+            for (facility, location, month), amounts in sorted(groups.items()):
+                days = calendar.monthrange(month.year, month.month)[1]
+                known = [value for value in amounts if value is not None]
+                totals[facility, location, month.isoformat()[:7]] = (
+                    sum(known, Decimal(0)) if len(known) == days else None
+                )
+        return totals
 
     @property
     def date_range(self) -> tuple[date | None, date | None]:
@@ -92,7 +125,11 @@ class GBBInspection:
     @property
     def economics_checks(self) -> tuple[EconomicsCheck, ...]:
         return (
-            EconomicsCheck("source_units", "Publisher unit definitions are required."),
+            EconomicsCheck(
+                "source_units",
+                "AEMO defines PROD Supply as TJ/day. Other measures unqualified.",
+                "PARTIAL",
+            ),
             EconomicsCheck(
                 "reuse_rights", "Source-specific reuse rights are required."
             ),
@@ -107,15 +144,18 @@ class GBBInspection:
 
 
 def _amount(value: str, column: str) -> Decimal | None:
+    """Parse a GBB measure name and its blank or signed fixed-point CSV text."""
+    if (
+        not isinstance(column, str)
+        or column not in MEASURES
+        or not isinstance(value, str)
+    ):
+        raise ValueError("expected a GBB measure name and text")
     if not value.strip():
         return None
-    try:
-        number = Decimal(value)
-    except InvalidOperation as exc:
-        raise ValueError(f"invalid {column} amount") from exc
-    if not number.is_finite():
-        raise ValueError(f"non-finite {column} amount")
-    return number
+    if not _QUANTITY.validate(value).is_valid:
+        raise ValueError(f"invalid {column} amount")
+    return Decimal(value)
 
 
 def _record(row: dict[str, str]) -> GBBFlow:

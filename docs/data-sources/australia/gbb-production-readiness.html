@@ -9,17 +9,17 @@
 <main>
 <h1>Australia GBB production source readiness</h1>
 <h2>Summary</h2>
-<p>The AEMO Gas Bulletin Board actual-flow CSV can be inspected with the offline
-reader in <code>worldenergydata.australia.gbb_production</code>. Source units,
-reuse rights, field allocation and gas-volume conversion are NOT_EVALUATED.
-The snapshot is therefore suitable for schema inspection only; field production
-and non-placeholder economics are not established.</p>
+<p>The offline reader in <code>worldenergydata.australia.gbb_production</code>
+totals daily gas deliveries for each production facility and location. These
+energy totals cannot establish field volumes or field cashflow.</p>
 <h2>Revision history</h2>
 <table>
   <thead><tr><th>Revision</th><th>Date</th><th>Change and reason</th></tr></thead>
   <tbody><tr><td>1</td><td>2026-10-19</td><td>Offline inspection and explicit
   qualification gaps are documented to prevent facility flows being treated
-  as field production.</td></tr></tbody>
+  as field production.</td></tr>
+  <tr><td>2</td><td>2027-01-01</td><td>Checked publisher definitions and added
+  complete monthly supply totals by facility and location.</td></tr></tbody>
 </table>
 <p>Table 1. Initial source-readiness assessment.</p>
 <h2>Observed source</h2>
@@ -50,17 +50,31 @@ resolution; no last-row-wins rule is assumed.</p>
 <p>The publisher header is the schema basis: GasDate, FacilityName, FacilityId,
 FacilityType, Demand, Supply, TransferIn, TransferOut, HeldInStorage,
 CushionGasStorage, State, LocationName, LocationId and LastUpdated.
-Identifiers remain text, timestamps receive no inferred time zone and finite
-amounts retain their decimal values. Blank amounts are unknown, distinct from
+Identifiers remain text and timestamps receive no inferred time zone. The reader
+accepts signed fixed-point amounts with up to 12 integer digits and up to three
+decimal places. Blank amounts are unknown, distinct from
 zero. Negative source values are retained without asserting physical validity.
 All facility types are preserved. Neither summing locations nor treating supply
 as field production is justified by this reader.</p>
+<h2>Monthly deliveries</h2>
+<p>On 2027-01-01 we checked AEMO’s
+<a href="https://www.aemo.com.au/energy-systems/gas/gas-bulletin-board-gbb/data-gbb/gas-flows">Actual Flow and Storage definitions</a>
+and <a href="https://www.aemo.com.au/-/media/files/stakeholder_consultation/consultations/gas_consultations/2024/amendments-to-gbb-procedures-for-renewable-gas/decision/guide-to-gas-bulletin-board-reports-v23.pdf#page=11">Guide to Gas Bulletin Board Reports v2.3</a>,
+§4.1.2. For <code>PROD</code>, Supply measures deliveries in TJ per gas day.
+The guide specifies number(15,3) for quantities. Section 4.16 identifies
+processing facilities and interests in tenements. Neither supplies a daily
+allocation of facility deliveries to fields.</p>
+<p>Call <code>monthly_supply_tj()</code> on the inspection. For each observed
+production facility ID, location ID and YYYY-MM, it sums the daily amounts
+in TJ. A missing gas date or blank Supply gives <code>None</code>. A negative
+delivery raises an error. Entirely absent months have no entry. For example,
+29 synthetic days at 0.100 TJ/day give 2.900 TJ in a leap February.</p>
 <h2>Qualification required before economics</h2>
 <table>
   <thead><tr><th>Check</th><th>Status</th><th>Missing evidence</th></tr></thead>
   <tbody>
-    <tr><td>Source units</td><td>NOT_EVALUATED</td><td>Readable publisher definitions
-    for each quantity and its reporting interval.</td></tr>
+    <tr><td>Source units</td><td>PARTIAL</td><td>Only production facility
+    Supply has been qualified for aggregation.</td></tr>
     <tr><td>Reuse rights</td><td>NOT_EVALUATED</td><td>Source-specific terms allowing
     the intended collection, transformation and publication.</td></tr>
     <tr><td>Field allocation</td><td>NOT_EVALUATED</td><td>Reviewed field-to-facility
@@ -70,20 +84,18 @@ as field production is justified by this reader.</p>
     can be emitted.</td></tr>
   </tbody>
 </table>
-<p>Table 2. Missing evidence prevents production qualification.</p>
-<h2>Verification and later slices</h2>
-<p>Synthetic tests independently check literal token readings, schema rejection,
-resource budgets, record identity and explicit qualification gaps. No production
-estimate, conversion coefficient or economic equation is introduced. The exact
-source-byte digest provides snapshot traceability, not an engineering-validity
-claim. The existing screening adapter remains the public chain entry point.</p>
-<p>Later slices will qualify the source, evaluate PEPS-SA separately, and connect
-a reviewed production feed to the adapter and economics. Those slices will
-require sourced conversion and allocation equations, complete-period coverage
-checks, and independent worked cashflow examples. PEPS-SA access, schema and
-rights are not evaluated by this slice. The shared source catalogs were absent
-from the inspected metadata location; no catalog identity or production-readiness
-entry is asserted.</p>
+<p>Table 2. Remaining evidence for field economics.</p>
+<p>On 2027-01-01 we could read
+<a href="https://www.aemo.com.au/privacy-and-legal-notices/copyright-permissions">AEMO’s copyright permissions</a>.
+AEMO allows attributed use of its public material. Whether this covers all
+participant data in the CSV remains unconfirmed. No rows are redistributed.</p>
+<p>South Australia’s
+<a href="https://www.energymining.sa.gov.au/industry/energy-resources/data-centre/production-and-statistics">production data page</a>
+describes monthly PEPS data in metric and imperial units. The export schema,
+reuse terms and coverage of the Victorian sample fields remain unconfirmed.</p>
+<h2>Continual improvement</h2>
+<p>Keep field screening separate until a documented allocation, conversion
+basis and reuse terms support independently verified field cashflows.</p>
 </main>
 </body>
 </html>
