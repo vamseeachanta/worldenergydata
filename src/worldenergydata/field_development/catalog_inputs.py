@@ -8,6 +8,7 @@ import math
 import re
 from pathlib import Path
 
+ALL_DEVELOPMENTS = object()
 DATASET_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 TABLES = (
     "sources",
@@ -190,8 +191,19 @@ def cost_scope(row):
     }.get(row["scope_type"])
 
 
-def scope_claims(evidence):
-    """Yield claims from a dict of validated field, cost and milestone row lists."""
+def scope_claims(evidence, *, field_developments=ALL_DEVELOPMENTS):
+    """Yield claims from validated field, cost and milestone row lists.
+
+    If supplied, field_developments is a set of nonblank exact names.
+    """
+    require(
+        field_developments is ALL_DEVELOPMENTS
+        or (
+            isinstance(field_developments, set)
+            and all(isinstance(n, str) and n.strip() for n in field_developments)
+        ),
+        "invalid field development names",
+    )
     require(isinstance(evidence, dict), "invalid evidence")
     for table in ("field_observations", "cost_observations", "milestone_observations"):
         require(
@@ -200,8 +212,11 @@ def scope_claims(evidence):
             f"missing or invalid evidence table {table}",
         )
     for row in evidence["field_observations"]:
-        if parent_scope(row, ("development",)) is not None:
-            yield "development", row["development"], "field_observations", row
+        parent = parent_scope(row, ("development",))
+        if parent and (
+            field_developments is ALL_DEVELOPMENTS or parent[1] in field_developments
+        ):
+            yield "development", parent[1], "field_observations", row
     for row in evidence["cost_observations"]:
         scope = cost_scope(row)
         if scope:

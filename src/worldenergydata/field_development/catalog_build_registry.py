@@ -22,7 +22,6 @@ row_fingerprint = common.row_fingerprint
 read_csv = common.read_csv
 require = common.validation.require
 nonblank = common.validation.nonblank
-_ALL_DEVELOPMENTS = object()
 
 
 def legacy_groups(legacy_csv):
@@ -71,21 +70,12 @@ def build_registry(dataset, observations):
 
 
 def supplement_registry(
-    dataset, evidence, entities, *, field_developments=_ALL_DEVELOPMENTS
+    dataset, evidence, entities, *, field_developments=input_contract.ALL_DEVELOPMENTS
 ):
-    """Extend typed registry rows from a dataset slug and validated evidence tables.
+    """Extend typed rows for a dataset slug and evidence table dictionary.
 
-    By default all field memberships can establish developments. For partial
-    readback, restrict those claims to a set of nonblank development names.
+    Partial exports may limit field claims to a set of nonblank development names.
     """
-    require(
-        field_developments is _ALL_DEVELOPMENTS
-        or (
-            isinstance(field_developments, set)
-            and all(nonblank(name) for name in field_developments)
-        ),
-        "invalid field development names",
-    )
     require(
         nonblank(dataset) and input_contract.DATASET_ID.fullmatch(dataset),
         "invalid dataset identity",
@@ -103,13 +93,10 @@ def supplement_registry(
         "invalid registry",
     )
     common.validate_evidence(evidence)
-    for scope, name, table, row in input_contract.scope_claims(evidence):
-        if (
-            table == "field_observations"
-            and field_developments is not _ALL_DEVELOPMENTS
-            and name not in field_developments
-        ):
-            continue
+    claims = input_contract.scope_claims(
+        evidence, field_developments=field_developments
+    )
+    for scope, name, table, row in claims:
         if input_contract.name_candidate(entities, scope, name):
             continue
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")

@@ -216,27 +216,33 @@ def read_bundle(out_dir, public_only=False):
     return bundle
 
 
-def _validate_scope_bindings(bundle):
-    """Check a decoded catalog bundle after evidence and foreign-key validation."""
+def _registry_from_evidence(bundle):
+    """Reconstruct identities for a decoded, validated catalog bundle dictionary."""
     validation.require(isinstance(bundle, dict), "invalid catalog bundle")
     dataset, evidence = bundle["manifest"]["dataset_id"], bundle["evidence"]
-    links = {r["record_id"]: r for r in bundle["links"]["records"]}
     originals = registry.build_registry(dataset, evidence["field_observations"])
+    if not bundle["manifest"].get("deferred_counts", {}).get("field_observations"):
+        return registry.supplement_registry(dataset, evidence, originals)
+
     # A field can still name a withheld development. Select claims by exact
     # name before slugging, but derive every identity from observations.
-    if bundle["manifest"].get("deferred_counts", {}).get("field_observations"):
-        names = {
-            e["primary_name"]
-            for e in bundle["entities"]
-            if nonblank(e.get("entity_type"))
-            and e["entity_type"] == "development"
-            and nonblank(e.get("primary_name"))
-        }
-        expected = registry.supplement_registry(
-            dataset, evidence, originals, field_developments=names
-        )
-    else:
-        expected = registry.supplement_registry(dataset, evidence, originals)
+    names = {
+        e["primary_name"]
+        for e in bundle["entities"]
+        if nonblank(e.get("entity_type"))
+        and e["entity_type"] == "development"
+        and nonblank(e.get("primary_name"))
+    }
+    return registry.supplement_registry(
+        dataset, evidence, originals, field_developments=names
+    )
+
+
+def _validate_scope_bindings(bundle):
+    """Check a decoded catalog bundle after evidence and foreign-key validation."""
+    expected = _registry_from_evidence(bundle)
+    dataset, evidence = bundle["manifest"]["dataset_id"], bundle["evidence"]
+    links = {r["record_id"]: r for r in bundle["links"]["records"]}
     by_id = {e["entity_id"]: e for e in expected}
     for table in ("cost_observations", "milestone_observations"):
         for row in evidence[table]:
