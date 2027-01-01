@@ -10,7 +10,9 @@ import pandas as pd
 import pytest
 
 from tests.unit.canada.production.test_cnloer_annual import RESERVOIRS, annual_text
-from worldenergydata.scheduler.cli import ALL_JOBS
+from tests.unit.scheduler.test_output_paths import make_scheduler
+from worldenergydata.scheduler.cli import ALL_JOBS, DEFAULT_CONFIG
+from worldenergydata.scheduler.config import load_config
 
 
 def registered_job():
@@ -110,6 +112,53 @@ def test_replacement_failure_rolls_back_cache(
     assert result.status == "failure" and result.records_updated == 0
     assert result.retryable and "PermissionError" in result.error_msg
     assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize(
+    "override", [None, "WORLDENERGYDATA_DATA_DIR", "WED_DATA_ROOT"]
+)
+@patch("http.client.HTTPSConnection")
+@patch("subprocess.check_output")
+def test_scheduler_refuses_linked_relative_cache(
+    extract, connect, tmp_path, monkeypatch, override
+):
+    job = registered_job()
+    config = load_config(str(Path(__file__).resolve().parents[3] / DEFAULT_CONFIG))
+    relative = config.get_job_config(job.name)["output_dir"]
+    assert relative == "data/modules/canada_offshore"
+    monkeypatch.delenv("WORLDENERGYDATA_DATA_DIR", raising=False)
+    monkeypatch.delenv("WED_DATA_ROOT", raising=False)
+    output = tmp_path / relative
+    if override:
+        monkeypatch.setenv(override, str(tmp_path / "external"))
+        output = tmp_path / "external" / Path(relative).relative_to("data")
+    cache = tmp_path / "existing"
+    output.parent.mkdir(parents=True)
+    try:
+        output.symlink_to(cache, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"Symlinks unavailable: {exc}")
+
+    response = connect.return_value.getresponse.return_value
+    response.status = 200
+    response.length = None
+    response.read.return_value = b"%PDF-previous"
+    extract.side_effect = [annual_text(field, populated=3) for field in RESERVOIRS]
+    assert job.run({"year": 2026, "output_dir": cache}).status == "success"
+    assert len(pd.read_parquet(cache / "2026.parquet")) == 3 * len(RESERVOIRS)
+    before = {p.name: p.read_bytes() for p in cache.iterdir()}
+
+    connect.reset_mock()
+    response.read.return_value = b"%PDF-updated"
+    extract.side_effect = [annual_text(field, populated=2) for field in RESERVOIRS]
+    scheduler = make_scheduler(
+        tmp_path, job, enabled=True, year=2026, output_dir=relative
+    )
+    result = scheduler.run_once(job.name)
+    assert result.status == "failure" and result.records_updated == 0
+    assert not result.retryable
+    connect.assert_not_called()
+    assert {p.name: p.read_bytes() for p in cache.iterdir()} == before
 
 
 @patch("http.client.HTTPSConnection")

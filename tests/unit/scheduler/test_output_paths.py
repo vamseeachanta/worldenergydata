@@ -668,10 +668,15 @@ def test_junction_never_scanned_or_published(root, monkeypatch, relative):
         assert not list((output / "runs").rglob("manifest.json"))
 
 
-def test_output_walks_require_path_objects():
-    from worldenergydata.scheduler.output import current_output_files, snapshot_outputs
+def test_invalid_output_routing_and_walk_inputs():
+    from worldenergydata.scheduler.output import (
+        current_output_files,
+        resolve_output_dir,
+        snapshot_outputs,
+    )
 
     for bad in (
+        "bad\x00path",
         True,
         np.bool_(False),
         np.ma.masked,
@@ -685,6 +690,13 @@ def test_output_walks_require_path_objects():
         "  ",
         np.int32(1),
     ):
+        with pytest.raises(ValueError, match="job_name"):
+            resolve_output_dir(bad, {})
+        with pytest.raises(ValueError, match="config"):
+            resolve_output_dir(WritingJob.name, bad)
+        for key in ("output_dir", "_scheduler_repo_root"):
+            with pytest.raises(ValueError, match="output_dir"):
+                resolve_output_dir(WritingJob.name, {key: bad})
         with pytest.raises(ValueError, match="output_dir"):
             list(current_output_files(bad))
         with pytest.raises(ValueError, match="output_dir"):
