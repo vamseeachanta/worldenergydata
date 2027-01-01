@@ -39,9 +39,11 @@ def test_v30_blocks_and_wells_use_baseline_first_oil(tmp_path, monkeypatch):
     prices = pd.DataFrame({"Month": ["2015-01-01"], "WTI_USD": [80]})
     monkeypatch.setattr(pd, "read_excel", lambda path: prices)
 
-    # The binary reader recovers the first production row from the column names.
+    # The binary reader recovers the first production row from the column names
+    # of a legacy header-inferred pickle, so each record has all 19 OGOR-A fields.
     def row(month, oil):
-        return ["G16965", "A", month, 31, "O", oil, 0, 0, 123, "P", "WR205"]
+        head = ["G16965", "A", month, 31, "O", oil, 0, 0, 123, "P", "WR205"]
+        return head + ["00001", "OP", "F1", 0, "I", "", "", ""]
 
     raw = pd.DataFrame([row(201501, 10)], columns=row(201312, 2))
     exists = Path.exists
