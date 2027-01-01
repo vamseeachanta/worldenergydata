@@ -23,6 +23,7 @@ check  re-checks the newest record line of every set of MACHINE by checksum
        scheduled check). Exit 1 if any differ;
        exit 2 for relative paths, a missing record, no sets of MACHINE or a missing set
        named by --only (so a mistyped name never passes).
+Both reject a record overlapping any source or copy, including aliases.
 Both print one line per set. --dry-run prints what would be done.
 """
 from __future__ import annotations
@@ -124,7 +125,7 @@ def state_of(rc: int, vrc: int, diff: list[str]) -> str:
 
 def cmd_copy(a: argparse.Namespace) -> int:
     """Copy the validated copy options from main, including a finite GB reserve."""
-    dest_root, rec = Path(a.dest_root), Path(a.record)
+    dest_root, rec = Path(a.dest_root), Path(a.record).resolve()
     floor = int(a.min_free_gb * 1e9)
     sets = read_list(Path(a.list))
     if not sets:
@@ -144,6 +145,13 @@ def cmd_copy(a: argparse.Namespace) -> int:
             return 2
         occupied.append(dst)
         plan.append((name, src, dst))
+
+    # A second hard link can hide inside any tree without sharing a path.
+    if (rec.exists() and (not rec.is_file() or rec.stat().st_nlink != 1)) or any(
+        overlaps(rec, path) for path in occupied
+    ):
+        print("record must be a separate file outside every source and copy")
+        return 2
 
     bad = 0
     for name, src, dst in plan:
@@ -180,7 +188,7 @@ def newest(rec: Path, machine: str) -> dict[str, tuple[Path, Path]]:
 
 def cmd_check(a: argparse.Namespace) -> int:
     """Check main's validated selection against absolute paths in the latest records."""
-    rec = Path(a.record)
+    rec = Path(a.record).resolve()
     if not rec.is_file():
         print(f"no record file {rec}")
         return 2
@@ -192,6 +200,12 @@ def cmd_check(a: argparse.Namespace) -> int:
     if not sets:
         # A mistyped machine name or an empty record must not pass for ever.
         print(f"no sets recorded for machine {a.machine}; nothing checked")
+        return 2
+    # Even a filtered check appends to the shared record.
+    if rec.stat().st_nlink != 1 or any(
+        overlaps(rec, path) for pair in sets.values() for path in pair
+    ):
+        print("record must be a separate file outside every source and copy")
         return 2
     bad = 0
     for name, (src, dst) in sets.items():

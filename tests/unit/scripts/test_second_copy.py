@@ -372,3 +372,45 @@ def test_argv_requires_text_fields_even_with_equals(sets):
         with pytest.raises(SystemExit) as error:
             run_copy(lst, dest, rec, "--dry-run", bad)
         assert error.value.code == 2
+
+
+@pytest.mark.parametrize("place", ["source", "copy", "link", "hardlink", "missing"])
+def test_record_must_be_outside_every_set(sets, place, monkeypatch):
+    src, one, lst, dest, rec = sets
+    (dest / "single").mkdir()
+    if place == "source":
+        rec = src / "a.csv"
+    elif place == "copy":
+        rec = dest / "single" / one.name
+        rec.write_bytes(one.read_bytes())
+    elif place == "link":
+        rec.symlink_to(src / "sub/record")
+    elif place == "hardlink":
+        rec.hardlink_to(src / "a.csv")
+    else:
+        rec = dest / "alpha" / "a.csv"
+    monkeypatch.setattr(sc, "rsync_copy", lambda *_: pytest.fail("started copying"))
+    for extra in (("--dry-run",), ()):
+        assert run_copy(lst, dest, rec, *extra) == 2
+    assert (src / "a.csv").read_text() == "x,y\n1,2\n"
+
+
+@pytest.mark.parametrize("where", ["source", "copy", "alias", "hardlink"])
+def test_check_preflights_record_before_first_comparison(sets, where, monkeypatch):
+    src, one, _, dest, rec = sets
+    target = dest / "alpha"
+    target.mkdir()
+    if where == "alias":
+        rec.symlink_to(target / "report")
+    elif where == "hardlink":
+        (src / "report").touch()
+        rec.hardlink_to(src / "report")
+    else:
+        rec = (src if where == "source" else target) / "report"
+    sc.record(rec, "single", "m1", one, dest / "single", "ok")
+    sc.record(rec, "alpha", "m1", src, target, "ok")
+    before = rec.read_bytes()
+    monkeypatch.setattr(sc, "differences", lambda *_: pytest.fail("compared data"))
+    for extra in (("--dry-run",), ("--only", "single"), ()):
+        assert _check(rec, *extra) == 2
+    assert rec.read_bytes() == before

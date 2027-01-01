@@ -37,6 +37,8 @@ def validate_output_dir(value: object) -> None:
     """Reject ambiguous destinations instead of writing into the working directory."""
     if not isinstance(value, (str, Path)) or not str(value).strip():
         raise ValueError("output_dir must be a non-empty path")
+    if "\0" in str(value):
+        raise ValueError("output_dir holds a NUL character")
 
 
 DATA_DIR_VARIABLE = "WORLDENERGYDATA_DATA_DIR"
@@ -84,8 +86,6 @@ def require_data_dir(repo_root: Path | None = None, environ=None) -> Path:
             f"the job ends. Set it first, for example: export {DATA_DIR_VARIABLE}="
             "/path/to/permanent/data"
         )
-    if "\0" in value:
-        raise ValueError(f"{DATA_DIR_VARIABLE} holds a NUL character")
     if value != str(raw):
         raise DataDirError(
             f"{DATA_DIR_VARIABLE}={str(raw)!r} has leading or trailing whitespace. "
@@ -131,19 +131,27 @@ CHECKOUT_JOBS = frozenset({"cost_reference_refresh"})
 def resolve_output_dir(job_name: str, config: dict) -> Path:
     """Resolve configured paths, data-root overrides, or the module convention.
 
+    Accept a scheduler identifier and a dict with nonblank str or Path
+    values for output_dir and _scheduler_repo_root when present.
     The convention and environment override follow the repository plan for
     issue #271. WED_DATA_ROOT remains supported as the existing data-root name.
     Explicit absolute paths win. Relative paths beginning with ``data`` are
     relocated below the data-root override, except for the jobs in
     ``CHECKOUT_JOBS``; other paths use the repository root.
     """
+    if not isinstance(job_name, str) or not job_name.isidentifier():
+        raise ValueError("job_name must be a scheduler identifier")
+    if not isinstance(config, dict):
+        raise ValueError("expected a job configuration dictionary")
     source = (
         "eia" if job_name == "eia_us_refresh" else job_name.removesuffix("_refresh")
     )
     value = config.get("output_dir", Path("data") / "modules" / source)
     validate_output_dir(value)
     path = Path(value)
-    repo_root = Path(config.get("_scheduler_repo_root", Path.cwd()))
+    root = config.get("_scheduler_repo_root", Path.cwd())
+    validate_output_dir(root)
+    repo_root = Path(root)
     if path.is_absolute():
         return path
     if job_name in CHECKOUT_JOBS:
@@ -152,7 +160,16 @@ def resolve_output_dir(job_name: str, config: dict) -> Path:
         "WED_DATA_ROOT"
     )
     if data_root and path.parts and path.parts[0] == "data":
-        path = Path(data_root) / Path(*path.parts[1:])
+        # Check again at execution. A link or nested checkout below a safe
+        # root can redirect this one job into a disposable checkout.
+        base = (repo_root / data_root).resolve()
+        destination = (base / Path(*path.parts[1:])).resolve()
+        if not destination.is_relative_to(base):
+            return require_data_dir(repo_root, {DATA_DIR_VARIABLE: destination})
+        checkout = _git_checkout_containing(destination)
+        if checkout and checkout.is_relative_to(base):
+            raise DataDirError(f"{job_name} would write inside the checkout {checkout}")
+        return destination
     return (repo_root / path).resolve()
 
 

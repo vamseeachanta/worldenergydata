@@ -214,3 +214,49 @@ def test_path_value_is_accepted(tmp_path):
     data = Path(tmp_path.anchor) / "permanent" / tmp_path.name
     got = require_data_dir(environ={"WORLDENERGYDATA_DATA_DIR": data})
     assert got == data.resolve()
+
+
+def test_linked_job_destination_is_refused_at_preflight_and_resolution(
+    tmp_path, monkeypatch
+):
+    from worldenergydata.scheduler.output import resolve_output_dir
+
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    (checkout / ".git").write_text("gitdir: elsewhere\n")
+    # A pytest temp root may itself be inside a checkout. Isolate the
+    # fixture's markers so only the linked checkout can trigger the guard.
+    exists = Path.exists
+    monkeypatch.setattr(
+        Path,
+        "exists",
+        lambda p: (
+            False if p.name == ".git" and p.parent in tmp_path.parents else exists(p)
+        ),
+    )
+    external = tmp_path / "external"
+    (external / "modules").mkdir(parents=True)
+    (external / "modules/bsee").symlink_to(checkout, target_is_directory=True)
+    monkeypatch.setenv("WORLDENERGYDATA_DATA_DIR", str(external))
+    config = (
+        Path(__file__).resolve().parents[3] / "config/scheduler/reload_data_disk.yml"
+    )
+    assert require_data_dir() == external.resolve()
+    assert not cli._data_dir_ok(str(config))
+    with pytest.raises(DataDirError, match="checkout"):
+        resolve_output_dir("bsee_refresh", {"output_dir": "data/modules/bsee/loaded"})
+    assert not (checkout / "loaded").exists()
+
+
+def test_resolver_validates_inputs_before_routing(tmp_path):
+    from worldenergydata.scheduler.output import resolve_output_dir
+
+    for bad in [*_ODD, None, "", "  ", "a\0b", np.datetime64("2026-12-31")]:
+        with pytest.raises(ValueError):
+            resolve_output_dir(bad, {})
+        with pytest.raises(ValueError):
+            resolve_output_dir("bsee_refresh", bad)
+        with pytest.raises(ValueError):
+            resolve_output_dir("bsee_refresh", {"_scheduler_repo_root": bad})
+        with pytest.raises(ValueError):
+            cli._data_dir_ok(bad)

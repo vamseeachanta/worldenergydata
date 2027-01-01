@@ -4,7 +4,7 @@
 Each source is classed by what is on disk now, never by what a run reported:
 
 - loaded: the full table is on disk (a successful refresh in the data folder
-  whose nonempty tables match the manifest, or a full repository table
+  whose retained snapshot matches the manifest, or a full repository table
   with at least one row);
 - raw only: the publisher's files are in the data folder, but no loaded table;
 - sample: only a small table or an example is kept;
@@ -26,9 +26,11 @@ import csv
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import zipfile
+import zlib
 from contextlib import nullcontext
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -145,21 +147,29 @@ def walk_files(folder: Path):
 
 
 def measure_loaded(folder: Path) -> dict[str, Any] | None:
-    """Accept a local output Path only with a complete scheduler manifest.
+    """Measure a modules/<source>/loaded Path using its completed snapshot.
 
-    This inventory measures full reloads. An incremental update alone cannot
-    establish that all the rows in the retained tables came from that run.
+    The folder identifies the expected job independently of the manifest.
+    A failed retry may have overwritten any subset of the live tables.
     """
-    if is_link(folder):
+    if is_link(folder) or folder.name != "loaded":
         return None
+    source = folder.parent.name
+    expected = "eia_us_refresh" if source == "eia" else f"{source}_refresh"
     manifest_path = folder / "manifest.json"
     if not manifest_path.is_file() or is_link(manifest_path):
         return None
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        payload = manifest_path.read_bytes()
+        manifest = json.loads(payload)
     except ValueError:
         return None
-    if not isinstance(manifest, dict) or manifest.get("status") != "success":
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("status") != "success"
+        or manifest.get("job_name") != expected
+        or (source == "sodir" and manifest.get("row_limit_applied") is not False)
+    ):
         return None
     # BSEE and metocean can report success with an error for a partial run.
     updated = manifest.get("records_updated")
@@ -175,27 +185,63 @@ def measure_loaded(folder: Path) -> dict[str, Any] | None:
     if success is None:
         return None
 
-    files = current_output_files(folder)
-    if manifest.get("job_name") == "hse_refresh":
+    # The scheduler publishes identical manifests in the snapshot and the
+    # live folder, in that order. Never fall back to measuring live files.
+    runs = folder / "runs"
+    if is_link(runs) or not runs.is_dir():
+        return None
+    for snapshot in runs.iterdir():
+        if is_link(snapshot) or not re.fullmatch(
+            r"[0-9]{8}T[0-9]{6}\.[0-9]{6}-[0-9a-f]{32}Z", snapshot.name
+        ):
+            continue
+        receipt = snapshot / "manifest.json"
+        if not is_link(receipt) and receipt.is_file() and receipt.read_bytes() == payload:
+            break
+    else:
+        return None
+
+    files = set(current_output_files(snapshot))
+    if source == "hse":
         from worldenergydata.hse.acquirers.bsee_acquirer import BSEE_EXTRACT_DIRS
 
-        # The acquirer can leave an older group on disk after a failed download.
-        # Its verification counts direct TXT children of each extraction folder.
         start = manifest.get("start_time")
         started = _parse_datetime(start) if isinstance(start, str) else None
         if started is None:
             return None
-        groups = {folder / "raw/bsee" / name for name in BSEE_EXTRACT_DIRS.values()}
-        tables = [p for p in files if p.parent in groups and p.suffix == ".txt"]
-        if {p.parent for p in tables} != groups:
-            return None
         first, last = started.timestamp(), success.timestamp()
-        if any(not first <= p.stat().st_mtime <= last for p in tables):
-            return None
+        tables = []
+        for name in BSEE_EXTRACT_DIRS.values():
+            group = snapshot / "raw/bsee" / name
+            archive = group.with_suffix(".zip")
+            if archive not in files or not first <= archive.stat().st_mtime <= last:
+                return None
+            # The acquirer flattens member names. Read each member to EOF
+            # (including its CRC check) and compare the extracted bytes.
+            members = set()
+            try:
+                with zipfile.ZipFile(archive) as zf:
+                    for info in zf.infolist():
+                        if info.is_dir():
+                            continue
+                        path = group / Path(info.filename).name
+                        if path not in files or path in members:
+                            return None
+                        if not first <= path.stat().st_mtime <= last:
+                            return None
+                        if zf.read(info) != path.read_bytes():
+                            return None
+                        members.add(path)
+            except (OSError, EOFError, RuntimeError, zipfile.BadZipFile, zlib.error):
+                return None
+            txt = {p for p in files if p.parent == group and p.suffix == ".txt"}
+            if not txt or not txt <= members:
+                return None
+            tables.extend(txt)
     else:
         tables = [
             p for p in files
-            if "raw" not in p.relative_to(folder).parts[:-1] and p.suffix.lower() in TABLE_SUFFIXES
+            if "raw" not in p.relative_to(snapshot).parts[:-1] and p.suffix.lower() in TABLE_SUFFIXES
         ]
     counts = [table_rows(path) for path in tables]
     records = sum(counts)
@@ -204,6 +250,7 @@ def measure_loaded(folder: Path) -> dict[str, Any] | None:
     return {
         "records": records,
         "tables": len(tables),
+        "snapshot": snapshot.name,
         "bytes": sum(p.stat().st_size for p in tables),
         "date": success.astimezone(timezone.utc).date().isoformat(),
     }
@@ -255,13 +302,24 @@ def measure_repo(repo_root: Path, paths: list[str]) -> dict[str, Any] | None:
 
 
 def classify(spec: dict[str, Any], data_dir: Path, repo_root: Path) -> dict[str, Any]:
-    loaded = measure_loaded(data_dir / spec["loaded"]) if spec.get("loaded") else None
+    """Classify a source definition from SOURCES and two local directory Paths."""
+    if not isinstance(spec, dict) or not isinstance(spec.get("id"), str) or not spec["id"].strip():
+        raise ValueError("expected a source definition")
+    for root in (data_dir, repo_root):
+        validate_output_dir(root)
+        if not isinstance(root, Path):
+            raise ValueError("expected a directory Path")
+    loaded = None
+    if spec.get("loaded"):
+        if spec["loaded"] != f"modules/{spec['id']}/loaded":
+            raise ValueError("loaded directory must belong to this source")
+        loaded = measure_loaded(data_dir / spec["loaded"])
     raw = measure_raw([data_dir / r for r in spec.get("raw", [])])
     repo = measure_repo(repo_root, spec.get("repo", []))
     row: dict[str, Any] = {"id": spec["id"], "name": spec["name"]}
     if loaded:
         row.update(state="loaded", records=loaded["records"], date=loaded["date"],
-                   folder=f"{DATA_VAR}/{spec['loaded']}", tables=loaded["tables"],
+                   folder=f"{DATA_VAR}/{spec['loaded']}/runs/{loaded['snapshot']}", tables=loaded["tables"],
                    bytes=loaded["bytes"])
     elif repo and spec.get("repo_full"):
         row.update(state="loaded", records=repo["records"], date=repo["date"],

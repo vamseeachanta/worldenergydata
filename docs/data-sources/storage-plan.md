@@ -20,7 +20,9 @@ For a live `start` or `run-job`, the scheduler CLI requires an absolute `WORLDEN
 Git checkouts. Unset, blank, relative, tilde-prefixed or whitespace-padded values stop the command with exit 2.
 Dry runs only list the schedule.
 
-The scheduler relocates relative `data/...` outputs under this directory. Absolute outputs keep their
+The scheduler relocates relative `data/...` outputs under this directory. The CLI checks enabled
+destinations before starting. The scheduler resolves each destination again before execution.
+A nested checkout or a link into a checkout stops the relocated job. Absolute outputs keep their
 configured locations. Other relative paths resolve from the checkout containing the configuration.
 The monthly cost job keeps `data/modules/cost` in that checkout. Spain's `refresh_fixture: true`
 also updates the tracked fixture in the Spain package. Check those paths before removing a checkout.
@@ -34,15 +36,21 @@ directory and in the Spain fixture directory.
 
 Use `config/scheduler/reload_data_disk.yml` for full reloads into `modules/<source>/loaded`.
 In the project environment, run `python scripts/audit/source_state.py --data-dir "$WORLDENERGYDATA_DATA_DIR"`
-with an existing directory. The audit uses a successful manifest with a valid timestamp, no reported error
-and a positive integer update count equal to the total across nonempty live tables. A repository table
-needs at least one populated record. The audit skips headers and blank records in CSV files,
+with an existing directory. The audit requires a successful manifest from the expected job with
+a valid timestamp and no reported error. It measures the completed `runs/` snapshot with the
+same manifest, since a failed retry may have overwritten some live tables. The reported folder
+identifies that snapshot. Its tables must each have rows and their total must match the positive
+integer update count. Sodir must explicitly record `row_limit_applied: false`. A trial with
+`max_records` or an older Sodir manifest without this field cannot establish a full reload.
+
+A repository table needs at least one populated record. The audit skips headers and blank records in CSV files,
 including ZIP members. Quoted fields spanning multiple lines belong to one record.
 
 For offshore safety, both `raw/bsee/IncInvRawData` and `raw/bsee/INCSRawData` must contain
-populated tab-delimited TXT tables. The audit checks each table's modification time against
-the manifest's `start_time` and `last_success_ts`. This excludes files retained from an earlier
-run. Missing start times or changed file timestamps can prevent verification.
+populated tab-delimited TXT tables. The audit reads both saved ZIPs, verifies each member
+against its extracted bytes and rejects duplicate flattened names and extra TXT tables.
+Both ZIPs and all their extracted members must have modification times between the
+manifest's `start_time` and `last_success_ts`.
 The freshness register reads the resulting `source-state.json`. The external figures in the
 31 Dec snapshot remain unverified under these checks.
 
@@ -57,7 +65,10 @@ outside this repository. Each row must contain exactly two fields, a unique set 
 Before any transfer, the script rejects an empty list, a blank destination root (including
 `--dest-root=`) or a single-file symlink with exit 2. List the actual file to back up its contents.
 It also exits 2 if any resolved destination equals, contains or lies within any source or another
-destination. Dry runs use the same checks.
+destination. Both commands require a separate record outside the sources and copies.
+They resolve links before checking paths and refuse a record with multiple hard links.
+Even a filtered check protects all sets recorded for the selected machine. Dry runs use
+the same checks.
 
 - `copy` uses rsync at low priority on POSIX. It adds and updates files and leaves extra files in place.
   It records resolved absolute paths and the checksum comparison result. Before each transfer it measures

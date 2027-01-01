@@ -14,6 +14,7 @@ from worldenergydata.scheduler.output import (
     MANIFEST_STAGING_MARKER,
     MANIFEST_STAGING_PREFIX,
     current_output_files,
+    validate_output_dir,
 )
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,8 @@ class JobResult:
     records_updated: int
     error_msg: Optional[str]
     retryable: bool = True
+    # None means that this adapter supplied no evidence about trial limits.
+    row_limit_applied: Optional[bool] = None
 
 
 class AbstractJob(ABC):
@@ -151,7 +154,18 @@ def write_success_manifest(
     result: JobResult,
     interval: str,
 ) -> None:
-    """Write scheduler health manifest for a successful refresh."""
+    """Publish a JobResult for its scheduler identifier, output Path and interval."""
+    validate_output_dir(output_dir)
+    if not isinstance(output_dir, Path) or not isinstance(result, JobResult):
+        raise ValueError("expected an output Path and JobResult")
+    if (
+        not isinstance(job_name, str)
+        or not job_name.isidentifier()
+        or job_name != result.job_name
+    ):
+        raise ValueError("job_name must match the result")
+    if not isinstance(interval, str) or interval not in INTERVAL_DAYS:
+        raise ValueError("invalid refresh interval")
     if result.status != "success":
         return
 
@@ -166,6 +180,8 @@ def write_success_manifest(
         "end_time": result.end_time.astimezone(timezone.utc).isoformat(),
         "error_msg": result.error_msg,
     }
+    if result.row_limit_applied is not None:
+        manifest["row_limit_applied"] = result.row_limit_applied
     manifest_path = output_dir / "manifest.json"
     # Stage on the destination volume so a short write cannot truncate the
     # previous health record. Let the scheduler record any publication error.
