@@ -1,5 +1,6 @@
 """Offline C-NLOER refresh. All field reports and production rows are synthetic."""
 
+import os
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -72,6 +73,55 @@ def test_last_failure_keeps_previous_cache(extract, connect, tmp_path, failure):
     assert result.status == "failure" and result.records_updated == 0
     assert old.read_bytes() == b"old" and not (tmp_path / "2026.parquet").exists()
     assert extract.call_count == {"redirect": 0, "missing column": 5}.get(failure, 4)
+
+
+@pytest.mark.parametrize("blocked", ["2026npro.pdf", "2026.parquet"])
+@pytest.mark.parametrize("populated", [False, True])
+@patch("http.client.HTTPSConnection")
+@patch("subprocess.check_output")
+def test_replacement_failure_rolls_back_cache(
+    extract, connect, tmp_path, blocked, populated
+):
+    job = registered_job()
+    config = {"year": np.int32(2026), "output_dir": tmp_path}
+    response = connect.return_value.getresponse.return_value
+    response.status = 200
+    response.length = None
+    if populated:
+        response.read.return_value = b"%PDF-previous"
+        extract.side_effect = [annual_text(field) for field in RESERVOIRS]
+        assert job.run(config).status == "success"
+        assert len(pd.read_parquet(tmp_path / "2026.parquet")) == 2 * len(RESERVOIRS)
+    else:
+        (tmp_path / ".gitignore").write_text("*\n")
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+
+    response.read.return_value = b"%PDF-updated"
+    extract.side_effect = [annual_text(field, populated=3) for field in RESERVOIRS]
+    replace = os.replace
+
+    def deny_locked_file(src, dst):
+        if Path(dst) == tmp_path / blocked:
+            raise PermissionError(blocked)
+        return replace(src, dst)
+
+    with patch("os.replace", side_effect=deny_locked_file):
+        result = job.run(config)
+    assert result.status == "failure" and result.records_updated == 0
+    assert result.retryable and "PermissionError" in result.error_msg
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@patch("http.client.HTTPSConnection")
+def test_linked_cache_file_is_refused_before_download(connect, tmp_path):
+    (tmp_path / ".gitignore").write_text("*\n")
+    try:
+        (tmp_path / "2026.parquet").symlink_to(tmp_path / ".gitignore")
+    except OSError as exc:
+        pytest.skip(f"Symlinks unavailable: {exc}")
+    result = registered_job().run({"year": 2026, "output_dir": tmp_path})
+    assert result.status == "failure"
+    connect.assert_not_called()
 
 
 def test_invalid_settings_never_download(tmp_path):

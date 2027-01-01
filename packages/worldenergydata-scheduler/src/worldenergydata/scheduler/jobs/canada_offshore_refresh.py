@@ -9,6 +9,8 @@ from tempfile import TemporaryDirectory
 import pandas as pd
 
 from worldenergydata.canada.production import cnloer_loader as cnloer
+from worldenergydata.common.artifact_snapshot import ArtifactSnapshot, publish_artifacts
+from worldenergydata.common.input_snapshot import freeze_inputs
 from worldenergydata.common.paths import is_link
 from worldenergydata.scheduler.jobs.base import AbstractJob, JobResult
 from worldenergydata.scheduler.output import validate_output_dir
@@ -23,9 +25,12 @@ class CanadaOffshoreRefreshJob(AbstractJob):
     default_output_dir = Path("data/modules/canada_offshore")
 
     def run(self, config: dict) -> JobResult:
-        """Require a dedicated output_dir (str or Path) in a scheduler dict.
+        """Refresh one year in a dedicated local cache, rolling back failed replacements.
 
-        Optional year is a four-digit integer, defaulting to the current UTC year.
+        Accept a dict with a nonblank output_dir (str or Path) and an optional
+        Python or NumPy integer year from 1000 through 9999 (default UTC year).
+        The directory, ignore file and annual cache files cannot be symlinks
+        or junctions.
         """
         start = datetime.now()
         step = "cache configuration"
@@ -48,11 +53,20 @@ class CanadaOffshoreRefreshJob(AbstractJob):
             if ignore.read_text(encoding="ascii") != "*\n":
                 raise ValueError("unsafe cache ignore rules")
 
+            reports = {
+                f"{year}{code}pro.pdf": field
+                for code, field in cnloer.FIELD_CODES.items()
+            }
+            table_name = f"{year}.parquet"
+            targets = {name: output / name for name in (*reports, table_name)}
+            if any(is_link(path) for path in targets.values()):
+                raise ValueError("linked cache file")
+
             frames = []
             with TemporaryDirectory(dir=output) as work:
                 stage = Path(work)
-                for code, field in cnloer.FIELD_CODES.items():
-                    pdf = stage / f"{year}{code}pro.pdf"
+                for name, field in reports.items():
+                    pdf = stage / name
                     path = f"/wp-content/uploads/{pdf.name}"
                     step = f"download {pdf.name}"
                     with closing(client.HTTPSConnection(_HOST, timeout=30)) as conn:
@@ -77,9 +91,16 @@ class CanadaOffshoreRefreshJob(AbstractJob):
 
                 step = "save annual cache"
                 table = pd.concat(frames, ignore_index=True)
-                parquet = write_parquet(table, stage, f"{year}.parquet")
-                for item in [*stage.glob("*.pdf"), parquet]:
-                    item.replace(output / item.name)
+                write_parquet(table, stage, table_name)
+                # The staged files are already in their final format.
+                with freeze_inputs({name: stage / name for name in targets}) as files:
+                    snapshot = ArtifactSnapshot(
+                        inputs=files,
+                        bytes=files.bytes,
+                        sha256=files.sha256,
+                        size=files.size,
+                    )
+            publish_artifacts(snapshot, targets)
             return JobResult(
                 self.name, start, datetime.now(), "success", len(table), None
             )
