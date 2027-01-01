@@ -12,7 +12,12 @@ import pandas as pd
 from worldenergydata.decommissioning.cost_model import DecommissioningCostEstimator
 from worldenergydata.decommissioning.late_life import LateLifeIdentifier
 
-SHELF_MAX_WATER_DEPTH_FT = 1000.0  # BOEM deepwater begins at 1,000 ft (unconfirmed)
+# MMS 2002-021, p. 1 defines deepwater as >= 1,000 ft. This screen uses
+# shallower fields as a shelf proxy. Both sources retrieved 2027-01-01.
+# https://www.boem.gov/sites/default/files/boem-newsroom/Library/Publications/2002/2002-021.pdf#page=13
+SHELF_MAX_WATER_DEPTH_FT = 1000.0
+# NIST defines one international foot as exactly 0.3048 m.
+# https://www.nist.gov/pml/us-surveyfoot/revised-unit-conversion-factors
 FT_PER_M = 3.280839895
 NO_HISTORY_BIN = "no_production_history"
 UNKNOWN_FINAL_MONTH_BIN = "unknown_final_month"
