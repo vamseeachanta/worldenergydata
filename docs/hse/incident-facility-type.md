@@ -11,10 +11,12 @@ investigated incident from the structures on its block. The labels are `dry`, `w
    letter is dropped (`EI 128A` gives `EI 128`).
 2. Keep structures standing on that block on the incident date. Both the installation day and
    the removal day count, regardless of the time of day. Exclude structures with no install date.
-3. Each `STRUC_TYPE_CODE` is read as a concept: FIXED, CAIS and WP as fixed jacket, CT as
-   compliant tower, TLP and MTLP as TLP, SPAR as spar, SEMI as semi-submersible, FPSO as FPSO.
-   The concept is then read as a dry or wet tree with the issue 776 crosswalk
-   (`recommendation._DRY_TREE`). MOPU has no concept and gives `other`.
+3. The [BSEE platform field dictionary](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=platformStructuresFields)
+   defines the structure codes (checked 1 January 2027). We group FIXED, CAIS and WP under
+   fixed jacket, CT under compliant tower, TLP and MTLP under TLP, SPAR under spar, SEMI
+   under semi-submersible and FPSO under FPSO. These groupings and the dry or wet labels
+   from the issue 776 crosswalk (`recommendation._DRY_TREE`) are inferences. MOPU and
+   other unmapped codes give `other`.
 4. The incident is typed only when all standing structures give the same tree type. No
    structure, no block, no date, or a mix of types gives `unknown`.
 
