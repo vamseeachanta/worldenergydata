@@ -24,7 +24,8 @@ publisher_pages_note: >-
   Publisher pages could not be opened from the session that compiled this
   register (the network policy refused every publisher host), so every
   publisher_cadence is "unknown". repo_cadence is what the repository already
-  records.
+  records. Exception: the Texas Railroad Commission row was updated on
+  2026-12-29 from the publisher's data-sets page, which opened then.
 
 sources:
   - name: BSEE raw data (production, wells, WAR, APD, platforms, pipelines, leases)
@@ -235,11 +236,15 @@ sources:
       - https://webapps2.rrc.texas.gov/EWA
       - https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/
     fetched: Production ledger, wellbore, permit and completion bulk files
-    newest_data: null
-    newest_data_basis: none in repo (runtime fetched; scorecard texas_rrc missing)
-    publisher_cadence: unknown
+    newest_data: "2026-04-30"
+    newest_data_basis: >-
+      PDQ GP_DATE_RANGE_CYCLE_DATA_TABLE NEWEST_PROD_CYCLE_YEAR_MONTH 202604 in the
+      local snapshot fetched 2026-06-30 (data/modules/texas_rrc/raw_inventory.json)
+    publisher_cadence: >-
+      PDQ dump last Saturday each month; wellbore query monthly, 2nd working day;
+      drilling permits nightly (RRC data-sets page, read 2026-12-29)
     repo_cadence: monthly (per-file nightly to monthly, texas_rrc data/source_catalog.yml)
-    module: worldenergydata.texas_rrc.api_client; config/texas_rrc.yml
+    module: worldenergydata.texas_rrc.local_snapshot; worldenergydata.texas_rrc.api_client; config/texas_rrc.yml
 
   - name: Kansas Geological Survey
     publisher: Kansas Geological Survey

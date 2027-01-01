@@ -1,0 +1,9 @@
+{
+  "file_count": 514,
+  "last_refresh": "2026-06-30T15:55:07Z",
+  "module": "texas_rrc",
+  "record_count": 78399639,
+  "record_count_basis": "data rows of OG_LEASE_CYCLE_DATA_TABLE in PDQ_DSV.zip",
+  "source_url": "https://www.rrc.texas.gov/resource-center/research/data-sets-available-for-download/",
+  "total_size_bytes": 4530749601
+}

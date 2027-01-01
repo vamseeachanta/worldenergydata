@@ -19,7 +19,7 @@ Examples:
 
 import csv
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import List, Optional
@@ -2131,6 +2131,221 @@ def validate_api(
     except Exception as e:
         console.print(f"[red]Error:[/red] {str(e)}")
         raise typer.Exit(1)
+
+
+def _today() -> str:
+    """Today's UTC date: retrieval times in the manifests are UTC."""
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+@app.command("snapshot-status")
+@validate_call(config={"strict": True})
+def snapshot_status(
+    root: Optional[Path] = typer.Option(
+        None,
+        "--root",
+        help="Texas RRC snapshot folder (default: WED_TEXAS_RRC_ROOT, then "
+        "<data root>/modules/texas_rrc)",
+    ),
+    output: Optional[Path] = typer.Option(
+        None,
+        "--output",
+        help="Folder for raw_inventory.json, _metadata.json and manifest.json",
+    ),
+    as_of: Optional[str] = typer.Option(None, "--as-of", help="YYYY-MM-DD"),
+    count_rows: bool = typer.Option(
+        True,
+        "--count-rows/--no-count-rows",
+        help="Count rows and validate every lease record",
+    ),
+    check_tables: bool = typer.Option(
+        False,
+        "--check-tables",
+        help="Also check field and district volumes and completion API numbers",
+    ),
+) -> None:
+    """Report what the local snapshot holds and whether it is fresh, offline."""
+    from worldenergydata.texas_rrc.local_snapshot import (
+        build_inventory,
+        module_status,
+        write_module_status,
+    )
+
+    if output is not None and not count_rows:
+        console.print(
+            "[red]Error:[/red] --output needs counted rows; without them the "
+            "written record_count would be null. Drop --no-count-rows."
+        )
+        raise typer.Exit(2)
+    report_date = _parse_refresh_date(as_of, "--as-of")
+    day = report_date.isoformat() if report_date else _today()
+    inventory = build_inventory(root, count_rows=count_rows, check_tables=check_tables)
+    status = module_status(inventory, day)["manifest"]
+    table = Table(title="Texas RRC local snapshot", header_style="bold cyan")
+    for column in ("Source", "Files", "Bytes", "Newest file (UTC)"):
+        table.add_column(column)
+    for source_id, entry in inventory["sources"].items():
+        table.add_row(
+            source_id,
+            str(entry["file_count"]),
+            f"{entry['bytes']:,}",
+            entry["newest_file_utc"] or "-",
+        )
+    console.print(table)
+    records = status["record_count"]
+    console.print(
+        f"Production records: {records:,}"
+        if records is not None
+        else "Production records: not counted"
+    )
+    console.print(
+        f"Raw files date: {status['raw_files_date']}; newest production month: "
+        f"{status['newest_production_month']}; refresh interval: "
+        f"{status['refresh_interval_days']} days"
+    )
+    freshness = status["freshness_status"]
+    if freshness == "unavailable":
+        detail = f"snapshot retrieved {status['raw_files_date']}, after {day}"
+    elif freshness == "missing" and status["production_table_problem"]:
+        detail = status["production_table_problem"]
+    elif freshness == "missing":
+        detail = (
+            "no downloaded production manifest with PDQ_DSV.zip on disk"
+            if status["status"] == "error"
+            else "no retrieval date"
+        )
+    else:
+        detail = f"{status['age_days']} days old"
+    console.print(f"Freshness on {day}: {freshness} ({detail})")
+    if output is not None:
+        paths = write_module_status(inventory, output, day)
+        for path in paths.values():
+            console.print(f"[green]Wrote[/green] {path}")
+
+
+@app.command("refresh-capped")
+@validate_call(config={"strict": True})
+def refresh_capped(
+    source: List[str] = typer.Option(
+        ..., "--source", "-s", help="Single-file source ID; repeat for several"
+    ),
+    output_root: Path = typer.Option(
+        ..., "--output-root", help="Folder that receives raw/ and manifests/"
+    ),
+    max_bytes: int = typer.Option(
+        2 * 1024**3,
+        "--max-bytes",
+        help="Refuse any file larger than this; at most 2 GiB",
+    ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Read the listings only; download nothing"
+    ),
+) -> None:
+    """Download small official files, refusing any above the size limit.
+
+    The size is read from the Commission's GoDrive listing before a download
+    starts, and the download stops if its bytes pass the limit.
+    """
+    from worldenergydata.texas_rrc.raw_refresh import RawSnapshotRefresher
+    from worldenergydata.texas_rrc.sized_refresh import (
+        CappedTransport,
+        plan_sized_refresh,
+    )
+
+    _validate_refresh_selection(source, False)
+    transport = CappedTransport(max_bytes)
+    refresher = RawSnapshotRefresher(output_root=output_root, transport=transport)
+    refused = 0
+    for source_id in source:
+        if source_id not in refresher.catalog:
+            console.print(f"[red]Unknown source:[/red] {source_id}")
+            raise typer.Exit(2)
+        entry = refresher.catalog[source_id]
+        listing = ""
+        if entry["download_strategy"] == "official_godrive_file":
+            listing = transport.get(entry["download_url"]).content.decode(
+                "utf-8", errors="replace"
+            )
+        plan = plan_sized_refresh(source_id, entry, listing, max_bytes)
+        console.print(
+            f"{source_id}: {plan.filename or '-'} {plan.size_label or '-'} "
+            f"modified {plan.modified_label or '-'} -> "
+            f"{'fetch' if plan.allowed else 'refused'} ({plan.reason})"
+        )
+        if not plan.allowed:
+            refused += 1
+            continue
+        if dry_run:
+            continue
+        manifest = refresher.refresh_source(source_id)
+        console.print(
+            f"[green]Downloaded[/green] {source_id}: {manifest.byte_size:,} bytes"
+        )
+    if refused:
+        raise typer.Exit(1)
+
+
+@app.command("check-published")
+def check_published(
+    field: List[str] = typer.Option(
+        ..., "--field", help="RRC field number (8 digits); repeat for several"
+    ),
+    start: str = typer.Option(..., "--start", help="First month, YYYYMM"),
+    end: str = typer.Option(..., "--end", help="Last month, YYYYMM"),
+    root: Optional[Path] = typer.Option(None, "--root", help="Snapshot folder"),
+    output: Optional[Path] = typer.Option(None, "--output", help="JSON result"),
+    statewide: bool = typer.Option(
+        True, "--statewide/--no-statewide", help="Also compare state totals"
+    ),
+) -> None:
+    """Compare local PDQ figures with the Commission's published ones."""
+    import json
+
+    from worldenergydata.texas_rrc.local_snapshot import (
+        PDQ_ARCHIVE_RELATIVE,
+        resolve_raw_root,
+    )
+    from worldenergydata.texas_rrc.published_check import (
+        EWA_QUERY_URL,
+        MONTHLY_PAGE_URL,
+        compare_fields,
+        compare_statewide,
+        fetch_field_months,
+        fetch_monthly_page,
+        parse_statewide_monthly,
+    )
+
+    archive = resolve_raw_root(root) / PDQ_ARCHIVE_RELATIVE
+    pages = [fetch_field_months(item, start, end) for item in field]
+    result = {
+        "as_of": _today(),
+        "fields_source": EWA_QUERY_URL,
+        "fields": compare_fields(archive, pages),
+    }
+    if statewide:
+        months = sorted({m for page in pages for m in page["months"]})
+        published = parse_statewide_monthly(fetch_monthly_page())
+        result["statewide_source"] = MONTHLY_PAGE_URL
+        result["statewide"] = compare_statewide(archive, published, months)
+    table = Table(title="Local PDQ vs published", header_style="bold cyan")
+    for column in ("Field", "Month", "Oil local", "Oil published", "Diff %"):
+        table.add_column(column)
+    for row in result["fields"]:
+        oil = row["oil_bbl"]
+        table.add_row(
+            row["field_name"],
+            row["month"],
+            "-" if oil["local"] is None else f"{oil['local']:,}",
+            f"{oil['published']:,}",
+            "-" if oil["difference_pct"] is None else str(oil["difference_pct"]),
+        )
+    console.print(table)
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(
+            json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        console.print(f"[green]Wrote[/green] {output}")
 
 
 @app.callback()

@@ -11,8 +11,11 @@ Texas RRC, handling ZIP extraction and production-specific parsing.
 import logging
 import zipfile
 from io import BytesIO
+from itertools import islice
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Union
+
+import numpy as np
 
 from .csv_loader import CSVLoader
 
@@ -67,6 +70,26 @@ class PDQLoader:
         "TOTAL_DEPTH": "total_depth",
         "COMPL_DATE": "completion_date",
         "PLUG_DATE": "plug_date",
+    }
+
+    # The official PDQ dump (PDQ_DSV.zip) uses these names; units are the PDQ
+    # manual's (local_snapshot.PDQ_VOLUME_FIELDS): oil and condensate in BBL,
+    # casinghead and gas-well gas in MCF. The dump carries no water volume.
+    DSV_LEASE_FIELD_MAPPING = {
+        "OIL_GAS_CODE": "oil_gas_code",
+        "DISTRICT_NO": "district_no",
+        "DISTRICT_NAME": "district",
+        "LEASE_NO": "lease_number",
+        "OPERATOR_NO": "operator_number",
+        "OPERATOR_NAME": "operator_name",
+        "LEASE_NAME": "lease_name",
+        "FIELD_NO": "field_number",
+        "FIELD_NAME": "field_name",
+        "CYCLE_YEAR_MONTH": "production_month",
+        "LEASE_OIL_PROD_VOL": "oil_bbl",
+        "LEASE_COND_PROD_VOL": "condensate_bbl",
+        "LEASE_GAS_PROD_VOL": "gas_well_gas_mcf",
+        "LEASE_CSGD_PROD_VOL": "casinghead_gas_mcf",
     }
 
     def __init__(self, csv_loader: Optional[CSVLoader] = None):
@@ -305,6 +328,59 @@ class PDQLoader:
                     logger.error(f"Error processing {csv_file}: {e}")
 
         return records
+
+    def iter_local_snapshot(
+        self,
+        raw_root: Union[str, Path, None] = None,
+        table: str = "OG_LEASE_CYCLE_DATA_TABLE",
+        limit: Optional[int] = None,
+    ) -> Iterator[Dict[str, Any]]:
+        """Stream lease-month rows from a local PDQ_DSV.zip, without the network.
+
+        ``raw_root`` is the Texas RRC snapshot folder (see
+        ``local_snapshot.resolve_raw_root``). Volumes are whole numbers in the
+        manual's units. Identifiers stay text so leading zeros survive.
+        Accept a root path or configured default, a lease table name and
+        a nonnegative Python or NumPy integer limit (None means all rows).
+        """
+        from worldenergydata.texas_rrc.local_snapshot import (
+            LEASE_TABLE,
+            PDQ_ARCHIVE_RELATIVE,
+            iter_pdq_rows,
+            parse_volume,
+            resolve_raw_root,
+        )
+
+        if limit is not None:
+            if not isinstance(limit, (int, np.integer)) or isinstance(
+                limit, (bool, np.timedelta64)
+            ):
+                raise TypeError("limit must be a whole number or None")
+            if limit < 0:
+                raise ValueError("limit must not be negative")
+        if (
+            not isinstance(table, str)
+            or table.upper().removesuffix(".DSV") != LEASE_TABLE
+        ):
+            raise ValueError("expected the PDQ lease table")
+        if isinstance(raw_root, str) and not raw_root.strip():
+            raise ValueError("raw_root must not be blank")
+        archive = resolve_raw_root(raw_root) / PDQ_ARCHIVE_RELATIVE
+        if not archive.is_file():
+            raise FileNotFoundError(f"PDQ archive not found: {archive}")
+        mapping = self.DSV_LEASE_FIELD_MAPPING
+        self._files_processed = 1
+        self._total_records = 0
+        for row in islice(iter_pdq_rows(archive, table, tuple(mapping)), limit):
+            record: Dict[str, Any] = {}
+            for source, target in mapping.items():
+                value = row[source]
+                if source.endswith("_PROD_VOL"):
+                    record[target] = parse_volume(source, value)
+                else:
+                    record[target] = value.strip() or None
+            self._total_records += 1
+            yield record
 
     @property
     def stats(self) -> Dict[str, Any]:
