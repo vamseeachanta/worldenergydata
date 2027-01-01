@@ -159,11 +159,16 @@ def test_break_even_uptime_of_exactly_one_is_reported(price):
 
 def test_break_even_price_of_zero_is_positive_zero():
     free = _case(
-        **{name: [0] * 5 for name in ("host_capex_usd_million",
-                                      "subsea_capex_usd_million",
-                                      "wells_capex_usd_million",
-                                      "opex_usd_million",
-                                      "abandonment_usd_million")}
+        **{
+            name: [0] * 5
+            for name in (
+                "host_capex_usd_million",
+                "subsea_capex_usd_million",
+                "wells_capex_usd_million",
+                "opex_usd_million",
+                "abandonment_usd_million",
+            )
+        }
     )
     price = compare_cases([free, _case("B")], 70.0, 0.10, **TERMS).cases[0]
     assert str(price.break_even_price_usd_per_bbl) == "0.0"
