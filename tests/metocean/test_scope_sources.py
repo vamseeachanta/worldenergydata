@@ -449,10 +449,18 @@ def checked_in_interfaces():
         (root / "docs/research/metocean-adapter-scope.json").read_text(encoding="utf-8")
     )
     for interface in document["local_interfaces"]:
+        assert isinstance(interface["signatures"], list), "signatures must be a list"
         if not interface["signatures"]:
             continue  # digest-only files, such as pyproject.toml, have no lines
         source = (root / interface["path"]).read_text(encoding="utf-8")
         yield interface, source
+
+
+def test_null_signatures_cannot_skip_declaration_checks(monkeypatch):
+    document = {"local_interfaces": [{"signatures": None}]}
+    monkeypatch.setattr(json, "loads", lambda _: document)
+    with pytest.raises(AssertionError, match="signatures"):
+        list(checked_in_interfaces())
 
 
 def test_checked_in_interface_lines_point_at_declarations():

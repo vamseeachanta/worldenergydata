@@ -1,7 +1,7 @@
 """Run the JSON screen; persist evidence even when the validation gate fails.
 
 With ``--ogor-csv``, well and registry inputs are built from BSEE OGOR-A
-extracts and only ``config`` (plus optional pressure and validation cases) is
+extracts and only ``config`` (plus optional well dates, pressure and validation cases) is
 read from ``--input``. ``--report`` writes the top ranked rows with their inputs.
 
 Every input is frozen before it is parsed (issue #1048): ``input_sha256`` is
@@ -28,6 +28,7 @@ from worldenergydata.common.artifact_snapshot import (
 from .ogor_input import read_ogor_csv, screen_data_from_ogor
 from .report import top_rows_markdown
 from .screen import run_screen
+from .validation import unique_object
 
 
 def main() -> int:
@@ -57,12 +58,16 @@ def main() -> int:
         digest = hashlib.sha256()
         for identity in sources:
             digest.update(frozen.bytes[identity])
-        payload = json.loads(frozen.bytes["input"])
+        payload = json.loads(frozen.bytes["input"], object_pairs_hook=unique_object)
         data = dict(payload.get("data", {}))
         if args.ogor_csv:
             tables = [io.BytesIO(frozen.bytes[i]) for i in sources if i != "input"]
             data.update(
-                screen_data_from_ogor(read_ogor_csv(tables), payload["config"]["as_of"])
+                screen_data_from_ogor(
+                    read_ogor_csv(tables),
+                    payload["config"]["as_of"],
+                    well_first_production_dates=data.get("well_first_production_dates"),
+                )
             )
         result = run_screen(data, payload["config"])
         result["input_sha256"] = digest.hexdigest()

@@ -25,8 +25,11 @@ import json
 import re
 from dataclasses import dataclass, field
 from math import isfinite
+from numbers import Integral, Real
 from pathlib import Path
 from statistics import quantiles
+
+import numpy as np
 
 from . import field_opex
 from . import sanctioned_register as sr
@@ -244,23 +247,33 @@ def load_reference(
 # --------------------------------------------------------------------------- input
 
 
-def _number(value, name: str, *, integer: bool = False) -> float:
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not isfinite(value)
-    ):
+def _number(value, name: str, *, integer: bool = False) -> int | float:
+    """Check a finite nonnegative real (NumPy scalars too); return it as int/float.
+
+    Booleans, ``timedelta64``, complex values, masked entries and text are refused.
+    """
+    if isinstance(value, (bool, np.timedelta64)) or not isinstance(value, Real):
+        raise ValueError(f"{name} must be a finite number")
+    try:  # a huge int or Fraction overflows float conversion: refuse it
+        finite = isfinite(value)
+    except OverflowError:
+        finite = False
+    if not finite:
         raise ValueError(f"{name} must be a finite number")
     if value < 0:
         raise ValueError(f"{name} must be nonnegative")
     if integer and value != int(value):
         raise ValueError(f"{name} must be a whole number")
-    return float(value)
+    if type(value) in (int, float):
+        return value
+    return int(value) if isinstance(value, Integral) else float(value)
 
 
 def _validate(scope) -> dict:
+    """Check ``scope``; return a copy whose numbers are plain ``int``/``float``."""
     if not isinstance(scope, dict):
         raise ValueError("scope must be a JSON object")
+    scope = dict(scope)
     allowed = {*CONTEXT_KEYS, "water_depth_m", "fid_year", "award_year", "invented"}
     allowed |= {"quantities", "quotes"}
     unknown = sorted(set(scope) - allowed)
@@ -270,10 +283,12 @@ def _validate(scope) -> dict:
         if key in scope and (not isinstance(scope[key], str) or not scope[key].strip()):
             raise ValueError(f"{key} must be a nonempty string")
     if "water_depth_m" in scope:
-        _number(scope["water_depth_m"], "water_depth_m")
+        scope["water_depth_m"] = _number(scope["water_depth_m"], "water_depth_m")
     for key in ("fid_year", "award_year"):
-        if key in scope and not 1900 <= _number(scope[key], key, integer=True) <= 2200:
-            raise ValueError(f"{key} must be between 1900 and 2200")
+        if key in scope:
+            scope[key] = _number(scope[key], key, integer=True)
+            if not 1900 <= scope[key] <= 2200:
+                raise ValueError(f"{key} must be between 1900 and 2200")
     if "invented" in scope and not isinstance(scope["invented"], bool):
         raise ValueError("invented must be true or false")
     quantities = scope.get("quantities", {})
@@ -282,14 +297,21 @@ def _validate(scope) -> dict:
     unknown = sorted(set(quantities) - set(QUANTITIES))
     if unknown:
         raise ValueError(f"unsupported quantities: {unknown}")
-    for key, value in quantities.items():
-        _number(value, f"quantities.{key}", integer=key in COUNTS)
+    quantities = {
+        key: _number(value, f"quantities.{key}", integer=key in COUNTS)
+        for key, value in quantities.items()
+    }
+    if "quantities" in scope:
+        scope["quantities"] = quantities
     quotes = scope.get("quotes", {})
     if not isinstance(quotes, dict):
         raise ValueError("quotes must be a JSON object")
     unknown = sorted(set(quotes) - set(QUOTES))
     if unknown:
         raise ValueError(f"unsupported quotes: {unknown}")
+    quotes = dict(quotes)
+    if "quotes" in scope:
+        scope["quotes"] = quotes
     for key, quote in quotes.items():
         if not isinstance(quote, dict):
             raise ValueError(f"quotes.{key} must be a JSON object")
@@ -298,12 +320,15 @@ def _validate(scope) -> dict:
         )
         if set(quote) != fields:
             raise ValueError(f"quotes.{key} needs exactly {sorted(fields)}")
-        _number(quote["value"], f"quotes.{key}.value")
+        quote = quotes[key] = dict(quote)
+        quote["value"] = _number(quote["value"], f"quotes.{key}.value")
         if not isinstance(quote["currency"], str) or not re.fullmatch(
             r"[A-Z]{3}", quote["currency"]
         ):
             raise ValueError(f"quotes.{key}.currency must be an ISO 4217 code")
-        _number(quote["money_year"], f"quotes.{key}.money_year", integer=True)
+        quote["money_year"] = _number(
+            quote["money_year"], f"quotes.{key}.money_year", integer=True
+        )
         if key == "opex_per_boe" and quote["cost_scope"] not in field_opex.COST_SCOPES:
             raise ValueError(
                 f"quotes.opex_per_boe.cost_scope must be one of {field_opex.COST_SCOPES}"

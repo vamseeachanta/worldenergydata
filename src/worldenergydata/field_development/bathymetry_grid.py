@@ -17,6 +17,8 @@ from typing import Any
 import numpy as np
 
 from .bathymetry import verify_file
+from .catalog_validation_common import require
+from .site_environment import _geographic_point
 from .terrain import TerrainFetchError, _validate_bbox
 
 
@@ -31,8 +33,16 @@ class DepthGrid:
     def __post_init__(self) -> None:
         for axis, limit in ((self.longitude, 180), (self.latitude, 90)):
             _validate_axis(axis, limit)
-        if np.shape(self.depth_m) != (len(self.latitude), len(self.longitude)):
+        depths = np.asanyarray(self.depth_m)
+        if depths.shape != (len(self.latitude), len(self.longitude)):
             raise ValueError("depth array does not match axes")
+        if (
+            depths.dtype.kind not in "iuf"
+            or np.any(depths < 0)
+            or np.any(np.isinf(depths))
+        ):
+            raise ValueError("depths must be nonnegative finite numbers or NaN")
+        object.__setattr__(self, "depth_m", depths)
 
 
 def _validate_axis(axis: Any, limit: int) -> None:
@@ -80,6 +90,13 @@ def clip_to_bbox(grid: DepthGrid, bbox: tuple[float, float, float, float]) -> De
     return DepthGrid(grid.longitude[x], grid.latitude[y], grid.depth_m[np.ix_(y, x)])
 
 
+def _nearest(axis: Any, point: float) -> int:
+    distances = np.abs(axis - point)
+    # Subtracting a rounded midpoint can separate equal distances by one
+    # coordinate step in floating point. Keep the first index in that band.
+    return int(np.argmax(distances <= distances.min() + math.ulp(point)))
+
+
 def depth_profile(
     grid: DepthGrid,
     start: tuple[float, float],
@@ -89,19 +106,35 @@ def depth_profile(
 ) -> Any:
     """Return nearest-cell depths along evenly spaced lon/lat points.
 
-    Points outside the grid centre extent are refused; ties select the first
-    axis cell. Missing bathymetry propagates as NaN without interpolation.
+    Supply a DepthGrid, two finite numeric WGS84 lon/lat pairs within its
+    centre extent and a Python integer sample count of at least two. Ties
+    select the first axis cell. Missing depth propagates as NaN.
     """
-    if isinstance(samples, bool) or not isinstance(samples, int) or samples < 2:
-        raise ValueError("samples must be an integer of at least two")
-    points = np.linspace(start, end, samples)
-    if points.shape != (samples, 2) or not np.all(np.isfinite(points)):
-        raise ValueError("points must be finite lon/lat pairs")
+    require(isinstance(grid, DepthGrid), "expected a DepthGrid")
+    require(
+        type(samples) is int and samples >= 2,
+        "samples must be an integer of at least two",
+    )
+    for endpoint in (start, end):
+        # Check scalars before coercion: a duration can look like an integer.
+        require(
+            isinstance(endpoint, (tuple, list, np.ndarray))
+            and getattr(endpoint, "ndim", 1) == 1
+            and len(endpoint) == 2
+            and all(
+                np.isscalar(v) and np.asarray(v).dtype.kind in "iuf" for v in endpoint
+            )
+            and _geographic_point(float(endpoint[0]), float(endpoint[1])),
+            "points must be finite lon/lat pairs",
+        )
+    points = np.linspace(
+        np.asarray(start, dtype=float), np.asarray(end, dtype=float), samples
+    )
     for dim, axis in enumerate((grid.longitude, grid.latitude)):
         if np.any(points[:, dim] < min(axis)) or np.any(points[:, dim] > max(axis)):
             raise ValueError("profile point outside grid centre extent")
-    x = [np.abs(grid.longitude - p).argmin() for p in points[:, 0]]
-    y = [np.abs(grid.latitude - p).argmin() for p in points[:, 1]]
+    x = [_nearest(grid.longitude, p) for p in points[:, 0]]
+    y = [_nearest(grid.latitude, p) for p in points[:, 1]]
     return grid.depth_m[y, x]
 
 

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import math
+from xml.etree import ElementTree as ET
 
 from worldenergydata.field_development import (
     ConceptType,
@@ -12,6 +13,14 @@ from worldenergydata.field_development import (
     compute_pixel_positions,
     compute_positions,
     render_layout,
+)
+from worldenergydata.field_development.graph import (
+    Edge,
+    EdgeKind,
+    GraphSpec,
+    Node,
+    NodeType,
+    concept_to_graph,
 )
 from worldenergydata.field_development.layout import DEFAULT_SCALE_PX_PER_KM
 
@@ -117,3 +126,45 @@ def test_default_scale_constant_used_when_unspecified():
     )
     px = compute_pixel_positions(c)  # default scale
     assert _dist(px["host"], px["mf-1"]) == 10.0 * DEFAULT_SCALE_PX_PER_KM
+
+
+def test_production_edges_own_trees_after_reordering():
+    c = FieldConcept(
+        name="X", concept_type=ConceptType.FPSO, num_wells=2, num_manifolds=2
+    )
+    graph = concept_to_graph(c)
+    graph.nodes.sort(
+        key=lambda n: n.id if n.type == NodeType.TREE else "", reverse=True
+    )
+    px = compute_pixel_positions(c, graph, 1)
+    for i in (1, 2):
+        assert math.isclose(_dist(px[f"tree-{i}"], px[f"mf-{i}"]), 0.5)
+
+
+def test_direct_tree_to_host_is_drawn():
+    c = FieldConcept(
+        name="X", concept_type=ConceptType.SUBSEA_TIEBACK, tieback_distance_km=12
+    )
+    graph = GraphSpec(
+        "X",
+        [
+            Node("facility", NodeType.HOST, "Host", "existing_host"),
+            Node("well", NodeType.TREE, "XT", "subsea_tree"),
+        ],
+        [Edge("well", "facility", EdgeKind.PRODUCTION)],
+    )
+    px = compute_pixel_positions(c, graph, 1)
+    assert set(px) == {"facility", "well"}
+    assert math.isclose(_dist(px["well"], px["facility"]), 12)
+    assert 'stroke="#5a7"' in render_layout(c, graph)
+
+
+def test_fractional_scale_matches_tieback():
+    c = FieldConcept(
+        name="X", concept_type=ConceptType.SUBSEA_TIEBACK, tieback_distance_km=12
+    )
+    svg = ET.fromstring(render_layout(c, scale_px_per_km=10.5))
+    bar, _, tick = svg.findall(".//{*}line")[-3:]
+    length = float(bar.get("x2")) - float(bar.get("x1"))
+    assert length == 10.5
+    assert tick.get("x1") == tick.get("x2") == bar.get("x2")

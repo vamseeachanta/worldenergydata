@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -74,6 +75,52 @@ def test_each_rule_catches_its_defect(column, row, value, check_name):
     hits = [f for f in report["failures"] if check_name in f["check"]]
     assert len(hits) == 1, report["failures"]
     assert hits[0]["index"] == row
+
+
+@needs_pandera
+def test_malformed_numbers_are_reported_without_losing_missing_values(tmp_path):
+    df = _good_rows()
+    df.loc[0, "WATER_DEPTH"] = "12,500"
+    df.loc[1, ["BH_TOTAL_MD", "WELL_BORE_TVD"]] = ["9000", "10,000"]
+    df.loc[2, ["WATER_DEPTH", "BH_TOTAL_MD", "WELL_BORE_TVD"]] = ["*****", " ", None]
+    path = tmp_path / "wells.csv"
+    df.to_csv(path, index=False)
+
+    frame, report = load_well_frame(path)
+    assert report["status"] == "failed"
+    assert frame.loc[0, "WATER_DEPTH"] == "12,500"
+    assert {(f["column"], f["index"], f["value"]) for f in report["failures"]} == {
+        ("WATER_DEPTH", 0, "12,500"),
+        ("WELL_BORE_TVD", 1, "10,000"),
+    }
+    with pytest.raises(ValueError, match="2 failure"):
+        load_well_frame(path, raise_on_error=True)
+
+
+@needs_pandera
+@pytest.mark.parametrize(
+    "column, value, missing, check",
+    [
+        ("SURF_LATITUDE", "40", "SURF_LONGITUDE", "gom_surface_location_in_box"),
+        ("BOTM_LONGITUDE", "-70", "BOTM_LATITUDE", "gom_bottom_location_in_box"),
+    ],
+)
+@pytest.mark.parametrize("absent_column", [False, True])
+def test_partial_gulf_coordinates(column, value, missing, check, absent_column):
+    df = _good_rows()
+    df.loc[0, column] = value
+    if absent_column:
+        df = df.drop(columns=missing)
+    else:
+        df.loc[0, missing] = None
+    report = check_well_frame(df)
+    assert [(f["check"], f["index"]) for f in report["failures"]] == [(check, 0)]
+
+
+def test_well_depth_citation_matches_manifest():
+    manifest = json.loads(TRACKED_WELLS.with_suffix(".manifest.json").read_text())
+    date = manifest["retrieved_utc"].split("T")[0]
+    assert f"retrieved {date}" in frame_checks.__doc__
 
 
 @needs_pandera

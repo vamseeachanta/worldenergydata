@@ -26,6 +26,12 @@ def test_ambiguous_or_misgrouped_separators_are_rejected(value):
         parse(value)
 
 
+@pytest.mark.parametrize("value", ["0,125", "0,250"])
+def test_zero_leading_group_is_not_a_thousands_prefix(value):
+    with pytest.raises(nuprc.NuprcAPIError, match="value"):
+        parse(value)
+
+
 @pytest.mark.parametrize(
     "value,expected",
     [

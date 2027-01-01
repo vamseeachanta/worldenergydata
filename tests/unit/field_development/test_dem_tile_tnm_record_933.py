@@ -106,6 +106,7 @@ _BAD_VALUES = [
     timedelta(seconds=1),
     np.timedelta64(487781914, "s"),
     datetime(2026, 6, 23),
+    np.datetime64("2026-06-23"),
     date(2026, 6, 23),
     complex(487781914, 0),
 ]
@@ -197,6 +198,32 @@ def test_malformed_s3_etag_is_refused_even_when_all_sides_agree(etag):
     _refused(row)
 
 
+def _multipart_row(parts: int, size: int) -> dict:
+    row = deepcopy(_probe_row())
+    for path in _SIZE_PATHS:
+        _set(row, path, size)
+    etag = f"cd8d0744b7df64f523eb7017ed92dda4-{parts}"
+    row["server"]["etag"] = etag
+    match = row["tnm_product"]["object_match"]
+    match["current_etag"] = match["historical_etag"] = f'"{etag}"'
+    return row
+
+
+@pytest.mark.parametrize(
+    "parts, size",
+    [(95, 487_781_914), (10_001, 10_000 * 5 * 1024**2 + 1), (1, 6 * 1024**3)],
+)
+def test_impossible_multipart_count_is_refused_even_when_all_sides_agree(parts, size):
+    _refused(_multipart_row(parts, size))
+
+
+@pytest.mark.parametrize("parts, limit", [(1, 5_368_709_120), (2, 10_737_418_240)])
+def test_multipart_size_limit_is_inclusive(parts, limit):
+    record = dem_tile_product_record(_multipart_row(parts, limit))
+    assert record["current_matches_product"] is True
+    _refused(_multipart_row(parts, limit + 1))
+
+
 def test_blank_product_id_is_refused():
     row = deepcopy(_probe_row())
     row["tnm_product"]["source_id"] = "  "
@@ -214,7 +241,14 @@ def test_equal_nonpositive_sizes_are_refused(size):
 @pytest.mark.parametrize("path", _SIZE_PATHS)
 @pytest.mark.parametrize(
     "value",
-    _BAD_VALUES + [487781914.0, np.int64(487781914), np.uint32(487781914), "487781914"],
+    _BAD_VALUES
+    + [
+        487781914.0,
+        np.int32(487781914),
+        np.int64(487781914),
+        np.uint32(487781914),
+        "487781914",
+    ],
 )
 def test_size_outside_the_domain_is_refused(path, value):
     _refused(_set(deepcopy(_probe_row()), path, value))
@@ -227,12 +261,58 @@ def test_text_outside_the_domain_is_refused(path, value):
 
 
 @pytest.mark.parametrize(
-    "date_text", ["10:20:00", "20260623", "2026-6-23", "2026-02-30", " 2026-06-23"]
+    "date_text",
+    ["10:20:00", "20260623", "2026-6-23", "2026-02-30", " 2026-06-23", "2026-01- 1"],
 )
 def test_malformed_publication_date_is_refused(date_text):
     _refused(
         _set(deepcopy(_probe_row()), ("tnm_product", "publication_date"), date_text)
     )
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://:443/catalog",
+        "https://example.org:abc/a",
+        "https://example.org:/catalog",
+        "https://user@example.org/catalog",
+        "https://example.org:65536/a",
+        "https://[broken",
+        "https://{host}/catalog",
+        r"https://www.sciencebase.gov\catalog\item",
+        "https://example%XZ.org/catalog",
+        "https://[::1%{host}]/catalog",
+        "https://[v1.{host}]/catalog",
+        "https://www.sciencebase.gov/catalog/item/{source_id}",
+        r"https://www.sciencebase.gov/catalog\item",
+        "https://www.sciencebase.gov/catalog/item/%XZ",
+        "https://www.sciencebase.gov/catalog/item/%2",
+        "https://example.org/item/%/details",
+        "https://example.org/item/%20%2G?view=full",
+        "https://example.org/item?id=%XZ",
+        "https://example.org/item#{source_id}",
+    ],
+)
+def test_malformed_metadata_url_is_refused(url):
+    _refused(_set(deepcopy(_probe_row()), ("tnm_product", "meta_url"), url))
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://%65xample.org:0/catalog",
+        "https://192.0.2.1:443/catalog",
+        "https://[2001:db8::1]:65535/catalog",
+        "https://[v1.example:80]/catalog",
+        "https://example.org",
+        "https://example.org/catalog/%7Bsource_id%7d/%5C%20%2F",
+        "https://example.org/a:b@c/!$&'()*+,;=~?next=/x?y=%23#part/2?",
+    ],
+)
+def test_valid_metadata_url_is_preserved(url):
+    row = _set(deepcopy(_probe_row()), ("tnm_product", "meta_url"), url)
+    assert dem_tile_product_record(row)["meta_url"] == url
 
 
 def test_leap_day_publication_date_is_accepted():

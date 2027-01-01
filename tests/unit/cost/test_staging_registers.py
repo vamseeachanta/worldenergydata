@@ -9,10 +9,15 @@ allowed: the register leaves a figure blank when no public source gives it.
 from __future__ import annotations
 
 import csv
-import re
+import math
+from datetime import date
 from pathlib import Path
 
 import pytest
+
+from worldenergydata.cost.data_collection.operator_statement_registry import (
+    validate_url,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
 STAGING = ROOT / "data" / "modules" / "cost" / "staging"
@@ -74,8 +79,6 @@ NON_NEGATIVE_NUMBERS = (
     "RECOVERABLE_RESOURCE_MMBOE",
 )
 
-DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-
 
 def _rows(name: str) -> tuple[list[str], list[dict[str, str]]]:
     with (STAGING / name).open(encoding="utf-8", newline="") as fh:
@@ -124,14 +127,49 @@ def test_project_key_unique_across_tranches():
 
 @pytest.mark.parametrize("name", sorted(EXPECTED_ROWS))
 def test_every_row_cites_a_source(name):
+    """Check the source URL and access date text in each staging CSV."""
     _, rows = _rows(name)
-    bad = [
-        r["PROJECT"]
-        for r in rows
-        if not r["SOURCE_URL"].startswith(("http://", "https://"))
-        or not DATE_RE.match(r["ACCESSED_DATE"].strip())
-    ]
+    bad = []
+    for r in rows:
+        url = r.get("SOURCE_URL")
+        accessed = r.get("ACCESSED_DATE")
+        try:
+            if (
+                not isinstance(url, str)
+                or not validate_url(url).startswith(("http://", "https://"))
+                or not isinstance(accessed, str)
+                or date.fromisoformat(accessed.strip()).isoformat() != accessed.strip()
+            ):
+                bad.append(r["PROJECT"])
+        except ValueError:
+            bad.append(r["PROJECT"])
     assert not bad, bad
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https:// /release",
+        "https://Operator release",
+        "http://exam\tple.org/release",
+        None,
+    ],
+)
+def test_staging_rejects_invalid_or_missing_source_url(tmp_path, monkeypatch, url):
+    name = "americas-2016-2026.csv"
+    _, rows = _rows(name)
+    row = next(r for r in rows if r["PROJECT"] == "Fenix (CMA-1)")
+    if url is None:
+        row.pop("SOURCE_URL")
+    else:
+        row["SOURCE_URL"] = url
+    monkeypatch.setitem(globals(), "STAGING", tmp_path)
+    with (tmp_path / name).open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(row))
+        writer.writeheader()
+        writer.writerow(row)
+    with pytest.raises(AssertionError, match="Fenix"):
+        test_every_row_cites_a_source(name)
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED_ROWS))
@@ -144,7 +182,8 @@ def test_numbers_are_well_formed(name):
             if not value:
                 continue
             try:
-                if float(value) < 0:
+                number = float(value)
+                if not math.isfinite(number) or number < 0:
                     bad.append((r["PROJECT"], col, value))
             except ValueError:
                 bad.append((r["PROJECT"], col, value))
@@ -178,3 +217,35 @@ def test_well_split_matches_total(name):
         if prod and inj and total and float(prod) + float(inj) != float(total):
             bad.append((r["PROJECT"], prod, inj, total))
     assert not bad, bad
+
+
+@pytest.fixture
+def europe_projects():
+    return {row["PROJECT"]: row for row in _rows("europe-2016-2026.csv")[1]}
+
+
+def test_buzzard_has_one_drill_centre_manifold(europe_projects):
+    # OPRED determination pp. 1 and 3. The 8 production and 4 injection slots
+    # share one manifold.
+    assert europe_projects["Buzzard Phase 2"]["MANIFOLDS"] == "1"
+
+
+def test_yggdrasil_gross_cost_includes_onshore_power(europe_projects):
+    row = europe_projects["Yggdrasil (Hugin, Munin, Fulla; ex-NOAKA)"]
+    assert (row["CAPEX_LOCAL"], row["CURRENCY"]) == ("115000", "NOK")
+    assert row["SCOPE_IS_OFFSHORE_ONLY"] == "False"
+
+
+@pytest.mark.parametrize(
+    "project, expected",
+    [
+        ("Njord Future (Njord A + Njord Bravo upgrade)", "brownfield_redevelopment"),
+        (
+            "Snohvit Future (onshore compression + electrification)",
+            "compression_upgrade",
+        ),
+        ("Ormen Lange Phase 3 (subsea compression)", "compression_upgrade"),
+    ],
+)
+def test_europe_upgrade_investment_scope(europe_projects, project, expected):
+    assert europe_projects[project]["DEVELOPMENT_TYPE"] == expected

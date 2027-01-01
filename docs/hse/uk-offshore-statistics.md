@@ -43,7 +43,19 @@ python scripts/hse/build_uk_offshore_statistics.py \
   --pdf "$WED_HSE_SOURCES_ROOT/uk_hse_offshore_report/2026-12/hsr2025.pdf"
 ```
 
-The builder checks the listing and PDF digest before writing the 100 rows.
+The builder checks the listing, PDF signature, digest and table coverage
+before writing the 100 rows. It checks links whose filenames start with
+`hsr` or whose text contains “Offshore Statistics and Regulatory Activity
+Report”. The preface on printed page 2 uses `&` in place of `and`. Both
+spellings trigger the check, even without “Annual” and on a generic link
+such as `report.pdf`. To pass, the listing must use “Annual” followed by
+the title with `and`, one four-digit year and an optional `(PDF)`. The check
+ignores case and normalizes whitespace. Filenames starting with `hsr` must
+follow the pattern `hsrYYYY.pdf` and agree with the title. A prefix such as
+`New:`, a year range, a full date, a withdrawal notice or a filename such
+as `hsr2026-revised.pdf` stops the build for review and leaves the existing
+CSV unchanged.
+
 When the [listing](https://www.hse.gov.uk/offshore/statistics.htm) changes
 edition, update the PDF link in `config/hse/monthly_sources.yml` and collect it.
 For a new or revised PDF, transcribe the count rows again, check each column

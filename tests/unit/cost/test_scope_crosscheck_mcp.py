@@ -6,8 +6,10 @@ import csv
 import importlib.util
 import json
 import shutil
+from fractions import Fraction
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from worldenergydata.common.input_snapshot import InputIntegrityError
@@ -198,6 +200,46 @@ def test_out_of_range_input_is_refused_with_the_field(example, change, field):
         mcp.mcp_tool(payload, root=REPO)
     assert caught.value.field == field
     assert str(caught.value).startswith(field)
+
+
+def _as_numpy(value, kind):
+    # Every number in the scope becomes a NumPy scalar; text and booleans stay.
+    if isinstance(value, dict):
+        return {k: _as_numpy(v, kind) for k, v in value.items()}
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return value
+    return kind(value) if isinstance(value, int) else np.float64(value)
+
+
+@pytest.mark.parametrize("kind", [np.int64, np.int32])
+def test_numpy_numbers_give_the_plain_result(example, demo, kind):
+    # Issue 2654: quantities.wells as numpy.int64 was refused as not a number.
+    payload = _as_numpy(example, kind)
+    assert type(payload["quantities"]["wells"]) is kind
+    assert mcp.mcp_tool(payload, root=REPO) == demo
+    assert type(payload["quantities"]["wells"]) is kind  # caller's dict untouched
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        np.bool_(True),
+        np.float64("nan"),
+        np.timedelta64(4, "ns"),
+        np.timedelta64("NaT", "ns"),
+        pytest.param(Fraction(10**400), id="fraction-1e400"),
+        pytest.param(10**400, id="int-1e400"),
+        np.datetime64("2020"),
+        np.complex128(4),
+        np.ma.masked,
+        None,
+        "4",
+    ],
+)
+def test_unusual_numbers_are_refused_with_the_field(value):
+    with pytest.raises(mcp.ScopeInputError) as caught:
+        mcp.mcp_tool({"quantities": {"wells": value}}, root=REPO)
+    assert caught.value.field == "quantities.wells"
 
 
 def test_cross_field_rule_names_the_field():

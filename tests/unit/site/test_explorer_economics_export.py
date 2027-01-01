@@ -108,6 +108,7 @@ def grid_input(tmp_path, monkeypatch, status="surfaced"):
     path.write_text(
         json.dumps(
             {
+                "provenance": {"economics_basis": "life_to_date_pretax_npv"},
                 "fields": {
                     "mature": {
                         "economics_status": status,
@@ -122,7 +123,7 @@ def grid_input(tmp_path, monkeypatch, status="surfaced"):
                         # Reference price is 40: 50/40 = 1.25 at breakeven.
                         "breakeven_multiplier_by_rate": {"0": 1.25},
                     }
-                }
+                },
             }
         ),
         encoding="utf-8",
@@ -228,3 +229,31 @@ def test_retained_economics_propagate_without_reinterpreting_npv(tmp_path):
             )
         ]
         assert baseline["npv_musd"].tolist() == [perf[field]["npv_mm"]]
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("economics_basis", "full_cycle"),
+        ("economics_basis", None),
+        ("npv_musd", None),
+        ("npv_musd", float("nan")),
+        ("wti_price_multiplier", True),
+        ("discount_rate", False),
+        ("breakeven_multiplier", float("inf")),
+    ],
+)
+def test_invalid_surfaced_grid_stops_refresh(tmp_path, monkeypatch, key, value):
+    inputs(tmp_path, monkeypatch, {"mature": record()})
+    grid_input(tmp_path, monkeypatch)
+    grid = json.loads(export.PARAMETRIC_JSON.read_text(encoding="utf-8"))
+    field = grid["fields"]["mature"]
+    if key == "economics_basis":
+        grid["provenance"][key] = value
+    elif key == "breakeven_multiplier":
+        field["breakeven_multiplier_by_rate"]["0"] = value
+    else:
+        field["grid"][0][key] = value
+    export.PARAMETRIC_JSON.write_text(json.dumps(grid), encoding="utf-8", newline="\n")
+    with pytest.raises(ValueError, match=key):
+        export.build_parametric()

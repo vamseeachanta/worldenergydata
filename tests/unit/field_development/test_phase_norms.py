@@ -2,7 +2,10 @@
 # ABOUTME: leave-one-field-out play baselines with honest degradation states.
 
 import json
+import statistics
+from datetime import date, datetime, timedelta
 
+import numpy as np
 import openpyxl
 import pytest
 
@@ -41,8 +44,11 @@ CFG = {
     },
 }
 
+SPUD = date(2020, 1, 1)
+# Drilling days come from the two date columns. DRILLING_DAYS holds a
+# deliberately different value (days + 1000) so a loader reading it fails.
 XLSX_ROWS = [
-    # LEASE_NAME, API_WELL_NUMBER, DRILLING_DAYS, COMPLETION_DAYS, MAX_WELL_BORE_TVD
+    # LEASE_NAME, API_WELL_NUMBER, calendar drill days, COMPLETION_DAYS, TVD
     ("Alpha", "608100000001.0", 10, 20, 10000),
     ("Alpha", "608100000002.0", 20, 30, 20000),
     ("Beta", "608100000003.0", 30, 40, 15000),
@@ -50,28 +56,38 @@ XLSX_ROWS = [
     ("Gamma North", "608100000005.0", 50, 60, 15000),
     ("Gamma South", "608100000006.0", 60, 70, 15000),
     # censor targets:
-    ("Alpha", "608100000007.0", -5, 10, 15000),  # non-positive drill days
+    ("Alpha", "608100000007.0", -5, 10, 15000),  # TD before spud
     ("Beta", "608100000008.0", 2000, 10, 15000),  # over max_days
     ("Unknown Lease", "608100000009.0", 10, 10, 15000),  # unmapped lease
     (None, None, 99999, None, None),  # blank/TOTALS trailer analogue
 ]
+
+HEADER = [
+    "LEASE_NAME",
+    "API_WELL_NUMBER",
+    "WELL_SPUD_DATE",
+    "TOTAL_DEPTH_DATE",
+    "DRILLING_DAYS",
+    "COMPLETION_DAYS",
+    "MAX_WELL_BORE_TVD",
+]
+
+
+def _mdy(d):
+    return d.strftime("%m/%d/%Y")
 
 
 @pytest.fixture()
 def xlsx_path(tmp_path):
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.append(
-        [
-            "LEASE_NAME",
-            "API_WELL_NUMBER",
-            "DRILLING_DAYS",
-            "COMPLETION_DAYS",
-            "MAX_WELL_BORE_TVD",
-        ]
-    )
-    for row in XLSX_ROWS:
-        ws.append(row)
+    ws.append(HEADER)
+    for lease, api, days, compl, tvd in XLSX_ROWS:
+        if lease is None:
+            ws.append([None, None, None, None, days, compl, tvd])
+            continue
+        td = SPUD + timedelta(days=days)
+        ws.append([lease, api, _mdy(SPUD), _mdy(td), days + 1000, compl, tvd])
     p = tmp_path / "dc.xlsx"
     wb.save(p)
     return p
@@ -330,3 +346,147 @@ def test_abandon_context_share_from_status_codes(tmp_path):
     assert ctx["n"] == 5  # blank status excluded
     assert ctx["share_pct"] == pytest.approx(60.0)  # 3 of 5
     assert "vintage" in ctx["caveat"].lower()
+
+
+@pytest.mark.parametrize(
+    "field,other,delta",
+    [([1, 0, 0, 0], [0] * 5, None), ([1] + [0] * 5, [1] + [0] * 6, 16.7)],
+)
+def test_intervention_delta(field, other, delta):
+    rows = [
+        {"field_id": fid, "interventions": v}
+        for fid, vals in (("alpha", field), ("beta", other))
+        for v in vals
+    ]
+    e = next(
+        e
+        for e in pn.compute_norms([], rows, CFG)
+        if e.field_id == "alpha" and e.stage == "workover"
+    )
+    assert e.field.value == pytest.approx(sum(field) / len(field))
+    assert e.play.metric.value == pytest.approx(sum(other) / len(other))
+    assert e.delta_play_pct == delta
+
+
+def test_drill_days_come_from_calendar_dates(xlsx_path):
+    rows, exclusions = pn.load_lt_population(xlsx_path, CFG)
+    assert [r["drill_days"] for r in rows[:6]] == [10, 20, 30, 40, 50, 60]
+    assert rows[0]["drill_days_per_kft"] == pytest.approx(1.0)
+    assert exclusions["drill_missing_dates"] == 0
+
+
+@pytest.mark.parametrize(
+    "spud",
+    [
+        None,
+        "",
+        "NaN",
+        "2020-01-01",
+        "13/01/2020",
+        "02/30/2020",
+        "1/1/2020",
+        "01/01/2020 extra",
+        "01/ 1/2020",
+        " 1/01/2020",
+        "01/01/ 020",
+        "01/\t1/2020",
+        "02/1\uff10/2008",
+        "02/17/\uff12\uff10\uff10\uff18",
+        "\u0660\u0661/\u0660\u0661/\u0662\u0660\u0662\u0660",
+        True,
+        43831,
+        43831.0,
+        float("nan"),
+        np.int32(43831),
+        np.float64("nan"),
+        np.bool_(True),
+        np.timedelta64(1, "D"),
+        np.ma.masked,
+        datetime(2020, 1, 1),
+        date(2020, 1, 1),
+        timedelta(days=1),
+        1 + 2j,
+    ],
+)
+def test_workbook_date_parser_refuses_non_mdy_values(spud):
+    assert pn._mdy(spud) is None
+    assert pn._mdy(" 02/29/2020 ") == date(2020, 2, 29)
+
+
+@pytest.mark.parametrize(
+    "spud", ["01/ 1/2020", "01/1\uff10/2020", "01/01/\uff12\uff10\uff12\uff10"]
+)
+def test_malformed_spud_excludes_duration_and_fails_reconciliation(xlsx_path, spud):
+    # With TD on January 11, misreading the spud as January 10 would
+    # shorten the span to one day but leave both count and median unchanged.
+    clean, _ = pn.load_lt_population(xlsx_path, CFG)
+    drill = [r["drill_days"] for r in clean if r["drill_days"] is not None]
+    golden = dict(
+        CFG,
+        golden={
+            "drill_population_n": len(drill),
+            "drill_play_median_days": statistics.median(drill),
+        },
+    )
+    pn.assert_golden(clean, golden)
+    wb = openpyxl.load_workbook(xlsx_path)
+    assert wb.active["C2"].value == "01/01/2020"
+    wb.active["C2"] = spud
+    wb.save(xlsx_path)
+    rows, exclusions = pn.load_lt_population(xlsx_path, CFG)
+    assert rows[0]["drill_days"] is None
+    assert rows[0]["drill_days_per_kft"] is None
+    assert [r["drill_days"] for r in rows[1:6]] == [20, 30, 40, 50, 60]
+    assert exclusions["drill_missing_dates"] == 1
+    with pytest.raises(pn.GoldenMismatchError, match="reconcile"):
+        pn.assert_golden(rows, golden)
+
+
+def test_missing_dates_and_missing_columns(xlsx_path):
+    wb = openpyxl.load_workbook(xlsx_path)
+    wb.active["C3"] = "NaN"
+    wb.active["D4"] = None
+    wb.save(xlsx_path)
+    rows, exclusions = pn.load_lt_population(xlsx_path, CFG)
+    assert [r["drill_days"] for r in rows[:3]] == [10, None, None]
+    assert rows[1]["compl_days"] == 30
+    assert exclusions["drill_missing_dates"] == 2
+    wb = openpyxl.load_workbook(xlsx_path)
+    wb.active.delete_cols(3)
+    wb.save(xlsx_path)
+    with pytest.raises(KeyError, match="WELL_SPUD_DATE"):
+        pn.load_lt_population(xlsx_path, CFG)
+
+
+def test_nonfinite_golden_fails():
+    cfg = dict(CFG, golden={"drill_population_n": 3, "drill_play_median_days": 90})
+    with pytest.raises(pn.GoldenMismatchError):
+        pn.assert_golden([{"drill_days": v} for v in [10, float("nan"), 20]], cfg)
+
+
+@pytest.mark.parametrize(
+    "values, expected",
+    [([90, 80, "NaN", 70], 80), ([80, 90, 100, 150], 90), ([80, 90, 100, -1], 90)],
+)
+def test_invalid_uptime_excluded(bench_csv, values, expected):
+    bench_csv.write_text("field,uptime_pct\n" + "".join(f"Alpha,{x}\n" for x in values))
+    rows = pn.load_benchmark(bench_csv, CFG)
+    e = next(
+        e
+        for e in pn.compute_norms([], rows, CFG)
+        if e.field_id == "alpha" and e.metric_id == "uptime_median"
+    )
+    assert (e.field.value, e.field.n, e.field_status) == (expected, 3, "low_n")
+
+
+@pytest.mark.parametrize("api", ["NaN", "0", "12ab", "1234567890123", None])
+def test_join_requires_verified_wells(api):
+    rows = [{"field_id": "alpha", "api": pn.normalize_api(api)}] if api else []
+    if api:
+        assert pn.normalize_api(api) is None
+        raw = [{"field_id": "alpha", "api": api}]
+        assert pn.benchmark_consistency(raw, raw) == 0
+    coverage = pn.benchmark_consistency(rows, rows)
+    assert coverage == 0
+    with pytest.raises(pn.JoinCoverageError):
+        pn.assert_join_coverage(coverage, CFG)

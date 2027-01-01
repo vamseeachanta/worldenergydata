@@ -8,6 +8,7 @@ from typing import Any
 
 from ..constants import TerminalStatus
 from ..models.terminal import LNGTerminal
+from .capacity_analysis import independent_terminals
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +17,7 @@ class TimelineAnalysis:
     """Analyze construction and commissioning timelines."""
 
     def __init__(self, terminals: list[LNGTerminal]) -> None:
-        self.terminals = terminals
+        self.terminals = independent_terminals(terminals)
 
     def summary(self) -> dict[str, Any]:
         """Generate timeline summary."""
