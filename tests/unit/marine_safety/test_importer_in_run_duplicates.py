@@ -476,3 +476,87 @@ def test_imo_invalid_time_or_shadowed_count_is_rejected(
         importer.parse_record({"DATE": "2025-04-01", "DEATHS": "3", field: value})
         is None
     )
+
+
+@pytest.mark.parametrize(
+    "column, matching, conflicting",
+    [("LATITUDE", "40", "41"), ("LONGITUDE", "-60", "-61")],
+)
+def test_imo_partial_coordinate_replay(
+    tmp_path, test_session, column, matching, conflicting
+):
+    source = tmp_path / "imo.csv"
+    header = f"DATE,VESSEL_NAME,FATALITIES,POSITION,{column}\n"
+    row = '2025-04-01,Alpha,3,"40,-60"'
+    # Import the partial row first so a duplicate cannot hide a missing coordinate.
+    text = f"{header}{row},{matching}\n{row},\n"
+    assert _import_fatalities(source, test_session, text) == (1, 1, 3)
+    location = test_session.query(Location).one()
+    assert (location.latitude, location.longitude) == (40, -60)
+    for value in ("", matching):
+        replay = f"{header}{row},{value}\n"
+        assert _import_fatalities(source, test_session, replay) == (0, 1, 3)
+
+    distinct = f"{header}{row},{conflicting}\n"
+    assert _import_fatalities(source, test_session, distinct) == (1, 0, 6)
+    # Don't manufacture a pair from disagreeing sources.
+    conflict = (
+        test_session.query(Location)
+        .filter(Location.location_id != location.location_id)
+        .one()
+    )
+    expected = (41, None) if column == "LATITUDE" else (None, -61)
+    assert (conflict.latitude, conflict.longitude) == expected
+
+
+@pytest.mark.parametrize(
+    "old, new, winner, first, different",
+    [
+        (
+            "TIME_OF_OCCURRENCE",
+            "TIME OF OCCURRENCE",
+            "TIME",
+            "12:30,12:31",
+            "12:29,12:31",
+        ),
+        (
+            "DATE_OF_OCCURRENCE",
+            "DATE OF OCCURRENCE",
+            "DATE",
+            "2025-04-02,2025-04-01",
+            "2025-04-03,2025-04-01",
+        ),
+        ("LONGITUDE", "LON", "LONG", "-60,-61", "-62,-61"),
+    ],
+)
+def test_imo_conflicting_alias_replay(
+    tmp_path, test_session, old, new, winner, first, different
+):
+    source = tmp_path / "imo.csv"
+    header, row = "VESSEL_NAME,FATALITIES,", "Alpha,3,"
+    if winner != "DATE":
+        header += "DATE,"
+        row += "2025-04-01,"
+    original = f"{header}{old},{winner}\n{row}{first}\n"
+    assert _import_fatalities(source, test_session, original) == (1, 0, 3)
+    replay = f"{header}{new},{winner}\n{row}{first}\n"
+    assert _import_fatalities(source, test_session, replay) == (0, 1, 3)
+    distinct = f"{header}{new},{winner}\n{row}{different}\n"
+    assert _import_fatalities(source, test_session, distinct) == (1, 0, 6)
+
+
+def test_imo_multiple_conflicts_keep_distinct_values_and_unmapped_fields(
+    tmp_path, test_session
+):
+    importer = IMOGISISImporter(tmp_path / "imo.csv", test_session)
+    row = {"DATE": "2025-04-01", "LONGITUDE": "-60", "LON": "-61", "LONG": "-62"}
+    key = importer.parse_record(row)["source_incident_id"]
+    swapped = dict(row, LONGITUDE="-61", LON="-60")
+    assert importer.parse_record(swapped)["source_incident_id"] == key
+    for changed in (
+        dict(row, LONGITUDE="-63"),
+        dict(row, LON="-63"),
+        dict(row, LONG="-61", LON="-62"),
+        dict(row, longitude="-60"),
+    ):
+        assert importer.parse_record(changed)["source_incident_id"] != key

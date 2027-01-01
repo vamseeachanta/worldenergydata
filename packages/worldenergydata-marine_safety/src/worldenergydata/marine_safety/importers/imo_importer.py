@@ -261,8 +261,10 @@ class IMOGISISImporter(BaseImporter):
                 A clock without a date uses the incident date. Without a
                 reference, the ID uses cleaned values for these fields and
                 stripped text for other details, including unparsed positions.
-                A conflicting alias or position adds information to the ID.
-                A redundant one adds none.
+                A parsed position fills missing coordinates only when all
+                supplied coordinates agree at stored precision. Conflicting
+                positions and distinct alias values count toward the ID.
+                Unmapped details keep their original headers.
 
         Returns:
             Parsed record dictionary or None if invalid
@@ -367,19 +369,6 @@ class IMOGISISImporter(BaseImporter):
             else:
                 parsed["status"] = IncidentStatus.REPORTED.value
 
-            # Parse once even when separate coordinates take precedence.
-            position = {}
-            if "position" in parsed:
-                lat, lon = parse_position(parsed["position"])
-                if lat is not None and lon is not None:
-                    position = {"latitude": lat, "longitude": lon}
-                    if "latitude" not in parsed:
-                        # POSITION also supersedes a lone longitude. Keep
-                        # that cell as an alias in case it disagrees.
-                        if "longitude" in parsed:
-                            populated[headers["longitude"]] = parsed["longitude"]
-                        parsed.update(position)
-
             # Build location description if not present
             if "location_description" not in parsed:
                 parsed["location_description"] = build_location_description(parsed)
@@ -405,28 +394,45 @@ class IMOGISISImporter(BaseImporter):
                         return None
                     mapped[field] = _stored(parsed[field])
 
-            if "legacy_id" in parsed:
-                if position:
-                    mapped.pop("position")
+            # Never combine coordinates from disagreeing locations.
+            if "position" in parsed:
+                lat, lon = parse_position(parsed["position"])
+                if lat is not None and lon is not None:
+                    position = self.cleaner.process({"latitude": lat, "longitude": lon})
+                    if None in position.values():
+                        return None
                     pair = {key: _stored(value) for key, value in position.items()}
-                    if any(mapped.get(key) != value for key, value in pair.items()):
+                    if all(
+                        mapped.get(key, value) == value for key, value in pair.items()
+                    ):
+                        parsed.update(position)
+                        mapped.update(pair)
+                        mapped.pop("position")
+                    else:
                         mapped["position"] = pair
 
-                # Clean shadowed values by the same rules as the stored
-                # fields. Keep only conflicts and unmapped source details.
+            if "legacy_id" in parsed:
+                # Keep the winning value separate from distinct alternatives.
+                # Neither column order nor an alias spelling identifies a conflict.
                 other = {}
+                conflicts = set()
                 for field, value in populated.items():
                     target = FIELD_MAPPINGS.get(field)
                     value = value.strip()
+                    if target is None:
+                        other[field] = value
+                        continue
                     if target in _CLEANED_FIELDS:
                         cleaned = self.cleaner.process({target: value})[target]
                         if not isinstance(cleaned, _CLEANED_FIELDS[target]):
                             return None
                         value = _stored(cleaned)
-                    if target is None or mapped[target] != value:
-                        other[field] = value
+                    if mapped[target] != value:
+                        conflicts.add((target, value))
 
-                row = {"mapped": mapped, "other": other}
+                row: Dict[str, Any] = {"mapped": mapped, "other": other}
+                if conflicts:
+                    row["conflicts"] = sorted(conflicts)
                 digest = hashlib.sha256(
                     json.dumps(row, sort_keys=True).encode()
                 ).hexdigest()
