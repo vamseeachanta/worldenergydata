@@ -6,8 +6,8 @@ Build the interactive field-development playbook (issue #644).
 Produces a **single static HTML file** with no server and no CDN: the
 recommendation engine is run offline over a parameter mesh (one grid per
 region/fluid), and per-concept block + plan-view schematics are pre-rendered in
-Python. All of it is embedded inline; client-side JS snaps the user's slider
-values to the nearest grid point and shows the precomputed recommendation and
+Python. All of it is embedded inline; the sliders select exact grid
+coordinates and show the precomputed recommendation and
 the matching schematics.
 
 Run:
@@ -159,20 +159,17 @@ JS = """
 const GRIDS=JSON.parse(document.getElementById('grids').textContent);
 const SVGS=JSON.parse(document.getElementById('svgs').textContent);
 const LABELS=JSON.parse(document.getElementById('labels').textContent);
-function nearest(axis,v){let bi=0,bd=Math.abs(axis[0]-v);
-for(let i=1;i<axis.length;i++){const d=Math.abs(axis[i]-v);if(d<bd){bd=d;bi=i;}}return bi;}
 function fmtScore(s){return (s*100).toFixed(1);}
 function el(id){return document.getElementById(id);}
 function update(){
  const region=el('region').value, fluid=el('fluid').value;
- const depth=+el('depth').value, reserves=+el('reserves').value,
-       tie=+el('tieback').value, wells=+el('wells').value;
+ const g=GRIDS[region][fluid], a=g.axes;
+ const di=+el('depth').value, ri=+el('reserves').value,
+       ti=+el('tieback').value, wi=+el('wells').value;
+ const depth=a.depth[di], reserves=a.reserves[ri], tie=a.tieback[ti], wells=a.wells[wi];
  el('depthv').textContent=depth+' m';el('reservesv').textContent=reserves+' MMboe';
  el('tiebackv').textContent=(tie===0?'none (standalone)':tie+' km');
  el('wellsv').textContent=wells;
- const g=GRIDS[region][fluid];const a=g.axes;
- const di=nearest(a.depth,depth),ri=nearest(a.reserves,reserves),
-       ti=nearest(a.tieback,tie),wi=nearest(a.wells,wells);
  const cell=g.cells[g.index[di][ri][ti][wi]];const top=cell.top;
  if(!top.length){el('rec').textContent='No feasible concept';el('rationale').innerHTML='';
   el('warnings').innerHTML='';el('shortlist').innerHTML='';el('viz').style.display='none';return;}
@@ -206,6 +203,15 @@ def _options(pairs: list[tuple[str, str]]) -> str:
 def render_html() -> str:
     """Assemble the complete self-contained playbook HTML string."""
     grids = _build_grids()
+    axes = grids["us"]["oil"]["axes"]
+
+    def slider(name, initial):
+        axis = axes[name]
+        return (
+            f'<input type="range" id="{name}" min="0" max="{len(axis)-1}" '
+            f'step="1" value="{axis.index(initial)}">'
+        )
+
     svgs = _build_svgs()
     region_opts = _options([(lbl, v or "_unknown") for lbl, v in REGIONS])
     fluid_opts = _options([(lbl, f.value) for lbl, f in FLUIDS])
@@ -224,13 +230,13 @@ sanctioned design. Epic #567.</p>
 <div class="ctrl"><label>Region</label><select id="region">{region_opts}</select></div>
 <div class="ctrl"><label>Fluid</label><select id="fluid">{fluid_opts}</select></div>
 <div class="ctrl"><label>Water depth <span class="val" id="depthv"></span></label>
-<input type="range" id="depth" min="0" max="3000" step="50" value="1300"></div>
+{slider("depth", 1300)}</div>
 <div class="ctrl"><label>Recoverable reserves <span class="val" id="reservesv"></span></label>
-<input type="range" id="reserves" min="0" max="1000" step="10" value="150"></div>
+{slider("reserves", 150)}</div>
 <div class="ctrl"><label>Tieback distance to host <span class="val" id="tiebackv"></span></label>
-<input type="range" id="tieback" min="0" max="200" step="5" value="0"></div>
+{slider("tieback", 0)}</div>
 <div class="ctrl"><label>Number of wells <span class="val" id="wellsv"></span></label>
-<input type="range" id="wells" min="1" max="40" step="1" value="8"></div>
+{slider("wells", 8)}</div>
 </div>
 <div class="panel">
 <h2>Recommended concept</h2>
@@ -245,8 +251,7 @@ sanctioned design. Epic #567.</p>
 </div>
 <p class="foot">Built {date}. Recommendations are precomputed offline by
 <code>worldenergydata.field_development.recommend()</code> over a parameter mesh;
-the browser snaps inputs to the nearest grid point — no engine code runs
-client-side, so the result matches the Python engine exactly. Schematics are
+each slider selects an exact point on that mesh. Schematics are
 representative per concept (6 wells, single manifold), not redrawn per slider.</p>
 </div>
 <script type="application/json" id="grids">{_embed(grids)}</script>

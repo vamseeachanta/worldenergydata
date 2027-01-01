@@ -18,7 +18,11 @@ from __future__ import annotations
 import html
 import json
 import sys
+from collections.abc import Mapping, Sequence
+from numbers import Integral, Real
 from pathlib import Path
+
+import numpy as np
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src"))
@@ -27,6 +31,9 @@ sys.path.insert(0, str(REPO / "scripts"))
 import site_nav  # noqa: E402  (nav-spine helper, issue #850)
 
 from worldenergydata.field_development import phase_norms as pn  # noqa: E402
+from worldenergydata.field_development.catalog_validation_common import (  # noqa: E402
+    require,
+)
 from worldenergydata.private_data import fdas_v30_path  # noqa: E402
 
 
@@ -43,6 +50,15 @@ STAGE_TITLES = {
     "produce": "Produce — uptime, decline, cumulative oil",
     "workover": "Workover — interventions per well",
     "abandon": "Abandon — plug & abandonment context",
+}
+
+# The stage summary and the poster chip can highlight different metrics.
+# Both ends of a summary must come from the same distribution.
+INSIGHT_METRICS = {
+    "drill": "drill_days_per_kft_median",
+    "complete": "completion_days_median",
+    "produce": "decline_median",
+    "workover": "interventions_per_well",
 }
 
 STAGE_POP_NOTE = {
@@ -140,14 +156,58 @@ def strip_plot_svg(pool, field_points, unit) -> str:
     )
 
 
-def stage_insight(stage, entries, display_names) -> str:
-    """Thesis + a number, computed from the data (no hand-waving)."""
-    chip_entries = [
-        e
-        for e in entries
-        if e.stage == stage and e.field is not None and e.delta_play_pct is not None
-    ]
-    if not chip_entries:
+def stage_insight(
+    stage: str, entries: Sequence[pn.NormEntry], display_names: Mapping[str, str]
+) -> str:
+    """Compare two fields for a known stage using compute_norms records.
+
+    Names map nonblank, printable field IDs to nonblank, printable labels.
+    Missing field metrics and undefined deltas supply no comparison.
+    Populated records require finite real deltas and positive integer well
+    counts, including NumPy scalars of those types.
+    """
+    require(isinstance(stage, str) and stage in pn.STAGES, "unknown stage")
+    require(
+        isinstance(entries, Sequence) and not isinstance(entries, (str, bytes)),
+        "expected a sequence of norm entries",
+    )
+    require(
+        isinstance(display_names, Mapping)
+        and all(
+            isinstance(text, str) and text.strip() and text.isprintable()
+            for pair in display_names.items()
+            for text in pair
+        ),
+        "expected field IDs and display names",
+    )
+    metric_id = INSIGHT_METRICS.get(stage)
+    comparisons = []
+    for e in entries:
+        require(isinstance(e, pn.NormEntry), "expected a norm entry")
+        if e.stage != stage or e.metric_id != metric_id:
+            continue
+        if e.field is None or e.delta_play_pct is None:
+            continue
+        require(
+            isinstance(e.field_id, str)
+            and e.field_id.strip()
+            and e.field_id.isprintable(),
+            "expected a field ID",
+        )
+        require(
+            isinstance(e.delta_play_pct, Real)
+            and not isinstance(e.delta_play_pct, (bool, np.timedelta64))
+            and pn._num(e.delta_play_pct) is not None,
+            "expected a finite percentage",
+        )
+        require(
+            isinstance(e.field.n, Integral)
+            and not isinstance(e.field.n, (bool, np.timedelta64))
+            and e.field.n > 0,
+            "expected a positive well count",
+        )
+        comparisons.append(e)
+    if len({e.field_id for e in comparisons}) < 2:
         if stage == "abandon":
             return (
                 "No Lower Tertiary field has an abandonment record population "
@@ -159,15 +219,15 @@ def stage_insight(stage, entries, display_names) -> str:
             "Not enough populated fields for a cross-field thesis yet — "
             "states below are shown honestly rather than filled."
         )
-    best = min(chip_entries, key=lambda e: e.delta_play_pct)
-    worst = max(chip_entries, key=lambda e: e.delta_play_pct)
-    lower_better = stage in ("drill", "complete", "workover")
-    hero, lag = (best, worst) if lower_better else (worst, best)
+    comparisons.sort(
+        key=lambda e: (e.delta_play_pct, e.field_id), reverse=stage == "produce"
+    )
+    hero, lag = comparisons[0], comparisons[-1]
     return (
         f"Spread is the story: {esc(display_names.get(hero.field_id, hero.field_id))} "
         f"runs {abs(hero.delta_play_pct):g}% "
         f"{'below' if hero.delta_play_pct < 0 else 'above'} the "
-        f"leave-one-out play median on {esc(hero.unit)}, while "
+        f"leave-one-out play {hero.play.metric.aggregation} on {esc(hero.unit)}, while "
         f"{esc(display_names.get(lag.field_id, lag.field_id))} sits "
         f"{abs(lag.delta_play_pct):g}% "
         f"{'above' if lag.delta_play_pct > 0 else 'below'} it "
@@ -197,7 +257,7 @@ def render_stage_page(
             strip_plot_svg(
                 pool,
                 [
-                    (display_names.get(e.field_id, e.field_id), e.field.value)
+                    (display_names.get(e.field_id, e.field_id), round(e.field.value, 2))
                     for e in with_vals
                 ],
                 unit,
@@ -222,11 +282,11 @@ def render_stage_page(
                     f'<td><span class="badge roadmap">country: roadmap #681</span></td></tr>'
                 )
                 continue
-            nb = f'{e.field.value:g} {esc(e.unit)} <span class="badge">n={e.field.n}</span>'
+            nb = f'{round(e.field.value, 2):g} {esc(e.unit)} <span class="badge">n={e.field.n}</span>'
             if e.field_status == "low_n":
                 nb += ' <span class="badge warn">low n</span>'
             play = (
-                f'{e.play.metric.value:g} <span class="badge">n={e.play.metric.n}</span>'
+                f'{round(e.play.metric.value, 2):g} <span class="badge">n={e.play.metric.n}</span>'
                 if e.play.status == "ok"
                 else f'<span class="badge warn">{esc(e.play.reason or e.play.status)}</span>'
             )
@@ -316,7 +376,10 @@ def main() -> int:
             "config": "config/phase_norms.yml",
             "revision_note": (
                 "2026-10-20: Refresh benchmark source digest after calendar-column "
-                "header rename; source data cells and norm values are unchanged."
+                "header rename; source data cells and norm values are unchanged. "
+                "2026-12-27: Compute deltas before rounding displayed metrics. "
+                "2026-12-29: Drilling days are TD date minus spud date; the "
+                "workbook DRILLING_DAYS column is no longer read."
             ),
         },
     )
