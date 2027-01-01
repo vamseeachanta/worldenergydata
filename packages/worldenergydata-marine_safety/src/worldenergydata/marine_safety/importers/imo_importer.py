@@ -21,7 +21,7 @@ import hashlib
 import json
 import logging
 import re
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, Generator, List, Optional
@@ -117,6 +117,7 @@ __all__ = [
 # Fields whose cleaned value, not their spelling, identifies a casualty.
 _CLEANED_FIELDS = {
     "incident_date": date,
+    "incident_time": datetime,
     "fatalities": int,
     "injuries": int,
     "missing_persons": int,
@@ -133,44 +134,6 @@ def _stored(value: Any) -> str:
         # Stored as Numeric(10, 7); the cleaner clamps to a bare limit.
         value = value.quantize(_COORD_SCALE)
     return str(abs(value) if value == 0 else value)
-
-
-def _row_id(populated: Dict[str, str], parsed: Dict[str, Any]) -> str:
-    """Hash every populated field by meaning, not by spelling or header.
-
-    A mapped field is keyed by its FIELD_MAPPINGS name, so DEATHS and
-    FATALITIES (or DATE and INCIDENT_DATE) give one ID. Dates, counts and
-    coordinates count by their stored value: 3, 3.0, 03 and "3 " (or -0
-    and 0) match, and so do 90 and 95 latitude (both stored as 90.0000000).
-    A POSITION that parsed into coordinates counts as those coordinates,
-    so "40,-60", "40.0, -60.00" and separate LATITUDE and LONGITUDE
-    columns match. Other fields count by their stripped text, keyed by
-    header: unmapped details, and an alias shadowed by a later alias of
-    the same field.
-    """
-    used = {}
-    for field, target in FIELD_MAPPINGS.items():
-        if field in populated:
-            used[target] = field  # the last mapped field wins, as in parse_record
-    mapped: Dict[str, str] = {}
-    other: Dict[str, str] = {}
-    for field, value in populated.items():
-        target = FIELD_MAPPINGS.get(field)
-        if target is None or used[target] != field:
-            other[field] = value.strip()
-        elif target == "position" and "latitude" not in used and isinstance(
-            parsed.get("latitude"), Decimal
-        ):
-            # parse_record filled both coordinates from this position.
-            mapped["latitude"] = _stored(parsed["latitude"])
-            mapped["longitude"] = _stored(parsed["longitude"])
-        elif target in _CLEANED_FIELDS:
-            mapped[target] = _stored(parsed[target])
-        else:
-            mapped[target] = value.strip()
-    row = {"mapped": mapped, "other": other}
-    digest = hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()
-    return f"IMO-{digest}"
 
 
 class IMOGISISImporter(BaseImporter):
@@ -294,13 +257,12 @@ class IMOGISISImporter(BaseImporter):
         Args:
             raw_record: GISIS CSV dictionary with nonempty text headers, text
                 cells and a valid incident date. Blank cells are absent.
-                Counts, coordinates and dates must clean to finite values,
-                or the row is skipped. Without a reference, every populated
-                field identifies the casualty, including fields outside
-                FIELD_MAPPINGS. Mapped fields count under their mapped
-                name, so equivalent header aliases match; dates, counts,
-                coordinates and a parsed POSITION count by their cleaned
-                (stored) value; other fields by their stripped text.
+                Counts, coordinates, dates and timestamps must pass DataCleaner.
+                A clock without a date uses the incident date. Without a
+                reference, the ID uses cleaned values for these fields and
+                stripped text for other details, including unparsed positions.
+                A conflicting alias or position adds information to the ID.
+                A redundant one adds none.
 
         Returns:
             Parsed record dictionary or None if invalid
@@ -323,22 +285,38 @@ class IMOGISISImporter(BaseImporter):
             if value.strip():
                 populated[field] = value
 
-        parsed: Dict[str, Any] = {
-            target: populated[field]
+        # Select each winning header once, in mapping order. What remains
+        # is either a shadowed alias or a source detail outside the mapping.
+        headers = {
+            target: field
             for field, target in FIELD_MAPPINGS.items()
             if field in populated
         }
-        if "incident_date" not in parsed:
+        if "incident_date" not in headers:
             logger.warning("Record missing incident date, skipping")
             return None
-        incident_date = self.cleaner.clean_date(parsed["incident_date"])
+        incident_date = self.cleaner.clean_date(populated[headers["incident_date"]])
         if incident_date is None:
             raise ValueError("Invalid IMO incident date")
+        # DataCleaner accepts full timestamps. Supply the row date for
+        # clock-only values, including those under alternate time headers.
+        for field, value in populated.items():
+            if (
+                FIELD_MAPPINGS.get(field) == "incident_time"
+                and " " not in value.strip()
+            ):
+                populated[field] = f"{incident_date} {value.strip()}"
+        parsed: Dict[str, Any] = {
+            target: populated.pop(field) for target, field in headers.items()
+        }
         if parsed.get("source_incident_id", "").strip().casefold() == "nan":
             return None
 
         try:
-            # Generate source_incident_id if not present
+            # Capture text before the lossy vessel and category mappings.
+            mapped: Dict[str, Any] = {
+                key: value.strip() for key, value in parsed.items()
+            }
             if "source_incident_id" not in parsed:
                 # Date and vessel can describe several different casualties.
                 date_part = str(parsed.get("incident_date", "")).replace("-", "")[:8]
@@ -389,13 +367,18 @@ class IMOGISISImporter(BaseImporter):
             else:
                 parsed["status"] = IncidentStatus.REPORTED.value
 
-            # Parse position if provided in single field
-            if "position" in parsed and "latitude" not in parsed:
+            # Parse once even when separate coordinates take precedence.
+            position = {}
+            if "position" in parsed:
                 lat, lon = parse_position(parsed["position"])
-                if lat is not None:
-                    parsed["latitude"] = lat
-                if lon is not None:
-                    parsed["longitude"] = lon
+                if lat is not None and lon is not None:
+                    position = {"latitude": lat, "longitude": lon}
+                    if "latitude" not in parsed:
+                        # POSITION also supersedes a lone longitude. Keep
+                        # that cell as an alias in case it disagrees.
+                        if "longitude" in parsed:
+                            populated[headers["longitude"]] = parsed["longitude"]
+                        parsed.update(position)
 
             # Build location description if not present
             if "location_description" not in parsed:
@@ -415,14 +398,39 @@ class IMOGISISImporter(BaseImporter):
             if "title" not in parsed:
                 parsed["title"] = generate_title(parsed)
 
-            # Clean the data
             parsed = self.cleaner.process(parsed)
-            # None, or the raw text when the cleaner gave up (e.g. "inf").
             for field, kind in _CLEANED_FIELDS.items():
-                if field in parsed and not isinstance(parsed[field], kind):
-                    return None
+                if field in parsed:
+                    if not isinstance(parsed[field], kind):
+                        return None
+                    mapped[field] = _stored(parsed[field])
+
             if "legacy_id" in parsed:
-                parsed["source_incident_id"] = _row_id(populated, parsed)
+                if position:
+                    mapped.pop("position")
+                    pair = {key: _stored(value) for key, value in position.items()}
+                    if any(mapped.get(key) != value for key, value in pair.items()):
+                        mapped["position"] = pair
+
+                # Clean shadowed values by the same rules as the stored
+                # fields. Keep only conflicts and unmapped source details.
+                other = {}
+                for field, value in populated.items():
+                    target = FIELD_MAPPINGS.get(field)
+                    value = value.strip()
+                    if target in _CLEANED_FIELDS:
+                        cleaned = self.cleaner.process({target: value})[target]
+                        if not isinstance(cleaned, _CLEANED_FIELDS[target]):
+                            return None
+                        value = _stored(cleaned)
+                    if target is None or mapped[target] != value:
+                        other[field] = value
+
+                row = {"mapped": mapped, "other": other}
+                digest = hashlib.sha256(
+                    json.dumps(row, sort_keys=True).encode()
+                ).hexdigest()
+                parsed["source_incident_id"] = f"IMO-{digest}"
 
             # Normalize the data
             parsed = self.normalizer.process(parsed)

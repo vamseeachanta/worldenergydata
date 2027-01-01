@@ -127,6 +127,7 @@ def test_imo_rejects_invalid_csv_cells(tmp_path, test_session, value):
         "DATE",
         "FATALITIES",
         "DEATHS",
+        "TIME",
         "POSITION",
         "EVENT DETAIL",
     ):
@@ -396,3 +397,82 @@ def test_imo_unmapped_header_named_like_a_field_stays_distinct(tmp_path, test_se
     plain = importer.parse_record({"DATE": "2025-04-01", "FATALITIES": "3"})
     odd = importer.parse_record({"DATE": "2025-04-01", "fatalities": "3"})
     assert plain["source_incident_id"] != odd["source_incident_id"]
+
+
+@pytest.mark.parametrize(
+    "columns, first, equivalent, different",
+    [
+        ("TIME", "2025-04-01 12:30", "2025-04-01 12:30:00", "2025-04-01 12:31"),
+        ("TIME", "12:30", "12:30:00", "12:31"),
+        (
+            "POSITION,LATITUDE,LONGITUDE",
+            '"40,-60",40,-60',
+            '"40.0, -60.00",40,-60',
+            '"41,-60",40,-60',
+        ),
+        (
+            "POSITION,LATITUDE,LONGITUDE",
+            '"41,-60",40,-60',
+            '"41 00 N, 060 00 W",40,-60',
+            '"41,-61",40,-60',
+        ),
+        ("POSITION,LONGITUDE", '"40,-60",-60', '"40.0,-60.00",-60.0', '"40,-60",-61'),
+        ("FATALITIES,DEATHS", "3,3", "3.0,3", "4,3"),
+        ("INJURIES,INJURED", "4,3", "04.0,3", "5,3"),
+    ],
+    ids=[
+        "timestamp",
+        "clock",
+        "position",
+        "conflicting-position",
+        "longitude-only",
+        "count",
+        "conflicting-count",
+    ],
+)
+def test_imo_equivalent_sources_count_once(
+    tmp_path, test_session, columns, first, equivalent, different
+):
+    source = tmp_path / "imo.csv"
+    header = f"DATE,VESSEL_NAME,{columns}\n"
+    row = "2025-04-01,Alpha,"
+    if "FATALITIES" not in columns:
+        header = f"DATE,VESSEL_NAME,FATALITIES,{columns}\n"
+        row += "3,"
+    text = f"{header}{row}{first}\n{row}{equivalent}\n"
+    assert _import_fatalities(source, test_session, text) == (1, 1, 3)
+    replay = f"{header}{row}{equivalent}\n"
+    assert _import_fatalities(source, test_session, replay) == (0, 1, 3)
+    distinct = f"{header}{row}{different}\n"
+    assert _import_fatalities(source, test_session, distinct) == (1, 0, 6)
+
+
+def test_imo_redundant_columns_match_omitted_columns(tmp_path, test_session):
+    source = tmp_path / "imo.csv"
+    text = "DATE,DEATHS,LATITUDE,LONGITUDE\n2025-04-01,3,40,-60\n"
+    assert _import_fatalities(source, test_session, text) == (1, 0, 3)
+    header = "DATE,DEATHS,LATITUDE,LONGITUDE,FATALITIES,POSITION\n"
+    row = "2025-04-01,3,40,-60,03,"
+    replay = f'{header}{row}"40,-60"\n'
+    assert _import_fatalities(source, test_session, replay) == (0, 1, 3)
+    details = f"{header}{row}Harbour\n{row}Offshore\n"
+    assert _import_fatalities(source, test_session, details) == (2, 0, 9)
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("TIME", "NaN"),
+        ("TIME", "25:61"),
+        ("FATALITIES", "three"),
+        ("FATALITIES", "1e400"),
+    ],
+)
+def test_imo_invalid_time_or_shadowed_count_is_rejected(
+    tmp_path, test_session, field, value
+):
+    importer = IMOGISISImporter(tmp_path / "imo.csv", test_session)
+    assert (
+        importer.parse_record({"DATE": "2025-04-01", "DEATHS": "3", field: value})
+        is None
+    )
