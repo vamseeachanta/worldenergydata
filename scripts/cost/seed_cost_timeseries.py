@@ -10,9 +10,10 @@ FRED reference series (CPI / PPI / Brent / WTI) pulled live.
 On reruns, keep hand-curated records and add only missing seed entries.
 Within a series and source, a unique quote and page identify a seed even
 after a rate or segment correction. A quote and rate also survive a page
-edit. For remaining rows, match a unique rate, or a unique quote and page,
-within the same normalized segment. A shared quote alone never matches: one
-table row can quote several distinct quarterly rates.
+edit. For remaining rows, within the same normalized segment, match a unique
+seed that agrees on two of rate, quote and page. A shared quote alone never
+matches (one table row can quote several quarterly rates), and a shared rate
+alone never matches (two fixtures can share a rate).
 Currency and figure type do not split a series here.
 Only real prices distinguish basis years. Unsourced rows never replace seeds.
 Only fetched FRED series-years replace existing observations.
@@ -205,13 +206,12 @@ def main() -> int:
             r
             for r in group
             if normalize_name(r.segment or "") == segment
-            and (
-                r.value == row.value
-                or (
-                    r.quoted_text == row.quoted_text
-                    and r.page_reference == row.page_reference
-                )
-            )
+            # Two of rate, quote and page must agree. A shared rate alone
+            # cannot tell a corrected row from another fixture at that rate.
+            and (r.value == row.value)
+            + (r.quoted_text == row.quoted_text)
+            + (r.page_reference == row.page_reference)
+            >= 2
         ]
         if len(matches) == 1:
             group.remove(matches[0])

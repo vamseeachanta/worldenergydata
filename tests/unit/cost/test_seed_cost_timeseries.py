@@ -466,3 +466,51 @@ def test_other_quarters_of_one_quote_do_not_replace_missing_seed(
         assert (
             means[2016] == sum(QUARTERS["harsh_environment"] + QUARTERS["benign"]) / 8
         )
+
+
+# Transocean February 2026 Fleet Status Report, page 21: separate Australian
+# firm periods. Equinox Sep-Nov 2026 shares the $540,000 rate of the one-well
+# option seed, but its quote and page identify another fixture.
+AUSTRALIA_FIXTURES = [
+    ("Transocean Equinox", 540000, "Sep-26 | Nov-26"),
+    ("Transocean Endurance", 390000, "Endurance first period"),
+    ("Transocean Endurance", 419000, "Endurance second period"),
+]
+
+
+@pytest.mark.parametrize("rate_type", [int, np.int32, float])
+def test_same_rate_distinct_fixture_does_not_replace_missing_seed(
+    offline_seed, rate_type
+):
+    _, tmp_path, rows = offline_seed
+    path = tmp_path / seed.TIMESERIES_CSV
+    component = CostComponent.RIG_DAY_RATE_SEMI
+    option = next(
+        r
+        for r in rows
+        if r.component == component and r.year == 2026 and r.region == "Australia"
+    )
+    assert option.value == 540000
+    added = [
+        option.model_copy(
+            update={
+                "value": rate_type(rate),
+                "quoted_text": f"{rig} | semi | Australia | {period} | {rate:,}",
+                "page_reference": f"p. 21, {rig}, {period}",
+                "notes": f"{rig} firm period.",
+            }
+        )
+        for rig, rate, period in AUSTRALIA_FIXTURES
+    ]
+    rows = [r for r in rows if r is not option] + added
+    write_timeseries_csv(rows, path)
+
+    for _ in range(2):
+        assert seed.main() == 0
+        result = read_timeseries_csv(path)
+        assert len(result) == len(rows) + 1
+        assert result.count(option) == 1
+        means = annual_means(
+            result, component, figure_types=FIXTURE_LENS, region="Australia"
+        )
+        assert means[2026] == (390000 + 419000 + 540000 + 540000) / 4
