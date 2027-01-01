@@ -15,7 +15,8 @@ HTTP cache and `refresh.jsonl`. Use a single writer.
 Run `python scripts/audit/data_freshness_scorecard.py --read` to get live JSON.
 It accepts the same data folder options. The [saved scorecard](../../data/freshness-scorecard.json)
 is a dated snapshot. Its per-source intervals, reasons and fixed references
-define the scope. Both readers sum the rows in a successful table inventory.
+define the scope. Both readers sum the rows in a successful table inventory
+except for UKCS, where they count the latest accepted production year.
 Both readers ignore scheduler runs that report partial failures in `error_msg`.
 
 For every source the command saves the verified inventory in `_accepted.json`
@@ -82,21 +83,32 @@ command still requires 285 rows overall and 95 per table even if the scheduler
 has since written only 10 per table. A candidate with 94, 96 and 95 rows
 meets the total but fails the first table's check.
 
-UKCS counts the latest accepted production year. The first nonempty release
-of a new year starts its own count, keeps earlier files and still checks
-the columns. An empty response before that release logs `waiting` and
-leaves the last check unchanged for retry. Empty same-year data fails.
-After a verified release of 250 records, the same year needs at least 238
-because 95% of 250 is 237.5.
+UKCS checks the current UTC year and the preceding year together on every
+due run. If the latest held year is older still, the command also checks
+that year. A dated table name identifies the held year. The original card
+has no dated UKCS header, so the first run uses the year of its last check.
+
+Before the first release of a new year, a nonempty reply for the held year
+updates that year and advances the check date. If all replies are empty
+and the latest held year is older, the command logs `waiting` and leaves
+the check date unchanged. Once the new year has data, its count starts
+separately. Late releases for the preceding year still update its file.
+The manifest records each table, but the scorecard and log totals cover
+only the latest accepted production year.
+
+Within the years being checked, a missing previously accepted table or a
+short reply fails the whole refresh. Each year must retain at least 95%
+of its own rows. For example, 250 rows require at least 238 next time
+because 95% of 250 is 237.5. Earlier files stay in place.
+
 Every field record must match the requested year on every page and have
-a field name and a month from 1 through 12. A field may report several
-units in one month (the live layer has two for HATFIELD, HUMBLY GROVE and
-ROUGH), so those rows are all kept. A record served twice by overlapping
-pages is refused: a repeated `OBJECTID`, or a repeated normalized field
-name, unit name and month. The whole table
-needs at least one finite measurement of oil, condensate, associated gas,
-dry gas or produced water after conversion. Zero counts. Missing fields
-and nulls stay unknown.
+a field name and a month from 1 through 12. When the unit column is
+present, every unit name must be nonblank text. A field may report
+several units in one month. The command rejects repeated `OBJECTID`
+values and repeated combinations of normalized field, unit and month.
+Each year's table needs at least one finite measurement of oil, condensate,
+associated gas, dry gas or produced water after conversion. Zero counts.
+Missing fields and nulls stay unknown.
 Injection, flaring and venting alone cannot establish production coverage.
 
 Wind checks the release against the retained archive, falling back to the

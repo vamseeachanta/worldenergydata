@@ -226,6 +226,7 @@ def ukcs(stage, fetch, *, year=_CURRENT_YEAR):
 
     Omit year for the UTC year or pass a positive Python or NumPy integer.
     PPRS periods are integers or decimal strings. Null measurements are gaps.
+    UNITNAME may be omitted, but must be nonblank text when supplied.
     A field may report several units in one month. A repeated OBJECTID, or a
     repeated normalized field, unit and month, means overlapping pages.
     """
@@ -272,7 +273,7 @@ def ukcs(stage, fetch, *, year=_CURRENT_YEAR):
             if attrs.get("OBJECTID") is not None:
                 ids.append(_integer(attrs["OBJECTID"], "OBJECTID"))
             unit = attrs.get("UNITNAME")
-            if unit is not None:
+            if "UNITNAME" in attrs:
                 unit = _label(unit, "UNITNAME").upper().strip()
             keys.append((attrs["FIELDNAME"].upper().strip(), unit, int(month)))
             for name in measurements:

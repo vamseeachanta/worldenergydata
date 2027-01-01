@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,7 @@ import yaml
 # Omitted options use the environment and UTC clock. A supplied value must
 # satisfy the reader's input contract, including when it is falsey.
 _DEFAULT: Any = object()
+UKCS_TABLE = re.compile(r"ukcs_production_([1-9][0-9]{3})_monthly[.]parquet")
 
 
 def _load_yaml(path: Path) -> dict[str, Any]:
@@ -217,6 +219,7 @@ def _apply_run(
     The module name must be an identifier and the row, metadata and manifest
     must be dictionaries. Inventory counts and standalone wind or oil price
     totals must be positive Python or NumPy integers to replace saved counts.
+    UKCS tables use dated production filenames. Count the latest year only.
     """
     from worldenergydata.bsee.analysis.annual_duration_summary import _integer, _label
 
@@ -245,10 +248,18 @@ def _apply_run(
             row["freshness_status"] = "stale"
             return
         if tables:
-            counts = [_integer(table["rows"], "rows") for table in tables.values()]
-            if any(count <= 0 for count in counts):
+            counts = {
+                _label(key, "table"): _integer(table["rows"], "rows")
+                for key, table in tables.items()
+            }
+            if any(count <= 0 for count in counts.values()):
                 raise ValueError(f"{name} invalid table count")
-            row["record_count"] = sum(counts)
+            if name == "ukcs":
+                if not all(UKCS_TABLE.fullmatch(key) for key in counts):
+                    raise ValueError("invalid UKCS production filename")
+                row["record_count"] = counts[max(counts)]
+            else:
+                row["record_count"] = sum(counts.values())
     elif not manifest and name in {"wind", "oil_price"}:
         # These checkout releases have their own metadata and no scheduler.
         checked = _parse_datetime(metadata.get("last_refresh"))

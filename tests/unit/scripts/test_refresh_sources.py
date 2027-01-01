@@ -415,13 +415,15 @@ def test_ukcs_refuses_unusable_or_misdated_replacement(
         body = {"features": [{"attributes": {**key, **attrs}} for key in keys]}
         return 200, json.dumps(body).encode(), {}
 
-    replies(monkeypatch, response({"OILPRODMAS": 10}), response(change))
+    calls = replies(
+        monkeypatch,
+        response({"OILPRODMAS": 10}),
+        production_page(range(100), year=2026),
+        response(change),
+    )
     assert command.run(tmp_path, root, now=jan) == 0
-    held = {
-        p: p.read_bytes()
-        for p in root.rglob("*")
-        if p.is_file() and p.name != "refresh.jsonl"
-    }
+    assert len(calls) == 2
+    held = published_files(root)
     later = jan + timedelta(days=8)
     assert command.run(tmp_path, root, now=later) == 1
     assert log(root)[-1]["after"] == 250
@@ -668,10 +670,69 @@ def test_forecast_requires_a_real_measurement_at_each_location(command, tmp_path
             command.ADAPTERS["metocean"](tmp_path, lambda *args: next(bodies))
 
 
+def test_ukcs_rejects_undated_inventory(command, tmp_path):
+    from scripts.audit.data_freshness_scorecard import _apply_run
+
+    row = dict(record_count=100, refresh_interval_days=30, last_refresh="2026-12-18")
+    manifest = dict(last_success_ts="2027-01-18", tables={"ukcs_monthly": dict(rows=1)})
+    with pytest.raises(ValueError, match="filename"):
+        _apply_run("ukcs", row.copy(), {}, manifest, NOW)
+    with pytest.raises(ValueError, match="filename"):
+        command.refresh(
+            "ukcs", row, tmp_path, "modules/ukcs", NOW, {"ukcs_monthly": "abc"}
+        )
+
+
+def test_ukcs_guards_held_count_even_after_a_missed_year(
+    command, tmp_path, monkeypatch
+):
+    project(tmp_path, ("ukcs",), count=2782, interval=30)
+    root = tmp_path / "store"
+    jan = datetime(2028, 1, 18, tzinfo=timezone.utc)
+    replies(
+        monkeypatch,
+        production_page([]),
+        production_page(range(1000)),
+        production_page(range(2642), year=2026),
+    )
+    assert command.run(tmp_path, root, now=jan) == 1
+    assert "2782 -> 2642" in log(root)[-1]["error"]
+    assert not (root / "modules/ukcs").exists()
+
+
+def test_ukcs_updates_held_year_while_new_year_is_empty(command, tmp_path, monkeypatch):
+    project(tmp_path, ("ukcs",), count=2782, interval=30)
+    root = tmp_path / "store"
+    jan = datetime(2027, 1, 18, tzinfo=timezone.utc)
+    replies(
+        monkeypatch,
+        production_page([]),
+        production_page(range(3097), year=2026),
+    )
+    assert command.run(tmp_path, root, now=jan) == 0
+    result = log(root)[-1]
+    assert (result["status"], result["before"], result["after"]) == (
+        "updated",
+        2782,
+        3097,
+    )
+    name = "ukcs_production_2026_monthly.parquet"
+    assert result["changed"] == [name]
+    assert not (root / "modules/ukcs/raw/nsta_production_2027_monthly.csv").exists()
+    assert command.shape(root / "modules/ukcs" / name)[0] == 3097
+    card = command.read_scorecard(tmp_path, root, jan)
+    assert card["modules"]["ukcs"]["record_count"] == 3097
+    assert list(card["column_signatures"]["ukcs"]) == [name]
+
+
 def test_ukcs_waits_for_new_year_then_guards_like_years(command, tmp_path, monkeypatch):
+    from scripts.audit.data_freshness_scorecard import build_scorecard
+
     project(tmp_path, ("ukcs",))
     root = tmp_path / "store"
     live = root / "modules/ukcs"
+    jan = datetime(2027, 1, 18, tzinfo=timezone.utc)
+    feb = jan + timedelta(days=31)
     years = []
 
     def page(url, *, headers, timeout):
@@ -679,37 +740,43 @@ def test_ukcs_waits_for_new_year_then_guards_like_years(command, tmp_path, monke
 
         year = int(parse_qs(urlsplit(url).query)["where"][0].split("'")[1])
         years.append(year)
-        count = next(counts)
-        features = [
-            dict(
-                attributes=dict(
-                    FIELDNAME=f"F{i}", PERIODYR=year, PERIODMNTH=1, OILPRODMAS=1
-                )
-            )
-            for i in range(count)
-        ]
         response = requests.Response()
-        response.status_code = 200
-        response._content = json.dumps(dict(features=features)).encode()
+        response.status_code, response._content, _ = production_page(
+            range(batch[year]), year=year
+        )
         return response
 
-    counts = iter([100, 0, 20, 18, 0, 19])
     monkeypatch.setattr(requests, "get", page)
-    jan = datetime(2027, 1, 18, tzinfo=timezone.utc)
-    assert command.run(tmp_path, root, now=NOW) == 0
-    held = {p: p.read_bytes() for p in live.rglob("*") if p.is_file()}
-    assert command.run(tmp_path, root, now=jan) == 0
-    assert log(root)[-1]["status"] == "waiting"
-    assert held == {p: p.read_bytes() for p in live.rglob("*") if p.is_file()}
-    assert command.run(tmp_path, root, now=jan) == 0
-    assert log(root)[-1]["after"] == 20
-    assert (live / "ukcs_production_2026_monthly.parquet").read_bytes() == held[
-        live / "ukcs_production_2026_monthly.parquet"
-    ]
-    for expected in (1, 1, 0):
-        assert command.run(tmp_path, root, now=jan + timedelta(days=8)) == expected
-    assert years == [2026] + [2027] * 5
-    assert log(root)[-1]["after"] == 19
+    for now, current, prior, status in (
+        (NOW, 100, 0, "updated"),
+        (jan, 0, 0, "waiting"),
+        (jan, 20, 110, "updated"),
+        (feb, 18, 150, "failed"),  # Growth cannot hide a short January.
+        (feb, 0, 150, "failed"),  # An accepted year cannot disappear.
+        (feb, 50, 0, "failed"),  # Keep the prior year in the inventory.
+        (feb, 50, 104, "failed"),  # 95% of 110 requires 105 rows.
+        (feb, 19, 120, "updated"),
+    ):
+        batch = {now.year: current, now.year - 1: prior}
+        years.clear()
+        held = published_files(root)
+        assert command.run(tmp_path, root, now=now) == int(status == "failed")
+        assert years == list(batch)
+        result = log(root)[-1]
+        assert result["status"] == status
+        if status != "updated":
+            assert published_files(root) == held
+            continue
+        assert result["after"] == batch[now.year]
+        for year, count in batch.items():
+            if count:
+                path = live / f"ukcs_production_{year}_monthly.parquet"
+                assert command.shape(path)[0] == count
+        for card in (
+            command.read_scorecard(tmp_path, root, now),
+            build_scorecard(tmp_path, now.date().isoformat(), root),
+        ):
+            assert card["modules"]["ukcs"]["record_count"] == batch[now.year]
 
 
 def test_digest_without_file_digest(command, tmp_path, monkeypatch):
@@ -793,10 +860,16 @@ def test_ukcs_rejects_invalid_inputs_before_request(command, tmp_path):
 def test_ukcs_empty_new_year_in_a_clean_store(command, tmp_path, monkeypatch):
     project(tmp_path, ("ukcs",))
     root = tmp_path / "store"
-    replies(monkeypatch, (200, b'{"features":[]}', {}), (200, b'{"features":[{}]}', {}))
+    calls = replies(
+        monkeypatch,
+        production_page([]),
+        production_page([]),
+        (200, b'{"features":[{}]}', {}),
+    )
     jan = datetime(2027, 1, 18, tzinfo=timezone.utc)
     assert command.run(tmp_path, root, now=jan) == 0
     assert log(root)[-1]["status"] == "waiting"
+    assert len(calls) == 2
     assert command.run(tmp_path, root, now=jan) == 1
     assert not (root / "modules/ukcs").exists()
 
@@ -950,13 +1023,13 @@ def test_short_scheduler_sodir_without_warning_keeps_coverage(
     assert (updated["record_count"], updated["freshness_status"]) == (285, "fresh")
 
 
-def production_page(ids, more=False):
+def production_page(ids, more=False, *, year=2027):
     features = [
         dict(
             attributes=dict(
                 OBJECTID=i,
                 FIELDNAME=f"F{i}",
-                PERIODYR=2027,
+                PERIODYR=year,
                 PERIODMNTH=1,
                 OILPRODMAS=10,
             )
@@ -989,8 +1062,11 @@ def test_empty_scheduler_cannot_erase_accepted_ukcs_year(
     live = root / "modules/ukcs"
     jan = datetime(2027, 1, 18, tzinfo=timezone.utc)
     feb = jan + timedelta(days=31)
-    replies(monkeypatch, production_page(range(250)))
+    calls = replies(
+        monkeypatch, production_page(range(250)), production_page(range(100), year=2026)
+    )
     assert command.run(tmp_path, root, now=jan) == 0
+    assert len(calls) == 2
     saved = command.read_scorecard(tmp_path, root, jan)
     result = empty_ukcs_scheduler(monkeypatch, live)
     assert (result.status, result.records_updated) == ("success", 0)
@@ -1007,7 +1083,17 @@ def test_empty_scheduler_cannot_erase_accepted_ukcs_year(
         )
         assert card["column_signatures"] == saved["column_signatures"]
 
-    replies(monkeypatch, *(production_page(range(n)) for n in (1, 237, 238)))
+    replies(
+        monkeypatch,
+        *(
+            page
+            for n in (1, 237, 238)
+            for page in (
+                production_page(range(n)),
+                production_page(range(100), year=2026),
+            )
+        ),
+    )
     assert command.run(tmp_path, root, now=feb) == 1
     assert "250 -> 1" in log(root)[-1]["error"]
     later = feb + timedelta(days=31)
@@ -1031,13 +1117,15 @@ def test_overlapping_ukcs_pages_cannot_replace_production(
     project(tmp_path, ("ukcs",))
     root = tmp_path / "store"
     jan = datetime(2027, 1, 18, tzinfo=timezone.utc)
-    replies(
+    calls = replies(
         monkeypatch,
         production_page(range(1, 251)),
+        production_page(range(100), year=2026),
         production_page(range(1, 201), more=True),
         production_page(range(181, 231)),
     )
     assert command.run(tmp_path, root, now=jan) == 0
+    assert len(calls) == 2
     held = published_files(root)
     assert command.run(tmp_path, root, now=jan + timedelta(days=8)) == 1
     assert "20 repeated UKCS" in log(root)[-1]["error"]
@@ -1116,6 +1204,13 @@ def test_ukcs_refuses_a_record_repeated_across_pages(command, tmp_path, second):
         command.ADAPTERS["ukcs"](
             tmp_path, ukcs_pages(records, second(records)), year=2027
         )
+
+
+def test_ukcs_refuses_null_unit_before_requesting_another_page(command, tmp_path):
+    records = two_unit_records()
+    records[0]["UNITNAME"] = None
+    with pytest.raises(ValueError, match="UNITNAME"):
+        command.ADAPTERS["ukcs"](tmp_path, ukcs_pages(records[:1], [{}]), year=2027)
 
 
 def test_ukcs_refuses_bad_record_identity(command, tmp_path):
@@ -1226,9 +1321,16 @@ def test_empty_scheduler_file_does_not_start_a_ukcs_year(
     result = empty_ukcs_scheduler(monkeypatch, live)
     assert result.status == "success"
     jan = datetime(2027, 1, 18, tzinfo=timezone.utc)
-    replies(monkeypatch, production_page([]), production_page([1]))
+    calls = replies(
+        monkeypatch,
+        production_page([]),
+        production_page([]),
+        production_page([1]),
+        production_page(range(100), year=2026),
+    )
     assert command.run(tmp_path, root, now=jan) == 0
     assert log(root)[-1]["status"] == "waiting"
+    assert len(calls) == 2
     assert command.run(tmp_path, root, now=jan) == 0
     assert log(root)[-1]["after"] == 1
 

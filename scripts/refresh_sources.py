@@ -26,6 +26,7 @@ if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(ROOT))
 
 from scripts.audit.data_freshness_scorecard import (
+    UKCS_TABLE,
     _load_json,
     _output_directories,
     _parse_datetime,
@@ -294,8 +295,8 @@ def refresh(name, row, root, output, now, known):
 
     Supply a relative output path, a dictionary of nonblank table names to
     nonblank signatures and the live scorecard row with a nonnegative count
-    and positive interval in days (Python or NumPy integers). UKCS uses the
-    UTC production year.
+    and positive interval in days (Python or NumPy integers). UKCS uses
+    dated production filenames or an ISO last_refresh for its held year.
     """
     from worldenergydata.bsee.analysis.annual_duration_summary import _integer, _label
 
@@ -303,9 +304,15 @@ def refresh(name, row, root, output, now, known):
         raise ValueError("unknown refresh source")
     if not isinstance(row, dict) or not isinstance(known, dict):
         raise TypeError("expected a scorecard row and table signatures")
+    known_years = set()
     for filename, signature in known.items():
         _label(filename, "table")
         _label(signature, "signature")
+        if name == "ukcs":
+            match = UKCS_TABLE.fullmatch(filename)
+            if not match:
+                raise ValueError("invalid UKCS production filename")
+            known_years.add(int(match[1]))
     before = _integer(row.get("record_count"), "record_count")
     interval = _integer(row.get("refresh_interval_days"), "refresh_interval_days")
     if before < 0 or interval <= 0:
@@ -333,31 +340,33 @@ def refresh(name, row, root, output, now, known):
         if name == "wind":
             tables = ADAPTERS[name](stage, fetch, live=live)
         elif name == "ukcs":
-            tables = ADAPTERS[name](stage, fetch, year=now.year)
-            # The first published card has no dated UKCS header. Subsequent
-            # cards and local runs identify the production year by filename.
-            years = [
-                int(match[1])
-                for key in known
-                if (
-                    match := re.fullmatch(
-                        r"ukcs_production_(\d{4})_monthly[.]parquet", key
-                    )
+            # The saved card predates dated UKCS signatures. Once available
+            # the filename identifies the year even on a January check.
+            if not known_years:
+                last = _parse_datetime(row.get("last_refresh"))
+                if last is None:
+                    raise ValueError("missing UKCS production year")
+                known_years.add(last.year)
+            held_year = max(known_years)
+            tables = []
+            years = {now.year, now.year - 1, held_year}
+            for year in sorted(years, reverse=True):
+                tables.extend(ADAPTERS[name](stage, fetch, year=year))
+            if not tables and held_year < now.year:
+                return dict(
+                    status="waiting",
+                    after=before,
+                    changed=[],
+                    downloaded_bytes=fetch.transferred,
                 )
-            ]
-            last = _parse_datetime(row.get("last_refresh"))
-            previous_year = max(years, default=last.year if last else now.year)
-            # An empty scheduler run can create a current-year file before
-            # the first release. validate() still checks any held table.
-            if previous_year < now.year:
-                if not tables:
-                    return dict(
-                        status="waiting",
-                        after=before,
-                        changed=[],
-                        downloaded_bytes=fetch.transferred,
-                    )
-                before = 0
+            # Count only like years. A new release cannot compensate for a
+            # short held year, nor can an older release replace a newer one.
+            required = {
+                f"ukcs_production_{year}_monthly.parquet"
+                for year in years & known_years
+            }
+            if missing := required.difference(tables):
+                raise ValueError(f"missing UKCS production tables {sorted(missing)}")
         else:
             tables = ADAPTERS[name](stage, fetch)
         manifest = live / "manifest.json"
@@ -369,6 +378,10 @@ def refresh(name, row, root, output, now, known):
         ):
             baseline = ROOT / "data/modules" / name
         total, inventory, first = validate(stage, baseline, tables, before, known)
+        if name == "ukcs":
+            held_name = max(required)
+            check_count(held_name, before, inventory[held_name]["rows"])
+            total = inventory[max(inventory)]["rows"]
         # A scheduler can replace both the manifest and the live tables.
         # Growth in one table must not hide a loss in another.
         accepted = live / "_accepted.json"
@@ -381,6 +394,13 @@ def refresh(name, row, root, output, now, known):
         files = []
         for path in sorted(stage.rglob("*")):
             if not path.is_file():
+                continue
+            # NSTA writes a cache CSV even for a year with no release.
+            if (
+                name == "ukcs"
+                and path.suffix == ".csv"
+                and not path.with_suffix(".parquet").is_file()
+            ):
                 continue
             relative = path.relative_to(stage)
             dest = live / relative
