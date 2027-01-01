@@ -14,7 +14,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from datetime import datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -27,6 +27,7 @@ from worldenergydata.bsee.fieldreserves_loader import (
     load_history,
     load_master,
 )
+from worldenergydata.validation.rules import _timestamp
 
 
 def _cached_frame(
@@ -92,7 +93,8 @@ def gulf_fields(root: Path) -> pd.DataFrame:
 
     Use the latest reported original BOE (hindsight, in millions) even when
     blank. First production is the earliest reported month across leases,
-    expressed as a year. Both archive citations apply to the whole lookup.
+    expressed as a year. Both archives must record UTC timestamps through
+    seconds. Keep their original text, including the fetcher's trailing Z.
     Neither archive gives water depth, host kind or development cost.
     """
     if not isinstance(root, Path):
@@ -108,7 +110,7 @@ def gulf_fields(root: Path) -> pd.DataFrame:
         frame[code] = frame[code].str.upper().str.replace(" ", "", regex=False)
         if frame[key].isna().any() or frame.duplicated([code, key]).any():
             raise ValueError(f"missing or duplicate field and {key}")
-        stamp = datetime.fromisoformat(frame["RETRIEVED_UTC"].iloc[0])
+        stamp = _timestamp(frame["RETRIEVED_UTC"].iloc[0])
         if stamp.utcoffset() != timedelta(0):
             raise ValueError("retrieval timestamp must be UTC")
     if not history["YEAR"].between(1, VINTAGE).all():

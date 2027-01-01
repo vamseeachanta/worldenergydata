@@ -140,6 +140,13 @@ def test_existing_appendix_output_is_preserved(tmp_path: Path) -> None:
 
 def test_gulf_fields_csv(tmp_path, monkeypatch, capsys):
     cache(tmp_path)
+    manifest = tmp_path / "manifest.json"
+    metadata = json.loads(manifest.read_text())
+    production_stamp = "2026-10-11T00:00:01.123456Z"
+    for item in metadata["records"]:
+        if item["source_url"].endswith("/mastproddelimit.zip"):
+            item["retrieved_utc"] = production_stamp
+    manifest.write_text(json.dumps(metadata))
     monkeypatch.setattr(
         sys, "argv", ["fetch", "--cache-root", str(tmp_path), "--gulf-fields"]
     )
@@ -151,15 +158,23 @@ def test_gulf_fields_csv(tmp_path, monkeypatch, capsys):
     assert first["first_production_year"] == "2020"
     assert first["reserves_source"].endswith("/2024%20Hist.zip")
     assert first["production_source"].endswith("/mastproddelimit.zip")
-    assert (
-        first["reserves_read_utc"]
-        == first["production_read_utc"]
-        == "2026-10-11T00:00:00Z"
-    )
+    for row in (first, last):
+        assert row["reserves_read_utc"] == "2026-10-11T00:00:00Z"
+        assert row["production_read_utc"] == production_stamp
     assert last["field_id"] == "ZZ002"
     assert last["recoverable_mmboe_hindsight"] == "0.0001"
     assert last["first_production_year"] == last["water_depth_m"] == last["cost"] == ""
     assert not list(tmp_path.glob("curated*"))
+
+
+def test_gulf_fields_rejects_malformed_utc_separator(tmp_path):
+    cache(tmp_path)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        manifest.read_text().replace("2026-10-11T00:00:00Z", "2026-10-11Z00:00:00Z")
+    )
+    with pytest.raises(ValueError):
+        entry.gulf_fields(tmp_path)
 
 
 def test_gulf_fields_keep_latest_blank_and_earliest_lease(tmp_path, monkeypatch):
