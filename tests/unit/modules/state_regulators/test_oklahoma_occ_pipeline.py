@@ -21,6 +21,7 @@ from worldenergydata.modules.state_regulators.oklahoma_occ.parsers import (
 from worldenergydata.modules.state_regulators.oklahoma_occ.pipeline import (
     download_source,
     load_config,
+    run_pipeline,
     write_manifest,
 )
 
@@ -52,11 +53,14 @@ def test_load_config_reads_yaml(tmp_path):
     assert config["sources"]["completion_dictionary"]["raw_path"] == "dictionary.xlsx"
 
 
-def _workbook_bytes(title="dictionary"):
+def _workbook_bytes(*, completion=False):
     book = Workbook()
-    book.active.title = title
-    book.active.append(["Test_Date"])
-    book.active.append(["2020-01-01"])
+    if completion:
+        book.active.append(sorted(CORE_COLUMNS))
+        book.active.append(["3500323456", "01", 1000, 1500, "2020-01-01"])
+    else:
+        book.active.append(["Test_Date"])
+        book.active.append(["2020-01-01"])
     buffer = io.BytesIO()
     book.save(buffer)
     return buffer.getvalue()
@@ -184,11 +188,65 @@ def _serve(monkeypatch, body, status=200, headers=None):
 def existing(tmp_path):
     destination = tmp_path / "existing.xlsx"
     book = Workbook()
-    book.active.append(sorted(CORE_COLUMNS))
-    book.active.append(["3500323456", "01", 1000, 1500, "2020-01-01"])
+    book.active.append(sorted(CORE_COLUMNS) + ["True_Vertical_Depth"])
+    book.active.append(["3500323456", "01", 1000, 1500, "2020-01-01", 5000])
     book.save(destination)
     assert len(read_completion_workbook(destination)) == 1
     return destination
+
+
+@pytest.mark.parametrize("column", sorted(CORE_COLUMNS))
+@pytest.mark.parametrize("damage", ["missing", "duplicate"])
+def test_bad_completion_header_preserves_observation(
+    existing, monkeypatch, column, damage
+):
+    config = load_config("config/oklahoma_occ.yml")
+    url = config["sources"]["completion_workbook"]["url"]
+    original = existing.read_bytes()
+    incoming = read_completion_workbook(existing)
+    if damage == "missing":
+        incoming = incoming.drop(columns=column)
+    else:
+        incoming.insert(len(incoming.columns), column, None, allow_duplicates=True)
+    buffer = io.BytesIO()
+    incoming.to_excel(buffer, index=False)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    with pytest.raises(OSError, match=column):
+        download_source(url, existing)
+    assert existing.read_bytes() == original
+    observations = build_pressure_observations(
+        read_completion_workbook(existing), config["pressure_observations"]
+    )
+    assert observations["gradient_psi_ft"].tolist() == [pytest.approx(0.30294)]
+
+
+def test_pipeline_uses_source_keys_even_with_misleading_urls(tmp_path, monkeypatch):
+    config = load_config("config/oklahoma_occ.yml")
+    config["storage"]["base_dir"] = str(tmp_path)
+    sources = config["sources"]
+    sources["completion_dictionary"]["url"] = "https://example.test/data.xlsx"
+    sources["completion_workbook"]["url"] = "https://example.test/dictionary.xlsx"
+    config_path = tmp_path / "occ.yml"
+    # Sorted keys put the dictionary first so both responses are exercised.
+    config_path.write_text(yaml.safe_dump(config, sort_keys=True), encoding="utf-8")
+    # A dictionary may contain the field names alone. A completion may not.
+    dictionary = Workbook()
+    dictionary.active.append(sorted(CORE_COLUMNS))
+    buffer = io.BytesIO()
+    dictionary.save(buffer)
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.status = 200
+    response.headers = {}
+    response.read.side_effect = [buffer.getvalue(), b"", _workbook_bytes(), b""]
+    monkeypatch.setattr(URLOPEN, lambda url, timeout: response)
+    with pytest.raises(OSError, match="API_Number"):
+        run_pipeline(config_path)
+    raw = tmp_path / config["storage"]["raw_dir"]
+    saved = raw / sources["completion_dictionary"]["raw_path"]
+    assert saved.read_bytes() == buffer.getvalue()
+    assert not (raw / sources["completion_workbook"]["raw_path"]).exists()
 
 
 def _corrupt_member(workbook):
@@ -275,7 +333,7 @@ def test_blank_text_preserves_workbook(existing, monkeypatch, cell):
     payload = buffer.getvalue()
     _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
     with pytest.raises(OSError, match="Empty active worksheet"):
-        download_source("https://example.test/completions.xlsx", existing)
+        download_source("https://example.test/dictionary.xlsx", existing)
     assert existing.read_bytes() == original
 
 
@@ -345,7 +403,7 @@ def test_notes_cannot_replace_active_worksheet(existing, monkeypatch, damage):
 
 
 def test_complete_workbook_without_length_replaces(existing, monkeypatch):
-    payload = _workbook_bytes("new")
+    payload = _workbook_bytes(completion=True)
     _serve(monkeypatch, payload)
     metadata = download_source("https://example.test/completions.xlsx", existing)
     assert existing.read_bytes() == payload
@@ -375,12 +433,23 @@ def test_complete_workbook_without_length_replaces(existing, monkeypatch):
         ("timeout", complex(120, 0)),
         ("timeout", "120"),
         ("timeout", None),
+        ("source_name", None),
+        ("source_name", "dictionary"),
+        ("source_name", True),
+        ("source_name", np.bool_(False)),
+        ("source_name", np.ma.masked),
+        ("source_name", np.nan),
+        ("source_name", np.int32(1)),
+        ("source_name", np.timedelta64(1, "D")),
+        ("source_name", timedelta(days=1)),
+        ("source_name", np.datetime64("2020-01-01")),
+        ("source_name", complex(1, 0)),
     ],
     ids=repr,
 )
 def test_download_input_domain_refused(existing, monkeypatch, argument, value):
     original = existing.read_bytes()
-    calls = _serve(monkeypatch, _workbook_bytes("new"))
+    calls = _serve(monkeypatch, _workbook_bytes(completion=True))
     arguments = {
         "url": "https://example.test/completions.xlsx",
         "destination": existing,
@@ -397,7 +466,7 @@ def test_download_input_domain_refused(existing, monkeypatch, argument, value):
 
 @pytest.mark.parametrize("timeout", [30, 30.5, np.float64(30.0)], ids=repr)
 def test_download_timeout_domain_accepted(existing, monkeypatch, timeout):
-    payload = _workbook_bytes("new")
+    payload = _workbook_bytes(completion=True)
     _serve(monkeypatch, payload)
     download_source("https://example.test/completions.xlsx", str(existing), timeout)
     assert existing.read_bytes() == payload

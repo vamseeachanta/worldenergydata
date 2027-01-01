@@ -187,9 +187,8 @@ def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series
 
 
 def read_completion_workbook(path: str | Path) -> pd.DataFrame:
-    """Read an OCC completion workbook into a typed DataFrame."""
+    """Read an .xlsx path with each required completion header exactly once."""
     frame = _read_selected_columns(Path(path), READ_COLUMNS)
-    _validate_columns(frame, CORE_COLUMNS, Path(path).name)
     for column in NUMERIC_COLUMNS:
         if column in frame:
             frame[column] = _measurements(frame[column])
@@ -204,6 +203,13 @@ def read_completion_workbook(path: str | Path) -> pd.DataFrame:
 
 
 def _read_selected_columns(path: Path, wanted_columns: list[str]) -> pd.DataFrame:
+    """Read an .xlsx Path and a list of nonblank column names, in sheet order."""
+    if not isinstance(path, Path) or path.suffix.lower() != ".xlsx":
+        raise ValueError("Expected an .xlsx workbook path")
+    if not isinstance(wanted_columns, list) or not all(
+        isinstance(name, str) and name.strip() for name in wanted_columns
+    ):
+        raise ValueError("Expected a list of column names")
     workbook = load_workbook(path, read_only=True, data_only=True)
     try:
         sheet = workbook.active
@@ -215,6 +221,8 @@ def _read_selected_columns(path: Path, wanted_columns: list[str]) -> pd.DataFram
             header = next(rows)
         except StopIteration:
             return pd.DataFrame(columns=wanted_columns)
+        # Check before building the index map, which would hide a duplicate.
+        _validate_columns(header, CORE_COLUMNS.intersection(wanted_columns), path.name)
         column_indexes = {
             name: index for index, name in enumerate(header) if name in wanted_columns
         }
@@ -429,13 +437,25 @@ def _api14(api_number: str | None, completion_no: str | None) -> str | None:
 
 
 def _validate_columns(
-    frame: pd.DataFrame, required: set[str], source_name: str
+    frame: pd.DataFrame | tuple[object, ...], required: set[str], source_name: str
 ) -> None:
-    missing = sorted(required - set(frame.columns))
-    if missing:
+    """Check a frame or raw Excel header against required names for a named source."""
+    if isinstance(frame, pd.DataFrame):
+        frame = tuple(frame.columns)
+    if not isinstance(frame, tuple) or not isinstance(required, set):
+        raise TypeError("Expected a header tuple or DataFrame and a set of names")
+    if (
+        not isinstance(source_name, str)
+        or not source_name.strip()
+        or not all(isinstance(name, str) and name.strip() for name in required)
+    ):
+        raise ValueError("Expected nonblank source and column names")
+    names = [name for name in frame if isinstance(name, str)]
+    invalid = sorted(name for name in required if names.count(name) != 1)
+    if invalid:
         raise ValueError(
-            f"{source_name} missing required OCC completion columns: "
-            + ", ".join(missing)
+            f"{source_name} must contain each required OCC completion column "
+            f"exactly once: {', '.join(invalid)}"
         )
 
 

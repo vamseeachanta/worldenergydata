@@ -9,6 +9,7 @@ from openpyxl import Workbook
 from openpyxl.utils.datetime import MAC_EPOCH, WINDOWS_EPOCH
 
 from worldenergydata.modules.state_regulators.oklahoma_occ.parsers import (
+    CORE_COLUMNS,
     _test_dates,
     build_pressure_observations,
     build_quality_stats,
@@ -28,6 +29,16 @@ SETTINGS = {
         "Total_Depth",
     ],
 }
+
+
+def test_duplicate_date_cannot_shadow_the_original_column(tmp_path):
+    workbook = tmp_path / "completions.xlsx"
+    book = Workbook()
+    book.active.append(sorted(CORE_COLUMNS) + ["Test_Date"])
+    book.active.append(["3500323456", "01", 1000, 1500, "2020-01-01", None])
+    book.save(workbook)
+    with pytest.raises(ValueError, match="Test_Date"):
+        read_completion_workbook(workbook)
 
 
 def test_read_completion_workbook_preserves_required_occ_columns(tmp_path):

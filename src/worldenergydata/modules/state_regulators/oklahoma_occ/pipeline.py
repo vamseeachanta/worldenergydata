@@ -7,10 +7,10 @@ import hashlib
 import json
 import zlib
 from datetime import datetime, timezone
-from itertools import chain
 from os import PathLike
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
@@ -26,6 +26,7 @@ from worldenergydata.modules.state_regulators.fetch.policy import (
 from worldenergydata.modules.state_regulators.fetch.storage import validate_response
 from worldenergydata.modules.state_regulators.oklahoma_occ.parsers import (
     CORE_COLUMNS,
+    _validate_columns,
     build_pressure_observations,
     build_quality_stats,
     read_completion_workbook,
@@ -37,7 +38,13 @@ def load_config(config_path: str | Path) -> dict:
         return yaml.safe_load(handle)
 
 
-def download_source(url: str, destination: str | Path, timeout: float = 120) -> dict:
+def download_source(
+    url: str,
+    destination: str | Path,
+    timeout: float = 120,
+    *,
+    source_name: str = "auto",
+) -> dict:
     """Download one OCC workbook and replace ``destination`` only when complete.
 
     Accepted inputs: ``url`` is HTTP(S) text without credentials or fragment
@@ -46,7 +53,10 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
     is a finite positive int or float, NumPy ``float64`` included as a float
     subclass (the fetch package's rule in ``FetchConfig``, which refuses
     booleans, NumPy integers, ``np.timedelta64``, NaN, infinity and other
-    types). Anything else is refused before any request or file write.
+    types). Pass the configured source key, ``completion_workbook`` or
+    ``completion_dictionary``. Standalone calls default to ``auto``, which
+    requires a completion unless the URL names a known dictionary file.
+    Invalid arguments are refused before any request or file write.
 
     The staged file replaces the previous workbook only if the response is a
     200 (RFC 9110, section 15.3.7: the length of a 206 response counts only
@@ -54,14 +64,27 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
     ``Content-Range``, matches any ``Content-Length``, passes
     ``validate_response`` and opens as a workbook whose every member passes
     its ZIP CRC check. The declared active tab must resolve to an internal
-    worksheet that no other tab targets. All rows must be readable. A sheet
-    with the completion headers needs a populated core cell below them.
+    worksheet that no other tab targets. All rows must be readable. A completion
+    needs every core header exactly once and a populated core cell below them.
     A dictionary needs one populated cell anywhere. Zero counts as data,
     blank text does not. Otherwise ``OSError`` leaves the previous file unchanged.
     """
     if not isinstance(url, str):
         raise TypeError("url must be text")
     origin_of(url)
+    if not isinstance(source_name, str) or source_name not in (
+        "auto",
+        "completion_workbook",
+        "completion_dictionary",
+    ):
+        raise ValueError("Unknown OCC workbook source")
+    if source_name == "auto":
+        completion = Path(urlsplit(url).path).name.lower() not in {
+            "dictionary.xlsx",
+            "completions-wells-formations-data-dictionary.xlsx",
+        }
+    else:
+        completion = source_name == "completion_workbook"
     if not isinstance(destination, (str, PathLike)):
         raise TypeError("destination must be a str or path")
     path = Path(destination)
@@ -127,10 +150,9 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
                 # Read-only mode defers worksheet parsing until row iteration.
                 sheet.reset_dimensions()
                 rows = sheet.iter_rows(values_only=True)
-                header = next(rows, ())
-                completion = CORE_COLUMNS.issubset(header)
-                if not completion:
-                    rows = chain((header,), rows)
+                if completion:
+                    header = next(rows, ())
+                    _validate_columns(header, CORE_COLUMNS, path.name)
                 has_data = False
                 for row in rows:
                     # Keep reading through the end to detect truncated XML.
@@ -202,14 +224,19 @@ def write_manifest(config: dict, base_dir: str | Path, downloads: list[dict]) ->
 
 
 def run_pipeline(config_path: str | Path) -> dict:
+    """Run the OCC sources named by a YAML configuration file path."""
     config = load_config(config_path)
     base_dir = Path(config["storage"]["base_dir"])
     raw_dir = base_dir / config["storage"]["raw_dir"]
     normalized_dir = base_dir / config["storage"]["normalized_dir"]
     curated_dir = base_dir / config["storage"]["curated_dir"]
     downloads = []
-    for source in config["sources"].values():
-        downloads.append(download_source(source["url"], raw_dir / source["raw_path"]))
+    for name, source in config["sources"].items():
+        downloads.append(
+            download_source(
+                source["url"], raw_dir / source["raw_path"], source_name=name
+            )
+        )
     manifest = write_manifest(config, base_dir, downloads)
 
     completions = read_completion_workbook(
