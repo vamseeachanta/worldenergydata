@@ -172,6 +172,39 @@ class TestProcessRecords:
         assert proc._records_processed + proc._records_invalid == len(records)
 
 
+@pytest.mark.parametrize("records", [False, True])
+def test_negative_casinghead_gas_is_invalid(records):
+    proc = ProductionProcessor()
+    frame = pd.DataFrame({"oil_production": [20, 20], "LEASE_CSGD_PROD_VOL": [-60, 0]})
+    result = proc.process(frame.to_dict("records") if records else frame, validate=True)
+    assert proc.stats["records_invalid"] == 1
+    assert pd.DataFrame(result)["boe_total"].tolist() == [20]
+
+
+@pytest.mark.parametrize("records", [False, True])
+@pytest.mark.parametrize(
+    "alias, expected", [("OG_GAS_PROD", 120), ("LEASE_CSGD_PROD_VOL", 20)]
+)
+def test_missing_datetime_volume_is_blank(records, alias, expected):
+    proc = ProductionProcessor()
+    frame = pd.DataFrame({"oil_production": [20], alias: pd.to_datetime([None])})
+    if alias == "OG_GAS_PROD":
+        frame["gas_production"] = 600
+    result = proc.process(frame.to_dict("records") if records else frame, validate=True)
+    assert proc.stats["records_invalid"] == 0
+    assert pd.DataFrame(result)["boe_total"].tolist() == [expected]
+
+
+@pytest.mark.parametrize("value", [pd.Timestamp("2024-01-01"), pd.Timedelta(days=1)])
+def test_populated_temporal_volume_is_rejected(value):
+    proc = ProductionProcessor()
+    frame = pd.DataFrame({"oil_production": [20], "LEASE_CSGD_PROD_VOL": [value]})
+    with pytest.raises(ValueError, match="casinghead_gas"):
+        proc.process(frame)
+    assert proc.process(frame.to_dict("records")) == []
+    assert proc.stats["records_invalid"] == 1
+
+
 # ---------------------------------------------------------------------------
 # _normalize_columns
 # ---------------------------------------------------------------------------
