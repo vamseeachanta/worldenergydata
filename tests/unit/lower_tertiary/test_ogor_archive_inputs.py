@@ -1,6 +1,7 @@
 """Small, headerless OGOR-A examples for the canonical production path (#875)."""
 
 from io import StringIO
+from pathlib import Path
 from zipfile import ZipFile
 
 import numpy as np
@@ -134,6 +135,57 @@ def test_partial_month_retains_other_well(tmp_path, monkeypatch):
         "G00001": 16,
         "G00002": 20,
     }
+
+
+def test_zero_oil_rolling_well_is_absent_from_first_production(tmp_path, monkeypatch):
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    monkeypatch.setattr(
+        v30, "load_ogor_production", ops_timeline._load_ogor_from_bin_uncached
+    )
+    fixture = (
+        Path(__file__).parents[3]
+        / "examples/workflows/bsee-production-summary/ogora2024_GC478.csv"
+    )
+    records = pd.read_csv(fixture, dtype=str, keep_default_na=False, nrows=2).rename(
+        columns={
+            "PROD_DATE": "PRODUCTION_DATE",
+            "OIL_PRODUCTION": "MON_O_PROD_VOL",
+            "GAS_PRODUCTION": "MON_G_PROD_VOL",
+            "WATER_PRODUCTION": "MON_WTR_PROD_VOL",
+        }
+    )
+    for name, index in [("ogora2024delimit.bin", 1), ("ogoradelimit.bin", 0)]:
+        text = records.loc[[index], ops_timeline.OGOR_COLUMNS].to_csv(
+            index=False, header=False
+        )
+        BSEERefreshOrchestrator._read_csv_text(text).to_pickle(tmp_path / name)
+
+    events = ops_timeline.derive_first_production_dates("G35662", "2024-01-31")
+    assert events.API_WELL_NUMBER.tolist() == ["608114068000"]
+    assert events.date.tolist() == [pd.Timestamp("2024-01-01")]
+    data = v30.load_ogor_production(np.int32(2024), np.int32(2024))
+    assert data.set_index("API_WELL_NUMBER").MON_O_PROD_VOL.to_dict() == {
+        "608114068000": 402181,
+        "608114077600": 0,
+    }
+
+
+def test_zero_oil_interval_does_not_inflate_other_interval(tmp_path, monkeypatch):
+    monkeypatch.setattr(ops_timeline, "_ogor_bin_dir", lambda: tmp_path)
+    rolling = row(202401, 0, interval="S02")
+    rolling[3] = "0"
+    for name, record in [
+        ("ogora2024delimit.bin", row(202401, 1)),
+        ("ogoradelimit.bin", rolling),
+    ]:
+        text = ",".join(map(str, record)) + "\n"
+        BSEERefreshOrchestrator._read_csv_text(text).to_pickle(tmp_path / name)
+
+    result = ops_timeline._load_ogor_from_bin_uncached(2024, 2024)
+    assert result.MON_O_PROD_VOL.sum() == 1
+    assert result.PROD_INTERVAL_CD.tolist() == ["S01", "S02"]
+    for column in ["MON_G_PROD_VOL", "MON_WTR_PROD_VOL", "INJECTION_VOLUME"]:
+        assert pd.to_numeric(result[column]).tolist() == [0, 0]
 
 
 def test_yearly_precedence_matches_only_the_same_interval(tmp_path, monkeypatch):
@@ -494,8 +546,6 @@ def test_bin_every_loaded_month_has_a_date(tmp_path, monkeypatch, name):
 
 def _fixture_bins(tmp_path, rolling_interval=None):
     """Fixture records 1-4 as the yearly BIN and records 3-4 as the rolling one."""
-    from pathlib import Path
-
     fixture = (
         Path(__file__).parents[1] / "analysis" / "fixtures" / "ogor_small_sample.csv"
     )
@@ -538,7 +588,7 @@ def test_rolling_header_with_a_distinct_interval_is_retained(tmp_path, monkeypat
 def _labels(**changes):
     from worldenergydata.bsee.data.ogor import OGOR_COLUMN_NAMES
 
-    labels = [f"v{i}" for i in range(len(OGOR_COLUMN_NAMES))]
+    labels = [str(i + 100) for i in range(len(OGOR_COLUMN_NAMES))]
     for name, value in changes.items():
         labels[OGOR_COLUMN_NAMES.index(name)] = value
     return labels
@@ -567,11 +617,14 @@ def _labels(**changes):
         ({"COMPLETION_NAME": "S01", "PROD_INTERVAL_CD": "S01."}, {}),
         # Restoring would not reproduce the stored labels: keep them.
         ({"COMPLETION_NAME": "X", "PROD_INTERVAL_CD": "X.2"}, {}),
-        # Volume labels stay as stored (#875 follow-up).
-        ({"MON_G_PROD_VOL": "0", "MON_WTR_PROD_VOL": "0.1"}, {}),
+        # Repeated volumes can be nonzero and padded, too.
+        (
+            {"MON_G_PROD_VOL": "000000012", "MON_WTR_PROD_VOL": "000000012.1"},
+            {"MON_WTR_PROD_VOL": "000000012"},
+        ),
     ],
 )
-def test_header_codes_restore_only_renamed_key_codes(changes, restored):
+def test_header_codes_restore_renamed_fields(changes, restored):
     from worldenergydata.bsee.data.ogor import _header_codes
 
     stored = _labels(**changes)
@@ -586,3 +639,35 @@ def test_header_codes_keep_non_text_labels(label):
 
     stored = _labels(PROD_INTERVAL_CD=label)
     assert _header_codes(stored) == stored
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "D"),
+        np.datetime64("2024-01-01"),
+        1 + 0j,
+        '1"2',
+        "nan",
+        "inf",
+        "0.2",
+    ],
+)
+def test_header_rejects_invalid_or_ambiguous_volume(bad):
+    from worldenergydata.bsee.data.ogor import _header_codes
+
+    with pytest.raises(ValueError, match="MON_O_PROD_VOL"):
+        _header_codes(_labels(DAYS_ON_PROD="0", MON_O_PROD_VOL=bad))
+
+
+@pytest.mark.parametrize("labels", ["not a header", ["0"] * 18, ["0"] * 20])
+def test_header_rejects_malformed_shape(labels):
+    from worldenergydata.bsee.data.ogor import _header_codes
+
+    with pytest.raises(ValueError, match="19 OGOR-A"):
+        _header_codes(labels)

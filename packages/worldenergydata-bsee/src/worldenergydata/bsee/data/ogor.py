@@ -43,40 +43,53 @@ OGOR_COLUMN_NAMES = [
 ]
 
 
-def _header_codes(labels: list) -> list:
-    """Undo read_csv's renaming of repeated header fields in key code columns.
+_VOLUME_COLUMNS = (
+    "MON_O_PROD_VOL",
+    "MON_G_PROD_VOL",
+    "MON_WTR_PROD_VOL",
+    "INJECTION_VOLUME",
+)
 
-    read_csv labels the second and third fields equal to ``X`` as ``X.1`` and
-    ``X.2``. Restore ``X`` only when renaming the restored labels gives back
-    exactly the stored ones. Volume labels are left as stored (#875). read_csv
-    header labels are text; any other label list is returned unchanged.
+
+def _header_codes(labels: list) -> list:
+    """Recover repeated codes and volumes in a legacy OGOR-A first row.
+
+    Only text headers come from read_csv. In these whole-unit dumps, a
+    previously seen X followed by X.1, X.2, ... denotes repeated X. Reject
+    inconsistent volume suffixes instead of counting them as fractions.
+    Mixed labels retain their values. Volumes must be finite real numbers
+    or numeric text in either representation.
     """
-    if not all(isinstance(label, str) for label in labels):
-        return labels
-    original: list = []
-    for label in labels:
-        base, dot, count = label.rpartition(".")
-        if dot and count.isdigit() and not count.startswith("0") and base in original:
-            label = base
-        original.append(label)
-    renamed: list = []
-    counts: dict = {}
-    for label in original:
-        # Same rule as pandas.io.common.dedup_names.
-        count = counts.get(label, 0)
-        while count > 0:
-            counts[label] = count + 1
-            label = f"{label}.{count}"
-            count = counts.get(label, 0)
-        renamed.append(label)
-        counts[label] = count + 1
-    if renamed != labels:
-        return labels
-    codes = set(OGOR_RECORD_KEY) - {"PRODUCTION_DATE"}
-    return [
-        restored if name in codes else stored
-        for name, restored, stored in zip(OGOR_COLUMN_NAMES, original, labels)
-    ]
+    if not isinstance(labels, list) or len(labels) not in (0, len(OGOR_COLUMN_NAMES)):
+        raise ValueError("Expected 19 OGOR-A header fields")
+    recoverable = (set(OGOR_RECORD_KEY) - {"PRODUCTION_DATE"}).union(_VOLUME_COLUMNS)
+    inferred = all(isinstance(label, str) for label in labels)
+    original = labels.copy()
+    counts: dict[str, int] = {}
+    for i, (name, label) in enumerate(zip(OGOR_COLUMN_NAMES, labels)):
+        if inferred:
+            base, dot, suffix = label.rpartition(".")
+            if (
+                dot
+                and suffix.isdigit()
+                and not suffix.startswith("0")
+                and base in counts
+            ):
+                if suffix == str(counts[base]):
+                    label = base
+                    if name in recoverable:
+                        original[i] = label
+                elif name in _VOLUME_COLUMNS:
+                    raise ValueError(f"Ambiguous OGOR-A {name} in legacy header")
+            counts[label] = counts.get(label, 0) + 1
+        if name in _VOLUME_COLUMNS:
+            if (
+                _not_number(label)
+                or not isinstance(label, (str, Real))
+                or not np.isfinite(pd.to_numeric(label, errors="coerce"))
+            ):
+                raise ValueError(f"Invalid OGOR-A {name}")
+    return original
 
 
 def read_ogor_history(path: Path) -> pd.DataFrame:
@@ -151,13 +164,7 @@ def read_ogor_table(source: bytes | Path | pd.DataFrame) -> pd.DataFrame:
             "Unexpected OGOR-A columns. Rebuild the binary from the archive."
         )
 
-    measures = (
-        "DAYS_ON_PROD",
-        "MON_O_PROD_VOL",
-        "MON_G_PROD_VOL",
-        "MON_WTR_PROD_VOL",
-        "INJECTION_VOLUME",
-    )
+    measures = ("DAYS_ON_PROD", *_VOLUME_COLUMNS)
     # The old ZIP reader inferred numbers and NaN even in identifier columns.
     if not isinstance(source, bytes):
         numeric = ("API_WELL_NUMBER", "PRODUCTION_DATE", *measures)
