@@ -8,6 +8,7 @@ section 7.10.2 (online revision 2025). All sample measurements are synthetic.
 
 import json
 import re
+import sys
 
 import pytest
 
@@ -208,3 +209,19 @@ def test_status_color_boundaries(score, expected, tmp_path):
     """
     template = ComplianceTemplate(template_path=tmp_path)
     assert template.get_compliance_status_color(score) == expected
+
+
+@pytest.mark.parametrize(
+    "existing", ["compliance_dashboard.html", "production_quota_chart.html"]
+)
+def test_example_refuses_either_existing_report(tmp_path, monkeypatch, existing):
+    from examples.bsee_compliance_charts import main
+
+    report = tmp_path / existing
+    report.write_bytes(b"original")
+    monkeypatch.setattr(sys, "argv", ["example", "--output-dir", str(tmp_path)])
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 2
+    assert report.read_bytes() == b"original"
+    assert list(tmp_path.iterdir()) == [report]

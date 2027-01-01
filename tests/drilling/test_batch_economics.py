@@ -181,7 +181,7 @@ class TestBreakEven:
 
     @pytest.mark.parametrize("n_wells", [1, 2, 200])
     def test_legacy_no_savings_sentinel_is_not_break_even(self, n_wells):
-        """Zero mobilization and no learning tie; 1 means no strict saving.
+        """Zero mobilization and no learning tie, so the search raises NoBreakEvenError.
 
         Synthetic depths give 20000/400 + 5000/2000 + 10 = 62.5 days.
         Each well costs 350000 * 62.5 = 21875000 USD in either scenario.
@@ -204,7 +204,7 @@ class TestBreakEven:
 
         At 21 wells, 350000 * (21 * 62.6) = 460110000 USD in both cases.
         CPython summation before 3.12 yields a spurious threshold of 21;
-        the changed sum in CPython 3.12 yields the no-savings sentinel here.
+        with the changed sum in CPython 3.12 the search raises NoBreakEvenError.
         The output pin applies to CPython only; decimal equality is universal.
         These are compatibility observations, not economic break-even.
         """

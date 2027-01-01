@@ -15,8 +15,8 @@ evidence:
   test_match_rule: a test file counts for a module when its path contains the module name as a path or name segment (the inventory
     tool's rule); counts are upper bounds for short names
 lanes:
-  implementation-ready: 22
-  planning-needed: 5
+  implementation-ready: 21
+  planning-needed: 6
   data-missing: 2
   docs-stale: 36
   blocked/test-infra-risk: 0
@@ -264,7 +264,9 @@ modules:
   catalog_status: absent
   cli_families:
   - eia
-  scheduler_jobs: []
+  scheduler_jobs:
+  - job: eia_us_refresh
+    enabled: true
   test_files_matched: 26
   tests_collected: 603
   docs_files_matched: 2
@@ -277,14 +279,12 @@ modules:
   in_manifest: true
   catalog_status: absent
   cli_families: []
-  scheduler_jobs:
-  - job: eia_us_refresh
-    enabled: true
+  scheduler_jobs: []
   test_files_matched: 16
   tests_collected: 414
   docs_files_matched: 0
-  lane: implementation-ready
-  lane_reason: indexed, tests collected, CLI family or enabled scheduler job
+  lane: planning-needed
+  lane_reason: indexed, tests collected, no CLI family and no enabled scheduler job
 - module: energy_mix
   source_paths:
   - src/worldenergydata/energy_mix

@@ -154,11 +154,16 @@ def summarize_tid(grid: TidGrid) -> dict[str, Any]:
     if np.ma.is_masked(grid.tid):
         raise TerrainFetchError("tid clip contains missing values")
     codes, counts = np.unique(np.asarray(grid.tid), return_counts=True)
+    if (
+        codes.dtype.kind not in "iu"
+        or not set(codes.tolist()) <= TID_DEFINITIONS.keys()
+    ):
+        raise TerrainFetchError("expected documented integer TID codes")
     total = int(counts.sum())
     by_code: dict[str, dict[str, Any]] = {}
     by_group: dict[str, int] = {}
     for code, count in zip(codes.tolist(), counts.tolist()):
-        group, label = TID_DEFINITIONS[int(code)]
+        group, label = TID_DEFINITIONS[code]
         by_code[str(code)] = {
             "group": group,
             "label": label,

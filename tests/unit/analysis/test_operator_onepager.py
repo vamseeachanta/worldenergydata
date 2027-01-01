@@ -40,7 +40,7 @@ from worldenergydata.bsee.data.sources.bin.ogor_production_loader import (
 )
 
 from .test_small_operator_screen import inputs, well
-from .test_small_operator_screen_ogor import FIXTURE, config
+from .test_small_operator_screen_ogor import FIXTURE, WELL_DATES, config
 
 GOLDEN = Path(__file__).parent / "fixtures" / "onepager"
 # Promotional words a factual engineering page should not use.
@@ -63,7 +63,9 @@ MARKETING = (
 
 
 def _page(operator_no="00002", data=None, policy=None, sources=None):
-    data = data or screen_data_from_ogor(read_ogor_csv(FIXTURE), "2024-03")
+    data = data or screen_data_from_ogor(
+        read_ogor_csv(FIXTURE), "2024-03", well_first_production_dates=WELL_DATES
+    )
     result = run_screen(data, policy or config())
     result["input_sha256"] = "0" * 64
     return onepager.build_page(
@@ -262,6 +264,61 @@ def test_zero_deficit_equals_zero_threshold_without_triggering():
         assert "0.00 = 0.00" in text and "positive excess required" in text
 
 
+def test_window_counts_missing_months_only_for_well_basis_production():
+    data = inputs()
+    # One blank, one absent month, one reported zero. April is past the cutoff.
+    data["wells"][0]["production"] = [
+        {"month": "2024-01", "oil_bbl": None},
+        {"month": "2024-03", "oil_bbl": 0},
+        {"month": "2024-04", "oil_bbl": 31},
+    ]
+    data["wells"].append({**well("lease", [10] * 3), "production_basis": "lease"})
+    page = _page("op-a", data, sources=[])
+    for text in (onepager.render_markdown(page), onepager.render_html(page)):
+        assert "0 bbl (2 of 3 well-months missing)" in text
+        assert "0.0 bopd from 1 reporting well, 0 above zero" in text
+
+
+def test_cutoff_and_trend_disclose_the_same_missing_wells():
+    data = inputs()
+    data["wells"][1]["production"][-1]["oil_bbl"] = None
+    page = _page("op-b", data, sources=[])
+    markdown = onepager.render_markdown(page)
+    for text in (markdown, onepager.render_html(page)):
+        assert "10.0 bopd from 1 reporting well, 1 above zero, 1 missing" in text
+        assert "1,510 bbl (1 of 6 well-months missing)" in text
+    assert "| Operator wells missing | 0 | 0 | 1 |" in markdown
+
+
+def test_all_blank_oil_stays_unknown_in_every_month():
+    data = inputs()
+    for row in data["wells"][0]["production"]:
+        row["oil_bbl"] = None
+    page = _page("op-a", data, sources=[])
+    markdown = onepager.render_markdown(page)
+    for text in (markdown, onepager.render_html(page)):
+        assert "not captured (3 of 3 well-months missing)" in text
+        assert "not captured (1 well without data)" in text
+
+
+def test_missing_trend_has_no_blank_month_cells():
+    data = inputs()
+    data["wells"][0]["production"] = []
+    page = _page("op-a", data, sources=[])
+    expected = "| Operator total, bopd | not captured | not captured | not captured |"
+    assert expected in onepager.render_markdown(page)
+
+
+def test_window_coverage_includes_months_before_the_displayed_trend():
+    policy = config()
+    policy["history_months"] = 13
+    page = _page("op-a", inputs(), policy, sources=[])
+    for text in (onepager.render_markdown(page), onepager.render_html(page)):
+        assert "Oil, 2023-03 to 2024-03" in text
+        assert "517 bbl (10 of 13 well-months missing)" in text
+    assert len(page["trend"]["rows"]) == 12
+
+
 def test_summary_figures_match_hand_calculation():
     page = _page()
     summary = page["summary"]
@@ -326,7 +383,11 @@ def _gap_data(rows):
             FIRST_PROD_DATE="20200101",
         )
         frame.append(row)
-    return screen_data_from_ogor(pd.DataFrame(frame), "2024-03")
+    return screen_data_from_ogor(
+        pd.DataFrame(frame),
+        "2024-03",
+        well_first_production_dates={row[0]: "20200101" for row in rows},
+    )
 
 
 def test_reporting_gap_before_zero_run_is_unknown_not_no_production():
@@ -369,6 +430,21 @@ def test_every_registry_operator_renders_and_unknown_is_rejected():
         assert f"Operator {row['operator_no']}" in onepager.render_html(page)
     with pytest.raises(KeyError, match="not in the registry"):
         _page("99999", data=data)
+
+
+def test_unscored_operator_is_not_ranked_or_counted():
+    frame = read_ogor_csv(FIXTURE)
+    page = _page(data=screen_data_from_ogor(frame, "2024-03"))
+    assert page["summary"]["rank"] is None
+    assert page["summary"]["operators_ranked"] == 0
+    for render in (onepager.render_markdown, onepager.render_html):
+        assert "not ranked: no evaluated wells" in render(page)
+
+    # Only the idle well supplies a score. Its operator ranks first of one.
+    data = screen_data_from_ogor(
+        frame, "2024-03", well_first_production_dates={"608000000004": "20200101"}
+    )
+    assert "1 of 1 (score 2.00" in onepager.render_markdown(_page(data=data))
 
 
 def test_operator_outside_size_band_is_shown_not_ranked():
@@ -456,7 +532,13 @@ def _stress_data():
                 FIRST_PROD_DATE=f"{2010 + number % 10}0101",
             )
             rows.append(row)
-    return screen_data_from_ogor(pd.DataFrame(rows), "2024-03")
+    return screen_data_from_ogor(
+        pd.DataFrame(rows),
+        "2024-03",
+        well_first_production_dates={
+            f"6080000{n:05d}": f"{2010 + n % 10}0101" for n in range(24)
+        },
+    )
 
 
 def _stress_policy():

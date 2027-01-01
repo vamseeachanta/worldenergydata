@@ -10,6 +10,12 @@ Otherwise units are declarations. Values are never converted or filled.
 The snapshot holds the original CSV text and its receipt. Standard output
 reports the receipt and row counts relative to the last accepted snapshot.
 Keys and values compare as CSV fields, ignoring row order and line endings.
+Every report checks its baseline under a temporary snapshot lock, including
+dry runs and unchanged downloads. Retry after a competing writer finishes.
+Writes need hard-link support. A conflict stops publication. Rollback keeps
+edited targets and moves unchanged new snapshots to NAME.rollback-<id>.
+The displaced file stays at NAME.displaced-<id> even when restored by hard
+link. Review these files after all writers close them.
 
 Example:
   python scripts/reusable/dataset_refresh.py scripts/reusable/examples/wti-monthly.yaml --dry
@@ -35,6 +41,11 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 import yaml
+
+if __package__:
+    from ._publication import publish, require
+else:  # Direct script execution
+    from _publication import publish, require
 
 MAX_BYTES = 64 * 1024 * 1024
 REQUIRED = {
@@ -241,14 +252,22 @@ def table(text, spec, *, previous=False):
     return rows
 
 
-def baseline(path, identity, spec):
+def snapshot_bytes(path):
     if path.is_symlink() or (path.exists() and not path.is_file()):
         raise ValueError("snapshot must be a regular file")
     if not path.parent.is_dir():
         raise ValueError("snapshot directory does not exist")
-    if not path.exists():
+    return path.read_bytes() if path.exists() else None
+
+
+def baseline(path, identity, spec):
+    return parse_baseline(snapshot_bytes(path), identity, spec)
+
+
+def parse_baseline(original, identity, spec):
+    if original is None:
         return {}, {}
-    saved = json.loads(path.read_text(encoding="utf-8"))
+    saved = json.loads(original.decode("utf-8"))
     if not isinstance(saved, dict) or not isinstance(saved.get("csv"), str):
         raise ValueError("invalid snapshot")
     if any(saved.get(k) != v for k, v in identity.items()):
@@ -261,9 +280,18 @@ def baseline(path, identity, spec):
 
 
 def refresh(config: Path, output: Path, dry: bool, show_keys: bool = False):
+    """Refresh from a YAML config Path to a regular or absent snapshot Path.
+
+    Both dry and show_keys must be Python booleans.
+    """
+    require(isinstance(config, Path), "expected a config path")
+    require(isinstance(output, Path), "expected an output path")
+    require(isinstance(dry, bool), "dry must be a boolean")
+    require(isinstance(show_keys, bool), "show_keys must be a boolean")
     spec = contract(config)
     identity = {k: spec[k] for k in ("source", "key_columns", "units", "unit_columns")}
-    old, previous = baseline(output, identity, spec)
+    original = snapshot_bytes(output)
+    old, previous = parse_baseline(original, identity, spec)
     content = download(spec["source"], spec["allowed_host"])
     today = datetime.now(timezone.utc).date().isoformat()
     text = content.decode("utf-8")
@@ -278,13 +306,23 @@ def refresh(config: Path, output: Path, dry: bool, show_keys: bool = False):
     report["diff"] = {action: len(group) for action, group in keys.items()}
     if show_keys:
         report["keys"] = {action: sorted(group) for action, group in keys.items()}
-    if not dry and record != previous:
-        with TemporaryDirectory(dir=output.parent) as directory:
-            staged = Path(directory) / "snapshot.json"
-            staged.write_text(
-                json.dumps({**record, "csv": text}, sort_keys=True), encoding="utf-8"
-            )
-            staged.replace(output)
+    # Downloads can overlap. Even a preview or a no-op must not report a
+    # provisional snapshot that a cooperating writer could still roll back.
+    lock = output.with_name(f".{output.name}.lock")
+    lock.mkdir()
+    try:
+        if snapshot_bytes(output) != original:
+            raise ValueError("snapshot changed during refresh; retry")
+        if not dry and record != previous:
+            with TemporaryDirectory(dir=output.parent) as directory:
+                staged = Path(directory) / "snapshot.json"
+                staged.write_text(
+                    json.dumps({**record, "csv": text}, sort_keys=True),
+                    encoding="utf-8",
+                )
+                publish({output: (staged, original)})
+    finally:
+        lock.rmdir()
     return report
 
 
@@ -299,7 +337,7 @@ def main(argv=None):
         help="snapshot path (default: CONFIG.snapshot.json beside YAML)",
     )
     parser.add_argument(
-        "--dry", action="store_true", help="fetch, validate and compare without writing"
+        "--dry", action="store_true", help="compare without writing a snapshot"
     )
     parser.add_argument(
         "--show-keys",

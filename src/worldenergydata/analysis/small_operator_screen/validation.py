@@ -8,6 +8,16 @@ No literature-derived performance limit is assumed: both limits are inputs.
 from __future__ import annotations
 
 
+def unique_object(pairs: list[tuple[str, object]]) -> dict:
+    """Reject duplicate evidence or policy keys before JSON loses them."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
 def check_limits(policy: dict) -> None:
     if not isinstance(policy, dict):
         raise ValueError("validation limits must be a mapping")

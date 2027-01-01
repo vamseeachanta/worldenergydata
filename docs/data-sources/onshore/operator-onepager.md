@@ -21,7 +21,8 @@ Refs #1128; screen and OGOR-A input #1127; parent #1125.
   SVG, no scripts, fonts or external requests) and, with `--pdf`, a PDF printed
   by headless Chrome.
 - Any operator number in the registry of the supplied extract gets a page.
-  An operator outside the policy's size band is shown as "not ranked".
+  Operators outside the policy's size band or without evaluated wells are
+  shown as "not ranked" and do not count toward the rank total.
 - Operators appear only by the number and name reported in OGOR-A.
 
 ## Page content
@@ -110,7 +111,8 @@ location.
 The provenance-tracked extract `data/economics/julia_life_to_date/raw/`
 (retrieved 2026-10-14 per its `sources.json`) holds one field with one
 operator, 00276, reported as EXXON MOBIL CORPORATION. Cutoff 2026-06,
-12-month lookback. The page prints on one sheet.
+12-month lookback. The example uses [inferred well vintages](small-operator-screen.md#public-julia-extract-wr627).
+Without those dates the page shows "not ranked: no evaluated wells".
 
 | Item | Value |
 | --- | --- |
@@ -132,7 +134,8 @@ shows the layout and the inputs; it is not a small-operator result.
 
 `tests/unit/analysis/test_operator_onepager.py` uses the synthetic OGOR-A
 sample `tests/unit/analysis/fixtures/ogor_small_sample.csv` (fictional
-operators) and the policy of the OGOR screen tests, cutoff 2024-03. Hand values
+operators) and the synthetic well dates and policy of the OGOR screen tests,
+cutoff 2024-03. Hand values
 for operator 00002 are in the module docstring, for example 23.2 bopd at the
 cutoff (2 × 310 bbl / 31 d + 100 bbl / 31 d) and 2,230 bbl over January to
 March 2024. The rendered Markdown and HTML for that operator are compared with

@@ -11,6 +11,7 @@ import pytest
 from typer.testing import CliRunner
 
 from worldenergydata.cli.commands import bsee
+from worldenergydata.common import data_resolver
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = REPO_ROOT / "scripts" / "refresh_bsee_all.py"
@@ -28,16 +29,29 @@ def _plain(output):
     return " ".join(text.split())
 
 
+def _write_one_bin(cfg):
+    """Stand-in router: a legacy refresh writes one binary file."""
+    if cfg["meta"]["mode"] == "legacy":
+        paths = cfg["parameters"]["filepath"]
+        target = Path(paths["apm" if cfg["data"]["apm"] else "production"]["bin"])
+        target.mkdir(parents=True, exist_ok=True)
+        (target / "sample.bin").write_bytes(b"1")
+    return {}, None
+
+
 @pytest.fixture
-def dispatch(monkeypatch):
+def dispatch(monkeypatch, tmp_path):
+    monkeypatch.setenv("WED_DATA_ROOT", str(tmp_path))
+    data_resolver.get_data_root.cache_clear()
     child = Mock(return_value=subprocess.CompletedProcess([], 0))
     monkeypatch.setattr(subprocess, "run", child)
     legacy = Mock()
-    legacy.return_value.router.return_value = ({}, None)
+    legacy.return_value.router.side_effect = _write_one_bin
     module = ModuleType(LEGACY_MODULE)
     module.DataRefresh = legacy
     monkeypatch.setitem(sys.modules, LEGACY_MODULE, module)
-    return child, legacy
+    yield child, legacy
+    data_resolver.get_data_root.cache_clear()
 
 
 @pytest.mark.parametrize(
@@ -114,8 +128,6 @@ def test_missing_script_reports_checkout_requirement(dispatch, tmp_path, monkeyp
     [
         ("well", {"apm"}),
         ("production", {"production"}),
-        ("block", set()),
-        ("lease", set()),
         ("platform", {"platform"}),
         ("pipeline_permit", {"pipeline_permit"}),
         ("deepwater_structure", {"deepwater_structure"}),
@@ -139,10 +151,18 @@ def test_typed_refresh_retains_existing_router(dispatch, data_type, enabled):
         name for name, value in config["data"].items() if value and name != "refresh"
     } == enabled
     assert config["meta"]["mode"] == (
-        "legacy"
-        if data_type in ("well", "production", "block", "lease")
-        else "enhanced"
+        "legacy" if data_type in ("well", "production") else "enhanced"
     )
+
+
+@pytest.mark.parametrize("kind", ["block", "lease"])
+def test_unsupported_refresh_never_dispatches(dispatch, kind):
+    child, legacy = dispatch
+    result = runner.invoke(bsee.app, ["refresh", "--type", kind])
+    assert result.exit_code == 2
+    assert kind in result.output
+    legacy.assert_not_called()
+    child.assert_not_called()
 
 
 @pytest.mark.parametrize(

@@ -12,7 +12,7 @@ predicts no production gain.
 | Wells at or over a threshold | 1 |
 | BOEM fields | BSEE:XX001 (3 wells), BSEE:XX002 (1 well) |
 | Oil rate at 2024-03 | 23.2 bopd from 4 reporting wells, 3 above zero |
-| Oil, 2024-01 to 2024-03 | 2,230 bbl |
+| Oil, 2024-01 to 2024-03 | 2,230 bbl (2 of 12 well-months missing) |
 | Operator rank in screen | 2 of 2 (score 0.89, field HHI 0.56) |
 | Validation gate | NOT_EVALUATED |
 
@@ -24,6 +24,7 @@ Peers: 1 oil well of 1 other operator in the same fields (BSEE:XX001, BSEE:XX002
 | --- | --- | --- | --- |
 | Operator total, bopd | 30.0 | 20.0 | 23.2 |
 | Operator wells reporting | 3 | 3 | 4 |
+| Operator wells missing | 1 | 1 | 0 |
 | Operator median per well, bopd | 10.0 | 10.0 | 6.6 |
 | Peer median per well, bopd | 10.0 | 5.0 | 2.0 |
 | Peer wells reporting | 1 | 1 | 1 |

@@ -34,6 +34,7 @@ from pandas.api.types import is_integer
 
 from .ogor_input import OGOR_SOURCE, read_ogor_csv, screen_data_from_ogor
 from .screen import _integer, _number, _text, run_screen
+from .validation import unique_object
 
 GAP = "not captured"
 OGOR_URL = "https://www.data.bsee.gov/Main/OGOR-A.aspx"
@@ -213,6 +214,9 @@ def build_page(
     operator number, a list of :func:`file_source` records, an integer top
     count from 1 to 5 and an optional YYYY-MM-DD retrieval date. Each field
     key is nonblank text or missing. Missing keys share the gap label.
+    Coverage includes every month in the lookback for each operator well
+    with production_basis="well". Absent rows and None volumes are gaps.
+    Reported zeros count toward coverage.
     """
     if not isinstance(data, dict) or not isinstance(result, dict):
         raise TypeError("data and result must be screen dictionaries")
@@ -280,6 +284,8 @@ def build_page(
         "policy_source": config["policy_source"],
         "summary": {
             "wells_in_extract": len(inventory),
+            "well_basis_count": len(wells),
+            "well_months_missing": len(wells) * len(months) - len(window_bbl),
             "wells_screened": len(screened),
             "wells_excluded": len(excluded),
             "candidate_wells": sum(
@@ -292,7 +298,10 @@ def build_page(
             "wells_producing_at_cutoff": sum(rate > 0 for rate in reported),
             "oil_bbl_window": sum(window_bbl) if window_bbl else None,
             "rank": operator["rank"] if operator else None,
-            "operators_ranked": len(result["operators"]),
+            "in_size_band": operator is not None,
+            "operators_ranked": sum(
+                row["rank"] is not None for row in result["operators"]
+            ),
             "score": operator["score"] if operator else None,
             "field_hhi": operator["concentration"]["hhi"] if operator else None,
             "size_band": (config["min_operator_wells"], config["max_operator_wells"]),
@@ -365,14 +374,36 @@ def _signal_text(
 
 
 def _summary_rows(page: dict) -> list[tuple[str, str]]:
+    """Format totals and coverage from a page returned by build_page."""
     summary = page["summary"]
+    wells = summary["well_basis_count"]
+    reporting = summary["wells_reporting_at_cutoff"]
+    rate = _num(summary["oil_bopd_at_cutoff"], 1, "bopd")
+    if reporting:
+        rate += (
+            f" from {_count(reporting, 'reporting well')}, "
+            f"{summary['wells_producing_at_cutoff']} above zero"
+        )
+        if reporting < wells:
+            rate += f", {wells - reporting} missing"
+    elif wells:
+        rate += f" ({_count(wells, 'well')} without data)"
+    volume = _num(summary["oil_bbl_window"], 0, "bbl")
+    missing = summary["well_months_missing"]
+    if missing:
+        volume += f" ({missing} of {wells * len(page['months'])} well-months missing)"
     low, high = summary["size_band"]
-    rank = (
-        f"{summary['rank']} of {summary['operators_ranked']} "
-        f"(score {_num(summary['score'], 2)}, field HHI {_num(summary['field_hhi'], 2)})"
-        if summary["rank"] is not None
-        else f"not ranked: outside the {low}–{high} well size band of the screen policy"
-    )
+    if summary["rank"] is not None:
+        rank = (
+            f"{summary['rank']} of {summary['operators_ranked']} "
+            f"(score {_num(summary['score'], 2)}, field HHI {_num(summary['field_hhi'], 2)})"
+        )
+    elif summary["in_size_band"]:
+        rank = "not ranked: no evaluated wells"
+    else:
+        rank = (
+            f"not ranked: outside the {low}–{high} well size band of the screen policy"
+        )
     fields = summary["fields"][:MAX_FIELDS]
     more = len(summary["fields"]) - len(fields)
     field_text = ", ".join(
@@ -388,16 +419,8 @@ def _summary_rows(page: dict) -> list[tuple[str, str]]:
         ),
         ("Wells at or over a threshold", str(summary["candidate_wells"])),
         ("BOEM fields", field_text or GAP),
-        (
-            f"Oil rate at {page['as_of']}",
-            f"{_num(summary['oil_bopd_at_cutoff'], 1, 'bopd')} from "
-            f"{summary['wells_reporting_at_cutoff']} reporting wells, "
-            f"{summary['wells_producing_at_cutoff']} above zero",
-        ),
-        (
-            f"Oil, {page['months'][0]} to {page['months'][-1]}",
-            _num(summary["oil_bbl_window"], 0, "bbl"),
-        ),
+        (f"Oil rate at {page['as_of']}", rate),
+        (f"Oil, {page['months'][0]} to {page['months'][-1]}", volume),
         ("Operator rank in screen", rank),
         ("Validation gate", page["validation_status"]),
     ]
@@ -516,17 +539,14 @@ def _trend_head(page: dict) -> list[str]:
 
 
 def _trend_rows(page: dict) -> list[list[str]]:
-    """One line per quantity, one column per month (fits a 12-month window).
-
-    A quantity missing in every month collapses to a single explanatory cell.
-    """
+    """Format each displayed month of a build_page result, including gaps."""
     rows = []
+    wells = page["summary"]["well_basis_count"]
     for key, label in TREND_ROWS:
         values = [row[key] for row in page["trend"]["rows"]]
-        if all(value is None for value in values):
-            rows.append([label, f"{GAP} in any month: no reported wells"])
-        else:
-            rows.append([label, *(_num(value, 1) for value in values)])
+        rows.append([label, *(_num(value, 1) for value in values)])
+        if key == "operator_wells" and any(count < wells for count in values):
+            rows.append(["Operator wells missing", *(str(wells - n) for n in values)])
     return rows
 
 
@@ -893,10 +913,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--pdf", action="store_true", help="also print a one-page PDF")
     args = parser.parse_args(argv)
-    payload = json.loads(args.input.read_bytes())
+    payload = json.loads(args.input.read_bytes(), object_pairs_hook=unique_object)
     data = dict(payload.get("data", {}))
     data.update(
-        screen_data_from_ogor(read_ogor_csv(args.ogor_csv), payload["config"]["as_of"])
+        screen_data_from_ogor(
+            read_ogor_csv(args.ogor_csv),
+            payload["config"]["as_of"],
+            well_first_production_dates=data.get("well_first_production_dates"),
+        )
     )
     result = run_screen(data, payload["config"])
     digest = hashlib.sha256()

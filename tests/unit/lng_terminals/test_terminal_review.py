@@ -26,6 +26,8 @@ FOLLOW_UP = {
     "benoa_fsru_indonesia": None,
 }
 UNRESOLVED = {
+    "fast_lng_altamira_train_2_mex",
+    "argentina_lng_phase_2_arg",
     "altamira_lng_fsru_mex",
     "binhai_lng_china",
     "bw_singapore_fsru_sgp",
@@ -58,9 +60,9 @@ def test_review_covers_seed_and_original_cutoff(review):
     ]
     assert len(large) == 101
     assert Counter(r["capacity_agreement"] for r in large) == {
-        "agrees": 34,
+        "agrees": 33,
         "disagrees": 15,
-        UNKNOWN: 52,
+        UNKNOWN: 53,
     }
     for r in large:
         assert r["access"] == "page"
@@ -183,6 +185,26 @@ def test_only_directly_supported_values_change(review):
         if entry["source_url"] == UNKNOWN:
             assert entry["date_read"] == UNKNOWN
             assert entry["capacity_agreement"] == UNKNOWN
+
+
+@pytest.mark.parametrize(
+    "project, scope",
+    [
+        ("yamal_lng", "different scope"),
+        ("eca_lng_p1", "different scope"),
+        ("argentina_lng", UNKNOWN),
+    ],
+)
+def test_unmatched_project_scope_is_unscored(project, scope):
+    projects = {
+        row["cost_id"]: row
+        for row in rows("terminal_cost_comparison.csv")
+        if row["cost_table"] == "projects"
+    }
+    row = projects[project]
+    assert row["scope"] == scope
+    assert row["seed_minus_cost_mtpa"] == UNKNOWN
+    assert row["capacity_agreement"] == row["status_agreement"] == UNKNOWN
 
 
 def test_cost_comparison_preserves_scopes_and_signs():
@@ -327,7 +349,7 @@ def test_changes_in_service(review):
 
 def test_final_source_coverage_and_search_notes(review):
     seed = {r["terminal_id"]: r for r in rows("terminals_seed.csv")}
-    assert sum(r["verification_status"] == "verified" for r in seed.values()) == 221
+    assert sum(r["verification_status"] == "verified" for r in seed.values()) == 219
     assert {
         k for k, r in seed.items() if r["verification_status"] == "unverified"
     } == UNRESOLVED
@@ -348,6 +370,8 @@ def test_final_source_coverage_and_search_notes(review):
 def test_unresolved_source_scopes(review):
     # Vopak and BW report gas volume. Kosmos gives a range for a fixed structure.
     for tid, value, unit in [
+        ("fast_lng_altamira_train_2_mex", "1.4", "MTPA"),
+        ("argentina_lng_phase_2_arg", "12", "MTPA"),
         ("altamira_lng_fsru_mex", "5.7", "bcm/year"),
         ("bw_singapore_fsru_sgp", "5", "bcm/year"),
         ("gta_phase_2_flng_mrt", "2.5–3.0", "MTPA range"),

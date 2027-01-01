@@ -169,6 +169,7 @@ def _validate_royalty(raw: Any) -> RoyaltyTerms:
 def validate_deck(raw: Any) -> FiscalTerms:
     """Strictly validate a parsed deck mapping into a :class:`FiscalTerms`.
 
+    Omit gas_price_marker or supply a supported gas marker string.
     Raises :class:`FiscalTermsValidationError` on any deviation from the
     contract. Pure (no I/O) so it is unit-testable without shipping a file.
     """
@@ -202,7 +203,8 @@ def validate_deck(raw: Any) -> FiscalTerms:
     gas_price_marker = raw.get("gas_price_marker")
     if "gas_price_marker" in raw:
         _require(
-            gas_price_marker in SUPPORTED_GAS_PRICE_MARKERS,
+            isinstance(gas_price_marker, str)
+            and gas_price_marker in SUPPORTED_GAS_PRICE_MARKERS,
             f"gas_price_marker {gas_price_marker!r} not in "
             f"{SUPPORTED_GAS_PRICE_MARKERS}",
         )

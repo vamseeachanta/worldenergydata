@@ -97,6 +97,10 @@ class TestValidateRecord:
         """Valid incident investigation record should pass validation."""
         assert validate_record(sample_incinv_record) is None
 
+    def test_unclassified_investigation_passes(self, sample_incinv_record):
+        sample_incinv_record.update(incident_type="unknown", severity="unknown")
+        assert validate_record(sample_incinv_record) is None
+
     def test_valid_inc_record_passes(self, sample_inc_record):
         """Valid INC violation record should pass validation."""
         assert validate_record(sample_inc_record) is None
