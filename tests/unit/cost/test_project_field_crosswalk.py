@@ -676,3 +676,48 @@ def test_manifest_fails_when_an_input_changes_mid_build(api, tmp_path, monkeypat
     monkeypatch.setattr(api, "_project_tables", mutate)
     with pytest.raises(ValueError, match="changed"):
         api.build_manifest(root)
+
+
+@pytest.mark.parametrize("scope", [None, [], ["Tiber"], ["Guad"]])
+def test_partial_limitation_requires_matching_scope(api, tmp_path, scope):
+    _, rows = api.read_csv(ROOT / api.CROSSWALK)
+    row = next(r for r in rows if r["PROJECT"] == "Tiber-Guadalupe")
+    evidence = json.loads(row["EVIDENCE"])
+    if scope is None:
+        del evidence["unmapped_scope"]
+    else:
+        evidence["unmapped_scope"] = scope
+    row["EVIDENCE"] = json.dumps(evidence)
+    candidate = tmp_path / "candidate.csv"
+    write_csv(candidate, api.COLUMNS, rows)
+    with pytest.raises(ValueError, match="scope"):
+        api.validate_repository(ROOT, candidate)
+
+
+def test_crosswalk_counts_streamed_links(api):
+    projects, fields = api.load_cost_projects(ROOT), api.load_catalog(ROOT)
+    with (ROOT / api.CROSSWALK).open(encoding="utf-8", newline="") as stream:
+        report = api.validate_crosswalk(csv.DictReader(stream), projects, fields)
+    assert report["links"] == sum(
+        bool(r["CATALOG_FIELD_ID"]) for r in api.read_csv(ROOT / api.CROSSWALK)[1]
+    )
+
+
+def test_one_shot_inputs_preserve_catalog_matches(api, projects, fields):
+    unmatched = api.build_crosswalk(projects, [])
+    with pytest.raises(ValueError, match="override omits"):
+        api.validate_crosswalk(unmatched, projects, iter(fields))
+    rows = api.build_crosswalk(iter(projects), iter(fields))
+    assert (
+        api.validate_crosswalk(iter(rows), iter(projects), iter(fields))["links"] == 1
+    )
+
+
+@pytest.mark.parametrize("suffix", ["Ph1", "(Phases 1-2)", "Stage 1"])
+def test_phase_labels_prevent_operator_block_links(api, projects, fields, suffix):
+    name = f"Example A {suffix}"
+    project = projects[0] | dict(name=name)
+    assert api.build_crosswalk([project], fields)[0]["MATCH_METHOD"] == "unmatched"
+    row = link(PROJECT=name, MATCH_METHOD="operator_block", CONFIDENCE="medium")
+    with pytest.raises(ValueError, match="unsupported deterministic match"):
+        api.validate_crosswalk([row], [project], fields)

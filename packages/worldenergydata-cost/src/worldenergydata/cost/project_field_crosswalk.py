@@ -251,6 +251,7 @@ def match_project(project, fields):
     Matching is intentionally stricter than canonical punctuation-insensitive
     field resolution: scope-bearing project labels are not rewritten.
     """
+    fields = tuple(fields)
     name = _norm(project["name"])
     rules = (
         ("exact_name", "high", lambda f: name == _norm(f["name"])),
@@ -261,7 +262,9 @@ def match_project(project, fields):
         if candidates:
             return _match_result(candidates, method, confidence, project["name"])
     operator, blocks = _norm(project.get("operator")), set(project.get("blocks", []))
-    scope_label = re.search(r"\b(phase|cluster|bundle|infill)\b|[/+&]", name)
+    scope_label = re.search(
+        r"\b(?:phases?|stages?|ph)(?=\b|\d)|\b(?:cluster|bundle|infill)\b|[/+&]", name
+    )
     if operator and blocks and not scope_label:
         candidates = [
             f["field_id"]
@@ -344,9 +347,15 @@ def _evidence(row, project):
         and all(isinstance(s, str) and s.strip() for s in unmapped),
         "invalid evidence unmapped scope",
     )
-    if unmapped and expected:
+    if expected:
+        detail = _norm(evidence["limitation"].removeprefix(LIMITATION))
+        if "partial field coverage" in detail:
+            _require(unmapped, "missing unmapped scope for partial field coverage")
         _require(
-            all(s in evidence["limitation"] for s in unmapped),
+            all(
+                re.search(rf"(?<!\w){re.escape(_norm(s))}(?!\w)", detail)
+                for s in unmapped
+            ),
             "unmapped scope missing from limitation",
         )
     return evidence
@@ -354,6 +363,7 @@ def _evidence(row, project):
 
 def validate_crosswalk(rows, projects, fields):
     """Reject invalid joins and require a mapping or explanation for every project."""
+    rows, fields = tuple(rows), tuple(fields)
     project_index = _unique_index(projects, "project_id", "project")
     field_index = _unique_index(fields, "field_id", "field")
     groups, seen, partial = defaultdict(list), set(), set()
@@ -417,9 +427,9 @@ def validate_crosswalk(rows, projects, fields):
         )
         mapped += bool(ids - {""})
     return dict(
-        projects=len(projects),
+        projects=len(project_index),
         mapped=mapped,
-        explained=len(projects) - mapped,
+        explained=len(project_index) - mapped,
         accounted_for=len(groups),
         links=sum(bool(r["CATALOG_FIELD_ID"]) for r in rows),
         partial=len(partial),
@@ -543,6 +553,7 @@ def validate_repository(root, crosswalk=None):
 
 def build_crosswalk(projects, fields):
     """Generate deterministic candidate rows; manual scope decisions remain explicit."""
+    projects, fields = tuple(projects), tuple(fields)
     rows = []
     for project in projects:
         match = match_project(project, fields)
