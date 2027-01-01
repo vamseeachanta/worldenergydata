@@ -89,22 +89,36 @@ def test_diane_sources_do_not_verify_demosath_measurements(data):
 
 
 def test_diane_site_and_model_sources_remain_separate_from_measurements(data):
+    """Check the packaged field points with dated DemoSATH search records."""
+    validate_field_points(data)
     row = _demosath(data)
     checked = row["primary_source_search"]["checked"]
     sources = {source["url"]: source for source in checked}
     project = sources["https://saitec-offshore.com/en/demosath-project.html"]
-    viewer = sources["https://dsstrlplus.ihcantabria.com/"]
+    guide = sources[
+        "https://renaqua.ihcantabria.com/wp-content/uploads/2020/01/"
+        "UserInterfaces_RENAQUA.pdf"
+    ]
     model = sources[
         "https://data.marine.copernicus.eu/product/"
         "IBI_ANALYSISFORECAST_WAV_005_005/services"
     ]
     assert project["scope"] == "site description"
-    assert viewer["scope"] == "site hindcast catalogue"
+    assert project["source_licence"] == UNKNOWN
+    assert guide["publisher"] == "IHCantabria"
+    assert guide["scope"] == "site instrument guide"
+    assert guide["source_licence"] == UNKNOWN
+    assert "WAVESCAN buoy" in guide["finding"]
+    assert "coastal anemometer" in guide["finding"]
+    assert "predates Diane" in guide["finding"]
     assert model["scope"] == "regional wave analysis"
     assert model["dataset_id"] == "cmems_mod_ibi_wav_anfc_0.027deg_PT1H-i"
-    for source in (project, viewer, model):
+    assert (
+        model["source_licence"]
+        == "Copernicus Marine Service licence (terms unconfirmed)"
+    )
+    for source in (project, guide, model):
         assert source["retrieval_date"] == "2027-01-01"
-        assert source["source_licence"]
         assert source["url"] != row["source_url"]
     assert row["status"] == REPORTED
     assert row["wave_measurement_location"] == UNKNOWN
