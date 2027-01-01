@@ -20,7 +20,12 @@ the data ships in the built wheel.
 
 ## Corrections to the rig table
 
-`data/rig_spec_corrections.yml` holds 19 rig corrections, each with its reason and the owner's or regulator's page.
+`data/rig_spec_corrections.yml` records the reason and source for each rig correction.
+For Pacific Bora, `FLEXJOINT_ANGLE_RATING_DEG` is the maximum deflection from
+centre of the lower flex joint in the [2016 rig specification](https://www.sec.gov/Archives/edgar/data/937136/000110465917013824/a16-23818_1ex10d1.htm)
+(attachment A1, E.3.3 and E.5.3). It describes the listed hardware only.
+The sheet does not establish a current operating limit. Blank ratings are unknown.
+
 After any rebuild of `drilling_rigs`, run `python scripts/vessel_fleet/apply_rig_corrections.py`. It also
 lists rows that still contradict themselves: a type that does not fit the hull, a hull too small to float a
 rig, or a depth rating below the recorded depth. One row is left: `NOBLE PHOENIX` is typed
