@@ -35,7 +35,8 @@ directory and in the Spain fixture directory.
 Use `config/scheduler/reload_data_disk.yml` for full reloads into `modules/<source>/loaded`.
 In the project environment, run `python scripts/audit/source_state.py --data-dir "$WORLDENERGYDATA_DATA_DIR"`
 with an existing directory. The audit uses a successful manifest with a valid timestamp, no reported error
-and a positive integer update count equal to the total across nonempty live tables. Incremental updates
+and a positive integer update count equal to the total across nonempty live tables. A repository table
+counts only when it holds at least one row. Incremental updates
 can fall short of this test. The offshore-safety job counts the TXT files it verifies under `raw/bsee`.
 The freshness register reads the resulting `source-state.json`.
 
@@ -47,13 +48,15 @@ at run time and records no repository business date for Oklahoma, Kansas or Colo
 
 `scripts/reusable/second_copy.py` takes a tab-separated list of data sets (name, source folder) that each user keeps
 outside this repository. Each row must contain exactly two fields, a unique set name and a nonblank source path.
-The script validates the list before copying.
+The script validates the list before copying. It exits 2 without copying when the list holds no set, or when
+a set's copy (`D/<name>`) would be its source, lie inside it or contain it, with links resolved.
 
 - `copy` uses rsync at low priority on POSIX. It adds and updates files and leaves extra files in place.
   It compares each copy by checksum and records the result. Before copying each set it checks the estimated
-  remaining space against `--min-free-gb` (default 500 GB).
+  remaining space against `--min-free-gb` (default 500 GB). For a destination not yet created it measures
+  the nearest existing parent directory.
 - `check` compares the latest recorded destinations with their sources by checksum. It exits 1 on differences
-  or missing files and 2 for a missing record, no matching sets or an unknown requested name.
+  or missing files, and when a recorded copy is its source. It exits 2 for a missing record, no matching sets or an unknown requested name.
   Each `--only` must name at least one set. Scheduling is up to the operator.
 
 ```
