@@ -8,7 +8,7 @@ Expected acreage below is cell count times 40, never evaluator-derived.
 import pytest
 
 from tests.unit.federal_acreage.fixture_paths import FIXTURE
-from worldenergydata.federal_acreage.evidence import evaluate
+from worldenergydata.federal_acreage.evidence import _stale_status, evaluate
 from worldenergydata.federal_acreage.models import FederalLandRecord
 from worldenergydata.federal_acreage.provider import FixtureRecordProvider
 from worldenergydata.federal_acreage.report import render_html, write_outputs
@@ -181,6 +181,35 @@ def test_expired_before_effective_date():
     assert result.acreage.expired_or_nonleased_acres.status == "ambiguous"
     assert result.acreage.leased_acres.status == "ambiguous"
     assert result.exceptions[0].kind == "stale_status"
+
+
+def test_status_requires_a_record_and_a_calendar_date():
+    from datetime import date, datetime, timedelta
+
+    import numpy as np
+
+    record = lease("ACTIVE", ["NE-NE"], effective_date="2026-01-01")
+    day = date(2026, 1, 1)
+    assert not _stale_status(record, day)
+    undated = lease("UNDATED", ["NE-NE"])
+    for invalid in (
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        float("nan"),
+        None,
+        np.int32(1),
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2026, 1, 1),
+        np.datetime64("2026-01-01"),
+        1j,
+        "bad date",
+    ):
+        with pytest.raises(ValueError):
+            _stale_status(undated, invalid)
+        with pytest.raises(ValueError):
+            _stale_status(invalid, day)
 
 
 def test_hectares_just_outside_pilot_tolerance():

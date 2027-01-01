@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -70,6 +71,45 @@ def test_router_rejects_invalid_offset_before_screening(tmp_path):
     with pytest.raises(ValueError, match="retrieved_at"):
         FederalAcreage().router(cfg)
     assert list(tmp_path.iterdir()) == [fixture]
+
+
+def test_router_rejects_expired_status_on_first_effective_day(tmp_path):
+    """Two disjoint cells cover 80 acres, but b cannot be expired on January 1."""
+    data = json.loads(FIXTURE.read_text())
+    data["tract"].update(aliquots=["NE-NE", "NW-NE"], gross_area_acres=80)
+    source = data["sources"][0]
+    data["sources"] = [
+        dict(source, source_id="a", retrieved_at="2026-01-01T00:00:00Z"),
+        dict(source, source_id="b", retrieved_at="2026-07-01T00:00:00Z"),
+    ]
+    active, expired = data["records"][:2]
+    active.update(record_serial="a", source_id="a", aliquots=["NE-NE"])
+    expired.update(
+        record_serial="b",
+        source_id="b",
+        aliquots=["NW-NE"],
+        effective_date="2026-01-01",
+        expiration_date=None,
+    )
+    for record in (active, expired):
+        record["area"]["value"] = 40
+    data["records"] = [active, expired]
+    fixture = tmp_path / "fixture.json"
+    fixture.write_text(json.dumps(data))
+    cfg = dict(
+        data=dict(source="fixture", file=fixture.name),
+        Analysis=dict(analysis_root_folder=tmp_path, result_folder=tmp_path),
+    )
+    outputs = FederalAcreage().router(cfg)["federal_acreage"]["outputs"]
+    result = json.loads(Path(outputs["result_json"]).read_text(encoding="utf-8"))
+    assert result["screening_status"] == "evidence_partial"
+    assert result["acreage"]["federal_record_coverage_acres"]["value"] == 80
+    for key in ("leased_acres", "expired_or_nonleased_acres"):
+        assert result["acreage"][key]["status"] == "ambiguous"
+        assert result["acreage"][key]["value"] is None
+    assert [(e["kind"], e["record_serials"]) for e in result["exceptions"]] == [
+        ("stale_status", ["b"])
+    ]
 
 
 def test_fixture_uses_repository_licence():

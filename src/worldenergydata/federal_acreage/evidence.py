@@ -8,6 +8,8 @@ from datetime import date, datetime
 from itertools import combinations
 from typing import Literal
 
+from pydantic import InstanceOf, validate_call
+
 from .models import (
     QUARTER_QUARTER_ACRES,
     AcreageEvidenceResult,
@@ -40,7 +42,9 @@ def marker(
     return SourcedValue(value=None, status=status, source_id=None, note=note)
 
 
-def _stale_status(record: FederalLandRecord, as_of: date) -> bool:
+@validate_call(config={"strict": True})
+def _stale_status(record: InstanceOf[FederalLandRecord], as_of: date) -> bool:
+    """Check a validated land record on a calendar date, including both endpoints."""
     stale = record.record_status in {"pending", "unknown"}
     stale |= record.record_status == "active" and (
         (record.expiration_date is not None and record.expiration_date < as_of)
@@ -48,7 +52,7 @@ def _stale_status(record: FederalLandRecord, as_of: date) -> bool:
     )
     stale |= record.record_status == "expired" and (
         (record.expiration_date is not None and record.expiration_date >= as_of)
-        or (record.effective_date is not None and record.effective_date > as_of)
+        or (record.effective_date is not None and record.effective_date >= as_of)
     )
     return stale
 
