@@ -15,11 +15,14 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+RISER_CARD = "reports/hse/riser-fatigue-grounded-card.html"
+MOORING_CARD = "reports/hse/mooring-fatigue-grounded-card.html"
 
 
-def is_published(out: Path, published: str) -> bool:
-    """True when ``out`` is the tracked card at repo-relative path ``published``."""
-    return out.resolve() == (REPO / published).resolve()
+def is_published(out: Path) -> bool:
+    """True when the destination resolves to either tracked fatigue card."""
+    target = out.resolve()
+    return any(target == (REPO / card).resolve() for card in (RISER_CARD, MOORING_CARD))
 
 
 def failure_text(exc: Exception) -> str:
