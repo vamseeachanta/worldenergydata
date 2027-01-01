@@ -201,6 +201,22 @@ def test_capabilities_overview_is_a_redirect_stub_to_the_hub(bp):
     assert "Capability Showcase" not in html
 
 
+def test_insights_landing_only_promotes_available_comparisons(bp):
+    bp.build(domains=["field_development"])
+    index = bp.PUBLIC / "index.html"
+    link = 'href="field_benchmark/index.html"'
+    assert link not in index.read_text()
+    assert 'href="region-devtype-comparison.html"' not in index.read_text()
+    assert 'href="all-regions-atlas.html"' not in index.read_text()
+    bp.build(domains=["field_benchmark"])
+    assert link in index.read_text()
+    assert "All figures trace to public BSEE filings" not in index.read_text()
+    assert "illustrative" in index.read_text()
+    bp.build(domains=["capabilities"])
+    assert link in index.read_text()
+    assert 'href="capabilities/insights.html"' in index.read_text()
+
+
 def test_calendar_insight_download_and_labels(bp):
     """Published report downloads must resolve beside their HTML page."""
     bp.build(domains=["lower_tertiary", "capabilities"])

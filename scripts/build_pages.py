@@ -1050,9 +1050,10 @@ def _safety_section() -> str:
 
 
 def _insights_section() -> str:
-    """Landing section for the life-cycle Insights hub + its front doors (issues
-    #775/#776/#777/#779). Cards link only pages that exist on disk, so a partial
-    build still produces a correct section."""
+    """Link published insights and the field benchmark in the current public tree.
+
+    Omit links to withheld reports and return an empty string if no cards remain.
+    """
     cards = []
     if (PUBLIC / "capabilities" / "insights.html").exists():
         cards.append(
@@ -1076,19 +1077,13 @@ def _insights_section() -> str:
             "inventory, light and heavy intervention capability, and forward-looking "
             "access risk. Open the existing brief for sources and limitations.</p></a>"
         )
-    if (PUBLIC / "region-devtype-comparison.html").exists():
+    # The historical atlas and development-type URLs serve withholding notices.
+    if (PUBLIC / "field_benchmark" / "index.html").is_file():
         cards.append(
-            '<a class="card" href="region-devtype-comparison.html">'
-            "<h3>Region &times; development-type &rarr;</h3><p>Deepwater is wet-tree "
-            "country: past ~1500 m the dry-tree share of producing trees collapses "
-            "from 80% on the shelf to 20% in ultra-deepwater.</p></a>"
-        )
-    if (PUBLIC / "all-regions-atlas.html").exists():
-        cards.append(
-            '<a class="card" href="all-regions-atlas.html">'
-            "<h3>All-regions field atlas &rarr;</h3><p>205 countries at reference "
-            "depth, the Gulf of Mexico at full life-cycle depth &mdash; the honest "
-            "coverage map with RICH / SAMPLE / ROADMAP density badges.</p></a>"
+            '<a class="card" href="field_benchmark/index.html">'
+            "<h3>Cross-country field benchmark &rarr;</h3><p>Compare peak oil "
+            "production and development concepts by region. The benchmark labels "
+            "regulatory data and illustrative examples separately.</p></a>"
         )
     if (PUBLIC / "decommissioning" / "pa-liability-wave.html").exists():
         cards.append(
@@ -1102,15 +1097,14 @@ def _insights_section() -> str:
         return ""
     return (
         "<h2>Life-cycle insights</h2>"
-        "<p>Front-door analyses along the offshore well life-cycle &mdash; drilling "
-        "performance, development-concept mix, and the decommissioning liability "
-        "wave &mdash; each a single thesis backed by a number, computed "
-        "deterministically from public BSEE data.</p>"
+        "<p>Explore offshore well reports by stage and compare fields across "
+        "regions. Each report describes its sources and limitations.</p>"
         f'<div class="cards">{"".join(cards)}</div>'
     )
 
 
 def build_index() -> None:
+    """Write the landing page using the published files and source reports."""
     cards = []
     if (PUBLIC / "portfolio.html").exists():
         cards.append(
@@ -1232,10 +1226,13 @@ def build_index() -> None:
         "key &mdash; the numbers are identical for everyone, every time. Where the "
         "underlying data is incomplete, each page says so explicitly rather than "
         "filling the gap with a guess.</p>",
-        provenance="All figures trace to public BSEE filings; see each page for its specific model.",
+        provenance=(
+            "Sources vary by report. The cross-country field benchmark includes "
+            "illustrative examples alongside regulatory records."
+        ),
         data_limits=(
-            "Two surfaces: (1) sanctioned Lower-Tertiary economics on US Gulf of "
-            "Mexico BSEE data; (2) the field-development playbook over the SubseaIQ "
+            "Lower-Tertiary economics use US Gulf of Mexico BSEE data. "
+            "The field-development playbook uses the SubseaIQ "
             "field catalog (~2014). Playbook concept recommendations are heuristic "
             "(Concept-Select / FEL-1 fidelity), reported in-sample, and are not a "
             "sanctioned design. Schematics are deterministic, generated from each "

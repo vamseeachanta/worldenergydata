@@ -211,16 +211,17 @@ def test_data_driven_edges_resolve(public):
 
 def test_bfs_reachability_from_capabilities(public):
     scoped = {p for p, _k, _c in scoped_pages()}
-    start = "capabilities/insights.html"
+    start = "capabilities/index.html"
     seen = {start}
     q = deque([start])
     href_re = re.compile(r"""href=["']([^"'#]+)""", re.IGNORECASE)
     stub = (public / "capabilities/index.html").read_text(encoding="utf-8")
     stub_links = re.findall(r"""href=["']([^"']+)["']""", stub, re.IGNORECASE)
-    assert stub_links, "redirect stub links absent"
-    assert all(
-        target == "https://www.aceengineer.com/capabilities/" for target in stub_links
-    ), stub_links
+    assert set(stub_links) == {
+        "https://www.aceengineer.com/capabilities/",
+        "insights.html",
+    }
+    assert '<a class="card" href="insights.html">' in stub
     while q:
         cur = q.popleft()
         f = public / cur
@@ -238,7 +239,34 @@ def test_bfs_reachability_from_capabilities(public):
                 seen.add(nxt)
                 q.append(nxt)
     unreachable = sorted(scoped - seen)
-    assert not unreachable, f"orphaned (unreachable from insights): {unreachable}"
+    assert not unreachable, f"orphaned (unreachable from capabilities): {unreachable}"
+
+
+def test_insights_links_to_populated_comparisons(public):
+    hub = (public / "capabilities/insights.html").read_text()
+    report = (public / "field_benchmark/index.html").read_text()
+    for section in ("concepts", "benchmark"):
+        link = f'href="../field_benchmark/index.html#{section}"'
+        assert link in hub
+        card = hub.split(link, 1)[1].split("</a>", 1)[0]
+        assert "illustrative" in card.lower()
+        table = report.split(f'id="{section}"', 1)[1].split("</section>", 1)[0]
+        assert "<td" in table
+
+
+def test_insights_names_withheld_reports(public):
+    hub = (public / "capabilities/insights.html").read_text()
+    assert "Atlas coverage" not in hub
+    for path, title in (
+        ("region-devtype-comparison.html", "Region by development type"),
+        ("all-regions-atlas.html", "All-regions atlas"),
+        ("decommissioning/regional-liability.html", "Regional liability"),
+    ):
+        link = f'href="../{path}"'
+        assert link in hub
+        notice = hub.split(link, 1)[1].split("</a>", 1)[0]
+        assert title in notice
+        assert "pending redistribution-terms review" in notice
 
 
 def test_fixed_hrefs_regression(public):
