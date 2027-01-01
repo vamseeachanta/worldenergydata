@@ -29,8 +29,8 @@ Usage::
     python3 scripts/ci/select_test_targets.py --files-from changed.txt
     git diff --no-renames --name-only BASE...HEAD | python3 scripts/ci/select_test_targets.py --files-from -
 
-Emits ``scope=`` / ``xdist_targets=`` / ``seq_targets=`` lines (GitHub Actions
-``$GITHUB_OUTPUT`` format).
+Emits ``scope=`` / ``xdist_targets=`` / ``seq_targets=`` as UTF-8 lines
+(GitHub Actions ``$GITHUB_OUTPUT`` format).
 """
 
 from __future__ import annotations
@@ -890,4 +890,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # Redirected stdout can use a legacy code page even when the console uses UTF-8.
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace", newline="\n")
     raise SystemExit(main())

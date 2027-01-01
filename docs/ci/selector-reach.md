@@ -136,8 +136,9 @@ By default Git writes a lone `0xe9` byte as `\351`. With
 set to false, Git can leave that byte raw while escaping a double quote in
 the same name. The selector matches the original bytes in either form.
 The explainer displays the lone byte as `\udce9` in paths, target lists and
-shard names. The CLI writes UTF-8 bytes with LF line endings, including when
-output is redirected to a file or pipe. Names such as Québec and 海 stay readable.
+shard names. The selector uses the same escape in its flat `xdist_targets`
+and `seq_targets` lists. Both commands write UTF-8 with LF line endings,
+so Québec and 海 stay readable when output goes to a file or pipe.
 Add `--json` to parse a UTF-8 JSON list such as
 `[{"status":"D","paths":["src/worldenergydata/testing/old.py"]}]` instead.
 Use explicit JSON mode for filenames containing tabs or newlines; a leading

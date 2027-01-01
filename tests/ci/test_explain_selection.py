@@ -243,6 +243,41 @@ def test_redirected_explanation_is_utf8(tree, quoted, expected):
     assert b"unit-beta [xdist]: tests/unit/beta" in result.stdout
 
 
+def test_redirected_flat_targets_are_utf8(tree):
+    catalog = "tests/modules/field_development/test_catalog_海.py"
+    integration = "tests/integration/modules/Québec"
+    (tree / catalog).parent.mkdir(parents=True)
+    (tree / catalog).touch()
+    (tree / integration).mkdir(parents=True)
+    changes = tree / "changed.txt"
+    changes.write_bytes(
+        b'"tests/modules/field_development/test_catalog_\\346\\265\\267.py"\n'
+        b'"tests/integration/modules/Qu\\303\\251bec/test_a.py"\n'
+    )
+    output = tree / "targets.txt"
+    with output.open("wb") as stdout:
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(REPO / "scripts/ci/select_test_targets.py"),
+                "--root",
+                str(tree),
+                "--files-from",
+                str(changes),
+            ],
+            stdout=stdout,
+            stderr=subprocess.PIPE,
+            env={**os.environ, "PYTHONUTF8": "0", "PYTHONIOENCODING": "cp1252"},
+        )
+    assert result.returncode == 0, result.stderr
+    expected = (
+        "scope=modules\n"
+        f"xdist_targets=tests/contracts {catalog}\n"
+        f"seq_targets={integration}\n"
+    )
+    assert output.read_bytes() == expected.encode("utf-8")
+
+
 def test_git_readers_preserve_unquoted_whitespace(tree):
     import argparse
 
