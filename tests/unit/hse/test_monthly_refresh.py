@@ -1151,6 +1151,54 @@ def test_publisher_lock_is_not_a_manual_download(tmp_path, drop_dir):
     assert [f["name"] for f in summary["sources"][0]["files"]] == ["manual.zip"]
 
 
+def test_other_source_lock_is_not_a_manual_download(tmp_path):
+    old = source(
+        id="phmsa",
+        enabled=False,
+        required=False,
+        kind="manual",
+        manual_drop_dir="phmsa/manual",
+    )
+    new = source(id="phmsa_pipeline_incidents", kind="manual", manual_drop_dir="phmsa")
+    for _ in range(2):
+        summary = refresh(tmp_path, _no_network, old, new)
+        assert summary["sources"][1]["status"] == "manual_pending"
+        assert summary["sources"][1]["files"] == []
+        assert summary["required_failures"] == ["phmsa_pipeline_incidents"]
+        assert [s["source_id"] for s in summary["stale_manual_sources"]] == [
+            "phmsa_pipeline_incidents"
+        ]
+    assert (tmp_path / "output/phmsa/.refresh.lock").is_file()
+    config = config_file(tmp_path, old, new)
+    assert (
+        main(["--config", str(config), "--output-root", str(tmp_path / "output")]) == 1
+    )
+
+
+def test_other_source_latest_is_not_a_manual_download(tmp_path):
+    other = source(id="feed")
+    manual = source(id="drop", kind="manual", manual_drop_dir="feed")
+    refresh(tmp_path, response_handler(archive()), other)
+    assert (tmp_path / "output/feed/latest.json").is_file()
+    summary = refresh(tmp_path, response_handler(archive()), other, manual)
+    assert summary["sources"][1]["status"] == "manual_pending"
+    assert summary["required_failures"] == ["drop"]
+
+
+def test_genuine_latest_json_in_a_separate_drop_folder_counts(tmp_path):
+    row = source(kind="manual", manual_drop_dir="synthetic/manual")
+    drop = tmp_path / "output/synthetic/manual"
+    drop.mkdir(parents=True)
+    (drop / "latest.json").write_text("{}")
+    (drop / ".refresh.lock").write_bytes(b"")
+    summary = refresh(tmp_path, _no_network, row)
+    assert summary["sources"][0]["status"] == "manual_present"
+    assert [f["name"] for f in summary["sources"][0]["files"]] == [
+        ".refresh.lock",
+        "latest.json",
+    ]
+
+
 def _investigations_zip(text: str) -> bytes:
     stream = io.BytesIO()
     with ZipFile(stream, "w") as z:

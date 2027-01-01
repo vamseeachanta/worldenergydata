@@ -107,8 +107,10 @@ record validity. Other formats receive a light signature or syntax check.
 A failure of any URL fails that source. Required `manual_pending` and `no_links`
 also fail the run. Disabled sources and dry runs do not count as required failures.
 Manual presence records received files; it does not validate their contents.
-The publisher's own `.refresh.lock` and `latest.json` are never counted as
-manual files, even when `manual_drop_dir` is the source directory itself.
+The publisher's `<id>/.refresh.lock` and `<id>/latest.json` are never counted as
+manual files, for any source id in the config (enabled or not), even when
+`manual_drop_dir` is a source directory. Files with those names in any other
+folder, such as `<id>/manual/latest.json`, are counted as downloads.
 
 Freshness is reported separately. `refresh-summary.json` lists
 `stale_manual_sources`: each enabled manual source whose newest dropped file is

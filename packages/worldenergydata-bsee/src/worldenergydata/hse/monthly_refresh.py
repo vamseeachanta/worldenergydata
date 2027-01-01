@@ -285,17 +285,25 @@ def _latest(root: Path, source_id: str) -> dict:
     return value
 
 
-def _manual(source: SourceConfig, root: Path, manifest: dict) -> None:
-    drop = _contained(root, source.manual_drop_dir or "")
-    # The publisher writes these files itself; they are never a manual download.
-    own = {
-        _contained(root, f"{source.id}/{name}").resolve()
+def _publisher_files(root: Path, source_ids: Iterable[str]) -> frozenset[Path]:
+    """Lock and latest.json paths the publisher keeps for every configured source."""
+    return frozenset(
+        _contained(root, f"{source_id}/{name}").resolve()
+        for source_id in source_ids
         for name in (LOCK_NAME, "latest.json")
-    }
+    )
+
+
+def _manual(
+    source: SourceConfig, root: Path, manifest: dict, publisher: frozenset[Path]
+) -> None:
+    drop = _contained(root, source.manual_drop_dir or "")
+    # The publisher writes these files itself, for this source or any other
+    # configured source; they are never a manual download.
     for path in sorted(drop.iterdir()) if drop.is_dir() else []:
         if path.is_symlink():
             raise ValueError("manual files must not be symlinks")
-        if path.is_file() and path.resolve() not in own:
+        if path.is_file() and path.resolve() not in publisher:
             manifest["files"].append(
                 {
                     "name": path.name,
@@ -486,6 +494,7 @@ def _run_source(
     dry_run: bool,
     fetcher: CitizenFetcher,
     timestamp: str | None,
+    publisher: frozenset[Path],
 ) -> dict:
     manifest: dict[str, Any] = {
         "source_id": source.id,
@@ -506,7 +515,7 @@ def _run_source(
         elif dry_run:
             manifest["status"] = "dry_run"
         elif source.kind == "manual":
-            _manual(source, root, manifest)
+            _manual(source, root, manifest, publisher)
         else:
             payloads = _downloads(source, fetcher, manifest, timestamp)
     except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -576,9 +585,16 @@ def run_refresh(
                 httpx.Client(timeout=REQUEST_TIMEOUT_S, trust_env=False)
             )
         fetcher = CitizenFetcher(client, config.user_agent, sleep, clock)
+        publisher = _publisher_files(root, (s.id for s in config.sources))
         sources = [
             _run_source(
-                s, root, month, dry_run, fetcher, started if now is not None else None
+                s,
+                root,
+                month,
+                dry_run,
+                fetcher,
+                started if now is not None else None,
+                publisher,
             )
             for s in config.sources
             if selected is None or s.id in selected
