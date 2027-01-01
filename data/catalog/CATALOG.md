@@ -1,4 +1,4 @@
-# Dataset catalog, 2026-12-30
+# Dataset catalog, 2026-12-31
 
 See [curation records](curation.yml) for sources, licences, owners and gaps.
 Run `python scripts/curation_report.py --json` for all fields and past entries.
@@ -153,10 +153,10 @@ Historical counts come from earlier inventories.
 | `hse/uk_offshore/annual_counts.csv` | 100 | draft | current 2026-12-21 |
 | `hse/uk_offshore/reviewed.json` | 3 | draft | current 2026-12-21 |
 | `hse/well_control_costs/costs.csv` | 66 | draft | current 2026-12-30 |
-| `hse/well_control_costs/events.csv` | 53 | draft | current 2026-12-30 |
-| `hse/well_control_costs/facts.csv` | 143 | draft | current 2026-12-30 |
+| `hse/well_control_costs/events.csv` | 53 | draft | current 2026-12-31 |
+| `hse/well_control_costs/facts.csv` | 144 | draft | current 2026-12-31 |
 | `hse/well_control_costs/fx_rates.csv` | 9 | draft | current 2026-12-30 |
-| `hse/well_control_costs/sources.csv` | 100 | draft | current 2026-12-30 |
+| `hse/well_control_costs/sources.csv` | 100 | draft | current 2026-12-31 |
 | `marine_safety/mcp/marine_incident_snapshot.csv` | 9,042 | draft | current 2026-12-19 |
 | `marine_safety/mcp/marine_incident_snapshot.json` | not established | draft | current 2026-12-19 |
 | `marine_safety/raw/bsee_offshore/bsee_data_dataset.json` | not established | draft | unknown |

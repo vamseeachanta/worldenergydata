@@ -776,3 +776,59 @@ def test_frade_face_value_rows_do_not_claim_a_30_percent_discount():
     for cid in ("frade-2011-c01", "frade-2011-c03"):
         note = costs[cid]["description"]
         assert "30%" not in note and "face value" in note
+
+
+@pytest.mark.parametrize(
+    "event_id, note",
+    [
+        ("montara-2009", "source states no fatalities"),
+        ("ekofisk-bravo-1977", "source states no loss of life or serious injury"),
+    ],
+)
+def test_zero_deaths_note_preserves_source_limits(dataset, event_id, note):
+    fact = next(
+        f for f in dataset.facts if f.event_id == event_id and f.field == "deaths"
+    )
+    assert fact.value == "0"
+    assert fact.note == note
+
+
+def test_brazos_fatality_is_recorded(dataset):
+    rows = {r["event_id"]: r for r in wcc.event_table(dataset)}
+    row = rows["bsee-20010713-ba417"]
+    assert row["deaths"] == "1"
+    assert "deaths not recorded" not in row["scope_note"]
+
+
+def test_santa_barbara_spill_distinguishes_fault_release(dataset):
+    rows = {r["event_id"]: r for r in wcc.event_table(dataset)}
+    assert rows["santa-barbara-platform-a-1969"]["oil_spilled"] == (
+        "100000 bbl (natural faults through December 1969); 80000 bbl"
+    )
+
+
+def test_approximate_spills_keep_the_qualifier(dataset):
+    rows = {r["event_id"]: r for r in wcc.event_table(dataset)}
+    for fact in dataset.facts:
+        if fact.field == "oil_spilled" and re.search(
+            r"approximately|aproximadamente", fact.quote, re.I
+        ):
+            spill = rows[fact.event_id]["oil_spilled"]
+            assert f"{fact.value} {fact.unit} (approximately" in spill
+
+
+@pytest.mark.parametrize("value", ["2-1", "10.01-9.99", "1.0000000000000001-1"])
+def test_reversed_measurement_is_refused(dataset, value):
+    spill = next(f for f in dataset.facts if f.field == "oil_spilled")
+    data = dataclasses.replace(
+        dataset, facts=(dataclasses.replace(spill, value=value),)
+    )
+    with pytest.raises(ValueError, match="oil_spilled"):
+        wcc.event_table(data)
+
+
+def test_missing_root_reports_input_error(tmp_path, capsys):
+    assert wcc.main(["--root", str(tmp_path / "absent")]) == 1
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert "events.csv" in captured.err

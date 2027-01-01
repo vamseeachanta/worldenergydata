@@ -22,6 +22,7 @@ import re
 import sys
 from dataclasses import dataclass, fields
 from datetime import date
+from decimal import Decimal
 from io import TextIOWrapper
 from pathlib import Path
 from types import EllipsisType
@@ -71,7 +72,6 @@ LINK_PATTERNS = (
     re.compile(r"^hse_offshore:[a-z0-9-]+$"),
 )
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_NUMBER = re.compile(r"^\d+(\.\d+)?(-\d+(\.\d+)?)?$")
 # One plain decimal: refuses NaN, inf, blanks, signs, exponents and ranges.
 _DECIMAL = re.compile(r"^\d+(\.\d+)?$")
 
@@ -261,8 +261,8 @@ def validate(data: Dataset) -> list[str]:
     starting with a letter or digit, with dots, hyphens and underscores
     allowed thereafter. Null markers are invalid. Amounts and rates
     must be plain positive decimals that remain finite after scaling the
-    amount or inverting a currency-per-USD rate. Spill and expelled condensate
-    values must be decimal numbers or ranges in the units in FACT_UNITS.
+    amount or inverting a currency-per-USD rate. Depth, spill, condensate and
+    control duration accept unsigned decimals or nondecreasing ranges.
     """
     if not isinstance(data, Dataset):
         raise TypeError("validate needs a Dataset (see load)")
@@ -346,8 +346,12 @@ def validate(data: Dataset) -> list[str]:
             "oil_spilled",
             "condensate_expelled",
             "days_to_control",
-        } and not _NUMBER.fullmatch(f.value):
-            errors.append(f"{where}: {f.field} must be a number or a range")
+        }:
+            bounds = f.value.split("-", 1)
+            if not all(_DECIMAL.fullmatch(bound) for bound in bounds):
+                errors.append(f"{where}: {f.field} must be a number or a range")
+            elif len(bounds) == 2 and Decimal(bounds[0]) > Decimal(bounds[1]):
+                errors.append(f"{where}: {f.field} range is reversed")
         if f.field == "fire_duration" and not _DECIMAL.match(f.value):
             errors.append(f"{where}: fire_duration must be a number")
         if f.field == "control_date":
@@ -602,7 +606,7 @@ def summary(data: Dataset) -> dict:
 def main(argv: Sequence[str] | EllipsisType = ...) -> int:
     """Accept a sequence of nonblank CLI strings or use the process arguments.
 
-    Write redirected CSV in UTF-8. Return 1 on malformed CSV, invalid
+    Write redirected CSV in UTF-8. Return 1 on unreadable or malformed CSV, invalid
     records or a failed conversion.
     """
     if argv is ...:
@@ -633,7 +637,7 @@ def main(argv: Sequence[str] | EllipsisType = ...) -> int:
             rows = cost_table(data)
         else:
             rows = cost_table(data, root)
-    except ValueError as exc:
+    except (OSError, ValueError) as exc:
         print(exc, file=sys.stderr)
         return 1
     columns = EVENT_COLUMNS if args.table == "events" else COST_COLUMNS

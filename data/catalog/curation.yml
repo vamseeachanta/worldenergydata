@@ -1,6 +1,6 @@
 # Module defaults apply unless overridden by a dataset. See CURATION.md.
 version: 1.0.0
-report_date: '2026-12-30'
+report_date: '2026-12-31'
 total_modules: 20
 total_datasets: 239
 modules:
@@ -1678,7 +1678,7 @@ modules:
       description: Offshore blowout and loss-of-well-control events with repository links
       row_count: 53
       source: well_control_costs/README.md
-      last_refreshed: '2026-12-30'
+      last_refreshed: '2026-12-31'
       status: draft
       availability: tracked
       known_gaps: Public sources only; many events have no published cost. Pages that would not open are not cited.
@@ -1687,9 +1687,9 @@ modules:
       path: data/modules/hse/well_control_costs/facts.csv
       format: csv
       description: Published facts per well-control event, each with a source quote
-      row_count: 143
+      row_count: 144
       source: well_control_costs/README.md
-      last_refreshed: '2026-12-30'
+      last_refreshed: '2026-12-31'
       status: draft
       availability: tracked
       known_gaps: Public sources only; many events have no published cost. Pages that would not open are not cited.
@@ -1711,7 +1711,7 @@ modules:
       description: Sources for well-control event facts and costs
       row_count: 100
       source: well_control_costs/README.md
-      last_refreshed: '2026-12-30'
+      last_refreshed: '2026-12-31'
       status: draft
       availability: tracked
       known_gaps: Public sources only; many events have no published cost. Pages that would not open are not cited.

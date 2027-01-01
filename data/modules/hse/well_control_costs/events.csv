@@ -10,7 +10,7 @@ bsee-20000228-mc538,Mississippi Canyon 538 riser disconnect and blowout 2000,200
 bsee-20010301-ei284,Eugene Island 284 blowout and fire 2001,2001-03-01,US,Eugene Island 284,yes,,bsee_incinv:2001-03-01|EI 284|G00991
 bsee-20010509-hia368,High Island A-368 blowout 2001,2001-05-09,US,High Island A-368,yes,,bsee_incinv:2001-05-09|HI A368|G02433
 bsee-20010706-ei277,Eugene Island 277 loss of well control 2001,2001-07-06,US,Eugene Island 277,yes,,bsee_incinv:2001-07-06|EI 277|G10744
-bsee-20010713-ba417,Brazos 417 blowout 2001,2001-07-13,US,Brazos 417,yes,"Report title: blowout, injuries and fatality; deaths not recorded because the report states it only in words (a fatality).",bsee_incinv:2001-07-13|BA 417|G22190
+bsee-20010713-ba417,Brazos 417 blowout 2001,2001-07-13,US,Brazos 417,yes,Uncontrolled flow during drilling on the Marine IV resulted in a blowout.,bsee_incinv:2001-07-13|BA 417|G22190
 bsee-20020808-gi93,Grand Isle 93 blowout and fire 2002,2002-08-08,US,Grand Isle 93,yes,"Report: Grand Isle 93 Well C-4ST, lease OCS-G 2628, 8 Aug 2002. The CSV row for 8/8/2002 says GI 90 / G04003 (block and lease appear swapped with the 11/14/2002 row); linked by date and fire.",bsee_incinv:2002-08-08|GI 90|G04003
 bsee-20021114-gi90,Grand Isle 90 loss of control 2002,2002-11-14,US,Grand Isle 90,yes,"Report: Grand Isle 90 Well C-7ST, lease OCS-G 4003, 14 Nov 2002 (drilled from GI 93 C platform). CSV row for 11/14/2002 says GI 93 / G02628; linked by date.",bsee_incinv:2002-11-14|GI 93|G02628
 bsee-20030308-ei107,Eugene Island 107 loss of well control 2003,2003-03-08,US,Eugene Island 107,yes,,bsee_incinv:2003-03-08|EI 107|G15241

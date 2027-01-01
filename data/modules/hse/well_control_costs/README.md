@@ -1,6 +1,6 @@
 # Published costs of offshore blowouts and losses of well control
 
-The table holds 53 events and 143 facts. Of the events, 50 are in scope and
+The table holds 53 events and 144 facts. Of the events, 50 are in scope and
 3 are retained to record why they were excluded. The 21 events with published
 costs have 66 cost figures in all. Of these, 39 are final, 7 are provisions
 and 20 are estimates. This collection makes no comparison between wellhead,
@@ -87,7 +87,7 @@ escalator's caveats, including the provisional partial-year warning.
 
 ## Reading the events
 
-- The export keeps each spill qualifier next to its measurement. For
+- The export shows spill notes next to their measurements. For
   [Taylor MC-20](https://www.bsee.gov/newsroom/library/incident-archive/taylor-energy-mississippi-canyon/fact-sheet),
   55 bbl/day is the highest daily sheen volume in the reports of Taylor
   Energy's contractors since September 2014. The fact sheet gives the
@@ -138,17 +138,17 @@ including references, must start with an ASCII letter or digit. Subsequent
 characters may also be dots, hyphens or underscores. Blank IDs and the words
 `NaN`, `None` and `null` in any case fail before uniqueness and link checks.
 Amounts and rates must be plain positive decimals that remain finite
-after scaling or inversion. Each
-non-USD cost requires one matching currency-year rate. Spill and condensate
-measurements accept decimal numbers or ranges. Expelled condensate uses
-`bbl`. Control dates must be valid calendar dates on or after the event
-date. Both exports call
-`validate` and reject invalid datasets before writing any rows. The optional
+after scaling or inversion. Each non-USD cost requires one matching
+currency-year rate. Water depth, spill volume or rate, expelled condensate
+and time to control accept unsigned decimals or ranges from low to high.
+Expelled condensate uses `bbl`. Control dates must be valid calendar dates
+on or after the event date. Both exports call `validate` and reject
+invalid datasets before writing any rows. The optional
 project root for `cost_table` is a `Path`. Omit it to use the data resolver.
 `main` takes a sequence of nonblank text arguments and defaults to the process
 arguments. Explicit `None` is invalid for the folder, root and argument sequence.
 An out-of-range conversion raises `ValueError`. The CLI exits with status 1
-on a validation or conversion error.
+if an input file cannot be read or validation or conversion fails.
 
 ## Scope
 
