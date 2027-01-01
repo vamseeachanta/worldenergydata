@@ -43,6 +43,55 @@ OGOR_COLUMN_NAMES = [
 ]
 
 
+_VOLUME_COLUMNS = (
+    "MON_O_PROD_VOL",
+    "MON_G_PROD_VOL",
+    "MON_WTR_PROD_VOL",
+    "INJECTION_VOLUME",
+)
+
+
+def _header_codes(labels: list) -> list:
+    """Recover repeated codes and volumes in a legacy OGOR-A first row.
+
+    Only text headers come from read_csv. In these whole-unit dumps, a
+    previously seen X followed by X.1, X.2, ... denotes repeated X. Reject
+    inconsistent volume suffixes instead of counting them as fractions.
+    Mixed labels retain their values. Volumes must be finite real numbers
+    or numeric text in either representation.
+    """
+    if not isinstance(labels, list) or len(labels) not in (0, len(OGOR_COLUMN_NAMES)):
+        raise ValueError("Expected 19 OGOR-A header fields")
+    recoverable = (set(OGOR_RECORD_KEY) - {"PRODUCTION_DATE"}).union(_VOLUME_COLUMNS)
+    inferred = all(isinstance(label, str) for label in labels)
+    original = labels.copy()
+    counts: dict[str, int] = {}
+    for i, (name, label) in enumerate(zip(OGOR_COLUMN_NAMES, labels)):
+        if inferred:
+            base, dot, suffix = label.rpartition(".")
+            if (
+                dot
+                and suffix.isdigit()
+                and not suffix.startswith("0")
+                and base in counts
+            ):
+                if suffix == str(counts[base]):
+                    label = base
+                    if name in recoverable:
+                        original[i] = label
+                elif name in _VOLUME_COLUMNS:
+                    raise ValueError(f"Ambiguous OGOR-A {name} in legacy header")
+            counts[label] = counts.get(label, 0) + 1
+        if name in _VOLUME_COLUMNS:
+            if (
+                _not_number(label)
+                or not isinstance(label, (str, Real))
+                or not np.isfinite(pd.to_numeric(label, errors="coerce"))
+            ):
+                raise ValueError(f"Invalid OGOR-A {name}")
+    return original
+
+
 def read_ogor_history(path: Path) -> pd.DataFrame:
     """Read a trusted local OGOR-A pickle for historical analyses.
 
@@ -60,7 +109,9 @@ def read_ogor_history(path: Path) -> pd.DataFrame:
         and not frame.columns.equals(pd.RangeIndex(len(OGOR_COLUMN_NAMES)))
         and not frame.columns.isin(OGOR_COLUMN_NAMES).any()
     ):
-        first = pd.DataFrame([list(frame.columns)], columns=OGOR_COLUMN_NAMES)
+        first = pd.DataFrame(
+            [_header_codes(list(frame.columns))], columns=OGOR_COLUMN_NAMES
+        )
         frame.columns = OGOR_COLUMN_NAMES
         return pd.concat([first, frame], ignore_index=True)
     return read_ogor_records(frame)
@@ -113,13 +164,7 @@ def read_ogor_table(source: bytes | Path | pd.DataFrame) -> pd.DataFrame:
             "Unexpected OGOR-A columns. Rebuild the binary from the archive."
         )
 
-    measures = (
-        "DAYS_ON_PROD",
-        "MON_O_PROD_VOL",
-        "MON_G_PROD_VOL",
-        "MON_WTR_PROD_VOL",
-        "INJECTION_VOLUME",
-    )
+    measures = ("DAYS_ON_PROD", *_VOLUME_COLUMNS)
     # The old ZIP reader inferred numbers and NaN even in identifier columns.
     if not isinstance(source, bytes):
         numeric = ("API_WELL_NUMBER", "PRODUCTION_DATE", *measures)
