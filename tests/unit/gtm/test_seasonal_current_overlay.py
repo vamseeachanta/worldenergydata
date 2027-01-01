@@ -126,6 +126,17 @@ def test_payload_and_memo_carry_the_current_overlay(report):
     assert "Near-surface current by month" in report.render_html(payload)
 
 
+def test_current_terms_qualify_publication_of_percentiles(report):
+    payload = report.compute()
+    for text in (
+        payload["current_overlay"]["source_note"],
+        report.render_md(payload),
+        report.render_html(payload),
+    ):
+        assert "Permission to publish these derived percentiles is assumed" in text
+        assert "NDBC file terms remain unconfirmed" in text
+
+
 def test_source_note_discloses_sustained_runs(report):
     # The kept files hold runs of several hours above 1.3 m/s (42050, 21 Aug 2010:
     # 20 readings, 9.5 h, to 5.25 m/s), not only single spikes.

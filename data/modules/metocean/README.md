@@ -138,9 +138,28 @@ Monthly p50/p90 of current speed at 2 m depth for TABS buoys 42049, 42050 and 42
 (upper Texas-Louisiana shelf, 2010-2021), kept at 6 decimals. Source: TABS buoys (Texas
 A&M GERG for the Texas General Land Office), distributed by the NOAA NDBC historical ADCP
 archive, <https://www.ndbc.noaa.gov/data/historical/adcp/>, retrieved 24 December 2026.
-The data terms are not confirmed: NDBC's station pages credit Texas A&M and the Texas GLO,
-and the NWS public-domain notice (<https://www.weather.gov/disclaimer>) excludes material
-"specifically noted otherwise". `ndbc_tabs_current_manifest.csv` lists each file with its
+
+**Permission to publish the derived percentiles is assumed.** The terms for
+the 33 NDBC files remain unconfirmed. This repository includes monthly
+statistics calculated here and a file manifest. It does not distribute the
+raw observations or claim that the files are in the public domain.
+
+Sources checked on 1 January 2027
+
+- [Texas A&M GERG](https://gerg.tamu.edu/research/ocean-observing/index.html)
+  describes public access to current and historical TABS data.
+- GCOOS lists CC0 in
+  the `license` field for [42049](https://erddap.gcoos.org/erddap/tabledap/wmo_42049.html),
+  [42050](https://erddap2.gcoos.org/erddap/info/wmo_42050/index.html) and
+  [42051](https://erddap2.gcoos.org/erddap/info/wmo_42051/index.html).
+  Each record names TABS and the Texas General Land Office as contributors.
+  These records describe the GCOOS datasets. They do not establish the terms
+  for the NDBC archive files used here.
+- The [National Weather Service notice](https://www.weather.gov/disclaimer)
+  allows reuse subject to exceptions and conditions. These percentiles are
+  independent calculations and imply no NOAA endorsement.
+
+`ndbc_tabs_current_manifest.csv` lists each file with its
 URL and sha256. Rebuild with `python3 reports/gtm/build_tabs_current_monthly.py
 <download-dir>`; it writes nothing unless the files found match the manifest by name and
 sha256 (pass `--refresh` to accept a new file set). Only these three upper-coast buoys were

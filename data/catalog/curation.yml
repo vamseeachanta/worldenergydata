@@ -1934,6 +1934,7 @@ modules:
       description: Monthly 2 m current speed percentiles, TABS buoys
       row_count: 36
       source: ndbc_tabs_current_manifest.csv
+      license: Permission to publish derived percentiles is assumed. NDBC file terms unconfirmed.
       last_refreshed: '2026-12-24'
       status: draft
       availability: tracked
@@ -1944,6 +1945,7 @@ modules:
       description: Source files, URLs and sha256 for the TABS current percentiles
       row_count: 33
       source: https://www.ndbc.noaa.gov/data/historical/adcp/
+      license: File metadata only. NDBC file terms unconfirmed.
       last_refreshed: '2026-12-24'
       status: draft
       availability: tracked
