@@ -104,7 +104,7 @@ Historical counts come from earlier inventories.
 | `cost/curated/project_asset_requirements.csv` | 8 | draft | unknown |
 | `cost/curated/project_cost_statements.csv` | 19 | draft | stale 2026-07-15 |
 | `cost/curated/project_field_crosswalk.csv` | 268 | draft | unknown |
-| `cost/curated/sanctioned_project_cost_years.csv` | 10 | draft | unknown |
+| `cost/curated/sanctioned_project_cost_years.csv` | 12 | draft | unknown |
 | `cost/curated/sanctioned_projects.csv` | 80 | draft | stale 2026-07-15 |
 | `cost/curated/sanctioned_projects_2026.csv` | 83 | draft | stale 2026-07-15 |
 | `cost/curated/unit_rates.csv` | 32 | draft | stale 2026-07-15 |
