@@ -101,21 +101,26 @@ def test_golden_diffs(tree, diff, expected):
     )
 
 
-def test_pr_rename_selects_both_modules(tree):
+@pytest.fixture
+def git(tree):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
     def git(*args):
-        subprocess.run(
+        return subprocess.run(
             ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
             cwd=tree,
             env=env,
             check=True,
             capture_output=True,
-        )
+        ).stdout
 
     git("init", "--template=")
     git("add", ".")
     git("commit", "-m", "base")
+    return git
+
+
+def test_pr_rename_selects_both_modules(tree, git):
     git("mv", "tests/unit/alpha/test_a.py", "tests/unit/beta/test_moved.py")
     git("commit", "-m", "move")
     script = load()
@@ -149,6 +154,52 @@ def test_git_quoted_gate_input_routes_module(tree, capsys, monkeypatch):
     selector = load()._selector()
     selector.main(["--root", str(tree), "--files-from", str(paths), "--emit-matrix"])
     assert "unit-beta" in capsys.readouterr().out
+
+
+def test_non_utf8_git_path_preserves_mixed_selection(tree, capsys, monkeypatch):
+    text = 'tests/unit/alpha/test_a.py\n"data/qu\\351bec.csv"\n'
+    paths = tree / "changed.txt"
+    paths.write_text(text, encoding="ascii")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    script = load()
+    args = ["--root", str(tree), "--files-from", str(paths)]
+    assert script._selector().main([*args, "--emit-matrix"]) == 0
+    matrix = json.loads(capsys.readouterr().out.split("matrix=")[1])
+    assert [row["name"] for row in matrix["include"]] == ["_always", "unit-alpha"]
+
+    changes = script.parse_lines(text)
+    path = changes[1]["paths"][0]
+    assert path.encode("utf-8", "surrogateescape") == b"data/qu\xe9bec.csv"
+    assert script.explain(changes, tree)["matrix"]["include"] == matrix["include"]
+    assert script.main(args) == 0
+    assert r'"data/qu\udce9bec.csv"' in capsys.readouterr().out
+
+
+@pytest.mark.skipif(os.name != "posix", reason="requires byte filenames")
+def test_non_utf8_git_refs_match_quoted_diff(tree, git):
+    path = b"tests/unit/beta/test_qu\xe9bec.py"
+    (tree / os.fsdecode(path)).touch()
+    git("add", ".")
+    git("commit", "-m", "add byte filename")
+    script = load()
+    quoted = git("-c", "core.quotePath=true", "diff", "--name-status", "HEAD^", "HEAD")
+    changes = script.git_changes(tree, "HEAD^", "HEAD")
+    assert changes == script.parse_lines(quoted.decode("ascii"))
+    assert changes[0]["paths"][0].encode("utf-8", "surrogateescape") == path
+
+
+@pytest.mark.parametrize("path", ["", '""', '"bad', r'"bad\q"', r'"a\400"', r'"\000"'])
+def test_invalid_git_path_is_rejected(path):
+    with pytest.raises(ValueError):
+        load()._selector().decode_git_path(path)
+
+
+@pytest.mark.parametrize("field", ["root", "base", "head"])
+def test_git_changes_rejects_missing_arguments(tree, field):
+    args = {"root": tree, "base": "HEAD", "head": "HEAD"}
+    args[field] = None if field == "root" else ""
+    with pytest.raises((ValueError, TypeError)):
+        load().git_changes(**args)
 
 
 def test_git_no_renames_protocol(tree, monkeypatch):

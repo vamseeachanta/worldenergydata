@@ -823,9 +823,17 @@ def to_matrix(changed: list[str], root: Path, fast: bool = False) -> dict:
 
 
 def decode_git_path(path: str) -> str:
-    """Git quotes path bytes with C escapes, including octal UTF-8 bytes."""
-    if len(path) >= 2 and path[0] == path[-1] == '"':
-        return codecs.escape_decode(path[1:-1].encode("utf-8"))[0].decode("utf-8")
+    """Read one nonempty, NUL-free path, literal or C-quoted by Git."""
+    if not isinstance(path, str):
+        raise TypeError("Git path must be a string")
+    if path.startswith('"'):
+        # escape_decode alone accepts unknown escapes and overflowing octals.
+        if not re.fullmatch(r'"(?:[^"\\]|\\(?:[abfnrtv"\\]|[0-3][0-7]{2}))*"', path):
+            raise ValueError("invalid Git path quoting")
+        raw, _ = codecs.escape_decode(path[1:-1].encode("utf-8"))
+        path = raw.decode("utf-8", errors="surrogateescape")
+    if not path or "\0" in path:
+        raise ValueError("Git path must be nonempty and contain no NUL")
     return path
 
 

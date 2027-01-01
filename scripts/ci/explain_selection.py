@@ -59,7 +59,11 @@ def parse_lines(text: str, *, json_input: bool = False) -> list[dict]:
 
 
 def git_changes(root: Path, base: str, head: str) -> list[dict]:
-    """Read the merge-base diff with NUL separation; leave the index untouched."""
+    """Read a NUL-separated diff for two nonempty Git revisions in a repo Path."""
+    if not isinstance(root, Path):
+        raise TypeError("root must be a repository Path")
+    if not all(isinstance(ref, str) and ref for ref in (base, head)):
+        raise ValueError("base and head must be nonempty revision strings")
     result = subprocess.run(
         [
             "git",
@@ -74,6 +78,7 @@ def git_changes(root: Path, base: str, head: str) -> list[dict]:
         cwd=root,
         text=True,
         encoding="utf-8",
+        errors="surrogateescape",
         env={
             k: v
             for k, v in os.environ.items()
@@ -161,10 +166,11 @@ def explain(changes: list[dict], root: Path, *, mode: str = "pr") -> dict:
 
 
 def render(result: dict) -> str:
+    """Format an explain() result, escaping undecodable bytes for UTF-8 output."""
     lines = [f"mode={result['mode']}"]
     for row in result["paths"]:
         path = row["path"]
-        if any(c in path for c in "\t\r\n"):
+        if re.search(r"[\t\r\n\udc80-\udcff]", path):
             path = json.dumps(path)
         selected = row["selection"]
         context = " (context only)" if row["context_only"] else ""

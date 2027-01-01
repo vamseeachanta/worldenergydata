@@ -126,7 +126,10 @@ python scripts/ci/explain_selection.py --mode full --base origin/main --head HEA
 Ref mode uses `git diff --no-renames BASE...HEAD`, matching the merge-base input documented
 by the selector. It reads NUL-separated name-status output and preserves spaces,
 tabs and newlines in paths. File mode accepts name-only lines or tab-separated
-name-status records. Both forms decode Git’s quoted UTF-8 paths.
+name-status records. Both forms decode Git’s quoted paths. Ref mode and
+Git-quoted file input use UTF-8 with `surrogateescape` to preserve undecodable
+bytes. For example, Git quotes a lone `0xe9` byte as `\351`. The explainer
+displays it as `\udce9` and includes the path in test selection.
 Add `--json` to parse a JSON list such as
 `[{"status":"D","paths":["src/worldenergydata/testing/old.py"]}]` instead.
 Use explicit JSON mode for filenames containing tabs or newlines; a leading
