@@ -3,9 +3,19 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from decimal import Decimal
+from numbers import Real
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+import numpy as np
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 # BLM Manual of Surveying Instructions (2009), ch. III, para. 3-32, p. 47:
 # quarter-quarter sections are nominally 40 acres.
@@ -28,14 +38,17 @@ class SourceRef(Contract):
     dataset: str = Field(min_length=1)
     kind: Literal["fixture", "live"]
     url: str | None = None
-    retrieved_at: datetime
+    retrieved_at: AwareDatetime
     license_note: str = Field(min_length=1)
 
-    @field_validator("retrieved_at")
+    @field_validator("retrieved_at", mode="before")
     @classmethod
-    def require_timezone(cls, value: datetime) -> datetime:
-        if value.tzinfo is None:
-            raise ValueError("retrieved_at requires a timezone")
+    def require_timezone(cls, value: object) -> str:
+        """Require timestamp text with a clock and an explicit UTC offset."""
+        # Exclude epochs (including numeric strings) before AwareDatetime
+        # validates the original offset. fromisoformat normalizes +00:60.
+        if not isinstance(value, str) or ":" not in value:
+            raise ValueError("retrieved_at requires a timestamp with a timezone")
         return value
 
 
@@ -71,11 +84,11 @@ def valid_aliquots(values: list[str]) -> list[str]:
 class TractOfInterest(Contract):
     tract_id: str = Field(min_length=1)
     label: str
-    state: str
-    principal_meridian: str
-    township: str
-    range: str
-    section: int = Field(ge=1, le=36)
+    state: str = Field(pattern=r"\S")
+    principal_meridian: str = Field(pattern=r"\S")
+    township: str = Field(pattern=r"\S")
+    range: str = Field(pattern=r"\S")
+    section: int = Field(strict=True, ge=1, le=36)
     aliquots: list[str] = Field(min_length=1)
     gross_area_acres: float = Field(gt=0)
 
@@ -94,6 +107,17 @@ class TractOfInterest(Contract):
 class RecordArea(Contract):
     value: float = Field(ge=0)
     unit: Literal["acres", "hectares"]
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def require_measurement(cls, value: object) -> object:
+        """Accept finite, nonnegative real scalars, including NumPy numbers."""
+        # NumPy durations are registered as integers and can cast to floats.
+        if not isinstance(value, (Real, Decimal)) or isinstance(
+            value, (bool, np.timedelta64)
+        ):
+            raise ValueError("Record area requires a real number")
+        return value
 
 
 class FederalLandRecord(Contract):

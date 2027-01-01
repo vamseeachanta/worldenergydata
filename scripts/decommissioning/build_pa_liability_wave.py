@@ -17,11 +17,16 @@ Outputs (self-contained, no external assets):
     reports/decommissioning/pa_liability_wave.csv
     reports/decommissioning/pa_liability_wave.html
 
+When ``reports/decommissioning/shelf_pa_bins.csv`` (from
+``build_shelf_pa_bins.py``) exists, the page also lists the older shelf fields
+by late-life bin with their depth-priced P&A liability; otherwise it says the
+bins are not built yet.
+
 FLAG-DON'T-FAKE: every number below is computed from the source file. Since
 the table was rebuilt from BSEE's borehole file (#2386), WATER_DEPTH is populated
-for most boreholes, but this report does not yet apply the cost model's depth
-term per well: costs are priced at the model's GoM P&A base with a documented
-depth-sensitivity band (PRO-132, #2342).
+for most boreholes. The forward inventory uses the model's GoM P&A base with a
+depth-sensitivity band (PRO-132, #2342). The separate shelf estimate uses each
+field's average water depth.
 """
 
 from __future__ import annotations
@@ -47,13 +52,19 @@ from worldenergydata.decommissioning.cost_model import (  # noqa: E402
     DecommissioningCostEstimator,
 )
 from worldenergydata.decommissioning.regulations import get_regulations  # noqa: E402
+from worldenergydata.decommissioning.shelf_pa_wave import (  # noqa: E402
+    FT_PER_M,
+    NO_HISTORY_BIN,
+    SHELF_MAX_WATER_DEPTH_FT,
+    _numeric_column,
+)
 
 SRC = PROJECT_ROOT / "data" / "modules" / "bsee" / "current" / "wells" / "well_data.csv"
 OUT_CSV = PROJECT_ROOT / "reports" / "decommissioning" / "pa_liability_wave.csv"
 OUT_HTML = PROJECT_ROOT / "reports" / "decommissioning" / "pa_liability_wave.html"
-
-FT_PER_M = 3.280839895
-DEEPWATER_FT = 1000.0  # BOEM deepwater threshold, water depth 1,000 ft or more
+# Written by build_shelf_pa_bins.py from BSEE data that is not in git.
+SHELF_BINS = PROJECT_ROOT / "reports" / "decommissioning" / "shelf_pa_bins.csv"
+_SHELF_COLUMNS = ("bin", "well_count", "liability_musd")
 
 # Tiers of the forward P&A liability (boreholes NOT yet permanently plugged).
 FORWARD_TIERS = {
@@ -70,6 +81,102 @@ def decade_of(year: float) -> str:
     if y < 1980:
         return "pre-1980"
     return f"{(y // 10) * 10}s"
+
+
+def load_shelf_bins(path: Path = SHELF_BINS) -> pd.DataFrame | None:
+    """The shelf bins CSV (header comment skipped), or None when it is not built."""
+    if not path.exists():
+        return None
+    return pd.read_csv(path, comment="#", dtype={"field_code": str})
+
+
+def summarize_shelf_bins(bins: pd.DataFrame) -> pd.DataFrame:
+    """Fields, wells and P&A liability per late-life bin, no-history bin last.
+
+    Accepts the ``build_shelf_pa_bins.py`` rows: ``bin`` non-blank text,
+    ``well_count`` a whole number and ``liability_musd`` a real number, both
+    finite and not negative, or NaN/None/pd.NA.  Booleans, complex, datetime,
+    timedelta, masked and text numbers are refused.  A NaN in a bin makes that
+    bin's wells or liability NaN (never 0); ``fields_unpriced`` counts the
+    fields with an unknown liability.
+    """
+    missing = [c for c in _SHELF_COLUMNS if c not in bins.columns]
+    if missing:
+        raise KeyError(f"shelf bins are missing columns: {missing}")
+    label = bins["bin"]
+    if not label.map(lambda v: isinstance(v, str) and v.strip() != "").all():
+        raise ValueError("bin must be non-blank text")
+    wells = _numeric_column(bins, "well_count")
+    if not (wells.dropna() % 1 == 0).all():
+        raise ValueError("well_count must be a whole number")
+    liability = _numeric_column(bins, "liability_musd")
+    frame = pd.DataFrame(
+        {"bin": label.str.strip(), "wells": wells, "liability_musd": liability}
+    )
+    rows = []
+    for name, g in frame.groupby("bin", sort=True):
+        rows.append(
+            {
+                "bin": name,
+                "fields": len(g),
+                "wells": g["wells"].sum(skipna=False),
+                "liability_musd": g["liability_musd"].sum(skipna=False),
+                "fields_unpriced": int(g["liability_musd"].isna().sum()),
+            }
+        )
+    out = pd.DataFrame(
+        rows, columns=["bin", "fields", "wells", "liability_musd", "fields_unpriced"]
+    )
+    last = out["bin"] == NO_HISTORY_BIN
+    return pd.concat([out[~last], out[last]], ignore_index=True)
+
+
+def _musd_or_unknown(v: float) -> str:
+    return "not known" if pd.isna(v) else f"${v:,.1f}M"
+
+
+def _count_or_unknown(v: float) -> str:
+    return "not known" if pd.isna(v) else f"{int(v):,}"
+
+
+def render_shelf_section(summary: pd.DataFrame | None) -> str:
+    """HTML for the older-shelf late-life bins, or a not-built note."""
+    head = "<h2>Older shelf fields — late-life bins</h2>"
+    if summary is None:
+        return (
+            f'{head}<p class="note">Shelf late-life bins are not built yet. '
+            "To include them, run <code>scripts/decommissioning/build_shelf_pa_bins.py</code> "
+            "with the BSEE all-fields atlas and OGOR-A production data, then rebuild this "
+            "page using <code>reports/decommissioning/shelf_pa_bins.csv</code>.</p>"
+        )
+    if summary.empty:
+        return f'{head}<p class="note">No fields matched the shelf selection.</p>'
+    trows = "".join(
+        "<tr>"
+        f'<td class="lab">{html.escape(str(r["bin"]))}</td>'
+        f'<td class="num">{int(r["fields"]):,}</td>'
+        f'<td class="num">{_count_or_unknown(r["wells"])}</td>'
+        f'<td class="num strong">{_musd_or_unknown(r["liability_musd"])}</td>'
+        "</tr>"
+        for _, r in summary.iterrows()
+    )
+    total_wells = summary["wells"].sum(skipna=False)
+    total = summary["liability_musd"].sum(skipna=False)
+    unpriced = int(summary["fields_unpriced"].sum())
+    return (
+        f"{head}<table><thead><tr><th>Late-life bin</th><th>Fields</th><th>Wells</th>"
+        f"<th>P&amp;A liability</th></tr></thead><tbody>{trows}"
+        f'<tr><td class="lab strong">Total</td><td class="num">{int(summary["fields"].sum()):,}</td>'
+        f'<td class="num">{_count_or_unknown(total_wells)}</td>'
+        f'<td class="num strong">{_musd_or_unknown(total)}</td></tr>'
+        "</tbody></table>"
+        '<p class="note">The shelf screen selects fields with an average water depth below '
+        f"{SHELF_MAX_WATER_DEPTH_FT:,.0f}&nbsp;ft and production before the selected cutoff. "
+        "<code>LateLifeIdentifier</code> groups fields by monthly OGOR-A oil production. "
+        "The <code>well_p_and_a</code> model prices all atlas wells at each field’s average "
+        "depth, regardless of plugging status. Do not add this estimate to the forward total. "
+        f"Fields without a cost estimate ({unpriced}) make the affected totals unknown.</p>"
+    )
 
 
 DECADE_ORDER = ["pre-1980", "1980s", "1990s", "2000s", "2010s", "2020s", "Undated"]
@@ -94,7 +201,7 @@ def main() -> None:
     # Deepwater reference = median depth of the boreholes in deep water, which
     # BOEM counts from 1,000 ft. Before #2386 only 100 rows carried a depth and
     # their median was used; over the rebuilt table that median is a shelf depth.
-    dw_med_ft = float(wd_ft[wd_ft >= DEEPWATER_FT].median())
+    dw_med_ft = float(wd_ft[wd_ft >= SHELF_MAX_WATER_DEPTH_FT].median())
     dw_med_m = dw_med_ft / FT_PER_M
     deep = est.estimate("well_p_and_a", water_depth_m=dw_med_m, region="gom")
     per_well_base = base.estimated_cost_musd  # 8.0 MUSD floor (depth term = 0)
@@ -169,6 +276,7 @@ def main() -> None:
     )
 
     # ---- Build HTML ----------------------------------------------------------
+    bins = load_shelf_bins()
     html_str = render_html(
         n_total=n_total,
         status_counts=status_counts,
@@ -187,6 +295,9 @@ def main() -> None:
         total_forward_shelf_musd=total_forward_shelf_musd,
         table=table,
         idle_iron=idle_iron,
+        shelf_section=render_shelf_section(
+            None if bins is None else summarize_shelf_bins(bins)
+        ),
     )
     OUT_HTML.write_text(site_nav.inject_for(html_str, "pa_wave"), encoding="utf-8")
 
@@ -377,6 +488,8 @@ def render_html(**k) -> str:
       </tbody>
     </table>
 
+    {k['shelf_section']}
+
     <h2>Per-well P&amp;A cost (decommissioning cost model, region = GoM)</h2>
     <p class="note">
       <code>well_p_and_a</code> = $8.0M base + $0.015M per m water depth × GoM multiplier 1.0.
@@ -409,14 +522,16 @@ def render_html(**k) -> str:
       Sidetrack (<code>ST</code>) and cancelled/permit (<code>CNL</code>/<code>DSI</code>/<code>APD</code>) boreholes are
       excluded from the forward P&amp;A count (not standalone plug units).<br>
       <b>Data limits.</b> Per-well <code>WATER_DEPTH</code> is populated for {k['n_wd']:,} of {k['n_total']:,}
-      boreholes, but this page does not apply the cost model's depth term per well; every $ figure is priced at the GoM
-      P&amp;A base (${per:.0f}M) as a floor, with the shelf-to-deepwater band shown separately. Counts are boreholes,
+      boreholes. The forward estimate uses the GoM P&amp;A base (${per:.0f}M) as a floor, with the shelf-to-deepwater
+      band shown separately. The forward and retired counts are boreholes,
       not distinct wellbores (a re-entered well may carry multiple status records). "Completed/open" includes active
       producers whose P&amp;A obligation is real but not yet due; the temporarily-abandoned tier is the imminent
       subset. Cost factors are parametric industry benchmarks (model confidence: medium), not project estimates.<br>
       Generated by <code>scripts/decommissioning/build_pa_liability_wave.py</code> · cost model
       <code>worldenergydata.decommissioning.cost_model</code> · regs <code>{html.escape(idle.reference_doc) if idle else 'BSEE NTL 2018-N02'}</code>.
     </div>
+    <h2>Continual improvement</h2>
+    <p class="note">Match atlas wells to current borehole statuses to measure how much shelf plugging work remains.</p>
   </div>
 </div></div>
 """
