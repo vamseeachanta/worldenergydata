@@ -262,3 +262,113 @@ def test_new_nested_destination_measures_nearest_parent(sets, capsys):
     assert run_copy(lst, target, rec, "--dry-run") == 0
     assert "alpha: would copy" in capsys.readouterr().out
     assert not (dest / "new").exists()
+
+
+@pytest.mark.parametrize("conflict", ["source", "nested", "same-copy", "nested-copy"])
+def test_preflight_compares_sets_before_copying(sets, conflict, monkeypatch):
+    src, one, lst, dest, rec = sets
+    first = dest / "alpha"
+    first.mkdir()
+    if conflict in {"source", "nested"}:
+        other = first if conflict == "source" else first / "sub"
+        other.mkdir(exist_ok=True)
+        lst.write_text(f"alpha\t{src}\nbeta\t{other}\n")
+    else:
+        (dest / "single").symlink_to(
+            first if conflict == "same-copy" else first / "sub"
+        )
+    monkeypatch.setattr(sc, "rsync_copy", lambda *_: pytest.fail("started copying"))
+    for extra in (("--dry-run",), ()):
+        assert run_copy(lst, dest, rec, *extra) == 2
+    assert not rec.exists()
+
+
+def test_check_keeps_original_paths_after_chdir(sets, tmp_path, monkeypatch):
+    src, _, lst, dest, rec = sets
+    monkeypatch.chdir(tmp_path)
+    lst.write_text("alpha\tsrc/alpha\n")
+    monkeypatch.setattr(sc, "rsync_copy", lambda *_: 0)
+    monkeypatch.setattr(sc, "differences", lambda *_: (0, []))
+    assert run_copy(lst, "vault", rec) == 0
+    # The original copy is missing. An unrelated pair exists in the new cwd.
+    other = tmp_path / "other"
+    (other / "src/alpha").mkdir(parents=True)
+    (other / "vault/alpha").mkdir(parents=True)
+    monkeypatch.chdir(other)
+    assert _check(rec) == 1
+    assert sc.newest(rec, "m1")["alpha"] == (src.resolve(), (dest / "alpha").resolve())
+
+
+def test_check_rejects_legacy_relative_record(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    rec = _one_record(tmp_path)
+    rec.write_text("alpha\tm1\ts\td\t2026-12-31T00:00:00Z\tchecksum\tok\n")
+    monkeypatch.setattr(sc, "differences", lambda *_: (0, []))
+    assert _check(rec) == 2
+
+
+@pytest.mark.parametrize(
+    "option", ["--dest-root=", "--dest-root=  ", "--machine=", "--record=", "--list="]
+)
+def test_parsed_blank_option_is_refused(sets, option):
+    _, _, lst, dest, rec = sets
+    with pytest.raises(SystemExit) as error:
+        run_copy(lst, dest, rec, option, "--dry-run")
+    assert error.value.code == 2
+
+
+@pytest.mark.parametrize("linked", [True, False])
+def test_space_floor_uses_each_destination_disk(sets, linked, monkeypatch):
+    from types import SimpleNamespace
+
+    _, _, lst, dest, rec = sets
+    target = dest / "alpha"
+    if linked:
+        target = dest.parent / "mounted"
+        (dest / "alpha").symlink_to(target)
+    target.mkdir()
+    monkeypatch.setattr(
+        sc.shutil,
+        "disk_usage",
+        lambda path: SimpleNamespace(free=(100 if path == target else 600) * 10**9),
+    )
+    assert run_copy(lst, dest, rec, "--min-free-gb", "500", "--dry-run") == 3
+
+
+def test_file_link_cannot_be_backed_up_or_verified_as_data(sets, monkeypatch):
+    src, one, lst, dest, rec = sets
+    link = src.parent / "latest.zip"
+    link.symlink_to(one)
+    lst.write_text(f"alpha\t{src}\nsingle\t{link}\n")
+    monkeypatch.setattr(sc, "rsync_copy", lambda *_: pytest.fail("started copying"))
+    monkeypatch.setattr(sc, "differences", lambda *_: (0, []))
+    for extra in (("--dry-run",), ()):
+        assert run_copy(lst, dest, rec, *extra) == 2
+    sc.record(rec, "single", "m1", link, dest, "ok")
+    assert _check(rec) == 1
+
+
+def test_argv_requires_text_fields_even_with_equals(sets):
+    from datetime import datetime, timedelta
+
+    import numpy as np
+
+    _, _, lst, dest, rec = sets
+    for bad in [
+        "--dest-root=   ",
+        None,
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        np.int32(3),
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-12-31"),
+        timedelta(days=1),
+        datetime(2026, 12, 31),
+        1j,
+        "bad\0path",
+    ]:
+        with pytest.raises(SystemExit) as error:
+            run_copy(lst, dest, rec, "--dry-run", bad)
+        assert error.value.code == 2

@@ -12,16 +12,16 @@ Usage:
   python -I scripts/reusable/second_copy.py check --record R.tsv --machine M [--only NAME ...]
 
 copy   copies each listed set and checks it. It refuses (exit 2), before copying,
-       a list with no sets and any set whose copy would be its source, lie inside
-       it or hold it (links resolved). Before each set it stops (exit 3) when
-       the free space on the backup disk minus the set's size would fall under
-       --min-free-gb (default 500); a destination not yet made is measured on its
-       nearest existing parent folder. Copies add and update files; nothing in the
-       copy or the source is ever removed.
+       an empty list, a single-file symlink, or a destination overlapping any
+       source or other destination. It records resolved absolute paths.
+       Before each set it stops (exit 3) when the free space at that destination
+       minus the set's size would fall under --min-free-gb (default 500).
+       A missing destination is measured on its nearest existing parent.
+       Copies add and update files and leave extra files in place.
 check  re-checks the newest record line of every set of MACHINE by checksum
        (a copy that is its source fails) and appends one line per set (for a
        scheduled check). Exit 1 if any differ;
-       exit 2 if the record is missing, holds no set of MACHINE, or lacks a set
+       exit 2 for relative paths, a missing record, no sets of MACHINE or a missing set
        named by --only (so a mistyped name never passes).
 Both print one line per set. --dry-run prints what would be done.
 """
@@ -122,7 +122,8 @@ def state_of(rc: int, vrc: int, diff: list[str]) -> str:
     return "ok" if rc == 0 and vrc == 0 and not diff else f"FAILED rc={rc} check={vrc} differ={len(diff)}"
 
 
-def cmd_copy(a) -> int:
+def cmd_copy(a: argparse.Namespace) -> int:
+    """Copy the validated copy options from main, including a finite GB reserve."""
     dest_root, rec = Path(a.dest_root), Path(a.record)
     floor = int(a.min_free_gb * 1e9)
     sets = read_list(Path(a.list))
@@ -130,23 +131,32 @@ def cmd_copy(a) -> int:
         # An emptied list must not pass as a successful backup.
         print(f"no sets in {a.list}; nothing copied")
         return 2
-    same = [name for name, src in sets if overlaps(src, dest_root / name)]
-    if same:
-        print(f"copy would be the source or overlap it for set(s) {', '.join(same)}; nothing copied")
-        return 2
-    bad = 0
+    # Resolve once, before any transfer can change another set's inputs.
+    plan = []
+    occupied = [src for _, src in sets]
     for name, src in sets:
+        if src.is_symlink() and not src.is_dir():
+            print(f"{name}: supply the original file instead of a link; nothing copied")
+            return 2
+        src, dst = src.resolve(), (dest_root / name).resolve()
+        if any(overlaps(path, dst) for path in occupied):
+            print(f"{name}: destination overlaps a source or another copy; nothing copied")
+            return 2
+        occupied.append(dst)
+        plan.append((name, src, dst))
+
+    bad = 0
+    for name, src, dst in plan:
         if not src.exists():
             print(f"{name}: source missing, skipped")
             bad += 1
             continue
         need = size_bytes(src)
-        free = free_bytes(dest_root)
+        free = free_bytes(dst)
         if free - need < floor:
             print(f"STOP before {name}: {need / 1e9:.2f} GB would leave {(free - need) / 1e9:.0f} GB free, "
                   f"under {a.min_free_gb:g} GB")
             return 3
-        dst = dest_root / name
         if a.dry_run:
             print(f"{name}: would copy {need / 1e9:.2f} GB {src} -> {dst}")
             continue
@@ -168,7 +178,8 @@ def newest(rec: Path, machine: str) -> dict[str, tuple[Path, Path]]:
     return sets
 
 
-def cmd_check(a) -> int:
+def cmd_check(a: argparse.Namespace) -> int:
+    """Check main's validated selection against absolute paths in the latest records."""
     rec = Path(a.record)
     if not rec.is_file():
         print(f"no record file {rec}")
@@ -186,11 +197,16 @@ def cmd_check(a) -> int:
     for name, (src, dst) in sets.items():
         if a.only and name not in a.only:
             continue
+        if not src.is_absolute() or not dst.is_absolute():
+            print(f"{name}: relative record paths require a new copy")
+            return 2
         if a.dry_run:
             print(f"{name}: would check {src} against {dst}")
             continue
         if not src.exists() or not dst.exists():
             st = "FAILED " + ("source missing" if not src.exists() else "copy missing")
+        elif src.is_symlink() and not src.is_dir():
+            st = "FAILED source is a file link"
         elif overlaps(src, dst):
             st = "FAILED copy is the source"
         else:
@@ -203,7 +219,7 @@ def cmd_check(a) -> int:
 
 
 def main(argv=None) -> int:
-    """Parse CLI text, with at least one set per explicit --only option."""
+    """Take a list of nonblank TSV-safe CLI strings, or read sys.argv by default."""
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("copy")
@@ -217,12 +233,17 @@ def main(argv=None) -> int:
         s.add_argument("--machine", required=True)
         s.add_argument("--dry-run", action="store_true")
     args = sys.argv[1:] if argv is None else argv
-    if any(
+    if not isinstance(args, (list, tuple)) or any(
         not isinstance(arg, str) or not arg.strip() or any(c in arg for c in "\0\t\r\n")
         for arg in args
     ):
         p.error("arguments must be nonblank, single-field text")
     a = p.parse_args(args)
+    fields = [a.record, a.machine]
+    fields.extend([a.list, a.dest_root] if a.cmd == "copy" else a.only or [])
+    # An option like --dest-root= has text in argv but an empty parsed value.
+    if any(not field.strip() for field in fields):
+        p.error("option values must be nonblank")
     if a.cmd == "copy" and (a.min_free_gb < 0 or not math.isfinite(a.min_free_gb * 1e9)):
         p.error("--min-free-gb must specify a finite, nonnegative number of bytes")
     return cmd_copy(a) if a.cmd == "copy" else cmd_check(a)

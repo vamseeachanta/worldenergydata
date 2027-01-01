@@ -36,9 +36,15 @@ Use `config/scheduler/reload_data_disk.yml` for full reloads into `modules/<sour
 In the project environment, run `python scripts/audit/source_state.py --data-dir "$WORLDENERGYDATA_DATA_DIR"`
 with an existing directory. The audit uses a successful manifest with a valid timestamp, no reported error
 and a positive integer update count equal to the total across nonempty live tables. A repository table
-counts only when it holds at least one row. Incremental updates
-can fall short of this test. The offshore-safety job counts the TXT files it verifies under `raw/bsee`.
-The freshness register reads the resulting `source-state.json`.
+needs at least one populated record. The audit skips headers and blank records in CSV files,
+including ZIP members. Quoted fields spanning multiple lines belong to one record.
+
+For offshore safety, both `raw/bsee/IncInvRawData` and `raw/bsee/INCSRawData` must contain
+populated tab-delimited TXT tables. The audit checks each table's modification time against
+the manifest's `start_time` and `last_success_ts`. This excludes files retained from an earlier
+run. Missing start times or changed file timestamps can prevent verification.
+The freshness register reads the resulting `source-state.json`. The external figures in the
+31 Dec snapshot remain unverified under these checks.
 
 The storage goal for each raw download is to retain its URL, retrieval date and SHA-256 in Git.
 The four state folders have no tracked files under `data/modules`. The register identifies Texas as fetched
@@ -46,17 +52,21 @@ at run time and records no repository business date for Oklahoma, Kansas or Colo
 
 ## Second copy
 
-`scripts/reusable/second_copy.py` takes a tab-separated list of data sets (name, source folder) that each user keeps
+`scripts/reusable/second_copy.py` takes a tab-separated list of data sets (name, source folder or file) that each user keeps
 outside this repository. Each row must contain exactly two fields, a unique set name and a nonblank source path.
-The script validates the list before copying. It exits 2 without copying when the list holds no set, or when
-a set's copy (`D/<name>`) would be its source, lie inside it or contain it, with links resolved.
+Before any transfer, the script rejects an empty list, a blank destination root (including
+`--dest-root=`) or a single-file symlink with exit 2. List the actual file to back up its contents.
+It also exits 2 if any resolved destination equals, contains or lies within any source or another
+destination. Dry runs use the same checks.
 
 - `copy` uses rsync at low priority on POSIX. It adds and updates files and leaves extra files in place.
-  It compares each copy by checksum and records the result. Before copying each set it checks the estimated
-  remaining space against `--min-free-gb` (default 500 GB). For a destination not yet created it measures
-  the nearest existing parent directory.
+  It records resolved absolute paths and the checksum comparison result. Before each transfer it measures
+  free space at the resolved set destination, using the nearest existing parent for a new directory.
+  It stops with exit 3 if subtracting the set size leaves less than `--min-free-gb` (default 500 GB).
 - `check` compares the latest recorded destinations with their sources by checksum. It exits 1 on differences
-  or missing files, and when a recorded copy is its source. It exits 2 for a missing record, no matching sets or an unknown requested name.
+  or missing files, when a recorded copy is its source or when a source file is a symlink.
+  It exits 2 for a missing record, no matching sets, an unknown requested name or a selected record
+  with relative paths. Rerun `copy` from the original working directory to replace a relative record.
   Each `--only` must name at least one set. Scheduling is up to the operator.
 
 ```

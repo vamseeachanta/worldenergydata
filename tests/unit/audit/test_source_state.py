@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -286,6 +287,8 @@ def test_audit_rejects_non_path_inputs(bad):
     module = _module()
     with pytest.raises(ValueError):
         module.measure_loaded(bad)
+    with pytest.raises(ValueError):
+        module.table_rows(bad)
     with pytest.raises(SystemExit) as err:
         module.main(["--data-dir", bad])
     assert err.value.code == 2
@@ -337,22 +340,78 @@ def test_both_pages_disclose_unverified_snapshot(tmp_path, monkeypatch):
     assert state["measurement_note"] in register.render_state(state)
 
 
-def test_only_hse_counts_raw_bsee_text_as_its_output(tmp_path):
+def test_only_hse_counts_both_current_bsee_groups(tmp_path):
     module = _module()
-    raw = tmp_path / "raw/bsee/incidents"
+    spec = next(s for s in module.SOURCES if s["id"] == "hse")
+    folder = tmp_path / spec["loaded"]
+    raw = folder / "raw/bsee"
     raw.mkdir(parents=True)
-    (raw / "data.txt").write_text("h\n1\n")
     manifest = {
         "status": "success",
-        "records_updated": 1,
+        "records_updated": 2,
+        "start_time": "2026-12-30T23:59:00Z",
         "last_success_ts": "2026-12-31T00:00:00Z",
         "error_msg": None,
     }
-    path = tmp_path / "manifest.json"
+    path = folder / "manifest.json"
+    for group in ("IncInvRawData", "INCSRawData"):
+        table = raw / group / "data.txt"
+        table.parent.mkdir()
+        table.write_text("h\n1\n")
+        stamp = datetime.fromisoformat("2026-12-30T23:59:30+00:00").timestamp()
+        os.utime(table, (stamp, stamp))
     path.write_text(json.dumps(dict(manifest, job_name="ukcs_refresh")))
-    assert module.measure_loaded(tmp_path) is None
+    assert module.measure_loaded(folder) is None
     path.write_text(json.dumps(dict(manifest, job_name="hse_refresh")))
-    assert module.measure_loaded(tmp_path)["records"] == 1
+    assert module.measure_loaded(folder)["records"] == 2
+    # A failed download may leave yesterday's files and a matching total.
+    os.utime(table, (0, 0))
+    assert module.classify(spec, tmp_path, tmp_path)["state"] != "loaded"
+
+
+@pytest.mark.parametrize("group", ["IncInvRawData", "INCSRawData", "incidents"])
+def test_partial_hse_with_matching_manifest_is_not_loaded(tmp_path, group):
+    module = _module()
+    spec = next(s for s in module.SOURCES if s["id"] == "hse")
+    folder = tmp_path / spec["loaded"]
+    raw = folder / "raw/bsee" / group
+    raw.mkdir(parents=True)
+    table = raw / "data.txt"
+    table.write_text("h\n1\n2\n")
+    stamp = datetime.fromisoformat("2026-12-30T23:59:30+00:00").timestamp()
+    os.utime(table, (stamp, stamp))
+    manifest = {
+        "job_name": "hse_refresh",
+        "status": "success",
+        "records_updated": 2,
+        "start_time": "2026-12-30T23:59:00Z",
+        "last_success_ts": "2026-12-31T00:00:00Z",
+    }
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    assert module.classify(spec, tmp_path, tmp_path)["state"] != "loaded"
+
+
+@pytest.mark.parametrize("source", ["oil_price", "marine_safety", "uswtdb"])
+@pytest.mark.parametrize(
+    ("content", "count"), [("\n", 0), ("  , \n", 0), ('"a\nb",\n', 1)]
+)
+def test_repository_counts_logical_nonblank_records(tmp_path, source, content, count):
+    import zipfile
+
+    module = _module()
+    spec = next(s for s in module.SOURCES if s["id"] == source)
+    path = tmp_path / spec["repo"][0]
+    path.parent.mkdir(parents=True)
+    # The second column may be missing in every row.
+    text = "value,optional\n" + content
+    if path.suffix == ".zip":
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("wind.csv", text)
+    else:
+        path.write_text(text)
+    row = module.classify(spec, tmp_path, tmp_path)
+    assert row["records"] == count
+    assert row["state"] == ("loaded" if count else "planned")
 
 
 def test_header_only_repository_tables_are_not_loaded(tmp_path):

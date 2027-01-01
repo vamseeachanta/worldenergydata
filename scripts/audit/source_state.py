@@ -10,8 +10,8 @@ Each source is classed by what is on disk now, never by what a run reported:
 - sample: only a small table or an example is kept;
 - planned: nothing usable is kept.
 
-Counts are rows measured in the files (Parquet metadata; CSV and TXT lines less
-the header; CSV members of a ZIP). Folders in the data folder are written as
+Counts use Parquet metadata, nonblank CSV records (including ZIP members)
+and nonblank tab-delimited TXT records, excluding headers. Data paths use
 ``$WORLDENERGYDATA_DATA_DIR/...`` so no local path reaches public text.
 
 Usage:
@@ -22,11 +22,14 @@ writes docs/data-sources/source-state.json and docs/data-sources/source-state.md
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
 import os
 import subprocess
 import sys
 import zipfile
+from contextlib import nullcontext
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -103,25 +106,31 @@ SOURCES: list[dict[str, Any]] = [
 
 
 def table_rows(path: Path) -> int:
-    """Rows in one table file; 0 for a file that is not a table."""
+    """Count records in a local Path, ignoring links and unsupported formats."""
+    if is_link(path):
+        return 0
     suffix = path.suffix.lower()
     if suffix == ".parquet":
         import pyarrow.parquet as pq
 
         return pq.ParquetFile(path).metadata.num_rows
-    if suffix in {".csv", ".txt"}:
-        with path.open("rb") as handle:
-            lines = sum(1 for _ in handle)
-        return max(lines - 1, 0)
-    if suffix == ".zip":
-        total = 0
-        with zipfile.ZipFile(path) as archive:
-            for member in archive.infolist():
-                if member.filename.lower().endswith(".csv"):
-                    with archive.open(member) as handle:
-                        total += max(sum(1 for _ in handle) - 1, 0)
-        return total
-    return 0
+    if suffix not in {".csv", ".txt", ".zip"}:
+        return 0
+
+    encoding, delimiter = ("latin-1", "\t") if suffix == ".txt" else ("utf-8-sig", ",")
+    total = 0
+    with zipfile.ZipFile(path) if suffix == ".zip" else nullcontext() as archive:
+        streams = (
+            (archive.open(m) for m in archive.infolist() if m.filename.lower().endswith(".csv"))
+            if archive else [path.open("rb")]
+        )
+        for stream in streams:
+            with io.TextIOWrapper(stream, encoding=encoding, newline="") as text:
+                rows = csv.reader(text, delimiter=delimiter, strict=True)
+                populated = (row for row in rows if any(cell.strip() for cell in row))
+                next(populated, None)  # header of this table
+                total += sum(1 for _ in populated)
+    return total
 
 
 def walk_files(folder: Path):
@@ -166,17 +175,28 @@ def measure_loaded(folder: Path) -> dict[str, Any] | None:
     if success is None:
         return None
 
-    # The HSE job verifies raw/bsee TXT files directly. For other jobs, a
-    # download in raw/ cannot stand in for a missing normalized table.
-    tables = []
-    download_only = manifest.get("job_name") == "hse_refresh"
-    for path in current_output_files(folder):
-        relative = path.relative_to(folder)
-        if download_only:
-            if relative.parts[:2] == ("raw", "bsee") and path.suffix == ".txt":
-                tables.append(path)
-        elif "raw" not in relative.parts[:-1] and path.suffix.lower() in TABLE_SUFFIXES:
-            tables.append(path)
+    files = current_output_files(folder)
+    if manifest.get("job_name") == "hse_refresh":
+        from worldenergydata.hse.acquirers.bsee_acquirer import BSEE_EXTRACT_DIRS
+
+        # The acquirer can leave an older group on disk after a failed download.
+        # Its verification counts direct TXT children of each extraction folder.
+        start = manifest.get("start_time")
+        started = _parse_datetime(start) if isinstance(start, str) else None
+        if started is None:
+            return None
+        groups = {folder / "raw/bsee" / name for name in BSEE_EXTRACT_DIRS.values()}
+        tables = [p for p in files if p.parent in groups and p.suffix == ".txt"]
+        if {p.parent for p in tables} != groups:
+            return None
+        first, last = started.timestamp(), success.timestamp()
+        if any(not first <= p.stat().st_mtime <= last for p in tables):
+            return None
+    else:
+        tables = [
+            p for p in files
+            if "raw" not in p.relative_to(folder).parts[:-1] and p.suffix.lower() in TABLE_SUFFIXES
+        ]
     counts = [table_rows(path) for path in tables]
     records = sum(counts)
     if records != updated or not all(counts):
