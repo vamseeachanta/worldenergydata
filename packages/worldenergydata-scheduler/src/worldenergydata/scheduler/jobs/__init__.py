@@ -18,6 +18,7 @@ from worldenergydata.scheduler.jobs.base import (
 _LAZY_EXPORTS = {
     "BoemLeaseRefreshJob": "worldenergydata.scheduler.jobs.boem_lease_refresh",
     "BrazilAnpRefreshJob": "worldenergydata.scheduler.jobs.brazil_anp_refresh",
+    "CanadaOffshoreRefreshJob": "worldenergydata.scheduler.jobs.canada_offshore_refresh",
     "BseeRefreshJob": "worldenergydata.scheduler.jobs.bsee_refresh",
     "CostReferenceRefreshJob": "worldenergydata.scheduler.jobs.cost_reference_refresh",
     "EiaUsRefreshJob": "worldenergydata.scheduler.jobs.eia_us_refresh",
@@ -52,6 +53,7 @@ __all__ = [
     "EiaUsRefreshJob",
     "HseSourcesRefreshJob",
     "BrazilAnpRefreshJob",
+    "CanadaOffshoreRefreshJob",
     "UkcsRefreshJob",
     "MetoceanRefreshJob",
     "LngTerminalsRefreshJob",

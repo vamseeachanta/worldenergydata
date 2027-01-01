@@ -140,10 +140,12 @@ class TestLoadConfig:
             "metocean_refresh",
             "brazil_anp_refresh",
             "ukcs_refresh",
+            "canada_offshore_refresh",
             "lng_terminals_refresh",
             "spain_cores_refresh",
         }
         assert {job["name"] for job in config.jobs} == expected_names
+        assert config.get_job_config("canada_offshore_refresh")["enabled"] is False
         expected_output_dirs = {
             "bsee_refresh": "data/modules/bsee",
             "hse_refresh": "data/modules/hse",
@@ -155,6 +157,7 @@ class TestLoadConfig:
             "metocean_refresh": "data/modules/metocean",
             "brazil_anp_refresh": "data/modules/brazil_anp",
             "ukcs_refresh": "data/modules/ukcs",
+            "canada_offshore_refresh": "data/modules/canada_offshore",
             "lng_terminals_refresh": "data/modules/lng_terminals",
             "spain_cores_refresh": "data/spain/cores",
         }
