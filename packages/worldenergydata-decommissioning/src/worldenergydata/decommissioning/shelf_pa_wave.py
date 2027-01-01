@@ -12,14 +12,20 @@ import pandas as pd
 from worldenergydata.decommissioning.cost_model import DecommissioningCostEstimator
 from worldenergydata.decommissioning.late_life import LateLifeIdentifier
 
-SHELF_MAX_WATER_DEPTH_FT = 1000.0  # BOEM deepwater begins at 1,000 ft
+SHELF_MAX_WATER_DEPTH_FT = 1000.0  # BOEM deepwater begins at 1,000 ft (unconfirmed)
 FT_PER_M = 3.280839895
 NO_HISTORY_BIN = "no_production_history"
+UNKNOWN_FINAL_MONTH_BIN = "unknown_final_month"
 _ATLAS_COLUMNS = ("FIELD_CODE", "WATER_DEPTH_AVG", "FIRST_PRODUCTION", "WELL_COUNT")
+_PRODUCTION_COLUMNS = ("year", "month", "oil_bbl")
 
 
 def _numeric_column(atlas: pd.DataFrame, name: str) -> pd.Series:
-    """Float column; NaN/None stay NaN; non-real, infinite or negative raise."""
+    """Float column; NaN/None/pd.NA stay NaN; non-real, infinite or negative raise.
+
+    Refused: booleans (also NumPy), timedelta (np.timedelta64 is a NumPy
+    integer, so it is named here), datetime, complex, masked and text values.
+    """
     col = atlas[name]
     for value in col:
         if (
@@ -28,9 +34,16 @@ def _numeric_column(atlas: pd.DataFrame, name: str) -> pd.Series:
             or (isinstance(value, float) and np.isnan(value))
         ):
             continue
-        if isinstance(value, (bool, np.bool_)) or not isinstance(value, numbers.Real):
+        if isinstance(value, (bool, np.bool_, np.timedelta64)) or not isinstance(
+            value, numbers.Real
+        ):
             raise TypeError(f"{name} must hold real numbers, got {value!r}")
-    out = col.astype("float64")
+    out = pd.Series(
+        [np.nan if v is None or v is pd.NA else v for v in col],
+        index=col.index,
+        dtype="float64",
+        name=name,
+    )
     if np.isinf(out).any() or (out < 0).any():
         raise ValueError(f"{name} must be finite and not negative")
     return out
@@ -41,21 +54,29 @@ def select_older_shelf_fields(
 ) -> pd.DataFrame:
     """Atlas rows on the shelf (< 1,000 ft) whose first atlas year is before a year.
 
-    Accepts FIELD_CODE plus WATER_DEPTH_AVG (ft), FIRST_PRODUCTION and WELL_COUNT
-    as non-negative real numbers or NaN/None, and an int or NumPy integer cutoff.
-    NaN depth or year drops the row.  The atlas starts at its first loaded year,
-    so a field may have produced before its FIRST_PRODUCTION.
+    Accepted domain: FIELD_CODE as non-blank text; WATER_DEPTH_AVG (ft),
+    FIRST_PRODUCTION and WELL_COUNT as finite non-negative real numbers
+    (NumPy integers and floats included) or NaN/None/pd.NA, WELL_COUNT whole;
+    the cutoff an int or NumPy integer.  Booleans, timedelta, datetime,
+    complex, masked and text values are refused (``_numeric_column``).
+    NaN depth or year drops the row.  The atlas starts at its first loaded
+    year, so a field may have produced before its FIRST_PRODUCTION.
     """
-    if isinstance(first_production_before, (bool, np.bool_)) or not isinstance(
-        first_production_before, numbers.Integral
-    ):
+    if isinstance(
+        first_production_before, (bool, np.bool_, np.timedelta64)
+    ) or not isinstance(first_production_before, numbers.Integral):
         raise TypeError("first_production_before must be an integer year")
     missing = [c for c in _ATLAS_COLUMNS if c not in atlas.columns]
     if missing:
         raise KeyError(f"atlas is missing columns: {missing}")
+    for code in atlas["FIELD_CODE"]:
+        if not isinstance(code, str) or not code.strip():
+            raise TypeError(f"FIELD_CODE must be non-blank text, got {code!r}")
     depth = _numeric_column(atlas, "WATER_DEPTH_AVG")
     first = _numeric_column(atlas, "FIRST_PRODUCTION")
-    _numeric_column(atlas, "WELL_COUNT")
+    wells = _numeric_column(atlas, "WELL_COUNT")
+    if not (wells.dropna() % 1 == 0).all():
+        raise ValueError("WELL_COUNT must be a whole number of wells")
     keep = (depth < SHELF_MAX_WATER_DEPTH_FT) & (first < int(first_production_before))
     return atlas.loc[keep].copy()
 
@@ -65,36 +86,84 @@ def bin_by_late_life(
 ) -> pd.DataFrame:
     """One row per field: LateLifeIdentifier bin plus well_p_and_a liability.
 
-    ``production`` maps str(FIELD_CODE) to a year/month/oil_bbl DataFrame.  The
-    bin is the screen trigger, or ``no_production_history``.  Liability is
-    WELL_COUNT x cost at the field depth; a NaN count or depth gives NaN, not 0.
+    Accepted domain: ``fields`` with unique non-blank text FIELD_CODE and
+    WATER_DEPTH_AVG (ft) / WELL_COUNT as in ``select_older_shelf_fields``
+    (the shelf limit is not re-checked: any depth given is priced).
+    ``production`` maps FIELD_CODE to a DataFrame with year and month
+    (whole, month 1-12, never missing) and oil_bbl (bbl, finite and not
+    negative, or NaN/None/pd.NA for a blank volume); all go through
+    ``_numeric_column``.
+
+    The bin is the screen trigger; ``no_production_history`` (flag None) when
+    there is no history or every volume is blank; ``unknown_final_month``
+    (flag None) when the last month is blank and no trigger fired, since the
+    idle test could not be run.  Liability is WELL_COUNT x cost at the field
+    depth; a NaN count or depth gives NaN, not 0.
     """
-    codes = [str(c) for c in fields["FIELD_CODE"]]
+    for code in fields["FIELD_CODE"]:
+        if not isinstance(code, str) or not code.strip():
+            raise TypeError(f"FIELD_CODE must be non-blank text, got {code!r}")
+    codes = list(fields["FIELD_CODE"])
+    if len(set(codes)) != len(codes):
+        raise ValueError("FIELD_CODE has duplicate rows; liability would double")
+    depth = _numeric_column(fields, "WATER_DEPTH_AVG")
+    wells = _numeric_column(fields, "WELL_COUNT")
+    if not (wells.dropna() % 1 == 0).all():
+        raise ValueError("WELL_COUNT must be a whole number of wells")
     if not all(isinstance(df, pd.DataFrame) for df in production.values()):
         raise TypeError("production values must be DataFrames")
-    screened = {c: production[c] for c in codes if c in production}
+    screened = {}
+    for c in codes:
+        if c not in production:
+            continue
+        df = production[c]
+        missing = [col for col in _PRODUCTION_COLUMNS if col not in df.columns]
+        if missing:
+            raise KeyError(f"production for {c!r} is missing columns: {missing}")
+        year = _numeric_column(df, "year")
+        month = _numeric_column(df, "month")
+        oil = _numeric_column(df, "oil_bbl")
+        if year.isna().any() or month.isna().any():
+            raise ValueError(f"production for {c!r} has a missing year or month")
+        if not ((year % 1 == 0).all() and (month % 1 == 0).all()) or not (
+            month.between(1, 12).all()
+        ):
+            raise ValueError(f"production for {c!r}: year/month must be whole, 1-12")
+        if oil.notna().any():
+            screened[c] = pd.DataFrame(
+                {"year": year, "month": month, "oil_bbl": oil}
+            ).reset_index(drop=True)
     results = {
         a.field_name: a
         for a in LateLifeIdentifier().screen_portfolio(screened, region="gom")
     }
     est = DecommissioningCostEstimator()
-    depth = _numeric_column(fields, "WATER_DEPTH_AVG")
-    wells = _numeric_column(fields, "WELL_COUNT")
     rows = []
     for code, wd_ft, n_wells in zip(codes, depth, wells):
         cost = est.estimate(
             "well_p_and_a", water_depth_m=wd_ft / FT_PER_M, region="gom"
         ).estimated_cost_musd
         a = results.get(code)
+        if a is None:
+            bin_, flag = NO_HISTORY_BIN, None
+        elif a.trigger == "none" and a.production_data_status != "available":
+            bin_, flag = UNKNOWN_FINAL_MONTH_BIN, None
+        else:
+            bin_, flag = a.trigger, bool(a.late_life_flag)
         rows.append(
             {
                 "field_code": code,
                 "water_depth_ft": wd_ft,
                 "well_count": n_wells,
-                "bin": a.trigger if a else NO_HISTORY_BIN,
-                "late_life_flag": bool(a.late_life_flag) if a else None,
+                "bin": bin_,
+                "late_life_flag": flag,
                 "cost_per_well_musd": cost,
                 "liability_musd": n_wells * cost,
             }
         )
-    return pd.DataFrame(rows)
+    out = pd.DataFrame(rows)
+    if not out.empty:  # keep True/False/None as Python objects, never np.bool_
+        out["late_life_flag"] = pd.Series(
+            [r["late_life_flag"] for r in rows], index=out.index, dtype=object
+        )
+    return out

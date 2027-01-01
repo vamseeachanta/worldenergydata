@@ -133,7 +133,7 @@ FAILURE_MECHANISMS: dict[str, Term] = {
         ),
         Term(
             "material_weld_or_equipment_failure",
-            "Material, weld or equipment failure (not further stated)",
+            "Material, weld or equipment failure",
         ),
         Term("incorrect_operation", "Incorrect operation (human factors)"),
         Term("other", "Other cause, as coded by the source"),

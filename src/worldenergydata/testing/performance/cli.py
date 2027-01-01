@@ -6,6 +6,8 @@ from pathlib import Path
 
 import click
 
+from worldenergydata.analysis.small_operator_screen.screen import _integer, _number
+
 from .analyzer import PerformanceAnalyzer
 from .dashboard import PerformanceDashboard
 from .database import PerformanceDatabase
@@ -45,7 +47,7 @@ def report(days, format, output):
 
 @cli.command()
 @click.option("--limit", default=10, help="Number of tests to show")
-@click.option("--days", help="Time window in days")
+@click.option("--days", type=click.IntRange(min=1), help="Time window in days")
 def slowest(limit, days):
     """Show slowest tests."""
     db = PerformanceDatabase()
@@ -70,9 +72,17 @@ def slowest(limit, days):
 @click.option(
     "--threshold", default=2.0, help="Standard deviations for regression detection"
 )
-@click.option("--days", default=7, help="Lookback period in days")
+@click.option(
+    "--days", type=click.IntRange(min=1), default=7, help="Lookback period in days"
+)
 def regressions(threshold, days):
-    """Detect performance regressions."""
+    """Detect regressions with a finite nonnegative threshold and positive whole days."""
+    try:
+        threshold = _number(threshold, "threshold")
+    except (TypeError, ValueError) as error:
+        raise click.BadParameter(str(error), param_hint="--threshold") from error
+    days = _integer(days, "days")
+
     db = PerformanceDatabase()
     analyzer = PerformanceAnalyzer(db)
 
@@ -92,9 +102,11 @@ def regressions(threshold, days):
         click.echo(
             f"   Recent: {reg['recent_avg']:.3f}s | Historical: {reg['historical_avg']:.3f}s"
         )
-        click.echo(
-            f"   Regression: {reg['regression_factor']:.2f}x slower ({reg['std_deviations']:.1f} std devs)"  # noqa: E501
-        )
+        factor = reg["regression_factor"]
+        deviations = reg["std_deviations"]
+        slowdown = f"{factor:.2f}x slower" if factor is not None else "N/A"
+        score = f"{deviations:.1f}" if deviations is not None else "N/A"
+        click.echo(f"   Regression: {slowdown} ({score} std devs)")
 
 
 @cli.command()
@@ -108,6 +120,10 @@ def analyze(test_name):
 
     if result["status"] == "no_data":
         click.echo(f"No data available for test: {test_name}")
+        return
+
+    if result["status"] == "no_valid_runs":
+        click.echo(f"No valid runs for test: {test_name}")
         return
 
     click.echo(f"Stability Analysis: {test_name}")
@@ -124,7 +140,12 @@ def analyze(test_name):
 
 
 @cli.command()
-@click.option("--workers", default=4, help="Number of parallel workers")
+@click.option(
+    "--workers",
+    type=click.IntRange(min=1),
+    default=4,
+    help="Number of parallel workers",
+)
 def parallel(workers):
     """Analyze parallelization efficiency."""
     db = PerformanceDatabase()
@@ -161,7 +182,9 @@ def dashboard(output):
 
 
 @cli.command()
-@click.option("--days", default=90, help="Days of history to keep")
+@click.option(
+    "--days", type=click.IntRange(min=1), default=90, help="Days of history to keep"
+)
 def cleanup(days):
     """Clean up old performance records."""
     db = PerformanceDatabase()

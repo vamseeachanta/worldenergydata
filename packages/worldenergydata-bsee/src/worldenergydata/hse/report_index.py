@@ -545,12 +545,13 @@ def match(index: Iterable[IndexRow], incidents: Sequence[Incident]) -> MatchResu
         if inc.lease:
             by_date_lease[(inc.date, inc.lease)].append(inc)
     result = MatchResult()
-    matched_keys: set[str] = set()
+    # Distinct investigations can share the equipment table's composite key.
+    matched: set[Incident] = set()
     for row in index:
         cands, basis, conf, reason = match_report(row, by_date_block, by_date_lease)
         if basis:
             inc = cands[0]
-            matched_keys.add(inc.key)
+            matched.add(inc)
             result.matches.append(
                 {
                     "incident_key": inc.key,
@@ -578,7 +579,7 @@ def match(index: Iterable[IndexRow], incidents: Sequence[Incident]) -> MatchResu
             )
     result.matches.sort(key=lambda m: (m["incident_key"], m["report_url"]))
     for inc in sorted(incidents, key=lambda i: i.key):
-        if inc.key not in matched_keys:
+        if inc not in matched:
             result.unmatched_incidents.append(
                 {
                     "incident_key": inc.key,
@@ -593,13 +594,8 @@ def match(index: Iterable[IndexRow], incidents: Sequence[Incident]) -> MatchResu
 
 def counts_by_year(incidents: Sequence[Incident], result: MatchResult) -> list[dict]:
     """Per incident year: incidents, incidents with a report link, and the share."""
-    linked = {m["incident_key"] for m in result.matches}
-    total, with_link = Counter(), Counter()
-    for inc in incidents:
-        if not inc.year:
-            continue
-        total[inc.year] += 1
-        with_link[inc.year] += inc.key in linked
+    total = Counter(inc.year for inc in incidents if inc.year)
+    with_link = total - Counter(row["incident_year"] for row in result.unmatched_incidents)
     return [
         {
             "year": int(y),

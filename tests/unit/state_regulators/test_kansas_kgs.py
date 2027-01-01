@@ -127,3 +127,64 @@ class TestCoverage:
         assert stats["wells_unmatched_in_wells_master"] == 1
         assert stats["test_year_range"] == [1997, 2005]
         assert stats["wells_by_field_top20"]["HUGOTON"] == 2
+
+
+def test_reordered_pressure_header_rejected(tmp_path):
+    path = tmp_path / "proration.txt"
+    path.write_text(
+        PRORATION_FIXTURE.replace(
+            "SHUT_IN_PRESS, WORKING_PRES", "WORKING_PRES, SHUT_IN_PRESS"
+        ).replace('"47.3","38.8"', '"38.8","47.3"')
+    )
+    with pytest.raises(ValueError, match="header"):
+        read_proration_pressures(path)
+
+
+@pytest.mark.parametrize("missing", [None, "  "])
+def test_missing_join_keys_rejected(proration, wells, missing):
+    tests = proration.iloc[1:2].assign(WELL_KID=missing)
+    master = wells.head(1).assign(KID=missing)
+    with pytest.raises(ValueError, match="WELL_KID"):
+        build_pressure_observations(tests, master, SETTINGS)
+    with pytest.raises(ValueError, match="KID"):
+        build_pressure_observations(proration, master, SETTINGS)
+
+
+def test_conflicting_master_depths_rejected(proration, wells):
+    duplicate = wells.head(1).assign(DEPTH=5600)
+    for rows in ([duplicate, wells], [wells, duplicate]):
+        with pytest.raises(ValueError, match="KID"):
+            build_pressure_observations(proration, pd.concat(rows), SETTINGS)
+    identical = pd.concat([wells, wells])
+    assert len(build_pressure_observations(proration, identical, SETTINGS)) == 4
+
+
+@pytest.mark.parametrize("depth", [True, float("inf")])
+def test_invalid_depth_has_no_gradient(proration, wells, depth):
+    obs = build_pressure_observations(
+        proration.iloc[1:2], wells.head(1).assign(DEPTH=depth), SETTINGS
+    )
+    assert len(obs) == 1
+    assert obs["gradient_psi_ft"].isna().all()
+    assert obs["gradient_method"].isna().all()
+
+
+def test_negative_pressure_cutoff_rejected(proration, wells):
+    with pytest.raises(ValueError, match="min_pressure_psig"):
+        build_pressure_observations(
+            proration, wells, dict(SETTINGS, min_pressure_psig=-1)
+        )
+
+
+def test_no_qualifying_year_range(proration, wells):
+    untested = proration.head(1)
+    obs = build_pressure_observations(untested, wells, SETTINGS)
+    assert obs.empty
+    assert build_coverage_stats(untested, obs, len(wells))["test_year_range"] is None
+
+
+def test_missing_test_year_rejected(proration, wells):
+    with pytest.raises(ValueError, match="YEAR"):
+        build_pressure_observations(
+            proration.iloc[1:2].assign(YEAR=pd.NA), wells, SETTINGS
+        )

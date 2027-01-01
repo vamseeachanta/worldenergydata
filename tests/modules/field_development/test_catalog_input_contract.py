@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.modules.field_development import catalog_test_support as support
 from tests.modules.field_development.test_catalog_integration import api as fixture_api
 from tests.modules.field_development.test_catalog_integration import (
     inputs as fixture_inputs,
@@ -247,3 +248,82 @@ def test_validation_helpers_obey_function_size_contract():
         for node in ast.walk(ast.parse(source)):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 assert node.end_lineno - node.lineno + 1 <= 50, (path.name, node.name)
+
+
+@pytest.fixture
+def public_catalog(api, inputs, tmp_path):
+    tables = support.evidence_tables(support.field_rows())
+    tables["sources"].append({"source_ref": "s2", "url": "https://example.org/s2"})
+    tables["milestone_observations"][0]["source_ref"] = "s2"
+    tables["field_observations"][1]["development"] = "Dalia"
+    for name, rows in tables.items():
+        replace_table(inputs, name, rows)
+    draft = api.build_integration(*inputs)
+    matrix = support.reviewed_matrix(draft)
+    candidate = next(
+        r for r in draft["crosswalk"] if r["origin_entity_id"] == "ao-dalia"
+    )
+    decision = dict(
+        candidate,
+        match_status="accepted",
+        approved_by=matrix[0]["reviewer"],
+        approval_ref="synthetic decision",
+    )
+    bundle = api.public_export(
+        api.build_integration(*inputs, decisions=[decision], eligibility=matrix)
+    )
+    out = tmp_path / "public"
+    api.write_bundle(bundle, out)
+    return bundle, out
+
+
+def assert_public_rejection(api, public_catalog):
+    bundle, out = public_catalog
+    support.tamper_persisted_bundle(api, bundle, out)
+    with pytest.raises(ValueError):
+        api.read_bundle(out, public_only=True)
+
+
+def test_field_evidence_must_be_its_own(api, public_catalog):
+    bundle, _ = public_catalog
+    entities = {e["origin_entity_id"]: e for e in bundle["entities"]}
+    entities["ao-dalia"]["evidence_record_id"] = entities["ao-cameia"][
+        "evidence_record_id"
+    ]
+    assert_public_rejection(api, public_catalog)
+
+
+def test_milestone_requires_its_cited_source(api, public_catalog):
+    bundle, _ = public_catalog
+    row = next(
+        r
+        for r in bundle["links"]["records"]
+        if r["table"] == "milestone_observations" and r["subject"] == "Dalia"
+    )
+    sources = api.CatalogEvidence(bundle).entity(row["entity_id"])["sources"]
+    assert [s["source_ref"] for s in sources] == ["s1", "s2"]
+    row["dependencies"] = [
+        d.replace(":sources:s2", ":sources:s1") for d in row["dependencies"]
+    ]
+    assert_public_rejection(api, public_catalog)
+
+
+@pytest.mark.parametrize("key,value", [("legacy_field_id", "1"), ("multiplicity", 1)])
+@pytest.mark.parametrize("target", ["crosswalk", "ledger"])
+def test_accepted_match_agrees_with_candidate_and_ledger(
+    api, public_catalog, key, value, target
+):
+    bundle, _ = public_catalog
+    row = next(r for r in bundle[target] if r["multiplicity"] == 2)
+    row[key] = value
+    if target == "ledger" and key == "multiplicity":
+        bundle["manifest"]["legacy_row_count"] -= 1
+    assert_public_rejection(api, public_catalog)
+
+
+def test_relationship_requires_calendar_day(api, public_catalog):
+    bundle, _ = public_catalog
+    bundle["relationships"][0].update(
+        predicate="hosted_by", date_precision="day", effective_date="2025-02-29"
+    )
+    assert_public_rejection(api, public_catalog)

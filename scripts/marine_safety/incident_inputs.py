@@ -16,6 +16,8 @@ from pathlib import Path
 import pandas as pd
 from requests import HTTPError, RequestException, get
 
+from worldenergydata.common.validation import EnumRule
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST = REPO_ROOT / "config/marine_safety_input_manifest.json"
 UNKNOWN = "NOT_EVALUATED"
@@ -73,6 +75,7 @@ REQUIRED_COLUMNS = {
         "Numberdeaths",
     },
 }
+SOURCE_ID = EnumRule("source_id", set(REQUIRED_COLUMNS))
 
 
 def sha256(path):
@@ -84,30 +87,93 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def read_source(path, source_id):
-    frame = pd.read_csv(path, encoding="utf-8-sig", low_memory=False)
+def read_source(path: str | Path, source_id: str) -> pd.DataFrame:
+    """Read a nonempty local CSV path for canadian_tsb or dlp_historical."""
+    if not isinstance(source_id, str) or not SOURCE_ID.validate(source_id).is_valid:
+        raise ValueError("Unknown incident source")
+    if not isinstance(path, (str, Path)) or not Path(path).is_file():
+        raise ValueError("Expected a local incident CSV path")
+    # A blank in a column of YYYYMMDD dates must not turn the rest into floats.
+    frame = pd.read_csv(
+        path,
+        encoding="utf-8-sig",
+        low_memory=False,
+        dtype={"OccDate": "string", "Date": "string"},
+    )
     missing = REQUIRED_COLUMNS[source_id] - set(frame.columns)
     if missing:
         raise ValueError(f"Required columns missing for {source_id}: {sorted(missing)}")
+    if frame.empty:
+        raise ValueError(f"Incident input has no records: {source_id}")
     return frame
 
 
-def normalize(frame, source_id):
-    """Normalize the two public schemas without deduplication or date filtering."""
+def normalize(frame: pd.DataFrame, source_id: str) -> pd.DataFrame:
+    """Normalize a Canadian TSB or historical DLP CSV frame from read_source.
+
+    Keep every row. Accept YYYY-MM-DD, YYYYMMDD and month-first M/D/YY or
+    M/D/YYYY text with an optional local time after T or spaces/tabs:
+    H:MM[:SS[.f]] with optional AM/PM, or compact 24-hour HHMM or
+    HHMMSS[.f] (20200131T235959). A clock may end in Z, ±HH, ±HHMM or
+    ±HH:MM. Offset hours are 00-23. Minutes and seconds are 00-59. Keep the written local day.
+    YY 69-99 is 19YY and 00-68 is 20YY. Every other value, including
+    non-text, a clock with no date, month 13, hour 24 and second 60, has no
+    incident month. Missing casualty counts remain unknown.
+    """
+    if not isinstance(frame, pd.DataFrame):
+        raise ValueError("Expected an incident DataFrame")
+    if not isinstance(source_id, str) or not SOURCE_ID.validate(source_id).is_valid:
+        raise ValueError("Unknown incident source")
     tsb = source_id == "canadian_tsb"
 
     def column(name, default=""):
         return frame[name].fillna(default) if name in frame else default
 
     def number(name):
-        return pd.to_numeric(column(name, 0), errors="raise")
+        return pd.to_numeric(frame.get(name, float("nan")), errors="raise")
+
+    dates = frame["OccDate" if tsb else "Date"]
+    text = dates.where(dates.map(lambda value: isinstance(value, str))).astype("string")
+    # Require a written day. Keep the local clock and drop any offset, because
+    # converting to UTC can move the incident into a different month.
+    part = text.str.extract(
+        r"^\s*(?:(?P<y>\d{4})-(?P<m>\d{1,2})-(?P<d>\d{1,2})"
+        r"|(?P<cy>\d{4})(?P<cm>\d{2})(?P<cd>\d{2})"
+        r"|(?P<um>\d{1,2})/(?P<ud>\d{1,2})/(?P<uy>\d{4}|\d{2}))"
+        r"(?:(?:[Tt]|[ \t]+)(?:(?P<H>\d{1,2}):(?P<M>[0-5]\d)"
+        r"(?::(?P<S>[0-5]\d)(?:[.,](?P<f>\d+))?)?"
+        r"(?:\s*(?P<p>[AaPp])\.?[Mm]\.?)?"
+        # Compact 24-hour clock: HHMM or HHMMSS[.f], as in 20200131T235959.
+        r"|(?P<cH>[01]\d|2[0-3])(?P<cM>[0-5]\d)"
+        r"(?:(?P<cS>[0-5]\d)(?:[.,](?P<cf>\d+))?)?)"
+        r"(?:[Zz]|\s*[+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?)?)?\s*$"
+    )
+    short = part["uy"].str.len().eq(2)
+    pivot = part["uy"].where(~short, part["uy"].astype("Int64").lt(69).map(
+        {True: "20", False: "19"}, na_action="ignore"
+    ) + part["uy"])
+    year = part["y"].fillna(part["cy"]).fillna(pivot)
+    month = part["m"].fillna(part["cm"]).fillna(part["um"])
+    day = part["d"].fillna(part["cd"]).fillna(part["ud"])
+    for name in "HMSf":
+        part[name] = part[name].fillna(part["c" + name])
+    # A 12-hour clock needs hour 1-12; anything else becomes 99 and fails.
+    hour = part["H"].fillna("0").astype("Int64")
+    meridiem = part["p"].str.lower()
+    twelve = hour.mod(12) + meridiem.eq("p").astype("Int64") * 12
+    hour = hour.where(meridiem.isna(), twelve.where(hour.between(1, 12), 99))
+    local = (
+        year + "-" + month + "-" + day + " " + hour.astype("string") + ":"
+        + part["M"].fillna("00") + ":" + part["S"].fillna("00") + "."
+        + part["f"].fillna("0").str[:6]
+    )
+    # One strict format checks every field: month 13 or day 32 has no month.
+    stamp = pd.to_datetime(local, errors="coerce", format="%Y-%m-%d %H:%M:%S.%f")
 
     return pd.DataFrame(
         {
             "incident_id": column("OccID" if tsb else "BARDID"),
-            "date": pd.to_datetime(
-                column("OccDate" if tsb else "Date"), errors="coerce", format="mixed"
-            ),
+            "date": stamp,
             "vessel_name": "",
             "description": column("Summary" if tsb else "Redactednarrative"),
             "severity": column("OccClassDisplayEng", "Unknown") if tsb else "Unknown",
@@ -385,8 +451,6 @@ def record_manual_input(raw_dir, source_id, download, retrieved_utc, manifest_pa
         raise ValueError("Retrieval time must be ISO 8601 UTC")
     manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
     frame = read_source(download, source_id)
-    if frame.empty:
-        raise ValueError(f"Manual input has no records: {source_id}")
     source = next(s for s in manifest["sources"] if s["id"] == source_id)
     digest = sha256(download)
     relative = Path("sha256") / digest / Path(source["path"]).name
@@ -470,8 +534,8 @@ remain unverified; they are not results of this public-input run.</p>
 <p>Method: concatenate public records without deduplication or date filtering;
 remove missing, empty and whitespace-only descriptions; select foundering rows
 by case-insensitive founder|capsiz|sinking in the incident type; select fatal
-incident rows by deaths greater than zero. Missing death counts are treated as
-zero for selection, so unreported deaths cannot be counted. Counts are records,
+incident rows by deaths greater than zero. Missing death and injury counts
+remain unknown. Only reported deaths enter fatality statistics. Counts are records,
 not unique global events. Hatch detection and detailed charts remain unverified.</p>
 </section>"""
 

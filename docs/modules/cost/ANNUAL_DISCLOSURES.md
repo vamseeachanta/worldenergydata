@@ -16,8 +16,8 @@ project records retain the original amount, currency, magnitude and wording.
 Import `OperatorDisclosureRecord`, `ScopeType`, `FilingType`,
 `NormalizedMetricName` and `load_operator_disclosures_dataset` from
 `worldenergydata.cost.data_collection`. The cost package's root exports are
-unchanged. Implementation lives under the cost workspace member's
-`src/worldenergydata/cost/data_collection/` directory.
+unchanged. Implementation lives under
+`packages/worldenergydata-cost/src/worldenergydata/cost/data_collection/`.
 
 The record requires:
 

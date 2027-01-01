@@ -68,10 +68,17 @@ includes coordinate maps; it is not a netCDF file.
 ## Fetching a planned subset and recording its hash
 
 `fetch_crm_subset` executes one URL from `plan_crm_subset` and writes the body to
-a new file outside the repository. It accepts only `crm_vol*.nc.ascii?` requests
-on the catalogued OPeNDAP endpoint, refuses redirects and non-200 replies, stops
-once the caller's `max_bytes` budget is exceeded, never replaces an existing file,
-and requires the body to begin with a DAP2 ASCII `Dataset {` header.
+a new file; the caller should choose a path outside the repository. It accepts
+only `crm_vol*.nc.ascii?` requests on the catalogued OPeNDAP endpoint, refuses
+redirects and non-200 replies, stops once the caller's `max_bytes` budget is
+exceeded, never replaces an existing file, and requires the body to begin with
+`Dataset {`.
+
+That header check is specific to NOAA's THREDDS server, whose ASCII reply opens
+with the request's DDS ([recorded reply][reply], accessed 2026-12-25). It is not
+a DAP2 rule: the [OPeNDAP User Guide, section 4.3.1][guide] says its ASCII
+response carries no DDS. A server that answers in the guide's form is refused,
+so the check fails closed rather than passing a wrong body.
 
 ```python
 import json
@@ -96,10 +103,14 @@ proves which bytes were received, not their datum, sign or suitability.
 - No geographic bounding-box conversion, retry or resumable cache is included. Source resolution is not treated as a navigation or design tolerance.
 - Vertical datum, elevation sign, missing values and suitability remain
   `NOT_EVALUATED`. The planner does not convert elevations to positive depths.
-- No recorded NOAA subset or its hash is in the repository yet (issue #935).
+- One recorded NOAA reply, the volume 3 `z[0:1:1][0:1:1]` ASCII subset, is kept
+  with its receipt in `tests/fixtures/coastal_relief/` for offline tests
+  (issue #935). Only volume 3 was fetched; other volumes and later THREDDS
+  releases are not confirmed to keep the DDS-first form.
 - A later reader must qualify these conventions before integrating CRM with
   `bathymetry_grid.py`, whose current netCDF reader expects different variables.
 
 [catalog]: https://www.ngdc.noaa.gov/thredds/catalog/crm/catalog.xml
 [dds]: https://www.ngdc.noaa.gov/thredds/dodsC/crm/crm_vol3.nc.dds
 [guide]: https://opendap.github.io/documentation/UserGuideComprehensive.html
+[reply]: https://www.ngdc.noaa.gov/thredds/dodsC/crm/crm_vol3.nc.ascii?z%5B0:1:1%5D%5B0:1:1%5D

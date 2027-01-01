@@ -7,7 +7,7 @@
       416
     ],
     "title": "Seasonal intervention risk windows \u2014 hurricane season x WAR x operations",
-    "generated_at": "2026-12-24T22:53:38Z",
+    "generated_at": "2026-12-25T12:22:06Z",
     "date": "2026-07-05",
     "descriptive_only": true,
     "statistical_significance_claimed": false
@@ -318,6 +318,7 @@
   "metocean_overlay": {
     "source": "data/modules/metocean/first_set_percentiles.csv",
     "source_note": "NOAA NDBC historical standard meteorological archives (https://www.ndbc.noaa.gov/historical_data.shtml), GoM buoys; public domain.",
+    "rounding": "ROUND_HALF_UP to 0.01 m from the exact decimal mean",
     "stations": [
       "42001",
       "42002",
@@ -342,7 +343,7 @@
       {
         "month": 3,
         "label": "Mar",
-        "hs_p50_m": 1.1724999999999999,
+        "hs_p50_m": 1.1725,
         "hs_p90_m": 2.2875,
         "station_count": 4
       },
@@ -384,8 +385,8 @@
       {
         "month": 9,
         "label": "Sep",
-        "hs_p50_m": 0.6950000000000001,
-        "hs_p90_m": 1.6749999999999998,
+        "hs_p50_m": 0.695,
+        "hs_p90_m": 1.675,
         "station_count": 4
       },
       {
@@ -410,7 +411,7 @@
         "station_count": 4
       }
     ],
-    "hs_p50_m_in_season_mean": 0.7845833333333334,
+    "hs_p50_m_in_season_mean": 0.7845833333333333,
     "hs_p50_m_off_season_mean": 1.1404166666666666
   }
 }

@@ -34,7 +34,8 @@ logger = logging.getLogger(__name__)
 def _row_names(row: dict) -> set[str]:
     """Normalised text names of a row; any non-text value is no name.
 
-    Hull enrichment turns a missing name into NaN, so only ``str`` values
+    The drilling frame turns a contractor row's missing RIG_NAME into NaN
+    (packaged bsee_war rows carry both names), so only ``str`` values
     count (the rule quality.merge_readiness uses): NaN, None, numbers,
     booleans, dates and other types never mark a rig as kept.
     """
@@ -154,7 +155,14 @@ def main() -> int:
 
     if drilling and not args.allow_drop:
         # #407: a vendor-only run once replaced 2,211 rigs with 48.
-        dropped = dropped_named_rigs(curated_dir / "drilling_rigs.csv", drilling)
+        csv_path = curated_dir / "drilling_rigs.csv"
+        if not csv_path.is_file() and csv_path.with_suffix(".parquet").exists():
+            logger.error(
+                "Cannot check existing drilling_rigs.parquet for dropped rigs. "
+                "Restore drilling_rigs.csv or pass --allow-drop."
+            )
+            return 1
+        dropped = dropped_named_rigs(csv_path, drilling)
         if dropped:
             logger.error(
                 "Refusing to write drilling_rigs: %d named rigs in the current "

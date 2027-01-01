@@ -160,12 +160,12 @@ def test_drill_card_badge_uses_same_benchmark_result():
     field = {"display_name": "Example"}
     result = builder.facts_to_well(well, field, drilling_rows=_rows())
     card = result["cards"][0]
-    assert card["badge"] == "Days vs depth · 2.0× fitted"
+    assert card["badge"] == "Days vs depth · 2.00× fitted"
     assert "descriptive" in " ".join(card["li"])
     assert result["drilling_benchmark"]["fitted_days"] == pytest.approx(30)
     page = builder.render(result)
     assert 'class="benchmark-badge"' in page
-    assert "2.0× fitted" in page
+    assert "2.00× fitted" in page
     json.dumps(result, allow_nan=False)
 
 
@@ -251,7 +251,7 @@ def test_generator_reads_saved_cohort_and_writes_badge(tmp_path, monkeypatch):
     )
     builder.main()
     page = (tmp_path / "example_A_well.html").read_text(encoding="utf-8")
-    assert "Days vs depth · 2.0× fitted" in page
+    assert "Days vs depth · 2.00× fitted" in page
     assert '"peer_count": 2' in page
     assert '"fitted_days": 30.0' in page
     assert (tmp_path / "index.html").is_file()

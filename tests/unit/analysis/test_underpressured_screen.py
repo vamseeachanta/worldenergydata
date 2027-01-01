@@ -8,6 +8,7 @@ import pytest
 
 from worldenergydata.analysis.underpressured_screen.observations import (
     load_observations,
+    normalize_observations,
 )
 from worldenergydata.analysis.underpressured_screen.screen import (
     TIER_MILD,
@@ -41,6 +42,116 @@ def make_observations(rows):
         "source_name": "kansas_kgs_proration",
     }
     return pd.DataFrame([{**defaults, **row} for row in rows])
+
+
+def _texas_wells(**columns):
+    frame = pd.DataFrame(
+        {
+            "api14": ["a"],
+            "field_name": "Synthetic",
+            "test_year": 2021,
+            "pressure_kind": "BHP_measured",
+            "pressure_psia": 1000,
+            "reference_depth_ft": 4000,
+            "usable_for_virgin_pressure_proxy": True,
+            **columns,
+        }
+    )
+    normalized = normalize_observations(
+        frame,
+        {
+            "schema": "texas_rrc_pressure_v1",
+            "name": "synthetic",
+            "state": "TX",
+            "era": "test",
+            "require_usable_proxy": True,
+        },
+    )
+    return earliest_per_well(
+        classify_tiers(estimate_bhp(normalized, BHP_SETTINGS), TIERS)
+    )
+
+
+@pytest.mark.parametrize(
+    "flag", ["is_earliest_observation_for_well", "usable_for_virgin_pressure_proxy"]
+)
+def test_nullable_numeric_flags_select_severe_pressure(flag):
+    wells = _texas_wells(
+        api14=["a", "a", "b"], pressure_psia=[2000, 1000, 2000], **{flag: [0, 1, None]}
+    )
+    selected = wells.set_index("well_key").loc["a"]
+    assert selected["bhp_gradient_psi_ft"] == 0.25
+    assert selected["pressure_tier"] == TIER_SEVERE
+
+
+@pytest.mark.parametrize(
+    "column,value",
+    [
+        ("pressure_psia", -99),
+        ("pressure_psia", 0),
+        ("pressure_psia", True),
+        ("reference_depth_ft", True),
+        ("api14", ""),
+        ("api14", "   "),
+        ("api14", None),
+    ],
+)
+def test_invalid_measurement_or_identity_cannot_pass_participation(column, value):
+    wells = _texas_wells(**{column: [value]})
+    gate = run_participation_gate(wells, {"required_states": {"TX": {"min_wells": 1}}})
+    assert gate["states"]["TX"]["well_count"] == 0
+    assert not gate["passed"]
+
+
+@pytest.mark.parametrize("year", [0, 2020.5, True, "invalid", None])
+def test_invalid_year_cannot_preempt_valid_history(year):
+    wells = _texas_wells(
+        api14=["a", "a"], test_year=[year, 2021], pressure_psia=[1000, 2000]
+    )
+    assert wells["test_year"].tolist() == [2021]
+    assert wells["bhp_gradient_psi_ft"].tolist() == [0.5]
+
+
+@pytest.mark.parametrize(
+    "column,value",
+    [
+        ("test_year", 2021),
+        ("test_year", np.int32(2021)),
+        ("reference_depth_ft", 4000),
+        ("reference_depth_ft", np.int32(4000)),
+    ],
+)
+def test_categorical_year_or_depth_is_screened(column, value):
+    """One-value Parquet partitions read back as categorical columns.
+
+    1,000 psia / 4,000 ft = 0.25 psi/ft, below the 0.35 mild limit: severe.
+    """
+    wells = _texas_wells(**{column: pd.Categorical([value])})
+    assert wells["test_year"].tolist() == [2021]
+    assert wells["bhp_gradient_psi_ft"].tolist() == [0.25]
+    assert wells["pressure_tier"].tolist() == [TIER_SEVERE]
+
+
+@pytest.mark.parametrize("column", ["test_year", "reference_depth_ft", "pressure_psia"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        np.bool_(True),
+        np.timedelta64(2021, "D"),
+        np.datetime64("2021-01-01"),
+        complex(2021, 0),
+        np.ma.masked,
+        None,
+        np.nan,
+        "2021",
+        "malformed",
+    ],
+)
+def test_categorical_and_object_inputs_refuse_nonreal_values(column, value):
+    assert _texas_wells(**{column: pd.Series([value], dtype=object)}).empty
+    if value is not np.ma.masked:  # pandas cannot hash a masked constant
+        assert _texas_wells(**{column: pd.Categorical([value])}).empty
 
 
 class TestEstimateBhp:
@@ -627,3 +738,113 @@ output:
         assert (
             pd.read_parquet(output_dir / "well_screen_earliest.parquet").shape[0] == 2
         )
+
+
+def _observation(**changes):
+    return (
+        dict(
+            well_key="w1",
+            field="A",
+            test_year=2024,
+            screen_observation_priority=0,
+            pressure_kind="BHP_measured",
+            pressure_psia=1200,
+            reference_depth_ft=5000,
+        )
+        | changes
+    )
+
+
+def _selected(*rows):
+    return earliest_per_well(
+        classify_tiers(estimate_bhp(make_observations(rows), BHP_SETTINGS), TIERS)
+    )
+
+
+def _severe_gate(wells):
+    ranking = rank_fields(wells, {"min_wells_per_field": 1})
+    gate = {"required_fields_in_top10": ["A"], "required_tier": TIER_SEVERE}
+    return run_validation_gate(apply_field_tier(ranking, TIERS), gate)
+
+
+def test_first_date_within_year_and_priority_decides_gate():
+    wells = _selected(
+        _observation(test_date="2024-12-01"),
+        _observation(test_date=pd.Timestamp("2024-01-01"), pressure_psia=2500),
+    )
+    assert wells.loc[0, "bhp_gradient_psi_ft"] == 0.5
+    assert not _severe_gate(wells)["passed"]
+
+
+def test_unmatched_observation_cannot_borrow_later_field():
+    wells = _selected(
+        _observation(test_year=2023, field=None), _observation(pressure_psia=2500)
+    )
+    assert pd.isna(wells.loc[0, "field"])
+    assert not _severe_gate(wells)["fields"]["A"]["in_top10"]
+
+
+def test_padded_shut_in_kind_gets_correction_and_vacuum_check():
+    wells = _selected(
+        _observation(pressure_kind="WHP_shut_in ", pressure_psia=2000),
+        _observation(well_key="w2", pressure_kind=" WHP_shut_in", pressure_psia=30),
+    )
+    assert wells.loc[0, "bhp_psia_est"] == pytest.approx(2262.57, abs=0.01)
+    assert wells.loc[0, "pressure_tier"] == TIER_NORMAL
+    assert wells.loc[1, "near_vacuum"]
+
+
+@pytest.mark.parametrize("kind", [None, "unknown"])
+def test_unrecognized_pressure_kind_is_ineligible(kind):
+    assert _selected(_observation(pressure_kind=kind)).empty
+
+
+@pytest.mark.parametrize("pressure", [-10, 0, True, np.bool_(True), "100", "unknown"])
+def test_invalid_absolute_pressure_is_ineligible(pressure):
+    assert _selected(_observation(pressure_psia=pressure)).empty
+
+
+@pytest.mark.parametrize(
+    "key,value", [("z_avg", 0), ("gas_sg", -1), ("t_avg_rankine", np.inf)]
+)
+def test_invalid_gas_settings_are_rejected(key, value):
+    obs = make_observations([_observation(pressure_kind="WHP_shut_in")])
+    with pytest.raises(ValueError, match=key):
+        estimate_bhp(obs, BHP_SETTINGS | {key: value})
+
+
+def test_nonfinite_gas_estimate_is_ineligible():
+    obs = make_observations([_observation(pressure_kind="WHP_shut_in")])
+    estimated = estimate_bhp(obs, BHP_SETTINGS | {"z_avg": 0.0001})
+    assert estimated.loc[0, "bhp_method"] == "NOT_EVALUATED"
+    assert earliest_per_well(estimated).empty
+
+
+@pytest.mark.parametrize("mild", [np.nan, 0, 0.433, 0.5])
+def test_invalid_gradient_thresholds_rejected_at_both_levels(mild):
+    tiers = TIERS | {"mild_underpressure_min": mild}
+    with pytest.raises(ValueError):
+        classify_tiers(
+            estimate_bhp(make_observations([_observation()]), BHP_SETTINGS), tiers
+        )
+    with pytest.raises(ValueError):
+        apply_field_tier(pd.DataFrame({"median_gradient_psi_ft": [0.4]}), tiers)
+
+
+@pytest.mark.parametrize("minimum", [0.5, False, True])
+def test_participation_requires_integer_minimum(minimum):
+    with pytest.raises(ValueError, match="min_wells"):
+        run_participation_gate(
+            _selected(_observation()),
+            {"required_states": {"TX": {"min_wells": minimum}}},
+        )
+
+
+@pytest.mark.parametrize("key", ["", "   "])
+def test_blank_keys_cannot_satisfy_participation(key):
+    gate = {"required_states": {"KS": {"min_wells": 1}}}
+    wells = _selected(_observation(well_key=key))
+    assert wells.empty
+    assert not run_participation_gate(
+        make_observations([_observation(well_key=key)]), gate
+    )["passed"]

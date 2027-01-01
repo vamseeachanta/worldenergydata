@@ -88,6 +88,57 @@ def test_published_card_uses_the_factored_requirement(asset, life, relation, req
     assert f"{relation} the required {required} yr" in html
 
 
+@pytest.mark.parametrize("chain_id", ["MC-CH-R5-ST-222", "MC-CH-R4-SL-120"])
+def test_mooring_rejects_stud_link_substitutes(monkeypatch, tmp_path, chain_id):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts/demo"))
+    import _mooring_live as bridge
+
+    catalog = tmp_path / "chains.csv"
+    catalog.write_text(
+        "COMPONENT_ID,COMPONENT_TYPE,LINK_TYPE,MBL_KN\n"
+        f"{chain_id},chain,stud-link,41383\n"
+    )
+    with pytest.raises(RuntimeError, match=bridge.REPRESENTATIVE_CHAIN_ID):
+        bridge.pick_chain_component(catalog)
+
+
+def test_mooring_selects_from_the_production_catalog(monkeypatch, tmp_path):
+    """Replay the selector on the catalog this branch ships (#2490).
+
+    Of 360 chain rows, one is MC-CH-R4-SL-120: studless, 0.0274 x 120^2 x
+    (44 - 0.08 x 120) = 13,572.864 kN, so 13,573 kN (IACS UR W22 Rev.6 Table 5).
+    The largest break load is the stud-link R5 222 mm row, 0.0320 x 222^2 x
+    (44 - 0.08 x 222) = 41,382.789 kN, the row the old fallback picked. With
+    the representative row removed, the production catalog is refused.
+    """
+    monkeypatch.syspath_prepend(str(ROOT / "scripts/demo"))
+    import _mooring_live as bridge
+
+    with open(bridge.COMPONENTS, newline="") as fh:
+        header = fh.readline()
+        rows = fh.readlines()
+    chains = [r for r in rows if r.split(",")[1] == "chain"]
+    assert len(chains) == 360
+    row = bridge.pick_chain_component()
+    assert (row["COMPONENT_ID"], row["LINK_TYPE"], row["GRADE"]) == (
+        "MC-CH-R4-SL-120",
+        "studless",
+        "R4",
+    )
+    assert float(row["SIZE_MM"]) == 120
+    assert float(row["MBL_KN"]) == round(0.0274 * 120**2 * (44 - 0.08 * 120)) == 13573
+    assert sum(r.startswith("MC-CH-R4-SL-120,") for r in rows) == 1
+    largest = max(chains, key=lambda r: float(r.split(",")[4]))
+    assert largest.startswith("MC-CH-R5-ST-222,chain,,222,41383,")
+    assert ",stud-link," in largest
+    catalog = tmp_path / "without_representative.csv"
+    catalog.write_text(
+        header + "".join(r for r in rows if not r.startswith("MC-CH-R4-SL-120,"))
+    )
+    with pytest.raises(RuntimeError, match="missing studless chain MC-CH-R4-SL-120"):
+        bridge.pick_chain_component(catalog)
+
+
 def test_published_mooring_life_matches_the_hand_calculation(tmp_path):
     """Work the published life from the inputs the bridge sends to the solver.
 
@@ -241,6 +292,44 @@ def test_placeholder_cannot_replace_the_published_card(monkeypatch, tmp_path, as
     with pytest.raises(SystemExit) as stop:
         generator.main(["--illustrative"])
     assert stop.value.code != 0
+
+
+@ASSETS
+def test_placeholder_cannot_replace_other_card(monkeypatch, tmp_path, asset):
+    fixture = (
+        FIXTURE
+        if asset == "mooring"
+        else FIXTURE.with_name("bsee_riser_pressure_sample.txt")
+    )
+    generator = _generator(monkeypatch, asset, fixture)
+    monkeypatch.setattr(sys.modules["_card_output"], "REPO", tmp_path)
+    other = "mooring" if asset == "riser" else "riser"
+    card = tmp_path / f"reports/hse/{other}-fatigue-grounded-card.html"
+    card.parent.mkdir(parents=True)
+    card.write_bytes(b"published card")
+    with pytest.raises(SystemExit) as stop:
+        generator.main(["--illustrative", "--out", str(card)])
+    assert stop.value.code == 2
+    assert card.read_bytes() == b"published card"
+
+
+def test_riser_corrosion_sensitivity(monkeypatch):
+    analysis = _analysis(monkeypatch, "riser", 3828)
+    page = ROOT / "reports/hse/riser-fatigue-grounded-card.html"
+    for text in (analysis.basis, page.read_text(encoding="utf-8")):
+        assert "assumed seawater free-corrosion sensitivity" in text
+        assert "64 yr" in text
+        assert "bore fluid is unknown" in text
+
+
+def test_riser_weld_assumptions(monkeypatch):
+    analysis = _analysis(monkeypatch, "riser", 3828)
+    page = ROOT / "reports/hse/riser-fatigue-grounded-card.html"
+    for text in (analysis.method + analysis.basis, page.read_text(encoding="utf-8")):
+        assert "assumed F1/F3 offset boundary" in text
+        assert "SCF 1.0 is unverified" in text
+        assert "wave SCF of 1.15" in text
+        assert "Table 2-4" not in text
 
 
 def test_good_live_run_replaces_the_card(monkeypatch, tmp_path):

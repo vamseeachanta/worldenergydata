@@ -1,0 +1,1 @@
+- cost.timeseries (#844): EIA Table 5 Gulf of Mexico platform operating costs for 1994-2005, derived as 1976 dollars x index (1976=100) / 100 to the nearest 100 dollars, 60 rows at medium confidence; the method reproduces the printed 2006-2009 dollars on all five platforms.

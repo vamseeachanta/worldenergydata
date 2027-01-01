@@ -494,3 +494,66 @@ def test_unreported_current_inventory_unit_is_a_gap(inputs, policy):
     result = build_operator_registry(production, pd.concat([wells, extra]), policy)
     assert not result.registry.iloc[0].usable_last12
     assert result.quality["unmatched_well_units"] == 1
+
+
+def _landed_inputs(inputs, tmp_path):
+    production, wells = inputs
+    p, w = tmp_path / "production.csv", tmp_path / "wells.csv"
+    production.to_csv(p, index=False)
+    wells.to_csv(w, index=False)
+    return p, w
+
+
+@pytest.mark.parametrize("victim", ["production", "wells"])
+def test_loader_rejects_input_changed_during_parse(
+    inputs, tmp_path, monkeypatch, victim
+):
+    """A file rewritten after its bytes were parsed fails closed (#1048)."""
+    from worldenergydata.common.input_snapshot import InputIntegrityError
+    from worldenergydata.texas_rrc.operators import io as operator_io
+
+    p, w = _landed_inputs(inputs, tmp_path)
+    target = p if victim == "production" else w
+    original = operator_io.normalize_input_columns
+
+    def mutate_then_normalize(frame):
+        target.write_bytes(target.read_bytes() + b"\n")
+        return original(frame)
+
+    monkeypatch.setattr(operator_io, "normalize_input_columns", mutate_then_normalize)
+    with pytest.raises(InputIntegrityError) as caught:
+        load_operator_inputs(p, w)
+    assert caught.value.reason == "changed"
+    assert caught.value.identity == victim
+
+
+def test_loader_digest_is_of_parsed_bytes(inputs, tmp_path):
+    """Both recorded digests equal SHA-256 of the bytes that were parsed."""
+    p, w = _landed_inputs(inputs, tmp_path)
+    loaded = load_operator_inputs(p, w)
+    assert [item["sha256"] for item in loaded.provenance] == [
+        hashlib.sha256(path.read_bytes()).hexdigest() for path in (p, w)
+    ]
+    assert [item["source_id"] for item in loaded.provenance] == [
+        "production_pdq",
+        "wellbore_query",
+    ]
+    assert loaded.production.operator_no.iloc[0] == "001"
+
+
+def test_loader_missing_input_is_reported(inputs, tmp_path):
+    from worldenergydata.common.input_snapshot import InputIntegrityError
+
+    p, w = _landed_inputs(inputs, tmp_path)
+    with pytest.raises(InputIntegrityError) as caught:
+        load_operator_inputs(p, tmp_path / "absent.csv")
+    assert (caught.value.reason, caught.value.identity) == ("unreadable", "wells")
+
+
+@pytest.mark.parametrize("bad", [None, True, 3, 1.5, b"production.csv"])
+def test_loader_refuses_non_path_inputs(inputs, tmp_path, bad):
+    _, w = _landed_inputs(inputs, tmp_path)
+    with pytest.raises(TypeError):
+        load_operator_inputs(bad, w)
+    with pytest.raises(TypeError):
+        load_operator_inputs(w, bad)

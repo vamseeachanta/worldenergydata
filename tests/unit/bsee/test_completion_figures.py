@@ -2,6 +2,7 @@
 
 import csv
 import json
+import math
 import os
 import re
 import subprocess
@@ -201,18 +202,25 @@ def article_width_failures(root):
     family = root.get("font-family") or root.get("style") or ""
     if not family.rstrip(" ;").endswith("sans-serif"):
         failures.append(f"font-family without generic sans-serif fallback: {family}")
-    scale = ARTICLE_WIDTH_PX / float(root.get("viewBox").split()[2])
+    width = float(root.get("viewBox").split()[2])
+    if not math.isfinite(width) or width <= 0:
+        return failures + [f"invalid viewBox width {width}"]
+    scale = ARTICLE_WIDTH_PX / width
+
+    def meets_minimum(size, minimum):
+        return math.isfinite(size) and size >= minimum
+
     title = root.findtext("{*}title")
     for label in root.findall(".//{*}text"):
         minimum = 18 if label.text == title else 15
-        if scale * float(label.get("font-size")) < minimum:
+        if not meets_minimum(scale * float(label.get("font-size")), minimum):
             failures.append(f"text {label.text!r} below {minimum} px")
     for marker in root.findall(".//{*}circle"):
-        if 2 * scale * float(marker.get("r")) < 9:
+        if not meets_minimum(2 * scale * float(marker.get("r")), 9):
             failures.append(f"marker r={marker.get('r')} below 9 px diameter")
     for line in root.findall(".//{*}path"):
         minimum = 4 if line.get("class") == "average" else 2
-        if scale * float(line.get("stroke-width")) < minimum:
+        if not meets_minimum(scale * float(line.get("stroke-width")), minimum):
             failures.append(f"line stroke {line.get('stroke-width')} below {minimum}")
     return failures
 
@@ -393,3 +401,20 @@ def test_plot_command_selects_members_at_30_percent_of_the_nice_maximum(
             "Note the scale: y maximum 1,000 in Figures 1 and 2, against 500 in Figure 3.",
             "Note the scale: y maximum 500, against 1,000 in Figures 1 and 2.",
         ]
+
+
+@pytest.mark.parametrize(
+    "tag, attribute", [("circle", "r"), ("text", "font-size"), ("path", "stroke-width")]
+)
+@pytest.mark.parametrize("value", ["nan", "inf"])
+def test_article_rejects_nonfinite_dimensions(tag, attribute, value):
+    root = inline_figure_svgs(_article_with_inline_drawings())["figure-e1"]
+    ET.SubElement(root, tag, {attribute: value})
+    assert article_width_failures(root)
+
+
+@pytest.mark.parametrize("width", ["nan", "inf", "0", "-1"])
+def test_article_rejects_invalid_viewbox_width(width):
+    root = inline_figure_svgs(_article_with_inline_drawings())["figure-e1"]
+    root.set("viewBox", f"0 0 {width} 500")
+    assert any("viewBox" in failure for failure in article_width_failures(root))

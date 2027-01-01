@@ -12,13 +12,31 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
+from worldenergydata.fdas.adapters.contract import (
+    FDAS_PRODUCTION_COLUMNS,
+    FdasContractError,
+    to_fdas_production,
+)
+from worldenergydata.fdas.adapters.field_concept_normalizer import (
+    FieldMapEntry,
+    FieldMetaMapping,
+    to_field_concept,
+)
+from worldenergydata.fdas.fiscal import FiscalTermsNotFoundError, get_fiscal_terms
+from worldenergydata.production.unified.query import STANDARD_COLUMNS
+from worldenergydata.scheduler.output import resolve_output_dir
 from worldenergydata.west_africa.eiti import eiti_api
+from worldenergydata.west_africa.eiti.country_production import ProductionRecord
+from worldenergydata.west_africa.eiti.payment_data import PaymentRecord
 from worldenergydata.west_africa.nigeria import nuprc_client
+from worldenergydata.west_africa.nigeria.blend_production import BlendRecord
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONTRACT_DIR = REPO_ROOT / "docs" / "data-sources" / "west-africa"
@@ -190,7 +208,11 @@ def test_field_economics_requires_verified_monthly_field_production(register):
 
 
 def test_storage_manifest_names_the_provenance_fields(register):
-    manifest = set(register["storage"]["manifest_fields"])
+    storage = register["storage"]
+    manifest = set(storage["manifest_fields"])
+    assert set(storage["dates_kept_apart"]) <= manifest
+    page = PAGE.read_text(encoding="utf-8")
+    assert all(f"<code>{field}</code>" in page for field in manifest)
     assert {
         "source_id",
         "url",
@@ -200,7 +222,34 @@ def test_storage_manifest_names_the_provenance_fields(register):
         "sha256",
         "source_version",
         "rights",
+        "parser_version",
+        "report_publication_date",
+        "publisher_declared_cadence",
     } <= manifest
+
+
+@pytest.mark.parametrize("override", ["WED_DATA_ROOT", "WORLDENERGYDATA_DATA_DIR"])
+def test_storage_uses_the_scheduler_data_root(
+    register, tmp_path, monkeypatch, override
+):
+    monkeypatch.delenv("WORLDENERGYDATA_DATA_DIR", raising=False)
+    monkeypatch.setenv(override, str(tmp_path))
+    storage = register["storage"]
+    output = resolve_output_dir(
+        "west_africa_refresh", {"output_dir": storage["output_dir"]}
+    )
+    assert output == tmp_path / "modules" / "west_africa" / "nigeria"
+    assert (
+        storage["root"] == "${WED_DATA_ROOT}/" + output.relative_to(tmp_path).as_posix()
+    )
+    assert storage["output_dir"] in PAGE.read_text(encoding="utf-8")
+    assert {layer["name"] for layer in storage["layers"]} == {
+        "raw",
+        "extracted",
+        "normalized",
+        "manifests",
+        "quality_notes",
+    }
 
 
 MACHINE_PATH = re.compile(r"(/mnt/|/home/|/Users/|(?<![A-Za-z])[A-Za-z]:[\\/])")
@@ -230,7 +279,17 @@ def test_publisher_examples_cover_each_family_without_approving_client_routes(so
             assert date.fromisoformat(example["retrieved_on"]) <= date.fromisoformat(
                 row["checked_on"]
             )
-            for key in ("locator", "format", "grain", "period", "establishes", "limit"):
+            for key in (
+                "publisher",
+                "locator",
+                "format",
+                "grain",
+                "period",
+                "cadence",
+                "access",
+                "establishes",
+                "limit",
+            ):
                 assert example[key].strip()
         # A readable report does not confirm a different API or permit scheduling.
         if row["url_status"] == "confirmed":
@@ -238,16 +297,86 @@ def test_publisher_examples_cover_each_family_without_approving_client_routes(so
         assert not row["scheduler_eligible"]
 
 
+def test_publisher_downloads_are_distinct_from_client_routes(sources):
+    evidence = {
+        row["source_id"]: {
+            e["url"] for e in row["evidence"] if e["kind"] == "publisher_documentation"
+        }
+        for row in sources
+    }
+    for source in ("eiti-production", "eiti-payments"):
+        assert "https://eiti.org/open-data" in evidence[source]
+        assert (
+            "https://eiti.org/how-we-collect-and-publish-eiti-summary-data"
+            in evidence[source]
+        )
+    for source in ("nigeria-wells", "nigeria-licensing", "nigeria-fiscal-terms"):
+        assert "https://br2026.nuprc.gov.ng/" in evidence[source]
+    assert any("Concession-Situation" in url for url in evidence["nigeria-licensing"])
+
+
 def test_field_chain_links_to_existing_fdas_contract(register):
     integration = register["integration"]
-    contract = REPO_ROOT / integration["production_contract"]
-    assert contract.is_file()
-    code = contract.read_text(encoding="utf-8")
-    assert "def to_fdas_production(" in code
-    assert "FDAS_PRODUCTION_COLUMNS" in code
     page = PAGE.read_text(encoding="utf-8")
-    assert integration["production_contract"] in page
-    assert "to_fdas_production" in page
+    assert "https://github.com/vamseeachanta/worldenergydata/issues/713" in page
+    for key, function in (
+        ("production_contract", to_fdas_production),
+        ("field_concept_contract", to_field_concept),
+        ("fiscal_contract", get_fiscal_terms),
+    ):
+        contract = REPO_ROOT / integration[key]
+        assert contract.is_file()
+        assert contract.as_posix().endswith(
+            function.__module__.replace(".", "/") + ".py"
+        )
+        assert f'href="../../../{integration[key]}"' in page
+        assert function.__name__ in page
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        BlendRecord("Synthetic stream", 1, 2, 2024),
+        ProductionRecord("Nigeria", 2024, "Synthetic entity", 1, "oil"),
+        PaymentRecord("Nigeria", 2024, "Synthetic entity", "royalty", 1),
+    ],
+)
+def test_native_records_cannot_enter_the_monthly_field_adapter(record):
+    with pytest.raises(FdasContractError, match="field_name"):
+        to_fdas_production(pd.DataFrame([asdict(record)]))
+
+
+def test_synthetic_field_month_keeps_identity_and_missing_volumes(register):
+    """Exercise #713 without allocating a single reported blend or company total."""
+    integration = register["integration"]
+    row = dict(
+        region="nigeria",
+        field_name="Synthetic field",
+        year=2024,
+        month=2,
+        oil_bbl=0,
+        gas_mcf=None,
+        water_bbl=None,
+        condensate_bbl=None,
+        source="synthetic",
+    )
+    frame = to_fdas_production(pd.DataFrame([row], columns=STANDARD_COLUMNS))
+    mapping = FieldMetaMapping({"name": FieldMapEntry(integration["field_identity"])})
+    concept = to_field_concept({"field_name": row["field_name"]}, mapping)
+    assert tuple(frame.columns) == FDAS_PRODUCTION_COLUMNS
+    assert frame.at[0, "DEV_NAME"] == concept.name == row["field_name"]
+    assert frame.at[0, "YEAR_MONTH"] == "2024-02"
+    assert frame.at[0, "MONTHLY_OIL_BBL"] == 0
+    assert pd.isna(frame.at[0, "MONTHLY_GAS_MCF"])
+    assert pd.isna(frame.at[0, "MONTHLY_WATER_BBL"])
+
+
+def test_nigeria_has_no_qualified_fiscal_deck(register):
+    country = register["integration"]["fiscal_country"]
+    assert country == "nigeria"
+    with pytest.raises(FiscalTermsNotFoundError) as error:
+        get_fiscal_terms(country)
+    assert error.value.country == country
 
 
 def _route_checks(row: dict) -> list[dict]:

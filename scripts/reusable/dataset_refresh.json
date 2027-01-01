@@ -1,0 +1,9 @@
+{
+  "name": "dataset_refresh",
+  "need": "Use when a public CSV needs a checked refresh against its last accepted copy.",
+  "replaces": "Downloading a table, checking its schema, units and limits, recording a dated hash and comparing rows by key.",
+  "input": "YAML with source, allowed_host, columns, key_columns, units, expected_rows, ranges and optional unit_columns.",
+  "output": "JSON receipt and row difference counts on stdout. A .snapshot.json file holds the receipt and original CSV unless --dry is set.",
+  "example": "python scripts/reusable/dataset_refresh.py scripts/reusable/examples/wti-monthly.yaml --dry",
+  "minutes_saved_per_use": 15
+}

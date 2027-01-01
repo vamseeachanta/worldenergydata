@@ -18,6 +18,9 @@ from worldenergydata.modules.state_regulators.colorado_ecmc.facility_detail_cand
     build_form5a_pressure_candidates,
     evaluate_screen_promotion,
 )
+from worldenergydata.modules.state_regulators.colorado_ecmc.normalization import (
+    clean_identifier,
+)
 from worldenergydata.modules.state_regulators.fetch import (
     FetchConfig,
     Fetcher,
@@ -59,7 +62,7 @@ def build_facility_detail_source_list(
                 "api12": pd.NA,
                 "source_api": _text(row.get("API")),
                 "wellbore_selection": "NOT_EVALUATED",
-                "facility_id": _text(row["Facil_Id"]),
+                "facility_id": clean_identifier(row["Facil_Id"]) or "",
                 "field": _text(row["Field_Name"]),
                 "max_md_ft": pd.to_numeric(row["Max_MD"], errors="coerce"),
                 "max_tvd_ft": pd.to_numeric(row["Max_TVD"], errors="coerce"),
@@ -70,8 +73,11 @@ def build_facility_detail_source_list(
     source_list = pd.DataFrame(rows).drop_duplicates()
     if source_list.duplicated("api_fragment").any():
         raise ValueError("ambiguous FacilityDetail rows share an API fragment")
-    max_requests = int(config.get("max_requests", len(source_list)))
-    if max_requests >= len(source_list) and not config.get("allow_full_source_list"):
+    max_requests = config.get("max_requests", len(source_list))
+    if type(max_requests) is not int or max_requests < 0:
+        raise ValueError("max_requests must be a nonnegative integer")
+    approved = config.get("allow_full_source_list") is True
+    if max_requests >= len(source_list) and not approved:
         raise ValueError(
             "full source list run requires allow_full_source_list approval"
         )
@@ -80,7 +86,7 @@ def build_facility_detail_source_list(
         "source_rows": int(len(wells)),
         "request_rows": int(len(source_list)),
         "max_requests": max_requests,
-        "allow_full_source_list": bool(config.get("allow_full_source_list")),
+        "allow_full_source_list": approved,
     }
     return source_list.reset_index(drop=True), quality
 

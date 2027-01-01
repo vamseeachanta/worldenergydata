@@ -4,23 +4,26 @@ from __future__ import annotations
 
 import math
 import re
+from numbers import Real
 
 import numpy as np
 import pandas as pd
 
+from worldenergydata.bsee.analysis.annual_duration_summary import _label, _not_number
 from worldenergydata.lower_tertiary.v30_reproducer import (
     _build_first_oil_map,
+    _lease_to_development,
     load_golden_baseline,
     load_ogor_production,
-    load_v50_kc_baseline,
-    load_v50_kc_drilling,
-    load_v50_kc_leases,
     load_v30_assumptions,
     load_v30_drilling,
     load_v30_leases,
     load_v30_wti_prices,
-    reproduce_v50_kc_production,
+    load_v50_kc_baseline,
+    load_v50_kc_drilling,
+    load_v50_kc_leases,
     reproduce_v30_production,
+    reproduce_v50_kc_production,
 )
 
 INPUT_SET_V30 = "v30"
@@ -28,12 +31,25 @@ INPUT_SET_V50_KC = "v50_kc"
 
 
 def _input_set_tables(input_set: str) -> tuple[dict, pd.DataFrame, pd.DataFrame]:
-    """Return baseline, leases and D&C tables for the selected financial input set."""
+    """Return baseline, leases and D&C tables for 'v30' or 'v50_kc'."""
+    _label(input_set, "input_set")
     if input_set == INPUT_SET_V50_KC:
-        return load_v50_kc_baseline(), load_v50_kc_leases(), load_v50_kc_drilling()
-    if input_set != INPUT_SET_V30:
+        baseline, leases, drilling = (
+            load_v50_kc_baseline(),
+            load_v50_kc_leases(),
+            load_v50_kc_drilling(),
+        )
+    elif input_set == INPUT_SET_V30:
+        baseline, leases, drilling = (
+            load_golden_baseline(),
+            load_v30_leases(),
+            load_v30_drilling(),
+        )
+    else:
         raise ValueError(f"Unknown lower-tertiary input set: {input_set!r}")
-    return load_golden_baseline(), load_v30_leases(), load_v30_drilling()
+    # Match the production keys for drilling joins and per-well allocation.
+    names = _lease_to_development(leases)
+    return baseline, leases.assign(DEV_NAME=leases["LEASE_NUM"].map(names)), drilling
 
 
 def _produce_for_input_set(
@@ -606,16 +622,18 @@ def reproduce_v30_financials(
         single canonical financial engine; the WRK-010 ``latest_runner`` lane is
         a thin production+revenue-only view of the same correction.
 
-    Returns dict keyed by development display name with:
+        Names must be nonblank and dates must agree per trimmed name within
+        each mapping.
+    input_set : str
+        Either "v30" or "v50_kc".
+
+    Returns dict keyed by trimmed development display name with:
       total_oil_bbl, dnc_total_usd, facilities_cost_usd, revenue_usd,
       royalty_usd, variable_opex_usd, fixed_opex_usd, net_cashflow_usd, npv_usd,
       mirr_monthly, mirr_annual, producers, injectors, wellbores
     """
     baseline, leases_df, dnc_df = _input_set_tables(input_set)
-    first_oil_map = _build_first_oil_map(baseline)
-    if first_oil_overrides:
-        for _dev, _date in first_oil_overrides.items():
-            first_oil_map[_dev] = pd.Timestamp(_date)
+    first_oil_map = _build_first_oil_map(baseline, first_oil_overrides)
     # end_date=None preserves the exact frozen V30 behaviour; a passed end_date
     # extends production + WTI cascade + cashflow horizon (V50 vintage).
     prod_end = "2025-05-31" if end_date is None else end_date
@@ -645,7 +663,7 @@ def reproduce_v30_financials(
 
     results: dict[str, dict] = {}
     for _proj_id, proj_data in baseline["projects"].items():
-        dev_name = proj_data["display_name"]
+        dev_name = proj_data["display_name"].strip()
         dev_system = proj_data.get("dev_system", "")
         first_oil = first_oil_map.get(dev_name)
         has_fo = first_oil is not None and pd.notna(first_oil)
@@ -882,7 +900,7 @@ def build_field_npv_timeline(
     ----------
     dev_name : str
         Development display name (e.g. ``"Julia"``), as used in the golden
-        baseline ``display_name`` field.
+        baseline ``display_name`` field. Must be nonblank and is trimmed.
     end_date : str | None
         Optional upper date bound (``YYYY-MM-DD``) for a "latest" timeline.
         When *None* (default), the exact frozen V30 window is used (production
@@ -890,6 +908,12 @@ def build_field_npv_timeline(
         terminal cumulative NPV is bit-identical to the sanctioned baseline.
         When provided, the production window, ``g_end`` and the WTI series are
         all extended through ``end_date`` (extended WTI cascade).
+    wti_price_multiplier : float
+        Finite real price multiplier.
+    first_oil_overrides : dict, optional
+        Nonblank names mapped to YYYY-MM-DD dates, one date per trimmed name.
+    input_set : str
+        Either "v30" or "v50_kc".
 
     Returns
     -------
@@ -909,11 +933,15 @@ def build_field_npv_timeline(
     :func:`reproduce_v30_production`) are supported; exploration-only
     developments raise ``ValueError`` since they have no production timeline.
     """
+    dev_name = _label(dev_name, "dev_name").strip()
+    if (
+        _not_number(wti_price_multiplier)
+        or not isinstance(wti_price_multiplier, Real)
+        or not math.isfinite(wti_price_multiplier)
+    ):
+        raise ValueError("wti_price_multiplier must be a finite real number")
     baseline, leases_df, dnc_df = _input_set_tables(input_set)
-    first_oil_map = _build_first_oil_map(baseline)
-    if first_oil_overrides:
-        for _dev, _date in first_oil_overrides.items():
-            first_oil_map[_dev] = pd.Timestamp(_date)
+    first_oil_map = _build_first_oil_map(baseline, first_oil_overrides)
     # end_date=None preserves the exact frozen V30 behaviour; a passed end_date
     # drives both the production window and g_end (latest timeline).
     prod_end = "2025-05-31" if end_date is None else end_date
@@ -935,7 +963,7 @@ def build_field_npv_timeline(
     # Locate the project record for dev_system / first_oil metadata.
     proj_data = None
     for pdata in baseline["projects"].values():
-        if pdata["display_name"] == dev_name:
+        if pdata["display_name"].strip() == dev_name:
             proj_data = pdata
             break
     if proj_data is None:
@@ -1276,16 +1304,18 @@ def build_well_npv_stackup(
     Parameters
     ----------
     dev_name : str
-        Development display name (e.g. ``"Julia"``).
+        Nonblank display name, trimmed as in the field timeline.
     end_date : str | None
         Optional upper date bound (``YYYY-MM-DD``). ``None`` => frozen V30 window
         (matches :func:`build_field_npv_timeline` with ``end_date=None``); a value
         extends the production + WTI window to that date.
     first_oil_overrides : dict | None
-        Per-development first-oil corrections (e.g.
+        YYYY-MM-DD corrections keyed by nonblank development name (e.g.
         ``latest_runner.FIRST_OIL_CORRECTIONS``). MUST match whatever is passed to
         :func:`build_field_npv_timeline` for the same report, or the stackup's
         field NPV will not equal the headline field NPV it decomposes.
+    input_set : str
+        Either "v30" or "v50_kc".
 
     Returns
     -------
@@ -1316,6 +1346,7 @@ def build_well_npv_stackup(
         first_oil_overrides=first_oil_overrides,
         input_set=input_set,
     )
+    dev_name = field["dev_name"]
     field_terminal = field["terminal_npv_usd"]
     dev_system = field["dev_system"]
     first_oil = field["first_oil"]
@@ -1326,7 +1357,7 @@ def build_well_npv_stackup(
     baseline, leases_df, dnc_df = _input_set_tables(input_set)
     proj_data = None
     for pdata in baseline["projects"].values():
-        if pdata["display_name"] == dev_name:
+        if pdata["display_name"].strip() == dev_name:
             proj_data = pdata
             break
     if proj_data is None:

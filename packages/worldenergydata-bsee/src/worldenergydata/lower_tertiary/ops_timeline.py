@@ -13,7 +13,7 @@ Two responsibilities live here:
 1.  **OGOR-A ``.bin`` fallback loader.** The V30 reproducer reads OGOR-A from
     yearly ``.zip`` archives. When a checkout only carries the pickled ``.bin``
     DataFrames, :func:`ensure_ogor_loader` monkeypatches ``load_ogor_production``
-    to read the headerless ``.bin`` files using the exact same column schema /
+    to read legacy and rebuilt ``.bin`` files using the same column schema /
     normalisation as the zip loader, so downstream aggregation is identical.
 
 2.  **Operations timeline.** Deterministic well-operation milestones (well-added
@@ -31,34 +31,16 @@ from pathlib import Path
 import pandas as pd
 
 from worldenergydata.bsee.analysis import war_activity_codes as _war_activity_codes
+from worldenergydata.bsee.analysis.annual_duration_summary import _integer
+from worldenergydata.bsee.analysis.gulf_uptime import _api12
+from worldenergydata.bsee.data.ogor import OGOR_COLUMN_NAMES as OGOR_COLUMNS
+from worldenergydata.bsee.data.ogor import read_ogor_history
+from worldenergydata.bsee.data.production_duplicates import OGOR_RECORD_KEY
 from worldenergydata.common.data_resolver import get_module_data_safe
+from worldenergydata.common.validation import PatternRule
 from worldenergydata.lower_tertiary import v30_reproducer
 
 logger = logging.getLogger(__name__)
-
-# Column schema for headerless OGOR-A files (identical to the zip loader's).
-OGOR_COLUMNS = [
-    "LEASE_NUMBER",
-    "COMPLETION_NAME",
-    "PRODUCTION_DATE",
-    "DAYS_ON_PROD",
-    "PRODUCT_CODE",
-    "MON_O_PROD_VOL",
-    "MON_G_PROD_VOL",
-    "MON_WTR_PROD_VOL",
-    "API_WELL_NUMBER",
-    "WELL_STAT_CD",
-    "AREA_CODE_BLOCK_NUM",
-    "OPERATOR_NUM",
-    "SORT_NAME",
-    "BOEM_FIELD",
-    "INJECTION_VOLUME",
-    "PROD_INTERVAL_CD",
-    "FIRST_PROD_DATE",
-    "UNIT_AGT_NUMBER",
-    "UNIT_ALOC_SUFFIX",
-]
-
 
 # WAR activity-code -> display string, derived from the canonical definition
 # file ``bsee/analysis/data/war_activity_codes.yml`` (#1065).
@@ -122,7 +104,10 @@ def _load_ogor_from_bin_cached(start_year: int, end_year: int) -> pd.DataFrame:
 
 
 def load_ogor_from_bin(start_year: int = 2000, end_year: int = 2026) -> pd.DataFrame:
-    """Read OGOR-A production from headerless pickled ``.bin`` DataFrames.
+    """Read legacy or rebuilt OGOR-A pickles for inclusive integer years.
+
+    Python and NumPy integer years are accepted, excluding booleans and
+    durations. Validate before cache lookup so equal floats cannot hit it.
 
     Replicates the normalisation that
     :func:`v30_reproducer.load_ogor_production` applies to the zip-sourced
@@ -130,16 +115,18 @@ def load_ogor_from_bin(start_year: int = 2000, end_year: int = 2026) -> pd.DataF
 
     The yearly archives are named ``ogora<year>delimit.bin``. BSEE keeps the
     most-recent (in-progress) year in an *un-suffixed* ``ogoradelimit.bin``
-    (currently 2026: periods 202601-202604); that file is enumerated whenever
-    its in-file year falls within ``[start_year, end_year]`` so the latest
-    months are not silently dropped.
+    file. Include its records within ``[start_year, end_year]`` unless a
+    yearly file already covers the same OGOR-A record key. The returned
+    API well numbers are 12-digit strings.
 
     The parsed frame is memoized and returned as a copy: a benchmark run reads
     the same window several times (well selection, per-well production, decline)
     and the ~300MB deserialization otherwise dominates. Callers always slice +
     ``.copy()`` before mutating, so handing out copies keeps this safe.
     """
-    return _load_ogor_from_bin_cached(start_year, end_year).copy()
+    return _load_ogor_from_bin_cached(
+        _integer(start_year, "start_year"), _integer(end_year, "end_year")
+    ).copy()
 
 
 def _parse_days_on_prod(raw: pd.Series) -> pd.Series:
@@ -168,7 +155,7 @@ def _parse_days_on_prod(raw: pd.Series) -> pd.Series:
 def _parse_production_month(raw: pd.Series) -> pd.Series:
     """``PRODUCTION_DATE`` as ``YYYYMM`` numbers; a blank stays NaN.
 
-    OGOR-A gives the production month as six positions, ``YYYYMM``. One
+    We interpret the six production month positions as ``YYYYMM``. One
     surrounding pair of quotes is removed. Any other nonblank value that is
     not an integral six-digit ``YYYYMM`` with month 01-12 that converts to
     the loader's date type (``2024/02``, ``202413``, ``202402.5``,
@@ -230,9 +217,81 @@ def _refuse_undated_volume(frame: pd.DataFrame, periods: pd.Series, name: str) -
         )
 
 
+def _bin_record_keys(frame: pd.DataFrame) -> pd.MultiIndex:
+    """Compare OGOR key columns with parsed YYYYMM months, without editing rows.
+
+    Codes are text or integer-valued numbers; leading zeros of a digit-only
+    code are ignored, so ``013`` matches 13. A lease is digits with an
+    optional letter prefix. Unit fields may be missing, and a unit agreement
+    may identify production without a lease.
+    """
+    if not isinstance(frame, pd.DataFrame):
+        raise ValueError("Expected an OGOR-A DataFrame")
+
+    def code(value):
+        """Read a text or integral CSV code, leaving missing fields blank."""
+        if isinstance(value, str):
+            text = value.strip()
+            if len(text) >= 2 and text[0] == text[-1] == '"':
+                text = text[1:-1].strip()
+            if '"' in text:
+                raise ValueError(f"Invalid OGOR-A {col}: {value!r}")
+            return text
+        if value is None or value is pd.NA:
+            return ""
+        if pd.api.types.is_float(value):
+            if pd.isna(value):
+                return ""
+            if value.is_integer():
+                return str(int(value))
+        if pd.api.types.is_integer(value):
+            return str(value)
+        raise ValueError(f"Invalid OGOR-A {col}: {value!r}")
+
+    keys = frame.loc[:, list(OGOR_RECORD_KEY)].copy()
+    if keys.empty:
+        return pd.MultiIndex.from_frame(keys)
+    for col in OGOR_RECORD_KEY:
+        if col == "PRODUCTION_DATE":
+            if _parse_production_month(keys[col]).isna().any():
+                raise ValueError("Missing OGOR-A PRODUCTION_DATE")
+            continue
+        # read_csv names empty header fields "Unnamed: <position>".
+        keys[col] = (
+            keys[col].map(code).replace(f"Unnamed: {OGOR_COLUMNS.index(col)}", "")
+        )
+        if col not in {"LEASE_NUMBER", "UNIT_AGT_NUMBER", "UNIT_ALOC_SUFFIX"}:
+            if keys[col].eq("").any():
+                raise ValueError(f"Missing OGOR-A {col}")
+    leases = keys["LEASE_NUMBER"].str.replace(" ", "", regex=False).str.upper()
+    if (leases.eq("") & keys["UNIT_AGT_NUMBER"].eq("")).any():
+        raise ValueError("Missing OGOR-A LEASE_NUMBER and UNIT_AGT_NUMBER")
+    lease_rule = PatternRule("LEASE_NUMBER", r"^[A-Z]?[0-9]+$")
+    for lease in leases.unique():
+        if lease and not lease_rule.validate(lease).is_valid:
+            raise ValueError(f"Invalid OGOR-A LEASE_NUMBER: {lease!r}")
+    keys["LEASE_NUMBER"] = leases
+    keys["PRODUCT_CODE"] = keys["PRODUCT_CODE"].str.upper()
+    # read_csv infers 00016 or 013 as 16 or 13 in the body but keeps the
+    # padded header text. Remove padding only from digit-only codes in every
+    # key column, retaining one digit for zero; G00016 keeps its padding.
+    for col in OGOR_RECORD_KEY:
+        if col != "PRODUCTION_DATE":
+            keys[col] = keys[col].str.replace(r"^0+([0-9]+)$", r"\1", regex=True)
+    return pd.MultiIndex.from_frame(keys)
+
+
 def _load_ogor_from_bin_uncached(
     start_year: int = 2000, end_year: int = 2026
 ) -> pd.DataFrame:
+    """Load inclusive Python or NumPy integer years, excluding bool and durations.
+
+    Legacy BINs may store API12 as text or integral numbers. The Gulf
+    validator also accepts 11 digits starting with 1 or 4 when the initial
+    zero was lost. Missing and malformed identifiers raise ValueError.
+    """
+    start_year = _integer(start_year, "start_year")
+    end_year = _integer(end_year, "end_year")
     bin_dir = _ogor_bin_dir()
 
     bin_paths: list[Path] = []
@@ -247,28 +306,33 @@ def _load_ogor_from_bin_uncached(
     historical_months: set[int] = set()
     frames: list[pd.DataFrame] = []
     for bin_path in bin_paths:
-        raw = pd.read_pickle(bin_path)
-        # Headerless: column names are the first data row. Rebuild with the
-        # canonical column names and prepend the header row as data.
-        header_as_row = pd.DataFrame(
-            [list(raw.columns)], columns=OGOR_COLUMNS[: raw.shape[1]]
-        )
-        body = raw.copy()
-        body.columns = OGOR_COLUMNS[: raw.shape[1]]
-        frame = pd.concat([header_as_row, body], ignore_index=True)
+        frame = read_ogor_history(bin_path)
+        # The inferred header keeps the leading zero that the numeric body loses.
+        # Keep the same well identity for both overlap checks and first production.
+        frame["API_WELL_NUMBER"] = _api12(frame["API_WELL_NUMBER"])
         periods = _parse_production_month(frame["PRODUCTION_DATE"])
         frame["PRODUCTION_DATE"] = periods
         _refuse_undated_volume(frame, periods, bin_path.name)
         if bin_path == current:
-            # The rolling file can span a year boundary. Keep new months only.
+            # A yearly bin may cover only part of a month. Prefer it only
+            # for matching records, leaving other wells and intervals intact.
             in_range = (periods // 100).between(start_year, end_year)
             overlap = in_range & periods.isin(historical_months)
             if overlap.any():
-                logger.warning(
-                    "Using yearly OGOR-A rows instead of %s for months %s",
-                    current.name,
-                    sorted(set(periods[overlap])),
+                months = periods[overlap].unique()
+                yearly = pd.concat(
+                    [f.loc[f["PRODUCTION_DATE"].isin(months)] for f in frames]
                 )
+                matches = _bin_record_keys(frame.loc[overlap]).isin(
+                    _bin_record_keys(yearly)
+                )
+                overlap.loc[overlap] = matches
+                if matches.any():
+                    logger.warning(
+                        "Using yearly OGOR-A rows instead of %s for matching records in %s",
+                        current.name,
+                        sorted(set(periods[overlap])),
+                    )
             frame = frame.loc[in_range & ~overlap]
             if frame.empty:
                 continue
@@ -319,11 +383,8 @@ def detect_latest_ogor_month() -> pd.Timestamp:
     for bin_path in sorted(bin_dir.glob("ogora*delimit.bin")):
         if ".bak" in bin_path.name:
             continue
-        raw = pd.read_pickle(bin_path)
-        # Same parser as the loader: a quoted month counts, a bad one raises.
-        periods = _parse_production_month(
-            pd.Series([raw.columns[2]] + list(raw.iloc[:, 2]))
-        ).dropna()
+        frame = read_ogor_history(bin_path)
+        periods = _parse_production_month(frame["PRODUCTION_DATE"]).dropna()
         if len(periods):
             file_max = int(periods.max())
             if max_period is None or file_max > max_period:
