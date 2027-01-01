@@ -26,8 +26,9 @@ The always-on set always runs, so the xdist target list is never empty.
 
 Usage::
 
-    python3 scripts/ci/select_test_targets.py --files-from changed.txt
-    git diff --no-renames --name-only BASE...HEAD | python3 scripts/ci/select_test_targets.py --files-from -
+    python3 scripts/ci/select_test_targets.py --files-from changed.txt > targets.txt
+    git diff --no-renames --name-only BASE...HEAD |
+        python3 scripts/ci/select_test_targets.py --files-from -
 
 Emits ``scope=`` / ``xdist_targets=`` / ``seq_targets=`` as UTF-8 lines
 (GitHub Actions ``$GITHUB_OUTPUT`` format).

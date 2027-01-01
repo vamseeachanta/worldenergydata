@@ -139,7 +139,8 @@ The explainer displays the lone byte as `\udce9` in paths, target lists and
 shard names. The selector uses the same escape in its flat `xdist_targets`
 and `seq_targets` lists. Both commands write UTF-8 with LF line endings,
 so Québec and 海 stay readable when output goes to a file or pipe.
-Add `--json` to parse a UTF-8 JSON list such as
+
+Add `--json` to the explainer to parse a UTF-8 JSON list such as
 `[{"status":"D","paths":["src/worldenergydata/testing/old.py"]}]` instead.
 Use explicit JSON mode for filenames containing tabs or newlines; a leading
 bracket in ordinary file mode remains part of the path. `--files-from -` reads
