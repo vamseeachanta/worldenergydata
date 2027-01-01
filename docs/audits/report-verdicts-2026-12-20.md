@@ -61,7 +61,7 @@ PB = payback never reached, EMP = empty production month, HL = headline vs table
 | bsee/reports/comprehensive/exporters/excel_exporter.py:ExcelExporter._create_financial_sheet | N, M, IRR, PB | corrected | NaN and inf were written as numbers in currency style and None as a blank cell; now words, and rate/period keys are not currency-styled |
 | bsee/reports/comprehensive/exporters/excel_exporter.py:_format_value (other sheets) | M | left: None becomes "" in the summary/hierarchy sheets; shared by non-economic sheets |
 | bsee/reports/comprehensive/visualizations/economic_charts.py:EconomicChart.create_roi_analysis | IRR, PB, N | corrected | NaN IRR and inf payback were passed as gauge values (blank / infinite gauge, red band); now no value, with the title saying `IRR not established` / `not reached`, grey |
-| bsee/reports/comprehensive/visualizations/economic_charts.py:create_investment_comparison | N | left: absent npv/irr/roi default 0 and payback defaults to 5 (an invented value); no caller outside tests |
+| bsee/reports/comprehensive/visualizations/economic_charts.py:create_investment_comparison | M, N, NEG, IRR, PB | corrected | Missing results leave gaps in the radar chart. The table shows signed inputs, units and reasons for gaps. `TestInvestmentComparison` also checks reported zero and the payback limit. This writer has no monthly production input. |
 | bsee/reports/comprehensive/visualizations/economic_charts.py:create_sensitivity_tornado / waterfall | NEG | correct | values signed |
 | bsee/analysis/financial/report_generator.py:ReportGenerator._format_executive_summary_data | N, IRR(MIRR), M, HL | corrected | MIRR NaN was written as a blank cell; now `MIRR not established: cash flow lacks an outflow or an inflow`. An absent NPV was 0; now `not evaluated`. "Price Model Used" was always `Flat WTI $75/bbl` (no caller sets `price_model`), even under the $60/$90 scenarios or a monthly WTI deck. It is now taken from the cash flow's `WTI_Price`, or reads `Price model not recorded` |
 | bsee/analysis/financial/report_generator.py:_format_project_summary_data | M | left: absent capex components default to 0 |
@@ -115,7 +115,6 @@ The following tests passed on main and are kept as guards, not as corrections: `
 
 - Invented inputs: `economic_tables.generate_sensitivity_analysis_tables` fills absent `annual_oil_bbl`, `initial_capex` and similar keys
   with hard-coded defaults (100,000 bbl, $10 MM, ...) and prints the results as sensitivities.
-  `economic_charts.create_investment_comparison` defaults payback to 5. Both are calculation inputs; neither is reachable outside tests.
 - Calculations that turn missing into zero (not changed, per the brief):
   - `lower_tertiary/npv.py` `operating_cash_flow.fillna(0.0)`;
   - `field_deepdive.build_field_timeline` volume `fillna(0.0)` and skipped years;
