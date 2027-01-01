@@ -1,9 +1,11 @@
 """Synthetic AEMO CSV records and hand-calculated gas delivery totals."""
 
 import hashlib
-from datetime import date
+from dataclasses import replace
+from datetime import date, datetime, timedelta
 from decimal import Decimal, localcontext
 
+import numpy as np
 import pytest
 
 from worldenergydata.australia.gbb_production import inspect_gbb_csv
@@ -233,9 +235,56 @@ def test_monthly_supply_needs_every_day_and_value(day, missing):
 
 
 def test_negative_production_supply_cannot_be_totalled():
-    report = _inspect(_raw(ROW.replace("12.345", "-0.001")))
-    with pytest.raises(ValueError, match="negative"):
-        report.monthly_supply_tj()
+    rows = [ROW.replace("/01/31", f"/01/{day:02}") for day in range(1, 32)]
+    rows[14] = rows[14].replace("12.345", "-0.001")
+    raw = _raw(*rows)
+    report = inspect_gbb_csv(raw, max_bytes=len(raw), max_rows=len(rows))
+    assert report.monthly_supply_tj() == {("101", "201", "2026-01"): None}
+    assert report.records[14].supply == Decimal("-0.001")
+
+
+def test_negative_supply_only_affects_its_facility_location_and_month():
+    negative = ROW.replace("2026/01/31", "2019/01/31").replace("12.345", "-5.281")
+    rows = [negative]
+    for day in range(1, 32):
+        row = ROW.replace("/01/31", f"/01/{day:02}").replace("12.345", "1.000")
+        earlier = row.replace("2026/01", "2019/01")
+        rows.extend(
+            [row, earlier.replace(",101,", ",102,"), earlier.replace(",201,", ",202,")]
+        )
+    raw = _raw(*rows)
+    report = inspect_gbb_csv(raw, max_bytes=len(raw), max_rows=len(rows))
+    assert report.monthly_supply_tj() == {
+        ("101", "201", "2019-01"): None,
+        ("101", "201", "2026-01"): Decimal("31.000"),
+        ("102", "201", "2019-01"): Decimal("31.000"),
+        ("101", "202", "2019-01"): Decimal("31.000"),
+    }
+
+
+@pytest.mark.parametrize(
+    "supply",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.int32(1),
+        float("nan"),
+        Decimal("NaN"),
+        Decimal("Infinity"),
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2026, 1, 1),
+        np.datetime64("2026-01-01"),
+        1 + 2j,
+        "bad",
+    ],
+)
+def test_monthly_supply_rejects_invalid_record_amounts_even_in_a_partial_month(supply):
+    report = _inspect(_raw(ROW))
+    record = replace(report.records[0], supply=supply)
+    with pytest.raises(ValueError, match="Supply"):
+        replace(report, records=(record,)).monthly_supply_tj()
 
 
 @pytest.mark.parametrize("token", ["1_2", "1e1", "0.0001", "1000000000000", "１"])

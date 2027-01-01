@@ -64,11 +64,18 @@ and <a href="https://www.aemo.com.au/-/media/files/stakeholder_consultation/cons
 The guide specifies number(15,3) for quantities. Section 4.16 identifies
 processing facilities and interests in tenements. Neither supplies a daily
 allocation of facility deliveries to fields.</p>
-<p>Call <code>monthly_supply_tj()</code> on the inspection. For each observed
-production facility ID, location ID and YYYY-MM, it sums the daily amounts
-in TJ. A missing gas date or blank Supply gives <code>None</code>. A negative
-delivery raises an error. Entirely absent months have no entry. For example,
-29 synthetic days at 0.100 TJ/day give 2.900 TJ in a leap February.</p>
+<p>The rolling 31-day CSV may contain no complete calendar month. For monthly
+totals, extract the CSV from AEMO’s
+<a href="https://nemweb.com.au/Reports/Current/GBB/GasBBActualFlowStorage.zip">Actual Flow and Storage history archive</a>
+and pass the CSV bytes to <code>inspect_gbb_csv()</code>. Record the archive
+URL separately because the inspection’s <code>source_url</code> always points
+to the rolling CSV.</p>
+<p>Call <code>monthly_supply_tj()</code> on the inspection. It sums daily
+deliveries in TJ for each production facility ID, location ID and calendar
+month (YYYY-MM). If a gas date is missing or Supply is blank or negative,
+the method returns <code>None</code> for that key alone. Entirely absent
+months have no entry. For example, 29 synthetic days at 0.100 TJ/day give
+2.900 TJ in a leap February.</p>
 <h2>Qualification required before economics</h2>
 <table>
   <thead><tr><th>Check</th><th>Status</th><th>Missing evidence</th></tr></thead>

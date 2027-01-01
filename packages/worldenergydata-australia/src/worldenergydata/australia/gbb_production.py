@@ -88,28 +88,35 @@ class GBBInspection:
     def monthly_supply_tj(self) -> dict[tuple[str, str, str], Decimal | None]:
         """Return PROD deliveries by (facility ID, location ID, YYYY-MM).
 
-        Use an inspect_gbb_csv result with unique gas dates per site. Each
-        observed month needs nonnegative Supply on every calendar day. A
-        missing day or blank gives None, a negative raises ValueError, and
-        wholly absent months have no key. No locations are combined.
+        Use an inspect_gbb_csv result with unique gas dates per site. Supply
+        must be a fixed-point Decimal in the source format or None for a
+        blank. A missing day, blank or negative delivery gives None only for
+        that facility, location and month. Absent months have no key.
         """
-        groups: dict[tuple[str, str, date], list[Decimal | None]] = {}
+        groups: dict[tuple[str, str, date], list[Decimal]] = {}
         for row in self.records:
             if row.facility_type != "PROD":
                 continue
-            if row.supply is not None and row.supply < 0:
-                raise ValueError("negative PROD Supply")
             key = (row.facility_id, row.location_id, row.gas_date.replace(day=1))
-            groups.setdefault(key, []).append(row.supply)
+            # Keep the key even if no day in the month has usable Supply.
+            amounts = groups.setdefault(key, [])
+            if row.supply is None:
+                continue
+            if (
+                not isinstance(row.supply, Decimal)
+                or not _QUANTITY.validate(row.supply).is_valid
+            ):
+                raise ValueError("invalid PROD Supply")
+            if row.supply >= 0:
+                amounts.append(row.supply)
 
         totals = {}
         # At most 31 quantities of 15 digits need at most 17 digits in sum.
         with localcontext(Context(prec=17)):
             for (facility, location, month), amounts in sorted(groups.items()):
                 days = calendar.monthrange(month.year, month.month)[1]
-                known = [value for value in amounts if value is not None]
                 totals[facility, location, month.isoformat()[:7]] = (
-                    sum(known, Decimal(0)) if len(known) == days else None
+                    sum(amounts, Decimal(0)) if len(amounts) == days else None
                 )
         return totals
 
