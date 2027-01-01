@@ -292,3 +292,13 @@ def test_batch_cache_reuses_equivalent_calls_and_isolates_mutation(
         "overrides": expected
     }
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize(
+    "bad", [[], "Julia", np.int32(1), True, np.nan, pd.NaT, np.timedelta64(1)]
+)
+def test_first_oil_overrides_must_be_a_mapping_when_given(bad):
+    from worldenergydata.validation.exceptions import DataTypeError
+
+    with pytest.raises(DataTypeError):
+        gen.build_report("Julia", "G20351", first_oil_overrides=bad)
