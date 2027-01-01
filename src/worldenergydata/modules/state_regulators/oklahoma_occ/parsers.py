@@ -133,8 +133,9 @@ def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series
 
     Accept dates, datetimes, pandas timestamps, NumPy timestamps with day
     or finer precision, finite real Excel serials and full calendar date
-    text with optional time. Numeric offsets must be ±HH:MM or ±HHMM, with
-    hours 00–23 and minutes 00–59. Drop the offset without shifting the time.
+    text with optional time. Numeric offsets must be ±HH, ±HHMM or ±HH:MM,
+    with hours 00–23 and minutes 00–59 (``has_calendar_date``). Drop the
+    offset without shifting the time.
 
     Missing or masked cells, booleans, durations (including np.timedelta64),
     complex numbers, infinities, time-only values, incomplete or malformed
@@ -156,18 +157,8 @@ def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series
             text = value.strip()
             if text not in parsed_text:
                 try:
-                    # A sign after a complete date starts the offset. Ignore
-                    # hyphens within a date, e.g. 31-Dec-2019. Check the whole
-                    # suffix before dateutil can carry minutes into hours.
-                    offset = re.search(r"[+-][^+-]*\Z", text)
-                    if (
-                        offset
-                        and not re.fullmatch(
-                            r"[+-](?:[01][0-9]|2[0-3]):?[0-5][0-9]", offset[0]
-                        )
-                        and has_calendar_date(text[: offset.start()])
-                    ):
-                        raise ValueError("Invalid time zone offset")
+                    # The shared check also refuses malformed offsets such as
+                    # -05:60 before dateutil can carry the minutes into hours.
                     if not has_calendar_date(text):
                         raise ValueError("Incomplete calendar date")
                     parsed = parse_date(text)
@@ -216,6 +207,9 @@ def _read_selected_columns(path: Path, wanted_columns: list[str]) -> pd.DataFram
     workbook = load_workbook(path, read_only=True, data_only=True)
     try:
         sheet = workbook.active
+        # A producing application can store a stale <dimension> ref. Read the
+        # rows actually present, as download_source does before replacement.
+        sheet.reset_dimensions()
         rows = sheet.iter_rows(values_only=True)
         try:
             header = next(rows)

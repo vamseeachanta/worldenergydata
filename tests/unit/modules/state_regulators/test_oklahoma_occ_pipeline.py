@@ -8,12 +8,14 @@ from unittest.mock import MagicMock
 from zipfile import ZipFile
 
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 from openpyxl import Workbook
 
 from worldenergydata.modules.state_regulators.oklahoma_occ.parsers import (
     CORE_COLUMNS,
+    build_pressure_observations,
     read_completion_workbook,
 )
 from worldenergydata.modules.state_regulators.oklahoma_occ.pipeline import (
@@ -380,3 +382,46 @@ def test_download_timeout_domain_accepted(existing, monkeypatch, timeout):
     _serve(monkeypatch, payload)
     download_source("https://example.test/completions.xlsx", str(existing), timeout)
     assert existing.read_bytes() == payload
+
+
+def test_stale_dimensions_keep_every_downloaded_row(existing, monkeypatch, tmp_path):
+    """A stale <dimension ref="A1:G1"> must not hide the data row after download.
+
+    Hand calculation: (1500 + 14.7) / 5000 = 0.30294 psi/ft.
+    """
+    completion = pd.DataFrame(
+        {
+            "API_Number": ["3500323456"],
+            "Completion_No": ["01"],
+            "Test_Date": ["2020-01-01"],
+            "Shut_In_Pressure": [1500],
+            "Flow_Tubing_Pressure": [1000],
+            "True_Vertical_Depth": [5000],
+            "Formation_Depth": [4500],
+        }
+    )
+    source = tmp_path / "source.xlsx"
+    completion.to_excel(source, index=False)
+    buffer = io.BytesIO()
+    with ZipFile(source) as original, ZipFile(buffer, "w") as target:
+        for name in original.namelist():
+            data = original.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                assert b'ref="A1:G2"' in data
+                data = data.replace(b'ref="A1:G2"', b'ref="A1:G1"')
+            target.writestr(name, data)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    download_source("https://example.test/completions.xlsx", existing)
+    assert existing.read_bytes() == payload
+    settings = {
+        "atmospheric_psi": 14.7,
+        "test_type": "OCC Form 1002A initial completion test",
+        "gradient_method": "completion_pressure_over_reference_depth_screening_only",
+        "min_test_year": 2010,
+        "max_test_year": 2026,
+        "depth_priority": ["True_Vertical_Depth", "Formation_Depth"],
+    }
+    rows = read_completion_workbook(existing)
+    observations = build_pressure_observations(rows, settings)
+    assert observations["gradient_psi_ft"].tolist() == [pytest.approx(0.30294)]

@@ -402,8 +402,10 @@ def test_invalid_date_preserves_valid_test(completion, tmp_path, invalid, workbo
     assert quality["filtered_missing_test_date_count"] == 1
 
 
-def test_mixed_offsets_keep_reported_dates(completion, tmp_path):
-    rows = _two_tests(completion, ["2020-01-01", "2019-12-31T12:00:00Z"])
+@pytest.mark.parametrize("december", ["2019-12-31T12:00:00Z", "2019-12-31 12:00:00-06"])
+def test_mixed_offsets_keep_reported_dates(completion, tmp_path, december):
+    # -06 is PostgreSQL's whole-hour offset output (PostgreSQL docs, 8.5.2).
+    rows = _two_tests(completion, ["2020-01-01", december])
     path = tmp_path / "mixed_offsets.xlsx"
     rows.to_excel(path, index=False)
     for frame in (rows, read_completion_workbook(path)):
@@ -461,6 +463,7 @@ def test_test_date_outside_domain_is_missing(completion, value):
         ("2020-01-01T23:00:00-06:00", "2020-01-01 23:00"),
         ("2020-01-01T23:00:00-05:59", "2020-01-01 23:00"),
         ("2020-01-01T23:00:00+2359", "2020-01-01 23:00"),
+        ("2020-01-01 23:00:00-06", "2020-01-01 23:00"),
         ("31-Dec-2019", "2019-12-31"),
         ("1/2/2020", "2020-01-02"),
     ],

@@ -821,6 +821,26 @@ def test_invalid_date_sorts_after_complete_date(invalid):
     assert wells.loc[0, "bhp_gradient_psi_ft"] == 0.5
 
 
+@pytest.mark.parametrize("offset", ["-05:60", "-05:90", "+0560", "-05:060", "+24:00"])
+def test_malformed_offset_cannot_pass_severe_gate(offset):
+    """Hand calculation: 1200 / 5000 = 0.24 and 2500 / 5000 = 0.50 psi/ft."""
+    wells = _selected(
+        _observation(test_date=f"2024-01-01T12:00:00{offset}"),
+        _observation(test_date=20241201, pressure_psia=2500),
+    )
+    assert wells.loc[0, "bhp_gradient_psi_ft"] == 0.5
+    assert not _severe_gate(wells)["passed"]
+
+
+@pytest.mark.parametrize("offset", ["-05", "-0500", "-05:59"])
+def test_valid_offset_keeps_january_first(offset):
+    wells = _selected(
+        _observation(test_date=f"2024-01-01T12:00:00{offset}"),
+        _observation(test_date=20241201, pressure_psia=2500),
+    )
+    assert wells.loc[0, "bhp_gradient_psi_ft"] == 0.24
+
+
 def test_all_missing_dates_keep_earliest_year():
     wells = _selected(
         _observation(test_date=None),

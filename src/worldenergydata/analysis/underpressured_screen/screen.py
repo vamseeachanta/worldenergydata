@@ -250,7 +250,9 @@ def earliest_per_well(frame: pd.DataFrame) -> pd.DataFrame:
     Screened rows need a finite gradient and an integral calendar year.
     Within a year, source priority precedes the optional test date. Accept
     complete calendar dates (including timestamps and text) and eight-digit
-    integral YYYYMMDD numbers. Missing or invalid dates sort last and leave
+    integral YYYYMMDD numbers. A numeric offset must be ±HH, ±HHMM or ±HH:MM
+    with minutes 00–59 (``has_calendar_date``); a malformed offset such as
+    -05:60 counts as invalid. Missing or invalid dates sort last and leave
     the year and priority usable even when the entire column is missing.
     """
     gradient = frame["bhp_gradient_psi_ft"]
