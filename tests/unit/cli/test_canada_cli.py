@@ -48,6 +48,12 @@ def test_dls_components(uwi):
     [
         "101/11-36-006-05W4/2",
         "1AI102003015W4 2",
+        "1AA060608114W600",
+        "100143608517W601",
+        "100143608517W6²0",
+        "101143608517W600",
+        "100143608527W600",
+        "100143608917W600",
         "1AO102003015W4 2",
         "1D1102003015W4 2",
         "1F0102003015W4 2",
@@ -77,6 +83,11 @@ def test_invalid_dls_components(uwi):
     [
         "1AA102003015W4 2",
         "1HZ102003015W4 2",
+        "100143608517W600",
+        "100060608114W600",
+        "100143608517W612",
+        "100/14-36-085-17W6/02",
+        "1AA060608112W600",
         "1D2102003015W4 2",
         "1W0102003015W4 2",
         "1F1102003015W4 2",
@@ -89,6 +100,14 @@ def test_invalid_dls_components(uwi):
 def test_valid_dls_exception_and_ranges(uwi):
     result = runner.invoke(canada.app, ["validate-uwi", uwi])
     assert result.exit_code == 0, result.output
+
+
+@pytest.mark.parametrize("province,expected", [("AB", 0), ("BC", 1)])
+def test_w6_boundary_uses_declared_province(province, expected):
+    result = runner.invoke(
+        canada.app, ["validate-uwi", "1AA060608113W600", "--province", province]
+    )
+    assert result.exit_code == expected, result.output
 
 
 def test_province_codes_are_complete_tokens(tmp_path):

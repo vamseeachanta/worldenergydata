@@ -22,7 +22,7 @@ import re
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import List, Optional
+from typing import Annotated, List, Literal, Optional
 from uuid import uuid4
 
 import typer
@@ -435,15 +435,22 @@ def validate_uwi(
     uwi: str = typer.Argument(
         ..., help="Canadian UWI to validate (e.g., '100/06-01-048-09W4/0')"
     ),
-    verbose: bool = typer.Option(
-        False, "--verbose", "-v", help="Show detailed validation information"
-    ),
+    verbose: Annotated[
+        bool,
+        typer.Option("--verbose", "-v", help="Show detailed validation information"),
+    ] = False,
+    province: Annotated[
+        Literal["auto", "AB", "BC"],
+        typer.Option("--province", help="Resolve W6 border locations with AB or BC."),
+    ] = "auto",
 ) -> None:
     """
     Validate and parse a Canadian UWI.
 
-    Checks if the provided Unique Well Identifier follows Canadian
-    format standards and displays parsed components.
+    Accept compact or separated DLS text with an event and a boolean verbose
+    flag. In auto mode infer B.C. within the Peace River Block township and
+    range bounds. Use --province AB or BC for shared range 13. This checks
+    format and component bounds, not whether a surveyed parcel exists.
 
     Examples:
         worldenergydata canada validate-uwi 100/06-01-048-09W4/0
@@ -451,6 +458,10 @@ def validate_uwi(
         worldenergydata canada validate-uwi "102113600605W4 2"
     """
     try:
+        if not isinstance(uwi, str) or not isinstance(verbose, bool):
+            raise TypeError("Expected UWI text and a boolean verbose flag")
+        if not isinstance(province, str) or province not in ("auto", "AB", "BC"):
+            raise ValueError("Expected auto, AB or BC")
         # DLS components and Alberta codes: AER, UWI Description, pp. 2-9.
         # https://static.aer.ca/prd/documents/applications/UWI-Description.pdf
         cleaned = uwi.replace("/", "").replace("-", "").replace(" ", "").upper()
@@ -463,16 +474,26 @@ def validate_uwi(
             "township": cleaned[7:10],
             "range": cleaned[10:12],
             "meridian": cleaned[12:14],
-            "event_sequence": (
-                cleaned[14:].removeprefix("0") if len(cleaned) == 16 else cleaned[14:]
-            ),
         }
         if len(cleaned) not in (15, 16):
             errors.append("DLS UWI must contain 15 or 16 characters")
         if validation_result["survey_system"] != "1":
             errors.append("Invalid DLS survey system")
         meridian = validation_result["meridian"]
-        alberta = meridian in {"W4", "W5", "W6"}
+        # B.C. Ministry of Energy, Petroleum Tenure presentation, slide 30.
+        # Compare fixed-width fields. The component checks below reject
+        # non-digits. Range 13 straddles the provincial boundary.
+        peace_river = (
+            meridian == "W6"
+            and "076" <= validation_result["township"] <= "088"
+            and "13" <= validation_result["range"] <= "26"
+        )
+        bc = peace_river and not (
+            province == "AB" and validation_result["range"] == "13"
+        )
+        alberta = meridian in {"W4", "W5", "W6"} and not bc
+        if (province == "BC" and not bc) or (province == "AB" and not alberta):
+            errors.append("Location outside the selected province")
         exception = validation_result["location_exception"]
         # Numeric, oil sands, quadrant/road allowance and water source codes.
         pattern = (
@@ -480,10 +501,10 @@ def validate_uwi(
             if alberta
             else r"[0-9]{2}"
         )
-        if not re.fullmatch(pattern, exception):
+        if not re.fullmatch(pattern, exception) or (bc and exception == "01"):
             errors.append("Invalid location exception")
 
-        max_range = {"W4": 30, "W5": 30, "W6": 14}.get(meridian, 34)
+        max_range = {"W4": 30, "W5": 30, "W6": 26 if bc else 14}.get(meridian, 34)
         for component, maximum in (
             ("lsd", 16),
             ("section", 36),
@@ -496,8 +517,13 @@ def validate_uwi(
 
         if not re.fullmatch("[WE][1-6]", meridian):
             errors.append(f"Invalid meridian: '{meridian}'")
-        event = validation_result["event_sequence"]
-        if not re.fullmatch("[02-9]" if alberta else "[0-9]", event):
+        # BC Energy Regulator, Unique Well Identifier Format, p. 1.
+        # Position 15 is numeric in B.C. and the event never uses 1.
+        event = cleaned[14:]
+        if len(event) == 2 and re.fullmatch("[0-9]" if bc else "0", event[0]):
+            event = event[1]
+        validation_result["event_sequence"] = event
+        if not re.fullmatch("[02-9]" if alberta or bc else "[0-9]", event):
             errors.append(f"Invalid event sequence: '{event}'")
 
         # Display results

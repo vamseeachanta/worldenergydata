@@ -279,6 +279,25 @@ def test_blank_text_preserves_workbook(existing, monkeypatch, cell):
     assert existing.read_bytes() == original
 
 
+@pytest.mark.parametrize("extra", [[], [None], ["   "], [None] * 7 + ["Notes"]])
+def test_empty_completion_records_preserve_workbook(existing, monkeypatch, extra):
+    original = existing.read_bytes()
+    book = Workbook()
+    book.active.append(
+        sorted(CORE_COLUMNS) + ["True_Vertical_Depth", "Formation_Depth"]
+    )
+    if extra:
+        book.active.append(extra)
+    buffer = io.BytesIO()
+    book.save(buffer)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    with pytest.raises(OSError, match="completion record"):
+        download_source("https://example.test/completions.xlsx", existing)
+    assert existing.read_bytes() == original
+    assert len(read_completion_workbook(existing)) == 1
+
+
 def test_zero_in_last_active_sheet_is_data(existing, monkeypatch):
     book = Workbook()
     book.active.append(["Notes"])

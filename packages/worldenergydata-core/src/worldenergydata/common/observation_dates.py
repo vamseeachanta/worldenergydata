@@ -26,9 +26,10 @@ def has_calendar_date(value: object) -> bool:
     finer ``np.datetime64`` values and text such as ``2024-01-07``,
     ``20240107``, ``1/7/2024`` or ``14-Jan-2024``, with an optional time and
     zone. A numeric offset must be ``±HH``, ``±HHMM`` or ``±HH:MM`` with
-    hours 00-23 and minutes 00-59. Refuses NaT, None, NaN, numbers,
-    Booleans, timedeltas, complex values, month or year precision and text
-    missing any date component.
+    hours 00-23 and minutes 00-59. A trailing zone comment such as
+    ``-0600 (CST)`` is accepted when dateutil parses the whole timestamp.
+    Refuses NaT, None, NaN, numbers, booleans, timedeltas, complex values,
+    month or year precision and text missing any date component.
     Text naming an impossible day such as February 30 is refused too, and so
     is a complete date followed by a malformed offset such as ``-05:60``,
     which the parser would otherwise carry into the hour.
@@ -40,7 +41,12 @@ def has_calendar_date(value: object) -> bool:
     if not isinstance(value, str) or not value.strip():
         return False
     text = value.strip()
-    suffix = _SIGNED_SUFFIX.search(text)
+    # RFC 5322 §3.3 allows a comment after the zone. Check only the offset
+    # here and leave the complete text, including the comment, to dateutil.
+    before, opening, comment = text.partition("(")
+    if opening and not re.fullmatch(r"[^()]*\)", comment):
+        return False
+    suffix = _SIGNED_SUFFIX.search(before.rstrip())
     # A sign after a complete date starts the offset; a hyphen inside a date
     # (2024-01-07, 14-Jan-2024) leaves an incomplete date before it.
     if (

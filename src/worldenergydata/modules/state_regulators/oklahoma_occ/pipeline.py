@@ -7,6 +7,7 @@ import hashlib
 import json
 import zlib
 from datetime import datetime, timezone
+from itertools import chain
 from os import PathLike
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -24,6 +25,7 @@ from worldenergydata.modules.state_regulators.fetch.policy import (
 )
 from worldenergydata.modules.state_regulators.fetch.storage import validate_response
 from worldenergydata.modules.state_regulators.oklahoma_occ.parsers import (
+    CORE_COLUMNS,
     build_pressure_observations,
     build_quality_stats,
     read_completion_workbook,
@@ -52,9 +54,10 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
     ``Content-Range``, matches any ``Content-Length``, passes
     ``validate_response`` and opens as a workbook whose every member passes
     its ZIP CRC check. The declared active tab must resolve to an internal
-    worksheet that no other tab targets. All rows must be readable and at
-    least one cell must contain a value other than None or blank text. Zero
-    counts as data. Otherwise ``OSError`` leaves the previous file unchanged.
+    worksheet that no other tab targets. All rows must be readable. A sheet
+    with the completion headers needs a populated core cell below them.
+    A dictionary needs one populated cell anywhere. Zero counts as data,
+    blank text does not. Otherwise ``OSError`` leaves the previous file unchanged.
     """
     if not isinstance(url, str):
         raise TypeError("url must be text")
@@ -123,15 +126,28 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
                     raise ValueError("Missing active worksheet")
                 # Read-only mode defers worksheet parsing until row iteration.
                 sheet.reset_dimensions()
+                rows = sheet.iter_rows(values_only=True)
+                header = next(rows, ())
+                completion = CORE_COLUMNS.issubset(header)
+                if not completion:
+                    rows = chain((header,), rows)
                 has_data = False
-                for row in sheet.iter_rows(values_only=True):
-                    if not has_data:
-                        has_data = any(
-                            value is not None
-                            and (not isinstance(value, str) or value.strip())
-                            for value in row
+                for row in rows:
+                    # Keep reading through the end to detect truncated XML.
+                    if has_data:
+                        continue
+                    if completion:
+                        row = (
+                            v for name, v in zip(header, row) if name in CORE_COLUMNS
                         )
+                    has_data = any(
+                        value is not None
+                        and (not isinstance(value, str) or value.strip())
+                        for value in row
+                    )
                 if not has_data:
+                    if completion:
+                        raise ValueError("Missing completion record")
                     raise ValueError("Empty active worksheet")
         except (
             ValueError,

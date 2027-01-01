@@ -402,7 +402,14 @@ def test_invalid_date_preserves_valid_test(completion, tmp_path, invalid, workbo
     assert quality["filtered_missing_test_date_count"] == 1
 
 
-@pytest.mark.parametrize("december", ["2019-12-31T12:00:00Z", "2019-12-31 12:00:00-06"])
+@pytest.mark.parametrize(
+    "december",
+    [
+        "2019-12-31T12:00:00Z",
+        "2019-12-31 12:00:00-06",
+        "Tue, 31 Dec 2019 12:00:00 -0600 (CST)",
+    ],
+)
 def test_mixed_offsets_keep_reported_dates(completion, tmp_path, december):
     # -06 is PostgreSQL's whole-hour offset output (PostgreSQL docs, 8.5.2).
     rows = _two_tests(completion, ["2020-01-01", december])
