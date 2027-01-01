@@ -5,7 +5,7 @@
 | Module | drilling |
 | Repository | worldenergydata |
 | Path | `packages/worldenergydata-drilling/src/worldenergydata/drilling` |
-| Pack revision | 10 (constant basis), 2026-12-24 |
+| Pack revision | 11 (BSEE duration comparisons), 2027-01-01 |
 | Code revision | `a814fe13149465d1daeb8a06ca2f024b60a335a1` |
 | Cost-contract source revision | `88c983611ff1c892a5fb3bd29bca9e73a9c17085` |
 | Analysis family | EC; Python calculations gate set, AQG r0 section 10 |
@@ -44,6 +44,7 @@ describe the earlier snapshot and do not establish current-source agreement.
 | 8 (input contracts) | 2026-11-22 | Link current finite-value, unit, sequence and empty-campaign requirements and their acceptance coverage; retain the historical source snapshot and qualification limits. Authored 2026-11-04 as revision 4 on a parallel branch and renumbered when merged after revisions 4 to 7. |
 | 9 (duration interpretation) | 2026-12-24 | Cite a public source for the unit formulation, add its worked example as independent reference cases and record that the depth-heuristic prose now matches the arithmetic (#1342). |
 | 10 (constant basis) | 2026-12-24 | Give each duration-law and detector constant its own row with value, units, use, UNVERIFIED basis and calibration range (none established), checked against the code (#1342). |
+| 11 (BSEE duration comparisons) | 2027-01-01 | Compare single-well depth estimates with five public spud-to-total-depth intervals (#1342). |
 
 ## 1. Purpose and scope
 
@@ -247,6 +248,37 @@ Both comparison commands used `uv run python -m pytest tests/drilling tests/unit
 The initial ordinary invocation passed all 24 test nodes but exited 1 because the tree guard rejected this newly drafted pack; it is not counted as a successful comparison command. The current C1 digest table and C6 node table retain the reviewed content here; raw historical logs still require durable attachment before clearance, #1348. [tests/conftest.py:L410-L450]
 
 Inputs are constructed in the test file rather than an external input file; fixture identities are deliberately omitted here. [tests/drilling/test_batch_economics.py:L22-L43] [tests/drilling/test_batch_economics.py:L302-L319]
+
+### Single-well comparisons with BSEE records
+
+The depth heuristic underestimated elapsed time for the first four wells
+and overestimated it for the fifth, where the 30-day floor applied.
+These are the first five records in ascending API number order in the
+[BSEE Borehole Online Query](https://www.data.bsee.gov/Well/Borehole/)
+on 2027-01-01 (US federal government work). Selection by API number gives
+reproducible examples without selecting for agreement with the model.
+
+Following the [BSEE field definitions](https://www.data.bsee.gov/well/borehole/FieldDefinitions.aspx)
+(accessed 2027-01-01), elapsed days equal `TOTAL_DEPTH_DATE` minus
+`WELL_SPUD_DATE`. This calendar interval can include downtime. Each estimate
+uses one well at position 1 with reported `BH_TOTAL_MD` as a proxy for planned
+measured depth (MD) and reported `WATER_DEPTH`. The final column subtracts
+elapsed days from the section 3 estimate. All three day columns are derived.
+
+| API well number | Spud | Total depth | MD (ft) | Water (ft) | Elapsed days | Estimated days | Estimate minus elapsed (days) |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 012032016500 | 1984-09-24 | 1985-03-10 | 21678 | 45 | 167 | 64.2175 | -102.7825 |
+| 012032027100 | 1991-11-27 | 1992-04-27 | 22646 | 46 | 152 | 66.638 | -85.362 |
+| 012032029300 | 2002-03-28 | 2002-07-31 | 22160 | 45 | 125 | 65.4225 | -59.5775 |
+| 012032030900 | 2009-01-02 | 2009-05-08 | 21711 | 45 | 126 | 64.3 | -61.7 |
+| 043110009100 | 1967-03-12 | 1967-03-19 | 5000 | 150 | 7 | 30 | +23 |
+
+`tests/unit/drilling/test_pack_duration_rows.py::test_bsee_elapsed_days_and_depth_estimate`
+checks the inputs and whole-day intervals exactly. It allows an absolute
+error of 1e-9 days for floating-point reproduction of the estimates and
+differences. No engineering acceptance tolerance is assumed. The wells do
+not form a documented batch, so these comparisons cannot establish a
+learning factor or a calibration range for the heuristic (#1342).
 
 ## 5. QA gates
 
@@ -508,7 +540,7 @@ The seven follow-ups below are filed as #1342–#1348; the PR #1333 description 
 
 | Item | Evidence and limit | Responsible role and tracking |
 | --- | --- | --- |
-| Method provenance and independent validation | Section-3 UNVERIFIED claim; no independent section-4 reference; depth-term prose matches the arithmetic on current source (#2687) | Maintainer; #1342 [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L44-L62] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L234-L255] |
+| Method provenance and independent validation | Section 4 compares estimates with BSEE dates. The default factor and depth constants remain UNVERIFIED pending drilling calibration. | Maintainer for #1342 [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L60-L93] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L312-L330] |
 | Data loss, fit defaults and parser contracts | Per-row accounting, calendar windows, numeric-ID normalization and fit dispositions implemented in #1533; current regression nodes and worked tables retained here | Maintainer; #1343 [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/bsee_batch_detector.py:L1-L341] |
 | Input, sequence and empty-campaign contracts | Section-6 model/direct-call rows; no completeness or uniqueness checks | Maintainer; #1344 [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/models.py:L29-L73] [packages/worldenergydata-drilling/src/worldenergydata/drilling/batch_economics/economics.py:L170-L228] |
 | Cost and break-even semantics | Revisions 4 and 5 document ignored compatibility arguments, undiscounted USD totals, fallback 1 and runtime-dependent false savings; exact monetary regressions replace weak oracles. Discounting, fallback redesign, runtime-docstring qualification and independent qualification remain outside this compatibility change. | Maintainer; #1345; cost contract and regression nodes above |

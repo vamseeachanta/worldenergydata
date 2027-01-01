@@ -1,5 +1,6 @@
-"""Drilling pack rows for the depth term and the duration law match the code (#2687, part of #1342)."""
+"""Check drilling pack formulas and BSEE duration comparisons (#2687, #1342)."""
 
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -74,3 +75,30 @@ def test_duration_row_is_per_well_and_keeps_unverified_source():
     assert "cumulative average" not in row.replace("cumulative-average reading", "")
     assert "per-well" in row and "sum" in row
     assert "UNVERIFIED" in row and "#1342" in row
+
+
+# First five API numbers in BSEE's Borehole Online Query, ascending, 2027-01-01.
+# https://www.data.bsee.gov/Well/Borehole/ (US federal government work).
+# Preserve the published inputs independently of the pack and future data refreshes.
+@pytest.mark.parametrize(
+    "api, spud, td, md_ft, water_ft",
+    [
+        ("012032016500", "1984-09-24", "1985-03-10", 21678, 45),
+        ("012032027100", "1991-11-27", "1992-04-27", 22646, 46),
+        ("012032029300", "2002-03-28", "2002-07-31", 22160, 45),
+        ("012032030900", "2009-01-02", "2009-05-08", 21711, 45),
+        ("043110009100", "1967-03-12", "1967-03-19", 5000, 150),
+    ],
+)
+def test_bsee_elapsed_days_and_depth_estimate(api, spud, td, md_ft, water_ft):
+    """Compare each single-well estimate with its independent calendar interval."""
+    cells = [cell.strip() for cell in _row(api).strip("|").split("|")]
+    elapsed = (date.fromisoformat(td) - date.fromisoformat(spud)).days
+    assert cells[:6] == [api, spud, td, str(md_ft), str(water_ft), str(elapsed)]
+    estimate, difference = map(float, cells[6:])
+
+    # At 1 USD/day with no mobilization, one well's cost equals its base days.
+    campaign = _campaign([(md_ft, water_ft)])
+    days = BatchDrillingEconomics().batch_vs_standalone_npv(campaign)["batch_npv"]
+    assert days == pytest.approx(estimate, abs=1e-9)
+    assert days - elapsed == pytest.approx(difference, abs=1e-9)
