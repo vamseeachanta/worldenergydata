@@ -83,20 +83,20 @@ def test_missing_state_or_county_is_refused(key):
 @pytest.mark.parametrize(
     "call",
     [
-        lambda m: m.get_lease_records("TX", "MIDLAND", provider="fixture"),
-        lambda m: m.get_title_records("TX", "MIDLAND", provider="fixture"),
+        lambda m: m.router({"provider": "fixture", "data_types": ["mortgages"]}),
+        lambda m: FixtureProvider().search_deeds({}),
     ],
 )
 def test_unsupported_operations_raise_a_capability_error(call):
     with pytest.raises(ProviderError) as caught:
         call(Landman())
     assert caught.value.error_code == "PROVIDER_OPERATION_UNSUPPORTED"
-    assert caught.value.details["supported"] == ["ownership"]
+    assert caught.value.details["supported"] == ["ownership", "leases", "title"]
 
 
 @pytest.mark.parametrize(
     "data_types",
-    [["ownership", "leases"], ["leases"], ["all", "leases"], ("leases", "all")],
+    [["ownership", "deeds"], ["deeds"], ["all", "deeds"], ("deeds", "all")],
 )
 def test_router_refuses_an_unsupported_type_before_searching(monkeypatch, data_types):
     searched = []
@@ -112,7 +112,7 @@ def test_router_refuses_an_unsupported_type_before_searching(monkeypatch, data_t
             }
         )
     assert caught.value.error_code == "PROVIDER_OPERATION_UNSUPPORTED"
-    assert caught.value.details["operation"] == "leases"
+    assert caught.value.details["operation"] == "deeds"
     assert searched == []
 
 
@@ -160,7 +160,7 @@ def test_router_all_means_the_supported_types():
         {"provider": "fixture", "search": {"state": "TX", "county": "MIDLAND"}}
     )
     assert cfg["landman"]["status"] == "completed"
-    assert cfg["landman"]["record_count"] == 1
+    assert cfg["landman"]["record_count"] == 3  # one ownership, lease and deed
 
 
 @pytest.mark.parametrize(
@@ -214,9 +214,9 @@ def test_cli_providers_table_labels_the_fixture():
     assert "Synthetic fixture only" in result.output
 
 
-@pytest.mark.parametrize("kind", ["leases", "title", "deeds"])
+@pytest.mark.parametrize("kind", ["title", "deeds"])
 @pytest.mark.parametrize("fmt", ["table", "json"])
-def test_cli_search_refuses_record_types_other_than_ownership(kind, fmt):
+def test_cli_search_refuses_title_and_deeds(kind, fmt):
     result = CliRunner().invoke(
         app,
         ["search", "-s", "TX", "-c", "MIDLAND", "-p", "fixture"]

@@ -73,7 +73,7 @@
       "catalog_status": "runtime_fetched",
       "freshness_status": "fresh",
       "fixture_readiness": "none",
-      "in_scheduler": true,
+      "in_scheduler": false,
       "public_cli": true,
       "dataset_count": 0,
       "record_count": 789493,

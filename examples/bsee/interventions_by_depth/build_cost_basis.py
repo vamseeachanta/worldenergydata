@@ -22,7 +22,7 @@ SOURCES = {
         retrieval_date=RETRIEVED,
     ),
     "boem2016": dict(
-        title="Gulf of Mexico OCS Oil and Gas Lease Sales 2017-2022, Final EIS, Volume I, BOEM 2016-018",
+        title="Gulf of Mexico OCS Oil and Gas Lease Sales 2017-2022, Draft EIS, Volume I, BOEM 2016-018",
         publisher="BOEM",
         date="2016",
         url="https://www.boem.gov/sites/default/files/environmental-stewardship/Environmental-Assessment/NEPA/BOEM-EIS-2016-018-v1.pdf",
@@ -125,7 +125,7 @@ def build():
                             "bsee735",
                             "Appendix 2, p.A-2 (PDF p.5), Days/Well 3, 4, 5, 8",
                         )
-                        interpretation = "Pacific trouble-free rigless duration choices 3 / 4 / 8 days; transferred to Gulf spread. Casing-jack transfer is a scenario assumption."
+                        interpretation = "Pacific rigless scenarios by complexity: 3 / 4 / 8 days; transferred to Gulf spread. Casing-jack transfer is a scenario assumption."
                     else:
                         source, location = "bsee738", "Figure 8-9, p.8-19 (PDF p.150)"
                         interpretation = (

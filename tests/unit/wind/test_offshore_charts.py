@@ -93,3 +93,10 @@ def test_main_writes_both_charts_in_both_forms(tmp_path):
     oc.main(str(DATA), str(tmp_path))
     assert len(list(tmp_path.glob("*.svg"))) == 2
     assert len(list(tmp_path.glob("*.svg.html"))) == 2
+
+
+def test_cost_chart_requires_two_distinct_years(tmp_path):
+    path = tmp_path / oc.COST_FILE
+    path.write_text("year,usd_per_kw_2024\n2024,4000\n")
+    with pytest.raises(ValueError, match="two distinct years"):
+        oc.cost_chart(oc.load_costs(path))

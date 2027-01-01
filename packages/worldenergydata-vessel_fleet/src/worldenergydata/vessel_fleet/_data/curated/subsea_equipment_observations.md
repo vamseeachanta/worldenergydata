@@ -97,9 +97,10 @@ used. Each row carries its public URL, document, page/table and retrieval date.
   (p.1-4) also prints Dim. A and Dim. B for each joint, transcribed in
   inches as printed (43.46 to 50.63 in and 37.08 to 46.24 in). Figure 1-2
   labels them only by letter: it draws both along the joint axis, A between
-  the outermost drawn ends and B between the housing end faces. The manual
-  says unit length depends on the end connections; the figure draws none,
-  so A is assumed to exclude them and is not an installed length.
+  the outermost drawn ends and B between the outer ends of the retainer
+  studs (nut rows). B is therefore not a housing length. The manual says
+  unit length depends on the end connections; the figure draws none, so A
+  is assumed to exclude them and is not an installed length.
 - The 2026-10-11 research record in the linked subsea geometry investigation
   also identifies contractor rig-sheet whole-stack weights (rows 1 and 4).
   That entry stays NOT_TRANSCRIBED: transcription needs a restricted-label

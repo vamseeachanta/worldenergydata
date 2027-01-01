@@ -4,12 +4,14 @@ The verifier test copies the delivered output tables to a temporary
 directory; no test reads raw archives or the network.
 """
 
+import hashlib
 import json
 import shutil
 import sys
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -570,3 +572,440 @@ def test_year_end_snapshot_adds_no_unobserved_year(tmp_path):
     life = json.loads((out / "life_cycle_summary.json").read_text(encoding="utf-8"))
     assert life["window"] == "2020-2026"
     assert len(receipt["checks"]) == 16
+
+
+@pytest.fixture
+def adjacent_reports(tmp_path):
+    from tests.unit.bsee import interventions_archives as fixture
+
+    members = fixture._members_war()
+    for key, frame in members.items():
+        members[key] = pd.concat([frame, frame.assign(SN_WAR="W2")], ignore_index=True)
+    main = members["mv_war_main"]
+    main["WAR_START_DT"] = ["04/16/2023 12:00", "04/23/2023 00:01"]
+    main["WAR_END_DT"] = ["04/22/2023", "04/29/2023"]
+    fixture.write_archive(tmp_path / fixture.WAR, members)
+    return tmp_path
+
+
+def test_adjacent_weekly_reports_count_calendar_days(adjacent_reports):
+    import count_interventions as ci
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    tmp_path = adjacent_reports
+    result = ci.war_crosscheck(
+        tmp_path, fixture.boreholes(), tmp_path, np.int32(2023), np.int32(2023)
+    )
+    assert result["proxy_episodes"] == 1
+    assert result["war_calendar_days"] is True
+    path = tmp_path / "war_duration_crosscheck.csv"
+    assert result.get("war_csv_sha256") == hashlib.sha256(path.read_bytes()).hexdigest()
+    assert (
+        pd.read_csv(tmp_path / "war_duration_crosscheck.csv").median_days.eq(14).all()
+    )
+
+
+def test_seven_day_median_comes_from_the_draft_eis():
+    import build_cost_basis
+
+    title = build_cost_basis.SOURCES["boem2016"]["title"]
+    assert "2016-018" in title and "Draft EIS" in title
+    assert title in (EXAMPLE / "cost_basis.yml").read_text()
+    assert (
+        "Draft EIS" in (EXAMPLE / "article/gom-well-interventions-r4.html").read_text()
+    )
+
+
+def test_platform_abandonment_duration_depends_on_complexity():
+    import build_cost_basis
+
+    scenarios = build_cost_basis.build()["scenarios"]
+    for name in ["platform_rigless_pa", "platform_casing_pa"]:
+        scenario = next(s for s in scenarios if s["scenario_id"] == name)
+        for case, days in zip(["low", "base", "high"], [3, 4, 8]):
+            duration = scenario[case]["duration"]
+            assert duration["value"] == days
+            text = duration["interpretation"]
+            assert "complexity" in text and "trouble-free" not in text
+            assert "transfer" in text
+
+
+def _replace_archive(data, archive, members):
+    from tests.unit.bsee import interventions_archives as fixture
+
+    fixture.write_archive(data / archive, members)
+    path = data / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    for entry in manifest["files"]:
+        if entry["name"] == archive:
+            entry.update(fixture.receipt(data, archive))
+    path.write_text(json.dumps(manifest))
+
+
+def test_time_only_approval_has_no_calendar_date(tmp_path):
+    import count_interventions as ci
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    data = fixture.build(tmp_path / "data")
+    members = fixture._members_apm()
+    members["mv_apm_main"].loc[2, "ACC_STATUS_DATE"] = "12:00:00"
+    _replace_archive(data, fixture.APM, members)
+    out = tmp_path / "output"
+    ci.run(data, out)
+    assert summary_of(out)["invalid_approval_dates"] == 1
+    assert pd.read_csv(out / "coverage_by_month.csv").approved_permits.sum() == 4
+
+
+def test_inventory_includes_whole_cutoff_day():
+    from tests.unit.bsee import interventions_archives as fixture
+
+    bore = fixture.boreholes(first_spud="01/01/2025 12:00")
+    bore.loc[1, "BOREHOLE_STAT_DT"] = "01/01/2025 12:00"
+    stock = standing_wells(bore, [2025]).set_index("band")
+    assert stock.loc[BANDS[0], "standing_wells"] == 0
+    assert stock.loc[BANDS[3], "standing_wells"] == 1
+
+
+def test_zero_opening_stock_has_no_intervention_rate(tmp_path):
+    import count_interventions as ci
+    import well_life_cycle
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    data = fixture.build(tmp_path / "data")
+    bore = fixture.boreholes().assign(WELL_SPUD_DATE="01/08/2024")
+    _replace_archive(data, fixture.BOREHOLE, {"mv_boreholes_all": bore})
+    out = tmp_path / "output"
+    ci.run(data, out)
+    well_life_cycle.run(data, out)
+    weights = pd.read_csv(out / "intervention_weight_by_year.csv")
+    row = weights[weights.year.eq(2024) & weights.weight.eq("light")].iloc[0]
+    assert row.approvals == 1 and row.standing_wells == 0
+    assert pd.isna(row.per_100_standing_wells)
+
+
+@pytest.mark.parametrize("change", ["rate", "stock", "missing", "rebalanced"])
+def test_verifier_reconciles_published_cohorts(output_copy, change):
+    import verify_outputs
+
+    if change == "rate":
+        path = output_copy / "intervention_weight_by_year.csv"
+        frame = pd.read_csv(path)
+        frame.loc[0, "per_100_standing_wells"] = float("inf")
+    elif change == "stock":
+        path = output_copy / "standing_wells.csv"
+        frame = pd.read_csv(path)
+        frame.loc[frame.year.eq(2025) & frame.band.eq(BANDS[0]), "standing_wells"] = (
+            2875
+        )
+    else:
+        path = output_copy / "unit_type_shares.csv"
+        frame = pd.read_csv(path)
+        cohort = (
+            frame.period.eq("2025")
+            & frame.band.eq(BANDS[0])
+            & frame.event.eq("well work")
+        )
+        if change == "missing":
+            frame = frame[~cohort]
+        else:
+            frame.loc[cohort & frame.unit_category.eq("wireline unit"), "approvals"] = 0
+            frame.loc[cohort, "total_approvals"] = 87
+            frame.loc[cohort, "share_percent"] = (
+                frame.loc[cohort, "approvals"] / 87 * 100
+            )
+    frame.to_csv(path, index=False)
+    with pytest.raises(AssertionError):
+        verify_outputs.verify(output_copy)
+
+
+@pytest.mark.parametrize("case", ["empty", "undated", "excluded", "no_bores"])
+def test_unavailable_cohort(tmp_path, case):
+    import count_interventions as ci
+    import well_life_cycle
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    data = fixture.build(tmp_path / "data")
+    out = tmp_path / "output"
+    if case == "no_bores":
+        _replace_archive(
+            data, fixture.BOREHOLE, {"mv_boreholes_all": fixture.boreholes().iloc[:0]}
+        )
+    else:
+        members = fixture._members_apm()
+        main = members["mv_apm_main"]
+        if case == "empty":
+            members["mv_apm_main"] = main.iloc[:0]
+        elif case == "undated":
+            main["ACC_STATUS_DATE"] = ""
+        else:
+            main["APM_OP_CD"] = "COMP"
+        _replace_archive(data, fixture.APM, members)
+    ci.run(data, out)
+    summary = summary_of(out)
+    if case in ("empty", "undated", "no_bores"):
+        assert summary["status"] == "insufficient inputs"
+        assert well_life_cycle.run(data, out) == summary
+    else:
+        assert summary["events_with_depth_fraction"] is None
+        well_life_cycle.run(data, out)
+
+
+def test_legacy_weekly_results_are_withdrawn(output_copy):
+    import verify_outputs
+    import write_results_note
+
+    summary = summary_of(output_copy)
+    summary.pop("war_calendar_days", None)
+    (output_copy / "summary.json").write_text(json.dumps(summary))
+    note = write_results_note.weekly_report_section(output_copy, summary, 2005, 2025)
+    assert "withdrawn" in note
+    assert f"{summary['proxy_episodes']:,}" not in note
+    verify_outputs.verify(output_copy)
+    assert json.loads((output_copy / "verification.json").read_bytes())["withdrawn"]
+
+
+@pytest.mark.parametrize("consumer", ["verification", "note"])
+@pytest.mark.parametrize(
+    "change", ["old_csv", "median", "no_digest", "summary", "zero", "combined", "raw"]
+)
+def test_weekly_table_must_match_run(adjacent_reports, output_copy, consumer, change):
+    import count_interventions as ci
+    import verify_outputs
+    import write_results_note
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    summary = summary_of(output_copy)
+    summary.update(
+        ci.war_crosscheck(
+            adjacent_reports, fixture.boreholes(), output_copy, 2005, 2025
+        )
+    )
+    path = output_copy / "war_duration_crosscheck.csv"
+    table = pd.read_csv(path)
+    combined = table.raw_war_code.eq("selected tokens combined")
+    if change == "old_csv":
+        # Both reports used to span six elapsed days after truncation.
+        table["episodes"] = 2
+        table[["q25_days", "median_days", "q75_days"]] = 6
+    elif change == "median":
+        table["median_days"] = 6
+    elif change == "no_digest":
+        summary.pop("war_csv_sha256", None)
+    elif change in ("summary", "zero"):
+        summary["proxy_episodes"] = 2 if change == "summary" else 0
+    else:
+        table.loc[combined if change == "combined" else ~combined, "episodes"] = 2
+    if change in ("old_csv", "median", "combined", "raw"):
+        table.to_csv(path, index=False)
+    if change in ("combined", "raw"):
+        # A matching digest cannot excuse incompatible strata.
+        summary["war_csv_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    (output_copy / "summary.json").write_text(json.dumps(summary))
+    with pytest.raises(ValueError, match="WAR"):
+        if consumer == "verification":
+            verify_outputs.verify(output_copy)
+        else:
+            write_results_note.weekly_report_section(output_copy, summary, 2005, 2025)
+
+
+def test_clock_first_timestamp_retains_workover(tmp_path):
+    import count_interventions as ci
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    data = fixture.build(tmp_path / "data")
+    members = fixture._members_apm()
+    members["mv_apm_main"].loc[2, "ACC_STATUS_DATE"] = "12:00:00 PM 06/01/2025"
+    _replace_archive(data, fixture.APM, members)
+    out = tmp_path / "output"
+    ci.run(data, out)
+    assert pd.read_csv(out / "coverage_by_month.csv").approved_permits.sum() == 5
+    counts = pd.read_csv(out / "counts_by_year_band_group.csv")
+    work = counts.year.eq(2025) & counts.group.eq("workover and recompletion")
+    assert counts.loc[work, "permits"].sum() == 1
+
+
+def test_dates_require_calendar_text():
+    from count_interventions import dates
+
+    invalid = pd.Series(
+        [
+            True,
+            np.bool_(False),
+            np.ma.masked,
+            np.nan,
+            None,
+            np.int32(2025),
+            np.timedelta64(1, "D"),
+            np.datetime64("2025-01-01"),
+            pd.Timestamp("2025-01-01"),
+            pd.Timedelta(days=1),
+            1 + 2j,
+            "invalid",
+            "",
+            " 1 pm ",
+            "12:00 p.m.",
+            "10:30:00.123 AM",
+            "11:10:05.123456789",
+            "09:00:00+02:00",
+            "today",
+        ],
+        dtype=object,
+    )
+    assert dates(invalid).isna().all()
+    assert dates(pd.Series([None, np.nan])).isna().all()
+    assert dates(pd.Series(dtype=str)).empty
+    valid = pd.Series(
+        [
+            "14:03 2025-06-01",
+            "06/01/2025 14:03",
+            "06/01/2025",
+            "12:00 PM June 1st, 2025",
+            "2025-06-01T23:30:00-03:00",
+        ]
+    )
+    assert dates(valid).eq(pd.Timestamp("2025-06-01")).all()
+
+
+def test_weekly_inputs_are_integer_counts_and_years(adjacent_reports):
+    import count_interventions as ci
+    import write_results_note
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    out = adjacent_reports
+    bore = fixture.boreholes()
+    summary = ci.war_crosscheck(out, bore, out, 2023, 2023)
+    summary["proxy_episodes"] = np.int32(1)
+    note = write_results_note.weekly_report_section(out, summary, np.int32(2023), 2023)
+    assert "14 days" in note
+    for value in (
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        1 + 0j,
+        np.timedelta64(1, "D"),
+        np.datetime64("2023-01-01"),
+        pd.Timedelta(days=1),
+        pd.Timestamp("2023-01-01"),
+        "bad",
+    ):
+        for first, last in [(value, 2023), (2023, value)]:
+            with pytest.raises(ValueError, match="year"):
+                ci.war_crosscheck(out, bore, out, first, last)
+            with pytest.raises(ValueError, match="year"):
+                write_results_note.weekly_report_section(out, summary, first, last)
+        for key in ("proxy_episodes", "war_rows", "selected_valid_rows"):
+            with pytest.raises(ValueError, match="WAR"):
+                write_results_note.weekly_report_section(
+                    out, {**summary, key: value}, 2023, 2023
+                )
+
+
+def test_utc_designators_keep_local_day_and_never_mix_timezones():
+    from count_interventions import dates
+
+    # Every supported zone form, mixed in one Series, keeps the written day.
+    valid = pd.Series(
+        [
+            "2025-06-01T12:00:00Z",
+            "2025-06-01T12:00:00+00",
+            "2025-06-01T12:00:00+0000",
+            "2025-06-01T12:00:00+00:00",
+            "2025-06-01T23:30:00-05",
+            "2025-06-01 00:30:00 +05:30",
+            "2025-06-01T12:00Z",
+            "2025-06-01 12:00:00 UTC",
+            "2025-06-01 12:00:00 GMT",
+            "06/01/2025 12:00:00 PM",
+        ]
+    )
+    result = dates(valid)
+    assert str(result.dtype) == "datetime64[ns]"
+    assert result.eq(pd.Timestamp("2025-06-01")).all()
+    clocks = pd.Series(
+        ["12:00:00+00", "12:00:00-0500", "12:00:00Z", "12:00 UTC", "12:00:00 +00:00"]
+    )
+    assert dates(clocks).isna().all()
+
+
+@pytest.mark.parametrize(
+    "stamp",
+    ["2025-06-01T12:00:00+00", "12:00:00 UTC 06/01/2025", "20250601T120000Z"],
+)
+def test_mixed_utc_suffixes_keep_all_approvals(tmp_path, stamp):
+    import count_interventions as ci
+
+    from tests.unit.bsee import interventions_archives as fixture
+
+    data = fixture.build(tmp_path / "data")
+    members = fixture._members_apm()
+    main = members["mv_apm_main"]
+    main["ACC_STATUS_DATE"] = pd.to_datetime(
+        main.ACC_STATUS_DATE, format="%m/%d/%Y"
+    ).dt.strftime("%Y-%m-%dT12:00:00Z")
+    main.loc[2, "ACC_STATUS_DATE"] = stamp
+    _replace_archive(data, fixture.APM, members)
+    out = tmp_path / "output"
+    ci.run(data, out)
+    assert summary_of(out)["invalid_approval_dates"] == 0
+    assert pd.read_csv(out / "coverage_by_month.csv").approved_permits.sum() == 5
+    counts = pd.read_csv(out / "counts_by_year_band_group.csv")
+    work = counts.year.eq(2025) & counts.group.eq("workover and recompletion")
+    assert counts.loc[work, "permits"].sum() == 1
+
+
+def test_mixed_timestamp_layouts_preserve_written_day():
+    from count_interventions import dates
+
+    values = pd.Series(
+        [
+            "2025-06-02T12:00:00Z",
+            "12:00:00 UTC 06/01/2025",
+            "20250601T233000-0500",
+            "00:30:00+05:30 06/02/2025",
+            "20250601T120000Z",
+            "06/02/2025",
+        ],
+        index=[3, 2, 3, 0, 4, 1],
+    )
+    expected = pd.Series(
+        pd.to_datetime(
+            [
+                "2025-06-02",
+                "2025-06-01",
+                "2025-06-01",
+                "2025-06-02",
+                "2025-06-01",
+                "2025-06-02",
+            ]
+        ),
+        index=values.index,
+    )
+    pd.testing.assert_series_equal(dates(values), expected)
+
+
+def test_zoned_clocks_and_invalid_timestamps_have_no_calendar_day():
+    from count_interventions import dates
+
+    values = pd.Series(
+        [
+            "12:00 UTC+00:00",
+            "12:00:00 GMT-05:00",
+            "12:00:00.123 UTC+0000",
+            "2025-02-29T12:00:00Z",
+            "2025-06-01T12:00:00+2400",
+            "2025-06-01T12:00:00+05:99",
+            "12:00:00-1265 06/01/2025",
+            "bad 06/01/2025",
+            "2025-06",
+        ]
+    )
+    assert dates(values).isna().all()

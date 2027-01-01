@@ -1,0 +1,1 @@
+- GEBCO 2024 TID codes counted in the three GEBCO-BOEM boxes: two are all seismic-coded, the Sigsbee box 71.4 % seismic and 28.0 % multibeam; new read_tid_grid reader with pinned digests (part of #934).

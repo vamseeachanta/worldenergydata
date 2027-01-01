@@ -2,7 +2,7 @@
   "schema_version": 1,
   "record_count": 163,
   "crane_rating_count": 20,
-  "source_count": 33,
+  "source_count": 36,
   "sources": {
     "asianlift": {
       "url": "https://www.asianlift.com.sg/about.html",
@@ -333,6 +333,36 @@
       "refetched_at": "2026-12-24T19:33:46.700731+00:00",
       "refetch_sha256": "47a5ec4b93810a220a1faf12787e8ffccfebe135d55f446a00158ba71136ad59",
       "raw_disposition": "not redistributed; permission not established"
+    },
+    "boskalis_taklift_4": {
+      "url": "https://boskalis.com/media/efvliime/taklift-4_heavy_lift_vessel.pdf",
+      "publisher": "Boskalis",
+      "retrieved_at": "2026-12-25T08:59:54+00:00",
+      "size_bytes": 1721437,
+      "sha256": "e93bfb8a9676685e48f4b43232758f97eae2ff25bc4e9401941d1253bf4d6599",
+      "refetched_at": "2026-12-25T09:00:33.545072+00:00",
+      "refetch_sha256": "e93bfb8a9676685e48f4b43232758f97eae2ff25bc4e9401941d1253bf4d6599",
+      "raw_disposition": "not redistributed; permission not established"
+    },
+    "boskalis_taklift_6": {
+      "url": "https://boskalis.com/media/reqbrpqx/taklift-6.pdf",
+      "publisher": "Boskalis",
+      "retrieved_at": "2026-12-25T08:59:56+00:00",
+      "size_bytes": 1011276,
+      "sha256": "d5f1228ba41f622f62ca1a0bf03b79f1bff27639b3d74ade78437b0251d0b506",
+      "refetched_at": "2026-12-25T09:00:35.420849+00:00",
+      "refetch_sha256": "d5f1228ba41f622f62ca1a0bf03b79f1bff27639b3d74ade78437b0251d0b506",
+      "raw_disposition": "not redistributed; permission not established"
+    },
+    "boskalis_taklift_7": {
+      "url": "https://boskalis.com/media/54oaj1oq/taklift-7_heavy_lift_vessel.pdf",
+      "publisher": "Boskalis",
+      "retrieved_at": "2026-12-25T08:59:58+00:00",
+      "size_bytes": 1099148,
+      "sha256": "c7d07c26390431a350b5176b5882e0455d14d9896a3bb38e481d397814279589",
+      "refetched_at": "2026-12-25T09:00:37.186356+00:00",
+      "refetch_sha256": "c7d07c26390431a350b5176b5882e0455d14d9896a3bb38e481d397814279589",
+      "raw_disposition": "not redistributed; permission not established"
     }
   },
   "units": {
@@ -343,8 +373,8 @@
   },
   "files": {
     "construction_evidence.json": {
-      "sha256": "1fd8550a7edfff39e4f5c041c2055229ce623ee9d04d11a6f6ef764d3e0bed25",
-      "size_bytes": 166387
+      "sha256": "8588877faca9c30cac38712be2f78e550cc8cf602b14d957235e6303260a1608",
+      "size_bytes": 172816
     },
     "construction_crane_ratings.csv": {
       "sha256": "60f8ce1f1f5c6405080ad448bbe4948ff9e7cb3b5af04a399681fe7492f63d42",

@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from .data_loader import normalize_lease_number
+from .lease_grouper import _is_number
 
 logger = logging.getLogger(__name__)
 
@@ -144,28 +145,43 @@ def validate_production_data(df: pd.DataFrame) -> Tuple[bool, List[str]]:
     Validate production data
 
     Args:
-        df: Production data DataFrame
+        df: DataFrame with YearMonth and nonnegative real production values.
+            Named volume columns also accept numeric text.
 
     Returns:
         Tuple of (is_valid, error_list)
     """
     errors = []
 
+    if not isinstance(df, pd.DataFrame):
+        return False, ["Production data must be a DataFrame"]
     # Check for required columns
     if "YearMonth" not in df.columns:
         errors.append("Missing required column: YearMonth")
         return False, errors
 
-    # Check for negative and missing production. A pandas comparison skips
-    # missing values (NaN, pd.NA), so count them separately: a missing
-    # volume is not a zero volume (#1873).
+    # Keep numeric well columns and check named volumes even when nulls
+    # cause pandas to infer object dtype (#1873).
+    volume_cols = {"OIL", "GAS", "WATER", "OIL_BBL", "GAS_MCF", "WATER_BBL"}
     numeric_cols = df.select_dtypes(include=[np.number]).columns
-    for col in numeric_cols:
-        if col == "YearMonth":
+    for col in df.columns:
+        if col == "YearMonth" or (col not in numeric_cols and col not in volume_cols):
             continue
-        if (df[col] < 0).any():
+        # Refuse non-volume scalars before pandas can turn dates into
+        # nanoseconds, booleans into integers or complex values into reals.
+        series = df[col]
+        if series.dtype.kind not in "iuf":
+            series = pd.Series(
+                [v if _is_number(v) or isinstance(v, str) else np.nan for v in series],
+                dtype=object,
+            )
+        # Nullable arithmetic can produce NaN outside the pandas missing mask.
+        values = pd.to_numeric(series, errors="coerce").to_numpy(
+            dtype=float, na_value=np.nan
+        )
+        if (values < 0).any():
             errors.append(f"Column '{col}' contains negative production values")
-        missing = int(df[col].isna().sum())
+        missing = int(np.isnan(values).sum())
         if missing:
             errors.append(f"Column '{col}' has {missing} missing production values")
 

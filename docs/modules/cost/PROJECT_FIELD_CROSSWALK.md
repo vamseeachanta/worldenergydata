@@ -72,7 +72,7 @@ is JSON with the following keys:
 | `catalog_fields` | The single linked catalog ID, or an empty list for an explanation. |
 | `basis` | Nonempty description of the held evidence and interpretation. |
 | `limitation` | Required for mapped rows: identity link only; project scope retained; no allocation or scope equivalence. |
-| `unmapped_scope` | Explicit remaining scope names for a partial link; those names also appear in the limitation. Empty when no partial coverage is declared. |
+| `unmapped_scope` | Explicit remaining scope names for a partial link. Required, and allowed only, when the limitation declares `Partial field coverage`. Each name must appear as whole words after that declaration and in the held project name, and must not name or be named by a linked field's catalog name or alias, so coverage labels (`partial`) and mapped fields (`Tiber`) are refused. Empty when no partial coverage is declared. |
 
 Table 1. Evidence fields are revalidated against the inventory and linked ID.
 
@@ -152,9 +152,11 @@ domain decodes UTF-8 with an optional BOM, normalizes CRLF and lone CR to LF,
 then hashes UTF-8 bytes. Checkout line endings therefore do not cause platform
 drift. Input additions, removals or content changes require review and refresh;
 updating a digest alone does not establish a valid identity interpretation.
-`build_manifest` and `validate_repository` read every input once through
-`freeze_inputs`: parsing and digests use that frozen copy, and an input changed
-before the call ends raises `InputIntegrityError`.
+`build_manifest` and `validate_repository` parse and hash the frozen copies
+captured by `freeze_inputs`. On normal exit, the helper rehashes each live
+file separately. A different digest or an unreadable file raises
+`InputIntegrityError`. The check can miss an edit restored before that file's
+closing read or made after its closing read, even if the call is still running.
 
 The package source route covers cost code changes. A cost-data prefix route runs
 the full cost suite for curated or staging changes, including crosswalk/manifest-only

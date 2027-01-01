@@ -89,10 +89,12 @@ class NuprcClient:
     expected; NaN, text, bytes, complex, dates, timedeltas and masked values
     are refused.
 
-    With ``max_total_bytes`` set, each PDF may read only the bytes the earlier
-    replies left; once none are left no request starts, and an over-budget
-    reply raises :class:`NuprcDownloadBudgetExceeded` without being cached.
-    Cache hits and the bodies of retried error replies cost nothing.
+    With ``max_total_bytes`` set, each PDF may read the remaining allowance
+    plus one probe byte to detect overflow. A spent budget starts no request.
+    An over-budget reply raises :class:`NuprcDownloadBudgetExceeded` without
+    being cached.
+    Cache hits and the bodies of retried error replies cost nothing. A reply
+    that breaks off partway is charged the bytes it took before the retry.
     """
 
     def __init__(
@@ -131,6 +133,8 @@ class NuprcClient:
         """Return ``value`` as an ``int`` >= 0; refuse non-integers."""
         if _is_bool(value):
             raise TypeError(f"{name} must be an integer, got bool")
+        if np.ma.is_masked(value):
+            raise TypeError(f"{name} must be an integer, got a masked value")
         try:
             count = operator.index(value)
         except TypeError:
@@ -146,7 +150,11 @@ class NuprcClient:
         remaining = self.max_total_bytes - self.bytes_read
         payload = bytearray()
         try:
-            for chunk in resp.iter_content(chunk_size=min(65536, remaining + 1)):
+            while True:
+                size = min(65536, remaining - len(payload) + 1)
+                chunk = resp.raw.read(size, decode_content=True)
+                if not chunk:
+                    break
                 payload += chunk
                 self.bytes_read += len(chunk)
                 if len(payload) > remaining:
@@ -154,9 +162,33 @@ class NuprcClient:
                         f"{url} exceeds the caller byte budget of "
                         f"{self.max_total_bytes}"
                     )
+        except NuprcDownloadBudgetExceeded:
+            raise
+        except BaseException:
+            # A reply that breaks off partway (IncompleteRead,
+            # ChunkedEncodingError) raises before yielding the bytes already
+            # received, and download_pdf retries it.  Charge those bytes, so
+            # the next attempt sees only what is truly left.
+            self.bytes_read += self._unyielded_bytes(resp, len(payload), remaining)
+            raise
         finally:
             resp.close()
         return bytes(payload)
+
+    @classmethod
+    def _unyielded_bytes(cls, resp: Any, yielded: int, remaining: int) -> int:
+        """Bytes a broken reply received but did not yield.
+
+        ``resp.raw.tell()`` (urllib3) gives the bytes taken off the wire.
+        When it is missing or not a count >= 0, charge the whole rest of the
+        budget plus the probe byte (``remaining + 1 - yielded``): the bound is
+        conservative, so the cap still holds.
+        """
+        try:
+            received = cls._count(resp.raw.tell(), "received bytes")
+        except Exception:
+            return max(0, remaining + 1 - yielded)
+        return max(0, received - yielded)
 
     def _cache_key(self, url: str) -> str:
         return hashlib.md5(url.encode()).hexdigest()
@@ -427,7 +459,8 @@ def _parse_blend_rows_from_table(
 # A comma is read only as a thousands separator in groups of three, with a
 # dot as the decimal point. Other commas ("12,5", "1.234,5") are ambiguous
 # and are not guessed: stripping them read "12,5" kbd as 125 kbd.
-_COMMA_GROUPED = re.compile(r"^\d{1,3}(?:,\d{3})+(?:\.\d+)?$")
+# A leading zero makes "0,125" ambiguous even with three digits after the comma.
+_COMMA_GROUPED = re.compile(r"^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$")
 
 
 def _parse_volume(volume_raw: str) -> float:
@@ -436,7 +469,9 @@ def _parse_volume(volume_raw: str) -> float:
     NaN, infinity and negative values are returned and are left to the
     caller's finite and nonnegative check.
     """
-    text = volume_raw.replace(",", "") if _COMMA_GROUPED.match(volume_raw) else volume_raw
+    text = (
+        volume_raw.replace(",", "") if _COMMA_GROUPED.match(volume_raw) else volume_raw
+    )
     try:
         return float(text)
     except ValueError as exc:

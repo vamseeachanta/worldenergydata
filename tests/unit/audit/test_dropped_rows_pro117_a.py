@@ -291,9 +291,12 @@ def test_ukcs_annual_aggregate_refuses_row_without_field():
     # Before: the group-by dropped the row with no field name (7,330 bbl,
     # 1 of 2 rows) from every annual total.
     loader = UKCSFieldProductionLoader()
-    df = loader.load(_ukcs_raw(["FORTIES", None], [1, 2]))
+    raw = _ukcs_raw(["FORTIES", None], [1, 2])
+    df = raw.rename(columns={"FieldName": "field", "Year": "year", "Month": "month"})
     with pytest.raises(ValueError, match="no field name or year"):
         loader.annual_aggregate(df)
+    with pytest.raises(ValueError, match="FieldName"):
+        loader.load(raw)
 
 
 # --- Reserves -------------------------------------------------------------

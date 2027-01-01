@@ -19,10 +19,10 @@ year,eia_onshore_mw,eia_offshore_mw,eia_total_mw,doe_total_mw,difference_mw,diff
 2017,89108.8,30.0,89138.8,88964.0,174.8,0.2,false,,
 2018,96185.8,30.0,96215.8,96383.0,-167.2,-0.17,false,,
 2019,104533.8,30.0,104563.8,105591.0,-1027.2,-0.97,false,,
-2020,119186.1,30.0,119216.1,122464.0,-3247.9,-2.65,true,"EIA dates 13 projects (3,064.2 MW) later than 2020; the US Wind Turbine Database dates them 2020 or earlier. Left: 183.7 MW (0.15 %).",project list in us_wind_capacity_gap_projects.csv
+2020,119186.1,30.0,119216.1,122464.0,-3247.9,-2.65,true,"EIA dates 13 projects (3,064.1 MW) later than 2020; the US Wind Turbine Database dates them 2020 or earlier. Left: 183.8 MW (0.15 %).",project list in us_wind_capacity_gap_projects.csv
 2021,132719.2,42.0,132761.2,135886.0,-3124.8,-2.3,true,"EIA dates 8 projects (2,384.4 MW) later than 2021; the US Wind Turbine Database dates them 2021 or earlier. Left: 740.4 MW (0.54 %).",project list in us_wind_capacity_gap_projects.csv
 2022,141890.1,42.0,141932.1,144173.0,-2240.9,-1.55,true,"EIA dates 5 projects (1,454.2 MW) later than 2022; the US Wind Turbine Database dates them 2022 or earlier. Left: 786.7 MW (0.55 %).",project list in us_wind_capacity_gap_projects.csv
-2023,148365.9,42.0,148407.9,150492.0,-2084.1,-1.38,true,"EIA dates 8 projects (1,526.3 MW) later than 2023; the US Wind Turbine Database dates them 2023 or earlier. Left: 557.8 MW (0.37 %).",project list in us_wind_capacity_gap_projects.csv
+2023,148365.9,42.0,148407.9,150492.0,-2084.1,-1.38,true,"EIA dates 8 projects (1,526.2 MW) later than 2023; the US Wind Turbine Database dates them 2023 or earlier. Left: 557.9 MW (0.37 %).",project list in us_wind_capacity_gap_projects.csv
 2024,153323.7,172.0,153495.7,154410.6,-914.9,-0.59,false,,
 2025,159574.0,172.0,159746.0,161055.0,-1309.0,-0.81,false,,
 2026,166333.5,1687.0,168020.5,,,,,DOE reports end-of-year totals; the 2026 edition covers 2025. EIA 2026 is year to October.,not established

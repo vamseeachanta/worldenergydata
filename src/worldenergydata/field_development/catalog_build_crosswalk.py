@@ -36,10 +36,13 @@ def build_crosswalk(entities, observations, ledger, decisions):
             if not exact and not composite:
                 continue
             compatible = (
-                str(obs["block"]) == old["BLOCK"].removeprefix("Block ")
+                obs["country"] == old["COUNTRY"]
+                and obs.get("block") is not None
+                and str(obs["block"]).strip()
+                and str(obs["block"]) == old["BLOCK"].removeprefix("Block ")
                 and entity["entity_type"] == "field"
             )
-            status = "pending" if compatible or composite else "conflicting"
+            status = "pending" if compatible else "conflicting"
             relation = (
                 "constituent_of"
                 if composite
@@ -99,6 +102,7 @@ def _crosswalk_candidate(entity, obs, group, old, status, relation):
         schema_version=1,
     )
     row["candidate_payload"] = copy.deepcopy(row)
+    row["candidate_payload"]["observation_sha256"] = row_fingerprint(obs)
     row["candidate_sha256"] = row_fingerprint(row["candidate_payload"])
     return row
 
@@ -113,21 +117,13 @@ def _validate_match_update(row, update, accepted):
         raise ValueError("invalid match status")
     if (
         update.get("approved_by") != "Vamsee"
-        or not update.get("approval_ref")
+        or not common.validation.crosswalk.valid_approval_ref(update)
         or update.get("candidate_sha256") != row["candidate_sha256"]
     ):
         raise ValueError(
             "match disposition requires signoff evidence on candidate digest"
         )
     if update["match_status"] == "accepted":
-        if (
-            update.get("approved_by") != "Vamsee"
-            or not update.get("approval_ref")
-            or update.get("candidate_sha256") != row["candidate_sha256"]
-        ):
-            raise ValueError(
-                "accepted match requires owner signoff on candidate digest"
-            )
         if row["match_status"] == "conflicting" and not update.get(
             "adjudication_source_refs"
         ):

@@ -21,6 +21,8 @@ from worldenergydata.common.finance import (
 )
 from worldenergydata.common.units import MCF_PER_BOE_REPORTING
 
+from .cross_regional import CrossRegionalAnalyzer
+
 logger = logging.getLogger(__name__)
 
 
@@ -272,17 +274,22 @@ class NorwayNPVCalculator:
         Calculate revenue from production.
 
         Args:
-            production_profile: Production by year
+            production_profile: Production by year. See
+                :meth:`_production_volumes` for the accepted domain.
 
         Returns:
             DataFrame with revenue calculations
+
+        Raises:
+            ValueError: for a value outside the accepted domain (#2860).
         """
+        volumes = self._production_volumes(production_profile)
         revenue = pd.DataFrame()
 
         # Oil revenue
-        if "oil_production_mmbbl" in production_profile:
+        if "oil_production_mmbbl" in volumes:
             revenue["oil_revenue"] = (
-                production_profile["oil_production_mmbbl"]
+                volumes["oil_production_mmbbl"]
                 * self.params.oil_price_usd
                 * 1e6  # Million to actual barrels
             )
@@ -290,9 +297,9 @@ class NorwayNPVCalculator:
             revenue["oil_revenue"] = 0
 
         # Gas revenue
-        if "gas_production_bcf" in production_profile:
+        if "gas_production_bcf" in volumes:
             # Convert BCF to billion Sm3 (1 BCF ≈ 0.0283 billion Sm3)
-            gas_bsm3 = production_profile["gas_production_bcf"] * 0.0283
+            gas_bsm3 = volumes["gas_production_bcf"] * 0.0283
 
             # Calculate revenue in NOK then convert to USD
             gas_revenue_nok = gas_bsm3 * self.params.gas_price_nok_per_sm3 * 1e9
@@ -315,20 +322,25 @@ class NorwayNPVCalculator:
         Calculate operating expenses.
 
         Args:
-            production_profile: Production profile
+            production_profile: Production profile. See
+                :meth:`_production_volumes` for the accepted domain.
 
         Returns:
             DataFrame with OPEX calculations
+
+        Raises:
+            ValueError: for a value outside the accepted domain (#2860).
         """
+        volumes = self._production_volumes(production_profile)
         opex = pd.DataFrame()
 
         # Calculate BOE
         boe = 0
-        if "oil_production_mmbbl" in production_profile:
-            boe += production_profile["oil_production_mmbbl"]
-        if "gas_production_bcf" in production_profile:
+        if "oil_production_mmbbl" in volumes:
+            boe += volumes["oil_production_mmbbl"]
+        if "gas_production_bcf" in volumes:
             boe += (
-                production_profile["gas_production_bcf"] / MCF_PER_BOE_REPORTING
+                volumes["gas_production_bcf"] / MCF_PER_BOE_REPORTING
             )  # Gas to BOE conversion
 
         # Calculate OPEX
@@ -346,6 +358,31 @@ class NorwayNPVCalculator:
         opex["total_opex"] = opex["total_opex"] * inflation_factor
 
         return opex
+
+    @staticmethod
+    def _production_volumes(production_profile: pd.DataFrame) -> Dict[str, pd.Series]:
+        """Production columns present in the profile, as float Series.
+
+        Accepted domain (#2860): a DataFrame with unique column names, empty or
+        not; ``oil_production_mmbbl`` and ``gas_production_bcf`` are optional,
+        and every value in them must be a finite, real, non-negative number
+        (Python or NumPy integers and floats, zero included). NaN, infinity,
+        negatives, None, pd.NA, masked entries, booleans (NumPy too), complex,
+        datetime, timedelta and text raise ValueError. Other columns are not
+        read here. The checks are the package's existing
+        ``CrossRegionalAnalyzer`` helpers.
+        """
+        frame = CrossRegionalAnalyzer._compatibility_frame(
+            production_profile, [], allow_empty=True
+        )
+        volumes = {}
+        for column in ("oil_production_mmbbl", "gas_production_bcf"):
+            if column in frame:
+                values = CrossRegionalAnalyzer._finite_numeric_values(
+                    frame, [column], nonnegative=True
+                )[:, 0]
+                volumes[column] = pd.Series(values, index=frame.index, name=column)
+        return volumes
 
     def calculate_taxes(self, taxable_income: float) -> Dict[str, float]:
         """

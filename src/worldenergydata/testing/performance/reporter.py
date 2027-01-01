@@ -29,7 +29,7 @@ class PerformanceReporter:
         Generate a text-based performance report.
 
         Args:
-            days: Number of days to include in report
+            days: Positive Python integer or integral float.
 
         Returns:
             Formatted text report
@@ -56,9 +56,9 @@ class PerformanceReporter:
             lines.append(
                 f"Duration trend: {trends['duration_trend']} ({trends['duration_trend_rate']:.4f}s/day)"  # noqa: E501
             )
-            lines.append(
-                f"Recent performance change: {trends['recent_performance_change']:+.1f}%"
-            )
+            change = trends["recent_performance_change"]
+            percent = f"{change:+.1f}%" if change is not None else "N/A"
+            lines.append(f"Recent performance change: {percent}")
             lines.append("")
 
         # Slowest tests
@@ -90,7 +90,9 @@ class PerformanceReporter:
                 lines.append(
                     f"   Recent: {reg['recent_avg']:.3f}s | Historical: {reg['historical_avg']:.3f}s"  # noqa: E501
                 )
-                lines.append(f"   Regression: {reg['regression_factor']:.2f}x slower")
+                factor = reg["regression_factor"]
+                slowdown = f"{factor:.2f}x slower" if factor is not None else "N/A"
+                lines.append(f"   Regression: {slowdown}")
         else:
             lines.append("No performance regressions detected")
 
@@ -172,17 +174,7 @@ class PerformanceReporter:
         report["regressions"] = self.analyzer.detect_regressions(lookback_days=days)
 
         # Statistics
-        stats = self.db.get_test_statistics()
-
-        if not stats.empty:
-            report["statistics"] = {
-                "total_unique_tests": len(stats),
-                "total_executions": int(stats["total_runs"].sum()),
-                "overall_success_rate": float(stats["success_rate"].mean()),
-                "total_duration": float(stats["avg_duration"].sum()),
-            }
-        else:
-            report["statistics"] = {}
+        report["statistics"] = self.db.get_report_statistics(days)
 
         # Recommendations
         report["recommendations"] = self.analyzer.get_optimization_recommendations()
@@ -199,7 +191,7 @@ class PerformanceReporter:
         Generate an HTML performance report.
 
         Args:
-            days: Number of days to include in report
+            days: Positive Python integer or integral float.
 
         Returns:
             HTML report content
@@ -323,6 +315,8 @@ class PerformanceReporter:
 
         if data.get("trends", {}).get("status") == "analyzed":
             trends = data["trends"]
+            change = trends["recent_performance_change"]
+            percent = f"{change:+.1f}%" if change is not None else "N/A"
             html += f"""
             <div class="metric">
                 <div class="metric-label">Avg Duration</div>
@@ -330,7 +324,7 @@ class PerformanceReporter:
             </div>
             <div class="metric">
                 <div class="metric-label">Performance Change</div>
-                <div class="metric-value">{trends['recent_performance_change']:+.1f}%</div>
+                <div class="metric-value">{percent}</div>
             </div>
 """
 
@@ -376,12 +370,14 @@ class PerformanceReporter:
             </tr>
 """
             for reg in data["regressions"][:5]:
+                factor = reg["regression_factor"]
+                multiple = f"{factor:.2f}x" if factor is not None else "N/A"
                 html += f"""
             <tr>
                 <td>{reg['test_name'][:60]}</td>
                 <td>{reg['recent_avg']:.3f}</td>
                 <td>{reg['historical_avg']:.3f}</td>
-                <td>{reg['regression_factor']:.2f}x</td>
+                <td>{multiple}</td>
             </tr>
 """
             html += """

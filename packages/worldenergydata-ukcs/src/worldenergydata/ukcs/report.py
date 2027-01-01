@@ -54,6 +54,7 @@ def build_report_facts(
     chain_result,
     *,
     provenance="fixture",
+    supplied_filename=None,
     source_url,
     licence,
     refreshed_at=None,
@@ -73,6 +74,7 @@ def build_report_facts(
         and "source" in frame
         and frame["source"].eq("nsta").fillna(False).all()
     )
+    supplied = provenance == "supplied_csv"
     history = [
         {
             "period": f"{int(row.year):04d}-{int(row.month):02d}",
@@ -115,11 +117,13 @@ def build_report_facts(
         "pre_tax_metrics": {
             key: float(value) for key, value in chain_result["pre_tax_metrics"].items()
         },
-        "provenance": "nsta_live" if live else "fixture",
+        "provenance": (
+            "supplied_csv" if supplied else "nsta_live" if live else "fixture"
+        ),
         "source": {
-            "source_id": "uk-nsta-opendata",
-            "url": source_url,
-            "licence": licence,
+            "source_id": supplied_filename if supplied else "uk-nsta-opendata",
+            "url": None if supplied else source_url,
+            "licence": None if supplied else licence,
             "refreshed_at": refreshed_at if live else None,
             "raw_bytes_retained_in_repository": False if live else None,
         },
@@ -292,6 +296,15 @@ def render_report_html(facts) -> str:
         if live
         else "Bundled synthetic fixture; no live retrieval."
     )
+    provenance = "nsta_live" if live else "fixture"
+    if facts.get("provenance") == "supplied_csv":
+        provenance = "supplied_csv"
+        badge = "Unverified caller-supplied CSV"
+        citation = _escape(source["source_id"])
+        timestamp = "No live refresh"
+        evidence_note = (
+            "Origin and licence of the supplied observations are unverified."
+        )
     refresh_mode = _display(source.get("force_refresh"))
     if type(source.get("force_refresh")) is bool:
         refresh_mode = str(source["force_refresh"]).lower()
@@ -322,7 +335,7 @@ svg{{display:block;width:100%;height:auto}}svg text{{font-size:12px;fill:#20313b
 a{{color:#176a75}}.table-wrap{{overflow-x:auto}}
 </style></head><body>
 <header><p>UK Continental Shelf · reference-chain evidence</p><h1>{_escape(facts['field_name'])}</h1>
-<span class="badge {badge_class}" data-provenance="{'nsta_live' if live else 'fixture'}">{badge}</span>
+<span class="badge {badge_class}" data-provenance="{provenance}">{badge}</span>
 <p class="banner">Economics shown are pre-tax chain plumbing (<code>{_escape(facts['economics_label'])}</code>) —
 NOT a UK investment NPV. After-tax UK fiscal treatment is deferred to
 <a href="https://github.com/vamseeachanta/worldenergydata/issues/736">#736</a>.</p></header>
@@ -335,7 +348,7 @@ Water depth (m): {_display(facts['field_concept'].get('water_depth_m'))}.</p><di
 {drilling_note} These cashflows cannot establish project value.</p>
 {_cashflow_basis_html(facts.get('cashflow_basis'))}</section>
 <section><details><summary>Input echo</summary><pre>{echo}</pre></details></section>
-<footer><p>{citation} · {_escape(source['licence'])}</p><p>Refresh timestamp: {timestamp}</p>
+<footer><p>{citation} · {_display(source['licence'])}</p><p>Refresh timestamp: {timestamp}</p>
 <p>{evidence_note}</p>{refresh_note}
 <p>Generated (UTC): {_escape(facts['generated_at'])}</p></footer></body></html>"""
 

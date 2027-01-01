@@ -124,7 +124,7 @@ def _url(value: str, *, federal: bool = False) -> bool:
         host = parsed.hostname or ""
         return (
             parsed.scheme == "https"
-            and bool(host)
+            and all(host.split("."))
             and parsed.username is None
             and parsed.password is None
             and parsed.port is None

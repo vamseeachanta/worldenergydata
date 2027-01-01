@@ -50,7 +50,7 @@ EXPECTED_ALIASES = [
 ]
 # Predecessor names of listed operators, transcribed independently from the
 # TERM_REMARK field of BSEE CompanyRawData.zip (mv_companies_all.txt), retrieved
-# 24-Dec-2026: (current listed name, BSEE company number, former name, alias).
+# 24-Dec-2026: (current listed name, BSEE company number, predecessor name, alias).
 PREDECESSORS = [
     (
         "Talos ERT LLC",
@@ -62,7 +62,7 @@ PREDECESSORS = [
     ("Talos Petroleum LLC", "01834", "Stone Energy Corporation", "Stone Energy"),
     ("Talos Energy Ventures, LLC", "03026", "EnVen Energy Ventures, LLC", "EnVen"),
     (
-        "Kosmos Energy Gulf of Mexico Operating, LLC",
+        "Kosmos Energy Gulf of Mexico Operations, LLC",
         "03362",
         "Deep Gulf Energy III, LLC",
         "Deep Gulf Energy",
@@ -173,6 +173,114 @@ def test_alternate_operator_forms_block(tmp_path, text):
     assert "BLOCK memo.md:1" in result.stdout
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "_Hess Corporation_",
+        "_Shell Offshore Inc._",
+        "_BP America_",
+        "__Hess__",
+        "_BP\nAmerica_",
+        "*Owner: BP **America**.*",
+        "See `_id`: _Hess_",
+        "**Operator**s A and B",
+    ],
+)
+def test_markdown_emphasis_keeps_operator_block_and_line(tmp_path, text):
+    result = run_check(tmp_path, f"Aggregate.\n{text}")
+    assert result.returncode == 1
+    assert "BLOCK memo.md:2" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["**Owner: _BP America_**", "**_Operator X_**", "**__Owner: _BP\nAmerica___**"],
+)
+def test_nested_emphasis_preserves_boundaries_and_line(tmp_path, text):
+    result = run_check(tmp_path, f"**_field_Hess_code_**\n{text}\n**_BP_**")
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == [
+        "BLOCK memo.md:2",
+        f"WARN memo.md:{2 + len(text.splitlines())}",
+        "Scanned 1 report files; BLOCK",
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "_BP\\\nAmerica_",
+        "Operator\\\n**X**",
+        "> _BP\n> America_",
+        "> **Operator**\n> X",
+        ">> _BP\n>> America_",
+        "- > _BP\n  > America_",
+        "> _BP\\\n> America_",
+    ],
+)
+def test_rendered_breaks_and_quote_markers_block_on_source_line(tmp_path, text):
+    result = run_check(tmp_path, f"Aggregate.\n{text}\nPeer aggregate.")
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == [
+        "BLOCK memo.md:2",
+        "Scanned 1 report files; BLOCK",
+    ]
+
+
+@pytest.mark.parametrize("text", ["_Hess_", "_BP America_", "**Operator** X"])
+@pytest.mark.parametrize("fence", ["```", "~~~"])
+def test_blank_line_in_fence_does_not_hide_next_paragraph(tmp_path, text, fence):
+    # CommonMark 4.5: a blank line inside a fence does not end the block, so
+    # the closing and next opening fence must not pair as one code span.
+    memo = f"{fence}text\nA\n\nB\n{fence}\n{text}\n{fence}text\nC\n{fence}\n"
+    result = run_check(tmp_path, memo)
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == [
+        "BLOCK memo.md:6",
+        "Scanned 1 report files; BLOCK",
+    ]
+
+
+def test_fenced_code_content_stays_raw_and_keeps_lines(tmp_path):
+    # Fence content is not inline-parsed: `_id_` stays literal, while a raw
+    # name inside the fence still blocks on its own physical line.
+    memo = "Aggregate.\n\n```\n_id_\n\nHess\n```\n\n**Operator** X\n"
+    result = run_check(tmp_path, memo)
+    assert result.stdout.splitlines() == [
+        "BLOCK memo.md:6",
+        "BLOCK memo.md:9",
+        "Scanned 1 report files; BLOCK",
+    ]
+
+
+def test_emphasis_in_html_block_still_blocks(tmp_path):
+    result = run_check(tmp_path, "<div>\n_Hess_\n</div>\n")
+    assert result.stdout.splitlines() == [
+        "BLOCK memo.md:2",
+        "Scanned 1 report files; BLOCK",
+    ]
+
+
+def test_escaped_backslash_before_newline_is_literal(tmp_path):
+    # An even run of backslashes is literal text, not a hard break.
+    result = run_check(tmp_path, "Aggregate.\nOperator\\\\\nX is the peer.")
+    assert result.returncode == 0
+
+
+def test_raw_match_and_emphasis_after_multiline_code_keep_source_lines(tmp_path):
+    result = run_check(
+        tmp_path,
+        "**Marker**\n``_id\n`value``\n**Compan**ies 12",
+        external={"patterns": [{"pattern": "**Marker**"}]},
+        filename="memo.markdown",
+    )
+    assert result.stdout.splitlines() == [
+        "BLOCK memo.markdown:1",
+        "BLOCK memo.markdown:4",
+        "Scanned 1 report files; BLOCK",
+    ]
+
+
 def test_aggregate_language_and_word_boundaries_pass(tmp_path):
     result = run_check(
         tmp_path, "Peer aggregate; oxygen; company analysis; operators overall."
@@ -188,6 +296,9 @@ def test_aggregate_language_and_word_boundaries_pass(tmp_path):
         ("A BP was set above the perforations.", True),
         ("the company a contractor hired", False),
         ("Operator x", False),
+        ("field_Hess_code, _Shell_id, prefix_BP America_", False),
+        ("_Operator x_ and **Company** - 12A", False),
+        ("_BP_", True),
     ],
 )
 def test_routine_narratives_do_not_block(tmp_path, text, warning):
@@ -199,7 +310,7 @@ def test_routine_narratives_do_not_block(tmp_path, text, warning):
 
 @pytest.mark.parametrize("current,number,former,alias", PREDECESSORS)
 def test_bsee_predecessor_names_block(tmp_path, current, number, former, alias):
-    """Each former name in a BSEE name-change remark blocks, in full and short."""
+    """Each predecessor name blocks in full and short form, including the merger."""
     assert current.split()[0] in {
         "Talos",
         "Kosmos",
@@ -226,10 +337,22 @@ def test_predecessor_aliases_leave_routine_words(tmp_path, text):
     assert "BLOCK" not in result.stdout
 
 
+def test_bsee_company_03362_name():
+    # BSEE company directory, p. 582.
+    name = "Kosmos Energy Gulf of Mexico Operations, LLC"
+    assert (name, "03362") in [(op, num) for op, num, *_ in PREDECESSORS]
+    notes = POLICY.with_suffix(".md").read_text(encoding="utf-8")
+    assert f"| {name} | 03362 |" in notes
+
+
 def test_predecessor_source_is_cited():
     policy = yaml.safe_load(POLICY.read_text(encoding="utf-8"))
-    urls = [entry["url"] for entry in policy["sources"]]
-    assert "https://www.data.bsee.gov/Company/Files/CompanyRawData.zip" in urls
+    sources = {entry["url"]: entry["title"] for entry in policy["sources"]}
+    title = sources["https://www.data.bsee.gov/Company/Files/CompanyRawData.zip"]
+    notes = POLICY.with_suffix(".md").read_text(encoding="utf-8")
+    for text in (title, notes):
+        assert "eight name changes and one merger" in " ".join(text.lower().split())
+    assert "00058 (merged into 00003) | The Pure Oil Company (1965)" in notes
 
 
 @pytest.mark.slow
@@ -629,6 +752,26 @@ def checker_module():
     return module
 
 
+def test_scan_requires_directory_path_and_loaded_rules(tmp_path, checker_module):
+    (tmp_path / "memo.md").write_text("Operator X", encoding="utf-8")
+    with pytest.raises(TypeError):
+        checker_module.scan_reports(str(tmp_path), checker_module.load_rules(POLICY))
+    with pytest.raises(TypeError):
+        checker_module.scan_reports(tmp_path, "")
+    with pytest.raises(ValueError):
+        checker_module.scan_reports(tmp_path, [])
+
+
+@pytest.mark.parametrize("invalid", [None, True, float("nan"), "BLOCK"])
+def test_scan_rejects_malformed_rule_fields(tmp_path, checker_module, invalid):
+    (tmp_path / "memo.md").write_text("Peer aggregate", encoding="utf-8")
+    pattern, severity = checker_module.load_rules(POLICY)[0]
+    with pytest.raises(TypeError):
+        checker_module.scan_reports(tmp_path, [(pattern, invalid)])
+    with pytest.raises(TypeError):
+        checker_module.scan_reports(tmp_path, [(invalid, severity)])
+
+
 @pytest.mark.parametrize("location", ["root", "nested"])
 def test_directory_reparse_points_fail_closed(
     tmp_path, monkeypatch, checker_module, location
@@ -843,6 +986,10 @@ def test_placeholder_split_across_lines_blocks(tmp_path):
         "Operators A and B",
         "Companies X",
         "Operator **X**",
+        "**Operator** X",
+        "_Operator X_",
+        "Operator - X",
+        "_Company_ : **12**",
         "Company _A_",
         "Operator 'X'",
         'Company "A"',

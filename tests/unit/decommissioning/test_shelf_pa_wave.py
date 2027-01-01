@@ -102,3 +102,162 @@ def test_missing_well_count_gives_nan_liability_not_zero():
     fields = _atlas(WELL_COUNT=[np.nan, 4, 7, 3, 2]).iloc[:1]
     binned = bin_by_late_life(fields, {})
     assert np.isnan(binned.loc[0, "liability_musd"])
+
+
+# --- Follow-up to #2709 (after-merge read) --------------------------------
+
+
+def _idle_field(last_month):
+    """Field A: 600 bbl/month in 1996 (20 bopd), then 150 bbl/month (5 bopd,
+    under the 10 bopd idle line) for the 60 months of 1997-2001, with the
+    2001-12 volume set to *last_month*."""
+    df = _monthly({1996: 600.0, **{y: 150.0 for y in range(1997, 2002)}})
+    df.loc[df.index[-1], "oil_bbl"] = last_month
+    return df
+
+
+def test_unknown_final_month_is_not_a_screened_none():
+    fields = _atlas().iloc[:1]  # A: 200 ft, 10 wells
+    known = bin_by_late_life(fields, {"A": _idle_field(150.0)})
+    # 60 idle months >= 12, so the known history is idle late-life.
+    assert known.loc[0, "bin"] == "idle_>12mo"
+    assert known.loc[0, "late_life_flag"] is True
+    # Decline: 1996 avg 20 bopd -> 2001 avg 5 bopd = 75 % < 80 %, so with the
+    # last month blank no trigger can fire and the field is not assessed.
+    out = bin_by_late_life(fields, {"A": _idle_field(np.nan)})
+    assert out.loc[0, "bin"] == "unknown_final_month"
+    assert out.loc[0, "late_life_flag"] is None
+    assert out.loc[0, "liability_musd"] == pytest.approx(89.144)
+
+
+def test_decline_still_flags_with_unknown_final_month():
+    fields = _atlas().iloc[:1]
+    df = _monthly({1996: 3000.0, 2001: 450.0})  # 85 % decline
+    df.loc[df.index[-1], "oil_bbl"] = np.nan
+    out = bin_by_late_life(fields, {"A": df})
+    assert out.loc[0, "bin"] == "decline_>80pct"
+    assert out.loc[0, "late_life_flag"] is True
+
+
+@pytest.mark.parametrize(
+    "history",
+    [
+        pd.DataFrame(columns=["year", "month", "oil_bbl"]),
+        _monthly({1996: np.nan, 1997: np.nan}),
+        pd.DataFrame({"year": [1996], "month": [1], "oil_bbl": [None]}),
+    ],
+    ids=["empty", "all_nan", "all_none"],
+)
+def test_empty_or_all_missing_history_is_no_production_history(history):
+    out = bin_by_late_life(_atlas().iloc[:1], {"A": history})
+    assert out.loc[0, "bin"] == NO_HISTORY_BIN
+    assert out.loc[0, "late_life_flag"] is None
+
+
+@pytest.mark.parametrize("col", ["WATER_DEPTH_AVG", "FIRST_PRODUCTION", "WELL_COUNT"])
+def test_pd_na_in_object_column_is_missing_not_a_crash(col):
+    atlas = _atlas().iloc[:1].astype({col: object})
+    atlas.loc[0, col] = pd.NA
+    out = select_older_shelf_fields(atlas, first_production_before=2000)
+    assert list(out["FIELD_CODE"]) == ([] if col != "WELL_COUNT" else ["A"])
+    if col != "FIRST_PRODUCTION":
+        binned = bin_by_late_life(atlas, {})
+        assert np.isnan(binned.loc[0, "liability_musd"])
+
+
+_NOT_REAL = [
+    True,
+    np.bool_(True),
+    np.timedelta64(5, "D"),
+    np.timedelta64("NaT"),
+    pd.Timedelta(1),
+    pd.NaT,
+    np.datetime64("2000-01-01"),
+    pd.Timestamp("2000-01-01"),
+    1 + 0j,
+    np.ma.masked,
+    "200",
+    "abc",
+]
+
+
+@pytest.mark.parametrize("bad", _NOT_REAL, ids=repr)
+@pytest.mark.parametrize("col", ["WATER_DEPTH_AVG", "FIRST_PRODUCTION", "WELL_COUNT"])
+def test_atlas_columns_refuse_non_real_values(col, bad):
+    atlas = _atlas().iloc[:1].astype({col: object})
+    atlas.loc[0, col] = bad
+    with pytest.raises((TypeError, ValueError)):
+        select_older_shelf_fields(atlas, first_production_before=2000)
+    if col != "FIRST_PRODUCTION":
+        with pytest.raises((TypeError, ValueError)):
+            bin_by_late_life(atlas, {})
+
+
+@pytest.mark.parametrize("bad", [np.timedelta64(1997, "Y"), np.timedelta64(1997)])
+def test_cutoff_refuses_timedelta64(bad):
+    with pytest.raises(TypeError):
+        select_older_shelf_fields(_atlas(), first_production_before=bad)
+
+
+@pytest.mark.parametrize("bad", _NOT_REAL + [np.nan, None, -1.0, np.inf])
+@pytest.mark.parametrize("col", ["year", "month", "oil_bbl"])
+def test_production_columns_refuse_bad_values(col, bad):
+    if col == "oil_bbl" and (bad is None or (isinstance(bad, float) and np.isnan(bad))):
+        return  # a blank volume is a missing value, tested above
+    df = _monthly({1996: 600.0}).astype({col: object})
+    df.loc[0, col] = bad
+    with pytest.raises((TypeError, ValueError)):
+        bin_by_late_life(_atlas().iloc[:1], {"A": df})
+
+
+@pytest.mark.parametrize("col", ["year", "month", "oil_bbl"])
+def test_production_missing_column_refused(col):
+    with pytest.raises(KeyError, match=col):
+        bin_by_late_life(
+            _atlas().iloc[:1], {"A": _monthly({1996: 1.0}).drop(columns=col)}
+        )
+
+
+@pytest.mark.parametrize(
+    "col,bad", [("month", 13), ("month", 0), ("month", 1.5), ("year", 1996.5)]
+)
+def test_production_month_and_year_must_be_whole_calendar_values(col, bad):
+    df = _monthly({1996: 600.0}).astype({col: object})
+    df.loc[0, col] = bad
+    with pytest.raises(ValueError):
+        bin_by_late_life(_atlas().iloc[:1], {"A": df})
+
+
+def test_numpy_integer_production_columns_accepted():
+    df = _monthly({1996: 600.0, 1997: 150.0, 1998: 150.0})
+    df = df.astype({"year": "int32", "month": "int64", "oil_bbl": "int64"})
+    out = bin_by_late_life(_atlas().iloc[:1], {"A": df})
+    assert out.loc[0, "bin"] == "idle_>12mo"  # 24 months at 5 bopd
+
+
+@pytest.mark.parametrize(
+    "bad", [123, np.int64(123), 123.0, np.nan, None, pd.NA, "", "  ", True]
+)
+def test_field_code_must_be_text(bad):
+    atlas = _atlas().iloc[:1].astype({"FIELD_CODE": object})
+    atlas.loc[0, "FIELD_CODE"] = bad
+    with pytest.raises(TypeError):
+        select_older_shelf_fields(atlas, first_production_before=2000)
+    with pytest.raises(TypeError):
+        bin_by_late_life(atlas, {})
+
+
+def test_duplicate_field_code_refused_by_binning():
+    atlas = _atlas(FIELD_CODE=["A", "A", "C", "D", "E"])
+    with pytest.raises(ValueError, match="duplicate"):
+        bin_by_late_life(atlas, {})
+
+
+@pytest.mark.parametrize("bad", [2.5, np.float64(0.5)])
+def test_fractional_well_count_refused(bad):
+    atlas = _atlas().iloc[:1].astype({"WELL_COUNT": object})
+    atlas.loc[0, "WELL_COUNT"] = bad
+    with pytest.raises(ValueError, match="whole"):
+        select_older_shelf_fields(atlas, first_production_before=2000)
+    with pytest.raises(ValueError, match="whole"):
+        bin_by_late_life(atlas, {})

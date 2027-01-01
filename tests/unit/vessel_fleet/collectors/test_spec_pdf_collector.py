@@ -7,6 +7,7 @@ The fixture dimensions and loads below are arbitrary test inputs, not ratings.
 
 from io import BytesIO
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -351,6 +352,39 @@ def test_no_cache_dir_downloads_every_call(module, monkeypatch, tmp_path):
     assert first == second
     assert downloads == [URL, URL]
     assert not any(tmp_path.rglob("*.pdf"))
+
+
+@pytest.mark.parametrize("mode", ["expired", "disabled", "empty"])
+def test_pdf_refresh_reaches_http(module, monkeypatch, tmp_path, mode):
+    collector = module.SpecPdfCollector(
+        name="s",
+        owner="s",
+        rate_limit=0,
+        cache_dir=None if mode == "disabled" else tmp_path,
+        cache_ttl_days=1 / 96,
+    )
+    old = b"" if mode == "empty" else b"Hook Load: 1,000 kips"
+    new = b"Hook Load: 800 kips"
+    get = Mock(side_effect=[Mock(content=old), Mock(content=new)])
+    monkeypatch.setattr(collector.session, "get", get)
+    monkeypatch.setattr(
+        module, "extract_text_from_pdf", lambda path, **kw: Path(path).read_text()
+    )
+    urls = {"synthetic": URL}
+    first = collector.collect_from_urls(urls)
+    if old:
+        assert first[0]["HOOKLOAD_RATING_KIPS"] == 1000
+    else:
+        assert first == []
+    entry = tmp_path / _entry_name(URL)
+    if mode == "expired":
+        _set_age(entry, [module.time.time()], 901)
+
+    [record] = collector.collect_from_urls(urls)
+    assert record["HOOKLOAD_RATING_KIPS"] == 800
+    assert get.call_count == 2
+    if mode != "disabled":
+        assert entry.read_bytes() == new
 
 
 def test_entry_is_named_by_the_url_digest(cached):

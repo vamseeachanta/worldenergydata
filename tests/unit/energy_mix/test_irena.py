@@ -85,7 +85,7 @@ def test_generation_conversion_missing():
 
 
 @pytest.mark.parametrize(
-    "generation", [-1.0, float("nan"), float("inf"), -float("inf")]
+    "generation", [True, False, -1.0, float("nan"), float("inf"), -float("inf")]
 )
 def test_generation_conversion_rejects_invalid_measurements(generation):
     """Reject violations of the repository's finite, nonnegative input contract."""
@@ -166,6 +166,11 @@ def test_manifest_reproduction():
     actual = emit_manifest(CSV.read_bytes(), synthetic=True)
     assert actual == (FIXTURES / "irena_offshore_synthetic.manifest.json").read_bytes()
     assert b'"synthetic": true' in actual
+
+
+def test_manifest_rejects_text_synthetic_flag():
+    with pytest.raises(ValueError, match="synthetic"):
+        emit_manifest(CSV.read_bytes(), synthetic="false")
 
 
 def test_manifest_requires_synthetic_or_provenance():

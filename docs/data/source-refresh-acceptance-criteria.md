@@ -306,6 +306,7 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 | `cost/scope_crosscheck_mcp.py` `build_snapshot` | Migrated in #1048 follow-up: the six CSVs, the cost index table and the reference-series manifest frozen; copies, row counts, dates and digests come from the frozen bytes; CSVs and `snapshot.json` staged and published together after the closing check |
 | `cost/project_field_crosswalk.py` `build_manifest`, `validate_repository` | Migrated in #1048 follow-up: every candidate input, the held manifest and the candidate crosswalk frozen; parsing and digests read one private copy of those bytes; live inputs rehashed on exit |
 | `texas_rrc/operators/io.py` `load_operator_inputs` | Migrated in #1048 follow-up: the production and wells files frozen; tables and recorded `sha256` come from the parsed bytes; both files rehashed after parsing. `write_operator_registry` still digests its outputs by re-reading them |
+| `analysis/small_operator_screen/__main__.py` `main` | Migrated in #1048 follow-up: `--input` and each `--ogor-csv` frozen; `input_sha256` is the SHA-256 of their frozen bytes concatenated in order without a separator, and the screen parses those bytes; output and report staged and published together after the closing check. `onepager.py` keeps its own digest |
 
 **Own frozen snapshot and staging** (move to the shared helpers without changing output bytes)
 
@@ -328,7 +329,7 @@ are relative to the package `src/worldenergydata/` directory or the repository.
 - `hse/importers/offshore_importer.py` `export` (SQLite content digest)
 - `lower_tertiary/comprehensive_report.py` `write_manifest`
 - `texas_rrc/pressure_observations/sources.py` (staged)
-- `analysis/onshore_join_readiness.py`; `analysis/small_operator_screen/__main__.py` and `onepager.py`
+- `analysis/onshore_join_readiness.py`; `analysis/small_operator_screen/onepager.py`
 - `modules/state_regulators/kansas_kgs/pipeline.py`; `workflow_api/bsee_pilot.py`
 - `scripts/bsee/`: `build_dca_sample.py` (sources.json),
   `build_pipeline_screening.py`, `fetch_borehole_status.py`,
@@ -360,6 +361,7 @@ are relative to the package `src/worldenergydata/` directory or the repository.
   `scripts/marine_safety/incident_inputs.py`; `scripts/eia/refresh_prices.py`;
   `scripts/cost/refresh_abex.py`; `scripts/hf_export/publish_dc_days_to_hf.py`
 
-Two digests are not plain file digests and need a stated basis when migrated:
-`analysis/small_operator_screen/__main__.py` concatenates input bytes without a
-separator, and `texas_rrc/operator_screen/` hashes a canonical JSON of parsed input.
+Two digests are not plain file digests: `analysis/small_operator_screen/__main__.py`
+concatenates input bytes without a separator (basis stated in its row above), and
+`texas_rrc/operator_screen/` hashes a canonical JSON of parsed input, which still
+needs a stated basis when migrated.

@@ -17,12 +17,13 @@ Sources (accessed 2026-10-19):
 from __future__ import annotations
 
 import hashlib
+import math
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 from xml.parsers import expat
 
 import requests
@@ -208,7 +209,7 @@ class CrmSubsetReceipt:
         }
 
 
-def _check_planned_url(url: str, catalog_path: Path | None) -> None:
+def _check_planned_url(url: str, catalog_path: Path | None) -> tuple[str, int, int]:
     source = load_terrain_sources(catalog_path)[_SOURCE_ID]
     if source["status"] != "verified":
         raise ValueError("CRM terrain source is not verified")
@@ -218,6 +219,44 @@ def _check_planned_url(url: str, catalog_path: Path | None) -> None:
     volume, sep, query = url[len(prefix) :].partition(".nc.ascii?")
     if not sep or not query or not re.fullmatch(r"crm_vol[1-9][0-9]*", volume):
         raise ValueError("URL is not a planned CRM ASCII subset request")
+
+    axis = r"\[([0-9]+):([0-9]+):([0-9]+)\]"
+    match = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)" + axis * 2, unquote(query))
+    if not match:
+        raise ValueError("expected a two-dimensional CRM projection")
+
+    def count(start: str, stride: str, stop: str) -> int:
+        return IndexRange(int(start), int(stop), int(stride), int(stop) + 1).count
+
+    return match[1], count(*match.group(2, 3, 4)), count(*match.group(5, 6, 7))
+
+
+def _validate_crm_grid(body: bytearray, grid: str, rows: int, columns: int) -> None:
+    """Check the requested array and both coordinate maps in the NOAA reply."""
+
+    def values(line: str, count: int) -> bool:
+        cells = line.split(",")
+        return len(cells) == count and all(math.isfinite(float(c)) for c in cells)
+
+    try:
+        header, data = re.split(r"(?m)^-{3,}\r?$", body.decode("ascii"), maxsplit=1)
+        dims = re.search(
+            rf"\b{grid}\[(\w+)\s*=\s*{rows}\]\[(\w+)\s*=\s*{columns}\];", header
+        )
+        lines = (line.strip() for line in data.splitlines() if line.strip())
+        if not dims or next(lines) != f"{grid}.{grid}[{rows}][{columns}]":
+            raise ValueError
+        for i in range(rows):
+            label, _, cells = next(lines).partition(",")
+            if label != f"[{i}]" or not values(cells, columns):
+                raise ValueError
+        for name, size in zip(dims.groups(), (rows, columns)):
+            if next(lines) != f"{grid}.{name}[{size}]" or not values(next(lines), size):
+                raise ValueError
+        if next(lines, None) is not None:
+            raise ValueError
+    except (StopIteration, ValueError):
+        raise TerrainFetchError("incomplete or invalid CRM DAP ASCII grid") from None
 
 
 def fetch_crm_subset(
@@ -238,14 +277,15 @@ def fetch_crm_subset(
     non-200 replies are refused, an existing ``out_path`` is never replaced,
     and the body must start with ``Dataset {`` as NOAA's THREDDS ASCII
     reply does (not a general DAP2 rule; see ``_DAP_ASCII_PREFIX``). ``session`` is an
-    injectable ``requests.Session``-alike so tests stay offline.
+    injectable session so tests stay offline. The grid and coordinate maps
+    must match the requested shape before any file is created.
 
     The receipt records URL, UTC retrieval time, byte count and SHA-256. It
     does not qualify datum, sign, units or engineering suitability.
     """
     if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes <= 0:
         raise ValueError("max_bytes must be a positive integer")
-    _check_planned_url(url, catalog_path)
+    projection = _check_planned_url(url, catalog_path)
     out_path = Path(out_path)
     if out_path.exists():
         raise FileExistsError(f"refusing to replace {out_path.name}")
@@ -265,9 +305,10 @@ def fetch_crm_subset(
                 raise TerrainFetchError("CRM subset response exceeds max_bytes")
     finally:
         response.close()
-    if not bytes(body).startswith(_DAP_ASCII_PREFIX):
+    if not body.startswith(_DAP_ASCII_PREFIX):
         raise TerrainFetchError("CRM subset response is not a DAP ASCII body")
 
+    _validate_crm_grid(body, *projection)
     with open(out_path, "xb") as handle:
         handle.write(body)
     return CrmSubsetReceipt(

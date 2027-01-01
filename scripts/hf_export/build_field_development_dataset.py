@@ -22,16 +22,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from worldenergydata.field_development.data_availability import require_available_source
+from worldenergydata.field_development.enums import ConceptType
+from worldenergydata.field_development.site_environment import _finite_number, _has_text
 
 SOURCE = Path("reports/field_development/bsee_matched/_summary.json")
 
 DATA_LIMITS = (
     "Committed catalogue-to-BSEE block matches only; not all offshore fields. "
     "Actual concepts originate in a commercial catalogue; recommendations are "
-    "screening output, not qualified designs. Null actual/match means unknown "
-    "ground truth. Source acquisition cut-off is not recorded. Source rights, "
-    "absence of identifying content and engineering accuracy require review "
-    "before publication. No economics or engineering design values are included."
+    "screening output, not qualified designs. A null actual means unknown "
+    "ground truth. A null match with a known actual means the catalog join "
+    "failed and the row was not scored. Source acquisition cut-off is not "
+    "recorded. Source rights, absence of identifying content and engineering "
+    "accuracy require review before publication. No economics or engineering "
+    "design values are included."
 )
 
 
@@ -72,12 +76,20 @@ are `PortfolioRow.is_match` and `summarize` in
 ## Columns
 
 - `field_name`: source name, preserved verbatim; not a newly assigned identifier.
-- `block`: source BSEE lease-block code, preserved verbatim.
+- `block`: source BSEE lease-block code, possibly empty on a failed join.
 - `actual`: catalogue as-built concept or null when unknown.
 - `recommended`: screened concept or null when unavailable.
-- `match`: true/false comparison only when actual is known; otherwise null.
+- `match`: true or false only for a known actual and a successful catalog join.
+  A null value means the row was unscored.
+
+The source records failed joins in `missing`. The export omits these free-text
+reasons. The top-1 rate is `n_matched / n_scored`, or zero if no rows are scored.
 
 No physical units apply to these categorical and boolean columns.
+
+## Continual improvement
+
+Record the catalog acquisition cut-off when it becomes available.
 """.encode()
 
 
@@ -101,45 +113,72 @@ def reject_constant(value: str) -> None:
 
 
 def validate_summary(source: dict) -> None:
-    """Reconcile source facts using portfolio_matched.summarize definitions."""
+    """Validate a nonempty JSON summary from portfolio_matched.summarize.
+
+    Each row has a name, block, nullable concept codes and boolean/null match.
+    Missing evidence is a list of nonblank reasons. Counts are JSON integers
+    and the rate is a finite JSON number. No scalar coercion is permitted.
+    """
     if not isinstance(source, dict) or not isinstance(source.get("fields"), list):
         raise InvalidSummary("source must contain a fields array")
     rows = source["fields"]
     if not rows:
         raise InvalidSummary("empty fields array")
+    concepts = {concept.value for concept in ConceptType}
     identities = set()
     for row in rows:
         if not isinstance(row, dict):
             raise InvalidSummary("field must be an object")
-        for key in ("name", "block", "actual", "recommended", "match"):
+        for key in ("name", "block", "actual", "recommended", "match", "missing"):
             if key not in row:
                 raise InvalidSummary("missing field column: " + key)
+        missing = row["missing"]
+        if not isinstance(missing, list) or not all(
+            _has_text(reason) for reason in missing
+        ):
+            raise InvalidSummary("invalid missing evidence")
+        if missing and row["recommended"] is not None:
+            raise InvalidSummary("recommendation without a catalog join")
         for key in ("name", "block", "actual", "recommended"):
             value = row[key]
             if value is None and key in ("actual", "recommended"):
                 continue
-            if not isinstance(value, str) or not value.strip():
+            if key == "block" and missing and isinstance(value, str) and value == "":
+                continue
+            if not _has_text(value):
                 raise InvalidSummary("invalid field column: " + key)
+            if key in ("actual", "recommended") and value not in concepts:
+                raise InvalidSummary("unknown concept: " + key)
         identity = (row["block"], row["name"])
         if identity in identities:
             raise InvalidSummary("duplicate field identity")
         identities.add(identity)
-        # Source: PortfolioRow.is_match; null means no recorded ground truth.
-        expected = (
-            None if row["actual"] is None else row["actual"] == row["recommended"]
-        )
+        # PortfolioRow.is_match still counts a joined row with no pick as a miss.
+        scored = row["actual"] is not None and not missing
+        expected = row["actual"] == row["recommended"] if scored else None
         if row["match"] is not expected:
             raise InvalidSummary("inconsistent match value")
     n_actual = sum(row["actual"] is not None for row in rows)
+    n_scored = sum(row["match"] is not None for row in rows)
     n_matched = sum(row["match"] is True for row in rows)
-    counts = {"n_total": len(rows), "n_with_actual": n_actual, "n_matched": n_matched}
+    counts = {
+        "n_total": len(rows),
+        "n_with_actual": n_actual,
+        "n_scored": n_scored,
+        "n_unscored": len(rows) - n_scored,
+        "n_matched": n_matched,
+    }
     for key, expected in counts.items():
         if type(source.get(key)) is not int or source[key] != expected:
             raise InvalidSummary("inconsistent summary count: " + key)
     # Source: portfolio_matched.summarize; no numeric tolerance is introduced.
-    expected_rate = n_matched / n_actual if n_actual else 0.0
+    expected_rate = n_matched / n_scored if n_scored else 0.0
     rate = source.get("top1_match_rate")
-    if type(rate) not in (int, float) or rate != expected_rate:
+    if (
+        type(rate) not in (int, float)
+        or not _finite_number(rate)
+        or rate != expected_rate
+    ):
         raise InvalidSummary("inconsistent top1_match_rate")
 
 

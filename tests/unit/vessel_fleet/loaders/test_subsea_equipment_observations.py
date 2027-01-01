@@ -428,7 +428,9 @@ def test_oil_states_diverter_rows_are_complete(rows):
 
 # TM-0005 Rev. G, Table 1.1 Envelope Dimensions, p.1-4, as printed (in):
 # (model, Dim. 'A', Dim. 'B', Dim. 'C'). Figure 1-2 draws A and B along the
-# joint axis and C across it.
+# joint axis and C across it. A's extension lines meet the outer ends of the
+# two nipple stubs; B's meet the outer ends of the retainer studs, outside
+# the nut rows, not a housing face (after-merge read of #2764).
 OSI_DIVERTER_ENVELOPE = [
     ("1", "43.46", "37.08", "36.25"),
     ("2", "43.46", "37.08", "36.25"),
@@ -450,7 +452,7 @@ def test_oil_states_diverter_envelope_dimensions(rows, model, dim_a, dim_b, dim_
     bore, tension = {m[0]: (m[2], m[3]) for m in OSI_DIVERTER}[model]
     for key, parameter, value in (
         ("A", "envelope_dim_a_axial_overall", dim_a),
-        ("B", "envelope_dim_b_axial_housing", dim_b),
+        ("B", "envelope_dim_b_axial_over_retainer_studs", dim_b),
     ):
         row = by_id[f"OSI-DFJ-{model}-DIM-{key}"]
         assert (row["parameter"], row["value"], row["unit"], row["status"]) == (
@@ -473,6 +475,16 @@ def test_oil_states_diverter_envelope_dimensions(rows, model, dim_a, dim_b, dim_
         assert row["retrieved_on"] == "2026-12-25"
         assert "end connections" in row["notes"]
         assert "NOT_EVALUATED" in row["notes"]
+    dim_b_notes = by_id[f"OSI-DFJ-{model}-DIM-B"]["notes"]
+    assert "between the outer ends of the retainer studs (nut rows)" in dim_b_notes
+    assert "housing" not in dim_b_notes
     assert by_id[f"OSI-DFJ-{model}-OD"]["value"] == dim_c
-    # As drawn, the housing (B) sits inside the overall axial envelope (A).
+    # As drawn, the stud-tip span (B) sits inside the nipple-end span (A).
     assert Decimal(dim_b) < Decimal(dim_a)
+
+
+def test_oil_states_diverter_dim_b_text_matches_figure():
+    """Figure 1-2 draws Dim. B to the retainer stud tips, not a housing face."""
+    text = " ".join(DATA.with_suffix(".md").read_text(encoding="utf-8").split())
+    assert "B between the outer ends of the retainer studs (nut rows)" in text
+    assert "housing end faces" not in text

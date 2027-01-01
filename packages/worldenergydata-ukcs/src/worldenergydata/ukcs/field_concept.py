@@ -14,7 +14,10 @@ depth is missing, the wells-theme median depth fills it.
 from __future__ import annotations
 
 import math
+from numbers import Real
 from typing import Any, Dict, Optional
+
+import numpy as np
 
 from worldenergydata.fdas.adapters.field_concept_normalizer import (
     FieldMapEntry,
@@ -90,9 +93,19 @@ def ukcs_field_to_concept_with_metadata(
     only its operator enters the concept. ``wells_depth`` is the record from
     :func:`worldenergydata.ukcs.field_metadata.read_wells_theme_water_depth`;
     its median depth is used only when ``field_meta`` has no finite water depth.
-    Either may be ``None``. A record for another field (trimmed, case-folded)
-    raises ``ValueError``.
+    Either may be ``None``; anything else that is not a ``dict`` raises
+    ``TypeError``. A record for another field (trimmed, case-folded) raises
+    ``ValueError``, as does a wells depth that is not ``None`` or a finite real
+    number >= 0 in metres (bool, NumPy bool, NaN, text, complex, dates,
+    ``datetime.timedelta``, ``np.timedelta64`` and masked values are refused;
+    NumPy integers and floats are accepted).
     """
+    for label, record in (
+        ("fields_metadata", fields_metadata),
+        ("wells_depth", wells_depth),
+    ):
+        if record is not None and not isinstance(record, dict):
+            raise TypeError(f"{label} must be a record (dict) or None")
     meta = dict(field_meta)
     name = meta.get("field_name", meta.get("field"))
     if not isinstance(name, str) or not name.strip():
@@ -104,6 +117,24 @@ def ukcs_field_to_concept_with_metadata(
     if wells_depth is not None:
         _link(name, wells_depth, "wells-theme depth")
         depth = number_from(meta.get("water_depth_m"))
+        well_depth = wells_depth.get("water_depth_m")
+        well_value = None
+        if well_depth is not None:
+            # np.timedelta64 subclasses np.signedinteger, so numbers.Real
+            # accepts it and float() returns its raw count; refuse it with
+            # bool. An int too large for a float (10**400) is refused too.
+            if not isinstance(
+                well_depth, (bool, np.bool_, np.timedelta64)
+            ) and isinstance(well_depth, Real):
+                try:
+                    well_value = float(well_depth)
+                except OverflowError:
+                    well_value = None
+            if well_value is None or not math.isfinite(well_value) or well_value < 0:
+                raise ValueError(
+                    f"wells_depth water_depth_m must be finite metres >= 0, "
+                    f"not {well_depth!r}"
+                )
         if depth is None or not math.isfinite(depth):
-            meta["water_depth_m"] = wells_depth.get("water_depth_m")
+            meta["water_depth_m"] = well_value
     return ukcs_field_to_concept(meta)
