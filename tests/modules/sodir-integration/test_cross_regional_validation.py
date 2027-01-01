@@ -802,6 +802,76 @@ class TestCompatibilityGuards:
         assert result == ["Operator A", "Operator Z", "Operator A"]
         assert (names, mapping) == before
 
+    @pytest.mark.parametrize("date", ["12:34", "1:00 PM", "2024-01"])
+    def test_temporal_requires_calendar_date(self, date):
+        data = pd.DataFrame({"date": [date], "oil_production": [100]})
+        with pytest.raises(ValueError):
+            CrossRegionalAnalyzer().align_temporal_data(data, data, "ME")
+
+    @pytest.mark.parametrize("opening, rates", [(100, [100, 100]), (90, [80, 120])])
+    def test_temporal_distinguishes_volumes_totals_and_rates(self, opening, rates):
+        cumulative = "cumulative_oil_production_mmbbl"
+        data = pd.DataFrame(
+            {
+                "date": ["2024-01-31", "2024-01-01"],
+                "oil_production": [10, 20],
+                cumulative: [100, opening],
+                "production_rate": rates,
+            }
+        )
+        for result in CrossRegionalAnalyzer().align_temporal_data(data, data, "ME"):
+            assert result[cumulative].tolist() == [100]
+            assert result["production_rate"].tolist() == [100]
+            assert result["oil_production"].tolist() == [30]
+            assert result.attrs["temporal_alignment"]["aggregation_basis"] == {
+                "oil_production": "sum",
+                cumulative: "last",
+                "production_rate": "mean",
+            }
+
+    @pytest.mark.parametrize(
+        "label, basis, total",
+        [
+            ("Oil Production (BBL)", "sum", 30),
+            ("Gas Production (MCF)", "sum", 30),
+            ("Water Production (BBL)", "sum", 30),
+            ("OilProduction", "sum", 30),
+            ("Cumulative Oil (BBL)", "last", 10),
+            ("Production Rate (BOPD)", "mean", 15),
+        ],
+    )
+    def test_temporal_reads_export_labels(self, label, basis, total):
+        """January samples 20 (Jan 1) and 10 (Jan 31): sum 30, last 10, mean 15."""
+        data = pd.DataFrame({"date": ["2024-01-01", "2024-01-31"], label: [20, 10]})
+        for result in CrossRegionalAnalyzer().align_temporal_data(data, data, "ME"):
+            assert result[label].tolist() == [total]
+            assert result.attrs["temporal_alignment"]["aggregation_basis"] == {
+                label: basis
+            }
+
+    @pytest.mark.parametrize(
+        "date",
+        [
+            "14-Jan-2024",
+            "20240114",
+            np.datetime64("2024-01-14"),
+            pd.Timestamp("2024-01-14"),
+        ],
+    )
+    def test_temporal_accepts_complete_dates(self, date):
+        data = pd.DataFrame({"date": [date], "oil_production": [np.int32(7)]})
+        result = CrossRegionalAnalyzer().align_temporal_data(data, data, "ME")[0]
+        assert result["oil_production"].tolist() == [7]
+
+    @pytest.mark.parametrize(
+        "date",
+        [True, np.timedelta64(1, "D"), 20240114, "Feb 30 2024", 1j],
+    )
+    def test_temporal_refuses_non_dates(self, date):
+        data = pd.DataFrame({"date": [date], "oil_production": [7]})
+        with pytest.raises(ValueError):
+            CrossRegionalAnalyzer().align_temporal_data(data, data, "ME")
+
     def test_temporal_aggregation_preserves_values_attrs_and_basis(self):
         monthly, quarterly = _compatibility_time_frames()
         before = deepcopy((monthly, quarterly))
