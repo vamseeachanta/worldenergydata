@@ -402,31 +402,44 @@ def _statement_years(path: Path | None, projects: list[dict]) -> dict:
     return decisions
 
 
+def _sidecar_path(projects: Path, explicit: Path | None) -> Path | None:
+    if explicit is not None:
+        return Path(explicit)
+    if projects.name == "sanctioned_projects.csv":
+        adjacent = projects.resolve().with_name("sanctioned_project_cost_years.csv")
+        if adjacent.exists():
+            return adjacent
+    return None
+
+
 def build_projects(
     projects_path: Path, indices_path: Path, statement_years_path: Path | None = None
 ) -> list[dict[str, str]]:
     """Build derived rows while retaining every original nominal field verbatim.
 
     A primary sanctioned row is retained for every project, plus one row for
-    each held actual/revised amount. Explicit COST_STATEMENT_YEAR applies to
-    sanctioned costs; ACTUAL_COST_STATEMENT_YEAR applies independently to actuals.
+    each held actual/revised amount. COST_STATEMENT_YEAR or CAPEX_STATEMENT_YEAR
+    applies to sanctioned costs, ACTUAL_COST_STATEMENT_YEAR to actuals.
+    By default sanctioned_projects.csv uses its adjacent reviewed years.
     """
     projects_path, indices_path = Path(projects_path), Path(indices_path)
-    statement_years_path = (
-        Path(statement_years_path) if statement_years_path is not None else None
-    )
+    statement_years_path = _sidecar_path(projects_path, statement_years_path)
     paths = [projects_path, indices_path] + (
         [statement_years_path] if statement_years_path else []
     )
     before = {path: _digest(path) for path in paths}
-    read_sanctioned_csv(projects_path)  # Existing project/basis/schema validation.
+    try:
+        read_sanctioned_csv(projects_path)
+        observations = read_timeseries_csv(indices_path)
+    except KeyError as exc:
+        raise ValueError(f"missing required CSV column: {exc.args[0]}") from exc
     projects = _records(projects_path)
     if not projects:
         raise ValueError("project input must contain rows")
     if set(projects[0]) & set(_DERIVED_COLUMNS):
         raise ValueError("input already contains derived escalation columns")
     decisions = _statement_years(statement_years_path, projects)
-    calculator = CostEscalator(read_timeseries_csv(indices_path))
+    calculator = CostEscalator(observations)
     output = []
     for source in projects:
         for cost_column in _COST_COLUMNS:
@@ -476,6 +489,14 @@ def build_projects(
                     else "ACTUAL_COST_STATEMENT_YEAR"
                 )
                 explicit = source.get(year_field, "").strip()
+                if cost_column == _COST_COLUMNS[0]:
+                    capex_year = source.get("CAPEX_STATEMENT_YEAR", "").strip()
+                    if capex_year:
+                        if explicit and _year(explicit) != _year(capex_year):
+                            raise ValueError(
+                                "COST_STATEMENT_YEAR conflicts with CAPEX_STATEMENT_YEAR"
+                            )
+                        year_field, explicit = "CAPEX_STATEMENT_YEAR", capex_year
                 decision = decisions.get(
                     (source["PROJECT"], source["SOURCE_URL"], cost_column)
                 )
@@ -505,19 +526,6 @@ def build_projects(
                             "or understate escalation. Its magnitude cannot be "
                             "established until the statement year is known."
                         )
-                        earlier_statement = decisions.get(
-                            (source["PROJECT"], source["SOURCE_URL"], _COST_COLUMNS[0])
-                        )
-                        if earlier_statement and earlier_statement[0] > base:
-                            basis_note += (
-                                " Chronology inversion: the final/revised disclosure "
-                                f"follows the held {earlier_statement[0]} statement, "
-                                "but its exact year is unestablished; the "
-                                f"issue-prescribed FID fallback is {base}, not a "
-                                "claim of an earlier actual-cost price vintage. "
-                                "Comparisons remain approximate until a dated "
-                                "source is obtained."
-                            )
                 result = calculator.factor(base)
                 escalated = amount * result.factor
                 if not math.isfinite(escalated):
@@ -567,13 +575,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
-    sidecar = args.statement_years
-    if sidecar is None and args.projects.name == "sanctioned_projects.csv":
-        adjacent = args.projects.resolve().with_name(
-            "sanctioned_project_cost_years.csv"
-        )
-        if adjacent.exists():
-            sidecar = adjacent
+    sidecar = _sidecar_path(args.projects, args.statement_years)
     for path in (args.projects, args.indices, sidecar):
         if path is not None and (
             args.output.resolve() == path.resolve()

@@ -5,8 +5,11 @@ import importlib.util
 import json
 import os
 import subprocess
+from dataclasses import replace
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -277,6 +280,116 @@ def test_benchmark_digest_survives_autocrlf_checkout(tmp_path):
     data = (tmp_path / source["path"]).read_bytes()
     assert b"\r\n" not in data
     assert hashlib.sha256(data).hexdigest() == source["sha256"]
+
+
+def test_drill_insight_matches_published_days_per_thousand_feet():
+    # Calendar basis from the public export: spud-to-TD days, not the
+    # workbook's mixed DRILLING_DAYS column. 217 rows - 31 missing spans -
+    # 2 zero spans - 9 spans over 1,000 days = 175 wellbores.
+    mod = _script("build_phase_norms")
+    cfg = mod.pn.load_config()
+    csv_path = REPO / "reports/lower_tertiary/lt_drilling_insights.csv"
+    rows = []
+    for rec in pd.read_csv(csv_path).to_dict("records"):
+        days, tvd = rec["spud_to_td_calendar_days"], rec["max_well_bore_tvd_ft"]
+        if pd.notna(days) and 0 < days <= cfg["max_days"] and tvd > 0:
+            rows.append(
+                {
+                    "field_id": cfg["lease_name_to_field"][rec["field"]],
+                    "drill_days": days,
+                    "drill_days_per_kft": days * 1000 / tvd,
+                }
+            )
+    assert len(rows) == cfg["golden"]["drill_population_n"] == 175
+    entries = mod.pn.compute_norms(rows, [], cfg)
+    names = {"big_foot": "Big Foot", "julia": "Julia"}
+    insight = mod.stage_insight("drill", entries, names)
+    assert (
+        "Big Foot runs 50.7% below the leave-one-out play median on "
+        "days/1000 ft, while Julia sits 92.7% above it (n=19 / n=9 wells)"
+    ) in insight
+    page = (mod.NORMS_DIR / "drill.html").read_text(encoding="utf-8")
+    assert f'<div class="card thesis">{insight}</div>' in page
+
+
+@pytest.fixture
+def drill_pair():
+    mod = _script("build_phase_norms")
+    cfg = dict(mod.pn.load_config(), field_ids=["a", "b"], min_n=3)
+    rows = [
+        {"field_id": fid, "drill_days": np.int32(days), "drill_days_per_kft": days / 10}
+        for fid, days in (("a", 10), ("b", 20))
+        for _ in range(3)
+    ]
+    a, b = [
+        e
+        for e in mod.pn.compute_norms(rows, [], cfg)
+        if e.metric_id == "drill_days_per_kft_median"
+    ]
+    return mod, a, b
+
+
+def test_drill_insight_requires_two_fields_on_the_same_metric(drill_pair):
+    mod, a, b = drill_pair
+    # Total days are populated, but the entire normalized column is absent.
+    cfg = dict(mod.pn.load_config(), field_ids=["a", "b"], min_n=3)
+    rows = [{"field_id": fid, "drill_days": d} for fid, d in (("a", 10), ("b", 20))] * 3
+    assert "Not enough" in mod.stage_insight(
+        "drill", mod.pn.compute_norms(rows, [], cfg), {}
+    )
+    assert "Not enough" in mod.stage_insight("drill", [a], {})
+    missing = replace(a, delta_play_pct=None)
+    assert "Not enough" in mod.stage_insight("drill", [missing, b], {})
+    a = replace(a, field=replace(a.field, n=np.int32(3)), delta_play_pct=np.int32(-50))
+    assert "50% below" in mod.stage_insight("drill", [b, a], {})
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        np.inf,
+        None,
+        timedelta(days=1),
+        np.timedelta64(1, "ns"),
+        datetime(2020, 1, 1),
+        np.datetime64("2020-01-01"),
+        1 + 2j,
+        "  ",
+    ],
+)
+def test_stage_insight_rejects_invalid_inputs(drill_pair, bad):
+    mod, a, b = drill_pair
+    for args in (
+        (bad, [], {}),
+        ("drill", bad, {}),
+        ("drill", [bad], {}),
+        ("drill", [], bad),
+        ("drill", [], {"a": bad}),
+        ("drill", [replace(a, field_id=bad), b], {}),
+        ("drill", [replace(a, field=replace(a.field, n=bad)), b], {}),
+    ):
+        with pytest.raises(ValueError):
+            mod.stage_insight(*args)
+    if bad is not None:  # None is the documented undefined delta.
+        with pytest.raises(ValueError):
+            mod.stage_insight("drill", [replace(a, delta_play_pct=bad), b], {})
+
+
+def test_workover_insight_identifies_mean():
+    mod = _script("build_phase_norms")
+    cfg = dict(mod.pn.load_config(), field_ids=["alpha", "beta"], min_n=4)
+    rows = [
+        {"field_id": fid, "interventions": int(i == 0)}
+        for fid, n in (("alpha", 6), ("beta", 7))
+        for i in range(n)
+    ]
+    insight = mod.stage_insight("workover", mod.pn.compute_norms([], rows, cfg), {})
+    assert "16.7% above" in insight
+    assert "play mean" in insight
 
 
 def test_phase_norm_rebuild_preserves_provenance_note(tmp_path, monkeypatch):

@@ -217,3 +217,46 @@ def test_well_split_matches_total(name):
         if prod and inj and total and float(prod) + float(inj) != float(total):
             bad.append((r["PROJECT"], prod, inj, total))
     assert not bad, bad
+
+
+def test_buckskin_phase_1a_first_oil_forecast():
+    # June 2017 prospectus, PDF p. 186, section 6.10.6.
+    _, rows = _rows("americas-2016-2026.csv")
+    row = next(r for r in rows if r["PROJECT"] == "Buckskin Phase 1A")
+    assert row["FIRST_OIL_YEAR"] == "2019"
+    assert row["SANCTIONED_CAPEX_USD_MM"] == "697"
+    assert "Q4 2019" in row["NOTES"]
+    assert "Q4 2018" not in row["NOTES"]
+    assert "conflicting phase narrative" not in row["NOTES"]
+
+
+@pytest.fixture
+def europe_projects():
+    return {row["PROJECT"]: row for row in _rows("europe-2016-2026.csv")[1]}
+
+
+def test_buzzard_has_one_drill_centre_manifold(europe_projects):
+    # OPRED determination pp. 1 and 3. The 8 production and 4 injection slots
+    # share one manifold.
+    assert europe_projects["Buzzard Phase 2"]["MANIFOLDS"] == "1"
+
+
+def test_yggdrasil_gross_cost_includes_onshore_power(europe_projects):
+    row = europe_projects["Yggdrasil (Hugin, Munin, Fulla; ex-NOAKA)"]
+    assert (row["CAPEX_LOCAL"], row["CURRENCY"]) == ("115000", "NOK")
+    assert row["SCOPE_IS_OFFSHORE_ONLY"] == "False"
+
+
+@pytest.mark.parametrize(
+    "project, expected",
+    [
+        ("Njord Future (Njord A + Njord Bravo upgrade)", "brownfield_redevelopment"),
+        (
+            "Snohvit Future (onshore compression + electrification)",
+            "compression_upgrade",
+        ),
+        ("Ormen Lange Phase 3 (subsea compression)", "compression_upgrade"),
+    ],
+)
+def test_europe_upgrade_investment_scope(europe_projects, project, expected):
+    assert europe_projects[project]["DEVELOPMENT_TYPE"] == expected
