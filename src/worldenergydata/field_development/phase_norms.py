@@ -26,7 +26,7 @@ import json
 import math
 import statistics
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 
 import yaml
