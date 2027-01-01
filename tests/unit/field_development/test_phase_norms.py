@@ -2,6 +2,7 @@
 # ABOUTME: leave-one-field-out play baselines with honest degradation states.
 
 import json
+import statistics
 from datetime import date, datetime, timedelta
 
 import numpy as np
@@ -385,6 +386,11 @@ def test_drill_days_come_from_calendar_dates(xlsx_path):
         "02/30/2020",
         "1/1/2020",
         "01/01/2020 extra",
+        "01/ 1/2020",
+        " 1/01/2020",
+        "01/01/ 020",
+        "01/\t1/2020",
+        "\u0660\u0661/\u0660\u0661/\u0662\u0660\u0662\u0660",
         True,
         43831,
         43831.0,
@@ -403,6 +409,32 @@ def test_drill_days_come_from_calendar_dates(xlsx_path):
 def test_workbook_date_parser_refuses_non_mdy_values(spud):
     assert pn._mdy(spud) is None
     assert pn._mdy(" 02/29/2020 ") == date(2020, 2, 29)
+
+
+def test_space_padded_day_is_a_missing_date_not_a_new_duration(xlsx_path):
+    # Row 2 is spud 01/01/2020 with TD 10 days later. "01/ 1/2020" must not
+    # parse as Jan 1 (which strptime allows); it is excluded and counted.
+    clean, _ = pn.load_lt_population(xlsx_path, CFG)
+    drill = [r["drill_days"] for r in clean if r["drill_days"] is not None]
+    golden = dict(
+        CFG,
+        golden={
+            "drill_population_n": len(drill),
+            "drill_play_median_days": statistics.median(drill),
+        },
+    )
+    pn.assert_golden(clean, golden)
+    wb = openpyxl.load_workbook(xlsx_path)
+    assert wb.active["C2"].value == "01/01/2020"
+    wb.active["C2"] = "01/ 1/2020"
+    wb.save(xlsx_path)
+    rows, exclusions = pn.load_lt_population(xlsx_path, CFG)
+    assert rows[0]["drill_days"] is None
+    assert rows[0]["drill_days_per_kft"] is None
+    assert [r["drill_days"] for r in rows[1:6]] == [20, 30, 40, 50, 60]
+    assert exclusions["drill_missing_dates"] == 1
+    with pytest.raises(pn.GoldenMismatchError, match="reconcile"):
+        pn.assert_golden(rows, golden)
 
 
 def test_missing_dates_and_missing_columns(xlsx_path):

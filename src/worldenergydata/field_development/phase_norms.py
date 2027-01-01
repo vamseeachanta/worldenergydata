@@ -31,6 +31,9 @@ from pathlib import Path
 
 import yaml
 
+from worldenergydata.validation.rules import _calendar_dates
+from worldenergydata.validation.schema import DateFormat
+
 SCHEMA_VERSION = "1.0"
 STAGES = ("drill", "complete", "produce", "workover", "abandon")
 
@@ -193,19 +196,22 @@ def _num(v) -> float | None:
 def _mdy(v) -> date | None:
     """Parse a workbook ``MM/DD/YYYY`` date string; anything else is ``None``.
 
-    Accepted: ``str`` exactly in ``MM/DD/YYYY`` form naming a real date.
-    Refused (returns ``None``): blanks, ``None``, numbers, booleans, NumPy
-    scalars, datetime/timedelta objects and malformed or impossible text.
+    Accepted: ``str`` exactly in ``MM/DD/YYYY`` form, two ASCII digits for
+    month and day and four for the year, naming a real date; surrounding
+    whitespace is stripped. Refused (returns ``None``): blanks, ``None``,
+    numbers, booleans, NumPy scalars (including ``np.timedelta64``), masked
+    entries, datetime/timedelta/complex objects and malformed or impossible
+    text, including a space inside a field (``"01/ 1/2020"``, which
+    ``strptime`` alone would read as January 1).
+
+    The text check is the repository's ``validation.rules._calendar_dates``
+    with ``DateFormat.MM_DD_YYYY`` (full match on ``\\d{2}/\\d{2}/\\d{4}``,
+    then ``strptime``, whose numeric fields take ASCII digits only).
     """
     if type(v) is not str:
         return None
-    s = v.strip()
-    if len(s) != 10 or s[2] != "/" or s[5] != "/":
-        return None
-    try:
-        return datetime.strptime(s, "%m/%d/%Y").date()
-    except ValueError:
-        return None
+    dates = _calendar_dates(v.strip(), DateFormat.MM_DD_YYYY)
+    return dates.pop().date() if len(dates) == 1 else None
 
 
 def load_lt_population(xlsx_path: str | Path, cfg: dict):
