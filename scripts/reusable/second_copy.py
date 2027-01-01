@@ -23,7 +23,8 @@ check  re-checks the newest record line of every set of MACHINE by checksum
        scheduled check). Exit 1 if any differ;
        exit 2 for relative paths, a missing record, no sets of MACHINE or a missing set
        named by --only (so a mistyped name never passes).
-Both reject a record overlapping any source or copy, including aliases.
+The list must be separate from the record and outside the copies.
+Both reject overlapping records and payload files sharing a source inode.
 Both print one line per set. --dry-run prints what would be done.
 """
 from __future__ import annotations
@@ -68,11 +69,31 @@ def free_bytes(path: Path) -> int:
 
 
 def overlaps(src: Path, dst: Path) -> bool:
-    """True when the copy would be the source, inside it, or would hold it (links resolved)."""
-    s, d = Path(src).resolve(), Path(dst).resolve()
-    if s == d or s in d.parents or d in s.parents:
+    """Compare two local Paths, including rsync's corresponding payload files."""
+    if any(not isinstance(p, Path) or "\0" in str(p) for p in (src, dst)):
+        raise ValueError("expected source and destination Paths")
+    s, d = src.resolve(), dst.resolve()
+    if s.is_relative_to(d) or d.is_relative_to(s):
         return True
-    return d.exists() and s.exists() and os.path.samefile(s, d)
+    if not s.exists() or not d.exists():
+        return False
+    if s.samefile(d):
+        return True
+    if not d.is_dir():
+        return False
+    # rsync leaves unchanged files in place. A matching checksum cannot
+    # distinguish an independent copy from another name for the same inode.
+    if s.is_file():
+        payload = d / s.name
+        return payload.exists() and s.samefile(payload)
+    for root, _, files in os.walk(s):
+        relative = Path(root).relative_to(s)
+        for name in files:
+            original = Path(root, name)
+            payload = d / relative / name
+            if not original.is_symlink() and payload.exists() and original.samefile(payload):
+                return True
+    return False
 
 
 def _src_arg(src: Path) -> str:
@@ -125,23 +146,34 @@ def state_of(rc: int, vrc: int, diff: list[str]) -> str:
 
 def cmd_copy(a: argparse.Namespace) -> int:
     """Copy the validated copy options from main, including a finite GB reserve."""
+    if not isinstance(a, argparse.Namespace):
+        raise ValueError("expected parsed copy options")
     dest_root, rec = Path(a.dest_root), Path(a.record).resolve()
     floor = int(a.min_free_gb * 1e9)
-    sets = read_list(Path(a.list))
+    listing = Path(a.list).absolute()
+    resolved_list = listing.resolve()
+    if not resolved_list.is_file() or resolved_list.stat().st_nlink != 1 or overlaps(resolved_list, rec):
+        print("list must be a separate file from the record")
+        return 2
+    sets = read_list(resolved_list)
     if not sets:
         # An emptied list must not pass as a successful backup.
         print(f"no sets in {a.list}; nothing copied")
         return 2
     # Resolve once, before any transfer can change another set's inputs.
     plan = []
-    occupied = [src for _, src in sets]
+    occupied = [src.resolve() for _, src in sets]
     for name, src in sets:
         if src.is_symlink() and not src.is_dir():
             print(f"{name}: supply the original file instead of a link; nothing copied")
             return 2
         src, dst = src.resolve(), (dest_root / name).resolve()
-        if any(overlaps(path, dst) for path in occupied):
-            print(f"{name}: destination overlaps a source or another copy; nothing copied")
+        if (
+            any(path.is_relative_to(dst) or dst.is_relative_to(path)
+                for path in (*occupied, listing, resolved_list))
+            or overlaps(src, dst)
+        ):
+            print(f"{name}: destination overlaps a source, the list or another copy; nothing copied")
             return 2
         occupied.append(dst)
         plan.append((name, src, dst))
@@ -171,6 +203,8 @@ def cmd_copy(a: argparse.Namespace) -> int:
         rc = rsync_copy(src, dst)
         vrc, diff = differences(src, dst)
         st = state_of(rc, vrc, diff)
+        if st == "ok" and overlaps(src, dst):
+            st = "FAILED copy is the source"
         record(rec, name, a.machine, src, dst, st)
         bad += st != "ok"
         print(f"{name}: {need / 1e9:.2f} GB {st}")

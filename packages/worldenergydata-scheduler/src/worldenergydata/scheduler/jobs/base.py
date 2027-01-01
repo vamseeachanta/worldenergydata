@@ -10,6 +10,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
+from pandas.api.types import is_integer
+
 from worldenergydata.scheduler.output import (
     MANIFEST_STAGING_MARKER,
     MANIFEST_STAGING_PREFIX,
@@ -54,6 +56,9 @@ class JobResult:
     retryable: bool = True
     # None means that this adapter supplied no evidence about trial limits.
     row_limit_applied: Optional[bool] = None
+    # Files completed by this run. Incremental updates can be zero even
+    # when the converted tables contain many records.
+    table_rows: Optional[dict[str, int]] = None
 
 
 class AbstractJob(ABC):
@@ -154,7 +159,11 @@ def write_success_manifest(
     result: JobResult,
     interval: str,
 ) -> None:
-    """Publish a JobResult for its scheduler identifier, output Path and interval."""
+    """Publish a JobResult for its scheduler identifier, output Path and interval.
+
+    Counts are Python or NumPy integers. Updates may be zero. Each
+    completed table needs a bare Parquet filename and a positive count.
+    """
     validate_output_dir(output_dir)
     if not isinstance(output_dir, Path) or not isinstance(result, JobResult):
         raise ValueError("expected an output Path and JobResult")
@@ -169,19 +178,38 @@ def write_success_manifest(
     if result.status != "success":
         return
 
-    output_dir.mkdir(parents=True, exist_ok=True)
+    if not is_integer(result.records_updated) or result.records_updated < 0:
+        raise ValueError("expected a nonnegative update count")
     manifest = {
         "job_name": job_name,
         "status": result.status,
         "last_success_ts": result.end_time.astimezone(timezone.utc).isoformat(),
         "refresh_interval_days": INTERVAL_DAYS.get(interval, 7),
-        "records_updated": result.records_updated,
+        "records_updated": int(result.records_updated),
         "start_time": result.start_time.astimezone(timezone.utc).isoformat(),
         "end_time": result.end_time.astimezone(timezone.utc).isoformat(),
         "error_msg": result.error_msg,
     }
     if result.row_limit_applied is not None:
+        if type(result.row_limit_applied) is not bool:
+            raise ValueError("expected a boolean trial flag")
         manifest["row_limit_applied"] = result.row_limit_applied
+    if result.table_rows is not None:
+        if not isinstance(result.table_rows, dict):
+            raise ValueError("expected completed table counts")
+        counts = {}
+        for name, count in result.table_rows.items():
+            if (
+                not isinstance(name, str)
+                or not name.removesuffix(".parquet").isidentifier()
+                or not name.endswith(".parquet")
+                or not is_integer(count)
+                or count <= 0
+            ):
+                raise ValueError("expected a Parquet filename and positive row count")
+            counts[name] = int(count)
+        manifest["table_rows"] = counts
+    output_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = output_dir / "manifest.json"
     # Stage on the destination volume so a short write cannot truncate the
     # previous health record. Let the scheduler record any publication error.

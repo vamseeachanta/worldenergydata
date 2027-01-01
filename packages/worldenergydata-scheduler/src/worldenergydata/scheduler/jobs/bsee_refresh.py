@@ -43,6 +43,7 @@ from worldenergydata.scheduler.jobs.base import (
     JobResult,
     write_refresh_metadata,
 )
+from worldenergydata.scheduler.output import validate_output_dir
 
 logger = logging.getLogger(__name__)
 
@@ -234,12 +235,15 @@ class BseeRefreshJob(AbstractJob):
           failures are deterministic.
 
         Args:
-            config: Must contain "output_dir"; may contain
-                "catalog_path" to override the YAML dataset catalog.
+            config: Job dictionary with a nonblank output path and optional
+                nonblank catalog path (str or Path). Only entries matching
+                the shipped datasets qualify for the full inventory.
 
         Returns:
             JobResult with total records across all successful datasets.
         """
+        if not isinstance(config, dict):
+            raise ValueError("expected a scheduler job configuration")
         start = datetime.now()
         if "output_dir" not in config:
             return JobResult(
@@ -251,6 +255,9 @@ class BseeRefreshJob(AbstractJob):
                 error_msg="BSEE live refresh requires an explicit output_dir",
             )
 
+        validate_output_dir(config["output_dir"])
+        if "catalog_path" in config:
+            validate_output_dir(config["catalog_path"])
         output_dir = Path(config["output_dir"])
         output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -275,6 +282,7 @@ class BseeRefreshJob(AbstractJob):
 
         scraper = BSEEWebScraper()
         total_records = 0
+        completed = {}
         failures: list[DatasetFailure] = []
 
         for dataset_name, info in datasets.items():
@@ -286,6 +294,14 @@ class BseeRefreshJob(AbstractJob):
                 failures.append(outcome)
             else:
                 total_records += outcome
+                expected = BSEE_DATASETS.get(dataset_name)
+                if (
+                    expected
+                    and all(info.get(k) == v for k, v in expected.items())
+                    and (info.get("url") or SCRAPER_URLS[info["url_key"]])
+                    == SCRAPER_URLS[expected["url_key"]]
+                ):
+                    completed[info["output_file"]] = outcome
 
         transient_failures = [
             f for f in failures if f.failure_class is FailureClass.TRANSIENT
@@ -308,6 +324,7 @@ class BseeRefreshJob(AbstractJob):
                 start_time=start,
                 end_time=datetime.now(),
                 status="success",
+                table_rows=completed,
                 records_updated=total_records,
                 error_msg=error_msg,
             )

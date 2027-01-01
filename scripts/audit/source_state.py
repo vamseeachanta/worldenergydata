@@ -147,7 +147,7 @@ def walk_files(folder: Path):
 
 
 def measure_loaded(folder: Path) -> dict[str, Any] | None:
-    """Measure a modules/<source>/loaded Path using its completed snapshot.
+    """Measure a local modules/<source>/loaded Path using its completed snapshot.
 
     The folder identifies the expected job independently of the manifest.
     A failed retry may have overwritten any subset of the live tables.
@@ -168,7 +168,7 @@ def measure_loaded(folder: Path) -> dict[str, Any] | None:
         not isinstance(manifest, dict)
         or manifest.get("status") != "success"
         or manifest.get("job_name") != expected
-        or (source == "sodir" and manifest.get("row_limit_applied") is not False)
+        or (source in {"sodir", "ukcs"} and manifest.get("row_limit_applied") is not False)
     ):
         return None
     # BSEE and metocean can report success with an error for a partial run.
@@ -177,7 +177,8 @@ def measure_loaded(folder: Path) -> dict[str, Any] | None:
     if (
         manifest.get("error_msg") is not None
         or type(updated) is not int
-        or updated <= 0
+        or updated < 0
+        or (updated == 0 and source != "eia")
         or not isinstance(stamp, str)
     ):
         return None
@@ -202,6 +203,13 @@ def measure_loaded(folder: Path) -> dict[str, Any] | None:
         return None
 
     files = set(current_output_files(snapshot))
+    completed = manifest.get("table_rows")
+    if source in {"bsee", "eia", "ukcs"} and (
+        not isinstance(completed, dict) or not completed
+        or any(type(n) is not int or n <= 0 for n in completed.values())
+    ):
+        return None
+
     if source == "hse":
         from worldenergydata.hse.acquirers.bsee_acquirer import BSEE_EXTRACT_DIRS
 
@@ -238,15 +246,71 @@ def measure_loaded(folder: Path) -> dict[str, Any] | None:
             if not txt or not txt <= members:
                 return None
             tables.extend(txt)
+    elif source == "ukcs":
+        import pandas as pd
+
+        # A UKCS refresh writes one monthly table. Retain other years only
+        # when their own Parquet metadata identifies an unrestricted run.
+        if len(completed) != 1 or sum(completed.values()) != updated:
+            return None
+        tables = []
+        for path in files:
+            if path.parent != snapshot or not re.fullmatch(
+                r"ukcs_production_[1-9][0-9]*_monthly[.]parquet", path.name
+            ):
+                continue
+            attrs = pd.read_parquet(path, columns=[]).attrs
+            evidence = attrs.get("unrestricted_table")
+            if evidence is None:
+                continue
+            if not isinstance(evidence, dict) or type(evidence.get(path.name)) is not int:
+                return None
+            if evidence[path.name] != table_rows(path):
+                return None
+            tables.append(path)
+        if not set(completed) <= {p.name for p in tables}:
+            return None
     else:
         tables = [
             p for p in files
             if "raw" not in p.relative_to(snapshot).parts[:-1] and p.suffix.lower() in TABLE_SUFFIXES
         ]
-    counts = [table_rows(path) for path in tables]
-    records = sum(counts)
-    if records != updated or not all(counts):
+        if source == "bsee":
+            from worldenergydata.scheduler.jobs.bsee_refresh import BSEE_DATASETS
+
+            names = {entry["output_file"] for entry in BSEE_DATASETS.values()}
+        elif source == "eia":
+            from worldenergydata.eia.ingestion import _FEED_FILENAMES
+
+            names = {Path(f).with_suffix(".parquet").name for f in _FEED_FILENAMES.values()}
+        elif source == "sodir":
+            from worldenergydata.scheduler.jobs.sodir_refresh import SODIR_DATASETS
+
+            names = set(SODIR_DATASETS.values())
+        elif source == "metocean":
+            names = {"open_meteo_gom.parquet", "open_meteo_ncs.parquet"}
+        else:
+            names = None
+        if names is not None and set(tables) != {snapshot / name for name in names}:
+            return None
+    counts = {p: table_rows(p) for p in tables}
+    records = sum(counts.values())
+    if not counts or not all(counts.values()) or updated > records:
         return None
+    if source not in {"ukcs", "eia"} and records != updated:
+        return None
+    if source in {"bsee", "eia"} and completed != {p.name: n for p, n in counts.items()}:
+        return None
+    if source == "ukcs" and any(counts[snapshot / name] != n for name, n in completed.items()):
+        return None
+    if source == "eia":
+        for path, count in counts.items():
+            raw = path.with_suffix(".jsonl")
+            if raw not in files:
+                return None
+            with raw.open("rb") as lines:
+                if sum(1 for line in lines if line.strip()) != count:
+                    return None
     return {
         "records": records,
         "tables": len(tables),

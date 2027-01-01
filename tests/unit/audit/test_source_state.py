@@ -220,11 +220,17 @@ def test_incomplete_manifest_is_not_proof_of_a_load(tmp_path, bad):
     module = _module()
     folder = tmp_path / "modules/eia/loaded"
     folder.mkdir(parents=True)
-    (folder / "data.csv").write_text("h\n1\n")
+    tables = {}
+    for feed in ("petroleum", "gas_storage"):
+        table = folder / f"eia_{feed}_weekly.parquet"
+        pd.DataFrame({"v": [1]}).to_parquet(table)
+        table.with_suffix(".jsonl").write_text('{"v": 1}\n')
+        tables[table.name] = 1
     manifest = {
         "job_name": "eia_us_refresh",
         "status": "success",
-        "records_updated": 1,
+        "records_updated": 0,
+        "table_rows": tables,
         "error_msg": None,
         "last_success_ts": "2026-12-30T23:52:34-06:00",
     }
@@ -669,3 +675,277 @@ def test_manifest_inputs_refuse_odd_values(tmp_path):
     with pytest.raises(ValueError):
         write_success_manifest("hse_refresh", tmp_path, result, "daily")
     assert not (tmp_path / "manifest.json").exists()
+
+
+def _run_refresh(job, folder, **options):
+    from worldenergydata.scheduler.jobs.base import write_success_manifest
+    from worldenergydata.scheduler.output import snapshot_outputs
+
+    result = job.run({"output_dir": folder, **options})
+    if result.status == "success":
+        for directory in (snapshot_outputs(folder), folder):
+            write_success_manifest(job.name, directory, result, "monthly")
+    return result
+
+
+@pytest.mark.parametrize("case", ["trial", "cached", "two-years", "prior-trial"])
+def test_ukcs_only_counts_complete_years(tmp_path, monkeypatch, case):
+    from unittest.mock import Mock
+
+    from worldenergydata.scheduler.jobs.ukcs_refresh import UkcsRefreshJob
+    from worldenergydata.ukcs.production import nsta_client
+
+    folder = tmp_path / "modules/ukcs/loaded"
+    job = UkcsRefreshJob()
+    module = _module()
+
+    def get(url, params, timeout):
+        year = params["where"].split("'")[1]
+        start = params["resultOffset"]
+        stop = min(4, start + min(2, params["resultRecordCount"]))
+        rows = [
+            {
+                "attributes": {
+                    "FIELDNAME": "A",
+                    "PERIODYR": year,
+                    "PERIODMNTH": m + 1,
+                    "OILPRODMAS": None,
+                }
+            }
+            for m in range(start, stop)
+        ]
+        response = Mock()
+        response.json.return_value = {
+            "features": rows,
+            "exceededTransferLimit": stop < 4,
+        }
+        return response
+
+    monkeypatch.setattr(nsta_client.requests, "get", get)
+    options = {} if case == "two-years" else {"max_records": np.int32(1)}
+    first = _run_refresh(job, folder, year=np.int32(2025), **options)
+    assert first.status == "success" and first.records_updated == (1 if options else 4)
+    if case == "trial":
+        assert module.measure_loaded(folder) is None
+        return
+    if case == "cached":
+        # Simulate an unmarked one-row cache from an older scheduler.
+        old = folder / "raw/nsta_production_2025_monthly.csv"
+        old.write_text("FIELDNAME,PERIODYR,PERIODMNTH\nA,2025,1\n")
+    year = 2025 if case == "cached" else 2026
+    second = _run_refresh(job, folder, year=year)
+    assert second.status == "success" and second.records_updated == 4
+    loaded = module.measure_loaded(folder)
+    assert loaded["records"] == (8 if case == "two-years" else 4)
+    assert loaded["tables"] == (2 if case == "two-years" else 1)
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert manifest["row_limit_applied"] is False
+    assert manifest["table_rows"][f"ukcs_production_{year}_monthly.parquet"] == 4
+    if case == "two-years":
+        previous = (
+            folder
+            / "runs"
+            / loaded["snapshot"]
+            / "ukcs_production_2025_monthly.parquet"
+        )
+        pd.read_parquet(previous).head(1).to_parquet(previous)
+        assert module.measure_loaded(folder) is None
+
+
+def test_ukcs_refuses_invalid_config_before_download(tmp_path):
+    from unittest.mock import patch
+
+    from worldenergydata.scheduler.jobs.ukcs_refresh import UkcsRefreshJob
+
+    with patch("worldenergydata.scheduler.jobs.ukcs_refresh.NSTAClient") as client:
+        for bad in [
+            True,
+            np.bool_(True),
+            np.ma.masked,
+            np.nan,
+            None,
+            1j,
+            np.timedelta64(1, "s"),
+            np.datetime64("2026-12-31"),
+            datetime(2026, 1, 1),
+            timedelta(days=1),
+            "bad\0input",
+            "  ",
+        ]:
+            for field in (
+                "year",
+                "max_records",
+                "dataset",
+                "download_url",
+                "base_url",
+                "output_dir",
+            ):
+                result = UkcsRefreshJob().run({"output_dir": tmp_path, field: bad})
+                assert result.status == "failure" and not result.retryable
+        client.assert_not_called()
+
+
+def test_bsee_requires_the_five_catalog_datasets(tmp_path, monkeypatch):
+    import yaml
+
+    from worldenergydata.scheduler.jobs.bsee_refresh import (
+        BSEE_DATASETS,
+        BseeRefreshJob,
+    )
+
+    folder = tmp_path / "modules/bsee/loaded"
+    job = BseeRefreshJob()
+    module = _module()
+
+    def write(scraper, name, info, output_dir):
+        pd.DataFrame({"v": range(4)}).to_parquet(output_dir / info["output_file"])
+        return 4
+
+    monkeypatch.setattr(job, "_process_dataset", write)
+    catalog = tmp_path / "catalog.yml"
+    catalog.write_text(
+        yaml.safe_dump({"scheduler_datasets": {"platform": BSEE_DATASETS["platform"]}})
+    )
+    assert _run_refresh(job, folder, catalog_path=catalog).records_updated == 4
+    assert module.measure_loaded(folder) is None
+    assert _run_refresh(job, folder).records_updated == 20
+    assert module.measure_loaded(folder)["records"] == 20
+    # The right filenames with the wrong dataset must not qualify either.
+    wrong = dict(BSEE_DATASETS)
+    wrong["deepqual"] = dict(wrong["deepqual"], url_key="platform")
+    catalog.write_text(yaml.safe_dump({"scheduler_datasets": wrong}))
+    _run_refresh(job, folder, catalog_path=catalog)
+    assert module.measure_loaded(folder) is None
+
+
+@pytest.mark.parametrize(
+    "case", ["missing-gas", "cumulative", "unchanged", "conversion"]
+)
+def test_eia_current_conversions_and_retained_rows(tmp_path, monkeypatch, case):
+    from unittest.mock import Mock
+
+    from worldenergydata.eia import ingestion
+    from worldenergydata.scheduler.jobs import eia_us_refresh as eia
+
+    folder = tmp_path / "modules/eia/loaded"
+    job = eia.EiaUsRefreshJob()
+    module = _module()
+    client = Mock()
+    monkeypatch.setattr(ingestion, "EIAFeedClient", lambda **kw: client)
+    rows = [{"period": "2026-01-02", "value": 1, "optional": None}]
+    client.fetch_petroleum_weekly.return_value = rows
+    client.fetch_gas_storage_weekly.return_value = [] if case == "missing-gas" else rows
+    first = _run_refresh(job, folder, api_key="fixture")
+    assert first.status == "success"
+    if case == "missing-gas":
+        assert module.measure_loaded(folder) is None
+        return
+    assert module.measure_loaded(folder)["records"] == 2
+    rows.append({"period": "2026-01-09", "value": 2, "optional": None})
+    if case == "conversion":
+        monkeypatch.setattr(
+            eia, "write_parquet", Mock(side_effect=OSError("disk full"))
+        )
+        assert _run_refresh(job, folder, api_key="fixture").status == "failure"
+        assert module.measure_loaded(folder)["records"] == 2
+        return
+    assert _run_refresh(job, folder, api_key="fixture").records_updated == 2
+    if case == "unchanged":
+        assert _run_refresh(job, folder, api_key="fixture").records_updated == 0
+    loaded = module.measure_loaded(folder)
+    assert loaded["records"] == 4 and loaded["tables"] == 2
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert manifest["table_rows"] == {
+        "eia_petroleum_weekly.parquet": 2,
+        "eia_gas_storage_weekly.parquet": 2,
+    }
+    # Preserve the sum, but change both individual counts.
+    manifest["table_rows"].update(
+        {"eia_petroleum_weekly.parquet": 3, "eia_gas_storage_weekly.parquet": 1}
+    )
+    _publish(folder, manifest)
+    assert module.measure_loaded(folder) is None
+
+
+@pytest.mark.parametrize("source", ["sodir", "metocean"])
+def test_one_named_table_is_not_full_coverage(tmp_path, source):
+    folder = tmp_path / "modules" / source / "loaded"
+    folder.mkdir(parents=True)
+    name = "sodir_blocks" if source == "sodir" else "open_meteo_gom"
+    pd.DataFrame({"v": [1]}).to_parquet(folder / f"{name}.parquet")
+    _publish(
+        folder,
+        {
+            "job_name": f"{source}_refresh",
+            "status": "success",
+            "records_updated": 1,
+            "last_success_ts": "2026-12-31T00:00:00Z",
+            "row_limit_applied": False,
+        },
+    )
+    assert _module().measure_loaded(folder) is None
+
+
+def test_table_receipt_counts_are_validated_before_publication(tmp_path):
+    from worldenergydata.scheduler.jobs.base import JobResult, write_success_manifest
+
+    now = datetime.now()
+    job = "eia_us_refresh"
+    result = JobResult(job, now, now, "success", 0, None)
+    for bad in [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        1j,
+        np.timedelta64(1, "s"),
+        np.datetime64("2026-12-31"),
+        now,
+        timedelta(days=1),
+        "one",
+        0,
+        -1,
+    ]:
+        result.table_rows = {"weekly.parquet": bad}
+        with pytest.raises(ValueError):
+            write_success_manifest(job, tmp_path, result, "weekly")
+    result.table_rows = {"weekly.parquet": np.int32(1)}
+    write_success_manifest(job, tmp_path, result, "weekly")
+    assert json.loads((tmp_path / "manifest.json").read_text())["table_rows"] == {
+        "weekly.parquet": 1
+    }
+
+
+def test_adapter_inputs_refuse_non_path_scalars(tmp_path):
+    from worldenergydata.scheduler.jobs.bsee_refresh import BseeRefreshJob
+    from worldenergydata.scheduler.jobs.eia_us_refresh import EiaUsRefreshJob
+    from worldenergydata.scheduler.jobs.ukcs_refresh import UkcsRefreshJob
+
+    eia = EiaUsRefreshJob()
+    for bad in [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        1j,
+        np.timedelta64(1, "s"),
+        np.datetime64("2026-12-31"),
+        datetime.now(),
+        timedelta(days=1),
+        np.int32(1),
+        "bad\0path",
+    ]:
+        for job in (BseeRefreshJob(), eia, UkcsRefreshJob()):
+            with pytest.raises(ValueError):
+                job.run(bad)
+        with pytest.raises(ValueError):
+            BseeRefreshJob().run({"output_dir": tmp_path, "catalog_path": bad})
+        with pytest.raises(ValueError):
+            eia._write_parquet_snapshots(bad)
+        with pytest.raises(ValueError):
+            eia.run({"output_dir": bad})
+        if bad is not None:
+            with pytest.raises(ValueError):
+                eia.run({"api_key": bad, "output_dir": tmp_path})

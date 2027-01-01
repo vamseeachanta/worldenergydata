@@ -21,8 +21,9 @@ Git checkouts. Unset, blank, relative, tilde-prefixed or whitespace-padded value
 Dry runs only list the schedule.
 
 The scheduler relocates relative `data/...` outputs under this directory. The CLI checks enabled
-destinations before starting. The scheduler resolves each destination again before execution.
-A nested checkout or a link into a checkout stops the relocated job. Absolute outputs keep their
+destinations before starting. At execution the scheduler checks the resolved data root and
+job directory again, including all their ancestors. Redirecting either path into a checkout
+stops the relocated job. Absolute outputs keep their
 configured locations. Other relative paths resolve from the checkout containing the configuration.
 The monthly cost job keeps `data/modules/cost` in that checkout. Spain's `refresh_fixture: true`
 also updates the tracked fixture in the Spain package. Check those paths before removing a checkout.
@@ -39,9 +40,25 @@ In the project environment, run `python scripts/audit/source_state.py --data-dir
 with an existing directory. The audit requires a successful manifest from the expected job with
 a valid timestamp and no reported error. It measures the completed `runs/` snapshot with the
 same manifest, since a failed retry may have overwritten some live tables. The reported folder
-identifies that snapshot. Its tables must each have rows and their total must match the positive
-integer update count. Sodir must explicitly record `row_limit_applied: false`. A trial with
-`max_records` or an older Sodir manifest without this field cannot establish a full reload.
+identifies that snapshot. Each designated table must have rows. The audit checks coverage
+against the shipped reload jobs. It cannot establish that a publisher returned every available observation.
+
+- BSEE needs all five catalog datasets. The adapter records counts only for entries matching the
+  shipped dataset identity, URL, archive member patterns and output filename.
+- EIA needs both weekly feeds. Each successful conversion records the cumulative Parquet row
+  count. The audit compares each count with the saved table and its JSONL input. A run with
+  zero new records can still qualify. A conversion error fails the job before publication.
+- UKCS refreshes one production year per run. Trials use a separate download cache. Unrestricted
+  runs always fetch fresh data, bypassing older caches. The audit checks the current monthly
+  table against the manifest and counts other retained monthly years only when their Parquet
+  metadata records their unrestricted filename and row count.
+- Sodir needs blocks, wellbores and fields. Both Sodir and UKCS must explicitly record
+  `row_limit_applied: false`. A trial or a legacy manifest without coverage evidence cannot qualify.
+- Open-Meteo needs the GOM and NCS forecast tables.
+
+The manifest's `table_rows` lists the tables completed by BSEE, EIA or UKCS in that run.
+`records_updated` counts new EIA records or the requested UKCS year's records. For the other
+jobs the positive update count must match the sum of the designated tables.
 
 A repository table needs at least one populated record. The audit skips headers and blank records in CSV files,
 including ZIP members. Quoted fields spanning multiple lines belong to one record.
@@ -66,16 +83,18 @@ Before any transfer, the script rejects an empty list, a blank destination root 
 `--dest-root=`) or a single-file symlink with exit 2. List the actual file to back up its contents.
 It also exits 2 if any resolved destination equals, contains or lies within any source or another
 destination. Both commands require a separate record outside the sources and copies.
-They resolve links before checking paths and refuse a record with multiple hard links.
-Even a filtered check protects all sets recorded for the selected machine. Dry runs use
-the same checks.
+The list must be a separate file outside every destination. The script checks both its
+given path and resolved location and refuses multiple hard links to the list or record.
+Even a filtered check protects all sets recorded for the selected machine. Copy preflight
+also compares source files with their corresponding payloads, including nested files.
+A shared file identity fails even when checksums match. Copy repeats this check after transfer.
 
 - `copy` uses rsync at low priority on POSIX. It adds and updates files and leaves extra files in place.
   It records resolved absolute paths and the checksum comparison result. Before each transfer it measures
   free space at the resolved set destination, using the nearest existing parent for a new directory.
   It stops with exit 3 if subtracting the set size leaves less than `--min-free-gb` (default 500 GB).
 - `check` compares the latest recorded destinations with their sources by checksum. It exits 1 on differences
-  or missing files, when a recorded copy is its source or when a source file is a symlink.
+  or missing files, when a copy shares a file with its source or when a single-file source is a symlink.
   It exits 2 for a missing record, no matching sets, an unknown requested name or a selected record
   with relative paths. Rerun `copy` from the original working directory to replace a relative record.
   Each `--only` must name at least one set. Scheduling is up to the operator.

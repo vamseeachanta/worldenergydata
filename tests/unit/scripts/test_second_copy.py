@@ -414,3 +414,88 @@ def test_check_preflights_record_before_first_comparison(sets, where, monkeypatc
     for extra in (("--dry-run",), ("--only", "single"), ()):
         assert _check(rec, *extra) == 2
     assert rec.read_bytes() == before
+
+
+@pytest.mark.parametrize("kind", ["single", "directory"])
+def test_backup_payload_must_be_independent(sets, kind, monkeypatch):
+    src, one, lst, dest, rec = sets
+    source = one if kind == "single" else src
+    original = one if kind == "single" else src / "sub/b.bin"
+    target = dest / kind
+    payload = target / (one.name if kind == "single" else "sub/b.bin")
+    payload.parent.mkdir(parents=True)
+    payload.hardlink_to(original)
+    lst.write_text(f"{kind}\t{source}\n")
+    monkeypatch.setattr(sc, "rsync_copy", lambda *_: 0)
+    monkeypatch.setattr(sc, "differences", lambda *_: (0, []))
+    sc.record(rec, kind, "m1", source, target, "ok")
+    assert _check(rec) == 1
+    assert rec.read_text().splitlines()[-1].split("\t")[-1].startswith("FAILED")
+    assert run_copy(lst, dest, rec) == 2
+    assert run_copy(lst, dest, rec, "--dry-run") == 2
+
+
+def test_copy_rechecks_independence_after_transfer(sets, monkeypatch):
+    _, one, lst, dest, rec = sets
+    lst.write_text(f"single\t{one}\n")
+
+    def link_instead(src, dst):
+        dst.mkdir()
+        (dst / src.name).hardlink_to(src)
+        return 0
+
+    monkeypatch.setattr(sc, "rsync_copy", link_instead)
+    monkeypatch.setattr(sc, "differences", lambda *_: (0, []))
+    assert run_copy(lst, dest, rec) == 1
+    assert "FAILED" in rec.read_text()
+
+
+@pytest.mark.parametrize("place", ["record", "alias", "destination", "linked-list"])
+def test_copy_protects_input_list_before_first_transfer(sets, place, monkeypatch):
+    src, one, lst, dest, rec = sets
+    if place == "record":
+        rec = lst
+    elif place == "alias":
+        rec.symlink_to(lst)
+    else:
+        (dest / "alpha").mkdir()
+        inside = dest / "alpha/sets.tsv"
+        lst.rename(inside)
+        if place == "linked-list":
+            lst.symlink_to(inside)
+        else:
+            lst = inside
+        (src / "sets.tsv").write_text("unrelated")
+    lst.write_text(f"single\t{one}\nalpha\t{src}\n")
+    before = lst.read_bytes()
+    monkeypatch.setattr(sc, "rsync_copy", lambda *_: pytest.fail("started copying"))
+    for extra in (("--dry-run",), ()):
+        assert run_copy(lst, dest, rec, *extra) == 2
+        assert lst.read_bytes() == before
+
+
+def test_backup_paths_reject_non_path_scalars(tmp_path):
+    from datetime import datetime, timedelta
+
+    import numpy as np
+
+    for bad in [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        1j,
+        np.timedelta64(1, "s"),
+        np.datetime64("2026-12-31"),
+        datetime.now(),
+        timedelta(days=1),
+        np.int32(1),
+        "bad\0path",
+    ]:
+        with pytest.raises(ValueError):
+            sc.overlaps(bad, tmp_path)
+        with pytest.raises(ValueError):
+            sc.overlaps(tmp_path, bad)
+        with pytest.raises(ValueError):
+            sc.cmd_copy(bad)

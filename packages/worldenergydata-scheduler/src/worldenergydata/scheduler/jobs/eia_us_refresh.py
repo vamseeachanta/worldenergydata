@@ -14,12 +14,13 @@ import pandas as pd
 from worldenergydata.common.data_resolver import get_module_data_safe
 from worldenergydata.eia.bulk import EIABulkClient
 from worldenergydata.eia.client import EIAKeyError
-from worldenergydata.eia.ingestion import EIAIngestionSync
+from worldenergydata.eia.ingestion import _FEED_FILENAMES, EIAIngestionSync
 from worldenergydata.scheduler.jobs.base import (
     AbstractJob,
     JobResult,
     write_refresh_metadata,
 )
+from worldenergydata.scheduler.output import validate_output_dir
 from worldenergydata.scheduler.parquet_output import write_parquet
 
 logger = logging.getLogger(__name__)
@@ -42,7 +43,7 @@ class EiaUsRefreshJob(AbstractJob):
         """Execute EIA US data refresh.
 
         Args:
-            config: May contain:
+            config: Job dictionary with an optional nonblank output path (str or Path).
                 - "api_key": EIA API key (falls back to EIA_API_KEY env var)
                 - "bulk_without_key": When true and no key is set, read the same
                   weekly feeds from EIA's open bulk files instead of skipping
@@ -51,9 +52,21 @@ class EiaUsRefreshJob(AbstractJob):
         Returns:
             JobResult indicating success, failure, or a missing-credential skip.
         """
+        if not isinstance(config, dict):
+            raise ValueError("expected a scheduler job configuration")
+        if "output_dir" in config:
+            validate_output_dir(config["output_dir"])
+        if (
+            "bulk_without_key" in config
+            and type(config["bulk_without_key"]) is not bool
+        ):
+            raise ValueError("bulk_without_key must be a boolean")
+        key = config.get("api_key")
+        if key is not None and (not isinstance(key, str) or "\0" in key):
+            raise ValueError("expected an API key string")
         start = datetime.now()
         try:
-            api_key = (config.get("api_key") or "").strip() or (
+            api_key = (key or "").strip() or (
                 os.environ.get("EIA_API_KEY") or ""
             ).strip()
             use_bulk = not api_key and config.get("bulk_without_key") is True
@@ -80,7 +93,7 @@ class EiaUsRefreshJob(AbstractJob):
             total_records = sum(r.get("records_written", 0) for r in results)
 
             # Convert JSONL files to Parquet snapshots
-            self._write_parquet_snapshots(sync.output_dir)
+            completed = self._write_parquet_snapshots(sync.output_dir)
 
             logger.info(
                 "EIA US data refresh completed: %d records across %d feeds.",
@@ -93,6 +106,7 @@ class EiaUsRefreshJob(AbstractJob):
                 start_time=start,
                 end_time=datetime.now(),
                 status="success",
+                table_rows=completed,
                 records_updated=total_records,
                 error_msg=None,
             )
@@ -109,27 +123,19 @@ class EiaUsRefreshJob(AbstractJob):
                 retryable=not isinstance(exc, EIAKeyError),
             )
 
-    def _write_parquet_snapshots(self, output_dir: Path) -> None:
-        """Convert JSONL files in output_dir to Parquet snapshots.
-
-        Only processes files matching eia_*.jsonl that are non-empty.
-
-        Args:
-            output_dir: Directory containing JSONL output files.
-        """
-        if not output_dir.exists():
-            return
-
-        for jsonl_path in sorted(output_dir.glob("eia_*.jsonl")):
-            if jsonl_path.stat().st_size == 0:
+    def _write_parquet_snapshots(self, output_dir: Path) -> dict[str, int]:
+        """Convert the weekly feeds in a local Path. Fail the run on write errors."""
+        validate_output_dir(output_dir)
+        if not isinstance(output_dir, Path):
+            raise ValueError("expected an output Path")
+        completed = {}
+        for filename in _FEED_FILENAMES.values():
+            path = output_dir / filename
+            if not path.is_file() or not path.stat().st_size:
                 continue
-            try:
-                df = pd.read_json(jsonl_path, lines=True)
-                if len(df) > 0:
-                    parquet_name = jsonl_path.stem + ".parquet"
-                    write_parquet(df, output_dir, parquet_name)
-                    logger.info("Wrote Parquet snapshot: %s", parquet_name)
-            except Exception as exc:
-                logger.warning(
-                    "Failed to convert %s to Parquet: %s", jsonl_path.name, exc
-                )
+            df = pd.read_json(path, lines=True)
+            if len(df):
+                name = path.with_suffix(".parquet").name
+                write_parquet(df, output_dir, name)
+                completed[name] = len(df)
+        return completed

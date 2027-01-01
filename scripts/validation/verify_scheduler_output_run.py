@@ -26,8 +26,9 @@ import pandas as pd
 import yaml
 
 from worldenergydata.scheduler.cli import cmd_run_job
+from worldenergydata.scheduler.jobs.base import JobResult
 from worldenergydata.scheduler.jobs.bsee_refresh import validate_dataset_catalog
-from worldenergydata.scheduler.output import resolve_output_dir
+from worldenergydata.scheduler.output import resolve_output_dir, validate_output_dir
 
 JOB = "bsee_refresh"
 RELATIVE_OUTPUT = "data/modules/bsee"
@@ -122,6 +123,14 @@ def payload_files(directory, live=False):
 
 
 def readback(output, datasets, result, before, receipt):
+    """Check a local output Path, BSEE catalog, JobResult, prior Path set and receipt dict."""
+    validate_output_dir(output)
+    require(isinstance(output, Path), "output_path")
+    require(isinstance(datasets, dict) and datasets, "catalog")
+    validate_dataset_catalog(datasets)
+    require(isinstance(result, JobResult), "native_result")
+    require(isinstance(before, set) and all(isinstance(p, Path) for p in before), "prior_runs")
+    require(isinstance(receipt, dict) and isinstance(receipt.get("datasets"), dict), "receipt")
     snapshots = set((output / "runs").iterdir()) - before
     require(len(snapshots) == 1, "one_new_snapshot")
     retained = snapshots.pop()
@@ -141,20 +150,22 @@ def readback(output, datasets, result, before, receipt):
         "retained_payload_digests",
     )
     receipt["payload_sha256"] = hashes
-    total = 0
+    table_rows = {}
     for name, entry in datasets.items():
         filename = entry["output_file"]
         require(filename in live_files, "all_catalog_products")
         frame = pd.read_parquet(live_files[filename])
         rows = len(frame)
         require(rows > 0, "positive_dataset_rows")
-        total += rows
+        table_rows[filename] = rows
         receipt["datasets"][name].update(rows=rows, sha256=digest(live_files[filename]))
+    total = sum(table_rows.values())
     require(total == result.records_updated, "summed_rows_equal_native_result")
     expected = {
         "job_name": JOB,
         "status": "success",
         "records_updated": total,
+        "table_rows": table_rows,
         "start_time": result.start_time.astimezone(timezone.utc).isoformat(),
         "end_time": result.end_time.astimezone(timezone.utc).isoformat(),
         "last_success_ts": result.end_time.astimezone(timezone.utc).isoformat(),

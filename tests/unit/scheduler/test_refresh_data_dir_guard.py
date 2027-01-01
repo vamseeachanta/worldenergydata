@@ -87,12 +87,11 @@ def test_relative_value_stops_with_cwd_away_from_repo_root(
     elsewhere.mkdir()
     monkeypatch.chdir(elsewhere)
     monkeypatch.setenv("WORLDENERGYDATA_DATA_DIR", value)
-    if value == "wed-data":
-        landed = resolve_output_dir(
+    with pytest.raises(DataDirError, match="relative path"):
+        resolve_output_dir(
             "bsee_refresh",
             {"output_dir": "data/modules/bsee", "_scheduler_repo_root": checkout},
         )
-        assert checkout.resolve() in landed.parents
     with pytest.raises(DataDirError, match="relative path"):
         require_data_dir(repo_root=checkout)
 
@@ -119,15 +118,17 @@ def _guard_and_writer(raw, tmp_path, monkeypatch):
     monkeypatch.chdir(elsewhere)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("WORLDENERGYDATA_DATA_DIR", raw)
-    landed = resolve_output_dir(
-        "bsee_refresh",
-        {"output_dir": "data/modules/bsee/loaded", "_scheduler_repo_root": checkout},
-    )
+    config = {
+        "output_dir": "data/modules/bsee/loaded",
+        "_scheduler_repo_root": checkout,
+    }
     try:
         got = require_data_dir(repo_root=checkout)
     except DataDirError:
-        got = None
-    return got, landed, checkout
+        with pytest.raises(DataDirError):
+            resolve_output_dir("bsee_refresh", config)
+        return None, None, checkout
+    return got, resolve_output_dir("bsee_refresh", config), checkout
 
 
 def _odd_spellings(perm):
@@ -217,23 +218,13 @@ def test_path_value_is_accepted(tmp_path):
 
 
 def test_linked_job_destination_is_refused_at_preflight_and_resolution(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, external_storage
 ):
     from worldenergydata.scheduler.output import resolve_output_dir
 
     checkout = tmp_path / "checkout"
     checkout.mkdir()
     (checkout / ".git").write_text("gitdir: elsewhere\n")
-    # A pytest temp root may itself be inside a checkout. Isolate the
-    # fixture's markers so only the linked checkout can trigger the guard.
-    exists = Path.exists
-    monkeypatch.setattr(
-        Path,
-        "exists",
-        lambda p: (
-            False if p.name == ".git" and p.parent in tmp_path.parents else exists(p)
-        ),
-    )
     external = tmp_path / "external"
     (external / "modules").mkdir(parents=True)
     (external / "modules/bsee").symlink_to(checkout, target_is_directory=True)
@@ -260,3 +251,37 @@ def test_resolver_validates_inputs_before_routing(tmp_path):
             resolve_output_dir("bsee_refresh", {"_scheduler_repo_root": bad})
         with pytest.raises(ValueError):
             cli._data_dir_ok(bad)
+
+
+def test_running_scheduler_rejects_redirected_root(
+    tmp_path, monkeypatch, external_storage
+):
+    from unittest.mock import patch
+
+    from worldenergydata.scheduler.jobs.base import JobResult
+    from worldenergydata.scheduler.jobs.sodir_refresh import SodirRefreshJob
+    from worldenergydata.scheduler.scheduler import DataScheduler
+
+    checkout = tmp_path / "checkout"
+    (checkout / ".git").mkdir(parents=True)
+    external = tmp_path / "permanent"
+    external.mkdir()
+    link = tmp_path / "data"
+    link.symlink_to(external, target_is_directory=True)
+    monkeypatch.setenv("WORLDENERGYDATA_DATA_DIR", str(link))
+    monkeypatch.chdir(tmp_path)
+    config = (
+        Path(__file__).resolve().parents[3] / "config/scheduler/reload_data_disk.yml"
+    )
+    assert cli._data_dir_ok(str(config))
+    scheduler = DataScheduler(str(config))
+    job = SodirRefreshJob()
+    scheduler.register_job(job)
+    link.rename(tmp_path / "original")
+    link.symlink_to(checkout / "data", target_is_directory=True)
+    now = datetime.now()
+    skipped = JobResult(job.name, now, now, "skipped", 0, None)
+    with patch.object(job, "run", return_value=skipped):
+        with pytest.raises(DataDirError, match="checkout"):
+            scheduler.run_once(job.name)
+    assert not (checkout / "data").exists()

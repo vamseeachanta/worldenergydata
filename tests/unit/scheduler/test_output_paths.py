@@ -36,10 +36,10 @@ class WritingJob(AbstractJob):
 
 
 @pytest.fixture
-def root(tmp_path, monkeypatch):
+def root(external_storage, monkeypatch):
     monkeypatch.delenv("WORLDENERGYDATA_DATA_DIR", raising=False)
     monkeypatch.delenv("WED_DATA_ROOT", raising=False)
-    return tmp_path
+    return external_storage
 
 
 def make_scheduler(root, job, **settings):

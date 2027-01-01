@@ -135,6 +135,7 @@ def resolve_output_dir(job_name: str, config: dict) -> Path:
     values for output_dir and _scheduler_repo_root when present.
     The convention and environment override follow the repository plan for
     issue #271. WED_DATA_ROOT remains supported as the existing data-root name.
+    Overrides must be absolute paths outside all checkouts at execution.
     Explicit absolute paths win. Relative paths beginning with ``data`` are
     relocated below the data-root override, except for the jobs in
     ``CHECKOUT_JOBS``; other paths use the repository root.
@@ -156,20 +157,13 @@ def resolve_output_dir(job_name: str, config: dict) -> Path:
         return path
     if job_name in CHECKOUT_JOBS:
         return (repo_root / path).resolve()
-    data_root = os.environ.get("WORLDENERGYDATA_DATA_DIR") or os.environ.get(
-        "WED_DATA_ROOT"
-    )
-    if data_root and path.parts and path.parts[0] == "data":
-        # Check again at execution. A link or nested checkout below a safe
-        # root can redirect this one job into a disposable checkout.
-        base = (repo_root / data_root).resolve()
-        destination = (base / Path(*path.parts[1:])).resolve()
-        if not destination.is_relative_to(base):
-            return require_data_dir(repo_root, {DATA_DIR_VARIABLE: destination})
-        checkout = _git_checkout_containing(destination)
-        if checkout and checkout.is_relative_to(base):
-            raise DataDirError(f"{job_name} would write inside the checkout {checkout}")
-        return destination
+    data_root = os.environ.get(DATA_DIR_VARIABLE, os.environ.get("WED_DATA_ROOT"))
+    if data_root is not None and path.parts and path.parts[0] == "data":
+        # Repeat the permanent-folder guard after startup. Either the root
+        # itself or a job subdirectory can now link into a checkout.
+        base = require_data_dir(environ={DATA_DIR_VARIABLE: data_root})
+        destination = base / Path(*path.parts[1:])
+        return require_data_dir(environ={DATA_DIR_VARIABLE: destination})
     return (repo_root / path).resolve()
 
 
