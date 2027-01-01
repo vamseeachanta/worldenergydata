@@ -11,12 +11,10 @@ from dateutil import parser
 # the parser filled it in (a clock-only time, a month or a bare year).
 _DEFAULTS = (datetime(2000, 1, 1), datetime(2001, 2, 2))
 _DATE_UNITS = {"D", "h", "m", "s", "ms", "us", "ns", "ps", "fs", "as"}
-# The text after the last sign, e.g. "-05:00" in "2024-01-07T12:00-05:00".
-_SIGNED_SUFFIX = re.compile(r"[+-][^+-]*\Z")
 # Hours 00-23 and minutes 00-59 (RFC 3339, section 5.6). The compact +HHMM
 # form and whole-hour +HH are kept too: PostgreSQL prints a whole-hour offset
 # as "-08" (PostgreSQL docs, section 8.5.2, date/time output).
-_NUMERIC_OFFSET = re.compile(r"[+-](?:[01][0-9]|2[0-3])(?::?[0-5][0-9])?")
+_OFFSET = re.compile(r"[Zz]|[+-](?:[01][0-9]|2[0-3])(?::?[0-5][0-9])?")
 
 
 def has_calendar_date(value: object) -> bool:
@@ -25,8 +23,8 @@ def has_calendar_date(value: object) -> bool:
     Accepts ``datetime.date``/``datetime``/``pd.Timestamp`` objects, day or
     finer ``np.datetime64`` values and text such as ``2024-01-07``,
     ``20240107``, ``1/7/2024`` or ``14-Jan-2024``, with an optional time and
-    zone. A numeric offset must be ``±HH``, ``±HHMM`` or ``±HH:MM`` with
-    hours 00-23 and minutes 00-59. A trailing zone comment such as
+    zone. Allow a single offset, either ``Z`` or a numeric ``±HH``, ``±HHMM``
+    or ``±HH:MM`` with hours 00-23 and minutes 00-59. A zone comment such as
     ``-0600 (CST)`` is accepted when dateutil parses the whole timestamp.
     Refuses NaT, None, NaN, numbers, booleans, timedeltas, complex values,
     month or year precision and text missing any date component.
@@ -46,16 +44,16 @@ def has_calendar_date(value: object) -> bool:
     before, opening, comment = text.partition("(")
     if opening and not re.fullmatch(r"[^()]*\)", comment):
         return False
-    suffix = _SIGNED_SUFFIX.search(before.rstrip())
-    # A sign after a complete date starts the offset; a hyphen inside a date
-    # (2024-01-07, 14-Jan-2024) leaves an incomplete date before it.
-    if (
-        suffix
-        and not _NUMERIC_OFFSET.fullmatch(suffix[0].strip())
-        and _states_date(text[: suffix.start()])
-    ):
+    if not _states_date(text):
         return False
-    return _states_date(text)
+    # Skip hyphens inside dates such as 14-Jan-2024. From the first Z or sign
+    # after the date, the entire suffix must be a single offset. Otherwise
+    # dateutil can silently discard an earlier offset in +00:00-06:00.
+    for marker in re.finditer(r"[Zz+-]", before):
+        start = marker.start()
+        if _states_date(before[:start]):
+            return _OFFSET.fullmatch(before[start:].rstrip()) is not None
+    return True
 
 
 def _states_date(value: str) -> bool:
