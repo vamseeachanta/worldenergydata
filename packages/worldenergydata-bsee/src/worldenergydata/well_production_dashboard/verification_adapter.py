@@ -16,6 +16,7 @@ from worldenergydata.bsee.analysis.well_data_verification.quality import (
     DataQualityFramework,
     QualityConfig,
 )
+from worldenergydata.common.observation_dates import has_calendar_date
 from worldenergydata.validation.schemas import DataType, FieldSchema, ValidationSchema
 
 REQUIRED_COLUMNS = ("well_id", "date", "oil_production")
@@ -75,7 +76,7 @@ class DashboardVerification:
         if ids.nunique() != 1:
             raise ValueError("Verification requires observations for one well")
         dates = frame["date"]
-        if dates.isna().any() or dates.map(lambda value: isinstance(value, Real)).any():
+        if dates.isna().any() or not all(map(has_calendar_date, dates)):
             raise ValueError("Explicit observation dates are required")
         frame["date"] = pd.to_datetime(dates, errors="raise")
         if frame["date"].isna().any():
@@ -91,6 +92,12 @@ class DashboardVerification:
                 "operating_days",
             }
             if measurement or pd.api.types.is_numeric_dtype(series):
+                if (
+                    series.isna().any()
+                    or pd.api.types.is_datetime64_any_dtype(series)
+                    or pd.api.types.is_timedelta64_dtype(series)
+                ):
+                    raise ValueError("Nonmissing numeric measurements are required")
                 if series.map(lambda value: isinstance(value, (bool, np.bool_))).any():
                     raise ValueError(
                         "Boolean observations are not numeric measurements"
