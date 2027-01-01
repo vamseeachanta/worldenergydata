@@ -48,7 +48,7 @@ def inches_to_mm(inches: float) -> float:
 BBL_TO_M3 = 0.158987
 M3_TO_BBL = 1.0 / BBL_TO_M3
 
-# Norwegian standard: 1 Sm³ ≈ 6.29 barrels
+# Norwegian standard: 1 Sm³ ≈ 6.2898 barrels
 SM3_TO_BBL = 6.28981
 
 
@@ -74,7 +74,7 @@ def mmbbl_to_m3(mmbbl: float) -> float:
 # 1 MCF = 28.3168 m³  (1000 cubic feet)
 MCF_TO_M3 = 28.3168
 
-# 1 billion Sm³ ≈ 35.3 BCF
+# 1 billion Sm³ ≈ 35.3147 BCF
 BILLION_SM3_TO_BCF = 35.3147
 BCF_TO_M3 = 28_316_846.592  # 1 BCF in m³
 

@@ -51,25 +51,39 @@ def validate_links(bundle, entity_ids, source_ids):
         )
         if row["table"] == "inherited_cost_records":
             validate_parent_reference(row, parent_ids, parents)
-        elif row["table"] != "sources":
-            require(
-                any(
-                    d in ids
-                    and d.startswith(bundle["manifest"]["dataset_id"] + ":sources:")
-                    for d in row["dependencies"]
-                ),
-                "missing source dependency",
-            )
     for entity in bundle["entities"]:
         require(
             entity["evidence_record_id"] in ids and entity["source_ref"] in source_ids,
             "dangling entity evidence/source",
         )
+    validate_record_closure(bundle)
     return ids
+
+
+def validate_observation_link(dataset, table, row, link, entities):
+    require(link.get("table") == table, "evidence table mismatch")
+    if table in {"sources", "inherited_cost_records"}:
+        return
+    prefix = f"{dataset}:sources:"
+    sources = {d for d in link["dependencies"] if d.startswith(prefix)}
+    require(sources == {prefix + row["source_ref"]}, "incorrect source dependency")
+    if table == "field_observations":
+        original = row["entity_id"]
+        entity_id = f"{dataset}:{original}"
+        entity = entities.get(entity_id, {})
+        require(
+            link["entity_id"] == entity_id
+            and entity.get("origin_entity_id") == original
+            and entity.get("evidence_record_id") == link["record_id"]
+            and entity.get("source_ref") == row["source_ref"],
+            "field evidence identity mismatch",
+        )
 
 
 def expected_records(bundle):
     expected = {}
+    links = {r["record_id"]: r for r in bundle["links"]["records"]}
+    entities = {e["entity_id"]: e for e in bundle["entities"]}
     dataset = bundle["manifest"]["dataset_id"]
     for table, rows in bundle["evidence"].items():
         for row in rows:
@@ -82,6 +96,9 @@ def expected_records(bundle):
                 None,
             )
             identifier = f"{dataset}:{table}:{explicit or fingerprint(row)}"
+            validate_observation_link(
+                dataset, table, row, links.get(identifier, {}), entities
+            )
             digest = fingerprint(row)
             prior, count = expected.get(identifier, (digest, 0))
             require(prior == digest, "evidence identity collision")

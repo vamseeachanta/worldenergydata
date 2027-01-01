@@ -326,3 +326,38 @@ def test_main_refuses_conflicting_copies(builder, tmp_path):
     )
     with pytest.raises(DuplicateProductionError):
         _run(builder, _atlas_csv(tmp_path, 200.0, 1996), bins, tmp_path / "o.csv")
+
+
+@pytest.mark.parametrize(
+    "last,blank_all,expected",
+    [
+        ("150", False, ("idle_>12mo", True)),
+        ("", False, ("unknown_final_month", None)),
+        ("", True, ("no_production_history", None)),
+    ],
+)
+def test_blank_ogor_volume_is_not_binned_as_screened_none(
+    builder, last, blank_all, expected
+):
+    """Review repro: 200 ft, 10 wells; 600 bbl/month in 1996 (20 bopd), then
+    150 bbl/month (5 bopd, idle) for 1997-2001; the 2001-12 volume varies."""
+    from worldenergydata.decommissioning.shelf_pa_wave import bin_by_late_life
+
+    rows = [("A", 1996 * 100 + m, "600") for m in range(1, 13)]
+    rows += [("A", y * 100 + m, "150") for y in range(1997, 2002) for m in range(1, 13)]
+    rows[-1] = ("A", 200112, last)
+    if blank_all:
+        rows = [(f, d, "") for f, d, _ in rows]
+    production = builder.monthly_oil_by_field(_ogor(rows))
+    atlas = pd.DataFrame(
+        {
+            "FIELD_CODE": ["A"],
+            "WATER_DEPTH_AVG": [200.0],
+            "FIRST_PRODUCTION": [1996],
+            "WELL_COUNT": [10],
+        }
+    )
+    out = bin_by_late_life(atlas, production)
+    assert (out.loc[0, "bin"], out.loc[0, "late_life_flag"]) == expected
+    # 200 ft = 60.96 m; 8.0 + 0.015 x 60.96 = 8.9144 MUSD/well x 10 = 89.144.
+    assert out.loc[0, "liability_musd"] == pytest.approx(89.144)

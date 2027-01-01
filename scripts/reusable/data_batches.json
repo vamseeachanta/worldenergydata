@@ -1,0 +1,9 @@
+{
+  "name": "data_batches",
+  "need": "Use when reviewed observations, riser variants or HSE holdings need to be published consistently.",
+  "replaces": "Repeating citations in CSV rows, registering riser types, writing lookup and provenance tests, and reconciling Markdown counts and revisions.",
+  "input": "A reviewed observations.yml or riser_components.yml for build, or data/modules/hse/source_inventory.yml for inventory.",
+  "output": "Curated CSV additions, companion Markdown or loader declarations and parametrized tests, or the HSE inventory Markdown.",
+  "example": "python scripts/reusable/data_batches.py inventory --dry",
+  "minutes_saved_per_use": 25
+}

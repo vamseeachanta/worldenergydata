@@ -143,7 +143,11 @@ def _sample(item, selected, entry):
     if meta["collection-concept-id"] != COLLECTION_ID:
         raise ValueError("granule belongs to another collection")
     title = selected["umm"]["EntryTitle"]
-    if umm["CollectionReference"]["EntryTitle"] != title:
+    reference = umm["CollectionReference"]
+    if reference["EntryTitle"] != title or any(
+        key in reference and reference[key] != selected["umm"][key]
+        for key in ("ShortName", "Version")
+    ):
         raise ValueError("UMM collection reference mismatch")
     identifiers = [
         i["Identifier"]
@@ -154,6 +158,7 @@ def _sample(item, selected, entry):
         r"ATL24_\d{14}_\d{8}_\d{3}_\d{2}_002_\d{2}\.h5", identifiers[0]
     ):
         raise ValueError("missing or ambiguous ATL24 version 002 filename")
+    datetime.strptime(identifiers[0].split("_")[1], "%Y%m%d%H%M%S")
     expected = {
         "a:id": concept_id,
         "a:title": umm["GranuleUR"],

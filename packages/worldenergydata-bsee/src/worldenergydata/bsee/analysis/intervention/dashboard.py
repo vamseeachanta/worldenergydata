@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
+from worldenergydata.bsee.analysis.annual_duration_summary import _integer
 from worldenergydata.bsee.analysis.intervention.activity_aggregator import (
     WARActivityAggregator,
     classify_activity,
@@ -208,27 +209,51 @@ class InterventionDashboard:
         self._fi = 0
 
     def _rt(self) -> int | None:
-        """Reliable-through year of the intervention WAR series."""
+        """Reliable-through year of the intervention WAR series.
+
+        Accepted: the reliable-through override is None or an integer year
+        (Python or NumPy integer); the frame's YEAR column holds integer years
+        (``__init__`` casts it). Booleans (NumPy ones too), floats, NaN, None
+        years, masked entries, complex, text, dates, datetimes and durations
+        (``np.timedelta64`` included), and a frame without a YEAR or RIG_TYPE
+        column, raise ValueError. An empty frame gives None.
+        """
+        override = getattr(self, "_reliable_through_override", None)
+        if override is not None:
+            _integer(override, "reliable_through")
         if self._df.empty:
             return None
+        missing = {"YEAR", "RIG_TYPE"} - set(self._df.columns)
+        if missing:
+            raise ValueError(f"WAR frame lacks column(s) {sorted(missing)}")
+        for y in pd.unique(self._df["YEAR"]):
+            _integer(y, "YEAR")
         cat = self._df["RIG_TYPE"].map(classify_activity)
         iv = self._df[cat == "intervention"]
         src = iv if not iv.empty else self._df
         return reliable_through_year(
             src.groupby("YEAR").size(),
-            reliable_through=getattr(self, "_reliable_through_override", None),
+            reliable_through=override,
         )
 
     def _last_year(self) -> int:
         return int(self._df["YEAR"].max()) if not self._df.empty else 0
 
-    def _lag(self) -> str:
-        """Incomplete trailing years as text (e.g. "2023-2025"), or ""."""
-        return lag_label(self._rt(), self._last_year())
+    def _lag(self, lo: int | None = None, hi: int | None = None) -> str:
+        """Incomplete trailing years as text (e.g. "2023-2025"), or "".
 
-    def _shade(self, fig: go.Figure) -> None:
-        """Shade the incomplete trailing years on a by-year chart."""
-        span = lag_years(self._rt(), self._last_year())
+        ``lo`` / ``hi`` clip to a page range (for example 2015-2025), so a lag
+        year outside that range is not named (lag_label refuses non-integers).
+        """
+        return lag_label(self._rt(), self._last_year(), lo=lo, hi=hi)
+
+    def _shade(self, fig: go.Figure, hi: int | None = None) -> None:
+        """Shade the incomplete trailing years on a by-year chart.
+
+        ``hi`` is the chart's last year, so the shading stops where its data
+        does (lag_years refuses non-integers).
+        """
+        span = lag_years(self._rt(), self._last_year(), hi=hi)
         if span is None:
             return
         fig.add_vrect(
@@ -255,9 +280,31 @@ class InterventionDashboard:
             f"<p><strong>Data completeness:</strong> WAR records are reliable through "
             f"<strong>{rt}</strong>. {lag} records are still arriving (WAR reporting "
             "lag), so a drop there is not a decline. By-year charts shade "
-            f"{lag}; per-year means and year-over-year comparisons leave {lag} out; "
-            f"totals over year ranges include {lag}. Rule: {RULE_SOURCE}.</p>"
+            f"{lag}; per-year means and year-over-year comparisons leave {lag} out. "
+            f"{self._range_note(lag)} Rule: {RULE_SOURCE}.</p>"
         )
+
+    def _range_note(self, lag: str) -> str:
+        """Which totals on the page include which lag years."""
+        l15, l20 = self._lag(2015, 2025), self._lag(2020, 2025)
+        if lag == l15 == l20:
+            return f"Every total on the page includes {lag}."
+        y0 = int(self._df["YEAR"].min())
+        parts = [
+            f"The whole-record totals ({y0}-{self._last_year()} record count and "
+            f"intervention share) include {lag}"
+        ]
+        if l15 and l15 == l20:
+            parts.append(f"the 2015-2025 and 2020-2025 totals include {l15}")
+        else:
+            if l15:
+                parts.append(f"the 2015-2025 totals include {l15}")
+            if l20:
+                parts.append(f"the 2020-2025 totals include {l20}")
+        text = "; ".join(parts) + "."
+        if not l15:
+            text += f" The 2015-2025 and 2020-2025 ranges stop before {lag}."
+        return text
 
     def generate(
         self,
@@ -467,8 +514,40 @@ class InterventionDashboard:
         yrs = sorted(idf["YEAR"].unique())
         rt = self._rt()
         hi = min(2024, rt) if rt is not None else 2024
-        rel = [y for y in yrs if y <= hi] or yrs
-        ya, yb = (2015 if 2015 in yrs else yrs[0]), (hi if hi in yrs else rel[-1])
+        rel = [y for y in yrs if y <= hi]
+        if rel:
+            ya, yb = (2015 if 2015 in yrs else yrs[0]), (hi if hi in yrs else rel[-1])
+            ch.append(self._growth(idf, ya, yb))
+            yoy = f"The year-over-year comparison stops at {yb}."
+        else:
+            # No complete year: do not fall back to an incomplete one.
+            end = hi if hi >= 2015 else 2025
+            yoy = (
+                "The year-over-year comparison is not established; no complete "
+                f"year in 2015-{end}."
+            )
+        ref = _tbl(
+            ["Service Type", "Description", "Typical Equipment", "Use Case"],
+            [list(r) for r in _SREF],
+        )
+        lag15 = self._lag(2015, 2025)
+        if lag15:
+            note = (
+                f"<p><em>The 2015-2025 totals include the incomplete years {lag15} "
+                f"(WAR reporting lag). {yoy}</em></p>"
+            )
+        elif self._lag() or not rel:
+            note = f"<p><em>{yoy}</em></p>"
+        else:
+            note = ""
+        return {
+            "title": "Service Line Analysis",
+            "content": note + "<h3>Service Type Reference</h3>" + ref,
+            "charts": ch,
+        }
+
+    def _growth(self, idf: pd.DataFrame, ya: int, yb: int) -> str:
+        """Grouped bar chart of service-type records in ``ya`` and ``yb``."""
         ea = (
             idf[idf["YEAR"] == ya].groupby("RIG_TYPE").size().reindex(_IT, fill_value=0)
         )
@@ -485,24 +564,9 @@ class InterventionDashboard:
             yaxis_title="WAR Records",
             height=400,
         )
-        ch.append(_fhtml(f2, self._fi))
+        html = _fhtml(f2, self._fi)
         self._fi += 1
-        ref = _tbl(
-            ["Service Type", "Description", "Typical Equipment", "Use Case"],
-            [list(r) for r in _SREF],
-        )
-        note = (
-            f"<p><em>The 2015-2025 totals include the incomplete years {self._lag()} "
-            f"(WAR reporting lag); the year-over-year comparison stops at {yb}."
-            "</em></p>"
-            if self._lag()
-            else ""
-        )
-        return {
-            "title": "Service Line Analysis",
-            "content": note + "<h3>Service Type Reference</h3>" + ref,
-            "charts": ch,
-        }
+        return html
 
     def _s4(self) -> dict:
         ch = []
@@ -697,7 +761,7 @@ class InterventionDashboard:
                 yaxis="y2",
             )
         )
-        self._shade(f1)
+        self._shade(f1, hi=2025)
         f1.update_layout(
             title="Addressable Market: Wells & Leases Requiring Intervention",
             xaxis_title="Year",
@@ -740,7 +804,7 @@ class InterventionDashboard:
                     self._fi += 1
         # The mean runs over complete years with intervention records only;
         # WAR reporting-lag years are left out (war_reporting_lag).
-        rt, lag = self._rt(), self._lag()
+        rt, lag = self._rt(), self._lag(2015, 2025)
         hi = min(2025, rt) if rt is not None else 2025
         byr = by[by.index <= hi]
         left_out = f" {lag} left out as incomplete (WAR reporting lag)." if lag else ""
@@ -758,8 +822,12 @@ class InterventionDashboard:
                 f"(mean over the {len(byr)} of {span} years in 2015-{hi} with "
                 f"intervention records).{left_out}</p>"
             )
-        if lag and len(ch) > 1:
-            nar += f"<p><em>The seasonal index includes {lag} records.</em></p>"
+        lag20 = self._lag(2020, 2025)
+        if lag20 and len(ch) > 1:
+            nar += (
+                f"<p><em>The seasonal index (2020-2025) includes {lag20} "
+                "records.</em></p>"
+            )
         return {"title": "Addressable Market", "content": nar, "charts": ch}
 
     def _s9(self) -> dict:
@@ -818,7 +886,7 @@ class InterventionDashboard:
         if not idc.empty:
             yw = idc.groupby("YEAR")["API_WELL_NUMBER"].nunique().mean()
             yl = idc.groupby("YEAR")["BOTM_LEASE_NUM"].nunique().mean()
-            lag = self._lag()
+            lag = self._lag(2015, 2025)
             annual = (
                 f"<strong>{int(yw):,}</strong> wells / <strong>{int(yl):,}</strong> "
                 f"leases annually require intervention"

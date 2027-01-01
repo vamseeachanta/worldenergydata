@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from worldenergydata.field_development.concept import build_concept
 
 
@@ -47,3 +49,16 @@ def test_no_milestone_when_no_dates():
 def test_type_falls_back_to_host():
     c = _c(concept_label=None, host_type="Spar")
     assert c["type"] == "Spar"
+
+
+@pytest.mark.parametrize("year", [0, -1, True])
+def test_invalid_sanction_year_is_omitted(year):
+    assert _c(first_oil=None, fid_year=year)["milestone"] is None
+
+
+def test_first_oil_is_trimmed_before_year_fallback():
+    assert _c(first_oil="  ", fid_year=2024)["milestone"] == {
+        "label": "Sanctioned",
+        "value": "2024",
+    }
+    assert _c(first_oil=" Feb 2012 ")["milestone"]["value"] == "Feb 2012"

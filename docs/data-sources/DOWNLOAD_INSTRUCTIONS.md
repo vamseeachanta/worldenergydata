@@ -248,7 +248,7 @@ After downloading and importing data, you should have:
 ## 📞 Need Help?
 
 1. **Check logs:** Import script displays detailed error messages
-2. **Review field mappings:** See `src/worldenergydata/modules/marine_safety/importers/misle_importer.py`
+2. **Review field mappings:** See `packages/worldenergydata-marine_safety/src/worldenergydata/marine_safety/importers/misle_importer.py`
 3. **Test with sample:** We have 15 test records in `data/modules/marine_safety/raw/misle/sample_misle_data.csv`
 
 ---

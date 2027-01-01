@@ -69,3 +69,17 @@ def test_cli_no_log_unknown_mode_exits_2_without_log(tmp_path):
     log = tmp_path / "demand.jsonl"
     assert grounding._main(["--mode", "x", "--log", str(log), "--no-log"]) == 2
     assert not log.exists()
+
+
+@pytest.mark.parametrize("mode, status", [("mooring_fatigue", 0), ("nan", 2)])
+def test_unwritable_log_preserves_cli_result(tmp_path, capsys, mode, status):
+    # A directory cannot be opened for append, even with elevated permissions.
+    args = ["--mode", mode, "--json", "--log", str(tmp_path)]
+    assert grounding._main(args) == status
+    output = capsys.readouterr()
+    assert "warning" in output.err.lower() and "demand log" in output.err.lower()
+    if status == 0:
+        assert json.loads(output.out) == grounding.ground(mode).to_dict()
+    else:
+        assert "unknown failure_mode" in output.err
+        assert not output.out

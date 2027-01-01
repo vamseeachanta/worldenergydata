@@ -92,6 +92,7 @@ from worldenergydata.metocean.ndbc import (
     fit_weibull_hs,
     parse_stdmet_file,
     parse_stdmet_line,
+    stdmet_columns,
     wave_rose,
 )
 
@@ -183,5 +184,6 @@ __all__ = [
     "fit_weibull_hs",
     "parse_stdmet_file",
     "parse_stdmet_line",
+    "stdmet_columns",
     "wave_rose",
 ]

@@ -168,12 +168,12 @@ identifier isolates its provenance contract even when the numeric assumptions
 match. Existing stored outputs require regeneration to use the canonical
 fingerprint, including outputs whose earlier fingerprints depended on table
 order; no compatibility with earlier hash encodings is inferred.
-JSON validation rejects a serialized comparison key that disagrees with its
-key fields. The comparison gate also reconstructs that tuple and refuses a
-stale key. It additionally requires equal
+For normalized results, JSON validation rechecks eligibility, reconstructs the
+comparison key and recomputes the amount from the recorded inputs. The comparison
+gate repeats these checks on both rows, including unvalidated copies. It requires equal
 `annual_escalation_rate`, `escalation_source`, `fx_table_version` and `policy_id`
-between the two rows, including unvalidated copies. Applied FX rates may differ
-between currencies; equality of FX rates is not a comparison criterion.
+between the two rows. Under one policy, rows with the same reported currency and
+fiscal year must use the same FX rate. Rates may differ across currencies or years.
 These consistency checks do not authenticate the reported evidence or the policy
 fingerprint's origin.
 Currency conversion does not establish equivalent asset boundaries, ownership

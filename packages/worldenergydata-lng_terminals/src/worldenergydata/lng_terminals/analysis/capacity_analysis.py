@@ -12,11 +12,25 @@ from ..models.terminal import LNGTerminal
 logger = logging.getLogger(__name__)
 
 
+def independent_terminals(terminals: list[LNGTerminal]) -> list[LNGTerminal]:
+    """The Calcasieu Pass plant rating includes all 18 trains (terminal_review.csv)."""
+    if any(
+        t.terminal_id == "calcasieu_pass_lng" and t.capacity_mtpa is not None
+        for t in terminals
+    ):
+        return [
+            t
+            for t in terminals
+            if t.terminal_id != "venture_global_calcasieu_pass_train_2_usa"
+        ]
+    return terminals
+
+
 class CapacityAnalysis:
     """Regional and global LNG capacity summaries."""
 
     def __init__(self, terminals: list[LNGTerminal]) -> None:
-        self.terminals = terminals
+        self.terminals = independent_terminals(terminals)
 
     def summary(self) -> dict[str, Any]:
         """Generate a complete capacity summary."""

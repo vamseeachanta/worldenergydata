@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import logging
+import warnings
 from collections.abc import Sequence
 
+import numpy as np
 import pandas as pd
+from dateutil.parser import parse
 
+from worldenergydata.common.result_display import is_missing
 from worldenergydata.texas_rrc.field_development._metrics_helpers import ensure_columns
 
 logger = logging.getLogger(__name__)
@@ -90,8 +95,8 @@ def _with_left_out(frame: pd.DataFrame, left_out: int) -> pd.DataFrame:
 def _add_lifecycle_aggregation_columns(frame: pd.DataFrame) -> None:
     status = frame["well_status"].astype("string").str.upper()
     profile = _profile_text(frame)
-    completion_dates = pd.to_datetime(frame["completion_date"], errors="coerce")
-    permit_dates = pd.to_datetime(frame["permit_issued_date"], errors="coerce")
+    completion_dates = _lifecycle_dates(frame["completion_date"], "completion_date")
+    permit_dates = _lifecycle_dates(frame["permit_issued_date"], "permit_issued_date")
     permit_to_completion = (completion_dates - permit_dates).dt.days
 
     frame["_field_name_value"] = _value_series(frame["field_name"])
@@ -104,7 +109,7 @@ def _add_lifecycle_aggregation_columns(frame: pd.DataFrame) -> None:
     )
     frame["_plugged_well"] = status.str.contains("PLUG", regex=False, na=False)
     frame["_permit_present"] = _present(frame["permit_number"])
-    frame["_completion_present"] = _present(frame["completion_date"])
+    frame["_completion_present"] = completion_dates.notna()
     frame["_horizontal_well"] = profile.str.contains(
         "HORIZONTAL", regex=False, na=False
     ) | profile.str.contains(r"(?:^|\s)HZ", regex=True, na=False)
@@ -115,6 +120,89 @@ def _add_lifecycle_aggregation_columns(frame: pd.DataFrame) -> None:
         permit_to_completion >= 0
     )
     frame["_completion_date_value"] = completion_dates
+
+
+def _lifecycle_dates(values: pd.Series, column: str) -> pd.Series:
+    """Read a lifecycle date column; a blank is missing, anything else must read.
+
+    Each cell may contain a date or datetime (including ``pd.Timestamp`` and
+    ``np.datetime64``) or a complete calendar date in text, with an optional
+    time. Each text value must parse independently in pandas and dateutil,
+    e.g. ``2020-02-29`` or ``20200229``. ``None``, NaN, ``pd.NA``, ``NaT`` and blank
+    text are missing (NaT). Anything else raises ``ValueError`` naming the
+    column, the count and examples: impossible or malformed text (also text
+    with an incomplete date, no digit or a control character),
+    booleans, numbers (an int is not a calendar date), timedelta, complex and
+    masked entries, a time zone, and dates outside 1677-09-22 to 2262-04-11.
+    Coercing them to NaT dropped the well from the completion dates and the
+    permit-to-completion median without a message (#2511).
+    """
+    parsed: list[pd.Timestamp] = []
+    bad: list[object] = []
+    for value in values.tolist():
+        if is_missing(value) or (isinstance(value, str) and not value.strip()):
+            parsed.append(pd.NaT)
+            continue
+        stamp = _one_date(value)
+        if stamp is None:
+            bad.append(value)
+            stamp = pd.NaT
+        parsed.append(stamp)
+    if bad:
+        examples = ", ".join(repr(value) for value in bad[:3])
+        raise ValueError(
+            f"{column} has {len(bad)} unreadable date(s) ({examples}); "
+            "the lifecycle counts would omit them"
+        )
+    return pd.Series(pd.to_datetime(parsed), index=values.index, dtype="datetime64[ns]")
+
+
+def _one_date(value: object) -> pd.Timestamp | None:
+    stamp = _one_stamp(value)
+    # A time zone or a date outside the nanosecond range cannot
+    # join the naive datetime64[ns] column.
+    if stamp is None or stamp.tzinfo is not None:
+        return None
+    try:
+        return stamp.as_unit("ns")
+    except (ValueError, OverflowError):
+        return None
+
+
+def _one_stamp(value: object) -> pd.Timestamp | None:
+    """Parse a date, datetime, NumPy timestamp or dated text from a nonmissing cell.
+
+    Text must specify year, month and day. A clock may precede or follow them.
+    Return None for invalid input. _one_date checks timezone and range.
+    """
+    if isinstance(value, (bool, np.bool_)):
+        return None
+    if isinstance(value, (dt.date, np.datetime64)):
+        try:
+            return pd.Timestamp(value)
+        except (ValueError, OverflowError):
+            return None
+    # Text with no digit ("nan", "now", "today") is not a recorded date, and
+    # pandas reads past a NUL or other control character.
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if not text.isprintable() or not any(c.isdigit() for c in text):
+        return None
+    try:
+        # pandas 2.x can drop an unknown timezone before the tzinfo check.
+        with warnings.catch_warnings():
+            warnings.filterwarnings("error", ".*un-recognized timezone", FutureWarning)
+            stamp = pd.Timestamp(text)
+        # Even "2020-03 12 PM" can acquire a default day. Check every text
+        # date against two defaults, keeping pandas' precision and timezone.
+        early = parse(text, default=dt.datetime.min, ignoretz=True)
+        late = parse(text, default=dt.datetime.max, ignoretz=True)
+        if early.date() != late.date():
+            return None
+    except (ValueError, OverflowError, FutureWarning):
+        return None
+    return None if pd.isna(stamp) else stamp
 
 
 def _profile_text(frame: pd.DataFrame) -> pd.Series:

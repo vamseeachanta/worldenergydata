@@ -285,6 +285,18 @@ class TestFilterByStatus:
 
 
 class TestFilterByDateRange:
+    @pytest.mark.parametrize("as_dataframe", [False, True])
+    def test_month_only_approval_is_rejected(self, as_dataframe):
+        proc = PermitProcessor()
+        records = [{"approved_date": "2023-01-15"}, {"approved_date": "2023-02"}]
+        rows = proc.process(pd.DataFrame(records) if as_dataframe else records)
+
+        january = proc.filter_by_date_range(rows, "2023-01-01", "2023-01-31")
+        february = proc.filter_by_date_range(rows, "2023-02-01", "2023-02-28")
+        both = proc.filter_by_date_range(rows, "2023-01-01", "2023-02-28")
+        assert (len(january), len(february), len(both)) == (1, 0, 1)
+        assert len(rows) == 1
+
     def test_dataframe(self):
         proc = PermitProcessor()
         df = pd.DataFrame(

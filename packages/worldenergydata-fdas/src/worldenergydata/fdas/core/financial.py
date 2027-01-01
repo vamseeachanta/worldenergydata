@@ -70,8 +70,9 @@ def _require_finite_cashflows(cashflows) -> np.ndarray:
         raw = np.asarray(cashflows, dtype=object)
         for index, value in enumerate(raw.flat):
             if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
+                where = "cashflows" if raw.ndim == 0 else f"cashflows[{index}]"
                 raise FinancialCalculationError(
-                    f"cashflows[{index}] must be a real number, got {value!r}"
+                    f"{where} must be a real number, got {value!r}"
                 )
         try:
             array = raw.astype(float)
@@ -79,8 +80,14 @@ def _require_finite_cashflows(cashflows) -> np.ndarray:
             raise FinancialCalculationError(f"cashflows too large: {exc}") from exc
     if not np.all(np.isfinite(array)):
         index = int(np.flatnonzero(~np.isfinite(array))[0])
+        # The flat index: a 0-d or a 2-D input has no entry at array[index].
+        where = "cashflows" if array.ndim == 0 else f"cashflows[{index}]"
         raise FinancialCalculationError(
-            f"cashflows[{index}] must be finite, got {array[index]}"
+            f"{where} must be finite, got {array.flat[index]}"
+        )
+    if array.ndim == 0:
+        raise FinancialCalculationError(
+            f"cashflows must be a sequence of cash flows, got the scalar {array.item()}"
         )
     return array
 
@@ -94,9 +101,8 @@ def excel_like_mirr(
     """
     Calculate Modified Internal Rate of Return using Excel-compatible methodology.
 
-    This function replicates Excel's MIRR calculation, which differs from numpy-financial
-    in that it trims the cashflow array to first and last non-zero values before
-    calculating returns. This ensures consistency with industry standard tools.
+    Annual cashflows define the full project horizon, including zero years.
+    Monthly streams retain the legacy FDAS convention of trimming zero padding.
 
     Args:
         cashflows: Array of periodic cashflows (typically monthly)
@@ -120,16 +126,15 @@ def excel_like_mirr(
         Annual MIRR: 171.46%
 
     Notes:
-        - Cashflows are trimmed to first/last non-zero values
         - Requires both positive and negative cashflows
         - Uses monthly compounding for monthly cashflows
         - Annual MIRR = (1 + monthly_MIRR)^12 - 1 for monthly cashflows; annual
           cashflows are not compounded again (#2373)
     """
     # Input validation
+    cashflows = _require_finite_cashflows(cashflows)
     if len(cashflows) == 0:
         raise FinancialCalculationError("Cashflow array cannot be empty")
-    cashflows = _require_finite_cashflows(cashflows)
 
     if not (-1.0 <= discount_rate_annual <= 1.0):
         raise FinancialCalculationError(
@@ -148,20 +153,18 @@ def excel_like_mirr(
             f"Invalid period: {period}. Must be 'monthly' or 'annual'"
         )
 
-    # Trim to first and last non-zero cashflow (Excel methodology)
-    nonzero_indices = np.where(np.abs(cashflows) > 1e-6)[0]
-
-    if nonzero_indices.size == 0:
-        return np.nan, np.nan
-
-    trimmed_cashflows = cashflows[nonzero_indices[0] : nonzero_indices[-1] + 1]
+    if period == "monthly":
+        nonzero_indices = np.where(np.abs(cashflows) > 1e-6)[0]
+        if nonzero_indices.size == 0:
+            return np.nan, np.nan
+        cashflows = cashflows[nonzero_indices[0] : nonzero_indices[-1] + 1]
 
     # Require both positive and negative cashflows
-    if not (np.any(trimmed_cashflows > 0) and np.any(trimmed_cashflows < 0)):
+    if not (np.any(cashflows > 0) and np.any(cashflows < 0)):
         return np.nan, np.nan
 
     # Calculate using Excel methodology
-    n_periods = trimmed_cashflows.size - 1
+    n_periods = cashflows.size - 1
 
     # Convert annual rates to the cashflow period rate
     period_discount_rate = (1.0 + discount_rate_annual) ** (1 / periods_per_year) - 1.0
@@ -175,12 +178,12 @@ def excel_like_mirr(
         # A -100 % rate has no logarithm; keep the direct sums for this edge.
         fv_positive = sum(
             cf * (growth_reinvest ** (n_periods - t))
-            for t, cf in enumerate(trimmed_cashflows)
+            for t, cf in enumerate(cashflows)
             if cf > 0
         )
         pv_negative = sum(
             cf / (growth_discount**t)
-            for t, cf in enumerate(trimmed_cashflows)
+            for t, cf in enumerate(cashflows)
             if cf < 0
         )
         if pv_negative >= 0 or fv_positive <= 0:
@@ -193,15 +196,15 @@ def excel_like_mirr(
     # rate) and present value of negative cashflows (discounted at the discount
     # rate), both summed in log space: (1 + r) ** t overflows a float for long
     # streams at high rates even when the MIRR itself is finite.
-    t = np.arange(trimmed_cashflows.size, dtype=float)
-    positive = trimmed_cashflows > 0
-    negative = trimmed_cashflows < 0
+    t = np.arange(cashflows.size, dtype=float)
+    positive = cashflows > 0
+    negative = cashflows < 0
     log_fv_positive = np.logaddexp.reduce(
-        np.log(trimmed_cashflows[positive])
+        np.log(cashflows[positive])
         + (n_periods - t[positive]) * np.log(growth_reinvest)
     )
     log_pv_negative = np.logaddexp.reduce(
-        np.log(-trimmed_cashflows[negative]) - t[negative] * np.log(growth_discount)
+        np.log(-cashflows[negative]) - t[negative] * np.log(growth_discount)
     )
 
     # MIRR per cashflow period: (FV+ / -PV-) ** (1 / n) - 1
@@ -245,9 +248,9 @@ def calculate_npv(
         >>> print(f"NPV: ${npv:,.2f}")
         NPV: $457.02
     """
+    cashflows = _require_finite_cashflows(cashflows)
     if len(cashflows) == 0:
         raise FinancialCalculationError("Cashflow array cannot be empty")
-    cashflows = _require_finite_cashflows(cashflows)
 
     # PRO-106: no upper bound. An internal rate above 100 % a year is a valid
     # rate, and feeding it back must give zero present value; the former

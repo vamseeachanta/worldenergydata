@@ -5,12 +5,22 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import zlib
 from datetime import datetime, timezone
+from os import PathLike
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import BadZipFile, ZipFile
 
 import yaml
+from openpyxl import load_workbook
 
 from worldenergydata.modules.state_regulators.fetch.http import urlopen
+from worldenergydata.modules.state_regulators.fetch.policy import (
+    FetchConfig,
+    origin_of,
+)
+from worldenergydata.modules.state_regulators.fetch.storage import validate_response
 from worldenergydata.modules.state_regulators.oklahoma_occ.parsers import (
     build_pressure_observations,
     build_quality_stats,
@@ -23,21 +33,76 @@ def load_config(config_path: str | Path) -> dict:
         return yaml.safe_load(handle)
 
 
-def download_source(url: str, destination: str | Path, timeout: int = 120) -> dict:
-    """Download one direct-source file and return response/file metadata."""
+def download_source(url: str, destination: str | Path, timeout: float = 120) -> dict:
+    """Download one OCC workbook and replace ``destination`` only when complete.
+
+    Accepted inputs: ``url`` is HTTP(S) text without credentials or fragment
+    (``origin_of``); ``destination`` is a ``str`` or path ending ``.xlsx``,
+    because OCC publishes both configured sources as workbooks; ``timeout``
+    is a finite positive int or float, NumPy ``float64`` included as a float
+    subclass (the fetch package's rule in ``FetchConfig``, which refuses
+    booleans, NumPy integers, ``np.timedelta64``, NaN, infinity and other
+    types). Anything else is refused before any
+    request or file write.
+
+    The staged file replaces the previous workbook only if the response is a
+    200 (RFC 9110, section 15.3.7: the length of a 206 response counts only
+    the part sent, so it cannot show the file is complete), carries no
+    ``Content-Range``, matches any ``Content-Length``, passes
+    ``validate_response`` and opens as a workbook whose every member passes
+    its ZIP CRC check. Otherwise ``OSError`` is raised and the previous file
+    is left unchanged.
+    """
+    if not isinstance(url, str):
+        raise TypeError("url must be text")
+    origin_of(url)
+    if not isinstance(destination, (str, PathLike)):
+        raise TypeError("destination must be a str or path")
     path = Path(destination)
+    if path.suffix.lower() != ".xlsx":
+        raise ValueError("destination must be an .xlsx workbook path")
+    FetchConfig(cache_root=path.parent, user_agent="worldenergydata", timeout=timeout)
     path.parent.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256()
     size = 0
-    with urlopen(url, timeout=timeout) as response, path.open("wb") as handle:
-        while True:
-            chunk = response.read(1 << 20)
-            if not chunk:
-                break
-            handle.write(chunk)
-            digest.update(chunk)
-            size += len(chunk)
-        headers = response.headers
+    with TemporaryDirectory(dir=path.parent) as staging:
+        pending = Path(staging) / path.name
+        with urlopen(url, timeout=timeout) as response, pending.open("wb") as handle:
+            headers = response.headers
+            status = response.status
+            while chunk := response.read(1 << 20):
+                handle.write(chunk)
+                digest.update(chunk)
+                size += len(chunk)
+        expected = headers.get("Content-Length")
+        if status != 200 or headers.get("Content-Range") is not None:
+            raise OSError(f"Partial or non-200 OCC download (HTTP {status})")
+        if not size or (
+            expected is not None
+            and (not expected.strip().isdecimal() or size != int(expected))
+        ):
+            raise OSError(
+                f"Incomplete OCC download ({size} bytes, expected {expected})"
+            )
+        try:
+            validate_response(url, pending.read_bytes(), dict(headers), status)
+            with ZipFile(pending) as archive:
+                damaged = archive.testzip()
+            if damaged is not None:
+                raise BadZipFile(f"CRC check failed for {damaged}")
+            load_workbook(pending, read_only=True).close()
+        except (
+            ValueError,
+            BadZipFile,
+            KeyError,
+            OSError,
+            EOFError,
+            zlib.error,
+        ) as error:
+            raise OSError(
+                f"OCC download is not a complete workbook: {error}"
+            ) from error
+        pending.replace(path)
         return {
             "url": url,
             "path": str(path),

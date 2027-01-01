@@ -10,8 +10,8 @@ class TestDiscoveryProcessorInit:
         assert dp.error_count == 0
 
     def test_constants(self):
-        assert DiscoveryProcessor.SM3_TO_BARRELS == 6.29
-        assert DiscoveryProcessor.BILLION_SM3_TO_BCF == 35.3
+        assert DiscoveryProcessor.SM3_TO_BARRELS == 6.2898
+        assert DiscoveryProcessor.BILLION_SM3_TO_BCF == 35.3147
 
 
 class TestNormalizeHcType:
@@ -101,19 +101,18 @@ class TestClassifyDiscoverySize:
 class TestCalculateOilEquivalent:
     def test_oil_only(self):
         dp = DiscoveryProcessor()
-        result = dp._calculate_oil_equivalent(10.0, None, None, None)
-        assert result == round(10.0 * 6.29, 2)
+        result = dp._calculate_oil_equivalent(500.0, None, None, None)
+        assert result == 3144.9  # 500 x 6.2898
 
     def test_gas_only(self):
         dp = DiscoveryProcessor()
-        result = dp._calculate_oil_equivalent(None, 5.0, None, None)
-        assert result == round(5.0 * 6.29, 2)
+        result = dp._calculate_oil_equivalent(None, 500.0, None, None)
+        assert result == 3144.9  # 500 x 6.2898
 
     def test_all_types(self):
         dp = DiscoveryProcessor()
-        result = dp._calculate_oil_equivalent(10.0, 5.0, 2.0, 1.0)
-        expected = round((10.0 + 5.0 + 2.0 + 1.0) * 6.29, 2)
-        assert result == expected
+        result = dp._calculate_oil_equivalent(100.0, 50.0, 20.0, 10.0)
+        assert result == 1132.16  # 180 x 6.2898 = 1132.164
 
     def test_all_none(self):
         dp = DiscoveryProcessor()
@@ -247,7 +246,7 @@ class TestProcess:
 class TestConversions:
     def test_convert_to_mmbbl(self):
         dp = DiscoveryProcessor()
-        assert dp._convert_to_mmbbl(10.0) == round(10.0 * 6.29, 2)
+        assert dp._convert_to_mmbbl(100.0) == 628.98  # 100 x 6.2898
 
     def test_convert_to_mmbbl_none(self):
         dp = DiscoveryProcessor()
@@ -255,7 +254,7 @@ class TestConversions:
 
     def test_convert_to_bcf(self):
         dp = DiscoveryProcessor()
-        assert dp._convert_to_bcf(1.0) == round(1.0 * 35.3, 2)
+        assert dp._convert_to_bcf(1.0) == 35.31  # 1 x 35.3147
 
     def test_convert_to_bcf_none(self):
         dp = DiscoveryProcessor()

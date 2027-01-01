@@ -21,7 +21,7 @@ shows the inputs, method and a worked answer. Both outputs run offline.
 | --- | --- | --- |
 | Initial | 2026-10-20 | Cited historical disclosures and descriptive cohorts expose the FDAS analytics surface. |
 | Interface | 2026-11-12 | Registered offline YAML invocation and portable issue references; source data unchanged. |
-| Cohort basis | 2026-11-12 | Excluded supplemental derived calibration rows from cohort statistics and outliers because their amounts and years are manufactured. |
+| Cohort basis | 2026-11-12 | Excluded supplemental derived calibration rows from cohort statistics and outliers because their amounts are generated from parent project costs. |
 | Presentation | 2026-11-13 | Added tabular notebook views and pending qualification badges; source data unchanged. |
 | Project costs | 2026-12-14 | Reconciled project budgets at sanction and recalculated cohort statistics and outliers. |
 | Record disclosure | 2026-12-14 | Listed every corrected source row, the resulting report changes and the default training-set size. |

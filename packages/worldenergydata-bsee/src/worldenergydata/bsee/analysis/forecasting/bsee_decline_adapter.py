@@ -7,11 +7,14 @@ shut-in periods, and rate conversions.
 
 import logging
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Optional, Tuple
 
 import numpy as np
 import pandas as pd
+
+from worldenergydata.common.validation.rules import CommonRules, RequiredRule
 
 logger = logging.getLogger(__name__)
 
@@ -57,17 +60,34 @@ def _pick_col(df: pd.DataFrame, candidates: list) -> Optional[str]:
     return None
 
 
+def _month_text(value) -> Optional[str]:
+    """Normalize a single month in a mixed column before parsing the text."""
+    if isinstance(value, (float, np.floating)) and value.is_integer():
+        return str(int(value))
+    if isinstance(value, pd.Period):
+        return value.strftime("%Y%m") if value.freqstr == "M" else None
+    if isinstance(value, (datetime, np.datetime64)):
+        return pd.Timestamp(value).strftime("%Y%m")
+    return str(value).strip()
+
+
 def _month_keys(dates: pd.Series, date_col: str, label: str) -> pd.Series:
-    """One monthly ``Period`` key per row, whatever form the month came in.
+    """Convert a BSEE date Series to monthly keys for a nonblank text label.
 
     Grouping, sorting and the calendar-day cap all use this key, so the same
     production month written two ways (``202002``, ``"2020-02-01"``,
     ``202002.0``, a datetime or a monthly Period) is one period, not two.
-    Accepted: datetimes, monthly Periods, integral ``YYYYMM`` numbers, and
-    ``YYYYMM`` or ``YYYY-MM-DD`` text. Anything else that is not missing
-    raises: non-integral numbers, other Period frequencies, other text.
-    Annual ``PROD_YEAR`` values pass through unchanged. Missing stays NaT.
+    ``PRODUCTION_DATE`` and ``PRODUCTION_DATETIME`` accept dates, datetimes,
+    monthly Periods, six-digit integral ``YYYYMM`` numbers or text, and
+    ``YYYY-MM-DD`` text. Missing months stay NaT so the caller can reject
+    rows with volume but no month. Annual ``PROD_YEAR`` passes through.
     """
+    if not isinstance(dates, pd.Series):
+        raise ValueError("dates must be a pandas Series")
+    if not isinstance(date_col, str) or date_col not in _DATE_CANDIDATES:
+        raise ValueError(f"date_col must be one of {_DATE_CANDIDATES}")
+    if not isinstance(label, str) or not RequiredRule("label").validate(label).is_valid:
+        raise ValueError("label must be nonblank text")
     if date_col == "PROD_YEAR":
         return dates
     if isinstance(dates.dtype, pd.PeriodDtype):
@@ -78,22 +98,16 @@ def _month_keys(dates: pd.Series, date_col: str, label: str) -> pd.Series:
         return dates
     if pd.api.types.is_datetime64_any_dtype(dates):
         return dates.dt.to_period("M")
-    if pd.api.types.is_numeric_dtype(dates) and not pd.api.types.is_bool_dtype(dates):
-        num = dates.astype(float)
-        frac = num.notna() & (num != np.floor(num))
-        if frac.any():
-            raise ValueError(
-                f"{label}: {date_col} has non-integral values "
-                f"{sorted(set(dates[frac]))[:5]}; not a YYYYMM month"
-            )
-        text = num.astype("Int64").astype(str)
-    else:
-        text = dates.astype(str).str.strip()
-    parsed = pd.to_datetime(text, format="%Y%m", errors="coerce")
+    # pandas accepts a single digit for %m or %d. Check widths first so
+    # 20201 cannot add a second completion to January 2020.
+    text = dates.map(_month_text, na_action="ignore").astype("string")
+    compact = text.str.fullmatch(CommonRules.production_date().pattern)
+    parsed = pd.to_datetime(text.where(compact), format="%Y%m", errors="coerce")
     rest = parsed.isna()
     if rest.any():
+        iso = text.str.fullmatch(r"\d{4}-\d{2}-\d{2}")
         parsed = parsed.where(
-            ~rest, pd.to_datetime(text, format="%Y-%m-%d", errors="coerce")
+            ~rest, pd.to_datetime(text.where(iso), format="%Y-%m-%d", errors="coerce")
         )
     unknown = parsed.isna() & dates.notna()
     if unknown.any():
