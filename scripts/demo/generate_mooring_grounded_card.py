@@ -27,13 +27,12 @@ import datetime as dt
 import sys
 from pathlib import Path
 
+from _card_output import MOORING_CARD as PUBLISHED
 from _card_output import REPO, failure_text, is_published, write_card
 from _mooring_live import build_live_analysis
 
 from worldenergydata.hse.grounding_card import AnalysisSummary, render_html
 from worldenergydata.hse.grounding_demand import ground_and_log
-
-PUBLISHED = "reports/hse/mooring-fatigue-grounded-card.html"
 
 # Placeholder mooring_fatigue panel (illustrative; from the workflow pilot). Used only
 # with --illustrative, never after a failed live run.
@@ -60,12 +59,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help=(
             "Use the placeholder panel instead of a live digitalmodel run. "
-            "Needs --out; refused for the published card."
+            "Needs --out; refused for either published card."
         ),
     )
     a = ap.parse_args(argv)
-    if a.illustrative and is_published(a.out, PUBLISHED):
-        ap.error("--illustrative cannot replace the published card; give another --out")
+    if a.illustrative and is_published(a.out):
+        ap.error(
+            "--illustrative cannot replace either published card. Choose another --out"
+        )
 
     # Engineering panel: a LIVE digitalmodel mooring_fatigue run (#768), or the
     # placeholder when it is asked for. A failed live run writes nothing.

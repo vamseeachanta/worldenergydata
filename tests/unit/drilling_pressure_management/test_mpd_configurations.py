@@ -241,3 +241,20 @@ class TestExplicitAnnularLoss:
         static = analyzer.analyze(1000.0, 1500.0, 2500.0, 10.0, 0.0, 0.0)
         circulating = analyzer.analyze(1000.0, 1500.0, 2500.0, 10.0, 400.0, 128.0)
         assert circulating.ecd_psi - static.ecd_psi == 128.0
+
+
+def test_pack_distinguishes_historical_findings_from_fix_revisions():
+    from pathlib import Path
+
+    from worldenergydata.drilling_pressure_management import mpd_configurations
+
+    pack = Path(mpd_configurations.__file__).parent / "docs/agent-pack.md"
+    lines = pack.read_text(encoding="utf-8").splitlines()
+    for finding, revision, source in [
+        ("SF2", "08839b6a", "mpd_systems.py:L183-L190"),
+        ("SF3", "d700998b", "mpd_configurations.py:L180-L208"),
+    ]:
+        assert any(
+            finding in line and revision in line and source in line for line in lines
+        )
+        assert any(line.startswith(f"| {finding} (historical)") for line in lines)

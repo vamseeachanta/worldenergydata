@@ -109,6 +109,8 @@ class TermsCheck:
     bulk_allowed: bool
 
     def __post_init__(self) -> None:
+        if not isinstance(self.checked_at, str):
+            raise ValueError("Terms check time must be a UTC timestamp")
         if type(self.bulk_allowed) is not bool:
             raise ValueError("Bulk permission must be an explicit Boolean")
 
@@ -178,10 +180,11 @@ def header_delay(
     if seconds is None and retry:
         try:
             date = parsedate_to_datetime(retry)
-            if date.tzinfo is not None:
-                seconds = max(
-                    0.0, (date - (now or datetime.now(timezone.utc))).total_seconds()
-                )
+            if date.tzinfo is None:  # asctime HTTP dates omit the UTC designator
+                date = date.replace(tzinfo=timezone.utc)
+            seconds = max(
+                0.0, (date - (now or datetime.now(timezone.utc))).total_seconds()
+            )
         except (ValueError, TypeError, OverflowError):
             pass
     # Ignore invalid candidates individually, retaining every valid server wait.

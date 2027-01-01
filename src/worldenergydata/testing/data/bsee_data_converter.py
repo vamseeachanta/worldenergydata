@@ -7,12 +7,19 @@ required by the WorldEnergyData modules.
 
 import logging
 import random
+import re
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, Sequence, Union
 
 import numpy as np
 import pandas as pd
+
+from worldenergydata.analysis.small_operator_screen.screen import _integer, _text
+
+# BOEM borehole fields, Gulf pseudo-counties for state 60.
+# https://www.data.boem.gov/Main/HtmlPage.aspx?page=boreholeFields
+_AREA_CODES = {"GC": "811", "MC": "817", "WR": "812", "AT": "818"}
 
 logger = logging.getLogger(__name__)
 
@@ -97,19 +104,23 @@ class BSEEDataConverter:
             np.random.seed(seed)
 
     def generate_api_number(
-        self, state_code: str = "177", county_code: str = "104"
+        self, state_code: str = "60", county_code: str = _AREA_CODES["GC"]
     ) -> str:
         """
-        Generate a valid 12-digit API well number.
+        Generate a synthetic 12-digit API number, defaulting to Green Canyon.
 
         Args:
-            state_code: 2-3 digit state code (177 for federal OCS)
-            county_code: 3 digit county/area code
+            state_code: Two ASCII digits
+            county_code: Three ASCII digits
 
         Returns:
             12-digit API number string
         """
-        unique_well = str(random.randint(10000, 99999))
+        for code, width in ((state_code, 2), (county_code, 3)):
+            _text(code, "API code")
+            if not (len(code) == width and code.isascii() and code.isdigit()):
+                raise ValueError(f"Expected a {width}-digit API code")
+        unique_well = f"{random.randint(1, 60000):05d}"
         sidetrack = str(random.randint(0, 9)).zfill(2)
         return f"{state_code}{county_code}{unique_well}{sidetrack}"
 
@@ -119,6 +130,7 @@ class BSEEDataConverter:
         num_months: int = 24,
         start_date: Optional[datetime] = None,
         field_name: str = "TEST_FIELD",
+        wells: Optional[pd.DataFrame] = None,
     ) -> pd.DataFrame:
         """
         Generate BSEE-formatted production data.
@@ -128,6 +140,7 @@ class BSEEDataConverter:
             num_months: Number of production months per well
             start_date: Production start date
             field_name: Field name for the data
+            wells: Well records to use instead of generating num_wells identifiers
 
         Returns:
             DataFrame with BSEE production format
@@ -137,10 +150,16 @@ class BSEEDataConverter:
 
         data = []
 
-        for well_idx in range(num_wells):
-            api_number = self.generate_api_number()
-            well_name = f"WELL_{well_idx+1:03d}"
-            lease_number = f"OCS-G-{random.randint(30000, 40000)}"
+        for well_idx in range(len(wells) if wells is not None else num_wells):
+            if wells is None:
+                api_number = self.generate_api_number()
+                well_name = f"WELL_{well_idx+1:03d}"
+                lease_number = f"OCS-G-{random.randint(30000, 40000)}"
+            else:
+                well = wells.iloc[well_idx]
+                api_number = well["API_WELL_NUMBER"]
+                well_name = well["WELL_NAME"]
+                lease_number = well["SURFACE_LEASE_NUMBER"]
 
             # Generate declining production profile
             initial_oil = random.uniform(1000, 5000)
@@ -148,7 +167,7 @@ class BSEEDataConverter:
             decline_rate = random.uniform(0.02, 0.08)
 
             for month_idx in range(num_months):
-                prod_date = start_date + timedelta(days=30 * month_idx)
+                prod_date = start_date + pd.DateOffset(months=month_idx)
 
                 # Calculate production with exponential decline
                 oil_prod = initial_oil * np.exp(-decline_rate * month_idx)
@@ -156,7 +175,7 @@ class BSEEDataConverter:
                 water_prod = random.uniform(50, 200) * (1 + month_idx * 0.1)
 
                 # Random production days (accounting for downtime)
-                days_on = random.randint(20, 30)
+                days_on = min(random.randint(20, 30), prod_date.days_in_month)
 
                 row = {
                     "PRODUCTION_DATE": prod_date.strftime("%Y%m"),
@@ -179,39 +198,90 @@ class BSEEDataConverter:
         return pd.DataFrame(data)
 
     def generate_well_data(
-        self, num_wells: int = 5, water_depth_range: tuple = (1000, 7000)
+        self,
+        num_wells: int = 5,
+        water_depth_range: tuple = (1000, 7000),
+        leases: Sequence[dict] = (),
     ) -> pd.DataFrame:
-        """
-        Generate BSEE-formatted well data.
+        """Generate wells, distributing them across supplied lease records.
 
-        Args:
-            num_wells: Number of wells to generate
-            water_depth_range: Range of water depths in feet
-
-        Returns:
-            DataFrame with BSEE well format
+        Counts and depth bounds are nonnegative Python integers or integral
+        floats. Supply an ordered pair of depths in feet and a list or tuple
+        of records from generate_lease_data. Without leases, use Green Canyon.
+        With leases, use the intersection of both depth ranges and reserve
+        enough time for a 30 to 180 day completion within the lease term.
         """
+        num_wells = _integer(num_wells, "num_wells", 0)
+        if not isinstance(water_depth_range, tuple) or len(water_depth_range) != 2:
+            raise ValueError("water_depth_range must be a pair of depths")
+        low, high = (_integer(v, "water_depth_range", 0) for v in water_depth_range)
+        if low > high:
+            raise ValueError("water_depth_range must be ordered")
+        if not isinstance(leases, (list, tuple)):
+            raise TypeError("leases must be a list or tuple of lease records")
+
+        terms = []
+        for lease in leases:
+            if not isinstance(lease, dict):
+                raise TypeError("Expected a lease record")
+            number = _text(lease["LEASE_NUMBER"], "LEASE_NUMBER")
+            area = _text(lease["LEASE_AREA_CODE"], "LEASE_AREA_CODE")
+            block = _text(lease["LEASE_BLOCK_NUMBER"], "LEASE_BLOCK_NUMBER")
+            if not re.fullmatch(r"OCS-G-[0-9]{5}", number) or area not in _AREA_CODES:
+                raise ValueError("Invalid lease number or area")
+            if not re.fullmatch(r"[0-9]{3}", block):
+                raise ValueError("Invalid lease block")
+            minimum = max(low, _integer(lease["WATER_DEPTH_MIN"], "WATER_DEPTH_MIN", 0))
+            maximum = min(
+                high, _integer(lease["WATER_DEPTH_MAX"], "WATER_DEPTH_MAX", 0)
+            )
+            if minimum > maximum:
+                raise ValueError("No common water depth with lease")
+            dates = []
+            for key in ("LEASE_EFF_DATE", "LEASE_EXPIR_DATE"):
+                value = _text(lease[key], key)
+                if not re.fullmatch(r"[0-9]{8}", value):
+                    raise ValueError(f"{key} must be YYYYMMDD")
+                dates.append(datetime.strptime(value, "%Y%m%d"))
+            start, end = dates
+            spud_days = (end - start).days - 180
+            if spud_days < 0:
+                raise ValueError("Lease must allow 180 days for completion")
+            terms.append((number, area, block, minimum, maximum, start, spud_days))
+
         data = []
-        base_date = datetime(2015, 1, 1)
-
+        used_apis = set()
         for well_idx in range(num_wells):
-            api_number = self.generate_api_number()
+            if terms:
+                number, area, block, minimum, maximum, start, spud_days = terms[
+                    well_idx % len(terms)
+                ]
+            else:
+                area = "GC"
+                minimum, maximum = low, high
+                start, spud_days = datetime(2015, 1, 1), 1825
 
-            # Generate well dates
-            spud_date = base_date + timedelta(days=random.randint(0, 1825))
+            api_number = self.generate_api_number(county_code=_AREA_CODES[area])
+            while api_number in used_apis:
+                api_number = self.generate_api_number(county_code=_AREA_CODES[area])
+            used_apis.add(api_number)
+
+            spud_date = start + timedelta(days=random.randint(0, spud_days))
             completion_date = spud_date + timedelta(days=random.randint(30, 180))
-
-            # Generate depths
-            water_depth = random.randint(*water_depth_range)
+            water_depth = random.randint(minimum, maximum)
             total_depth = water_depth + random.randint(8000, 20000)
             tvd = total_depth - random.randint(0, 2000)
 
             row = {
                 "API_WELL_NUMBER": api_number,
                 "WELL_NAME": f"WELL_{well_idx+1:03d}",
-                "SURFACE_AREA_CODE": "GC",
-                "SURFACE_BLOCK_NUMBER": str(random.randint(100, 999)),
-                "SURFACE_LEASE_NUMBER": f"OCS-G-{random.randint(30000, 40000)}",
+                "SURFACE_AREA_CODE": area,
+                "SURFACE_BLOCK_NUMBER": (
+                    block if terms else str(random.randint(100, 999))
+                ),
+                "SURFACE_LEASE_NUMBER": (
+                    number if terms else f"OCS-G-{random.randint(30000, 40000)}"
+                ),
                 "BOREHOLE_STAT_CODE": random.choice(["PA", "TA", "DA", "SI"]),
                 "WATER_DEPTH": water_depth,
                 "WELL_SPUD_DATE": spud_date.strftime("%Y%m%d"),
@@ -240,12 +310,13 @@ class BSEEDataConverter:
         data = []
         base_date = datetime(2010, 1, 1)
 
-        for lease_idx in range(num_leases):
+        numbers = random.sample(range(30000, 40001), num_leases)
+        for lease_idx, number in enumerate(numbers):
             eff_date = base_date + timedelta(days=random.randint(0, 3650))
             expir_date = eff_date + timedelta(days=random.randint(1825, 3650))
 
             row = {
-                "LEASE_NUMBER": f"OCS-G-{random.randint(30000, 40000)}",
+                "LEASE_NUMBER": f"OCS-G-{number}",
                 "LEASE_AREA_CODE": random.choice(["GC", "MC", "WR", "AT"]),
                 "LEASE_BLOCK_NUMBER": str(random.randint(100, 999)),
                 "LEASE_EFF_DATE": eff_date.strftime("%Y%m%d"),
@@ -286,7 +357,8 @@ class BSEEDataConverter:
             top_md = random.randint(10000, 18000)
             bottom_md = top_md + random.randint(50, 500)
             top_tvd = top_md - random.randint(0, 1000)
-            bottom_tvd = bottom_md - random.randint(0, 1000)
+            # Model a vertical perforation interval at the same depth offset.
+            bottom_tvd = top_tvd + (bottom_md - top_md)
 
             row = {
                 "API_WELL_NUMBER": api_number,
@@ -315,31 +387,34 @@ class BSEEDataConverter:
         Generate and save complete set of BSEE test data.
 
         Args:
-            output_dir: Directory to save test data
-            prefix: Prefix for file names
+            output_dir: Path or nonblank directory name
+            prefix: Nonblank filename prefix without path separators
 
         Returns:
             Dictionary of data type to file path
         """
+        if not isinstance(output_dir, Path):
+            _text(output_dir, "output_dir")
+        _text(prefix, "prefix")
+        if any(c in prefix for c in ("/", "\\", "\0")):
+            raise ValueError("prefix must be a filename prefix")
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
 
         files = {}
 
-        # Generate production data
-        prod_df = self.generate_production_data()
+        lease_df = self.generate_lease_data()
+        well_df = self.generate_well_data(leases=lease_df.to_dict("records"))
+        prod_df = self.generate_production_data(wells=well_df)
+
         prod_file = output_dir / f"{prefix}_production.csv"
         prod_df.to_csv(prod_file, index=False)
         files["production"] = prod_file
 
-        # Generate well data
-        well_df = self.generate_well_data()
         well_file = output_dir / f"{prefix}_wells.csv"
         well_df.to_csv(well_file, index=False)
         files["wells"] = well_file
 
-        # Generate lease data
-        lease_df = self.generate_lease_data()
         lease_file = output_dir / f"{prefix}_leases.csv"
         lease_df.to_csv(lease_file, index=False)
         files["leases"] = lease_file
@@ -354,7 +429,7 @@ class BSEEDataConverter:
         # Create documentation
         doc_file = output_dir / f"{prefix}_README.md"
         with open(doc_file, "w") as f:
-            f.write(self._generate_documentation())
+            f.write(self._generate_documentation().format(prefix=prefix))
         files["documentation"] = doc_file
 
         return files
@@ -368,25 +443,25 @@ This directory contains BSEE-formatted test data for WorldEnergyData testing.
 
 ## File Descriptions
 
-### Production Data (test_production.csv)
+### Production Data ({prefix}_production.csv)
 - Monthly production volumes for oil, gas, and water
 - Production dates in YYYYMM format
 - API well numbers (12-digit format)
 - Days on production and average rates
 
-### Well Data (test_wells.csv)
+### Well Data ({prefix}_wells.csv)
 - Well identification and location information
 - Spud and completion dates in YYYYMMDD format
 - Depth measurements (MD, TVD)
 - Surface coordinates
 
-### Lease Data (test_leases.csv)
+### Lease Data ({prefix}_leases.csv)
 - OCS lease numbers and block information
 - Lease effective and expiration dates
 - Water depth ranges
 - Lease holder information
 
-### Completion Data (test_completions.csv)
+### Completion Data ({prefix}_completions.csv)
 - Completion information linked to wells
 - Perforation depths (MD and TVD)
 - Completion types and sand control methods
@@ -394,27 +469,34 @@ This directory contains BSEE-formatted test data for WorldEnergyData testing.
 
 ## Column Specifications
 
-All files follow official BSEE data formats:
+These synthetic records use the following conventions:
 - Dates: YYYYMM (monthly) or YYYYMMDD (daily)
-- API Numbers: 12-digit format (state + county + well + sidetrack)
+- API Numbers: 12 digits (state + area + sequence + wellbore)
 - Volumes: Integer values in BBL (oil/water) or MCF (gas)
 - Depths: Integer values in feet
 
 ## Usage
 
+A standalone call defaults to Green Canyon. The saved wells have different
+identifiers because `save_test_data` generates leases first and uses each
+lease's area.
+
+```pycon
+>>> from worldenergydata.testing.data.bsee_data_converter import BSEEDataConverter
+>>> BSEEDataConverter(seed=42).generate_api_number()
+'608114190601'
+
+```
+
 ```python
 import pandas as pd
 
-from worldenergydata.common.logging import get_logger
-
-logger = get_logger(__name__)
-
 # Load production data
-production = pd.read_csv('test_production.csv')
+production = pd.read_csv('{prefix}_production.csv')
 
 # Convert date column to datetime
 production['PRODUCTION_DATE'] = pd.to_datetime(
-    production['PRODUCTION_DATE'],   # noqa: W291
+    production['PRODUCTION_DATE'],
     format='%Y%m'
 )
 ```
@@ -423,8 +505,20 @@ production['PRODUCTION_DATE'] = pd.to_datetime(
 
 - All data is synthetic and for testing purposes only
 - Production profiles follow realistic decline curves
-- Well locations are within Gulf of Mexico OCS blocks
-- Dates are internally consistent (spud < completion)
+- Wells use the lease area, block and water depth range. Spud and well
+  completion dates fall within the lease term.
+- Coordinates, production months and separate completion records are
+  synthetic samples, with no geographic or chronological guarantees.
+- [BOEM area codes](https://www.data.boem.gov/Main/HtmlPage.aspx?page=boreholeFields)
+  give GC 60811, MC 60817, WR 60812 and AT 60818.
+- [NTL 2009-G33, page 5](https://www.bsee.gov/sites/bsee.gov/files/notices-to-lessees-ntl/\
+notices-to-lessees/09-g33.pdf#page=5)
+  describes the field widths of 2, 3, 5 and 2 digits and sequences 1 through
+  60,000 used in these samples. The notice expired on November 3, 2014.
+
+## Continual improvement
+
+Check the area mapping against BOEM when adding new lease areas.
 """
 
 

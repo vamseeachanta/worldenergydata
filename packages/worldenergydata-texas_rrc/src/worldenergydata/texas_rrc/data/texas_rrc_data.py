@@ -190,6 +190,14 @@ class TexasRRCData:
         Returns:
             Dictionary with download metadata
         """
+        dates = cfg.get("date_range") or {}
+        if cfg.get("districts") or any(
+            dates.get(k) is not None for k in ("start", "end")
+        ):
+            raise ValueError(
+                "Bulk production downloads do not support district or date filters"
+            )
+
         use_cache = cfg.get("api", {}).get("use_cache", True)
 
         try:
@@ -246,16 +254,10 @@ class TexasRRCData:
                         }
                     )
                 except Exception as e:
-                    logger.warning(
-                        f"Failed to download well data for district {district}: {e}"
-                    )
-                    results.append(
-                        {
-                            "district": district,
-                            "status": "error",
-                            "error": str(e),
-                        }
-                    )
+                    raise TexasRRCDataError(
+                        f"Failed to download wells for district {district}: {e}",
+                        cause=e,
+                    ) from e
         else:
             # Download all well data
             try:

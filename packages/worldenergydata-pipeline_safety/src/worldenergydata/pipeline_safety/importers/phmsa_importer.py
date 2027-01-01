@@ -369,9 +369,10 @@ class PHMSAImporter:
                     filepath,
                     sheet_name=sheet_name,
                     engine="openpyxl",
-                    # Preserve count tokens before validation; retain ID inference.
-                    dtype={
-                        col: object
+                    # Convert counts before pandas groups True with 1 and False
+                    # with 0. Leave report ID inference unchanged.
+                    converters={
+                        col: str
                         for col in ("FAT", "INJ", *FATALITY_COLUMNS, *INJURY_COLUMNS)
                     },
                 )

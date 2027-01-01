@@ -1,13 +1,14 @@
 # Report writers: missing and failed results shown as such (PRO-123, refs #2512)
 
-Every writer of a report, table, chart, dashboard, summary and export in `src/` and `packages/` was probed with
+This audit tracks report, table, chart, dashboard, summary and export writers in `src/` and `packages/`.
+The tables below distinguish probes from code review. The cases include
 a missing value, a value that is not evaluated, a negative net present value, an internal rate of return that
 does not exist, a payback that is never reached and an empty production month. The acceptance criterion is
 issue #2512: none of these may read as zero, blank, `nan` or a good result; a total that leaves rows out states
 how many; the headline agrees with the table in field, date, currency year and unit.
 
-Each correction has a test in `tests/unit/<module>/test_report_verdicts_pro123*.py` that fails on main
-(`0c3fe17`). Tests marked as guards pass on main and protect a behaviour that was already correct.
+The original regression tests in `tests/unit/<module>/test_report_verdicts_pro123*.py` were checked
+against `0c3fe17`. Tests marked as guards protect behaviour that was already correct.
 
 Shared helpers added:
 - `packages/worldenergydata-core/src/worldenergydata/common/result_display.py`: words for missing and undefined
@@ -290,7 +291,7 @@ Shared helper added: `packages/worldenergydata-core/src/worldenergydata/common/r
 | production/unified/benchmark_report.py:render_benchmark_html / build_benchmark | NaN, absent peak, missing months | corrected | "not evaluated" (was "—"/0); "over k of n months; m without data" |
 | production/forecast/cli.py, router.py | read only | left: not probed (decline output, outside NPV focus) |
 | economics/{dcf,carbon,field_valuation}.py | - | correct | no writers; calculators refuse non-finite |
-| analysis/small_operator_screen/report.py, onepager.py | read | correct (see desk for window total) |
+| analysis/small_operator_screen/report.py, onepager.py | read | see the operator coverage check below |
 | analysis/underpressured_screen, us_onshore_readiness, onshore_join_readiness | read only | left: not probed in depth |
 | federal_acreage/report.py | read | correct | "unavailable (status: note)" |
 | underwriting/diligence.py, evidence_bundle.py | read | correct | allow_nan=False |
@@ -369,7 +370,7 @@ Existing tests changed (old expectation encoded the defect or pinned exact dict)
 7. components_orchestrator.display_click_data prints "Value: 0.00" for an absent value (no test harness for the closure).
 8. cross_basin.fiscal_sensitivity discounts by row index, so calendar gaps shorten the discount period (calculation).
 9. excel_generator labels NPV/CAPEX "$MM" while calculate_all_metrics returns cash-flow currency units; the builder has no unit parameter.
-10. small_operator_screen onepager: window oil total does not state how many month-rows were blank.
+10. Resolved in the operator coverage check below. The window total now states how many well-months lack oil data.
 11. reports/field_benchmark/_facts.json not regenerated: a fresh build (offline, seconds) adds `oil_months`/`oil_months_missing` per row and a new timestamp; index.html differs only in the timestamp (no current row has missing months).
 12. Outside the group: docs/modules/fdas/USER-GUIDE.md example prints "NPV (10% discount)" and a "PROFITABLE" badge for npv > 0; src/worldenergydata/cli/commands/fdas.py (fdas CLI printer) is in another group.
 13. The new core module routes the PR gate to the full tree. The session plugin reports "Repository tree preservation failed" on every run because other agents edit the shared tree; it does not fail tests.
@@ -589,3 +590,26 @@ tests/unit/vessel_hull_models/test_report_verdicts_pro123.py
 - pipeline_safety CSV keeps blank for None remaining_life_years (pinned by tests/unit/pipeline_safety/test_missing_text.py, issue 1297).
 - vessel_fleet/fleet_catalog.py: depth range over rated listings only, with no coverage count; committed data/intervention_fleet_catalog.yml cannot be regenerated offline.
 - Byte-pinned/committed outputs that would change if regenerated (not regenerated; generator not runnable offline): examples/marine_safety/reports/full_cause_analysis_report.html (generator imports the removed `worldenergydata.modules` path and uses sample data).
+
+## Operator coverage check for #2512
+
+Checked `build_page`, `render_markdown` and `render_html` in
+`src/worldenergydata/analysis/small_operator_screen/onepager.py` with
+`tests/unit/analysis/test_operator_onepager.py`. These pages report production
+and screening results. They have no NPV, IRR or payback figures.
+
+The window covers every month for each well with production attributed to
+that well. Lease records stay out of both the total and the coverage count.
+An absent month or blank volume counts as missing. A reported zero counts
+as data. The cutoff rate and monthly table state how many wells lack data.
+A month with no data reads `not captured`.
+
+In the synthetic example, four wells over three months give 12 well-months.
+The reporting counts are 3, 3 and 4, leaving two gaps. The total remains
+930 + 580 + 720 = 2,230 bbl. The cutoff rate is 720 / 31 = 23.2 bopd
+to one decimal place in both the summary and the table.
+
+## Continual improvement
+
+Keep a coverage case alongside each report fixture so a missing observation
+cannot silently change the interpretation of a total.

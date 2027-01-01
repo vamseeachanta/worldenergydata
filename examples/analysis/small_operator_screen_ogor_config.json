@@ -23,7 +23,16 @@
       "erratic": 1
     },
     "concentration_weight": 1,
-    "policy_source": "Illustrative demonstration policy for the OGOR-A worked example; not a reviewed field acceptance limit (2026)",
+    "policy_source": "Illustrative WR627 policy (2026). Well vintages inferred from BSEE OGOR-A lease dates matching first observed oil by API (retrieved 2026-10-14)",
     "validation": {"min_recall": 1, "max_false_positive_rate": 0}
+  },
+  "data": {
+    "well_first_production_dates": {
+      "608124003301": "20160315",
+      "608124009400": "20160515",
+      "608124010800": "20171129",
+      "608124011101": "20170916",
+      "608124012701": "20200224"
+    }
   }
 }
