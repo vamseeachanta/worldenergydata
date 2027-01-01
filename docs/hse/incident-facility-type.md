@@ -1,15 +1,16 @@
 # Incident facility and development type (issue 2660, step 1)
 
-`worldenergydata.hse.incident_facility_type` labels each BSEE investigated incident with the
-development type of the facility on its block: `dry`, `wet`, `other` or `unknown`.
+`worldenergydata.hse.incident_facility_type` infers a development type for each BSEE
+investigated incident from the structures on its block. The labels are `dry`, `wet`,
+`other` and `unknown`. BSEE does not identify the incident's tree type in this table.
 
 ## Method
 
 1. The incident's `AREA_BLOCK` becomes a block key (`"SS 069"` gives `SS 69`). The east or south
    addition `A` is kept (`HI A474` is a different block from `HI 474`), and a trailing platform
    letter is dropped (`EI 128A` gives `EI 128`).
-2. The structures on that block standing on the incident date are kept: installed on or before
-   the date and not removed before it. A structure with no install date is not counted.
+2. Keep structures standing on that block on the incident date. Both the installation day and
+   the removal day count, regardless of the time of day. Exclude structures with no install date.
 3. Each `STRUC_TYPE_CODE` is read as a concept: FIXED, CAIS and WP as fixed jacket, CT as
    compliant tower, TLP and MTLP as TLP, SPAR as spar, SEMI as semi-submersible, FPSO as FPSO.
    The concept is then read as a dry or wet tree with the issue 776 crosswalk
@@ -29,6 +30,13 @@ development type of the facility on its block: `dry`, `wet`, `other` or `unknown
 ## Coverage on those inputs
 
 2,036 investigated incidents dated 1995 to 2026. Typed means labelled `dry` or `wet`.
+The typed share divides their combined count by all incidents in the period, including
+`other` and `unknown` in the denominator.
+
+The [BSEE incident table](https://www.data.bsee.gov/Other/DataTables/IncidentInvestigations.aspx)
+showed the same total on 1 January 2027. The [raw data catalog](https://www.data.bsee.gov/Main/RawData.aspx)
+lists both downloads as daily updates. The December snapshots were unavailable for independent
+verification of the checksums, breakdowns and yearly extremes.
 
 | Period | Incidents | Dry | Wet | Other | Unknown | Typed share |
 |---|---:|---:|---:|---:|---:|---:|

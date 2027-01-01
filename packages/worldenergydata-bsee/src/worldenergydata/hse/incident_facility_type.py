@@ -43,7 +43,13 @@ STRUCTURE_CONCEPT = {
 }
 
 _INCIDENT_COLUMNS = ("DATE_OCCURRED", "AREA_BLOCK")
-_STRUCTURE_COLUMNS = ("AREA_CODE", "BLOCK_NUMBER", "STRUC_TYPE_CODE", "INSTALL_DATE", "REMOVAL_DATE")
+_STRUCTURE_COLUMNS = (
+    "AREA_CODE",
+    "BLOCK_NUMBER",
+    "STRUC_TYPE_CODE",
+    "INSTALL_DATE",
+    "REMOVAL_DATE",
+)
 _BLOCK = re.compile(r"^([A-Z]{2})[\s-]*(A(?=[\s-]*\d))?[\s-]*(\d{1,4})[A-Z]?$")
 
 
@@ -81,7 +87,8 @@ def _require(frame: pd.DataFrame, columns, name: str) -> None:
 
 
 def _dates(series: pd.Series) -> pd.Series:
-    return pd.to_datetime(series, errors="coerce", format="mixed")
+    # Installation and removal are inclusive calendar dates, even for timed incidents.
+    return pd.to_datetime(series, errors="coerce", format="mixed").dt.normalize()
 
 
 def type_incidents(incidents: pd.DataFrame, structures: pd.DataFrame) -> pd.DataFrame:
@@ -138,7 +145,7 @@ def type_incidents(incidents: pd.DataFrame, structures: pd.DataFrame) -> pd.Data
 
 
 def coverage_by_year(typed: pd.DataFrame) -> pd.DataFrame:
-    """Incidents by year and tree type, with each type's share of that year's incidents.
+    """Counts by year and tree type, with the combined dry and wet share.
 
     Rows with no usable date are reported under year ``"unknown"``. ``typed_share`` is the
     share labelled ``dry`` or ``wet`` (the typed share the issue asks for).
