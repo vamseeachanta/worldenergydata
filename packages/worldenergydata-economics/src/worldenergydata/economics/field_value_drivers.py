@@ -19,6 +19,10 @@ Limits
 ------
 * One driver moves at a time (two in :attr:`DriversResult.negative_pairs`);
   correlations between drivers are not modelled.
+* A pair is tried at all four combinations of its two drivers' ends and
+  keeps the lowest negative NPV, because one driver's worse end can depend
+  on the other's value. Pairs containing a driver that alone turns the NPV
+  negative are left out.
 * Scaling production keeps opex, capex and abandonment fixed: no cost per
   barrel is implied.
 * Because tax is linear in each profile, the NPV is affine in each profile
@@ -123,7 +127,7 @@ class DriverSwing:
 
 @dataclass(frozen=True)
 class NegativePair:
-    """Two drivers, each at its worse end, that together give a negative NPV."""
+    """Two drivers at the ends that together give the lowest negative NPV."""
 
     first: str
     second: str
@@ -139,7 +143,7 @@ class DriversResult:
     user_range: list  # DriverSwing for each driver the user gave, largest first
     break_even: dict  # driver -> input at NPV 0, or None if no single one
     negative_pairs: list  # NegativePair, lowest NPV first
-    single_negative: list  # drivers that alone, at their worse end, give NPV < 0
+    single_negative: list  # drivers that alone, at either end, give NPV < 0
     # Distinct, isolated discount-rate roots from 0 % to 500 %, lowest first.
     # Only one distinct, isolated root gives a single break-even.
     discount_rate_roots: tuple = ()
@@ -399,25 +403,27 @@ def value_drivers(
         return sorted(rows, key=lambda row: row.swing_usd_million, reverse=True)
 
     swings = {row.driver: row for row in (user if ranges else equal)}
-    worse = {}
+    ends, worst = {}, {}
     for driver, row in swings.items():
-        if row.npv_low_usd_million <= row.npv_high_usd_million:
-            worse[driver] = (row.low_input, row.npv_low_usd_million)
-        else:
-            worse[driver] = (row.high_input, row.npv_high_usd_million)
-    candidates = [d for d in DRIVERS if d in worse]
-    single_negative = [d for d in candidates if worse[d][1] < 0]
+        ends[driver] = (row.low_input, row.high_input)
+        worst[driver] = min(row.npv_low_usd_million, row.npv_high_usd_million)
+    candidates = [d for d in DRIVERS if d in ends]
+    single_negative = [d for d in candidates if worst[d] < 0]
 
     pairs = []
     for first, second in combinations(candidates, 2):
         if first in single_negative or second in single_negative:
             continue
-        both = _with(_with(case, first, worse[first][0]), second, worse[second][0])
-        npv = field_npv(both)
-        if npv < 0:
-            pairs.append(
-                NegativePair(first, second, worse[first][0], worse[second][0], npv)
-            )
+        # The worse end of one driver can depend on the other's value (the
+        # discount rate does), so try all four end combinations.
+        lowest = None
+        for a in ends[first]:
+            for b in ends[second]:
+                npv = field_npv(_with(_with(case, first, a), second, b))
+                if npv < 0 and (lowest is None or npv < lowest[2]):
+                    lowest = (a, b, npv)
+        if lowest is not None:
+            pairs.append(NegativePair(first, second, *lowest))
     pairs.sort(key=lambda pair: pair.npv_usd_million)
 
     roots = _case_rates(case)

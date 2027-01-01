@@ -141,6 +141,36 @@ def test_pair_that_turns_value_negative_when_neither_alone_does():
     assert pair.npv_usd_million == pytest.approx(both, rel=1e-12)
 
 
+def test_pair_tries_all_four_end_combinations():
+    # Both discount-rate ends lower the base NPV and 12 % is the worse one
+    # alone, but at price factor 0.8 the 8 % end is lower. Hand check, with
+    # everything expensed at once so each flow is (1 - 0.21) times pre-tax,
+    # discounted from mid-year: price 0.8 gives -0.692017 at 8 %, 0.501596
+    # at 10 % and 1.183358 at 12 % (USD million).
+    case = FieldCase(
+        [0, 1, 0.5, 0.25, 0.12, 0.06, 0.03, 0.02, 0.01, 0.01],
+        [100] * 10,
+        [0] + [3] * 9,
+        [89] + [0] * 9,
+        [0] * 9 + [62],
+        0.21,
+        1,
+        5,
+        0.10,
+    )
+    result = value_drivers(
+        case, ranges={"price": (0.8, 1.2), "discount_rate": (0.08, 0.12)}
+    )
+    assert result.single_negative == []
+    assert len(result.negative_pairs) == 1
+    pair = result.negative_pairs[0]
+    assert (pair.first, pair.second) == ("price", "discount_rate")
+    assert (pair.first_value, pair.second_value) == (0.8, 0.08)
+    assert pair.npv_usd_million == pytest.approx(-0.692017, abs=1e-6)
+    direct = field_npv(replace(case, discount_rate=0.08, price_usd_per_bbl=[80] * 10))
+    assert pair.npv_usd_million == pytest.approx(direct, rel=1e-12)
+
+
 @pytest.mark.parametrize(
     "kwargs, match",
     [
