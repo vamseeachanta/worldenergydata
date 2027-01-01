@@ -65,6 +65,7 @@ def page(request, tmp_path, monkeypatch):
 def test_committed_atlas_is_a_notice_without_embedded_records():
     html = PAGES[1].read_text(encoding="utf-8")
     assert "held privately pending redistribution-terms review" in html
+    assert 'href="#economics-gate">NPV and breakeven WTI withheld</a>' in html
     assert 'id="economics-gate"' in html
     for marker in ("<script", "<table", "function renderField(", '"name":', '"block":'):
         assert marker not in html
