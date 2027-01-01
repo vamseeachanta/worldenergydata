@@ -21,6 +21,7 @@ import csv
 import json
 import sys
 from html import escape
+from math import isfinite
 from pathlib import Path
 from typing import Literal
 
@@ -122,6 +123,7 @@ def _intensity_number(raw: str) -> float | None:
 def _add_drilling_intensity(
     payload: dict, rows: list[dict], denominator: Literal["md", "tvd"]
 ) -> None:
+    """Attach MD or TVD previews to the sorted bores and their field/block nodes."""
     # Lazy import keeps the default standalone builder independent of packages.
     from worldenergydata.bsee.analysis.drilling_intensity import (
         COLUMN_SCHEMA,
@@ -130,7 +132,7 @@ def _add_drilling_intensity(
         intensity_rollups,
     )
 
-    for bore, row in zip(payload["bores"], rows):
+    for bore, row in zip(payload["bores"], rows, strict=True):
         bore.update(bore_intensity(row, denominator=denominator))
     for surface, key, identifier in (
         ("fields", "field", "name"),
@@ -142,6 +144,14 @@ def _add_drilling_intensity(
         }
         for node in payload[surface]:
             node.update(rollups[node[identifier]])
+    for surface in ("bores", "fields", "blocks"):
+        for record in payload[surface]:
+            # A null calculation label must not activate recorded provenance.
+            if record["basis"] is None:
+                record.pop("basis")
+            # Match the static table even at half steps such as 0.25.
+            value = record["days_per_10k_ft"]
+            record["days_per_10k_display"] = "—" if value is None else f"{value:.1f}"
     payload["drilling_intensity"] = {
         "denominator": denominator,
         "schema": dict(COLUMN_SCHEMA),
@@ -165,9 +175,12 @@ def load_payload(*, intensity_denominator: Literal["md", "tvd"] | None = None) -
     Normalization units: SPE-87117-MS (2004), abstract paragraph 4.
     The shared computation module owns the equation and matched-pair rollups.
     No basis is inferred or ratified here. Unlabelled sources yield null ratios.
-    Leaving the denominator unset retains the legacy payload and page.
+    Choose "md" or "tvd" for previews. None retains the legacy payload and page.
     """
-    if intensity_denominator not in (None, "md", "tvd"):
+    if intensity_denominator is not None and (
+        not isinstance(intensity_denominator, str)
+        or intensity_denominator not in ("md", "tvd")
+    ):
         raise ValueError("intensity_denominator shall be 'md' or 'tvd'")
     producers = {
         row["api12"].strip()
@@ -186,6 +199,12 @@ def load_payload(*, intensity_denominator: Literal["md", "tvd"] | None = None) -
         api12 = row["API_WELL_NUMBER"].strip()
         field = DEV_OF_LEASE.get(row["LEASE_NAME"].strip(), row["LEASE_NAME"].strip())
         v = vintage.get(api12, {})
+        if intensity_denominator is not None:
+            # Preserve gaps before the legacy integer display conversion.
+            for key in ("DRILLING_DAYS", "MAX_BH_TOTAL_MD", "MAX_WELL_BORE_TVD"):
+                raw = (row.get(key) or "").strip()
+                if not raw or not isfinite(float(raw)):
+                    row[key] = ""
         bores.append(
             {
                 **provenance(row),
@@ -450,7 +469,7 @@ function bar(d,c){
 }
 
 function basisNote(record){
-  return `<span class="note" style="display:block">Basis: ${esc(record.basis||'unqualified')}; no calendar-only or active rig-time claim.</span>`;
+  return `@@intensity_note@@<span class="note" style="display:block">Basis: ${esc(record.basis||'unqualified')}; no calendar-only or active rig-time claim.</span>`;
 }
 
 function renderIndex(){
@@ -511,12 +530,12 @@ function boreTable(list,showBlock){
   if(!list.length)return '<div class="empty">No bores match the search.</div>';
   return `<table><thead><tr><th>API12</th><th>Bore</th>${showBlock?'<th>Block</th>':''}
     <th>Spud</th><th>TD</th><th class="num">Retained drilling-category source days</th><th class="num">Retained completion-category source days</th>
-    <th class="num">Retained D&amp;C source days</th><th>Source basis</th><th>Flags</th></tr></thead><tbody>
+    <th class="num">Retained D&amp;C source days</th>@@intensity_header@@<th>Source basis</th><th>Flags</th></tr></thead><tbody>
     ${list.map(b=>`<tr tabindex="0" data-api="${b.api}">
       <td class="mono">${b.api}</td><td>${esc(b.name)}</td>${showBlock?`<td class="mono">${esc(b.block)}</td>`:''}
       <td class="mono">${b.spud||'—'}</td><td class="mono">${b.td||'—'}</td>
       <td class="num">${b.drill}</td><td class="num">${b.compl}</td><td class="num">${b.drill+b.compl}</td>
-      <td>${esc(b.basis||'unqualified')}</td>
+      @@intensity_cell@@<td>${esc(b.basis||'unqualified')}</td>
       <td>${b.prod?'<span class="badge ok">producer</span> ':''}${b.st?'<span class="badge hold">ST</span>':''}</td>
     </tr>`).join('')}</tbody></table>`;
 }
@@ -594,7 +613,7 @@ route();
 
 
 def intensity_html(payload: dict) -> str:
-    """Render the opt-in ratios with basis, independent coverage and status."""
+    """Render the ratio table for a load_payload preview, or nothing for legacy data."""
     if "drilling_intensity" not in payload:
         return ""
 
@@ -615,7 +634,9 @@ def intensity_html(payload: dict) -> str:
     rows = []
     for surface, identifier in (("fields", "name"), ("blocks", "id"), ("bores", "api")):
         for row in payload[surface]:
-            values = [f"{surface}: {row[identifier]}"] + [row[c] for c in columns]
+            values = [f"{surface}: {row[identifier]}"] + [
+                row.get(c) if c == "basis" else row[c] for c in columns
+            ]
             for suffix in ("md", "tvd"):
                 values.append(
                     f"{row[f'included_bores_{suffix}']} / {row[f'excluded_bores_{suffix}']}"
@@ -647,6 +668,26 @@ def intensity_html(payload: dict) -> str:
 
 
 def build_html(payload: dict) -> str:
+    """Render a load_payload result, adding interactive ratios only for previews."""
+    # Empty slots preserve the frozen page byte for byte.
+    note = header = cell = ""
+    if "drilling_intensity" in payload:
+        label = "Days/10K (${esc(DATA.drilling_intensity.denominator.toUpperCase())})"
+        note = (
+            f'<span class="note" style="display:block"><strong>{label} '
+            + """${esc(record.days_per_10k_display)}</strong> · drilling only ·
+          ${record.intensity_status==='computed_partial'
+            ? esc(record['included_bores_'+record.days_per_10k_ft_denominator])
+              + ' of ' + esc(record.bore_count) + ' bores'
+            : esc(record.intensity_status.replaceAll('_',' '))}</span>"""
+        )
+        header = f'<th class="num">{label}</th>'
+        cell = '<td class="num">${esc(b.days_per_10k_display)}</td>'
+    script = (
+        JS.replace("@@intensity_note@@", note)
+        .replace("@@intensity_header@@", header)
+        .replace("@@intensity_cell@@", cell)
+    )
     b = payload["bores"]
     drill = sum(x["drill"] for x in b)
     compl = sum(x["compl"] for x in b)
@@ -764,7 +805,7 @@ def build_html(payload: dict) -> str:
   </footer>
 {methodology_html()}</div>
 
-<script>const DATA={data_json};{JS}</script>
+<script>const DATA={data_json};{script}</script>
 </body>
 </html>
 """

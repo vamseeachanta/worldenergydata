@@ -5,8 +5,10 @@ import importlib.util
 import json
 import re
 import socket
+import subprocess
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
@@ -270,3 +272,119 @@ def test_html_escapes_supplied_basis(builder):
     assert "synthetic&lt;/script&gt;&lt;b&gt;" in table
     html = builder.build_html(payload)
     assert html.count("</script>") == 1
+
+
+@pytest.mark.parametrize(
+    "depth,group,first,last",
+    [("md", "25.0", "10.0", "30.0"), ("tvd", "50.0", "10.0", "90.0")],
+)
+def test_days_per_10k_in_interactive_views(builder, depth, group, first, last):
+    """100 days over 40000 ft MD or 20000 ft TVD, excluding the missing bore."""
+    write_bores(
+        builder,
+        {"DRILLING_DAYS": np.int32(10), "MAX_BH_TOTAL_MD": "10000"},
+        {"DRILLING_DAYS": ""},
+        {"DRILLING_DAYS": "90", "MAX_BH_TOTAL_MD": "30000"},
+    )
+    page = builder.build_html(builder.load_payload(intensity_denominator=depth))
+    script = page.split("<script>", 1)[1].split("</script>", 1)[0]
+    harness = """
+const nodes = {};
+const document = {querySelector: s => nodes[s] ??= {addEventListener(){}},
+  querySelectorAll: () => [], addEventListener(){}};
+const window = {addEventListener(){}}, location = {hash:'#/'};
+"""
+    routes = """
+const views = [$('#index').innerHTML];
+axis='block'; renderIndex(); views.push($('#index').innerHTML);
+for (const kind of ['field','block']) {
+  renderNode(kind,'synthetic-'+kind); views.push($('#detail').innerHTML);
+}
+for (const b of DATA.bores) { renderBore(b.api); views.push($('#detail').innerHTML); }
+console.log(JSON.stringify(views));
+"""
+    result = subprocess.run(
+        ["node", "-"],
+        input=harness + script + routes,
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=10,
+    )
+    views = json.loads(result.stdout)
+    label = f"Days/10K ({depth.upper()})"
+    for view in views[:4]:
+        assert f"{label} {group}" in view
+        assert "2 of 3 bores" in view
+    for view in views[2:4]:
+        assert f'<th class="num">{label}</th>' in view
+        rows = re.findall(r'<tr tabindex="0".*?</tr>', view, re.S)
+        assert len(rows) == 3
+        for row, value in zip(rows, [first, "—", last]):
+            assert f'<td class="num">{value}</td>' in row
+    for view, value in zip(views[4:], [first, "—", last]):
+        assert f"{label} {value}" in view
+    assert "no valid pairs" in views[5]
+
+
+def test_unlabelled_preview_renders_without_inventing_provenance(builder):
+    write_bores(builder, labelled=False)
+    page = builder.build_html(builder.load_payload(intensity_denominator="md"))
+    assert "missing_basis" in page
+    assert "Basis: unqualified" in page
+    assert "Recorded provenance" not in page
+
+
+@pytest.mark.parametrize(
+    "column", ["DRILLING_DAYS", "MAX_BH_TOTAL_MD", "MAX_WELL_BORE_TVD"]
+)
+@pytest.mark.parametrize(
+    "raw", ["NaN", "inf", None], ids=["nan", "inf", "absent-column"]
+)
+def test_preview_missing_measurement(builder, column, raw):
+    """40 days over 20000 ft MD or 10000 ft TVD, only where both inputs exist."""
+    write_bores(builder, {column: raw})
+    if raw is None:
+        with builder.SOURCE_CSV.open() as stream:
+            row = next(csv.DictReader(stream))
+        row.pop(column)
+        with builder.SOURCE_CSV.open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=row)
+            writer.writeheader()
+            writer.writerow(row)
+    payload = builder.load_payload(intensity_denominator="md")
+    json.dumps(payload, allow_nan=False)
+    for surface in ("bores", "fields", "blocks"):
+        record = payload[surface][0]
+        assert record["days_per_10k_ft"] == (
+            20 if column == "MAX_WELL_BORE_TVD" else None
+        )
+        assert record["days_per_10k_tvd"] == (
+            40 if column == "MAX_BH_TOTAL_MD" else None
+        )
+
+
+def test_preview_display_matches_table_rounding_and_measured_zero(builder):
+    """At 20000 ft MD, half a drilling day gives 0.25, displayed as 0.2."""
+    write_bores(builder, {"DRILLING_DAYS": "0"}, {"DRILLING_DAYS": "0.5"})
+    payload = builder.load_payload(intensity_denominator="md")
+    assert [b["days_per_10k_display"] for b in payload["bores"]] == ["0.0", "0.2"]
+    assert "<td>0.2</td>" in builder.intensity_html(payload)
+
+
+def test_preview_requires_scalar_denominator(builder):
+    write_bores(builder)
+    for bad in (
+        np.array("md"),
+        np.ma.masked,
+        np.bool_(True),
+        False,
+        np.int32(1),
+        np.nan,
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        1j,
+        "md ",
+    ):
+        with pytest.raises(ValueError, match="denominator"):
+            builder.load_payload(intensity_denominator=bad)
