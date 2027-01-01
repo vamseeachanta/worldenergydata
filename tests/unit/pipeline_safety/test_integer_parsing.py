@@ -235,6 +235,20 @@ def import_rows(tmp_path, monkeypatch, era, rows):
 
 
 @pytest.mark.parametrize("era, field", ERA_FIELDS)
+@pytest.mark.parametrize("number", [0, 1])
+@pytest.mark.parametrize("boolean_first", [False, True])
+def test_excel_boolean_does_not_replace_equal_numeric_count(
+    tmp_path, monkeypatch, era, field, number, boolean_first
+):
+    numeric = count_row(era, "numeric", **{field: number})
+    boolean = count_row(era, "boolean", **{field: bool(number)})
+    rows = [boolean, numeric] if boolean_first else [numeric, boolean]
+    stats, stored = import_rows(tmp_path, monkeypatch, era, rows)
+    assert (stats["imported_count"], stats["error_count"]) == (1, 1)
+    assert stored == {"numeric": (number, 0) if "FAT" in field else (0, number)}
+
+
+@pytest.mark.parametrize("era, field", ERA_FIELDS)
 @pytest.mark.parametrize(
     "token, reason",
     [
