@@ -180,7 +180,7 @@ operator_aliases:
   severity: block
 placeholder_patterns:
 - pattern: >-
-    (?i:operators?|compan(?:y|ies))(?:\s+|[-:]\s*)[*_'\"]*(?:[A-Z]|[0-9]+)[*_'\"]*
+    (?i:operators?|compan(?:y|ies))(?:\s+|\s*[-:]\s*)[*_'\"]*(?:[A-Z]|[0-9]+)[*_'\"]*
   case_sensitive: true
   severity: block
   regex: true
