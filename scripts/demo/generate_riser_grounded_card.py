@@ -12,7 +12,7 @@ Usage::
     python scripts/demo/generate_riser_grounded_card.py \
         [--out reports/hse/riser-fatigue-grounded-card.html] [--illustrative]
 
-Use ``--summary-csv`` with ``--required-life-years`` and ``--basis-source``
+Use ``--summary-csv`` with ``--out``, ``--required-life-years`` and ``--basis-source``
 to render previously generated results without executing an analysis. The criterion
 is a required factored life, not the unfactored service life. Imported results
 retain their byte digest and are never labelled live.
@@ -30,14 +30,13 @@ import datetime as dt
 import sys
 from pathlib import Path
 
+from _card_output import RISER_CARD as PUBLISHED
 from _card_output import REPO, failure_text, is_published, write_card
 from _riser_live import build_live_analysis
 from _riser_results import analysis_from_csv
 
 from worldenergydata.hse.grounding_card import AnalysisSummary, render_html
 from worldenergydata.hse.grounding_demand import ground_and_log
-
-PUBLISHED = "reports/hse/riser-fatigue-grounded-card.html"
 
 # Placeholder panel — used only with --illustrative, never after a failed live run.
 ANALYSIS = AnalysisSummary(
@@ -56,7 +55,9 @@ ANALYSIS = AnalysisSummary(
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--out", type=Path, default=REPO / PUBLISHED)
+    ap.add_argument(
+        "--out", type=Path, help="Required for --summary-csv and --illustrative."
+    )
     modes = ap.add_mutually_exclusive_group()
     modes.add_argument(
         "--summary-csv",
@@ -80,12 +81,18 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help=(
             "Use the placeholder panel instead of a live digitalmodel run. "
-            "Needs --out; refused for the published card."
+            "Needs --out; refused for either published card."
         ),
     )
     a = ap.parse_args(argv)
-    if a.illustrative and is_published(a.out, PUBLISHED):
-        ap.error("--illustrative cannot replace the published card; give another --out")
+    if a.out is None:
+        if a.summary_csv is not None:
+            ap.error("--summary-csv requires an explicit --out")
+        a.out = REPO / PUBLISHED
+    if a.illustrative and is_published(a.out):
+        ap.error(
+            "--illustrative cannot replace either published card. Choose another --out"
+        )
 
     if a.summary_csv is not None:
         if a.required_life_years is None or not a.basis_source:
