@@ -17,9 +17,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 # Only paired emphasis outside words, so underscores in identifiers stay intact.
-_EMPHASIS = re.compile(
-    r"(?<!\w)(_{1,3}|\*{1,3})(?=\S)(.+?)(?<!\s)\1(?!\w)", re.DOTALL
-)
+_EMPHASIS = re.compile(r"(?<!\w)(_{1,3}|\*{1,3})(?=\S)(.+?)(?<!\s)\1(?!\w)", re.DOTALL)
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -118,14 +116,18 @@ def report_files(directory):
             raise ValueError("unsupported report input")
 
 
-def scan_reports(reports, rules):
-    """Scan every UTF-8 report file; missing, binary or linked inputs are errors."""
+def scan_reports(reports: Path, rules: list[tuple[re.Pattern, str]]) -> int:
+    """Scan a nonempty directory of unlinked UTF-8 files with load_rules output."""
+    if not isinstance(reports, Path) or not isinstance(rules, list):
+        raise TypeError("expected a report directory Path and a list of rules")
     metadata = reports.lstat()
     if is_link(metadata) or not stat.S_ISDIR(metadata.st_mode):
         raise ValueError("report directory missing or linked")
     files = sorted(report_files(reports))
     if not files:
         raise ValueError("report directory is empty")
+    if not rules:
+        raise ValueError("no report rules supplied")
     blocked = False
     for path in files:
         text = path.read_text(encoding="utf-8")
@@ -137,9 +139,16 @@ def scan_reports(reports, rules):
         # Keep raw policy matches too, including literal Markdown punctuation.
         variants = [lines]
         if path.suffix.lower() in (".md", ".markdown"):
-            plain = "\n\n".join(
-                _EMPHASIS.sub(r"\2", paragraph) for paragraph in text.split("\n\n")
-            )
+            paragraphs = text.split("\n\n")
+            for index, paragraph in enumerate(paragraphs):
+                # Each pass removes paired delimiters only, exposing nested
+                # emphasis without consuming line breaks or identifier underscores.
+                while True:
+                    paragraph, count = _EMPHASIS.subn(r"\2", paragraph)
+                    if not count:
+                        break
+                paragraphs[index] = paragraph
+            plain = "\n\n".join(paragraphs)
             if plain != text:
                 variants.append(plain.split("\n"))
         findings = {}

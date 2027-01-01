@@ -450,6 +450,24 @@ def test_ineligible_or_stale_results_cannot_be_compared(money, policy, field, va
         NormalizedDisclosureMoney.model_validate_json(copied.model_dump_json())
 
 
+def test_conflicting_fx_for_same_currency_and_year(money, policy):
+    eur = normalize_disclosure_money(money, policy)
+    gbp_row = changed(money, currency="GBP", unit="GBP")
+    gbp = normalize_disclosure_money(gbp_row, policy)
+    earlier = normalize_disclosure_money(changed(gbp_row, fiscal_year=2019), policy)
+    assert money_values_are_comparable(eur, gbp)
+    assert money_values_are_comparable(earlier, gbp)
+
+    # Relabeling the EUR row preserves its arithmetic but contradicts the GBP quote.
+    payload = json.loads(eur.model_dump_json())
+    payload["as_reported"].update(currency="GBP", unit="GBP")
+    stale = NormalizedDisclosureMoney.model_validate_json(json.dumps(payload))
+    assert stale.normalized_amount == Decimal(2282000)
+    assert gbp.normalized_amount == Decimal(2565800)
+    assert not money_values_are_comparable(stale, gbp)
+    assert not money_values_are_comparable(gbp, stale)
+
+
 def test_missing_period_and_stale_scale_on_round_trip(money, policy):
     original = normalize_disclosure_money(money, policy)
     with pytest.raises(ValidationError):

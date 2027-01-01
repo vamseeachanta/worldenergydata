@@ -189,6 +189,20 @@ def test_markdown_emphasis_keeps_operator_block_and_line(tmp_path, text):
     assert "BLOCK memo.md:2" in result.stdout
 
 
+@pytest.mark.parametrize(
+    "text",
+    ["**Owner: _BP America_**", "**_Operator X_**", "**__Owner: _BP\nAmerica___**"],
+)
+def test_nested_emphasis_preserves_boundaries_and_line(tmp_path, text):
+    result = run_check(tmp_path, f"**_field_Hess_code_**\n{text}\n**_BP_**")
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == [
+        "BLOCK memo.md:2",
+        f"WARN memo.md:{2 + len(text.splitlines())}",
+        "Scanned 1 report files; BLOCK",
+    ]
+
+
 def test_aggregate_language_and_word_boundaries_pass(tmp_path):
     result = run_check(
         tmp_path, "Peer aggregate; oxygen; company analysis; operators overall."
@@ -658,6 +672,16 @@ def checker_module():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def test_scan_requires_directory_path_and_loaded_rules(tmp_path, checker_module):
+    (tmp_path / "memo.md").write_text("Operator X", encoding="utf-8")
+    with pytest.raises(TypeError):
+        checker_module.scan_reports(str(tmp_path), checker_module.load_rules(POLICY))
+    with pytest.raises(TypeError):
+        checker_module.scan_reports(tmp_path, "")
+    with pytest.raises(ValueError):
+        checker_module.scan_reports(tmp_path, [])
 
 
 @pytest.mark.parametrize("location", ["root", "nested"])

@@ -409,7 +409,11 @@ def money_values_are_comparable(
     left: NormalizedDisclosureMoney,
     right: NormalizedDisclosureMoney,
 ) -> bool:
-    """Require successful normalization and an identical declared economic basis."""
+    """Compare two strictly validated, normalized results on the same basis.
+
+    A policy has one FX rate per reported currency and fiscal year. Different
+    observations may use different rates. Invalid or incomplete inputs return False.
+    """
     # model_copy(update=...) bypasses validation, including on nested records.
     try:
         left = NormalizedDisclosureMoney.model_validate(left, strict=True)
@@ -423,4 +427,9 @@ def money_values_are_comparable(
         and left.fx_table_version == right.fx_table_version
         and left.policy_id == right.policy_id
         and left.comparison_key == right.comparison_key
+        and (
+            left.as_reported.currency != right.as_reported.currency
+            or left.as_reported.fiscal_year != right.as_reported.fiscal_year
+            or left.fx_rate == right.fx_rate
+        )
     )

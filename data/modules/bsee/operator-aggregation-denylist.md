@@ -116,8 +116,11 @@ another section in the same policy supplies rules.
 Every regular file under the report directory is read as UTF-8, including
 machine-readable sidecars. Linked inputs, unreadable or binary files, invalid
 policies, missing directories and empty directories produce an input error.
-HTML entities are decoded in `.html` and `.htm` files, retaining physical source
-line numbers. Other formats are scanned as text. Images, PDFs, names split by
+HTML entities are decoded in `.html` and `.htm` files. For `.md` and `.markdown`,
+the checker scans both the original text and a copy with paired emphasis
+removed within each paragraph, including nested emphasis. It preserves
+underscores within identifiers and reports physical source line numbers.
+Other formats are scanned as text. Images, PDFs, names split by
 HTML elements and multiply encoded content require separate review.
 The checker reports relative file locations and line numbers, without matched
 text, rule descriptions or source-list contents.
