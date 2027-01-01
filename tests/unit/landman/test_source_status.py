@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 import pytest
+from rich.text import Text
 from typer import BadParameter
 from typer.testing import CliRunner
 
@@ -74,30 +75,24 @@ def test_status_reports_decimal_megabytes(tmp_path):
     assert "10.00 MB" in result.output
 
 
-@pytest.mark.parametrize("existing_file", [True, False])
+@pytest.mark.parametrize("value", ["county.json", "missing", "", "  "])
 def test_status_requires_an_existing_directory_for_explicit_path(
-    tmp_path, existing_file
+    tmp_path, monkeypatch, value
 ):
-    path = tmp_path / "county.json"
-    if existing_file:
-        path.touch()
-    result = CliRunner().invoke(app, ["status", "--data-path", str(path)])
-    assert result.exit_code == 2, result.output
-    assert "No data files found" not in result.output
-
-
-@pytest.mark.parametrize("value", ["", "  "])
-def test_status_refuses_blank_path_without_scanning_cwd(tmp_path, monkeypatch, value):
     monkeypatch.chdir(tmp_path)
-    with (tmp_path / "unrelated").open("wb") as data:
+    with (tmp_path / "county.json").open("wb") as data:
         data.truncate(10_000_000)
-    if value:
+    if value.isspace():
         (tmp_path / value).mkdir(exist_ok=True)
     result = CliRunner().invoke(app, ["status", "--data-path", value])
     assert result.exit_code == 2, result.output
+    assert "No data files found" not in result.output
     assert "Data Directory" not in result.output
     assert "10.00 MB" not in result.output
 
+
+def test_status_allows_missing_default_cache(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     default = CliRunner().invoke(app, ["status"])
     assert default.exit_code == 0, default.output
     assert "No data files found" in default.output
@@ -125,8 +120,12 @@ def test_status_distinguishes_unreadable_and_empty_cache(tmp_path, monkeypatch, 
     monkeypatch.setattr(os, "scandir", deny_listing)
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 2, result.output
-    assert "--data-path" in result.output
-    assert "No data files found" not in result.output
+    # Typer can add separate ANSI styles to the dashes and the option name.
+    message = Text.from_ansi(result.output).plain
+    assert "--data-path" in message
+    assert "listing denied" in message
+    assert "No data files found" not in message
+    assert "Data Size" not in message
 
 
 def test_status_requires_boolean_verbose(tmp_path):

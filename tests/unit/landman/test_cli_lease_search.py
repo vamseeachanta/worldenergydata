@@ -16,7 +16,8 @@ import pytest
 from typer import BadParameter
 from typer.testing import CliRunner
 
-from worldenergydata.cli.commands.landman import _location_components, app
+from worldenergydata.cli.commands import landman
+from worldenergydata.cli.commands.landman import app
 
 _BASE = ["search", "-s", "TX", "-c", "MIDLAND", "-p", "fixture", "--type", "leases"]
 
@@ -124,7 +125,9 @@ def test_name_length_edges(option, name, code):
         (["--section", "12, Block 42, T-1-S"], True),
         (["--township", "1S"], True),
         (["--township", "T1S"], True),
+        (["--township", "T01S"], True),
         (["--township", "T-1-S"], True),
+        (["--section", "012", "--township", "01S"], True),
         (["--section", "12", "--township", "1S"], True),
         (["--section", "12", "--township", "2S"], False),
         (["--section", "12", "--range", "36E"], False),
@@ -134,9 +137,10 @@ def test_lease_location_components(tmp_path, filters, matches):
     out = tmp_path / "leases.json"
     result = _run(*filters, "--format", "json", "--output", str(out))
     assert result.exit_code == 0, result.output
-    leases = json.loads(out.read_text())["lease_records"]
+    data = json.loads(out.read_text())
     expected = ["SYN-TX-MIDLAND-L001"] if matches else []
-    assert [row["lease_id"] for row in leases] == expected
+    assert [row["lease_id"] for row in data["lease_records"]] == expected
+    assert data["total_records"] == len(expected)
 
 
 @pytest.mark.parametrize(
@@ -161,7 +165,9 @@ def test_padded_location_keeps_matching_lease(tmp_path, filters):
 
 
 def test_padded_record_components_match_unpadded_query():
-    assert _location_components("Section 010, Block 0020, T-001-S, R-036-E") == {
+    assert landman._location_components(
+        "Section 010, Block 0020, T-001-S, R-036-E"
+    ) == {
         "SECTION 10",
         "BLOCK 20",
         "T1S",
@@ -193,7 +199,7 @@ def test_padded_record_components_match_unpadded_query():
 )
 def test_location_components_require_fixture_text(description):
     with pytest.raises(BadParameter):
-        _location_components(description)
+        landman._location_components(description)
 
 
 @pytest.mark.parametrize("township", [" 1S ", "T-1-S", " t-1-s "])

@@ -714,7 +714,7 @@ U.S. mineral ownership, lease records, and BLM claims.
 |---------|--------|-------------|
 | `worldenergydata landman --help` | `bounded-safe` | Show available commands |
 | `worldenergydata landman search` | `data-required` | Live searches are unavailable. Use `--provider fixture` to search synthetic ownership or lease records offline. |
-| `worldenergydata landman status` | `bounded-safe` | Show provider availability and cache size in decimal MB. An explicit `--data-path` must name an existing directory. If a directory cannot be listed, status exits 2 without reporting a cache size. |
+| `worldenergydata landman status` | `bounded-safe` | Show provider availability and cache size in decimal MB. An explicit `--data-path` must name an existing, readable directory. Blank paths and directory listing errors exit 2 without reporting a size. The default cache may be absent. |
 | `worldenergydata landman county-info` | `fixture-only` | Show a county clerk's contact and search details |
 
 ```bash
@@ -728,17 +728,23 @@ worldenergydata landman search -s TX -c MIDLAND -p fixture --type leases --towns
 worldenergydata landman county-info --county "Midland" --state TX
 ```
 
-Omit the location filters for a county search. The fixture accepts a section
+With `--provider fixture`, use `--type leases` for leases. Both `--type ownership`
+and the default `--type all` search ownership. Omit the location filters for a
+county search. The fixture accepts a section
 number or a description such as `--section "12, Block 42, T-1-S"`. Township and
 range accept one to three digits followed by N or S and E or W, respectively.
 On separate township and range options, prefixes and hyphens are optional.
 Leading zeros do not affect matching. For example, `--township " 1S "`,
 `--township T-01-S` and `--section "012, Block 042, T-1-S"` all find the
-same Midland lease. All supplied components must match.
+same Midland lease. All supplied components must match. The assembled legal
+description, including the `Section ` prefix and separators, may contain up to
+1,000 characters.
 
 Use `--format json --output results.json` to save a search. A valid search
-with no matches saves an empty result. Invalid location filters fail before
-the search and leave the previous file intact. CSV is unsupported.
+with no matches saves an empty result. Invalid fixture filters and provider
+errors leave the previous file intact. The command replaces a regular file
+only after writing the complete JSON and preserves its permission bits.
+It writes directly to streams and symbolic links. CSV is unsupported.
 
 ---
 
