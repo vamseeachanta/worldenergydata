@@ -237,3 +237,23 @@ def test_cli_rejects_incompatible_options(arguments, monkeypatch):
     with pytest.raises(SystemExit):
         main()
     assert CSV.read_bytes() == before
+
+
+def test_query_redirect_preserves_utf8(tmp_path, monkeypatch):
+    source = tmp_path / "wind.csv"
+    source.write_text(
+        ",".join(COLUMNS) + "\nJapan,JPN,2023,offshore wind,15,1.25,"
+        "https://example.invalid/synthetic,風力発電\n",
+        encoding="utf-8",
+    )
+    output = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(output, encoding="cp1252"))
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["energy_mix", "query", "--input", str(source), "--generation-unit", "MWh"],
+    )
+    main()
+    (row,) = rows(output.getvalue())
+    assert row["citation"] == "風力発電"
+    assert row["generation_mwh"] == "1250"

@@ -19,6 +19,23 @@ it does not establish a pilot jurisdiction or represent a real prospect.
 The model covers one section with exactly 40 acres per quarter-quarter. Lots,
 irregular surveys and multi-section geometry require a subsequent extension.
 
+Supply `retrieved_at` as timestamp text with a date, a clock time and an
+explicit offset. Both `Z` and `z` mean UTC. Offset minutes must be 00–59
+([RFC 3339 §5.6](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.6)).
+The router rejects numeric epochs, missing zones and invalid offsets before
+writing either output. It checks leases on their source date and on the
+earliest calendar date any source states, each read in its own offset. Source
+identifiers never choose that date: `2026-01-02T00:00:00Z` and
+`2026-01-01T17:00:00-07:00` are one instant, and the screening date is
+1 January. `data_as_of` keeps that earliest instant. For an intersecting lease,
+a conflicting status leaves geometric coverage intact and makes both lease
+totals ambiguous. A status conflict on a lease known to lie outside the tract
+leaves both totals unchanged.
+
+Supply record areas as finite, nonnegative numbers in acres or hectares.
+The Python model accepts real numeric scalars, including NumPy integers.
+Booleans, dates, durations, complex numbers and masked values are invalid.
+
 The nominal cell area follows BLM, *Manual of Surveying Instructions* (2009),
 chapter III, paragraph 3-32, printed page 47
 ([public source](https://www.blm.gov/sites/default/files/Manual_Of_Surveying_Instructions_2009.pdf)).
@@ -27,8 +44,8 @@ The pilot fixes nominal cells at 40 acres; this does not establish surveyed area
 The hectare conversion uses the international acre, not the survey-foot acre:
 NIST *Handbook 44* (2026), Appendix C, **Units of Area**
 ([public source](https://www.nist.gov/document/2026-nist-handbook-44-appendix-c))
-gives 1 acre = 0.40468564224 hectares exactly. The implementation uses its
-rounded reciprocal. The existing fixture's 0.5-acre discrepancy tolerance is a
+provides the conversion basis. The implementation divides hectares by
+0.40468564224. The existing fixture's 0.5-acre discrepancy tolerance is a
 synthetic demonstration policy, not a statutory or survey acceptance limit.
 Live use requires validation of the acre definition, actual surveyed areas,
 record completeness and a justified tolerance; these are not established here.
@@ -80,6 +97,8 @@ The existing six-record demonstration remains 320 acres gross, 280 acres located
 coverage, 200 acres supported active leases, 80 acres expired leases and 40 acres
 without located records. Its unlocated record is a parcel, not a lease; its
 geometry and county/title coverage remain explicit gaps.
+
+## Continual improvement
 
 Live MLRS acquisition remains with issue 913. Arbitrary polygons, irregular lots,
 county title chains and a verified jurisdiction choice remain later slices.
