@@ -18,8 +18,14 @@ def test_drilling_population_and_cell_limits():
     stats = json.loads(STATS.read_text(encoding="utf-8"))
     assert data["status"] == "evaluated"
     assert stats["source"] == source.name
-    raw = next(f for f in data["source"]["files"] if f["file"] == data["source_file"])
-    assert stats["source_sha256"] == raw["sha256"]
+    manifest = json.loads(
+        (REPORTS / "incinv-manifest.json").read_text(encoding="utf-8")
+    )
+    assert data["source"] == manifest
+    assert data["source_file"] == "mv_acc_investigations.txt"
+    raw = next(f for f in manifest["files"] if f["file"] == data["source_file"])
+    assert stats["investigation_text_sha256"] == raw["sha256"]
+    assert "source_sha256" not in stats
     assert stats["downloaded_at"] == raw["downloaded_at"]
     assert stats["incinv_records"] == data["incinv_total_records"] == 2027
     with (REPORTS / "drilling-phase-values.csv").open(encoding="utf-8") as stream:
@@ -40,6 +46,13 @@ def test_drilling_population_and_cell_limits():
     assert years == data["drill_by_year"]
     assert sum(years.values()) == stats["drill_records"]
     assert sum(years[str(y)] for y in range(2017, 2025)) < MIN_CELL_SIZE
+
+
+def test_drilling_reports_explain_investigation_coverage():
+    for path in (MEMO, MEMO.with_suffix(".html")):
+        report = path.read_text(encoding="utf-8")
+        assert "BSEE investigates only some incidents" in report
+        assert "FY2007" not in report
 
 
 def test_drilling_memo_withholds_inference():

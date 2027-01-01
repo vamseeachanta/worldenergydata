@@ -1,6 +1,6 @@
 {
   "source": "drilling-hse-patterns-2026-07-05.json",
-  "source_sha256": "d11cbe0f72b393a976c1e3d58838031c7ecb8060fff9cabd9a7b4f3d4c8e5016",
+  "investigation_text_sha256": "d11cbe0f72b393a976c1e3d58838031c7ecb8060fff9cabd9a7b4f3d4c8e5016",
   "downloaded_at": "2026-10-22T10:44:30.516928Z",
   "incinv_records": 2027,
   "drill_records": 85,

@@ -8,9 +8,8 @@ The other two lack the measurements needed to define the comparisons.
 **Data as of: 2026-10-22** · [Statistics and test status](drilling-hse-patterns-2026-10-22-stats.json)
 · [Interactive charts for all DRILL records](drilling-hse-patterns-2026-07-05.html)
 
-> **Coverage gap.** BSEE investigates a subset of incidents. The separate
-> [WRK-012 audit](wrk012_hse_data_audit.md) found incomplete offshore incident
-> workbooks, including FY2007–2018. Neither series establishes complete coverage.
+> **Coverage.** BSEE investigates only some incidents, so these counts
+> are not a complete incident record. They cannot measure risk.
 > This engineering assessment makes no regulatory finding and reports only
 > aggregate counts, without operator, lease or well identifiers.
 
@@ -53,7 +52,8 @@ No test ran. A missing p-value says nothing about whether an association exists.
 
 The [aggregate file](drilling-hse-patterns-2026-07-05.json) retains its original
 filename. The [manifest](incinv-manifest.json) records the October download.
-The statistics file pins the SHA-256 of the extracted investigation text.
+In the statistics file, `source` names the aggregate JSON and
+`investigation_text_sha256` identifies the extracted `mv_acc_investigations.txt`.
 No source database was opened. The historical raw archive is unavailable for
 reclassification. This screen leaves the [original cohort decision](https://github.com/vamseeachanta/worldenergydata/issues/416#issuecomment-6873086751)
 open. Non-compliance notices (INC) require separate descriptive analysis and
