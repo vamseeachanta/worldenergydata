@@ -25,6 +25,7 @@ import httpx
 import yaml
 
 from worldenergydata.hse.monthly_refresh_fetch import (
+    PRODUCT_TOKEN,
     CitizenFetcher,
     FetchError,
     ListingParser,
@@ -199,8 +200,11 @@ def load_config(path: str | Path) -> RefreshConfig:
         not isinstance(agent, str)
         or not agent.strip()
         or any(ord(c) < 32 or ord(c) > 126 for c in agent)
+        or not PRODUCT_TOKEN.match(agent)
     ):
-        raise ValueError("user_agent must be non-empty printable ASCII")
+        raise ValueError(
+            "user_agent must be printable ASCII starting with a product token"
+        )
     if not isinstance(value["sources"], list) or not value["sources"]:
         raise ValueError("sources must be a non-empty list")
     sources = tuple(_source(row) for row in value["sources"])

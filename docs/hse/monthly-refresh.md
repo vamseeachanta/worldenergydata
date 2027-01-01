@@ -55,10 +55,22 @@ class entries contain one token each.
 ## Access rules
 
 Before a data request to an origin, the runner reads its HTTPS `robots.txt`
-with the configured identity. Scrapy's Protego parser checks the request path
-and query without the fragment, including after redirects. Permission for
-`index.html` does not grant access to its parent directory. A matching
-prohibition prevents the request.
+with the configured identity and applies [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html)
+itself, before each request and after each redirect:
+
+- The group is chosen by the identity's product token, the leading run of
+  letters, `_` and `-` (`worldenergydata-hse-refresh`), compared without case.
+  Words in the contact URL never select a group. Groups naming the same token
+  are merged; without one, the `*` groups apply. The loader refuses an identity
+  that does not start with a product token.
+- Rules are compared with the path and query, without the fragment. `*`
+  matches any characters and a final `$` anchors the end of the query too.
+- Both the request and each rule decode percent-encoded unreserved characters
+  (`%5F` is `_`) and encode non-ASCII ones as UTF-8. Encoded reserved
+  characters such as `%26` stay distinct from `&`.
+- The longest matching rule wins and Allow wins a tie. Permission for
+  `index.html` does not grant its parent directory. A matching prohibition
+  prevents the request.
 
 HTTP 401, 403 or 429 on robots blocks that origin. Other
 4xx robots responses allow collection. Network errors and 5xx responses prevent

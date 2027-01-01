@@ -18,7 +18,6 @@ from typing import Any
 from urllib.parse import unquote, urljoin, urlsplit
 
 import httpx
-from scrapy.robotstxt import ProtegoRobotParser
 
 
 def file_record(
@@ -81,6 +80,89 @@ def url_filename(url: str, expect: str) -> str:
     ):
         raise ValueError("URL filename is unsafe or reserved")
     return name
+
+
+# RFC 9309 robots matching. A product token has only letters, "_" and "-"
+# (section 2.2.1); the loader requires the configured identity to start with one.
+PRODUCT_TOKEN = re.compile(r"[A-Za-z_-]+(?=/|\s|$)")
+_UNRESERVED = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+)
+
+
+def _normalize_octets(text: str) -> str:
+    """Decode percent-encoded unreserved characters and encode non-ASCII ones.
+
+    RFC 3986 section 6.2.2 equivalence: other escapes keep their meaning, with
+    upper-case hex, so an encoded reserved character stays distinct.
+    """
+    out, i = [], 0
+    while i < len(text):
+        c = text[i]
+        if c == "%" and re.fullmatch(r"[0-9A-Fa-f]{2}", text[i + 1 : i + 3]):
+            decoded = chr(int(text[i + 1 : i + 3], 16))
+            out.append(decoded if decoded in _UNRESERVED else text[i : i + 3].upper())
+            i += 3
+            continue
+        if ord(c) > 126 or ord(c) < 33:
+            out.extend(f"%{b:02X}" for b in c.encode("utf-8"))
+        else:
+            out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _robots_groups(policy: bytes, token: str) -> list[tuple[bool, str]]:
+    """Return (allow, pattern) rules of the groups naming token, else of "*"."""
+    groups: list[tuple[set[str], list[tuple[bool, str]]]] = []
+    agents: set[str] | None = None
+    for line in policy.decode("utf-8-sig", errors="replace").splitlines():
+        key, sep, value = line.partition("#")[0].partition(":")
+        key, value = key.strip().lower(), value.strip()
+        if not sep:
+            continue
+        if key == "user-agent":
+            if agents is None:
+                agents = set()
+                groups.append((agents, []))
+            name = PRODUCT_TOKEN.match(value)
+            agents.add("*" if value == "*" else name.group().lower() if name else "")
+        elif key in {"allow", "disallow"} and groups:
+            agents = None
+            if value:
+                groups[-1][1].append((key == "allow", value))
+    for name in (token.lower(), "*"):
+        rules = [rule for names, group in groups if name in names for rule in group]
+        if any(name in names for names, _ in groups):
+            return rules
+    return []
+
+
+def robots_allowed(policy: bytes, user_agent: str, url: str) -> bool:
+    """Apply RFC 9309: the longest matching rule wins and Allow wins a tie.
+
+    Accepts fetched robots bytes, a configured identity beginning with a
+    product token, and a URL accepted by validate_url. The path and query are
+    compared after the fragment is dropped; "*" matches any octets and a final
+    "$" anchors the end, after any query.
+    """
+    validate_url(url)
+    token = PRODUCT_TOKEN.match(user_agent) if isinstance(user_agent, str) else None
+    if not isinstance(policy, bytes) or token is None:
+        raise ValueError("expected robots bytes and a product token")
+    parts = urlsplit(url.partition("#")[0])
+    target = parts.path or "/"
+    if "?" in url.partition("#")[0]:
+        target += "?" + parts.query
+    target = _normalize_octets(target)
+    best: tuple[int, bool] = (-1, True)
+    for allow, raw in _robots_groups(policy, token.group()):
+        anchored = raw.endswith("$")
+        pattern = _normalize_octets(raw[:-1] if anchored else raw)
+        regex = ".*".join(re.escape(piece) for piece in pattern.split("*"))
+        if re.match(regex + (r"\Z" if anchored else ""), target):
+            best = max(best, (len(pattern) + anchored, allow))
+    return best[1]
 
 
 class FetchError(Exception):
@@ -181,20 +263,7 @@ class CitizenFetcher:
         if policy is None:
             return
 
-        # Protego also grants the parent directory for an Allow ending in
-        # /index.html. For a directory request, omit those file permissions.
-        # Keep the empty directive so adjacent user-agent groups stay separate.
-        if target.path.endswith("/") and not target.query:
-            lines = policy.decode("utf-8-sig", errors="ignore").splitlines()
-            for i, line in enumerate(lines):
-                rule = line.partition("#")[0].strip()
-                if unquote(rule).endswith("/index.html") and re.match(
-                    r"(?i)^allow[\s:]", rule
-                ):
-                    lines[i] = "Allow:"
-            policy = "\n".join(lines).encode()
-        parser = ProtegoRobotParser(policy, spider=None)
-        if not parser.allowed(str(target), self.user_agent):
+        if not robots_allowed(policy, self.user_agent, str(target)):
             raise FetchError(
                 "disallowed_by_robots", f"disallowed by {origin}/robots.txt", url
             )

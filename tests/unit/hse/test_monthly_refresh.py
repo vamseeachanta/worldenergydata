@@ -1422,3 +1422,147 @@ def test_well_formed_quoting_passes_investigation_check(body):
         _investigations_zip(body), "zip", require_investigations=True
     )
     assert len(members) == 1
+
+
+MAIB = (
+    "https://www.gov.uk/api/search.json?filter_format=maib_report&count=1500"
+    "&order=-public_timestamp&fields=title,link,public_timestamp,description"
+)
+SHIPPED_UA = (
+    "worldenergydata-hse-refresh/1 (+https://github.com/vamseeachanta/worldenergydata)"
+)
+
+
+def _robots_case(tmp_path, rules, url=MAIB, agent=UA):
+    requested = []
+
+    def handle(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text=rules)
+        requested.append(str(request.url))
+        return httpx.Response(200, json={"results": []})
+
+    path = config_file(tmp_path, source(id="uk_maib_reports", expect="json", urls=[url]))
+    text = path.read_text(encoding="utf-8").replace(UA, agent)
+    path.write_text(text, encoding="utf-8")
+    with httpx.Client(transport=httpx.MockTransport(handle)) as client:
+        result = run_refresh(
+            load_config(path),
+            tmp_path / "output",
+            client=client,
+            now=NOW,
+            sleep=lambda _: None,
+        )
+    published = (tmp_path / "output/uk_maib_reports/latest.json").exists()
+    return requested, result, published
+
+
+@pytest.mark.parametrize(
+    "rule,allowed",
+    [
+        ("Disallow: /api/search.json?filter_format=maib_report*$", False),
+        ("Disallow: " + MAIB.removeprefix("https://www.gov.uk") + "$", False),
+        ("Disallow: /api/search.json?filter_format=maib_report$", True),
+        ("Disallow: /api/search.json?count=1500*$", True),
+    ],
+)
+def test_robots_end_anchor_after_query(tmp_path, rule, allowed):
+    rules = f"User-agent: *\nDisallow: /api/\nAllow: /api/search.json\n{rule}\n"
+    requested, result, published = _robots_case(tmp_path, rules)
+    assert (len(requested), published) == ((1, True) if allowed else (0, False))
+    assert result["required_failures"] == ([] if allowed else ["uk_maib_reports"])
+
+
+@pytest.mark.parametrize(
+    "url_text,rule_text",
+    [("maib%5Freport", "maib_report"), ("maib_report", "maib%5Freport"),
+     ("maib%5freport", "maib%5Freport"), ("%6Daib_report", "maib_report")],
+)
+def test_robots_decode_unreserved_query_characters(tmp_path, url_text, rule_text):
+    url = MAIB.replace("maib_report", url_text)
+    rules = f"User-agent: *\nDisallow: /api/search.json?filter_format={rule_text}\n"
+    requested, result, published = _robots_case(tmp_path, rules, url)
+    assert (requested, published) == ([], False)
+    assert result["counts"] == {"disallowed_by_robots": 1}
+
+
+def test_robots_reserved_encoding_stays_distinct(tmp_path):
+    # %26 is a reserved "&", so it must not match a literal "&" rule.
+    rules = "User-agent: *\nDisallow: /api/search.json?filter_format=maib_report%26\n"
+    requested, _, published = _robots_case(tmp_path, rules)
+    assert (len(requested), published) == (1, True)
+
+
+@pytest.mark.parametrize(
+    "group,allowed",
+    [
+        ("User-agent: GitHub\nAllow: /", False),
+        ("User-agent: OtherBot\nAllow: /", False),
+        ("User-agent: vamseeachanta\nAllow: /", False),
+        ("User-agent: WorldEnergyData-HSE-Refresh\nAllow: /", True),
+        ("User-agent: worldenergydata-hse-refresh/2.0\nAllow: /", True),
+        ("User-agent: worldenergydata\nAllow: /", False),
+    ],
+)
+def test_robots_group_matches_product_token_only(tmp_path, group, allowed):
+    rules = f"User-agent: *\nDisallow: /api/\n\n{group}\n"
+    requested, result, published = _robots_case(tmp_path, rules, agent=SHIPPED_UA)
+    assert (len(requested), published) == ((1, True) if allowed else (0, False))
+    assert result["counts"] == {("success" if allowed else "disallowed_by_robots"): 1}
+
+
+def test_robots_merges_groups_for_one_token(tmp_path):
+    rules = (
+        "User-agent: worldenergydata-hse-refresh\nAllow: /\n\n"
+        "User-agent: *\nAllow: /api/\n\n"
+        "User-agent: worldenergydata-hse-refresh\nDisallow: /api/search.json\n"
+    )
+    requested, _, published = _robots_case(tmp_path, rules, agent=SHIPPED_UA)
+    assert (requested, published) == ([], False)
+
+
+@pytest.mark.parametrize(
+    "agent",
+    ["/1 (+https://example.org)", "bot2/1", "(bot)", "bot.name/1"],
+)
+def test_user_agent_needs_product_token(tmp_path, agent):
+    path = config_file(tmp_path)
+    path.write_text(path.read_text().replace(UA, agent), encoding="utf-8")
+    with pytest.raises(ValueError, match="user_agent"):
+        load_config(path)
+
+
+BAD_INPUTS = [
+    None, True, np.bool_(True), np.int32(1), float("nan"), 1 + 2j,
+    timedelta(1), np.timedelta64(1, "D"), datetime(2026, 1, 1),
+    np.ma.masked, "", "not a url", "http://example.org/x",
+]
+
+
+@pytest.mark.parametrize("bad", BAD_INPUTS)
+@pytest.mark.parametrize("position", [0, 1, 2])
+def test_robots_allowed_refuses_malformed_inputs(bad, position):
+    from worldenergydata.hse.monthly_refresh_fetch import robots_allowed
+
+    args = [b"User-agent: *\nAllow: /\n", UA, "https://example.org/x"]
+    if position == 0 and bad == "":
+        bad = "text"  # robots rules must be bytes, so any text is refused
+    if position == 1 and bad == "not a url":
+        bad = "9bot/1"  # "not a url" starts with the valid token "not"
+    args[position] = bad
+    with pytest.raises(ValueError):
+        robots_allowed(*args)
+
+
+def test_robots_allowed_rules_without_a_group_and_other_records():
+    from worldenergydata.hse.monthly_refresh_fetch import robots_allowed
+
+    url = "https://example.org/a/b.zip?x=1#frag"
+    assert robots_allowed(b"Disallow: /\n", UA, url)
+    policy = b"User-agent: *\nCrawl-delay: 5\nUser-agent: other\nDisallow: /a/\n"
+    assert not robots_allowed(policy, UA, url)
+    assert robots_allowed(b"User-agent: *\nDisallow:\n", UA, url)
+    assert not robots_allowed(b"User-agent: *\nDisallow: /a/b.zip?x=1$\n", UA, url)
+    assert robots_allowed(b"User-agent: *\nDisallow: /a/b.zip$\n", UA, url)
+    cafe = "https://example.org/caf\u00e9"
+    assert not robots_allowed(b"User-agent: *\nDisallow: /caf%C3%A9\n", UA, cafe)
