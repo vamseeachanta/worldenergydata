@@ -428,10 +428,18 @@ def find_analogs(
 
     Raises:
         ValueError: No criterion supplied, both ``water_depth_m`` and
-            ``water_depth_class`` supplied, non-positive ``water_depth_m``,
-            unknown ``water_depth_class``/``status``, non-positive ``limit``,
+            ``water_depth_class`` supplied, blank text criteria, invalid ``water_depth_m``,
+            unknown ``water_depth_class``/``status``, invalid ``limit``,
             or an invalid weights file.
     """
+    for field, value in (
+        ("region", region),
+        ("water_depth_class", water_depth_class),
+        ("development_system", development_system),
+        ("status", status),
+    ):
+        if value is not None and (not isinstance(value, str) or not _norm(value)):
+            raise ValueError(f"{field} must be a non-blank string")
     if all(
         arg is None
         for arg in (
@@ -454,7 +462,12 @@ def find_analogs(
     query_depth_ft: Optional[float] = None
     query_class: Optional[str] = water_depth_class
     if water_depth_m is not None:
-        if not isinstance(water_depth_m, (int, float)) or water_depth_m <= 0:
+        if (
+            isinstance(water_depth_m, bool)
+            or not isinstance(water_depth_m, (int, float))
+            or not math.isfinite(water_depth_m)
+            or water_depth_m <= 0
+        ):
             raise ValueError(
                 f"water_depth_m must be a positive number, got {water_depth_m!r}"
             )
@@ -476,7 +489,9 @@ def find_analogs(
             raise ValueError(
                 f"Unknown status {status!r} (expected one of {sorted(VALID_STATUSES)})"
             )
-    if limit is not None and limit <= 0:
+    if limit is not None and (
+        isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0
+    ):
         raise ValueError(f"limit must be a positive integer, got {limit!r}")
 
     weights_cfg = load_analog_weights(path=weights_path)

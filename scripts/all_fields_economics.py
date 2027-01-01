@@ -17,22 +17,21 @@ import yaml
 REPO = Path(__file__).resolve().parents[1]            # worktree: config + outputs
 MAIN = Path("/mnt/local-analysis/worldenergydata")    # main checkout: gitignored .bin OGOR data
 import sys; sys.path.insert(0, str(MAIN / "src"))
+from worldenergydata.bsee.analysis.annual_duration_summary import _integer
+from worldenergydata.bsee.data.ogor import read_ogor_history
+
 BIN_DIR = MAIN / "data/modules/bsee/bin/historical_production_yearly"
-COLS = ["LEASE_NUMBER","COMPLETION_NAME","PRODUCTION_DATE","DAYS_ON_PROD","PRODUCT_CODE",
-        "MON_O_PROD_VOL","MON_G_PROD_VOL","MON_WTR_PROD_VOL","API_WELL_NUMBER","WELL_STAT_CD",
-        "AREA_CODE_BLOCK_NUM","OPERATOR_NUM","SORT_NAME","BOEM_FIELD","INJECTION_VOLUME",
-        "PROD_INTERVAL_CD","FIRST_PROD_DATE","UNIT_AGT_NUMBER","UNIT_ALOC_SUFFIX"]
 DISC, ROYALTY = 0.10, 0.1875
 V30_END = "2025-05-31"
 
-def _read_bin_year(year):
+
+def _read_bin_year(year: int) -> pd.DataFrame | None:
+    """Read a Python or NumPy integer year from the local V30 cache."""
+    year = _integer(year, "year")
     fn = "ogoradelimit.bin" if year == 2025 else f"ogora{year}delimit.bin"
-    p = BIN_DIR / fn
-    if not p.exists(): return None
-    raw = pd.read_pickle(p); lost = list(raw.columns)
-    body = raw.copy(); body.columns = range(body.shape[1])
-    df = pd.concat([pd.DataFrame([lost], columns=range(body.shape[1])), body], ignore_index=True)
-    df.columns = COLS[: df.shape[1]]; return df
+    path = BIN_DIR / fn
+    return read_ogor_history(path) if path.exists() else None
+
 
 def load_ogor(start=2000, end=2025):
     frames = [d for y in range(start, end + 1) if (d := _read_bin_year(y)) is not None]

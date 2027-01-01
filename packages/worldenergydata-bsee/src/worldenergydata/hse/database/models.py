@@ -29,12 +29,14 @@ class HSEIncident(Base):
     under 30 CFR 250.188 regulations for Gulf of Mexico operations.
 
     Incident Types:
-        - injury: Personnel injuries requiring medical treatment
+        - unknown: Reported event does not establish an incident type
+        - injury: Reported personnel injury
         - spill: Oil, gas, or chemical spills to environment
         - equipment_failure: Critical equipment failures (BOP, cranes, safety systems)
         - violation: Regulatory violations (Incidents of Non-Compliance)
 
     Severity Levels:
+        - unknown: Reported event does not establish severity
         - fatality: Incident resulted in death
         - lost_time: Injury requiring time away from work
         - recordable: OSHA recordable injury
@@ -69,6 +71,7 @@ class HSEIncident(Base):
             "spill",
             "equipment_failure",
             "violation",
+            "unknown",
             name="incident_type_enum",
         ),
         nullable=False,
@@ -80,6 +83,7 @@ class HSEIncident(Base):
             "recordable",
             "near_miss",
             "minor",
+            "unknown",
             name="severity_enum",
         ),
         nullable=False,

@@ -53,6 +53,19 @@ def test_case_matches_closed_form(case):
         )
 
 
+def test_annual_mirr_counts_leading_and_trailing_zero_years():
+    out = mcp_tool(
+        {
+            "cashflows": [0, -100, 120, 0],
+            "discount_rate_annual": 0.10,
+            "period": "annual",
+        }
+    )
+    expected = (120 * 1.1 / (100 / 1.1)) ** (1 / 3) - 1
+    assert out["result"]["mirr_per_year"] == pytest.approx(expected)
+    assert "trimmed" not in out["conventions"]["mirr"]
+
+
 def test_issue_case_npv_zero_and_mirr_not_compounded_twice():
     out = mcp_tool(
         {"cashflows": [-1000, 1100], "discount_rate_annual": 0.10, "period": "annual"}

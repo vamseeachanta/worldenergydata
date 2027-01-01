@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 from build_article import PAGE
-from count_interventions import report_years
+from count_interventions import read_war_crosscheck, report_years
 from report_text import (
     abandonment_split,
     check_selection,
@@ -127,10 +127,13 @@ Reconciliation with the permit counts over {life["window"]} ([CSV](output/life_c
 
 
 def weekly_report_section(out, summary, first, last):
-    path = out / "war_duration_crosscheck.csv"
-    if path.is_file() != ("war_rows" in summary):
-        raise ValueError("WAR cross-check table does not match this run's WAR read")
-    if "war_rows" not in summary:
+    """Report a run directory and summary dictionary for inclusive integer years."""
+    if not all(pd.api.types.is_integer(y) for y in (first, last)) or not (
+        1 <= first <= last <= 9999
+    ):
+        raise ValueError("expected ordered calendar years")
+    war = read_war_crosscheck(out, summary)
+    if war is None:
         return "The weekly-report cross-check was unavailable for this snapshot."
     if not summary["proxy_episodes"]:
         # An archive without a qualifying episode leaves a table without columns.
@@ -138,7 +141,15 @@ def weekly_report_section(out, summary, first, last):
             "The weekly-report archive was read, but no interval qualified as a "
             f"proxy episode in {first}–{last}, so there is no cross-check table."
         )
-    war = pd.read_csv(path)
+    if not summary.get("war_calendar_days"):
+        return (
+            "**Weekly-report duration results withdrawn.** The archived weekly CSV "
+            "and episode count in the summary split adjacent days when report times "
+            "differed. Rebuild from the matching archives with calendar-day endpoints "
+            "before using those figures. New runs record the weekly CSV SHA-256 in "
+            "the summary. Verification and publication check that digest and reconcile "
+            "raw-code counts with each band total and the overall episode count."
+        )
     deepest_wo = war.loc[
         war.band.eq(BANDS[3]) & war.raw_war_code.eq("WO"), "median_days"
     ]
@@ -289,6 +300,8 @@ def main(pr_body=None, test_result="not run", out=OUT, readme=ROOT / "README.md"
         )
         for event in ["well work", "permanent abandonment"]
     }
+    fraction = s["events_with_depth_fraction"]
+    depth_coverage = f"{fraction:.1%}" if fraction is not None else "unknown"
     weekly_report = weekly_report_section(out, s, first, last)
     shares = shares[shares.period.astype(str).eq(str(last))]
     categories = [
@@ -401,9 +414,10 @@ The collection owner is worldenergydata; the catalog source ID is `bsee-data-cen
 
 ## Method
 
+- Approval and weekly report timestamps keep the written calendar day, including compact timestamps and clocks before the date. Time zones and offsets never shift a record to another day. A clock without a complete date is treated as missing.
 - **ASSUMED - to be confirmed:** every APM main row represents an approved permit. `ACC_STATUS_DATE` is used as its approval date, consistent with the [query's Approved Date column](https://www.data.bsee.gov/Well/eWellAPM/Default.aspx); a separate approval-status field is absent. Counts require a valid date. Deduplication on `SN_APM` removes {s["duplicate_apm_rows_removed"]} repeated rows; conflicting API/date/primary-code identities fail. Different submission IDs remain separate, including repeated approvals for one well. Resubmittals and suboperations are not extra events.
 - Gulf selection uses Borehole `REGION_CODE=G`, at API12 then API10; a G-prefixed lease is a fallback only for unmatched records. Matched non-G regions cannot be overridden. API normalisation uses the existing leaf utility and retains only 10- or 12-digit identifiers.
-- Depth in feet is multiplied by exactly 0.3048. Bands are under 100 m, 100 to under 500 m, 500 to under 1,500 m, and 1,500 m and deeper; an edge enters the deeper band. Event depth uses a unique finite nonnegative API12 value then a unique API10 fallback; ambiguity remains **no depth**. Included events have {s["events_with_depth_fraction"]:.1%} depth coverage. No-depth rows are retained in CSVs and omitted from chart legends when event counts are zero.
+- Depth in feet is multiplied by exactly 0.3048. Bands are under 100 m, 100 to under 500 m, 500 to under 1,500 m, and 1,500 m and deeper; an edge enters the deeper band. Event depth uses a unique finite nonnegative API12 value then a unique API10 fallback; ambiguity remains **no depth**. Included events have {depth_coverage} depth coverage. No-depth rows are retained in CSVs and omitted from chart legends when event counts are zero.
 - WORKOVER and COMP with ZONE form workover/recompletion; ENHANCE forms production enhancement; OTHER, INFORM and UTIL form other well work. ABANDON with PERMABAN is permanent (takes precedence over TEMPABAN), otherwise TEMPABAN is temporary, otherwise unspecified. The three abandonment groups are counted together for rates, but cost applies to permanent abandonment only. Information and utility permits do not establish rig work.
 - PLUGBACK (the source's Plugback To Sidetrack/Bypass), primary new-hole codes and narrow explicit new-hole narratives are excluded. Current ST/BP status is never used to exclude historical approvals. COMP without ZONE is excluded. Narrative screening does not establish exhaustive capture of drilling descriptions. [Primary mapping](output/code_mapping.csv), [suboperations](output/suboperation_mapping.csv) and [exclusion audit](output/exclusion_audit.csv) retain the classification evidence.
 - **Standing stock is rebuilt per API10 over all bores**, with CNL (cancelled) bores dropped before both first-spud and status evaluation. A well enters on its first non-cancelled spud date. ST and BP bores are superseded and cannot by themselves keep a well alive. A well leaves when every non-superseded bore is PA with a known status date on or before the stock date; the removal date is the latest of those PA dates. Any live terminal bore retains the well. A well with no non-superseded bore is retained as **assumed standing**, rather than treating the empty terminal set as proof of abandonment. A missing status date on any terminal bore also retains the well and is counted as assumed standing. Spud and status cutoffs are inclusive.
@@ -463,7 +477,7 @@ The permit's own `EST_OPERATION_DAYS` medians are the **operator's estimate on t
 - **Deepwater dry-tree platform permanent abandonment** uses the **published** Table 8-4, p. 8-15 (PDF p. 146), final-column totals: USD 734,356 / 987,262 / 1,374,570 per well at 1,700 / 3,000 / 5,000 ft, respectively (USD **0.73 / 0.99 / 1.4 million** at two significant figures). These are 60-well campaign totals normalised per well and include work provision, engineering, weather and shared mobilisation. They are depth anchors, not statistical low/base/high outcomes. A cited deepwater dry-tree well-work basis is not established, so that row is **not priced**. Dry-tree conductor removal is separate.
 - TAP-738 section 8.3.2.3, p. 8-18 (PDF p. 149), gives the drillship/semisubmersible total spread as USD 674,600/day. **Rig mobilisation is excluded**, rather than assumed free. Subsea permanent-abandonment durations follow approximate graphic readings of Figure 8-9, p. 8-19. The 3,000-ft row uses 17 days (MODU leaving the wellhead) and 19 days (MODU) at 3,000 ft for low and base, and 23 days, the MODU reading at **6,000 ft**, for high. The deeper row uses 21 and 23 days at 6,000 ft and 27 days at 9,000 ft. These cases do not classify every approval at those depths. Beyond the 9,000-ft anchor, cost applicability is not established.
 - The well-work duration labels are **median 7 days / midpoint 10.5 days / two weeks 14 days**. The [BOEM Gulf EIS 2016-018](https://www.boem.gov/sites/default/files/environmental-stewardship/Environmental-Assessment/NEPA/BOEM-EIS-2016-018-v1.pdf), section 3.1.3.5, p. 3-37 (PDF p. 163), reports a Gulf median of 7 days with a range from 1 day to several months. [BOEM MAG-PLAN Alaska update](https://espis.boem.gov/final%20reports/5179.pdf), 2012, section 3.5.5.4, p. 108 (PDF p. 117), provides one to two weeks; 10.5 days is its arithmetic midpoint. These are transferred duration scenarios, **not a spread of observed outcomes**. The midpoint retains its half day to avoid changing the arithmetic; other reported duration summaries use integer days.
-- [BSEE Pacific cost update, vol. 2](https://www.bsee.gov/sites/bsee.gov/files/technology-assessment-program-tap/735ab.pdf), 2015, Appendix 2, p. A-2 (PDF p. 5), provides 3, 4, 5 and 8 trouble-free rigless days per well. The 3 / 4 / 8-day selections are scenario inputs; transfer to casing jacks is an assumption. The duration scenarios come from the cited studies.
+- [BSEE Pacific cost update, vol. 2](https://www.bsee.gov/sites/bsee.gov/files/technology-assessment-program-tap/735ab.pdf), 2015, Appendix 2, p. A-2 (PDF p. 5), assigns 3, 4, 5 and 8 rigless days per well by complexity. The 3 / 4 / 8-day selections are scenario inputs; transfer to casing jacks is an assumption. The duration scenarios come from the cited studies.
 
 Every numeric input and its citation are retained in [cost_basis.yml](cost_basis.yml), generated by [build_cost_basis.py](build_cost_basis.py). [Full-precision costs](output/cost_table.csv) and [published comparisons](output/published_pa_comparators.csv) retain the arithmetic. The subsea comparator for 500–1,500 m is Figure 8-10's **3,000-ft (914-m) point**, about **USD 13 million** at two significant figures; the 1,000-ft point is outside that band and is not used. The 6,000/9,000-ft comparator is about USD 16 / 19 million. The rigless published total is USD 0.34–0.42 million per well. Published totals include their stated allowances and campaign assumptions and are not equal to the simpler spread scenarios. [Citation receipts](output/cost_source_manifest.json) retain source URLs and PDF digests; a 2015 study rehosted later remains a 2015 dollar basis.
 
@@ -505,12 +519,16 @@ Result: **{test_result}**. Tests cover all-bore stock, date boundaries, cancelle
 PNG width is 2,160 pixels; SVG versions are retained. Footers identify the raw files and date on activity figures and the four cost studies on the cost figure.
 
 {charts}
+
+## Continual improvement
+
+Retain the matching raw archives with each snapshot so future readers can reproduce the weekly durations.
 """
     readme.write_text(note, encoding="utf-8", newline="\n")
     if pr_body:
         weekly_status = (
             "The README includes the weekly-report duration cross-check."
-            if "war_rows" in s
+            if s.get("war_calendar_days")
             else weekly_report
         )
         body = f"""## What this adds

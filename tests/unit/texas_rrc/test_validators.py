@@ -1,5 +1,10 @@
 """Tests for Texas RRC data validators."""
 
+from datetime import datetime, timedelta
+
+import numpy as np
+import pytest
+
 from worldenergydata.texas_rrc.validators import (
     TexasDataValidator,
     is_valid_texas_api_number,
@@ -23,6 +28,31 @@ class TestValidateAPINumber:
     def test_valid_without_dashes(self):
         valid, err = self.v.validate_api_number("4212345678")
         assert valid is True
+
+    @pytest.mark.parametrize("api", ["42-600-1234５", "42６0012345"])
+    def test_offshore_digits_must_be_ascii(self, api):
+        assert not self.v.validate_api_number(api)[0]
+        assert not self.v.validate_permit_data({"api_number": api})[0]
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            True,
+            np.bool_(False),
+            np.ma.masked,
+            np.nan,
+            None,
+            np.int32(42),
+            timedelta(days=1),
+            np.timedelta64(1, "D"),
+            datetime(2025, 1, 1),
+            np.datetime64("2025-01-01"),
+            42 + 1j,
+        ],
+    )
+    def test_non_text_api_is_invalid(self, value):
+        valid, error = self.v.validate_api_number(value)
+        assert valid is False and error == "API number must be text"
 
     def test_invalid_state_code(self):
         valid, err = self.v.validate_api_number("99-123-45678")
@@ -271,6 +301,11 @@ class TestValidateWellData:
         }
         valid, errors = self.v.validate_well_data(data)
         assert valid is True
+
+    def test_month_only_completion_is_rejected(self):
+        valid, errors = self.v.validate_well_data({"completion_date": "2023-02"})
+        assert valid is False
+        assert errors[0].startswith("Completion date:")
 
     def test_invalid_api(self):
         data = {"api_number": "INVALID"}

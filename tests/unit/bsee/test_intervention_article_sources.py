@@ -1,4 +1,4 @@
-"""Keep the article's historical replay tied to the four published archives."""
+"""Keep the intervention articles tied to their published code and archives."""
 
 import hashlib
 import json
@@ -34,6 +34,27 @@ def test_prompt_checksums_match_published_receipts():
     assert article_checksums() == {
         row["name"]: row["sha256"] for row in receipts if row["status"] == "downloaded"
     }
+
+
+def test_revision_four_code_pin_matches_published_receipt():
+    """Check the code pin even in a checkout without the historical Git objects."""
+    pin = "84fb8fdd332b2a04c01c683efe7cad5c0260370e"
+    folder = "examples/bsee/interventions_by_depth"
+    page = (OUTPUT.parent / "article/gom-well-interventions-r4.html").read_text(
+        encoding="utf-8"
+    )
+    assert re.findall(r"repository at commit ([^,]+), folder " + folder, page) == [pin]
+    study = f"https://github.com/vamseeachanta/worldenergydata/tree/{pin}/{folder}"
+    assert page.count(f'href="{study}"') == 2
+
+    # SHA-256 of output/verification.json fetched from GitHub at this commit.
+    receipt = (OUTPUT / "verification.json").read_bytes()
+    assert hashlib.sha256(receipt).hexdigest() == (
+        "03dddc7fbce8effadd4baf58061c70576ecea92099fc10f5b0d5065ca5fc4be9"
+    )
+    builder = f"{folder}/build_article.py"
+    expected = json.loads(receipt)["code_and_basis_sha256"][builder]
+    assert hashlib.sha256((ROOT / builder).read_bytes()).hexdigest() == expected
 
 
 @pytest.mark.parametrize("name", NAMES)

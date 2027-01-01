@@ -1,10 +1,10 @@
 {
   "module": "offshore_assets",
-  "generated_at": "2026-12-16T15:56:39.964225+00:00",
+  "generated_at": "2026-12-27T17:19:20.693054+00:00",
   "last_refresh": null,
   "record_count": null,
   "file_count": 20,
-  "total_size_bytes": 49874,
+  "total_size_bytes": 49999,
   "source_url": null,
   "format": ".csv,.md,.yaml",
   "has_external_data": false,
@@ -128,8 +128,8 @@
     {
       "name": "schema.yaml",
       "path": "schema.yaml",
-      "size_bytes": 27356,
-      "modified": "2026-12-16"
+      "size_bytes": 27481,
+      "modified": "2026-12-27"
     }
   ],
   "files_truncated": false,

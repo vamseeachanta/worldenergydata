@@ -1,41 +1,44 @@
 # ABOUTME: Build the BSEE-matched FDP portfolio — engine recommendation vs as-built.
-# ABOUTME: Issue #567 — crosswalk→FieldConcept, host-enriched, probe-blind recommend.
+# ABOUTME: Issue #567 — correct satellite labels and score blind recommendations.
 """
 worldenergydata.field_development.portfolio_matched
 ===================================================
 
 Assembles the **BSEE-matched** field portfolio: the SubseaIQ fields that
 crosswalk to a real BSEE block (``subseaiq_bsee_block_crosswalk.csv``, the rows
-flagged ``matched``). For each field it builds a :class:`FieldConcept` whose
-``concept_type`` is the **as-built** host concept (the ★ ground truth), applies
-the calibration-v2 host layer to the *inputs*
-(:func:`correct_satellite_labels` then :func:`enrich_concepts`), and runs the
-recommendation engine on a **probe** copy with the answer stripped — mirroring
-:func:`worldenergydata.field_development.calibration.backtest_fields` so the
-engine can never see the concept it is being scored against.
+flagged ``matched``). As in calibration, the host registry only corrects the
+as-built label for geographically matched satellites. The engine ranks concepts
+using available water depth, fluid and region. Observed host relationships
+would reveal the outcome if used to infer distance or spare capacity.
 
-This is the data layer behind ``scripts/field_development/build_fdp_portfolio_matched.py``;
-it is HTML-free and unit-tested. The summary it emits (per-field actual vs
-recommended + an aggregate top-1 match rate) is the same metric calibration pins,
-restricted to the matched-field universe.
+The top-1 match rate reported by ``scripts/field_development/build_fdp_portfolio_matched.py``
+includes only fields with a known as-built concept and a name-and-block join.
+Calibration additionally requires finite water depth.
 """
 
 from __future__ import annotations
 
 import csv
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from worldenergydata.field_development.catalog_validation_common import require
 from worldenergydata.field_development.data_availability import require_available_source
 from worldenergydata.field_development.enums import ConceptType
 from worldenergydata.field_development.host_enrichment import (
+    _norm,
     correct_satellite_labels,
-    enrich_concepts,
 )
 from worldenergydata.field_development.models import FieldConcept
 from worldenergydata.field_development.recommendation import recommend
-from worldenergydata.field_development.subseaiq import load_subseaiq_fields
+from worldenergydata.field_development.site_environment import _has_text
+from worldenergydata.field_development.subseaiq import (
+    bsee_block_key,
+    iter_field_blocks,
+    region_from_block,
+)
 from worldenergydata.private_data import offshore_assets_dir
 
 
@@ -52,20 +55,27 @@ class CrosswalkMatch:
 
 @dataclass
 class PortfolioRow:
-    """A matched field: its enriched concept, source row, and engine pick."""
+    """A matched field with its corrected label, source row and engine pick."""
 
-    concept: FieldConcept  # host-enriched; ``concept_type`` is the as-built actual
+    concept: FieldConcept  # ``concept_type`` is the as-built actual
     match: CrosswalkMatch
     recommended: Optional[ConceptType]
+    # Evidence that is missing, so the row is listed but not scored.
+    missing: tuple[str, ...] = ()
 
     @property
     def actual(self) -> Optional[ConceptType]:
         return self.concept.concept_type
 
     @property
+    def is_scored(self) -> bool:
+        """True when the row has ground truth and its catalog inputs joined."""
+        return self.actual is not None and not self.missing
+
+    @property
     def is_match(self) -> Optional[bool]:
-        """True/False top-1 match, or None when there is no ground truth."""
-        if self.actual is None:
+        """True/False top-1 match, or None when the row cannot be scored."""
+        if not self.is_scored:
             return None
         return self.recommended == self.actual
 
@@ -145,36 +155,105 @@ def top_recommendation(concept: FieldConcept) -> Optional[ConceptType]:
     return picks[0].concept_type if picks else None
 
 
+def _missing_evidence(match: CrosswalkMatch, key, found: bool) -> tuple[str, ...]:
+    if key is None:
+        return ("crosswalk block is blank or not a BSEE block",)
+    if not found:
+        return ("no catalog record with this field name at this block",)
+    return ()
+
+
 def build_portfolio(
     crosswalk_path: Optional[Path] = None, fields_path: Optional[Path] = None
 ) -> list[PortfolioRow]:
     """Build the matched-field portfolio rows from the curated data.
 
-    Pipeline (mirrors calibration v2): load matched crosswalk → join fields.csv
-    inputs → set as-built ``concept_type`` → :func:`correct_satellite_labels`
-    (fix the ground truth for known tieback satellites) → :func:`enrich_concepts`
-    (fill host-proximity inputs) → recommend on the blind probe.
+    Each path is a Path or nonblank string without NUL characters.
+    None selects the catalog. Join measurements by case-insensitive name
+    and normalized block. A failed join is listed without a recommendation
+    and excluded from the score.
+
+    Only names unique across both sources under the registry's normalization
+    qualify for label correction. A known BSEE code refines US to the Gulf.
+    If the catalog lacks a block, require agreement between the crosswalk
+    block and code for that refinement. Never import measurements by name.
     """
+    for path in (crosswalk_path, fields_path):
+        require(
+            path is None
+            or (
+                isinstance(path, (str, Path))
+                and _has_text(str(path))
+                and "\x00" not in str(path)
+            ),
+            "expected a nonblank CSV path",
+        )
     matches = load_matched_crosswalk(crosswalk_path)
-    catalog = {f.name: f for f in load_subseaiq_fields(csv_path=fields_path)}
-    concepts = [
-        to_concept_from_crosswalk(m, base=catalog.get(m.og_field_name)) for m in matches
-    ]
-    enriched = enrich_concepts(correct_satellite_labels(concepts))
-    return [
-        PortfolioRow(concept=c, match=m, recommended=top_recommendation(c))
-        for m, c in zip(matches, enriched)
-    ]
+    catalog = defaultdict(list)
+    catalog_names: Counter = Counter()
+    unblocked_regions = {}
+    for block, field in iter_field_blocks(fields_path):
+        catalog_names[_norm(field.name)] += 1
+        key = bsee_block_key(block)
+        if key is not None:
+            catalog[field.name.casefold(), key].append(field)
+        elif not block:
+            unblocked_regions[field.name.casefold()] = field.region
+
+    names = Counter(_norm(m.og_field_name) for m in matches)
+    unique_names = {
+        name for name, count in names.items() if count == 1 and catalog_names[name] == 1
+    }
+    concepts = []
+    missing = []
+    for match in matches:
+        code = bsee_block_key(match.bsee_block_code)
+        key = code or bsee_block_key(match.block)
+        candidates = catalog.get((match.og_field_name.casefold(), key), [])
+        if len(candidates) > 1:
+            raise ValueError("ambiguous field name and block in catalog")
+        concept = to_concept_from_crosswalk(
+            match, candidates[0] if candidates else None
+        )
+        if candidates:
+            concept.region = region_from_block(concept.region, match.bsee_block_code)
+        elif (
+            _norm(match.og_field_name) in unique_names
+            and code is not None
+            and code == bsee_block_key(match.block)
+        ):
+            # Crosswalk evidence can establish a Gulf label independently of
+            # the measurement join. A conflicting catalog block never qualifies.
+            country = unblocked_regions.get(match.og_field_name.casefold())
+            if region_from_block(country, match.bsee_block_code) == "Gulf of Mexico":
+                concept.region = "Gulf of Mexico"
+        concepts.append(concept)
+        missing.append(_missing_evidence(match, key, bool(candidates)))
+
+    corrected = correct_satellite_labels(concepts)
+    rows = []
+    for m, c, actual, gaps in zip(matches, concepts, corrected, missing):
+        rows.append(
+            PortfolioRow(
+                concept=actual if _norm(c.name) in unique_names else c,
+                match=m,
+                recommended=None if gaps else top_recommendation(c),
+                missing=gaps,
+            )
+        )
+    return rows
 
 
 def summarize(rows: list[PortfolioRow]) -> dict:
     """Per-field {name, block, actual, recommended, match} + aggregate top-1 rate.
 
-    The match rate's denominator is only the fields with a known as-built concept
-    (rows without ground truth are still listed but cannot be scored).
+    The match rate's denominator is only the scored fields: a known as-built
+    concept and a joined catalog record. Rows without ground truth or with a
+    failed join are still listed, with their missing evidence, but not scored.
     """
     per_field: list[dict] = []
     n_actual = 0
+    n_scored = 0
     n_matched = 0
     for r in rows:
         actual = r.actual.value if r.actual else None
@@ -182,6 +261,8 @@ def summarize(rows: list[PortfolioRow]) -> dict:
         is_match = r.is_match
         if actual is not None:
             n_actual += 1
+        if r.is_scored:
+            n_scored += 1
             if is_match:
                 n_matched += 1
         per_field.append(
@@ -191,12 +272,15 @@ def summarize(rows: list[PortfolioRow]) -> dict:
                 "actual": actual,
                 "recommended": recommended,
                 "match": is_match,
+                "missing": list(r.missing),
             }
         )
     return {
         "fields": per_field,
         "n_total": len(rows),
         "n_with_actual": n_actual,
+        "n_scored": n_scored,
+        "n_unscored": len(rows) - n_scored,
         "n_matched": n_matched,
-        "top1_match_rate": (n_matched / n_actual) if n_actual else 0.0,
+        "top1_match_rate": (n_matched / n_scored) if n_scored else 0.0,
     }

@@ -101,7 +101,7 @@ class Normalizer:
             )
 
         keys = ["region", "field_name", "year", "month", "source"]
-        duplicated = out.duplicated(keys, keep="first")
+        duplicated = out.duplicated(keys, keep="first") & ~missing_key
         if duplicated.any():
             issues.append(
                 {

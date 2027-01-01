@@ -378,7 +378,8 @@ def _main(argv: Optional[list[str]] = None) -> int:
     Accepts any string ``--mode``. Each request is recorded in the demand log
     via :func:`worldenergydata.hse.grounding_demand.ground_and_log` unless
     ``--no-log`` is given. An unknown or malformed mode (empty, whitespace,
-    ``"nan"``) is logged as a gap, reported on stderr and exits 2.
+    ``"nan"``) is logged as a gap, reported on stderr and exits 2. A log write
+    failure warns on stderr and leaves the result and exit code unchanged.
     """
     import sys
 
@@ -403,7 +404,9 @@ def _main(argv: Optional[list[str]] = None) -> int:
             # Imported here: grounding_demand imports this module.
             from worldenergydata.hse.grounding_demand import DEFAULT_LOG, ground_and_log
 
-            g = ground_and_log(a.mode, log_path=a.log or DEFAULT_LOG)
+            g = ground_and_log(
+                a.mode, log_path=a.log or DEFAULT_LOG, warn_on_log_error=True
+            )
     except KeyError as exc:
         print(exc.args[0], file=sys.stderr)
         return 2
