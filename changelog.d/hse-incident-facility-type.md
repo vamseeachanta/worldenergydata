@@ -1,0 +1,1 @@
+- hse/incident_facility_type (new): labels each BSEE investigated incident dry, wet, other or unknown from the platform structures standing on its block on the incident date, through the issue 776 crosswalk, and reports coverage by year (issue 2660, step 1). Method, input checksums and coverage: `docs/hse/incident-facility-type.md`.
