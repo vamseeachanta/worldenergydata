@@ -1063,6 +1063,55 @@ def test_robots_specificity_and_wildcards(tmp_path, rules, allowed):
     assert result["counts"] == {("success" if allowed else "disallowed_by_robots"): 1}
 
 
+def test_robots_index_permission_does_not_allow_directory(tmp_path):
+    directory = "/investigations/completed-investigations/"
+    listing = "https://www.csb.gov" + directory
+    requested = []
+
+    def handle(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(
+                200,
+                text=f"User-agent: *\nDisallow: {directory}\nAllow: {directory}index.html",
+            )
+        requested.append(request.url.path)
+        return httpx.Response(200, text='<a href="/report.pdf">Report</a>')
+
+    row = source(kind="listing_page", expect="html", urls=[listing])
+    result = refresh(
+        tmp_path, handle, row, row | {"id": "index", "urls": [listing + "index.html"]}
+    )
+    assert requested == [directory + "index.html"]
+    assert result["counts"] == {"disallowed_by_robots": 1, "success": 1}
+    assert result["required_failures"] == ["synthetic"]
+
+
+@pytest.mark.parametrize("redirect", [False, True])
+def test_robots_ignore_fragment_but_keep_query(tmp_path, redirect):
+    origin = "https://www.hse.gov.uk"
+    path = "/offshore/assets/docs/hsr2025.pdf"
+    requested = []
+
+    def handle(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /*.pdf$")
+        if request.url.path == "/start":
+            return httpx.Response(302, headers={"Location": path + "#page=3"})
+        requested.append(request.url.raw_path)
+        return httpx.Response(200, content=b"%PDF-1.7")
+
+    target = "/start" if redirect else path + "#page=3"
+    result = refresh(
+        tmp_path,
+        handle,
+        source(expect="pdf", urls=[origin + target]),
+        source(id="query", expect="pdf", urls=[origin + path + "?v=1#page=3"]),
+    )
+    assert requested == [(path + "?v=1").encode()]
+    assert result["counts"] == {"disallowed_by_robots": 1, "success": 1}
+    assert result["required_failures"] == ["synthetic"]
+
+
 @pytest.mark.parametrize(
     "member,body",
     [

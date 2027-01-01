@@ -116,7 +116,7 @@ class CitizenFetcher:
         self.client, self.user_agent = client, user_agent
         self.sleep, self.clock = sleep, clock
         self.last_request: dict[str, float] = {}
-        self.policies: dict[str, ProtegoRobotParser | FetchError | None] = {}
+        self.policies: dict[str, bytes | FetchError | None] = {}
 
     def _get(self, url: str) -> httpx.Response:
         host = urlsplit(url).hostname or ""
@@ -170,19 +170,39 @@ class CitizenFetcher:
         raise FetchError("failed", "redirect limit exceeded", url)
 
     def _check_robots(self, url: str) -> None:
-        parsed = urlsplit(url)
-        origin = f"https://{parsed.netloc}"
+        """Check a credential-free HTTPS data URL, including each redirect target."""
+        target = httpx.URL(validate_url(url)).copy_with(fragment=None)
+        origin = f"https://{target.netloc.decode('ascii')}"
         if origin not in self.policies:
             self.policies[origin] = self._robots_policy(origin)
         policy = self.policies[origin]
         if isinstance(policy, FetchError):
             raise FetchError(policy.status, str(policy), url)
-        if policy is not None and not policy.allowed(url, self.user_agent):
+        if policy is None:
+            return
+
+        # Protego also grants the parent directory for an Allow ending in
+        # /index.html. For a directory request, omit those file permissions.
+        # Keep the empty directive so adjacent user-agent groups stay separate.
+        if target.path.endswith("/") and not target.query:
+            lines = policy.decode("utf-8-sig", errors="ignore").splitlines()
+            for i, line in enumerate(lines):
+                rule = line.partition("#")[0].strip()
+                if unquote(rule).endswith("/index.html") and re.match(
+                    r"(?i)^allow[\s:]", rule
+                ):
+                    lines[i] = "Allow:"
+            policy = "\n".join(lines).encode()
+        parser = ProtegoRobotParser(policy, spider=None)
+        if not parser.allowed(str(target), self.user_agent):
             raise FetchError(
                 "disallowed_by_robots", f"disallowed by {origin}/robots.txt", url
             )
 
-    def _robots_policy(self, origin: str) -> ProtegoRobotParser | FetchError | None:
+    def _robots_policy(self, origin: str) -> bytes | FetchError | None:
+        """Fetch rules for an HTTPS origin with no credentials, path, query or fragment."""
+        if validate_url(origin) != f"https://{urlsplit(origin).netloc}":
+            raise ValueError("expected an HTTPS origin")
         url = origin + "/robots.txt"
         try:
             response = self._request(url, robots=True)
@@ -199,7 +219,7 @@ class CitizenFetcher:
             return FetchError(
                 "robots_unavailable", f"robots.txt returned HTTP {code}", url, response
             )
-        return ProtegoRobotParser(response.content, spider=None)
+        return response.content
 
     def fetch(self, url: str) -> httpx.Response:
         response = self._request(url)

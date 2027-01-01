@@ -55,8 +55,12 @@ class entries contain one token each.
 ## Access rules
 
 Before a data request to an origin, the runner reads its HTTPS `robots.txt`
-with the configured identity and uses Scrapy's Protego parser. A disallow rule
-prevents the data request. HTTP 401, 403 or 429 on robots blocks that origin. Other
+with the configured identity. Scrapy's Protego parser checks the request path
+and query without the fragment, including after redirects. Permission for
+`index.html` does not grant access to its parent directory. A matching
+prohibition prevents the request.
+
+HTTP 401, 403 or 429 on robots blocks that origin. Other
 4xx robots responses allow collection. Network errors and 5xx responses prevent
 collection with `robots_unavailable`.
 
