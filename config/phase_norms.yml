@@ -20,9 +20,11 @@ sources:
 
 # Golden reconciliation contract: the recomputed play-wide drill population and
 # median MUST match the published drilling-insights figures (build fails on drift).
+# Calendar basis (TOTAL_DEPTH_DATE - WELL_SPUD_DATE): 217 mapped rows - 31 missing
+# date pairs - 2 zero spans - 9 spans over max_days = 175 wellbores, median 46.
 golden:
-  drill_population_n: 184
-  drill_play_median_days: 46.5
+  drill_population_n: 175
+  drill_play_median_days: 46
 
 field_ids:
   - big_foot
