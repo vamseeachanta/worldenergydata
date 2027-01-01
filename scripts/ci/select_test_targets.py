@@ -43,6 +43,7 @@ import json
 import os
 import re
 import sys
+from itertools import count
 from pathlib import Path
 
 # Always-on cross-cutting set: engine contract, assetutilities contracts, the
@@ -839,6 +840,17 @@ def to_matrix(changed: list[str], root: Path, fast: bool = False) -> dict:
         for tgt in result["seq"]:
             name = tgt.replace("tests/integration/modules/", "seq-")
             shards.append({"name": name, "targets": tgt, "mode": "seq"})
+
+    # Only the job labels must satisfy domain-matrix.yml's ASCII contract.
+    # Reserve even later names so a fallback never displaces a real suite.
+    reserved = {shard["name"] for shard in shards}
+    fallbacks = (f"shard-{i}" for i in count(1))
+    seen = set()
+    for shard in shards:
+        name = shard["name"]
+        if name in seen or not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+            shard["name"] = next(label for label in fallbacks if label not in reserved)
+        seen.add(shard["name"])
 
     return {"scope": scope, "include": shards}
 

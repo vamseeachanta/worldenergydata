@@ -135,8 +135,8 @@ By default Git writes a lone `0xe9` byte as `\351`. With
 [`core.quotePath`](https://git-scm.com/docs/git-config#Documentation/git-config.txt-corequotePath)
 set to false, Git can leave that byte raw while escaping a double quote in
 the same name. The selector matches the original bytes in either form.
-The explainer displays the lone byte as `\udce9` in paths, target lists and
-shard names. The selector uses the same escape in its flat `xdist_targets`
+The explainer displays the lone byte as `\udce9` in paths and target lists.
+The selector uses the same escape in its flat `xdist_targets`
 and `seq_targets` lists. Both commands write UTF-8 with LF line endings,
 so Québec and 海 stay readable when output goes to a file or pipe.
 
@@ -148,6 +148,14 @@ selector uses the directory above the first such path component. For example,
 and flat lists use the same directory, and a newline in a filename cannot
 add a fourth line to the PR gate's flat output. The explainer still shows
 the original changed path.
+
+The matrix keeps the selected pytest paths and gives each job a unique
+ASCII name. After packing, the selector keeps the first occurrence of each
+name matching `[A-Za-z0-9_.-]+`. It replaces other names with `shard-1`,
+`shard-2` and so on, skipping names already reserved by suites. For example,
+an integration change under `Québec` keeps `tests/integration/modules/Québec`
+as its target. A change under `Québec Nord` selects `tests/integration/modules`.
+Both cases use a numbered job name. The explainer shows the same names.
 
 Add `--json` to the explainer to parse a UTF-8 JSON list such as
 `[{"status":"D","paths":["src/worldenergydata/testing/old.py"]}]` instead.

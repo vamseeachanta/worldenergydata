@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -278,6 +279,81 @@ def test_redirected_flat_targets_are_utf8(tree):
     assert output.read_bytes() == expected.encode("utf-8")
 
 
+@pytest.mark.parametrize(
+    "record,target,mode",
+    [
+        (
+            r'"tests/modules/field_development/test_catalog_\346\265\267.py"',
+            "tests/modules/field_development/test_catalog_海.py",
+            "xdist",
+        ),
+        (
+            r'"tests/integration/modules/Qu\303\251bec/test_a.py"',
+            "tests/integration/modules/Québec",
+            "seq",
+        ),
+        (
+            r'"tests/integration/modules/Qu\303\251bec Nord/test_a.py"',
+            "tests/integration/modules",
+            "seq",
+        ),
+    ],
+)
+def test_pr_shards_pass_workflow_validator(
+    tree, monkeypatch, capsys, record, target, mode
+):
+    selector = load()._selector()
+    changed = tree / "changed.txt"
+    changed.write_text(record + "\n", encoding="ascii")
+    path = tree / selector.decode_git_path(record)
+    path.parent.mkdir(parents=True)
+    path.touch()
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    selector.main(["--root", str(tree), "--files-from", str(changed), "--emit-matrix"])
+    output = capsys.readouterr().out
+
+    # Exercise the hosted contract, including advisory failures reporting size zero.
+    workflow = (REPO / ".github/workflows/domain-matrix.yml").read_text(
+        encoding="utf-8"
+    )
+    validator = workflow.split(
+        "validate_selector_output.py\" <<'DOMAIN_MATRIX_SCRIPT'\n", 1
+    )[1]
+    validator = textwrap.dedent(validator.split("DOMAIN_MATRIX_SCRIPT", 1)[0])
+    results = tree / "output"
+    results.write_text(output, encoding="utf-8")
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            validator,
+            str(results),
+            "--github-output",
+            str(results),
+            "--advisory",
+        ],
+        check=True,
+    )
+    assert results.read_text(encoding="utf-8").splitlines()[-1] == "matrix-size=2"
+    always, selected = json.loads(output.split("matrix=")[1])["include"]
+    assert always["name"] == "_always"
+    assert (selected["targets"], selected["mode"]) == (target, mode)
+
+
+def test_matrix_reserves_valid_names_before_replacing_collisions(tree):
+    # The unit directory and a top-level suite both produce "unit-alpha".
+    for directory in ("unit-alpha", "shard-1", "海"):
+        suite = tree / "tests" / directory
+        suite.mkdir()
+        (suite / "test_a.py").touch()
+    matrix = load()._selector().to_matrix(["pyproject.toml"], tree)
+    names = {s["targets"]: s["name"] for s in matrix["include"]}
+    assert names["tests/unit/alpha"] == "unit-alpha"
+    assert names["tests/shard-1"] == "shard-1"
+    assert names["tests/unit-alpha"] == "shard-2"
+    assert names["tests/海"] == "shard-3"
+
+
 @pytest.mark.skipif(os.name != "posix", reason="requires POSIX filenames")
 @pytest.mark.parametrize("matrix", [False, True], ids=["flat", "matrix"])
 def test_runner_collects_quoted_targets(tree, git, monkeypatch, capsys, matrix):
@@ -406,21 +482,19 @@ def test_change_readers_require_text_and_a_boolean_json_flag():
 
 @pytest.mark.skipif(os.name != "posix", reason="requires byte filenames")
 @pytest.mark.parametrize(
-    "path,target,shard",
+    "path,target",
     [
         (
             b"tests/modules/field_development/test_catalog_qu\xe9bec.py",
             r"tests/modules/field_development/test_catalog_qu\udce9bec.py",
-            r"modules-field_development-test_catalog_qu\udce9bec.py",
         ),
         (
             b"tests/unit/qu\xe9bec/test_a.py",
             r"tests/unit/qu\udce9bec",
-            r"unit-qu\udce9bec",
         ),
     ],
 )
-def test_non_utf8_selected_target_renders_as_utf8(tree, path, target, shard):
+def test_non_utf8_selected_target_renders_as_utf8(tree, path, target):
     file = tree / os.fsdecode(path)
     file.parent.mkdir(parents=True, exist_ok=True)
     file.touch()
@@ -432,7 +506,7 @@ def test_non_utf8_selected_target_renders_as_utf8(tree, path, target, shard):
     rendered.encode("utf-8")
     assert f"targets=tests/contracts {target}\n" in rendered
     assert f"xdist=tests/contracts {target}\n" in rendered
-    assert f"  {shard} [xdist]: {target}\n" in rendered
+    assert f"  shard-1 [xdist]: {target}\n" in rendered
 
 
 def test_render_requires_explanation_dict():
