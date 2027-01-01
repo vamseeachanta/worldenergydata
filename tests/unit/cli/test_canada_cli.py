@@ -111,7 +111,7 @@ def test_w6_boundary_uses_declared_province(province, expected):
 
 
 def test_shared_w6_range_requires_province_only_when_rules_differ():
-    # AER 2026 Subsurface Pressure Survey Schedule, p. 21, Pouce Coupe South.
+    # AER 2026 Subsurface Pressure Survey Schedule, Dec 24 edition, p. 22.
     for uwi in ("100041407613W6 2", "100041407613W602"):
         assert runner.invoke(canada.app, ["validate-uwi", uwi]).exit_code == 0
 
