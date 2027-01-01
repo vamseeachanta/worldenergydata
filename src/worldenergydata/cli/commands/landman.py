@@ -141,6 +141,9 @@ def search(
     ):
         if value is not None and (not isinstance(value, str) or not value.strip()):
             raise typer.BadParameter("Expected nonblank text", param_hint=option)
+    for option, value in (("--owner", owner), ("--lessee", lessee)):
+        if value is not None and not isinstance(value, str):
+            raise typer.BadParameter("Expected text", param_hint=option)
 
     try:
         # Display search parameters
@@ -209,6 +212,14 @@ def search(
                     )
 
                 landman = Landman()
+
+                # An explicit name must be valid for every record type:
+                # search_ownership drops an empty owner as "not given".
+                for hint, name in (("--owner", owner), ("--lessee", lessee)):
+                    if name is not None:
+                        ok, why = landman.validator.validate_owner_name(name)
+                        if not ok:
+                            raise typer.BadParameter(why, param_hint=hint)
 
                 parts = []
                 if section:
@@ -1054,19 +1065,13 @@ def _filter_location(result, description):
 def _search_leases(landman, state, county, legal, owner, lessee, provider):
     """Search leases and return them in an OwnerSearchResult (lease_records).
 
-    owner (the lessor) and lessee are None or a name the validator accepts;
-    an empty or malformed name is refused, not dropped as "not given".
+    owner (the lessor) and lessee are None or a name the caller has already
+    checked with validate_owner_name.
     """
     import uuid
 
     from worldenergydata.landman.models import OwnerSearchResult
-    from worldenergydata.landman.validators import LandmanDataValidator
 
-    for hint, name in (("--owner", owner), ("--lessee", lessee)):
-        if name is not None:
-            ok, why = LandmanDataValidator().validate_owner_name(name)
-            if not ok:
-                raise typer.BadParameter(why, param_hint=hint)
     start = datetime.now()
     criteria = {"state": state.upper(), "county": county.upper()}
     for key, value in (

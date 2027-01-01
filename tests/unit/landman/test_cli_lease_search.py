@@ -317,3 +317,36 @@ def test_json_device_export(tmp_path, capfd, device):
     assert out.is_symlink()
     if device == "/dev/stdout":
         assert json.loads(capfd.readouterr().out)["total_records"] == 1
+
+
+@pytest.mark.parametrize("record_type", ["all", "ownership", "leases"])
+@pytest.mark.parametrize("owner", ["", "  ", "X"])
+def test_invalid_owner_with_township_preserves_export(tmp_path, record_type, owner):
+    """An explicit bad --owner is refused for every type, not dropped (r6-1)."""
+    out = tmp_path / "saved.json"
+    export = ["-f", "json", "--output", str(out)]
+    assert _run(*export).exit_code == 0
+    saved = out.read_bytes()
+    assert json.loads(saved)["lease_records"][0]["lease_id"] == "SYN-TX-MIDLAND-L001"
+
+    base = [a for a in _BASE if a not in ("--type", "leases")]
+    result = CliRunner().invoke(
+        app,
+        base + ["--type", record_type, "--township", "1S", "--owner", owner, *export],
+    )
+    assert result.exit_code != 0, result.output
+    assert out.read_bytes() == saved
+    assert "Results saved" not in result.output
+
+
+@pytest.mark.parametrize("name", ["owner", "lessee"])
+@pytest.mark.parametrize(
+    "value",
+    [float("nan"), np.int32(7), True, np.bool_(True), np.timedelta64(1, "D"),
+     timedelta(days=1), datetime(2026, 12, 30), 1j, np.ma.masked],
+)
+def test_non_text_owner_or_lessee_is_refused(name, value):
+    kwargs = dict(section=None, township=None, range_=None, owner=None, lessee=None)
+    kwargs[name] = value
+    with pytest.raises(BadParameter):
+        landman.search(state="TX", county="MIDLAND", provider="fixture", **kwargs)
