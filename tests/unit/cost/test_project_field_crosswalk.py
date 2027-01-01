@@ -1,6 +1,7 @@
 """Offline identity-join guards; synthetic names carry no engineering values."""
 
 import csv
+import hashlib
 import importlib.util
 import json
 import shutil
@@ -362,6 +363,29 @@ def test_crosswalk_reader_revalidates_and_manifest_pins_inputs(api, tmp_path):
         api.verify_manifest(ROOT, manifest)
 
 
+def test_complete_register_matches_committed_inputs(api):
+    # A reduced register can validate against its own regenerated manifest.
+    inputs = json.loads((ROOT / api.MANIFEST).read_text(encoding="utf-8"))["inputs"]
+    assert len(inputs) == 15
+    # Read the UTF-8/LF text independently of the manifest builder.
+    for path, expected in inputs.items():
+        text = (ROOT / path).read_text(encoding="utf-8-sig")
+        assert hashlib.sha256(text.encode("utf-8")).hexdigest() == expected, path
+
+    tranche = "data/modules/cost/staging/africa-middle-east-2016-2026.csv"
+    assert tranche in inputs
+    _, projects = api.read_csv(ROOT / tranche)
+    names = {row["PROJECT"] for row in projects}
+    assert len(names) == 41
+    _, rows = api.read_csv(ROOT / api.CROSSWALK)
+    explained = {
+        row["PROJECT"]
+        for row in rows
+        if not row["CATALOG_FIELD_ID"] and row["REASON"].strip()
+    }
+    assert names <= explained
+
+
 def test_cli_validates_local_checkout_and_rejects_missing_file(api, tmp_path):
     before = {
         p: (ROOT / p).read_bytes()
@@ -376,7 +400,14 @@ def test_cli_validates_local_checkout_and_rejects_missing_file(api, tmp_path):
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["accounted_for"] >= 80
+    assert json.loads(result.stdout) == {
+        "projects": 268,
+        "mapped": 9,
+        "explained": 259,
+        "accounted_for": 268,
+        "links": 9,
+        "partial": 1,
+    }
     result = subprocess.run(
         command + ["--crosswalk", str(tmp_path / "absent.csv")],
         capture_output=True,
@@ -676,3 +707,131 @@ def test_manifest_fails_when_an_input_changes_mid_build(api, tmp_path, monkeypat
     monkeypatch.setattr(api, "_project_tables", mutate)
     with pytest.raises(ValueError, match="changed"):
         api.build_manifest(root)
+
+
+TIBER_SUFFIX = (
+    " Partial field coverage: Tiber is mapped, Guadalupe is absent from the catalog."
+)
+
+
+@pytest.mark.parametrize(
+    "scope,suffix",
+    [
+        (None, None),
+        ([], None),
+        (["Tiber"], None),
+        (["Guad"], None),
+        # Review round 2: a coverage label is not uncovered scope.
+        (["partial"], None),
+        (["Partial field coverage"], None),
+        (["coverage"], None),
+        # Review round 2: the linked field is named after the declaration.
+        (["tiber"], TIBER_SUFFIX),
+        (["Tiber-Guadalupe"], None),
+        # Named in the limitation but outside the held project scope.
+        (["catalog"], None),
+        (["Guadalupe", "catalog"], None),
+        # A name is not unmapped scope without a partial-coverage declaration.
+        (["Guadalupe"], " Guadalupe is absent."),
+    ],
+)
+def test_partial_limitation_requires_matching_scope(api, tmp_path, scope, suffix):
+    _, rows = api.read_csv(ROOT / api.CROSSWALK)
+    row = next(r for r in rows if r["PROJECT"] == "Tiber-Guadalupe")
+    evidence = json.loads(row["EVIDENCE"])
+    if scope is None:
+        del evidence["unmapped_scope"]
+    else:
+        evidence["unmapped_scope"] = scope
+    if suffix is not None:
+        evidence["limitation"] = api.LIMITATION + suffix
+    row["EVIDENCE"] = json.dumps(evidence)
+    candidate = tmp_path / "candidate.csv"
+    write_csv(candidate, api.COLUMNS, rows)
+    with pytest.raises(ValueError, match="scope"):
+        api.validate_repository(ROOT, candidate)
+
+
+def test_crosswalk_counts_streamed_links(api):
+    projects, fields = api.load_cost_projects(ROOT), api.load_catalog(ROOT)
+    with (ROOT / api.CROSSWALK).open(encoding="utf-8", newline="") as stream:
+        report = api.validate_crosswalk(csv.DictReader(stream), projects, fields)
+    assert report["links"] == sum(
+        bool(r["CATALOG_FIELD_ID"]) for r in api.read_csv(ROOT / api.CROSSWALK)[1]
+    )
+
+
+def test_one_shot_inputs_preserve_catalog_matches(api, projects, fields):
+    unmatched = api.build_crosswalk(projects, [])
+    with pytest.raises(ValueError, match="override omits"):
+        api.validate_crosswalk(unmatched, projects, iter(fields))
+    rows = api.build_crosswalk(iter(projects), iter(fields))
+    assert (
+        api.validate_crosswalk(iter(rows), iter(projects), iter(fields))["links"] == 1
+    )
+
+
+@pytest.mark.parametrize("suffix", ["Ph1", "(Phases 1-2)", "Stage 1"])
+def test_phase_labels_prevent_operator_block_links(api, projects, fields, suffix):
+    name = f"Example A {suffix}"
+    project = projects[0] | dict(name=name)
+    assert api.build_crosswalk([project], fields)[0]["MATCH_METHOD"] == "unmatched"
+    row = link(PROJECT=name, MATCH_METHOD="operator_block", CONFIDENCE="medium")
+    with pytest.raises(ValueError, match="unsupported deterministic match"):
+        api.validate_crosswalk([row], [project], fields)
+
+
+@pytest.mark.parametrize("scope", [["Guadalupe"], ["guadalupe"], [" GUADALUPE "]])
+def test_held_partial_scope_passes_in_any_case(api, tmp_path, scope):
+    _, rows = api.read_csv(ROOT / api.CROSSWALK)
+    row = next(r for r in rows if r["PROJECT"] == "Tiber-Guadalupe")
+    evidence = json.loads(row["EVIDENCE"])
+    evidence["unmapped_scope"] = scope
+    row["EVIDENCE"] = json.dumps(evidence)
+    candidate = tmp_path / "candidate.csv"
+    write_csv(candidate, api.COLUMNS, rows)
+    assert api.validate_repository(ROOT, candidate)["partial"] == 1
+
+
+def _partial_link(api, scope, project="Example A North"):
+    projects = [
+        dict(
+            project_id="cost-a",
+            name=project,
+            sources=["curated/example.csv#PROJECT=Example A"],
+        )
+    ]
+    row = link(PROJECT=project, MATCH_METHOD="manual", CONFIDENCE="medium")
+    evidence = json.loads(row["EVIDENCE"])
+    evidence["limitation"] = (
+        api.LIMITATION + " Partial field coverage: North is absent; no ID."
+    )
+    evidence["unmapped_scope"] = scope
+    row["EVIDENCE"] = json.dumps(evidence)
+    return row, projects
+
+
+@pytest.mark.parametrize(
+    "scope,message",
+    [
+        (["North"], None),
+        (["Example A"], "unmapped scope"),
+        (["Alias A"], "unmapped scope"),
+        (["partial"], "unmapped scope"),
+        ([True], "invalid evidence unmapped scope"),
+        ([None], "invalid evidence unmapped scope"),
+        ([1.5], "invalid evidence unmapped scope"),
+        ([" "], "invalid evidence unmapped scope"),
+        ("North", "invalid evidence unmapped scope"),
+        ({"North": 1}, "invalid evidence unmapped scope"),
+    ],
+)
+def test_unmapped_scope_excludes_linked_fields_and_labels(api, fields, scope, message):
+    row, projects = _partial_link(api, scope)
+    if scope == ["Alias A"]:
+        projects[0]["name"] = row["PROJECT"] = "Example A Alias A North"
+    if message is None:
+        assert api.validate_crosswalk([row], projects, fields)["partial"] == 1
+    else:
+        with pytest.raises(ValueError, match=message):
+            api.validate_crosswalk([row], projects, fields)
