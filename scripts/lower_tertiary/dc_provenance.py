@@ -7,6 +7,7 @@ only to the added pnd_days column. Aggregate days_status may be mixed.
 
 from collections.abc import Iterable, Mapping
 from html import escape
+from numbers import Integral
 
 LABELS = ("basis", "basis_v30", "basis_wed", "pnd_days", "days_status")
 DESCRIPTION = (
@@ -119,16 +120,68 @@ def require_published_basis(rows: Iterable[Mapping]) -> None:
 
 
 def validate_vintage_row(row: Mapping) -> None:
-    """Validate labelled vintage schemas; absent vintage-side labels stay null."""
-    if not carries_basis(row):
+    """Check provenance in a vintage CSV mapping, allowing legacy inspection.
+
+    Labelled rows use the diff builder's categories and coverage statuses.
+    Each present side needs its own basis, even for zero days. Only an absent
+    side has a blank basis and zero placeholders. Day counts are nonnegative
+    integers or ASCII digit strings. Only the PND count may be blank.
+    """
+    if not isinstance(row, Mapping):
+        raise ValueError("vintage provenance requires a row mapping")
+    if not carries_basis(row) and not any(key in row for key in LABELS):
         return
     if any(key not in row for key in LABELS):
         raise ValueError("missing vintage provenance; regenerate vintage diff")
-    known = {_basis_value(row[c]) for c in ("basis_v30", "basis_wed")}
-    known.discard(None)
-    expected = next(iter(known)) if len(known) == 1 else ("mixed" if known else None)
-    if _basis_value(row["basis"], allow_mixed=True) != expected:
+    rules = {side: _basis_value(row[f"basis_{side}"]) for side in ("v30", "wed")}
+    known = set(rules.values()) - {None}
+    expected = next(iter(known)) if len(known) == 1 else "mixed"
+    if not known or _basis_value(row["basis"], allow_mixed=True) != expected:
         raise ValueError("inconsistent vintage provenance basis")
+
+    category = row.get("category")
+    if not isinstance(category, str) or category not in (
+        "unchanged",
+        "late_data",
+        "drilling_changed",
+        "servicing_accrual",
+        "v30_only",
+        "wed_only",
+    ):
+        raise ValueError("invalid vintage provenance category")
+    absent = {"wed_only": "v30", "v30_only": "wed"}.get(category)
+    for side, rule in rules.items():
+        if side == absent:
+            cell = row[f"basis_{side}"]
+            if not isinstance(cell, str) or cell != "":
+                raise ValueError(f"absent vintage requires blank basis_{side}")
+        elif (
+            rule is None
+            or not rule.isprintable()
+            or rule != rule.strip()
+            or rule.casefold() in ("nan", "none", "null", "unavailable", "mixed")
+        ):
+            raise ValueError(f"present vintage requires recorded basis_{side}")
+
+    status = row["days_status"]
+    if not isinstance(status, str) or status not in (
+        "war_covered",
+        "no_war_activity",
+        "war_covered_no_activity_code",
+        "historical_coverage_unknown",
+    ):
+        raise ValueError("invalid vintage coverage provenance")
+    for column in ("drill_v30", "compl_v30", "drill_wed", "compl_wed", "pnd_days"):
+        raw = row.get(column)
+        if column == "pnd_days" and isinstance(raw, str) and raw == "":
+            continue
+        if not isinstance(raw, (str, Integral)) or not (
+            str(raw).isascii() and str(raw).isdecimal()
+        ):
+            raise ValueError(f"expected nonnegative integer for {column}")
+        count = nullable_days(raw)
+        if absent and column.endswith(f"_{absent}") and count != 0:
+            raise ValueError(f"absent vintage requires zero {column}")
 
 
 def vintage_labels(frozen, candidate, apis: Iterable[str]) -> list[dict]:

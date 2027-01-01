@@ -1,10 +1,15 @@
 """Reference-only and configured-only sources get their own label (#924)."""
 
 import json
+import os
+from pathlib import Path
 
+import pytest
+from rich.text import Text
+from typer import BadParameter
 from typer.testing import CliRunner
 
-from worldenergydata.cli.commands.landman import app
+from worldenergydata.cli.commands.landman import app, status
 from worldenergydata.landman.landman import Landman
 
 _EXPECTED = {
@@ -60,3 +65,69 @@ def test_verbose_status_shows_both_labels(tmp_path):
     text = " ".join(result.output.split())
     assert "Reference only" in text
     assert "Configured only" in text
+
+
+def test_status_reports_decimal_megabytes(tmp_path):
+    with (tmp_path / "county.json").open("wb") as data:
+        data.truncate(10_000_000)
+    result = CliRunner().invoke(app, ["status", "--data-path", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+    assert "10.00 MB" in result.output
+
+
+@pytest.mark.parametrize("value", ["county.json", "missing", "", "  "])
+def test_status_requires_an_existing_directory_for_explicit_path(
+    tmp_path, monkeypatch, value
+):
+    monkeypatch.chdir(tmp_path)
+    with (tmp_path / "county.json").open("wb") as data:
+        data.truncate(10_000_000)
+    if value.isspace():
+        (tmp_path / value).mkdir(exist_ok=True)
+    result = CliRunner().invoke(app, ["status", "--data-path", value])
+    assert result.exit_code == 2, result.output
+    assert "No data files found" not in result.output
+    assert "Data Directory" not in result.output
+    assert "10.00 MB" not in result.output
+
+
+def test_status_allows_missing_default_cache(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    default = CliRunner().invoke(app, ["status"])
+    assert default.exit_code == 0, default.output
+    assert "No data files found" in default.output
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_status_distinguishes_unreadable_and_empty_cache(tmp_path, monkeypatch, nested):
+    args = ["status", "--data-path", str(tmp_path)]
+    empty = CliRunner().invoke(app, args)
+    assert empty.exit_code == 0, empty.output
+    assert "No data files found" in empty.output
+
+    denied = tmp_path / "county" if nested else tmp_path
+    denied.mkdir(exist_ok=True)
+    with (denied / "leases.json").open("wb") as data:
+        data.truncate(10_000_000)
+    assert "10.00 MB" in CliRunner().invoke(app, args).output
+    scandir = os.scandir
+
+    def deny_listing(path):
+        if Path(path) == denied:
+            raise PermissionError("listing denied")
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", deny_listing)
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 2, result.output
+    # Typer can add separate ANSI styles to the dashes and the option name.
+    message = Text.from_ansi(result.output).plain
+    assert "--data-path" in message
+    assert "listing denied" in message
+    assert "No data files found" not in message
+    assert "Data Size" not in message
+
+
+def test_status_requires_boolean_verbose(tmp_path):
+    with pytest.raises(BadParameter):
+        status(data_path=str(tmp_path), verbose="false")
