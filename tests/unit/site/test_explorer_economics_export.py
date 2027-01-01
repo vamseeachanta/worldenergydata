@@ -15,7 +15,9 @@ https://openstax.org/books/principles-finance/pages/16-2-net-present-value-npv-m
 
 import importlib.util
 import json
+import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import pandas as pd
 import pytest
@@ -28,6 +30,41 @@ spec.loader.exec_module(export)
 
 LEVELS = ("npv_mm", "breakeven_wti", "sens_mm_per_dollar")
 BASIS = "life_to_date_pretax_npv_at_10pct"
+
+
+@pytest.mark.parametrize("args", [[], ["--dry-run"]])
+@pytest.mark.parametrize(
+    "bundle",
+    [
+        None,  # The committed notice and withdrawn Atlas feed.
+        '{"status":"withheld","fields":{"stale":{}}}',
+        "{}",
+        '{"fields":{}}',
+        '{"fields":true}',
+        '{"fields":{"stale":{}},"status":"withheld","status":"ready"}',
+        '{"fields":{"stale":{"npv_mm":NaN}}}',
+    ],
+    ids=["feed", "withheld", "missing", "empty", "boolean", "duplicate", "nan"],
+)
+def test_refresh_refuses_withheld_sources_before_hub_access(
+    tmp_path, monkeypatch, args, bundle
+):
+    hub = Mock()
+    hub.HfApi.side_effect = AssertionError("Refresh reached the Hub client")
+    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), *args])
+    if bundle is None:
+        with pytest.raises(RuntimeError, match="redistribution-terms review"):
+            export.main()
+    else:
+        # Exercise the bundle check independently of the bundled feed's hold.
+        monkeypatch.setattr(export, "REPO_ROOT", tmp_path)
+        path = tmp_path / "bundle.json"
+        path.write_text(bundle, encoding="utf-8")
+        monkeypatch.setattr(export, "BUNDLE", path)
+        with pytest.raises(ValueError, match="bundle|duplicate JSON|non-finite"):
+            export.main()
+    assert not hub.mock_calls
 
 
 def record(**changes):

@@ -219,6 +219,17 @@ def test_well_split_matches_total(name):
     assert not bad, bad
 
 
+def test_buckskin_phase_1a_first_oil_forecast():
+    # June 2017 prospectus, PDF p. 186, section 6.10.6.
+    _, rows = _rows("americas-2016-2026.csv")
+    row = next(r for r in rows if r["PROJECT"] == "Buckskin Phase 1A")
+    assert row["FIRST_OIL_YEAR"] == "2019"
+    assert row["SANCTIONED_CAPEX_USD_MM"] == "697"
+    assert "Q4 2019" in row["NOTES"]
+    assert "Q4 2018" not in row["NOTES"]
+    assert "conflicting phase narrative" not in row["NOTES"]
+
+
 @pytest.fixture
 def europe_projects():
     return {row["PROJECT"]: row for row in _rows("europe-2016-2026.csv")[1]}
