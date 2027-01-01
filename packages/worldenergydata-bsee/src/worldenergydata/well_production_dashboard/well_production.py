@@ -513,6 +513,8 @@ class WellProductionDashboard(DashboardBuilder):
 
     @staticmethod
     def _copy_observations(data):
+        if not data.columns.is_unique:
+            raise ValueError("Observation columns must be unique")
         snapshot = data.copy(deep=True)
         for column in data.select_dtypes(include=["object"]).columns:
             snapshot[column] = data[column].map(deepcopy).astype(data[column].dtype)
@@ -660,12 +662,12 @@ class WellProductionDashboard(DashboardBuilder):
     def verify_well_data(self, data: pd.DataFrame) -> Dict[str, Any]:
         """Keep an authoritative copy of assessed observations and persisted results."""
         with self._verification_lock:
-            snapshot = (
-                self._copy_observations(data)
-                if isinstance(data, pd.DataFrame)
-                else data
-            )
             try:
+                snapshot = (
+                    self._copy_observations(data)
+                    if isinstance(data, pd.DataFrame)
+                    else data
+                )
                 identifiers = self._well_identifiers(snapshot)
             except ValueError:
                 self.verification_results.clear()
@@ -906,7 +908,12 @@ class WellProductionDashboard(DashboardBuilder):
             matches = assessed.reset_index(drop=True).equals(
                 current.reset_index(drop=True)
             )
-            matches = matches and assessed.attrs == current.attrs
+            # Object columns can compare equal even when True replaces 1.
+            matches = matches and assessed.attrs == current.attrs and all(
+                type(left) is type(right)
+                for column in assessed.select_dtypes(include=["object"])
+                for left, right in zip(assessed[column], current[column])
+            )
         except (TypeError, ValueError):
             return None
         return deepcopy(result) if matches else None
