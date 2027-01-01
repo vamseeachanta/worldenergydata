@@ -119,7 +119,10 @@ machine-readable sidecars. Linked inputs, unreadable or binary files, invalid
 policies, missing directories and empty directories produce an input error.
 HTML entities are decoded in `.html` and `.htm` files. For `.md` and `.markdown`,
 the checker scans the original text and a second copy parsed for inline
-emphasis, code spans and escapes within each paragraph. That copy first drops
+emphasis, code spans and escapes within each paragraph, heading or HTML
+block, as the CommonMark block parser bounds it. Fenced and indented code blocks are not
+inline-parsed, so a blank line inside a fence cannot pair two fences into one
+code span; their text is still scanned raw. That copy first drops
 block quote markers (`>`, nested or not) and the backslash of a backslash hard
 break from each line, so a name wrapped by either is still matched. An
 escaped backslash before a line end stays literal. Nested emphasis

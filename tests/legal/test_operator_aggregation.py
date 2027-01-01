@@ -227,6 +227,40 @@ def test_rendered_breaks_and_quote_markers_block_on_source_line(tmp_path, text):
     ]
 
 
+@pytest.mark.parametrize("text", ["_Hess_", "_BP America_", "**Operator** X"])
+@pytest.mark.parametrize("fence", ["```", "~~~"])
+def test_blank_line_in_fence_does_not_hide_next_paragraph(tmp_path, text, fence):
+    # CommonMark 4.5: a blank line inside a fence does not end the block, so
+    # the closing and next opening fence must not pair as one code span.
+    memo = f"{fence}text\nA\n\nB\n{fence}\n{text}\n{fence}text\nC\n{fence}\n"
+    result = run_check(tmp_path, memo)
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == [
+        "BLOCK memo.md:6",
+        "Scanned 1 report files; BLOCK",
+    ]
+
+
+def test_fenced_code_content_stays_raw_and_keeps_lines(tmp_path):
+    # Fence content is not inline-parsed: `_id_` stays literal, while a raw
+    # name inside the fence still blocks on its own physical line.
+    memo = "Aggregate.\n\n```\n_id_\n\nHess\n```\n\n**Operator** X\n"
+    result = run_check(tmp_path, memo)
+    assert result.stdout.splitlines() == [
+        "BLOCK memo.md:6",
+        "BLOCK memo.md:9",
+        "Scanned 1 report files; BLOCK",
+    ]
+
+
+def test_emphasis_in_html_block_still_blocks(tmp_path):
+    result = run_check(tmp_path, "<div>\n_Hess_\n</div>\n")
+    assert result.stdout.splitlines() == [
+        "BLOCK memo.md:2",
+        "Scanned 1 report files; BLOCK",
+    ]
+
+
 def test_escaped_backslash_before_newline_is_literal(tmp_path):
     # An even run of backslashes is literal text, not a hard break.
     result = run_check(tmp_path, "Aggregate.\nOperator\\\\\nX is the peer.")

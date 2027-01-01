@@ -166,18 +166,25 @@ def scan_reports(reports: Path, rules: list[tuple[re.Pattern, str]]) -> int:
                 _HARD_BREAK.sub(r"\1", _QUOTE_MARKERS.sub("", line))
                 for line in text.split("\n")
             )
-            paragraphs = source.split("\n\n")
-            for index, paragraph in enumerate(paragraphs):
+            plain_lines = source.split("\n")
+            # Inline-parse each paragraph, heading or HTML block separately, as
+            # the block parser bounds it. Code blocks stay raw, so a blank line
+            # inside a fence cannot pair two fences (CommonMark 4.5).
+            for block in _MARKDOWN.parse(text):
+                if block.type not in ("inline", "html_block") or not block.map:
+                    continue
+                start, end = block.map
                 # read_text normalized all line endings to LF. Use CR as
                 # whitespace here so even code spans cannot fold LF to a space.
                 tokens = []
                 _MARKDOWN.inline.parse(
-                    paragraph.replace("\n", "\r"), _MARKDOWN, {}, tokens
+                    "\r".join(plain_lines[start:end]), _MARKDOWN, {}, tokens
                 )
-                paragraphs[index] = "".join(token.content for token in tokens).replace(
-                    "\r", "\n"
-                )
-            plain = "\n\n".join(paragraphs)
+                rendered = "".join(token.content for token in tokens).split("\r")
+                if len(rendered) != end - start:
+                    raise ValueError("Markdown line map changed")
+                plain_lines[start:end] = rendered
+            plain = "\n".join(plain_lines)
             if plain != text:
                 variants.append(plain.split("\n"))
         findings = {}
