@@ -226,7 +226,11 @@ def test_copy_onto_its_own_source_is_refused(tmp_path, how, monkeypatch):
     src = data / "alpha"
     src.mkdir(parents=True)
     (src / "a.csv").write_text("x\n1\n")
-    dest = {"same": data, "inside": src, "holds": tmp_path}[how] if how != "alias" else tmp_path / "link"
+    dest = (
+        {"same": data, "inside": src, "holds": tmp_path}[how]
+        if how != "alias"
+        else tmp_path / "link"
+    )
     name = {"same": "alpha", "alias": "alpha", "inside": "sub", "holds": "data"}[how]
     if how == "alias":
         dest.symlink_to(data)
