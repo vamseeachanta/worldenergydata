@@ -3,21 +3,21 @@
 ABOUTME: committed Explorer bundle: corrected curated EUR (#979), surfaced
 ABOUTME: life-to-date economics (#976/#981), and the parametric economics grid.
 
-What it does
-------------
+The Atlas source hold blocks both refresh and dry run before any Hub access.
+Once the source and bundle are available, the refresh proceeds as follows.
+
 1. Downloads the live ``fields.parquet`` from the HF dataset.
-2. Patches ``eur_mmbbl`` from the committed bundle's curated reserves (#979 —
-   the live values are the retired ~2-6.6x-inflated decline-fit numbers) and
-   appends the economics columns (``npv_mm``, ``breakeven_wti``,
+2. Sets ``eur_mmbbl`` from the performance contract's curated reserves (#979)
+   and refreshes the economics columns (``npv_mm``, ``breakeven_wti``,
    ``sens_mm_per_dollar``, ``economics_status``, ``economics_basis``,
    ``eur_confidence``, ``eur_source``). All other columns are left untouched.
 3. Publishes the parametric economics grid
-   (``reports/lower_tertiary/parametric/lt_economics_parametric.csv``) as a new
+   (``reports/lower_tertiary/parametric/lt_economics_parametric.json``) as the
    ``parametric_economics`` config — SURFACED fields only, per #971/#976.
 4. Rewrites the dataset card (README) with the new configs, provenance shas,
    and a revision note.
 
-Deps: pandas, pyarrow, huggingface_hub (token from ~/.cache/huggingface/token).
+Deps: worldenergydata, pandas, pyarrow, huggingface_hub.
 
     <python-with-deps> scripts/hf_export/publish_explorer_refresh_to_hf.py [--dry-run]
 """
@@ -33,7 +33,12 @@ from pathlib import Path
 
 import pandas as pd
 
+# Use this checkout's source policy even when invoked as a standalone script.
 REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "src"))
+from worldenergydata.field_development.catalog_inputs import require, strict_json
+from worldenergydata.field_development.data_availability import require_available_source
+
 DATASET = "aceengineer/worldenergydata-explorer"
 BUNDLE = REPO_ROOT / "reports" / "field-atlas" / "results" / "explorer_results_bundle.json"
 PERFORMANCE = REPO_ROOT / "reports" / "lower_tertiary" / "lifecycle" / "_performance.json"
@@ -54,6 +59,7 @@ ECON_COLS = [
 # This exporter introduces no new price or reserve-fraction acceptance limits.
 ECON_LEVELS = ("npv_mm", "breakeven_wti", "sens_mm_per_dollar")
 ECONOMICS_BASIS = "life_to_date_pretax_npv_at_10pct"
+PARAMETRIC_BASIS = "life_to_date_pretax_npv"
 PARAMETRIC_COLS = [
     "field",
     "wti_price_multiplier",
@@ -66,6 +72,16 @@ PARAMETRIC_COLS = [
 
 def _sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _validate_measurements(slug: str, values: dict) -> None:
+    for key, value in values.items():
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            raise ValueError(f"{slug}: {key} must be a finite number")
 
 
 def _released_economics(slug: str, performance: dict) -> dict:
@@ -81,13 +97,7 @@ def _released_economics(slug: str, performance: dict) -> dict:
     if performance.get("economics_basis") != ECONOMICS_BASIS:
         raise ValueError(f"{slug}: unsupported economics_basis")
     values = {key: performance.get(key) for key in ECON_LEVELS}
-    for key, value in values.items():
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, (int, float))
-            or not math.isfinite(value)
-        ):
-            raise ValueError(f"{slug}: {key} must be a finite number")
+    _validate_measurements(slug, values)
     return values
 
 
@@ -123,6 +133,7 @@ def build_fields(live_parquet: Path) -> pd.DataFrame:
 def build_parametric() -> pd.DataFrame:
     grid = json.loads(PARAMETRIC_JSON.read_text(encoding="utf-8"))
     performance = json.loads(PERFORMANCE.read_text(encoding="utf-8"))["fields"]
+    provenance = grid.get("provenance") or {}
     rows = []
     for slug, f in grid["fields"].items():
         current = performance.get(slug, {})
@@ -135,16 +146,22 @@ def build_parametric() -> pd.DataFrame:
         for g in f["grid"]:
             if g.get("economics_status") != "surfaced":
                 continue
+            if provenance.get("economics_basis") != PARAMETRIC_BASIS:
+                raise ValueError(f"{slug}: unsupported grid economics_basis")
+            values = {
+                key: g.get(key)
+                for key in ("wti_price_multiplier", "discount_rate", "npv_musd")
+            }
+            _validate_measurements(slug, values)
+            rate = f"{values['discount_rate']:g}"
+            breakeven = (f.get("breakeven_multiplier_by_rate") or {}).get(rate)
+            _validate_measurements(slug, {"breakeven_multiplier": breakeven})
             rows.append(
                 {
                     "field": slug,
-                    "wti_price_multiplier": g["wti_price_multiplier"],
-                    "discount_rate": g["discount_rate"],
-                    "npv_musd": g["npv_musd"],
-                    "breakeven_multiplier": f["breakeven_multiplier_by_rate"][
-                        f"{g['discount_rate']:g}"
-                    ],
-                    "economics_basis": "life_to_date_pretax_npv",
+                    **values,
+                    "breakeven_multiplier": breakeven,
+                    "economics_basis": PARAMETRIC_BASIS,
                 }
             )
     return pd.DataFrame(rows, columns=PARAMETRIC_COLS)
@@ -232,6 +249,21 @@ Schema version `1.0.0`. Derived from the committed Explorer results bundle
 
 
 def main() -> int:
+    """Refresh only with an available Atlas feed and a populated Explorer bundle.
+
+    The bundle builder emits a fields mapping without a top-level status.
+    A notice cannot authorize publication, even if stale rows remain attached.
+    """
+    require_available_source(REPO_ROOT / "reports/field-atlas/_atlas_feed.json")
+    bundle = strict_json(BUNDLE.read_bytes())
+    require(
+        isinstance(bundle, dict)
+        and "status" not in bundle
+        and isinstance(bundle.get("fields"), dict)
+        and bundle["fields"],
+        "Explorer bundle withheld or missing field records",
+    )
+
     from huggingface_hub import HfApi, hf_hub_download
 
     dry = "--dry-run" in sys.argv

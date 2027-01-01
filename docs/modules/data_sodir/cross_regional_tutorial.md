@@ -880,7 +880,6 @@ This tutorial has demonstrated comprehensive cross-regional analysis capabilitie
 
 For questions or issues with cross-regional analysis:
 - Consult the WorldEnergyData documentation
-- Review the example notebooks in `notebooks/cross_regional/`
 - Contact the development team
 
 ---

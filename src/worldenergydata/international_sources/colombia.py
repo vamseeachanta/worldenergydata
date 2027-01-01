@@ -84,8 +84,8 @@ def describe_dataset(metadata: dict) -> Discovery:
         if type(updated) is not int:
             raise ValueError("rowsUpdatedAt must be a POSIX integer timestamp")
         vintage = datetime.fromtimestamp(updated, tz=timezone.utc).isoformat()
-    custom = metadata.get("metadata", {}).get("custom_fields", {})
-    frequency = custom.get("Información de Datos", {}).get(
+    custom = (metadata.get("metadata") or {}).get("custom_fields") or {}
+    frequency = (custom.get("Información de Datos") or {}).get(
         "Frecuencia de Actualización"
     )
     return Discovery(
@@ -137,6 +137,10 @@ def normalize_rows(rows: list[dict], *, commodity: str) -> tuple[Observation, ..
     for row in rows:
         if not isinstance(row, dict):
             raise TypeError("SODA row must be an object")
+        if volume_column not in row and any(
+            column in row for _, column, _ in DATASETS.values()
+        ):
+            raise ValueError("volume column conflicts with requested commodity")
         period = _period(row)
         name = row.get("campo")
         if not isinstance(name, str) or not name.strip():

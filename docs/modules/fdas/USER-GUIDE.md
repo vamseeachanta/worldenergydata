@@ -577,8 +577,6 @@ For large datasets (>100K wells), consider:
 
 - **Examples**: `examples/fdas_complete_workflow.py`
 - **Integration Tests**: `tests/modules/fdas/integration/`
-- **Validation Report**: `docs/modules/fdas/VALIDATION-REPORT.md`
-- **API Documentation**: `docs/modules/fdas/API.md`
 
 ## Support
 

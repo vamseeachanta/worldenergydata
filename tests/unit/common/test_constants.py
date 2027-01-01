@@ -550,3 +550,175 @@ class TestTonneOfOilEquivalent:
         assert toe[EnergyUnits.MMBTU] == pytest.approx(41.868 / 1.055056, rel=1e-12)
         assert toe[EnergyUnits.BTU] == pytest.approx(41.868e6 / 1.055056, rel=1e-12)
         assert toe[EnergyUnits.MWH] == pytest.approx(41.868 / 3.6, rel=1e-12)
+
+
+class TestExactDefinitions:
+    """Volume, mass and energy factors follow the exact unit definitions (#2649).
+
+    Hand values (NIST SP 811 App. B.8/B.9 definitions): 1 gal = 231 in^3 =
+    3.785411784 L; 1 bbl = 42 gal = 158.987294928 L; 1 lb = 0.45359237 kg;
+    short ton 2000 lb, long ton 2240 lb; 1 Btu (IT) = 4.1868 J/(g K) x
+    453.59237 g x 5/9 K = 1055.05585262 J; 1 MWh = 3.6e9 J.
+    """
+
+    @pytest.mark.parametrize(
+        ("from_unit", "to_unit", "expected"),
+        [
+            ("GAL", "L", 3.785411784),
+            ("GAL", "M3", 0.003785411784),
+            ("BBL", "L", 158.987294928),
+            ("BBL", "M3", 0.158987294928),
+            ("L", "BBL", 0.006289810770432105),
+            ("L", "GAL", 0.2641720523581484),
+            ("M3", "BBL", 6.289810770432105),
+            ("M3", "GAL", 264.1720523581484),
+            ("LB", "KG", 0.45359237),
+            ("LB", "TONNE", 0.00045359237),
+            ("KG", "LB", 2.2046226218487757),
+            ("TONNE", "LB", 2204.6226218487757),
+            ("TONNE", "SHORT_TON", 1.1023113109243879),
+            ("TONNE", "LONG_TON", 0.9842065276110606),
+            ("SHORT_TON", "TONNE", 0.90718474),
+            ("SHORT_TON", "LONG_TON", 0.8928571428571429),
+            ("LONG_TON", "TONNE", 1.0160469088),
+            ("BTU", "MWH", 2.930710701722222e-07),
+            ("BTU", "KWH", 2.930710701722222e-04),
+            ("MMBTU", "MWH", 0.2930710701722222),
+            ("MMBTU", "KWH", 293.0710701722222),
+            ("MWH", "BTU", 3412141.633127942),
+            ("MWH", "MMBTU", 3.412141633127942),
+            ("KWH", "BTU", 3412.141633127942),
+            ("KWH", "MMBTU", 0.003412141633127942),
+            ("GJ", "MWH", 0.2777777777777778),
+            ("GJ", "KWH", 277.7777777777778),
+        ],
+    )
+    def test_factor_matches_definition(self, from_unit, to_unit, expected):
+        from worldenergydata.common.constants import convert_units
+
+        assert convert_units(1.0, from_unit, to_unit) == pytest.approx(
+            expected, rel=1e-12
+        )
+
+    def test_both_directions_agree(self):
+        """Every pair held both ways multiplies to 1 (no four-figure rounding)."""
+        from worldenergydata.common.constants import UNIT_CONVERSIONS
+
+        for a, row in UNIT_CONVERSIONS.items():
+            for b, factor in row.items():
+                if a in UNIT_CONVERSIONS.get(b, {}):
+                    back = UNIT_CONVERSIONS[b][a]
+                    assert factor * back == pytest.approx(1.0, rel=1e-12), (a, b)
+
+    def test_numpy_int32_value(self):
+        import numpy as np
+
+        from worldenergydata.common.constants import convert_units
+
+        result = convert_units(np.int32(1000), "GAL", "L")
+        assert result == pytest.approx(3785.411784, rel=1e-12)
+
+    def test_nan_value_propagates(self):
+        """A NaN quantity stays NaN; the factor never hides a missing value."""
+        import math
+
+        from worldenergydata.common.constants import convert_units
+
+        assert math.isnan(convert_units(float("nan"), "LB", "KG"))
+
+
+class TestConvertUnitsInputDomain:
+    """Issue #2786: refuse non-numeric values and units instead of guessing."""
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            True,
+            False,
+            "np.bool_",
+            None,
+            "np.timedelta64",
+            "np.datetime64",
+            "timedelta",
+            "datetime",
+            "date",
+            1 + 2j,
+            "3",
+            [1.0, 2.0],
+            "bool_array",
+            "timedelta_series",
+            "object_series",
+            "masked",
+        ],
+    )
+    def test_bad_value_refused(self, value):
+        import datetime
+
+        import numpy as np
+        import pandas as pd
+
+        from worldenergydata.common.constants import convert_units
+
+        built = {
+            "np.bool_": np.bool_(True),
+            "np.timedelta64": np.timedelta64(1, "D"),
+            "np.datetime64": np.datetime64("2020-01-01"),
+            "timedelta": datetime.timedelta(days=1),
+            "datetime": datetime.datetime(2020, 1, 1),
+            "date": datetime.date(2020, 1, 1),
+            "bool_array": np.array([True, False]),
+            "timedelta_series": pd.Series(pd.to_timedelta([1, 2], unit="D")),
+            "object_series": pd.Series([1.0, "x"], dtype=object),
+            "masked": np.ma.array([1.0, 2.0], mask=[False, True]),
+        }
+        if isinstance(value, str) and value in built:
+            value = built[value]
+        with pytest.raises((TypeError, ValueError), match="value"):
+            convert_units(value, "GAL", "L")
+
+    def test_bad_value_refused_on_same_unit(self):
+        """The same-unit shortcut no longer hands back a bool or None."""
+        from worldenergydata.common.constants import convert_units
+
+        with pytest.raises(TypeError, match="value"):
+            convert_units(True, "GAL", "GAL")
+        with pytest.raises(TypeError, match="value"):
+            convert_units(None, "GAL", "GAL")
+
+    @pytest.mark.parametrize("arg", ["from_unit", "to_unit"])
+    @pytest.mark.parametrize("bad", [None, True, 3, 1.5])
+    def test_bad_unit_type_refused(self, arg, bad):
+        from worldenergydata.common.constants import convert_units
+
+        units = {"from_unit": "BTU", "to_unit": "MMBTU", arg: bad}
+        with pytest.raises(TypeError, match=arg):
+            convert_units(1.0, **units)
+
+    def test_malformed_unit_text_refused(self):
+        from worldenergydata.common.constants import convert_units
+
+        with pytest.raises(ValueError):
+            convert_units(1.0, "BTU", " mmbtu")
+
+    def test_numeric_inputs_still_accepted(self):
+        import numpy as np
+        import pandas as pd
+
+        from worldenergydata.common.constants import convert_units
+
+        factor = 3.785411784
+        assert convert_units(0, "GAL", "L") == 0.0
+        assert convert_units(10**30, "GAL", "L") == pytest.approx(factor * 1e30)
+        assert convert_units(np.float32(1.0), "GAL", "L") == pytest.approx(
+            factor, rel=1e-6
+        )
+        assert convert_units(np.uint8(1), "GAL", "L") == pytest.approx(factor)
+        arr = convert_units(np.array([1, 2], dtype=np.int32), "GAL", "L")
+        np.testing.assert_allclose(arr, [factor, 2 * factor], rtol=1e-12)
+        ser = convert_units(pd.Series([1.0, np.nan]), "GAL", "L")
+        assert ser.iloc[0] == pytest.approx(factor) and np.isnan(ser.iloc[1])
+        empty = convert_units(pd.Series([], dtype=float), "GAL", "L")
+        assert len(empty) == 0
+        unmasked = convert_units(np.ma.array([1.0], mask=[False]), "GAL", "L")
+        assert float(unmasked[0]) == pytest.approx(factor)
+        assert convert_units(np.int32(5), "GAL", "GAL") == 5

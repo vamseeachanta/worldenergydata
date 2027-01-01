@@ -1,12 +1,12 @@
 """Run the shipped ``bsee/sql`` queries on DuckDB, with no database server (#2597).
 
 The ``bsee/sql/*.sql`` files were written for Postgres: they read tables in a
-``bsee`` schema and take their one argument through a ``'{}'`` placeholder
+``bsee`` schema and take their one argument through a ``'{}'`` or ``'{0}'`` placeholder
 filled with ``str.format``. This adapter runs the same file text on an
 in-memory DuckDB connection:
 
 * each pandas frame passed in becomes a view ``bsee.<name>``;
-* the ``'{}'`` placeholder becomes a bound ``?`` parameter, so a field name
+* each placeholder becomes a bound ``?`` parameter, so a field name
   is never spliced into SQL text.
 
 DuckDB (MIT, https://github.com/duckdb/duckdb) is the optional extra
@@ -41,7 +41,7 @@ def read_sql(name: str) -> str:
 
 def to_duckdb_sql(text: str) -> str:
     """Turn a shipped Postgres query into DuckDB text with ``?`` parameters."""
-    return text.strip().rstrip(";").replace(PLACEHOLDER, "?")
+    return text.strip().rstrip(";").replace(PLACEHOLDER, "?").replace("'{0}'", "?")
 
 
 def run_bsee_sql(
@@ -53,7 +53,7 @@ def run_bsee_sql(
 
     ``tables`` maps the unqualified table name the query reads (for example
     ``output_production_summary``) to a pandas frame. ``params`` fill the
-    ``'{}'`` placeholders in order.
+    bound parameters in order.
     """
     try:
         import duckdb

@@ -40,7 +40,7 @@ worldenergydata bsee --help
 
 ### `bsee analyze`
 
-Analyze BSEE well and production data.
+Analyze BSEE wells and drilling timelines.
 
 ```bash
 # Options
@@ -57,6 +57,17 @@ worldenergydata bsee analyze --field "Jack" --verbose
 worldenergydata bsee analyze --api 608114001200
 worldenergydata bsee analyze --field "Thunder Horse" --output ./analysis
 ```
+
+This command reports drilling events. It does not request production dates,
+so the timeline CSV and HTML chart omit the currently producing well count.
+Use `bsee data --type production` with a well, block or lease selector to
+count matching production records.
+
+Each analysis looks up the selected wells in a fresh working directory.
+A missing well CSV makes the command exit 1, even if the output directory
+has a copy from an earlier run. The command copies results to the output
+directory only after analysis succeeds. A failed lookup leaves earlier
+reports in place.
 
 ### `bsee report`
 
@@ -99,13 +110,26 @@ worldenergydata bsee data --block 759 --type production
 worldenergydata bsee data --lease OCS-G-12345 --output data.json
 ```
 
+`--type production` reports `production_data_count` across the selected wells.
+It uses `bin/historical_production_yearly` under the BSEE data directory when
+that directory contains binaries. Otherwise it reads local OGOR-A binaries in
+`bin/production_raw`, excluding the lease table `mv_productiondata.bin`.
+The [BSEE production catalog](https://www.data.bsee.gov/Main/Production.aspx)
+distinguishes well and lease data. Matching treats text and numeric APIs alike.
+Exact duplicate records count once. Conflicting records, ambiguous legacy
+identifiers or invalid well tables fail the query. Other query types omit
+production.
+
+Use decimal digits for `--block`. An integral block stored as `759.0` matches
+`759` even if another well has no block number.
+
 ### `bsee refresh`
 
 Refresh BSEE data from source.
 
 ```bash
 # Options
---type, -t [well|production|block|lease|all]  Data type [default: all]
+--type, -t [well|production|all]  Common refresh types [default: all]
 --force, -f           Force refresh even if data is current
 --verbose, -v         Enable verbose output
 
@@ -114,6 +138,49 @@ worldenergydata bsee refresh --type well
 worldenergydata bsee refresh --type production --force
 worldenergydata bsee refresh --type all --verbose
 ```
+
+A `well` or `production` refresh exits 1 if it writes no binary.
+Block and lease refreshes are unsupported and exit 2.
+
+For local production refresh, place ZIPs in `zip/production_raw` under the
+BSEE data directory. Every record in an annual `ogoraYYYYdelimit.zip` must
+belong to the year in the filename. The rolling `ogoradelimit.zip` can span
+years.
+
+Before replacing any binary, the command checks the incoming archives and
+the well binaries that will remain in the query cache. It excludes the old
+versions being replaced and the lease table. A year mismatch or conflicting
+values for the same production key fail the batch and leave the previous
+cache intact. Exact copies within an archive are stored once. Queries count
+exact copies across files once, including after a partial refresh.
+
+Older binaries can store blank first-production dates, unit agreements and
+allocation suffixes as NaN. The reader treats those as empty fields.
+It keeps text identifiers distinct, including completions `4` and `004`.
+An older converter could store either one as the integer `4`. If a numeric
+key and a text key could identify the same record, local refresh exits 1
+before replacing any file. Queries also reject an ambiguous overlap.
+Put all affected ZIPs in the local production archive directory and refresh
+them together to recover the original spellings.
+
+The [BSEE OGOR-A field definitions](https://www.data.bsee.gov/Main/HtmlPage.aspx?page=ogorA)
+list 19 fields, including a 12-position well API and six positions for the
+production year and month. For delimited files, the local and registry readers
+assume comma separation and `YYYYMM` month encoding. They require a 12-digit
+API. The first row is data unless it contains the ordered column names.
+A header alone fails.
+The reader preserves identifier text, including leading zeros. It requires
+finite numbers for days on production and the oil, gas, water and injection
+volumes. It also converts numeric text in existing well binaries when reading
+them. Blank or malformed measures fail validation.
+
+The lower-tertiary timeline and economics scripts read both named binaries
+and older binaries whose column labels hold the first record. To rebuild
+older yearly binaries for production queries, run
+`worldenergydata bsee refresh --dir historical_production_yearly --force`
+from a repository checkout. If a historical archive has blank days on
+production or a blank injection volume, validation fails and the previous
+binary stays in place.
 
 ### `bsee stats`
 
@@ -127,6 +194,10 @@ Display BSEE data statistics.
 worldenergydata bsee stats
 worldenergydata bsee stats --verbose
 ```
+
+Only files under `<data root>/modules/bsee` are counted, in decimal MB
+(1 MB = 1,000,000 bytes). A `WED_DATA_ROOT` that is not a directory is an
+error (exit 1), never a fallback to another data directory.
 
 ### `bsee lease-history`
 
@@ -227,28 +298,27 @@ Initialize database schema.
 --force, -f               Force recreation of existing database
 --db-url TEXT             Database connection URL
 --dev-mode                Use SQLite schema for development
---dry-run                 Print SQL without executing
+--dry-run                 Preview the SQLite path without changing any files
 --verbose, -v             Enable verbose output
 
 # Examples
 worldenergydata marine-safety db init
 worldenergydata marine-safety db init --force
-worldenergydata marine-safety db init --db-url postgresql://user:pass@localhost/marine
+worldenergydata marine-safety db init --force --dry-run
 worldenergydata marine-safety db init --dev-mode --db-url sqlite:///marine_safety.db
 ```
 
 #### `marine-safety db migrate`
 
-Run database migrations.
+Migrate an existing database to the current schema. The command rejects a
+specific target version.
 
 ```bash
 # Options
---target-version INTEGER  Target migration version
 --dry-run                 Show migration plan without executing
 
 # Examples
 worldenergydata marine-safety db migrate
-worldenergydata marine-safety db migrate --target-version 5
 worldenergydata marine-safety db migrate --dry-run
 ```
 
@@ -269,25 +339,30 @@ worldenergydata marine-safety stats --verbose
 
 ### `marine-safety export`
 
-Export incident data.
+Export incidents from an existing database, newest first. Supply dates as
+`YYYY-MM-DD` in chronological order. Both bounds include the whole calendar
+day as recorded, including timestamps. Omit either bound to leave it open.
+
+The command replaces the output even when no incidents match. An empty CSV
+contains the column headers and an empty JSON file contains `[]`. The output
+must point to a different file from the incident database.
 
 ```bash
 # Arguments
-FORMAT                    Export format (csv, json, excel, parquet)
+FORMAT                    Export format (csv, json)
 
 # Options
 --output, -o PATH         Output file path (required)
 --source, -s [all|uscg|ntsb|bsee|maib|tsb]  Data source [default: all]
---start-date TEXT         Start date filter (YYYY-MM-DD)
---end-date TEXT           End date filter (YYYY-MM-DD)
---limit INTEGER           Limit number of records
+--start-date TEXT         First calendar day to include (YYYY-MM-DD)
+--end-date TEXT           Last calendar day to include (YYYY-MM-DD)
+--limit INTEGER           Positive maximum number of matching incidents
 --verbose, -v             Enable verbose output
 
 # Examples
 worldenergydata marine-safety export csv --output incidents.csv
 worldenergydata marine-safety export json --output incidents.json --source uscg
-worldenergydata marine-safety export excel --output report.xlsx --start-date 2020-01-01
-worldenergydata marine-safety export parquet --output data.parquet --limit 1000
+worldenergydata marine-safety export json -o incidents.json --start-date 2024-02-29 --end-date 2024-02-29
 ```
 
 ### `marine-safety analyze`
@@ -571,15 +646,25 @@ Texas Railroad Commission production and permit data.
 | Command | Safety | Description |
 |---------|--------|-------------|
 | `worldenergydata texas-rrc --help` | `bounded-safe` | Show available commands |
-| `worldenergydata texas-rrc fetch` | `network-required` | Download RRC data |
+| `worldenergydata texas-rrc collect --types production` | `network-required` | Download bulk production without district or date filters |
+| `worldenergydata texas-rrc analyze` | `data-required` | Summarize one local production CSV by district in a new JSON report |
 
 ```bash
 # Safety: bounded-safe
 worldenergydata texas-rrc --help
 
 # Safety: network-required
-worldenergydata texas-rrc fetch
+worldenergydata texas-rrc collect --types production
+
+# Safety: data-required
+worldenergydata texas-rrc analyze --data-path ./data/texas_rrc --district 08 -o ./reports/texas_rrc
 ```
+
+Analysis expects one UTF-8 `*production*.csv` with unique normalized headers,
+a district column (`district` or `district_name`) and a recognized production
+volume column such as `Oil (BBL)` or `Gas (MCF)`. Rows must match the header
+width. Explicitly blank volumes retain the processor's zero convention.
+Omit `--district` to include unclassified production under JSON `null`.
 
 ---
 
@@ -628,19 +713,48 @@ U.S. mineral ownership, lease records, and BLM claims.
 | Command | Safety | Description |
 |---------|--------|-------------|
 | `worldenergydata landman --help` | `bounded-safe` | Show available commands |
-| `worldenergydata landman search` | `data-required` | Search mineral records. No record provider is implemented yet, so it fails with that message |
+| `worldenergydata landman search` | `data-required` | Live searches are unavailable. Use `--provider fixture` to search synthetic ownership or lease records offline. |
+| `worldenergydata landman status` | `bounded-safe` | Show provider availability and cache size in decimal MB. An explicit `--data-path` must name an existing, readable directory. Blank paths and directory listing errors exit 2 without reporting a size. The default cache may be absent. |
 | `worldenergydata landman county-info` | `fixture-only` | Show a county clerk's contact and search details |
 
 ```bash
 # Safety: bounded-safe
 worldenergydata landman --help
 
-# Safety: data-required
-worldenergydata landman search --county "Midland" --state TX
+# Safety: bounded-safe
+worldenergydata landman status
+
+# Safety: fixture-only
+worldenergydata landman search -s TX -c MIDLAND -p fixture --type leases --township T-1-S
 
 # Safety: fixture-only — uses bundled reference data
 worldenergydata landman county-info --county "Midland" --state TX
 ```
+
+Omit `--data-path` to check the default cache at `./data/landman`. To scan the
+current directory explicitly, use `--data-path .`. An empty shell variable
+passed as `--data-path "$LANDMAN_DIR"` is rejected.
+
+With `--provider fixture`, use `--type leases` for leases. Both `--type ownership`
+and the default `--type all` search ownership. Omit the location filters for a
+county search. The fixture accepts a section number or a description such as
+`--section "12, Block 42, T-1-S"`. Township and
+range accept one to three digits followed by N or S and E or W, respectively.
+On separate township and range options, prefixes and hyphens are optional.
+Leading zeros do not affect matching. For example, `--township " 1S "`,
+`--township T-01-S` and `--section "012, Block 042, T-1-S"` all find the
+same Midland lease. All supplied components must match. The assembled legal
+description, including the `Section ` prefix and separators, may contain up to
+1,000 characters. An explicit `--owner` or `--lessee` must be a valid name
+(2 to 200 characters, at least two letters) for every `--type`; `--owner ""`
+is refused, not treated as omitted.
+
+Use `--format json --output results.json` to save a search. A valid search
+with no matches saves an empty result. Invalid fixture filters and provider
+errors leave the previous file intact. The command replaces a regular file
+only after writing the complete JSON and preserves its permission bits.
+A read-only export is refused (exit 1) and keeps its bytes.
+It writes directly to streams and symbolic links. CSV is unsupported.
 
 ---
 
@@ -737,3 +851,7 @@ Most commands support multiple output formats:
 - [README.md](../README.md) - Project overview
 - [MIGRATION_GUIDE.md](MIGRATION_GUIDE.md) - Migration from old structure
 - [src/worldenergydata/README.md](../src/worldenergydata/README.md) - Package structure
+
+## Continual improvement
+
+Keep CLI examples under test as command names and supported formats evolve.

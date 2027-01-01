@@ -6,7 +6,14 @@ source.
 
 ```bash
 uv run python -m worldenergydata.landman.blm_capture --output-root <data root> --state NM
+uv run python -m worldenergydata.landman.blm_capture --output-root <data root> --state NM --after <next_after>
 ```
+
+Records come in OBJECTID order. The first output line gives `next_after`: the highest OBJECTID of a full (partial)
+page, or null when the page was not full and the reading is complete. Pass it as `--after` to read the next page. Each
+run is still one request of at most 10 records. In Python, `next_cursor(folder)` gives the same value for a stored
+capture. `--after` takes a whole number of at least 0; `limit` and `after` accept Python and NumPy integers and refuse
+booleans, floats, text, complex numbers, dates and durations before any request.
 
 ## What the source is
 
@@ -46,6 +53,8 @@ Each run adds one folder under the data root. An existing folder is never change
   Dates use YYYY-MM-DD and absent values use JSON null. A missing or blank lease number stops publication of the
   entire page. Version 1 captures with only the raw response remain readable.
 - An error reply, a reply that is not JSON, or one above 1 MB raises an error, and nothing is stored.
+- A page read after a cursor keeps it in the stored request address (`... AND OBJECTID > <n>`). Writing and readback
+  refuse a page whose records are not all above the cursor, and an address whose OBJECTID clause has another form.
 
 The canonical data root is the `data/modules` folder of the shared data store. The caller supplies it, so no machine path
 is kept in this repository.
@@ -78,6 +87,8 @@ and one had no legal description.
 
 ## Not covered
 
-- Reading a whole state or the whole layer. The limit of 10 records is deliberate until a larger store is agreed.
+- Reading a whole state or the whole layer in one run. Runs can step through a state with `--after`, 10 records
+  at a time. The limit of 10 records per run comes from the approved plan on #913 and stays until a larger store is
+  agreed.
 - Lessee, rental and royalty. Whether another public BLM source gives them in bulk is not established.
 - The lease shapes. The query leaves them out.

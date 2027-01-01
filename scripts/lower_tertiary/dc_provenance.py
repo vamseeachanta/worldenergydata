@@ -101,6 +101,23 @@ def validate_day_schema(columns: Iterable[str]) -> None:
             raise ValueError("day-count schema requires basis")
 
 
+def require_published_basis(rows: Iterable[Mapping]) -> None:
+    """Refuse a published write unless every day-count row names its basis.
+
+    Accepted: a non-empty list of mappings; each row with a day-count field
+    (see ``validate_day_schema``) carries ``basis`` as a full rule string or
+    ``mixed``. Refused: no rows, a missing basis, and a basis that is None,
+    blank, NaN, ``pd.NA``, ``unavailable`` or any non-string value.
+    """
+    members = list(rows)
+    if not members:
+        raise ValueError("publication requires rows with recorded basis")
+    for row in members:
+        validate_day_schema(row)
+        if "basis" in row and _basis_value(row["basis"], allow_mixed=True) is None:
+            raise ValueError("publication requires recorded basis")
+
+
 def validate_vintage_row(row: Mapping) -> None:
     """Validate labelled vintage schemas; absent vintage-side labels stay null."""
     if not carries_basis(row):

@@ -12,17 +12,21 @@ and ordered portfolios with costs rounded to 0.1 MM.
 
 from __future__ import annotations
 
+import pytest
+
 from worldenergydata.field_development import (
     ConceptType,
     FieldConcept,
     PerConceptCostEstimate,
     capex_adjustment_for,
+    cost_estimator,
     estimate_field_cost_portfolio,
     estimate_per_concept_costs,
     opex_factor_for,
     recommend,
 )
 from worldenergydata.field_development.enums import TreeType
+from worldenergydata.field_development.integrations import Economics
 from worldenergydata.field_development.recommendation import (
     ScoredConcept,
     Thresholds,
@@ -59,7 +63,9 @@ def test_capex_clamp_actually_engages():
     # Drive the raw multiplier past the ceiling (worst depth fit + a very long
     # tieback) and confirm the clamp pulls it exactly to the boundary — so the
     # clamp itself is exercised, not merely restated by the in-band assertions.
-    extreme = capex_adjustment_for(ConceptType.FPSO, depth_fit=0.0, tieback_km=400.0)
+    extreme = capex_adjustment_for(
+        ConceptType.SUBSEA_TO_SHORE, depth_fit=0.0, tieback_km=400.0
+    )
     assert extreme == 1.5  # _CAPEX_ADJ_MAX
 
 
@@ -222,3 +228,56 @@ def test_fdp_report_includes_cost_comparison():
     assert "Per-concept cost comparison" in html
     # Existing render is intact.
     assert "<!doctype html>" in html and "Architecture" in html
+
+
+@pytest.mark.parametrize(
+    "host,explicit,expected,penalty",
+    [(None, 72, 1.092, 20), (10, 72, 1.092, 20), (72, 0, 0.91, 0)],
+)
+def test_explicit_tieback_length_takes_priority(host, explicit, expected, penalty):
+    field = FieldConcept(
+        name="X",
+        water_depth_m=1000,
+        distance_to_host_km=host,
+        tieback_distance_km=explicit,
+    )
+    estimate = estimate_per_concept_costs(field, _scored(ConceptType.SUBSEA_TIEBACK))
+    assert estimate.capex_adjustment == expected
+    assert estimate.tieback_penalty_pct == penalty
+
+
+def test_dedicated_host_has_no_offset_penalty():
+    assert capex_adjustment_for(ConceptType.FPSO, 1, 82) == 1.02
+
+
+def test_zero_reserves_use_minimum_scale():
+    assert opex_factor_for(ConceptType.FPSO, None) == 0.98
+    assert opex_factor_for(ConceptType.FPSO, 0) == 0.588
+
+
+def test_zero_life_ranks_by_capex(monkeypatch):
+    monkeypatch.setattr(
+        cost_estimator, "estimate_economics", lambda c: Economics(capex_mm=1000)
+    )
+    monkeypatch.setattr(cost_estimator, "_base_annual_opex_mm", lambda c: 50)
+    field = FieldConcept(
+        name="X",
+        water_depth_m=1000,
+        distance_to_host_km=48,
+        recoverable_reserves_mmboe=100,
+        field_life_years=0,
+    )
+    choices = [_scored(ConceptType.TLP), _scored(ConceptType.SUBSEA_TIEBACK)]
+    costs = estimate_field_cost_portfolio(field, choices)
+    assert [est.capex_mm for est in costs.values()] == [982.8, 1010]
+    field.field_life_years = None
+    assert next(iter(estimate_field_cost_portfolio(field, choices))) == ConceptType.TLP
+
+
+@pytest.mark.parametrize("life", [float("nan"), float("inf")])
+def test_portfolio_refuses_nonfinite_life(life):
+    field = FieldConcept(name="X", water_depth_m=1000).model_copy(
+        update={"field_life_years": life}
+    )
+    with pytest.raises(ValueError, match="field_life_years"):
+        estimate_field_cost_portfolio(field, [_scored(ConceptType.FPSO)])

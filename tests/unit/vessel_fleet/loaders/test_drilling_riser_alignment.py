@@ -2,6 +2,7 @@
 
 import csv
 import hashlib
+import re
 from pathlib import Path
 from unittest.mock import patch
 
@@ -22,7 +23,12 @@ QUERY_VALUES = {
     "BOP_TYPE": "subsea",
     "MANUFACTURER": "Synthetic",
 }
-TEXT_DIGEST = "75fc2e14c848d2b91c0c1a9bc432441e0e1b5391ba36ef9427ca9f8a68973a44"
+# Withdrawn API Spec 16R in any spelling or case, joined ("API16R") or not.
+# The lookarounds spare API Spec 16RCD; \b would miss "API16R" and "API_16R".
+WITHDRAWN_16R = r"(?i)(?<!\d)16R(?![A-Z0-9])"
+# API 16F is a Specification; "STD 16F" names the wrong document type.
+STD_16F = r"(?i)\bSTD\s*16F\b"
+TEXT_DIGEST = "2247debd8400009bcdfa9d8e74142b08f744d045e74d62f6d93891dd7acc9e83"
 EXPECTED_IDS = """
 RJ-21-75-BARE RJ-21-75-BUOY RJ-21-50-PUP RJ-21-40-PUP RJ-21-75-HW
 RJ-18.75-75-BARE RJ-18.75-75-BUOY RJ-18.75-50-PUP
@@ -39,13 +45,21 @@ RJ-24-75-BARE RJ-24-75-BUOY
 
 
 def test_canonical_width_and_text_preservation():
+    """The 36 records repaired under #1046 stay byte-identical, first and in order.
+
+    Issue #698 grows the catalog by appending rows only, so the pinned digest
+    covers the header and the first 36 records rather than the whole file.
+    The digest is over the raw bytes, commas included, so a comma moved inside
+    a pinned record is caught even when the field count stays 31.
+    """
     raw = (_DATA_DIR / CSV_NAME).read_bytes()
     rows = list(csv.reader(raw.decode().splitlines()))
-    assert len(rows) == 37
+    assert len(rows) >= 37
     assert all(len(row) == 31 for row in rows)
-    assert [row[0] for row in rows[1:]] == EXPECTED_IDS
+    assert [row[0] for row in rows[1:37]] == EXPECTED_IDS
     assert len(set(EXPECTED_IDS)) == 36
-    assert hashlib.sha256(raw.replace(b",", b"")).hexdigest() == TEXT_DIGEST
+    pinned = b"".join(raw.splitlines(keepends=True)[:37])
+    assert hashlib.sha256(pinned).hexdigest() == TEXT_DIGEST
 
 
 @pytest.mark.parametrize("width", [29, 30, 32])
@@ -122,6 +136,66 @@ def test_canonical_provenance_populated():
     assert sources.map(lambda value: isinstance(value, str)).all()
     assert sources.eq(sources.str.strip()).all()
     assert sources.str.match(r"^[A-Za-z].*\d").all()
+    # API withdrew Spec 16R on 1 May 2018 (notice of 8 Jan 2018); its riser
+    # coupling content is in API Spec 16F, 2nd edition. A row may not rest on
+    # the withdrawn document at all, in any spelling ("API Spec 16R",
+    # "API 16R 2001", "API 16R / ..."). API Spec 16RCD is a separate, current
+    # document, so the token match stops at a word boundary.
+    assert not sources.str.contains(WITHDRAWN_16R, regex=True).any()
+    # API 16F is a Specification, not a Standard (API 2025 catalogue:
+    # Spec 16F, 2nd edition, November 2017, product G16F02).
+    assert not sources.str.contains(STD_16F, regex=True).any()
+
+
+@pytest.mark.parametrize(
+    "source,withdrawn",
+    [
+        ("API 16R", True),
+        ("API Spec 16R", True),
+        ("API 16R 2001", True),
+        ("API 16R / API STD 16F", True),
+        ("API 16R / API 53", True),
+        ("API/16R", True),
+        ("API Spec 16r", True),
+        ("API Spec 16r / API 53", True),
+        ("api spec 16r", True),
+        ("API16R", True),
+        ("api16r", True),
+        ("API_16R", True),
+        ("API Spec 16RCD", False),
+        ("API Spec 16rcd", False),
+        ("API 116R", False),
+        ("API Spec 16F", False),
+        ("API 16A / API 53", False),
+    ],
+)
+def test_withdrawn_16r_guard_matches_every_spelling(source: str, withdrawn: bool):
+    assert bool(re.search(WITHDRAWN_16R, source)) is withdrawn
+
+
+def test_lowercase_16r_in_canonical_csv_is_caught(tmp_path: Path):
+    """After-merge read of #2828: a lowercase citation must fail the guard."""
+    df = DrillingRiserLoader().load()
+    row = df.index[df["COMPONENT_ID"] == "RJ-21-10-PUP"]
+    assert len(row) == 1
+    df.loc[row, "DATA_SOURCE"] = "API Spec 16r / API 53"
+    df.to_csv(tmp_path / CSV_NAME, index=False)
+    sources = DrillingRiserLoader(tmp_path).load()["DATA_SOURCE"]
+    assert sources.str.contains(WITHDRAWN_16R, regex=True).sum() == 1
+
+
+@pytest.mark.parametrize(
+    "source,wrong_type",
+    [
+        ("API STD 16F", True),
+        ("API Std 16F", True),
+        ("API 16R / API STD 16F", True),
+        ("API Spec 16F", False),
+        ("API STD 53", False),
+    ],
+)
+def test_std_16f_guard(source: str, wrong_type: bool):
+    assert bool(re.search(STD_16F, source)) is wrong_type
 
 
 @pytest.mark.parametrize(
@@ -134,7 +208,7 @@ def test_canonical_provenance_populated():
                 "LENGTH_FT": 75.0,
                 "BUOYANCY_OD_IN": 49.0,
                 "PRESSURE_RATING_PSI": 5000.0,
-                "DATA_SOURCE": "API 16R",
+                "DATA_SOURCE": "API Spec 16F",
             },
         ),
         (
@@ -157,7 +231,7 @@ def test_canonical_provenance_populated():
                 "HEIGHT_FT": 18.0,
                 "ANNULAR_COUNT": 1,
                 "CONNECTOR_TYPE": "H-4 collet",
-                "DATA_SOURCE": "API 16R / API 53",
+                "DATA_SOURCE": "API 16A / API 53",
             },
         ),
         (
@@ -166,7 +240,7 @@ def test_canonical_provenance_populated():
                 "STROKE_FT": 50.0,
                 "OUTER_BARREL_LENGTH_FT": 65.0,
                 "INNER_BARREL_LENGTH_FT": 45.0,
-                "DATA_SOURCE": "API 16R",
+                "DATA_SOURCE": "API Spec 16F",
             },
         ),
         (
@@ -175,7 +249,7 @@ def test_canonical_provenance_populated():
                 "MAX_ANGLE_DEG": 10.0,
                 "STIFFNESS_FT_KIP_PER_DEG": 15.0,
                 "POSITION": "upper",
-                "DATA_SOURCE": "API 16R",
+                "DATA_SOURCE": "API Spec 16F",
             },
         ),
         (
@@ -184,7 +258,7 @@ def test_canonical_provenance_populated():
                 "MAX_ANGLE_DEG": 10.0,
                 "STIFFNESS_FT_KIP_PER_DEG": 20.0,
                 "POSITION": "lower",
-                "DATA_SOURCE": "API 16R",
+                "DATA_SOURCE": "API Spec 16F",
             },
         ),
         (
@@ -193,7 +267,7 @@ def test_canonical_provenance_populated():
                 "MAX_ANGLE_DEG": 10.0,
                 "STIFFNESS_FT_KIP_PER_DEG": 12.0,
                 "POSITION": "upper",
-                "DATA_SOURCE": "API 16R",
+                "DATA_SOURCE": "API Spec 16F",
             },
         ),
         (
@@ -202,7 +276,7 @@ def test_canonical_provenance_populated():
                 "MAX_ANGLE_DEG": 10.0,
                 "STIFFNESS_FT_KIP_PER_DEG": 18.0,
                 "POSITION": "lower",
-                "DATA_SOURCE": "API 16R",
+                "DATA_SOURCE": "API Spec 16F",
             },
         ),
     ],
@@ -234,6 +308,12 @@ def test_type_specific_anchors(component_id: str, anchors: dict):
 )
 def test_every_row_follows_type_layout(kind, empty_columns, numeric_columns):
     df = DrillingRiserLoader().get_by_type(kind)
+    if kind == "flex_joint":
+        # Generic intermediate rows (#698) carry no numbers yet; the
+        # intermediate-flex test checks that they stay blank.
+        assert df["POSITION"].isin(["upper", "intermediate", "lower"]).all()
+        df = df[df["POSITION"] != "intermediate"]
+        assert len(df) == 4
     assert not df.empty
     assert df.iloc[:, empty_columns].isna().all().all()
     for field in numeric_columns:

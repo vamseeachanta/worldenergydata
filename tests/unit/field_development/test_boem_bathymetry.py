@@ -50,6 +50,8 @@ def test_select_half_from_bundled_manifest(half: str) -> None:
     assert selected["source_id"] == "boem_gom_bathymetry"
     assert selected["endpoint"] == f"{half}_meters_geotiff_zip"
     assert selected["filename"] == f"BOEM_Bathymetry_{half.title()}_meters_tiff.zip"
+    # The catalog records the ZIP response's Last-Modified header (#936).
+    assert selected["source_version"] == "archive-last-modified-2024-09-25"
 
 
 @pytest.mark.parametrize("half", ["north", "EAST", "", "../east"])

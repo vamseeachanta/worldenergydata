@@ -2,8 +2,10 @@
 
 import json
 import zipfile
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 import requests
 
@@ -79,6 +81,41 @@ def test_start_date_limits_the_records(tmp_path):
     category = "Weekly Supply Estimates"
     assert len(bulk.weekly_feed_records(path, category, "2026-12-11")) == 2
     assert bulk.weekly_feed_records(path, category, "2027-01-01") == []
+
+
+def test_frozen_bytes_read_like_the_file(tmp_path):
+    path = _archive(tmp_path / "PET.zip")
+    category = "Weekly Supply Estimates"
+    from_bytes = bulk.weekly_feed_records(path.read_bytes(), category)
+    assert from_bytes == bulk.weekly_feed_records(path, category)
+    assert list(bulk.read_bulk(path.read_bytes())) == list(bulk.read_bulk(path))
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        None,
+        True,
+        np.bool_(True),
+        7,
+        np.int32(7),
+        1.5,
+        float("nan"),
+        1j,
+        datetime(2026, 12, 24),
+        timedelta(days=1),
+        [b"PK"],
+    ],
+)
+def test_source_that_is_not_a_path_or_bytes_is_refused(source):
+    with pytest.raises(TypeError, match="path or bytes"):
+        list(bulk.read_bulk(source))
+
+
+@pytest.mark.parametrize("source", [b"", b"not a zip file"])
+def test_malformed_bytes_are_a_feed_error(source):
+    with pytest.raises(EIAFeedError, match="not a zip file"):
+        list(bulk.read_bulk(source))
 
 
 def test_renamed_category_is_an_error_not_an_empty_feed(tmp_path):

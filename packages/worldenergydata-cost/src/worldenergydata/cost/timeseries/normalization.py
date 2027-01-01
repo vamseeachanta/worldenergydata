@@ -406,6 +406,7 @@ def compare_against_inflation(
         currency=currency,
         figure_types=figure_types,
         region=region,
+        require_nominal=True,
     )
 
     if len(annual) < 2:

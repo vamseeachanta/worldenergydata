@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from worldenergydata.common.input_snapshot import InputIntegrityError
 from worldenergydata.eia import bulk
 from worldenergydata.eia import weekly_series as ws
 
@@ -217,6 +218,43 @@ def test_changed_source_stops_the_build_and_writes_nothing(
     out = tmp_path / "out"
     with pytest.raises(ValueError, match=message):
         builder.build(_raw_dir(tmp_path, change), out, RETRIEVED)
+    assert not out.exists()
+
+
+def test_source_changed_mid_build_fails_and_keeps_the_old_snapshot(
+    builder, tmp_path, monkeypatch
+):
+    """Issue #1048: a source rewritten after it is parsed must stop the build."""
+    raw = _raw_dir(tmp_path)
+    out = tmp_path / "out"
+    builder.build(raw, out, RETRIEVED)
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+    real = builder.snapshot_table
+
+    def table_then_rewrite(records, feed):
+        if feed == "petroleum_weekly":
+            # A valid later release: the old code parsed one file and recorded
+            # the digest and release time of another.
+            entries = _entries(feed)
+            entries[0]["last_updated"] = "2026-12-23T20:04:45-05:00"
+            with zipfile.ZipFile(raw / "PET.zip", "w") as archive:
+                archive.writestr("PET.txt", "\n".join(map(json.dumps, entries)))
+        return real(records, feed)
+
+    monkeypatch.setattr(builder, "snapshot_table", table_then_rewrite)
+    with pytest.raises(InputIntegrityError) as caught:
+        builder.build(raw, out, RETRIEVED)
+    assert (caught.value.reason, caught.value.identity) == ("changed", "PET")
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+
+
+def test_missing_source_file_stops_the_build_and_writes_nothing(builder, tmp_path):
+    raw = _raw_dir(tmp_path)
+    (raw / "NG.zip").unlink()
+    out = tmp_path / "out"
+    with pytest.raises(InputIntegrityError) as caught:
+        builder.build(raw, out, RETRIEVED)
+    assert caught.value.reason == "unreadable"
     assert not out.exists()
 
 

@@ -3,8 +3,8 @@
 """Categorical expectations come from the register's cited code and sources.
 
 No engineering calculation is added, so no numerical worked example applies.
-The DEXPI publisher's Specifications page identifies a publication; it does
-not qualify this adapter. The pack's U1 records the unresolved clause review.
+The DEXPI and ISA publisher pages identify publications; they do not
+qualify the adapter or the symbol artwork. The pack's U1 records the unresolved clause review.
 """
 
 import json
@@ -67,19 +67,45 @@ def test_code_evidence_resolves_offline(register, claim_id):
         assert evidence["anchor"] in path.read_text(encoding="utf-8")
 
 
-def test_metadata_verification_has_an_open_publisher_locator(register):
-    source = register["sources"]["dexpi_pid"]
+# Expected metadata is copied from each publisher's own page: the DEXPI
+# Specifications index and ISA's store page for ANSI/ISA-5.1-2024.
+VERIFIED_METADATA = {
+    "dexpi_pid": {
+        "claim_id": "dexpi_structure",
+        "title": "DEXPI P&ID Specification",
+        "edition": "1.4",
+        "publisher": "DEXPI",
+        "url": "https://dexpi.org/specifications/",
+        "locator": "DEXPI P&ID Specification 1.4",
+    },
+    "isa_symbols": {
+        "claim_id": "symbol_style",
+        "title": "Instrumentation and Control \u2013 Symbols and Identification",
+        "edition": "2024",
+        "publisher": "ISA",
+        "url": "https://www.isa.org/isa5-1",
+        "locator": (
+            "ANSI/ISA-5.1-2024, Instrumentation and Control \u2013 Symbols and Identification"
+        ),
+    },
+}
+
+
+@pytest.mark.parametrize("source_id", sorted(VERIFIED_METADATA))
+def test_metadata_verification_has_an_open_publisher_locator(register, source_id):
+    expected = VERIFIED_METADATA[source_id]
+    source = register["sources"][source_id]
     assert source["metadata_status"] == "VERIFIED"
-    assert source["title"] == "DEXPI P&ID Specification"
-    assert source["edition"] == "1.4"
-    assert source["url"] == "https://dexpi.org/specifications/"
-    assert source["locator"] == "DEXPI P&ID Specification 1.4"
+    for field in ("title", "edition", "publisher", "url", "locator"):
+        assert source[field] == expected[field]
     assert source["access_status"] == "OPENED"
     assert date.fromisoformat(source["checked_on"])
-    assert register["claims"]["dexpi_structure"]["applicability_status"] == "UNVERIFIED"
+    claim = register["claims"][expected["claim_id"]]
+    assert claim["applicability_status"] == "UNVERIFIED"
+    assert claim["governing_clause"] is None
 
 
-@pytest.mark.parametrize("source_id", ["iso_15926", "isa_symbols", "erosion_basis"])
+@pytest.mark.parametrize("source_id", ["iso_15926", "erosion_basis"])
 def test_unverified_sources_do_not_supply_verified_bibliography(register, source_id):
     source = register["sources"][source_id]
     assert source["metadata_status"] == "UNVERIFIED"

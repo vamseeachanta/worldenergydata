@@ -1,0 +1,1 @@
+- GEBCO 2024 depth compared with the BOEM northern Gulf of Mexico grid in three deepwater boxes; the BOEM GeoTIFF reader now reads the undeclared float32 fill as missing instead of a 3.4e38 m depth (part of #934).

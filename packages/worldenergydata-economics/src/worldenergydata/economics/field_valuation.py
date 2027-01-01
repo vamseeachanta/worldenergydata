@@ -28,10 +28,18 @@ def _require(name: str, value: float, minimum: float = 0.0) -> None:
 
 
 def _require_finite_array(name: str, values) -> np.ndarray:
+    # np.asarray drops a mask, so a masked year would count as its stored data.
+    if np.ma.is_masked(values):
+        index = int(np.flatnonzero(np.ma.getmaskarray(values))[0])
+        where = name if np.ndim(values) == 0 else f"{name}[{index}]"
+        raise ValueError(f"{where} is masked (missing)")
     array = np.asarray(values, dtype=float)
     if not np.all(np.isfinite(array)):
         index = int(np.flatnonzero(~np.isfinite(array))[0])
-        raise ValueError(f"{name}[{index}] must be finite, got {array[index]}")
+        # The flat index: a 0-d input (None, a NaN) or a 2-D one has no
+        # entry at array[index].
+        where = name if array.ndim == 0 else f"{name}[{index}]"
+        raise ValueError(f"{where} must be finite, got {array.flat[index]}")
     return array
 
 
@@ -182,7 +190,20 @@ def decline_offset_programme(
     limit = _require_finite_array("max_wells_per_year", max_wells_per_year)
     response = _require_finite_array("response", response)
     _require("ceiling", ceiling)
+    # Year i reads existing[i + 1], limit[i] and response up to index n - 1.
+    if existing.ndim != 1:
+        raise ValueError(
+            f"existing must be one value per year, got shape {existing.shape}"
+        )
     n = len(existing)
+    if limit.shape != (n,):
+        raise ValueError(
+            f"max_wells_per_year must have {n} entries, one per year, got shape {limit.shape}"
+        )
+    if response.ndim != 1 or (n > 1 and len(response) < n):
+        raise ValueError(
+            f"response must have at least {n} entries, got shape {response.shape}"
+        )
     wells = np.zeros(n)
     for i in range(n - 1):
         committed = sum(wells[j] * response[i + 1 - j] for j in range(i))
@@ -350,8 +371,11 @@ def internal_rate_of_return(
     """IRR of a spend-then-earn stream, or None if NPV keeps its sign on [low, high].
 
     The search starts at zero because late abandonment spend creates a second,
-    meaningless root at strongly negative rates.
+    meaningless root at strongly negative rates. An empty or all-zero stream
+    has NPV 0 at every rate, so no rate is its IRR and the answer is None.
     """
     if mid_year_npv(cash_flow, low) * mid_year_npv(cash_flow, high) > 0:
+        return None
+    if not np.any(np.asarray(cash_flow, dtype=float)):
         return None
     return float(brentq(lambda r: mid_year_npv(cash_flow, r), low, high))

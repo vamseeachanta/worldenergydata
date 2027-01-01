@@ -47,7 +47,7 @@ Norwegian offshore petroleum data for the North Sea and Norwegian Continental Sh
 **Update Frequency:** Regular updates from SODIR public data
 **Key Use Cases:** International comparisons, North Sea analysis, regulatory compliance
 
-### 💨 [Wind Energy](wind/)
+### 💨 Wind Energy
 
 Wind energy databases and analysis capabilities for renewable energy integration.
 
@@ -61,7 +61,7 @@ Wind energy databases and analysis capabilities for renewable energy integration
 **Update Frequency:** Annual technology updates and project data
 **Key Use Cases:** Renewable energy analysis, technology comparisons, site assessments
 
-### 🚢 [LNG - Liquefied Natural Gas](lng/)
+### 🚢 [LNG - Liquefied Natural Gas](../modules/lng/)
 
 Market data and analysis tools for the global LNG industry.
 
@@ -157,8 +157,8 @@ analysis_result = wed.analysis.production_trends(bsee_data)
 |----------|---------------|-------------------|
 | US Gulf of Mexico analysis | [BSEE](bsee/) | [Equipment](equipment/) |
 | International comparisons | [SODIR](sodir/) | [BSEE](bsee/) |
-| Renewable energy studies | [Wind](wind/) | [LNG](lng/) |
-| Market analysis | [LNG](lng/) | [Wind](wind/) |
+| Renewable energy studies | Wind | [LNG](../modules/lng/) |
+| Market analysis | [LNG](../modules/lng/) | Wind |
 | Equipment studies | [Equipment](equipment/) | [BSEE](bsee/) |
 | Unconventional analysis | [Onshore](onshore/) | [Equipment](equipment/) |
 

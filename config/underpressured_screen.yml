@@ -13,6 +13,9 @@ inputs:
     schema: screen_v1
     state: KS
     era: depleted  # program starts 1996; Hugoton discovered 1922
+    # Inference: the KCC gas proration program tests gas wells, so the whole
+    # source is tagged gas_well; it reports no oil rate to test the ratio on.
+    fluid_class: gas_well
   - name: texas_rrc_completion_packets
     path: /mnt/ace/worldenergydata/data/modules/texas_rrc/curated/pressure/well_pressure_observations/texas_rrc_well_pressure_observations.parquet
     quality_path: /mnt/ace/worldenergydata/data/modules/texas_rrc/curated/pressure/well_pressure_observations/texas_rrc_pressure_observation_quality.json

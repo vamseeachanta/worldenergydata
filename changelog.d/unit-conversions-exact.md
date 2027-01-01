@@ -1,0 +1,1 @@
+- common.constants: `UNIT_CONVERSIONS` volume, mass and Btu-to-watt-hour factors now follow from the exact definitions (1 gal = 3.785411784 L, 1 bbl = 42 gal, 1 lb = 0.45359237 kg, 1 Btu = 1055.05585262 J) instead of four-figure values, so both directions agree (#2649). For example GAL -> L moves from 3.785 to 3.785411784 and BTU -> MWH from 2.931e-7 to 2.9307107e-7.

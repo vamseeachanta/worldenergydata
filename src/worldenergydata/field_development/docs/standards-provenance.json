@@ -24,14 +24,16 @@
       "reason": "The candidate address returned HTTP 403; its origin and identity remain unverified, so it is not an evidence locator. No governing part, edition or clause was verified."
     },
     "isa_symbols": {
-      "metadata_status": "UNVERIFIED",
-      "title": null,
-      "edition": null,
+      "metadata_status": "VERIFIED",
+      "title": "Instrumentation and Control – Symbols and Identification",
+      "edition": "2024",
+      "publisher": "ISA",
+      "url": "https://www.isa.org/isa5-1",
+      "locator": "ANSI/ISA-5.1-2024, Instrumentation and Control – Symbols and Identification",
       "claimed_reference": "ANSI/ISA-5.1-2024 (docs/domains/field-development/concept-selection-and-ai-cad-briefing.md section B3)",
-      "url": "https://blog.ansi.org/ansi/ansi-isa-5-1-2024-instrumentation-symbols/",
-      "checked_on": "2026-10-19",
-      "access_status": "HTTP_403",
-      "reason": "The briefing's public reference could not be opened; a candidate ISA product page also returned HTTP 404. Publication identity and clauses remain unverified."
+      "checked_on": "2026-12-24",
+      "access_status": "OPENED",
+      "reason": "ISA's own store page confirms the designation, title and 2024 edition only. The briefing's ANSI blog link returned HTTP 403 on 2026-10-19 and the earlier ISA candidate address returned HTTP 404; neither is an evidence locator. No clause was reviewed, and the symbol artwork is not shown to conform."
     },
     "erosion_basis": {
       "metadata_status": "UNVERIFIED",

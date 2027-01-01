@@ -65,7 +65,14 @@ def test_csv_workflow_runs_without_http_and_records_outputs(cfg):
     assert result["basename"] == "ukcs"
     assert result["ukcs"]["status"] == "completed"
     facts = read_facts(result)
-    assert facts["provenance"] == "fixture"
+    assert facts["provenance"] == "supplied_csv"
+    assert facts["source"]["source_id"] == "production.csv"
+    assert facts["source"]["url"] is None
+    assert facts["source"]["licence"] is None
+    html = Path(result["ukcs"]["report_html"]).read_text()
+    assert "Unverified" in html and "production.csv" in html
+    assert "Bundled synthetic fixture" not in html
+    assert "NSTA production source" not in html
     assert facts["coverage"]["row_count"] == 2
     assert facts["source"]["refreshed_at"] is None
     assert len(facts["source"]["raw_sha256"]["production.csv"]) == 64
@@ -380,3 +387,112 @@ def test_live_refresh_mode_and_unretained_source_are_visible(cfg, force_refresh)
     assert "cannot be re-derived from the digest alone" in visible
     assert "Force refresh requested: " + str(bool(force_refresh)).lower() in visible
     assert "cache retrieval, not source publication or proof of freshness" in visible
+
+
+def _mutate_after_first_read(monkeypatch, path, replacement):
+    """Rewrite ``path`` right after the workflow's first CSV parse (issue #1048)."""
+    real = pd.read_csv
+    calls = []
+
+    def read_then_mutate(*args, **kwargs):
+        frame = real(*args, **kwargs)
+        if not calls:
+            calls.append(True)
+            path.write_text(replacement)
+        return frame
+
+    monkeypatch.setattr(pd, "read_csv", read_then_mutate)
+    return calls
+
+
+def _changed_rows(path):
+    return path.read_text().replace("1000", "9999")
+
+
+def test_csv_input_changed_mid_build_is_refused_and_outputs_kept(cfg, monkeypatch):
+    import hashlib
+
+    from worldenergydata.common.input_snapshot import InputIntegrityError
+
+    source = Path(cfg["Analysis"]["analysis_root_folder"]) / "production.csv"
+    first = route(copy.deepcopy(cfg))["ukcs"]
+    outputs = {
+        name: Path(first[name]).read_bytes() for name in ("report_html", "facts_json")
+    }
+    parsed = source.read_bytes()
+    calls = _mutate_after_first_read(monkeypatch, source, _changed_rows(source))
+    try:
+        result = route(cfg)
+    except InputIntegrityError as error:
+        assert error.reason == "changed"
+        assert error.identity == "production.csv"
+    else:  # the build may only succeed by attesting the bytes it parsed
+        recorded = read_facts(result)["source"]["raw_sha256"]["production.csv"]
+        assert (
+            recorded == hashlib.sha256(parsed).hexdigest()
+        ), "facts attest bytes the report was not rendered from"
+        pytest.fail("an input changed during the build and the build succeeded")
+    assert calls
+    for name, previous in outputs.items():
+        assert Path(first[name]).read_bytes() == previous
+
+
+def test_live_cache_changed_mid_build_is_refused(cfg, monkeypatch):
+    from worldenergydata.common.input_snapshot import InputIntegrityError
+    from worldenergydata.ukcs.production.nsta_client import NSTAClient
+
+    raw = pd.read_csv(Path(cfg["Analysis"]["analysis_root_folder"]) / "production.csv")
+    cache = Path(cfg["Analysis"]["analysis_root_folder"]) / "cache"
+
+    def download(self, year, dataset="monthly", force_refresh=False, max_records=None):
+        raw.to_csv(self.cache_dir / f"nsta_production_{year}_monthly.csv", index=False)
+        return raw
+
+    monkeypatch.setattr(NSTAClient, "download", download)
+    cfg["data"] = {"source": "nsta_live", "cache_dir": "cache", "year": 2024}
+    target = cache / "nsta_production_2024_monthly.csv"
+    _mutate_after_first_read(
+        monkeypatch, target, raw.assign(OILPRODMAS=9999).to_csv(index=False)
+    )
+    with pytest.raises(InputIntegrityError) as caught:
+        route(cfg)
+    assert caught.value.reason == "changed"
+    assert caught.value.identity == target.name
+    assert not Path(cfg["Analysis"]["result_folder"]).exists()
+
+
+def test_recorded_digest_is_of_the_parsed_bytes(cfg):
+    import hashlib
+
+    source = Path(cfg["Analysis"]["analysis_root_folder"]) / "production.csv"
+    facts = read_facts(route(cfg))
+    assert facts["source"]["raw_sha256"] == {
+        "production.csv": hashlib.sha256(source.read_bytes()).hexdigest()
+    }
+
+
+@pytest.mark.parametrize("years", [[2024, 2024], [2025, 2024], [2025, None]])
+def test_live_requires_requested_year_in_every_retained_row(cfg, tmp_path, years):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    raw = pd.read_csv(tmp_path / "production.csv")
+    raw.iloc[1:].to_csv(cache / "nsta_production_2024_monthly.csv", index=False)
+    raw.assign(PERIODYR=years).to_csv(
+        cache / "nsta_production_2025_monthly.csv", index=False
+    )
+    cfg["data"] = dict(
+        source="nsta_live", cache_dir="cache", year=[2024, 2025], max_records=1
+    )
+    with pytest.raises(ValueError, match="2025"):
+        route(cfg)
+    assert not (tmp_path / "outputs").exists()
+
+
+def test_fixture_name_alone_does_not_establish_provenance(cfg, tmp_path):
+    name = "sample_nsta_production.csv"
+    raw = pd.read_csv(tmp_path / "production.csv").iloc[:1]
+    raw.assign(PERIODYR=2025, OILPRODMAS=100).to_csv(tmp_path / name, index=False)
+    cfg["data"]["input_path"] = name
+    facts = read_facts(route(cfg))
+    assert facts["provenance"] == "supplied_csv"
+    assert facts["pre_tax_metrics"]["gross_revenue_usd"] == pytest.approx(54975)

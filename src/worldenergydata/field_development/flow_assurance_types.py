@@ -49,7 +49,9 @@ class FlowAssuranceThresholds:
     # Hydrate: natural-gas hydrate-stability temperature at deepwater pressure.
     hydrate_formation_temp_c: float = 21.0  # below this (+ gas + water) -> hydrates
     hydrate_deep_subcool_c: float = 10.0  # deep subcooling escalates risk
-    hydrate_gor_scf_stb: float = 2000.0  # above this, oil is gassy enough to matter
+    hydrate_gor_scf_stb: float = (
+        2000.0  # retained for API compatibility; unused (#2951)
+    )
     hydrate_long_offset_km: float = 30.0  # long offset -> more cooldown
 
     # Wax / paraffin.

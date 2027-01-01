@@ -1,4 +1,4 @@
-revision: D
+revision: E
 history:
   - revision: A
     date: "2026-10-14"
@@ -22,3 +22,8 @@ history:
     change: >-
       Concentration comparisons rebuilt from the current configuration, excluding
       all three fields with contradicted or unverified working interests.
+  - revision: E
+    date: "2026-12-27"
+    change: >-
+      Annual MIRR now uses annual cashflows and the scenario reinvestment rate
+      throughout the project horizon.

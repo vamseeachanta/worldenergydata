@@ -611,11 +611,6 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
     if drill_html.exists():
         shutil.copy2(drill_html, PUBLIC / "dc-drilldown.html")
 
-    # --- Rig-day basis validation against owner anchors (self-contained) ---
-    rig_days_qa_html = REPORTS / "lower_tertiary" / "fdas-rig-days-validation.html"
-    if rig_days_qa_html.exists():
-        shutil.copy2(rig_days_qa_html, PUBLIC / "fdas-rig-days-validation.html")
-
     # --- BSEE WAR activity-code definitions (self-contained, #1065) ---
     codes_html = REPORTS / "lower_tertiary" / "war-activity-codes.html"
     if codes_html.exists():
@@ -647,56 +642,6 @@ def build_lower_tertiary(available_viz: dict[str, bool]) -> list[tuple]:
                     "recompletions and well servicing (#846); producer markers "
                     "cover the seven core LT fields only, so Buckskin bores "
                     "carry no marker."
-                ),
-            ),
-            encoding="utf-8",
-            newline="\n",
-        )
-
-    # --- FDAS revision comparison (V30 -> V50 -> wed) page ---
-    rev_md = REPORTS / "lower_tertiary" / "fdas_revision_comparison.md"
-    if rev_md.exists():
-        assumptions_log = (
-            ROOT / "config/analysis/lower_tertiary/v50_assumptions_change_log.html"
-        )
-        assumptions_html = assumptions_log.read_text(encoding="utf-8")
-        source_prefix = f"https://github.com/{REPO}/blob/main/"
-        assumptions_html = (
-            assumptions_html.replace(
-                'href="../../../reports/lower_tertiary/fdas_revision_comparison.md"',
-                'href="fdas-revision-comparison.html"',
-            )
-            .replace('href="../../../packages/', f'href="{source_prefix}packages/')
-            .replace(
-                'href="golden_baseline_v50.yml"',
-                f'href="{source_prefix}config/analysis/lower_tertiary/golden_baseline_v50.yml"',
-            )
-        )
-        (PUBLIC / "v50-assumptions-change-log.html").write_text(
-            assumptions_html, encoding="utf-8", newline="\n"
-        )
-        comparison_text = rev_md.read_text(encoding="utf-8").replace(
-            "../../config/analysis/lower_tertiary/v50_assumptions_change_log.html",
-            "v50-assumptions-change-log.html",
-        )
-        (PUBLIC / "fdas-revision-comparison.html").write_text(
-            page(
-                "FDAS Revision Comparison — V30 &rarr; V50 &rarr; wed",
-                "Three-way comparison of the Lower-Tertiary economics pipeline: "
-                "scripts, inputs, BSEE-data months, result tables, script differences, "
-                "missed files, and a bug review — the basis for adopting wed as canonical.",
-                _toc(comparison_text) + md_to_html(comparison_text),
-                provenance=(
-                    "Comparison drawn from the V30/V50 source archives "
-                    "(private revision archive) and the reproduction reports; "
-                    "the cost-assumptions diff was recomputed cell-by-cell. Revision "
-                    "dates confirmed against Gmail and file vintages."
-                ),
-                data_limits=(
-                    "V50 shipped scripts + inputs only (no result workbook), so wed's "
-                    "V50 figures are validated against V30 reproduction, not a V50 "
-                    "golden workbook. Bugs listed are latent under the current dataset "
-                    "unless noted."
                 ),
             ),
             encoding="utf-8",
@@ -1202,14 +1147,6 @@ def build_index() -> None:
             "reconciliation matrix &mdash; 253 wellbores across 11 "
             "developments.</p></a>"
         )
-    if (PUBLIC / "fdas-rig-days-validation.html").exists():
-        cards.append(
-            '<a class="card" href="fdas-rig-days-validation.html">'
-            "<h3>Rig-Day Basis Validation &rarr;</h3>"
-            "<p>The WAR activity-code basis checked against the domain owner's "
-            "own hand-worked figures &mdash; every anchor found, its delta, and "
-            "an explicit account of what remains unvalidated.</p></a>"
-        )
     if (PUBLIC / "war-activity-codes.html").exists():
         cards.append(
             '<a class="card" href="war-activity-codes.html">'
@@ -1218,14 +1155,6 @@ def build_index() -> None:
             "number, what we inferred, and what is unknown &mdash; the "
             "definitions page, with no meaning shown for an undocumented "
             "code.</p></a>"
-        )
-    if (PUBLIC / "fdas-revision-comparison.html").exists():
-        cards.append(
-            '<a class="card" href="fdas-revision-comparison.html">'
-            "<h3>FDAS Revision Comparison &rarr;</h3>"
-            "<p>V30 &rarr; V50 &rarr; wed: scripts, inputs, BSEE-data months, result "
-            "tables, script differences, missed files, and a bug review &mdash; the "
-            "case for wed as the canonical toolset.</p></a>"
         )
     if (PUBLIC / "benchmark.html").exists():
         cards.append(

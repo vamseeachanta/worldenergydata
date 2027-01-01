@@ -31,6 +31,7 @@ from lower_tertiary.dc_provenance import (
     carries_basis,
     markdown_labels,
     provenance,
+    require_published_basis,
     validate_day_schema,
     validate_vintage_row,
 )
@@ -427,6 +428,11 @@ def main(argv: list[str] | None = None) -> None:
     output = args.output or OUT_MD
     devs = load_bores(intensity_denominator=args.intensity_denominator)
     vintage = load_vintage_diff()
+    if args.intensity_denominator is None:
+        require_published_basis(
+            [b for rows in devs.values() for b in rows]
+            + [r for rows in vintage.values() for r in rows]
+        )
     output.write_text(build_markdown(devs, vintage), encoding="utf-8", newline="\n")
     total = sum(b["drill"] + b["compl"] for bores in devs.values() for b in bores)
     bores_n = sum(len(bores) for bores in devs.values())

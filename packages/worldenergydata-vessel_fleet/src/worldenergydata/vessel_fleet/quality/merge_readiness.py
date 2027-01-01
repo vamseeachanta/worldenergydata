@@ -21,16 +21,17 @@ import numpy as np
 import pandas as pd
 from pandas.api.types import is_scalar
 
+from worldenergydata.vessel_fleet.collectors.scrape_parser import (
+    parse_noble_scrape,
+    parse_seadrill_scrape,
+)
 from worldenergydata.vessel_fleet.dedup.deduplicator import deduplicate_fleet
 from worldenergydata.vessel_fleet.dedup.normalizer import normalize_vessel_name
 
 
-def _name_counts(records: Sequence[Mapping[str, Any]]) -> Counter[str]:
-    return Counter(
-        normalize_vessel_name(value) if isinstance(value, str) else ""
-        for record in records
-        for value in [record.get("VESSEL_NAME")]
-    )
+def _name(record: Mapping[str, Any]) -> str:
+    value = record.get("VESSEL_NAME")
+    return normalize_vessel_name(value) if isinstance(value, str) else ""
 
 
 def _present(value: Any) -> bool:
@@ -48,6 +49,19 @@ def _present(value: Any) -> bool:
     if isinstance(value, Number):
         return bool(np.isfinite(value))
     return True
+
+
+def _field_presence(
+    records: Sequence[Mapping[str, Any]], required_fields: Sequence[str]
+) -> dict[str, Any]:
+    missing = {
+        field: sum(not _present(record.get(field)) for record in records)
+        for field in sorted(set(required_fields))
+    }
+    status = "NOT_EVALUATED"
+    if records and missing:
+        status = "BLOCKED" if any(missing.values()) else "PASS"
+    return {"status": status, "missing_by_field": missing}
 
 
 def assess_merge_readiness(
@@ -73,8 +87,8 @@ def assess_merge_readiness(
     numbers are missing; zero is present.
     Presence does not establish valid units, values, provenance or freshness.
     """
-    base_counts = _name_counts(baseline or [])
-    candidate_counts = _name_counts(candidate)
+    base_counts = Counter(map(_name, baseline or []))
+    candidate_counts = Counter(map(_name, candidate))
     base_names = set(base_counts) - {""}
     candidate_names = set(candidate_counts) - {""}
     removed = base_names - candidate_names
@@ -97,14 +111,6 @@ def assess_merge_readiness(
     elif uncertain:
         coverage_status = "NOT_EVALUATED"
 
-    missing = {
-        field: sum(not _present(record.get(field)) for record in candidate)
-        for field in sorted(set(required_fields))
-    }
-    field_status = "NOT_EVALUATED"
-    if candidate and missing:
-        field_status = "BLOCKED" if any(missing.values()) else "PASS"
-
     return {
         "baseline_rows": len(baseline) if baseline is not None else None,
         "candidate_rows": len(candidate),
@@ -120,19 +126,58 @@ def assess_merge_readiness(
             "baseline_duplicate_names": base_duplicates,
             "candidate_duplicate_names": candidate_duplicates,
         },
-        "field_presence": {"status": field_status, "missing_by_field": missing},
+        "field_presence": _field_presence(candidate, required_fields),
         "engineering_validity": "NOT_EVALUATED",
     }
 
 
-def assess_data_directory(
-    data_dir: Path, *, required_fields: Sequence[str] = ()
+def _assess_vendor_scrapes(
+    raw_dir: Path,
+    baseline: list[dict[str, Any]] | None,
+    required_fields: Sequence[str],
 ) -> dict[str, Any]:
-    """Read raw parquets and curated CSV; never create a store or write data.
+    """Compare page records alone, keeping any cross-vendor duplicates visible."""
+    candidate = []
+    source_rows = {}
+    vendors = {}
+    for vendor, parse in (
+        ("noble", parse_noble_scrape),
+        ("seadrill", parse_seadrill_scrape),
+    ):
+        path = raw_dir / "contractor_scrape" / f"{vendor}.json"
+        try:
+            parsed = parse(path)
+        except (AttributeError, TypeError) as error:
+            raise ValueError(f"Invalid {vendor} scrape structure") from error
+        if not parsed:
+            raise ValueError(f"No rigs parsed from {vendor} scrape")
+        candidate.extend(parsed)
+        source_rows[path.relative_to(raw_dir).as_posix()] = len(parsed)
+        names = set(map(_name, parsed)) - {""}
+        matched = [record for record in baseline or [] if _name(record) in names]
+        vendors[vendor] = {
+            "matched_names": len(set(map(_name, matched))) if baseline else None,
+            "curated_rows": len(matched),
+            "parsed_fields": _field_presence(parsed, required_fields),
+            "curated_fields": _field_presence(matched, required_fields),
+        }
+    return {
+        "raw_records": len(candidate),
+        "source_rows": source_rows,
+        "vendors": vendors,
+        **assess_merge_readiness(baseline, candidate, required_fields=required_fields),
+    }
 
-    Uses the same recursive raw-source discovery and deduplication as
+
+def assess_data_directory(
+    data_dir: Path, *, required_fields: Sequence[str] = (), vendor_scrapes: bool = False
+) -> dict[str, Any]:
+    """Compare raw inputs with curated CSV without creating a store or writing data.
+
+    By default uses the same recursive raw-source discovery and deduplication as
     scripts/vessel_fleet/fuse_and_deduplicate.py. Stops before hull estimation,
-    schema validation or persistence. CSV is the human-readable baseline;
+    schema validation or persistence. With vendor_scrapes, parse only the Noble
+    and Seadrill JSON captures in memory. CSV is the human-readable baseline;
     CSV/parquet agreement is not established by this assessment.
     """
 
@@ -140,9 +185,18 @@ def assess_data_directory(
         # Object dtype permits None in numeric columns before deduplication.
         return frame.astype(object).where(frame.notna(), None).to_dict("records")
 
+    raw_dir = data_dir / "raw"
+    baseline_path = data_dir / "curated" / "drilling_rigs.csv"
+    baseline = (
+        records(pd.read_csv(baseline_path, dtype=object))
+        if baseline_path.is_file()
+        else None
+    )
+    if vendor_scrapes:
+        return _assess_vendor_scrapes(raw_dir, baseline, required_fields)
+
     raw_records = []
     source_rows = {}
-    raw_dir = data_dir / "raw"
     source_dirs = sorted(raw_dir.iterdir()) if raw_dir.is_dir() else []
     for source_dir in source_dirs:
         if not source_dir.is_dir():
@@ -157,12 +211,6 @@ def assess_data_directory(
         for record in deduplicate_fleet(raw_records)
         if record.get("VESSEL_CATEGORY") == "drilling_rig"
     ]
-    baseline_path = data_dir / "curated" / "drilling_rigs.csv"
-    baseline = (
-        records(pd.read_csv(baseline_path, dtype=object))
-        if baseline_path.is_file()
-        else None
-    )
     return {
         "raw_records": len(raw_records),
         "source_rows": source_rows,
@@ -180,10 +228,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--required-field", action="append", default=[])
+    parser.add_argument(
+        "--vendor-scrapes",
+        action="store_true",
+        help="Compare only the Noble and Seadrill JSON captures with the curated CSV.",
+    )
     args = parser.parse_args(argv)
     try:
         report = assess_data_directory(
-            args.data_dir, required_fields=args.required_field
+            args.data_dir,
+            required_fields=args.required_field,
+            vendor_scrapes=args.vendor_scrapes,
         )
     except (OSError, ValueError, ImportError) as error:
         # Avoid echoing source payloads or absolute input paths in diagnostics.

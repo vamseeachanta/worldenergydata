@@ -142,12 +142,6 @@ def _validate_report(result: ComprehensiveReportResult) -> None:
                 raise ValueError(f"Unresolved citation: {econ.field_id}")
 
 
-ANNUAL_MIRR_LIMIT = (
-    "Annual MIRR: not established; the monthly-period rate routine is applied "
-    "to annual cashflows (#373)."
-)
-
-
 def _economic_basis(result: ComprehensiveReportResult) -> str:
     run = result.economics_run
     return (
@@ -161,7 +155,7 @@ def _economic_basis(result: ComprehensiveReportResult) -> str:
         "before corporate tax. NPV is discounted to model inception, without calendar-year alignment. Gas revenue, escalation and decommissioning are not modelled. "
         "Paired development entries retain combined capital and plateau rates; separate field splits are not established. "
         "Configuration dates govern the input basis; the issue date does not refresh those inputs. "
-        + ANNUAL_MIRR_LIMIT
+        "MIRR uses annual cashflows and annual reinvestment."
     )
 
 
@@ -176,8 +170,7 @@ def _field_basis(result: ComprehensiveReportResult, econ) -> str:
         "and the cashflow is a decline-curve projection, not observed BSEE production (#367). "
         "HSE: not established; the upstream placeholder is not an observed zero (#366). "
         "Comparable disclosed cost and escalation basis: not established (#343, #344). "
-        "Field status and first-oil schedule are configuration values, not a current operating-status check. "
-        + ANNUAL_MIRR_LIMIT
+        "Field status and first-oil schedule are configuration values, not a current operating-status check."
     )
 
 
@@ -243,7 +236,10 @@ def _report_citations(result: ComprehensiveReportResult, econ) -> pd.DataFrame:
     opex = payload.get("opex_per_boe", DEFAULT_OPEX_PER_BOE)
     add(f"Opex ${float(opex):.1f}/boe", config + "#field.opex_per_boe" if payload.get("opex_per_boe") else module + "#DEFAULT_OPEX_PER_BOE", key="opex_per_boe")
     add(f"Oil price ${run.oil_price_usd_per_bbl:.1f}/bbl", module + "#run_portfolio.oil_price_usd_per_bbl")
-    add(f"Royalty {DEFAULT_FEDERAL_ROYALTY:.1%}", module + "#DEFAULT_FEDERAL_ROYALTY", key="royalty_rate")
+    if run.royalty_rate == DEFAULT_FEDERAL_ROYALTY:
+        add(f"Royalty {run.royalty_rate:.1%}", module + "#DEFAULT_FEDERAL_ROYALTY", key="royalty_rate")
+    else:
+        add(f"Royalty {run.royalty_rate:.1%}", module + "#run_portfolio.royalty_rate", "scenario assumption")
     for name, value in (("discount_rate", run.discount_rate), ("reinvestment_rate", run.reinvestment_rate), ("annual_decline", run.annual_decline)):
         add(f"{name}: {value:.1%}", module + "#run_portfolio." + name, generic)
     for name, value in (("project_years", run.project_years), ("plateau_years", run.plateau_years)):
@@ -311,8 +307,6 @@ def _report_summary_frame(result: ComprehensiveReportResult) -> pd.DataFrame:
         if name in frame:
             frame[name] *= 100
             frame.rename(columns={name: name + "_pct"}, inplace=True)
-    if "mirr_annual_pct" in frame:
-        frame["mirr_annual_pct"] = float("nan")
     frame.rename(columns={"plateau_mbopd": "plateau_thousand_bbl_per_day"}, inplace=True)
     return frame
 

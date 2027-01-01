@@ -36,8 +36,6 @@ BENCHMARK_CSV = (
     / "lt_well_benchmark_lower_tertiary_2010_latest.csv"
 )
 V_BASELINES = [
-    PROJECT_ROOT / "config" / "analysis" / "lower_tertiary" / "golden_baseline_v30.yml",
-    PROJECT_ROOT / "config" / "analysis" / "lower_tertiary" / "golden_baseline_v50.yml",
     PROJECT_ROOT / "config" / "analysis" / "lower_tertiary" / "latest_baseline.yml",
 ]
 

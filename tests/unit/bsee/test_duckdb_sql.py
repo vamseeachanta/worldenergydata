@@ -111,6 +111,22 @@ def test_field_name_is_bound_not_spliced():
 
 
 @needs_duckdb
+def test_field_summary_binds_positional_placeholder():
+    frame = pd.DataFrame(
+        {
+            "BOEM_FIELDS": ["MC123", "MC456"],
+            "drilling_completion_summary": [1, 2],
+            "wellhead_distances": [3, 4],
+            "production": [5, 6],
+        }
+    )
+    tables = {"output_field_summary": frame}
+    result = run_bsee_sql("bsee.field_summary", tables, ["MC123"])
+    pd.testing.assert_frame_equal(result, frame.iloc[:1, 1:])
+    assert run_bsee_sql("bsee.field_summary", tables, ["MC123' OR '1'='1"]).empty
+
+
+@needs_duckdb
 def test_parameter_count_and_table_name_are_checked():
     summary = _production_summary()
     with pytest.raises(ValueError, match="parameter"):

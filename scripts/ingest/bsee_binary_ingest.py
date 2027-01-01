@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import tempfile
+from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -132,6 +133,22 @@ def update_catalog(catalog: dict, records: list[dict], timestamp: str) -> None:
     )
 
 
+@contextmanager
+def _publication_lock(directory: Path):
+    """Lock a stable file because publication replaces the catalog itself."""
+    with (directory / ".bsee-ingest.lock").open("a+b") as lock:
+        if os.name == "nt":
+            import msvcrt
+
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield  # Closing the handle releases the lock, including on failure.
+
+
 def ingest(
     source_root: Path,
     project_root: Path,
@@ -151,9 +168,6 @@ def ingest(
     sources = [(group, discover(source_root, group)) for group in groups]
     index = CurrentIndex(current_root, encoding)
     catalog_path = project_root / "data/catalog.yaml"
-    catalog = yaml.safe_load(catalog_path.read_text(encoding="utf-8"))
-    if not isinstance(catalog, dict):
-        raise ValueError("Catalog must be a mapping")
     timestamp = datetime.now(timezone.utc).isoformat()
     records, destinations, selected = [], [], set()
     with tempfile.TemporaryDirectory(
@@ -267,16 +281,20 @@ def ingest(
                     destinations.append((staged, target))
                 if digest(path) != source_hash:
                     raise ValueError("Source changed while being read")
-        destinations.extend(stage_manifests(records, project_root, scratch))
-        update_catalog(catalog, records, timestamp)
-        staged_catalog = scratch / "catalog.yaml"
-        staged_catalog.write_text(
-            yaml.safe_dump(catalog, sort_keys=False), encoding="utf-8"
-        )
-        for staged, target in destinations:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            staged.replace(target)
-        staged_catalog.replace(catalog_path)
+        with _publication_lock(catalog_path.parent):
+            catalog = yaml.safe_load(catalog_path.read_text(encoding="utf-8"))
+            if not isinstance(catalog, dict):
+                raise ValueError("Catalog must be a mapping")
+            destinations.extend(stage_manifests(records, project_root, scratch))
+            update_catalog(catalog, records, timestamp)
+            staged_catalog = scratch / "catalog.yaml"
+            staged_catalog.write_text(
+                yaml.safe_dump(catalog, sort_keys=False), encoding="utf-8"
+            )
+            for staged, target in destinations:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                staged.replace(target)
+            staged_catalog.replace(catalog_path)
     return records
 
 

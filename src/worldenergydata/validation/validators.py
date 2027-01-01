@@ -10,8 +10,9 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import pandas as pd
 import yaml
 
-from .exceptions import RequiredFieldError, ValidationError
+from .exceptions import DataTypeError, RequiredFieldError, ValidationError
 from .rules import CrossFieldRules, CustomValidators, ValidationRules
+from .schema import DateFormat
 from .schemas import DataType, FieldSchema, ValidationSchema
 
 logger = logging.getLogger(__name__)
@@ -57,7 +58,7 @@ class DataValidator:
 
         # Convert data to consistent format
         if isinstance(data, pd.DataFrame):
-            records = data.to_dict("records")
+            records = self._dataframe_records(data)
         elif isinstance(data, dict):
             records = [data]
             logger.info(f"[DEBUG] Dict input wrapped in list. Input: {data}")
@@ -71,9 +72,9 @@ class DataValidator:
             try:
                 self._validate_record(record, idx)
             except ValidationError as e:
+                self.errors.append(e)
                 if self.strict:
                     raise
-                self.errors.append(e)
 
         # Validate cross-field rules if no errors
         if not self.errors and len(records) > 0:
@@ -81,14 +82,30 @@ class DataValidator:
                 try:
                     self._validate_cross_fields(record, idx)
                 except ValidationError as e:
+                    self.errors.append(e)
                     if self.strict:
                         raise
-                    self.errors.append(e)
 
         return len(self.errors) == 0, self.errors
 
+    def _dataframe_records(self, data: pd.DataFrame) -> List[Dict]:
+        """Reject ambiguous columns and preserve rows even without columns."""
+        if not data.columns.is_unique:
+            duplicate = data.columns[data.columns.duplicated()][0]
+            error = ValidationError("Duplicate column", field=str(duplicate))
+            self.errors.append(error)
+            if self.strict:
+                raise error
+            return []
+        if data.columns.empty:
+            return [{} for _ in data.index]
+        return data.to_dict("records")
+
     def _validate_record(self, record: Dict[str, Any], row_idx: int):
-        """Validate a single record."""
+        """Validate a record dict at a nonnegative Python or NumPy integer index."""
+        ValidationRules.validate_data_type(record, "record", DataType.OBJECT)
+        if not pd.api.types.is_integer(row_idx) or row_idx < 0:
+            raise DataTypeError("Expected a nonnegative integer row index")
         logger.info(f"\n[DEBUG] _validate_record() called for row {row_idx}")
         logger.info(f"[DEBUG] Record keys: {list(record.keys())}")
 
@@ -114,7 +131,11 @@ class DataValidator:
             field_schemas = self.schema.fields
         for field_schema in field_schemas:
             field_name = field_schema.name
-            value = record.get(field_name)
+            # Missing required keys were reported above. Only supplied keys
+            # have a value to check against the field's nullable policy.
+            if field_name not in record:
+                continue
+            value = record[field_name]
             logger.info(
                 f"[DEBUG] Validating field: {field_name}, value: {value} (type: {type(value).__name__})"  # noqa: E501
             )
@@ -149,9 +170,15 @@ class DataValidator:
         self._validate_required_field(value, field_name, field_schema.required)
 
         # Guard: Skip further validation for null values in nullable fields
-        if value is None and field_schema.nullable:
+        if field_schema.nullable and ValidationRules.is_missing(value):
             logger.debug("Skipping validation for %s - null and nullable", field_name)
             return
+
+        # Report the declared format error before the generic date type error.
+        if field_schema.date_format:
+            ValidationRules.validate_date_format(
+                value, field_name, field_schema.date_format
+            )
 
         # Core validation: data type
         self._validate_field_type(value, field_name, field_schema.data_type)
@@ -200,10 +227,13 @@ class DataValidator:
     def _validate_numeric_range(
         self, value: Any, field_name: str, field_schema: FieldSchema
     ) -> None:
-        """Validate numeric field range constraints."""
-        ValidationRules.validate_range(
-            value, field_name, field_schema.min_value, field_schema.max_value
-        )
+        """Check a named numeric field, omitting limits unset in the schema."""
+        bounds = {}
+        if field_schema.min_value is not None:
+            bounds["min_value"] = field_schema.min_value
+        if field_schema.max_value is not None:
+            bounds["max_value"] = field_schema.max_value
+        ValidationRules.validate_range(value, field_name, **bounds)
 
     def _validate_string_length(
         self, value: Any, field_name: str, field_schema: FieldSchema
@@ -216,12 +246,7 @@ class DataValidator:
     def _validate_field_constraints(
         self, value: Any, field_name: str, field_schema: FieldSchema
     ) -> None:
-        """Validate optional field constraints (pattern, allowed values, date format)."""
-        if field_schema.date_format:
-            ValidationRules.validate_date_format(
-                value, field_name, field_schema.date_format
-            )
-
+        """Validate optional field constraints (pattern, allowed values)."""
         if field_schema.pattern:
             ValidationRules.validate_pattern(value, field_name, field_schema.pattern)
 
@@ -288,7 +313,13 @@ class DataValidator:
         fields = rule.get("fields", [])
         if len(fields) < 2:
             return
-        CrossFieldRules.validate_date_consistency(record, fields[0], fields[1])
+        schemas = self.schema.fields
+        if isinstance(schemas, dict):
+            schemas = schemas.values()
+        formats = {
+            field.name: field.date_format for field in schemas if field.date_format
+        }
+        CrossFieldRules.validate_date_consistency(record, fields[0], fields[1], formats)
 
     def _validate_production_consistency_rule(self, record: Dict[str, Any], rule: Dict):
         """Validate production data consistency."""
@@ -426,6 +457,11 @@ class ValidationManager:
                 min_length=field_dict.get("min_length"),
                 max_length=field_dict.get("max_length"),
                 pattern=field_dict.get("pattern"),
+                date_format=(
+                    DateFormat(field_dict["date_format"])
+                    if field_dict.get("date_format") is not None
+                    else None
+                ),
                 allowed_values=field_dict.get("allowed_values"),
                 precision=field_dict.get("precision"),
                 scale=field_dict.get("scale"),

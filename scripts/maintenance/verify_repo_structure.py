@@ -25,6 +25,11 @@ import yaml
 _PLACEHOLDER_VALUES = {"", "todo", "tbd", "none", "n/a", "placeholder"}
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _URL_RE = re.compile(r"^https://github\.com/vamseeachanta/worldenergydata/issues/\d+")
+_REVIEW_RE = re.compile(
+    r"https://github\.com/vamseeachanta/worldenergydata/pull/[1-9][0-9]*"
+    r"#pullrequestreview-[1-9][0-9]*"
+)
+_SHA256_RE = re.compile(r"[0-9a-f]{64}")
 
 
 @dataclass(frozen=True)
@@ -194,15 +199,39 @@ def _retirement_entry_valid(entry: object, contract: RepoStructureContract) -> b
     )
 
 
-def load_retirements(
-    path: Path | str, contract: RepoStructureContract
+def _rename_entry_valid(entry: object, contract: RepoStructureContract) -> bool:
+    """Require a distinct generated source and destination, digest and review."""
+    required = {"source", "destination", "sha256", "review", "reviewer"}
+    if not isinstance(entry, dict) or set(entry) != required:
+        return False
+    paths = (entry["source"], entry["destination"])
+    return (
+        all(
+            _relative_path_valid(path)
+            and root_for(path) in contract.generated_artifact_roots
+            for path in paths
+        )
+        and paths[0] != paths[1]
+        and isinstance(entry["sha256"], str)
+        and _SHA256_RE.fullmatch(entry["sha256"]) is not None
+        and isinstance(entry["review"], str)
+        and _REVIEW_RE.fullmatch(entry["review"]) is not None
+        and _substantive_string(entry["reviewer"])
+    )
+
+
+def _load_register(
+    path: Path | str,
+    contract: RepoStructureContract,
+    kind: str,
+    key: str,
 ) -> tuple[dict[str, dict], list[RepoStructureViolation]]:
-    """Load valid retirements; malformed entries never grant path exemptions."""
+    """Load valid entries keyed by ``key``; malformed entries grant nothing."""
     register_path = Path(path)
     if not register_path.exists():
         return {}, []
     invalid = RepoStructureViolation(
-        "invalid-retirement-entry", "config", register_path.as_posix()
+        f"invalid-{kind}-entry", "config", register_path.as_posix()
     )
     try:
         loader = RetirementSafeLoader(register_path.read_text(encoding="utf-8"))
@@ -212,28 +241,43 @@ def load_retirements(
             loader.dispose()
     except (OSError, UnicodeError, ValueError, yaml.YAMLError):
         return {}, [invalid]
-    if not isinstance(payload, dict) or set(payload) != {"retirements"}:
+    if not isinstance(payload, dict) or set(payload) != {f"{kind}s"}:
         return {}, [invalid]
-    if not isinstance(payload["retirements"], list):
+    if not isinstance(payload[f"{kind}s"], list):
         return {}, [invalid]
+    valid = _retirement_entry_valid if kind == "retirement" else _rename_entry_valid
     entries: dict[str, dict] = {}
     violations: list[RepoStructureViolation] = []
     seen: set[str] = set()
-    for entry in payload["retirements"]:
-        if not _retirement_entry_valid(entry, contract):
+    for entry in payload[f"{kind}s"]:
+        if not valid(entry, contract):
             violations.append(invalid)
             continue
-        entry_path = entry["path"]
+        entry_path = entry[key]
         if entry_path in seen:
             violations.append(
                 RepoStructureViolation(
-                    "duplicate-retirement-entry", root_for(entry_path), entry_path
+                    f"duplicate-{kind}-entry", root_for(entry_path), entry_path
                 )
             )
         else:
             entries[entry_path] = entry
             seen.add(entry_path)
     return entries, violations
+
+
+def load_retirements(
+    path: Path | str, contract: RepoStructureContract
+) -> tuple[dict[str, dict], list[RepoStructureViolation]]:
+    """Load valid retirements; malformed entries never grant path exemptions."""
+    return _load_register(path, contract, "retirement", "path")
+
+
+def load_renames(
+    path: Path | str, contract: RepoStructureContract
+) -> tuple[dict[str, dict], list[RepoStructureViolation]]:
+    """Load reviewed path-only renames keyed by source path (#1341)."""
+    return _load_register(path, contract, "rename", "source")
 
 
 def validate_retirements(
@@ -427,8 +471,13 @@ def parse_git_status_paths(output: str) -> list[str]:
 
 def git_head_digest(repo_root: Path, path: str) -> str | None:
     """Hash committed blob bytes; unreadable HEAD content cannot authorize removal."""
+    return git_blob_digest(repo_root, f"HEAD:{path}")
+
+
+def git_blob_digest(repo_root: Path, spec: str) -> str | None:
+    """Hash the bytes of a blob such as ``HEAD:path`` or the staged ``:path``."""
     result = subprocess.run(
-        ["git", "cat-file", "blob", f"HEAD:{path}"],
+        ["git", "cat-file", "blob", spec],
         cwd=repo_root,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -442,8 +491,14 @@ def validate_worktree_status_entries(
     contract: RepoStructureContract,
     retirements: dict[str, dict] | None = None,
     repo_root: Path | None = None,
+    renames: dict[str, dict] | None = None,
 ) -> list[RepoStructureViolation]:
-    """Validate status-specific Phase-1 constraints for worktree entries."""
+    """Validate status-specific Phase-1 constraints for worktree entries.
+
+    A staged rename (status ``R ``) passes when ``renames`` holds an entry for
+    its source naming the same destination and the SHA-256 of both the ``HEAD``
+    source blob and the staged destination blob equals the entry digest.
+    """
 
     violations: list[RepoStructureViolation] = []
     emitted: set[RepoStructureViolation] = set()
@@ -473,6 +528,22 @@ def validate_worktree_status_entries(
             leaving_path = (
                 entry.old_path if "R" in status and entry.old_path else entry.path
             )
+            rename = (renames or {}).get(entry.old_path or "")
+            if "R" in status and rename is not None and repo_root is not None:
+                if (
+                    status == "R "
+                    and rename["destination"] == entry.path
+                    and git_head_digest(repo_root, leaving_path)
+                    == rename["sha256"]
+                    == git_blob_digest(repo_root, f":{entry.path}")
+                ):
+                    continue
+                add(
+                    RepoStructureViolation(
+                        "rename-evidence-mismatch", violation_root, violation_path
+                    )
+                )
+                continue
             retirement = (retirements or {}).get(leaving_path)
             if retirement is not None and repo_root is not None:
                 digest = git_head_digest(repo_root, leaving_path)
@@ -545,6 +616,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to the generated retirement register",
     )
     parser.add_argument(
+        "--renames",
+        type=Path,
+        default=Path("config/generated_renames.yml"),
+        help="Path to the reviewed generated-artifact rename register",
+    )
+    parser.add_argument(
         "--path",
         action="append",
         dest="paths",
@@ -559,6 +636,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     repo_root = Path.cwd()
     contract = load_contract(args.config)
     retirements, violations = load_retirements(args.retirements, contract)
+    renames, rename_violations = load_renames(args.renames, contract)
+    violations.extend(rename_violations)
     if args.paths is not None:
         paths = args.paths
         violations.extend(validate_paths(paths, contract, retirements))
@@ -573,7 +652,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         violations.extend(
             validate_worktree_status_entries(
-                worktree_entries, contract, retirements, repo_root
+                worktree_entries, contract, retirements, repo_root, renames
             )
         )
     if violations:

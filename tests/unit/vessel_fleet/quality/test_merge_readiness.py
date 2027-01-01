@@ -1,19 +1,23 @@
-"""Readiness counts use independently enumerated synthetic sets.
+"""Check synthetic name sets and the stored #407 fleet captures.
 
 No physical ratings or acceptance tolerances are assumed. Fixture labels are
-synthetic; field presence is tested separately from engineering validity.
+synthetic unless the test explicitly reads the packaged captures.
 """
 
 import json
 from copy import deepcopy
 from decimal import Decimal
 from fractions import Fraction
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
+import worldenergydata.vessel_fleet as vessel_fleet
+from worldenergydata.vessel_fleet.collectors.scrape_parser import parse_seadrill_scrape
 from worldenergydata.vessel_fleet.quality.merge_readiness import (
+    assess_data_directory,
     assess_merge_readiness,
     main,
 )
@@ -263,3 +267,135 @@ def test_finite_and_non_numeric_values_remain_present(value):
         "status": "PASS",
         "missing_by_field": {"RATING": 0},
     }
+
+
+@pytest.fixture
+def vendor_data(tmp_path):
+    """Two page cards, one normalized match and one unrelated curated rig."""
+    scrape = tmp_path / "raw" / "contractor_scrape"
+    scrape.mkdir(parents=True)
+    cards = {
+        "noble": (
+            "Synthetic AlphaRig Summary Example Design Currently in Port "
+            "100 ft Water Depth Available: Now Download Summary PDF"
+        ),
+        "seadrill": (
+            "Synthetic Bravo TYPE DrillshipAVAILABILITY Available"
+            "OWNERSHIP Example Technical Sheet"
+        ),
+    }
+    for vendor, card in cards.items():
+        (scrape / f"{vendor}.json").write_text(
+            json.dumps({"vessels": [], "rawHtml": card, "links": []})
+        )
+    curated = tmp_path / "curated"
+    curated.mkdir()
+    pd.DataFrame(
+        [row(" synthetic  BRAVO ", WATER_DEPTH_RATING_FT=200), row("Synthetic Charlie")]
+    ).to_csv(curated / "drilling_rigs.csv", index=False)
+    return tmp_path
+
+
+def test_vendor_scrapes_compare_pages_to_curated_without_writes(vendor_data, capsys):
+    """Pages A+B versus curated B+C retains B, adds A and loses C."""
+    # A stale or unreadable cache must not stand in for a parsed page.
+    cache = vendor_data / "raw" / "spec_details"
+    cache.mkdir()
+    (cache / "noble.parquet").write_bytes(b"stale")
+
+    def snapshot():
+        return {p: p.read_bytes() for p in vendor_data.rglob("*") if p.is_file()}
+
+    before = snapshot()
+    args = [
+        "--data-dir",
+        str(vendor_data),
+        "--vendor-scrapes",
+        "--required-field",
+        "RIG_DESIGN",
+        "--required-field",
+        "WATER_DEPTH_RATING_FT",
+    ]
+    assert main(args) == 2
+    report = json.loads(capsys.readouterr().out)
+    assert snapshot() == before
+    assert report["source_rows"] == {
+        "contractor_scrape/noble.json": 1,
+        "contractor_scrape/seadrill.json": 1,
+    }
+    assert report["candidate_rows"] == 2
+    coverage = report["name_coverage"]
+    assert coverage["status"] == "BLOCKED"
+    assert coverage["retained_names"] == 1
+    assert coverage["added_names"] == 1
+    assert coverage["removed_names"] == 1
+    noble = report["vendors"]["noble"]
+    assert noble["matched_names"] == 0
+    assert noble["parsed_fields"]["status"] == "PASS"
+    assert noble["curated_fields"]["status"] == "NOT_EVALUATED"
+    seadrill = report["vendors"]["seadrill"]
+    assert seadrill["matched_names"] == 1
+    assert seadrill["parsed_fields"]["missing_by_field"] == {
+        "RIG_DESIGN": 1,
+        "WATER_DEPTH_RATING_FT": 1,
+    }
+    assert seadrill["curated_fields"]["missing_by_field"] == {
+        "RIG_DESIGN": 1,
+        "WATER_DEPTH_RATING_FT": 0,
+    }
+
+
+@pytest.mark.parametrize("payload", [None, "{}", "[]", "invalid JSON"])
+def test_vendor_scrapes_require_both_readable_nonempty_pages(
+    vendor_data, capsys, payload
+):
+    path = vendor_data / "raw" / "contractor_scrape" / "seadrill.json"
+    if payload is None:
+        path.unlink()
+    else:
+        path.write_text(payload)
+    assert main(["--data-dir", str(vendor_data), "--vendor-scrapes"]) == 2
+    output = capsys.readouterr()
+    assert not output.out
+    assert "Unable to read assessment inputs" in output.err
+    assert str(path) not in output.err
+
+
+def test_vendor_scrapes_without_baseline_cannot_establish_matches(vendor_data, capsys):
+    (vendor_data / "curated" / "drilling_rigs.csv").unlink()
+    assert main(["--data-dir", str(vendor_data), "--vendor-scrapes"]) == 3
+    report = json.loads(capsys.readouterr().out)
+    assert report["name_coverage"]["status"] == "NOT_EVALUATED"
+    for vendor in report["vendors"].values():
+        assert vendor["matched_names"] is None
+        assert vendor["curated_fields"]["status"] == "NOT_EVALUATED"
+
+
+def test_stored_vendor_cards_and_seadrill_technical_sheets():
+    """Fleet cards counted in docs/data/rig-fleet-website-validation.md (2026-02-13)."""
+    data = Path(vessel_fleet.__file__).parent / "_data"
+    fields = ("RIG_TYPE", "DATA_SOURCE_URL", "RIG_DESIGN", "WATER_DEPTH_RATING_FT")
+    report = assess_data_directory(data, vendor_scrapes=True, required_fields=fields)
+    assert report["source_rows"] == {
+        "contractor_scrape/noble.json": 31,
+        "contractor_scrape/seadrill.json": 17,
+    }
+    assert report["vendors"]["noble"]["matched_names"] == 31
+    assert report["vendors"]["noble"]["parsed_fields"]["status"] == "PASS"
+    seadrill = report["vendors"]["seadrill"]
+    assert seadrill["matched_names"] == 17
+    assert seadrill["parsed_fields"]["missing_by_field"] == {
+        "RIG_TYPE": 0,
+        "DATA_SOURCE_URL": 0,
+        "RIG_DESIGN": 17,
+        "WATER_DEPTH_RATING_FT": 17,
+    }
+
+    # Match each technical sheet by both name and URL before crediting its specs.
+    raw = data / "raw"
+    cards = pd.DataFrame(parse_seadrill_scrape(raw / "contractor_scrape/seadrill.json"))
+    specs = pd.read_parquet(raw / "spec_pdf_dimensions/seadrill.parquet")
+    keys = ["VESSEL_NAME", "DATA_SOURCE_URL"]
+    matched = cards[keys].merge(specs, on=keys, validate="one_to_one")
+    assert len(matched) == 17
+    assert matched[["RIG_DESIGN", "WATER_DEPTH_RATING_FT"]].notna().all().all()

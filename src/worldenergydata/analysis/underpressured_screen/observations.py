@@ -26,6 +26,11 @@ OKLAHOMA_COLUMN_MAP = {
     "formation_name": "field",
 }
 
+# Well classes on the 16 Tex. Admin. Code 3.79 gas-oil-ratio basis.
+FLUID_GAS = "gas_well"
+FLUID_OIL = "oil_well"
+FLUID_NOT_EVALUATED = "NOT_EVALUATED"
+
 
 def normalize_observations(frame: pd.DataFrame, input_config: dict) -> pd.DataFrame:
     """Normalize one source-specific pressure table to the screen contract."""
@@ -50,6 +55,18 @@ def normalize_observations(frame: pd.DataFrame, input_config: dict) -> pd.DataFr
             normalized["state"] = normalized["state"].fillna(input_config["state"])
     if "screen_observation_priority" not in normalized:
         normalized["screen_observation_priority"] = 0
+    if "fluid_class" in input_config:
+        # A source-wide class, e.g. a gas-proration test program.
+        fluid_class = input_config["fluid_class"]
+        if not isinstance(fluid_class, str) or fluid_class not in {
+            FLUID_GAS,
+            FLUID_OIL,
+        }:
+            raise ValueError(
+                f"{input_config['name']} fluid_class must be "
+                f"{FLUID_GAS!r} or {FLUID_OIL!r}"
+            )
+        normalized["source_fluid_class"] = fluid_class
     _validate_required_columns(normalized, input_config["name"])
     return normalized
 
@@ -173,4 +190,8 @@ def _read_source_warnings(quality_path: str | None) -> list[str]:
 def _truthy(series: pd.Series) -> pd.Series:
     if pd.api.types.is_bool_dtype(series):
         return series.fillna(False)
-    return series.fillna("").astype(str).str.lower().isin({"1", "true", "yes"})
+    # A missing flag can promote integer 1 to floating-point 1.0.
+    numeric = series.eq(1).fillna(False)
+    if pd.api.types.is_numeric_dtype(series):
+        return numeric
+    return numeric | series.astype("string").str.lower().isin({"1", "true", "yes"})

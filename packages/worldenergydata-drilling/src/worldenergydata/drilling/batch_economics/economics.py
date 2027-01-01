@@ -68,11 +68,14 @@ class BatchDrillingEconomics:
         Applies the existing power law:
             T(N) = T(1) x N^(log(LC) / log(2))
 
-        Cost calculations use T(N) as a per-well duration and sum T(i) over
-        the batch. A cumulative-average interpretation would instead give a
-        total of N * T(N). This documents current compatibility behavior;
-        the learning model and its duration calibration remain unqualified
-        (see duration-qualification issue 1342).
+        This is the unit formulation of GAO-20-195G, Cost Estimating and
+        Assessment Guide (March 2020), Appendix VII, p. 378: Y = A * X**b,
+        b = ln(slope) / ln(2), Y the value of the Xth unit. Cost calculations
+        sum T(i) over the batch as per-well durations. The cumulative average
+        formulation (Wright, 1936; same guide, p. 379) would instead give a
+        total of N * T(N). The guide's worked example is a regression check
+        in tests/unit/drilling/test_duration_law_reference.py. The 0.85 default
+        and any drilling calibration remain unqualified (issue 1342).
 
         Args:
             base_time_days: Duration of the first well in the batch (days).

@@ -1,0 +1,1 @@
+- economics.field_valuation: `internal_rate_of_return` returns None for an empty or all-zero cash flow, where NPV is 0 at every rate and no IRR exists; it used to return 0.0 (#2757).

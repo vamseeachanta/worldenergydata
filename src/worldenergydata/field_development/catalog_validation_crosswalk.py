@@ -19,7 +19,7 @@ fingerprint = common.fingerprint
 
 
 def validate_ledger(ledger):
-    ledger_ids = unique(ledger, "legacy_row_fingerprint")
+    unique(ledger, "legacy_row_fingerprint")
     for group in ledger:
         require(
             type(group["multiplicity"]) is int and group["multiplicity"] > 0,
@@ -41,10 +41,10 @@ def validate_ledger(ledger):
             == group["legacy_row_fingerprint"],
             "legacy fingerprint mismatch",
         )
-    return ledger_ids
+    return {g["legacy_row_fingerprint"]: g for g in ledger}
 
 
-def validate_candidate(row):
+def validate_candidate(row, group):
     candidate = row.get("candidate_payload", {})
     require(
         candidate and fingerprint(candidate) == row["candidate_sha256"],
@@ -55,6 +55,7 @@ def validate_candidate(row):
             candidate[k] == row[k]
             for k in (
                 "entity_id",
+                "origin_entity_id",
                 "legacy_row_fingerprint",
                 "relation_type",
                 "evidence_refs",
@@ -66,12 +67,25 @@ def validate_candidate(row):
         candidate.get("match_status") in {"pending", "conflicting"},
         "match decision candidate must retain original pending/conflicting status",
     )
+    require(
+        all(
+            candidate.get(key) == row.get(key) == group.get(key)
+            for key in ("legacy_field_id", "multiplicity")
+        )
+        and group.get("legacy_field_id") == group["attributes"].get("FIELD_ID"),
+        "candidate legacy identity or multiplicity mismatch",
+    )
     return candidate
+
+
+def valid_approval_ref(row):
+    ref = row.get("approval_ref")
+    return isinstance(ref, str) and bool(ref.strip())
 
 
 def validate_accepted(row, candidate, entities, accepted):
     require(
-        row.get("approved_by") == "Vamsee" and row.get("approval_ref"),
+        row.get("approved_by") == "Vamsee" and valid_approval_ref(row),
         "accepted link requires signoff evidence",
     )
     if candidate["match_status"] == "conflicting":
@@ -92,16 +106,19 @@ def validate_accepted(row, candidate, entities, accepted):
 
 
 def validate_crosswalk(bundle, entity_ids, source_ids):
-    ledger_ids = validate_ledger(bundle["ledger"])
+    ledger = validate_ledger(bundle["ledger"])
     decisions = decision_index(bundle)
+    observations = {
+        obs["entity_id"]: fingerprint(obs)
+        for obs in bundle["evidence"]["field_observations"]
+    }
     keys, accepted = set(), {}
     for row in bundle["crosswalk"]:
         key = (row["entity_id"], row["legacy_row_fingerprint"], row["relation_type"])
         require(key not in keys, "duplicate crosswalk key")
         keys.add(key)
         require(
-            row["entity_id"] in entity_ids
-            and row["legacy_row_fingerprint"] in ledger_ids,
+            row["entity_id"] in entity_ids and row["legacy_row_fingerprint"] in ledger,
             "dangling crosswalk",
         )
         require(
@@ -117,7 +134,13 @@ def validate_crosswalk(bundle, entity_ids, source_ids):
             <= source_ids,
             "unknown adjudication/evidence source",
         )
-        candidate = validate_candidate(row)
+        candidate = validate_candidate(row, ledger[row["legacy_row_fingerprint"]])
+        require(
+            row["origin_entity_id"] in observations
+            and candidate.get("observation_sha256")
+            == observations[row["origin_entity_id"]],
+            "candidate observation fingerprint mismatch",
+        )
         validate_decision_binding(row, candidate, decisions.get(key))
         if row["match_status"] == "accepted":
             validate_accepted(row, candidate, bundle["entities"], accepted)
@@ -150,7 +173,7 @@ def validate_decision_binding(row, candidate, decision):
         "stale match decision candidate digest",
     )
     require(
-        decision.get("approved_by") == "Vamsee" and decision.get("approval_ref"),
+        decision.get("approved_by") == "Vamsee" and valid_approval_ref(decision),
         "match decision requires recorded signoff evidence",
     )
     require(

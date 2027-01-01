@@ -344,30 +344,45 @@ with MetNorwayClient() as client:
 
 ## External Tool Integration
 
-### metocean-api (MET Norway NORA3/ERA5)
+### metocean-api (MET Norway NORA3 and NorKyst800)
 
-For hindcast and reanalysis data extraction from MET Norway archives.
+Regional model hindcasts from MET Norway archives. metocean-api is
+LGPL-2.1-or-later and needs Python 3.11 or later, so it is an optional extra.
+The library uses only two datasets: NORA3 (waves, North, Norwegian and
+Barents Seas) and NorKyst800 (Norwegian coastal ocean).
 
 ```bash
-pip install metocean-api
+pip install 'worldenergydata-metocean[metocean-api]'
 ```
 
 ```python
-from metocean_api.ts import TimeSeries
+from worldenergydata.metocean.clients.metocean_api_adapter import fetch_hindcast
 
-# Extract NORA3 wave hindcast
-ts = TimeSeries(
-    lon=5.0,
+# NORA3 significant wave height for one whole day (dates are inclusive)
+waves = fetch_hindcast(
+    "NORA3",
     lat=60.0,
-    start_time='2020-01-01',
-    end_time='2020-01-31',
-    product='NORA3_wave'
+    lon=4.0,
+    start="2020-01-01",
+    end="2020-01-01",
+    variables=["hs"],
+    cache_dir="metocean_cache",
 )
-ts.import_data(save_csv=True, save_nc=False)
-df = ts.data
 
-# Available products: NORA3_wave, NORA3_atm, ERA5, GTSM
+# NorKyst800 currents: every depth level comes back as u_<depth>m, v_<depth>m
+currents = fetch_hindcast(
+    "NorKyst800",
+    lat=60.0,
+    lon=4.0,
+    start="2018-01-01",
+    end="2018-01-01",
+    variables=["u", "v"],
+    cache_dir="metocean_cache",
+)
+surface = currents[["u_0.0m", "v_0.0m"]]
 ```
+
+Results are cached as CSV in `cache_dir`; a cache hit needs no backend.
 
 ### noaa-coops (Alternative CO-OPS Wrapper)
 

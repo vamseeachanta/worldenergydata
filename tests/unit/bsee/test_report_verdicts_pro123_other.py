@@ -277,7 +277,8 @@ def test_dashboard_services_without_intervention_records_are_not_zero():
 
 def test_dashboard_annual_average_states_years_covered():
     content = _dashboard(_iv_frame([2016, 2020]))._s8()["content"]
-    assert "2 of 11 years" in content
+    # 2020 is the latest year, so it is a WAR reporting-lag year (#2690).
+    assert "1 of 5 years in 2015-2019" in content
 
 
 # ---------------------------------------------------------------------------

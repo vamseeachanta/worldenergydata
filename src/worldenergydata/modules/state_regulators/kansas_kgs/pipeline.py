@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -94,9 +95,13 @@ def build_pressure_observations(
     Join is on the KGS well key (proration WELL_KID → wells KID); API number
     is carried for cross-state joins but not used as the join key.
     """
-    tested = proration[
-        proration["SHUT_IN_PRESS"] > settings["min_pressure_psig"]
-    ].copy()
+    cutoff = settings["min_pressure_psig"]
+    if not math.isfinite(cutoff) or cutoff < 0:
+        raise ValueError("min_pressure_psig must be finite and nonnegative")
+    tested = proration[proration["SHUT_IN_PRESS"] > cutoff].copy()
+    for key in (tested["WELL_KID"], wells["KID"], tested["YEAR"]):
+        if key.isna().any() or key.astype("string").str.strip().eq("").any():
+            raise ValueError(f"Missing Kansas {key.name}")
     wells_slim = wells[
         [
             "KID",
@@ -106,7 +111,9 @@ def build_pressure_observations(
             "FORMATION_AT_TOTAL_DEPTH",
             "PRODUCE_FORM",
         ]
-    ].drop_duplicates(subset="KID")
+    ].drop_duplicates()
+    if wells_slim["KID"].duplicated().any():
+        raise ValueError("Conflicting Kansas wells master rows for one KID")
     merged = tested.merge(wells_slim, left_on="WELL_KID", right_on="KID", how="left")
 
     observations = pd.DataFrame(
@@ -137,7 +144,10 @@ def build_pressure_observations(
         }
     )
 
-    has_depth = observations["reference_depth_ft"] > 0
+    depth = observations["reference_depth_ft"]
+    depth = pd.to_numeric(depth.mask(depth.map(pd.api.types.is_bool)), errors="coerce")
+    has_depth = depth.gt(0) & depth.lt(float("inf"))
+    observations["reference_depth_ft"] = depth.where(has_depth)
     observations.loc[has_depth, "gradient_psi_ft"] = (
         observations.loc[has_depth, "pressure_psia"]
         / observations.loc[has_depth, "reference_depth_ft"]
@@ -184,10 +194,11 @@ def build_coverage_stats(
         "observations_with_gradient": int(
             observations["gradient_psi_ft"].notna().sum()
         ),
-        "test_year_range": [
-            int(observations["test_year"].min()),
-            int(observations["test_year"].max()),
-        ],
+        "test_year_range": (
+            [int(by_year.index.min()), int(by_year.index.max())]
+            if not by_year.empty
+            else None
+        ),
         "wells_by_field_top20": {str(k): int(v) for k, v in by_field.head(20).items()},
         "wells_by_test_year": {str(k): int(v) for k, v in by_year.items()},
         "earliest_observation_gradient_quantiles_psi_ft": {

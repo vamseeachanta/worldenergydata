@@ -85,6 +85,25 @@ separately. If a download fails, a previously fetched source is retained only
 when its archived bytes, schema and row count still verify; its original
 download date is preserved alongside the new attempt and failure details.
 The command exits nonzero when either verified source is unavailable.
+When the TSB host refuses scripted downloads (HTTP 403), download the
+occurrence CSV in a browser from the TSB open-data page and record it:
+
+```bash
+python3 scripts/marine_safety/incident_inputs.py \
+  --raw-dir "$MARINE_SAFETY_RAW_DIR" \
+  --record-manual canadian_tsb=/path/to/MARSISdb_MDOTW_VW_OCCURRENCE_PUBLIC.csv \
+  --retrieved-utc 2026-12-24T10:00:00Z
+```
+
+This checks the columns, keeps the bytes under their SHA-256, records the row
+count and stated retrieval time with `retrieval_method: manual-browser`, and
+re-derives the counts once both sources verify. Earlier counts are cleared
+first, and each source is checked as the loader checks it (inside the raw
+directory, digest and row count), so if the other source does not verify the
+counts read `NOT_EVALUATED` and the command exits nonzero. A later scripted
+fetch that is refused and reuses the recorded bytes keeps
+`retrieval_method: manual-browser`; a successful scripted download drops it.
+Invalid input leaves the manifest unchanged.
 The loader requires both sources, the expected columns, matching digests,
 matching source row counts and matching analysis counts. Missing or invalid
 inputs cause a clear error and nonzero exit before report creation. Fetching a
@@ -96,9 +115,26 @@ Foundering selects incident types matching `founder|capsiz|sinking` without case
 sensitivity. Relative to the earlier method, whitespace-only descriptions are
 now excluded and `capsiz` replaces `capsize` to include Capsizing; both changes
 can move counts relative to earlier pages. Fatal incidents have deaths greater
-than zero. Missing death counts
-are treated as zero for selection; unreported deaths cannot be counted. These
-are **record counts**, not unique worldwide incidents or population risk rates.
+than zero. Missing death and injury counts remain unknown in the CSV.
+Fatality statistics use reported counts only.
+
+The loader reads TSB `OccDate` and DLP `Date` as text so a blank leaves adjacent
+compact dates such as `20200101` intact. It accepts `YYYY-MM-DD`, `YYYYMMDD`,
+`M/D/YY` and `M/D/YYYY` with an optional 24-hour or AM/PM time. For example,
+`1/31/2020 1:50 PM` is 13:50 on 31 January. A 24-hour time may also be
+compact, `HHMM` or `HHMMSS`, so `20200131T235959` and `20200131T2359` are
+23:59 on 31 January. Slash dates are month first, so
+`13/01/2020` and `32/1/20` are invalid. Two-digit years 69–99 mean 1969–1999
+and 00–68 mean 2000–2068.
+
+A clock may end in `Z`, `±HH`, `±HHMM` or `±HH:MM`. Offset hours range from
+00 to 23. Minutes and seconds range from 00 to 59. Both monthly reports use
+the calendar day written in the source. For example, `2020-01-31 23:30:00-05`
+belongs to January, just as it does with `-0500` or `-05:00`.
+Blank or invalid dates and standalone clocks such as `13:50:00,123`, `1:50 PM` and
+`13:50:00 -0500 (EST)` contribute to overall totals only.
+
+These are **record counts**, not unique worldwide incidents or population risk rates.
 Hatch classification and detailed charts are outside the count agreement claim.
 The runner uses regex mode and does not call a model.
 

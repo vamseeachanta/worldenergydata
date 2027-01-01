@@ -7,6 +7,8 @@ seed_cost_timeseries
 Writes ``data/modules/cost/curated/cost_component_timeseries.csv`` and
 ``sanctioned_projects.csv`` from the research records below, then appends the
 FRED reference series (CPI / PPI / Brent / WTI) pulled live.
+On reruns, keep hand-curated records and add only missing seed entries.
+Only fetched FRED series-years replace existing observations.
 
 WHY THE RECORDS LIVE IN CODE
 ----------------------------
@@ -59,8 +61,16 @@ from worldenergydata.cost.timeseries.dataset import (  # noqa: E402
     SANCTIONED_CSV,
     TIMESERIES_CSV,
     curated_dir,
+    read_sanctioned_csv,
+    read_timeseries_csv,
     write_sanctioned_csv,
     write_timeseries_csv,
+)
+from worldenergydata.cost.timeseries.eia_lease_operating_costs import (  # noqa: E402
+    build_eia_platform_opex_observations,
+)
+from worldenergydata.cost.timeseries.eia_well_costs import (  # noqa: E402
+    build_eia_well_cost_observations,
 )
 from worldenergydata.cost.timeseries.records import (  # noqa: E402
     RIG_DAY_RATES,
@@ -76,6 +86,21 @@ from worldenergydata.cost.timeseries.reference_series import (  # noqa: E402
 ACCESSED = date(2026, 7, 14)
 
 
+def _citation_key(row):
+    # One citation can cover multiple regions, bands or price series.
+    return (
+        row.component,
+        row.year,
+        row.region,
+        row.band,
+        row.unit,
+        row.price_basis,
+        row.source_url,
+        row.page_reference,
+        row.quoted_text,
+    )
+
+
 def main() -> int:
     curated = curated_dir(PROJECT_ROOT)
 
@@ -84,18 +109,40 @@ def main() -> int:
         + list(VESSEL_DAY_RATES)
         + list(SURF_LUMPSUM_AWARDS)
         + list(UCCI_ANCHORS)
+        + build_eia_well_cost_observations()
+        + build_eia_platform_opex_observations()
     )
     print(f"research rows (hand-sourced, each with a quote): {len(research_rows)}")
 
     print("fetching reference series from FRED ...")
-    reference_rows = build_reference_observations(accessed_date=ACCESSED, start_year=1998)
+    reference_rows = build_reference_observations(
+        accessed_date=ACCESSED, start_year=1998
+    )
     print(f"reference rows (CPI/PPI/Brent/WTI): {len(reference_rows)}")
 
-    n = write_timeseries_csv(research_rows + reference_rows, curated / TIMESERIES_CSV)
+    series_path = curated / TIMESERIES_CSV
+    if series_path.exists():
+        existing = read_timeseries_csv(series_path)
+        replaced = {(r.component, r.source_url, r.year) for r in reference_rows}
+        held = [
+            r for r in existing if (r.component, r.source_url, r.year) not in replaced
+        ]
+        cited = {_citation_key(r) for r in held}
+        research_rows = held + [
+            r for r in research_rows if _citation_key(r) not in cited
+        ]
+
+    project_path = curated / SANCTIONED_CSV
+    projects = read_sanctioned_csv(project_path) if project_path.exists() else []
+    names = {p.project for p in projects}
+    additions = [p for p in SANCTIONED_PROJECTS if p.project not in names]
+
+    n = write_timeseries_csv(research_rows + reference_rows, series_path)
     print(f"wrote {n:,} rows -> {curated / TIMESERIES_CSV}")
 
-    m = write_sanctioned_csv(SANCTIONED_PROJECTS, curated / SANCTIONED_CSV)
-    print(f"wrote {m:,} projects -> {curated / SANCTIONED_CSV}")
+    if additions:
+        m = write_sanctioned_csv(projects + additions, project_path)
+        print(f"wrote {m:,} projects -> {project_path}")
     return 0
 
 

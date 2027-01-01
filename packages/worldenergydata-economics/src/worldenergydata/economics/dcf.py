@@ -16,10 +16,9 @@ MIRR:
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import List, Optional
-
-import math
 
 import numpy as np
 
@@ -31,7 +30,9 @@ def _require_finite_values(name: str, values) -> None:
     array = np.asarray(values, dtype=float)
     if not np.all(np.isfinite(array)):
         index = int(np.flatnonzero(~np.isfinite(array))[0])
-        raise ValueError(f"{name}[{index}] must be finite, got {array[index]}")
+        # The flat index: a 0-d or a 2-D input has no entry at array[index].
+        where = name if array.ndim == 0 else f"{name}[{index}]"
+        raise ValueError(f"{where} must be finite, got {array.flat[index]}")
 
 
 def _require_nonnegative(name: str, value: float) -> None:

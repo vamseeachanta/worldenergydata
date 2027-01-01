@@ -100,6 +100,97 @@ def test_mid_year_npv_and_irr():
     assert internal_rate_of_return([-100, 50]) is None
 
 
+@pytest.mark.parametrize(
+    "cash_flow",
+    [[], [0, 0], [0.0, -0.0], np.zeros(3, dtype=np.int32), np.array([], dtype=float)],
+    ids=["empty", "zeros", "signed-zeros", "int32-zeros", "empty-array"],
+)
+def test_irr_is_undefined_for_an_empty_or_all_zero_stream(cash_flow):
+    # NPV is 0 at every rate, so no rate is the IRR (#2757); brentq gave 0.0.
+    assert internal_rate_of_return(cash_flow) is None
+
+
+def test_irr_still_returns_a_root_that_lies_on_the_low_bound():
+    # -100 + 100 is 0 at rate 0, the low end of the search: a real root.
+    assert internal_rate_of_return([-100, 100]) == 0.0
+    assert internal_rate_of_return(np.array([0, -100, 100], dtype=np.int32)) == 0.0
+
+
 def test_economic_life_uses_last_positive_year():
     assert economic_life([10, 4, 10, 4], [5, 5, 5, 5]) == 3
     assert economic_life([1, 1], [5, 5]) == 0
+
+
+@pytest.mark.parametrize(
+    "value", [None, float("nan"), np.float32("inf"), np.array(np.nan)]
+)
+def test_a_missing_scalar_in_place_of_an_array_raises_value_error(value):
+    # 0-d input: the error path used to index the 0-d array (IndexError).
+    with pytest.raises(ValueError, match=r"^capex must be finite, got (nan|inf)$"):
+        tax_deductions(value, 0.5, 2)
+    with pytest.raises(ValueError, match=r"^revenue must be finite"):
+        economic_life(value, [5.0])
+    with pytest.raises(ValueError, match=r"^existing must be finite"):
+        decline_offset_programme(value, 1.0, [1.0], [1.0])
+
+
+def test_a_missing_entry_of_a_2d_array_names_its_flat_index_and_value():
+    # A row used to be formatted in place of the entry.
+    with pytest.raises(ValueError, match=r"^capex\[3\] must be finite, got nan$"):
+        tax_deductions(np.array([[1.0, 2.0], [3.0, np.nan]]), 0.5, 2)
+
+
+@pytest.mark.parametrize("position", [0, 2])
+def test_a_missing_first_or_last_entry_names_its_index(position):
+    capex = [1.0, 2.0, 3.0]
+    capex[position] = None
+    with pytest.raises(
+        ValueError, match=rf"^capex\[{position}\] must be finite, got nan$"
+    ):
+        tax_deductions(capex, 0.5, 2)
+    capex[position] = np.int32(7)
+    assert tax_deductions(capex, 1.0, 1).tolist() == [float(x) for x in capex]
+
+
+@pytest.mark.parametrize(
+    "limit, response, name",
+    [
+        ([], [1.0, 0.5, 0.25], "max_wells_per_year"),
+        ([1.0, 1.0], [1.0, 0.5, 0.25], "max_wells_per_year"),
+        ([1.0, 1.0, 1.0, 1.0], [1.0, 0.5, 0.25], "max_wells_per_year"),
+        ([1.0, 1.0, 1.0], [], "response"),
+        ([1.0, 1.0, 1.0], [1.0, 0.5], "response"),
+        (np.ones(3, dtype=np.int32), [1.0], "response"),
+        (np.int32(1), [1.0, 0.5, 0.25], "max_wells_per_year"),
+        ([1.0, 1.0, 1.0], 1.0, "response"),
+        ([1.0, 1.0, 1.0], [[1.0, 0.5, 0.25]], "response"),
+    ],
+)
+def test_decline_offset_programme_refuses_mismatched_lengths(limit, response, name):
+    # Short arrays used to be indexed past their end (IndexError).
+    with pytest.raises(ValueError, match=rf"^{name} must have "):
+        decline_offset_programme([0.5, 0.5, 0.5], 1.0, limit, response)
+
+
+@pytest.mark.parametrize("existing", [np.float64(0.5), [[0.5, 0.5, 0.5]]])
+def test_decline_offset_programme_refuses_existing_not_one_value_per_year(existing):
+    with pytest.raises(ValueError, match=r"^existing must be one value per year"):
+        decline_offset_programme(existing, 1.0, [1.0], [1.0])
+
+
+def test_decline_offset_programme_takes_a_response_longer_than_the_years():
+    # On the edge: response exactly n long, and one longer, give the same wells.
+    exact = decline_offset_programme([0.5, 0.5, 0.5], 1.0, [9, 9, 9], [1, 0.5, 0.25])
+    longer = decline_offset_programme(
+        [0.5, 0.5, 0.5], 1.0, [9, 9, 9], [1, 0.5, 0.25, 0.1]
+    )
+    np.testing.assert_allclose(exact, longer)
+
+
+def test_a_masked_year_is_refused_not_taken_as_its_stored_value():
+    capex = np.ma.array([1.0, 2.0, 3.0], mask=[False, True, False])
+    with pytest.raises(ValueError, match=r"^capex\[1\] is masked \(missing\)$"):
+        tax_deductions(capex, 0.5, 2)
+    # An unmasked masked array is still taken.
+    plain = np.ma.array([1.0, 2.0, 3.0], mask=False)
+    np.testing.assert_allclose(tax_deductions(plain, 1.0, 2), [1.0, 2.0, 3.0])

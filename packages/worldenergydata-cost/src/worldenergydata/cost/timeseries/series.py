@@ -36,6 +36,7 @@ from worldenergydata.cost.timeseries.schema import (
     CostComponent,
     CostObservation,
     FigureType,
+    PriceBasis,
     Provenance,
 )
 
@@ -66,6 +67,7 @@ def annual_means(
     figure_types: Optional[frozenset[FigureType]] = MARKET_RATE_LENS,
     region: Optional[str] = "global",
     sourced_only: bool = True,
+    require_nominal: bool = False,
 ) -> dict[int, float]:
     """Collapse rows for one component to one value per year.
 
@@ -86,10 +88,14 @@ def annual_means(
     Pass ``None`` to any filter to disable it — but only after thinking about
     which of the above you are re-admitting.
 
+    Select one unit and price basis across the entire window. Real prices
+    must also share a base year. Set ``require_nominal`` before deflation.
+
     Years with multiple observations are averaged, so a heavily-reported year
     does not dominate purely by having been written about more often.
     """
     buckets: dict[int, list[float]] = {}
+    series_key = None
     for obs in rows:
         if obs.component is not component or obs.value is None:
             continue
@@ -101,6 +107,17 @@ def annual_means(
             continue
         if region is not None and obs.region != region:
             continue
+        if require_nominal and obs.price_basis is not PriceBasis.NOMINAL:
+            raise ValueError(f"{component.value}: expected nominal price_basis")
+        base = obs.basis_year if obs.price_basis is PriceBasis.REAL else None
+        key = (obs.unit, obs.price_basis, base)
+        if series_key is None:
+            series_key = key
+        elif key != series_key:
+            raise ValueError(
+                f"{component.value}: select one unit and price_basis "
+                f"(including the real basis year), got {series_key} and {key}"
+            )
         if not math.isfinite(obs.value):
             # A NaN turned its year's mean, and every fit and growth rate
             # through that year, into NaN. A missing value is None.

@@ -12,6 +12,7 @@ Source: Ported from FDAS generate_financial_summary.py
 
 import math
 from dataclasses import dataclass
+from numbers import Real
 from typing import Optional, Tuple
 
 import numpy as np
@@ -52,16 +53,41 @@ class PaybackResult:
 
 
 def _require_finite_cashflows(cashflows) -> np.ndarray:
-    """Refuse a missing (NaN) or infinite cashflow.
+    """Refuse a cashflow that is not a finite real number.
 
-    The Excel-style trimming and the sign masks would otherwise drop such an
-    entry, so a missing month would act as a zero month.
+    Booleans, masked entries, text, complex, date and time values are refused,
+    not converted (#2651). A missing (NaN) or infinite entry is refused because
+    the Excel-style trimming and the sign masks would otherwise drop it, so a
+    missing month would act as a zero month.
     """
-    array = np.asarray(cashflows, dtype=float)
+    if np.ma.is_masked(cashflows):
+        index = int(np.flatnonzero(np.ma.getmaskarray(cashflows))[0])
+        raise FinancialCalculationError(f"cashflows[{index}] is masked (missing)")
+    if isinstance(cashflows, np.ndarray) and cashflows.dtype.kind in "iuf":
+        array = np.asarray(cashflows, dtype=float)
+    else:
+        # A list keeps each entry's own type here; np.asarray would turn True into 1.
+        raw = np.asarray(cashflows, dtype=object)
+        for index, value in enumerate(raw.flat):
+            if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
+                where = "cashflows" if raw.ndim == 0 else f"cashflows[{index}]"
+                raise FinancialCalculationError(
+                    f"{where} must be a real number, got {value!r}"
+                )
+        try:
+            array = raw.astype(float)
+        except OverflowError as exc:
+            raise FinancialCalculationError(f"cashflows too large: {exc}") from exc
     if not np.all(np.isfinite(array)):
         index = int(np.flatnonzero(~np.isfinite(array))[0])
+        # The flat index: a 0-d or a 2-D input has no entry at array[index].
+        where = "cashflows" if array.ndim == 0 else f"cashflows[{index}]"
         raise FinancialCalculationError(
-            f"cashflows[{index}] must be finite, got {array[index]}"
+            f"{where} must be finite, got {array.flat[index]}"
+        )
+    if array.ndim == 0:
+        raise FinancialCalculationError(
+            f"cashflows must be a sequence of cash flows, got the scalar {array.item()}"
         )
     return array
 
@@ -75,9 +101,8 @@ def excel_like_mirr(
     """
     Calculate Modified Internal Rate of Return using Excel-compatible methodology.
 
-    This function replicates Excel's MIRR calculation, which differs from numpy-financial
-    in that it trims the cashflow array to first and last non-zero values before
-    calculating returns. This ensures consistency with industry standard tools.
+    Annual cashflows define the full project horizon, including zero years.
+    Monthly streams retain the legacy FDAS convention of trimming zero padding.
 
     Args:
         cashflows: Array of periodic cashflows (typically monthly)
@@ -101,16 +126,15 @@ def excel_like_mirr(
         Annual MIRR: 171.46%
 
     Notes:
-        - Cashflows are trimmed to first/last non-zero values
         - Requires both positive and negative cashflows
         - Uses monthly compounding for monthly cashflows
         - Annual MIRR = (1 + monthly_MIRR)^12 - 1 for monthly cashflows; annual
           cashflows are not compounded again (#2373)
     """
     # Input validation
+    cashflows = _require_finite_cashflows(cashflows)
     if len(cashflows) == 0:
         raise FinancialCalculationError("Cashflow array cannot be empty")
-    cashflows = _require_finite_cashflows(cashflows)
 
     if not (-1.0 <= discount_rate_annual <= 1.0):
         raise FinancialCalculationError(
@@ -129,20 +153,18 @@ def excel_like_mirr(
             f"Invalid period: {period}. Must be 'monthly' or 'annual'"
         )
 
-    # Trim to first and last non-zero cashflow (Excel methodology)
-    nonzero_indices = np.where(np.abs(cashflows) > 1e-6)[0]
-
-    if nonzero_indices.size == 0:
-        return np.nan, np.nan
-
-    trimmed_cashflows = cashflows[nonzero_indices[0] : nonzero_indices[-1] + 1]
+    if period == "monthly":
+        nonzero_indices = np.where(np.abs(cashflows) > 1e-6)[0]
+        if nonzero_indices.size == 0:
+            return np.nan, np.nan
+        cashflows = cashflows[nonzero_indices[0] : nonzero_indices[-1] + 1]
 
     # Require both positive and negative cashflows
-    if not (np.any(trimmed_cashflows > 0) and np.any(trimmed_cashflows < 0)):
+    if not (np.any(cashflows > 0) and np.any(cashflows < 0)):
         return np.nan, np.nan
 
     # Calculate using Excel methodology
-    n_periods = trimmed_cashflows.size - 1
+    n_periods = cashflows.size - 1
 
     # Convert annual rates to the cashflow period rate
     period_discount_rate = (1.0 + discount_rate_annual) ** (1 / periods_per_year) - 1.0
@@ -156,12 +178,12 @@ def excel_like_mirr(
         # A -100 % rate has no logarithm; keep the direct sums for this edge.
         fv_positive = sum(
             cf * (growth_reinvest ** (n_periods - t))
-            for t, cf in enumerate(trimmed_cashflows)
+            for t, cf in enumerate(cashflows)
             if cf > 0
         )
         pv_negative = sum(
             cf / (growth_discount**t)
-            for t, cf in enumerate(trimmed_cashflows)
+            for t, cf in enumerate(cashflows)
             if cf < 0
         )
         if pv_negative >= 0 or fv_positive <= 0:
@@ -174,15 +196,15 @@ def excel_like_mirr(
     # rate) and present value of negative cashflows (discounted at the discount
     # rate), both summed in log space: (1 + r) ** t overflows a float for long
     # streams at high rates even when the MIRR itself is finite.
-    t = np.arange(trimmed_cashflows.size, dtype=float)
-    positive = trimmed_cashflows > 0
-    negative = trimmed_cashflows < 0
+    t = np.arange(cashflows.size, dtype=float)
+    positive = cashflows > 0
+    negative = cashflows < 0
     log_fv_positive = np.logaddexp.reduce(
-        np.log(trimmed_cashflows[positive])
+        np.log(cashflows[positive])
         + (n_periods - t[positive]) * np.log(growth_reinvest)
     )
     log_pv_negative = np.logaddexp.reduce(
-        np.log(-trimmed_cashflows[negative]) - t[negative] * np.log(growth_discount)
+        np.log(-cashflows[negative]) - t[negative] * np.log(growth_discount)
     )
 
     # MIRR per cashflow period: (FV+ / -PV-) ** (1 / n) - 1
@@ -204,16 +226,21 @@ def calculate_npv(
     Calculate Net Present Value of cashflow stream.
 
     Args:
-        cashflows: Array of periodic cashflows
-        discount_rate_annual: Annual discount rate (e.g., 0.10 for 10%), finite
-            and at least -1.0; rates above 1.0 are accepted (PRO-106)
+        cashflows: Array of periodic cashflows, each a finite real number
+            (a NumPy integer or float is accepted; a boolean, masked entry,
+            text, complex, date or time value is refused); a single column
+            of shape (n, 1) is read as one stream
+        discount_rate_annual: Annual discount rate (e.g., 0.10 for 10%), a
+            finite real number greater than -1.0 (not a boolean); -1.0 has no
+            discount factor (#2651) and rates above 1.0 are accepted (PRO-106)
         period: Cashflow frequency ('monthly' or 'annual')
 
     Returns:
         Net Present Value in the same currency units as cashflows
 
     Raises:
-        FinancialCalculationError: If inputs are invalid
+        FinancialCalculationError: If any input is invalid, including a stream
+            that is not one-dimensional
 
     Examples:
         >>> cf = np.array([-1000, 100, 200, 300, 400, 500])
@@ -221,16 +248,23 @@ def calculate_npv(
         >>> print(f"NPV: ${npv:,.2f}")
         NPV: $457.02
     """
+    cashflows = _require_finite_cashflows(cashflows)
     if len(cashflows) == 0:
         raise FinancialCalculationError("Cashflow array cannot be empty")
-    cashflows = _require_finite_cashflows(cashflows)
 
     # PRO-106: no upper bound. An internal rate above 100 % a year is a valid
     # rate, and feeding it back must give zero present value; the former
-    # limit of 1.0 refused it. Below -100 % the discount factor has no meaning.
-    if not (math.isfinite(discount_rate_annual) and discount_rate_annual >= -1.0):
+    # limit of 1.0 refused it. At or below -100 % there is no discount factor.
+    rate = discount_rate_annual
+    if (
+        isinstance(rate, (bool, np.bool_))
+        or not isinstance(rate, Real)
+        or not math.isfinite(rate)
+        or not rate > -1.0
+    ):
         raise FinancialCalculationError(
-            f"Invalid discount rate: {discount_rate_annual}"
+            f"Invalid discount rate: {rate!r}; expected a finite real number "
+            "greater than -1.0"
         )
 
     # Convert annual rate to period rate
@@ -243,7 +277,10 @@ def calculate_npv(
             f"Invalid period: {period}. Must be 'monthly' or 'annual'"
         )
 
-    return net_present_value(cashflows, period_rate)
+    try:
+        return net_present_value(cashflows, period_rate)
+    except ValueError as exc:  # e.g. a (1, n) row is not one stream
+        raise FinancialCalculationError(str(exc)) from exc
 
 
 def calculate_trimmed_npv(
