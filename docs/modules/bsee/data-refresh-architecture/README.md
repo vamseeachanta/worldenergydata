@@ -148,5 +148,3 @@ python tests/modules/bsee/data/refresh/data_refresh_test.py
 
 - [Module Documentation](module-documentation.md) - Detailed module descriptions
 - [Web Scraping Libraries](web-scraping-libraries.md) - Technology stack
-- [Troubleshooting Guide](troubleshooting.md) - Common issues and solutions
-- [API Research Report](api-research-report.md) - BSEE API investigation findings

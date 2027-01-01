@@ -14,8 +14,8 @@ Registry snapshot the hand-anchored expectations below rely on (from
     anchor           5080      ultra_deep     subsea20    producing
     shenandoah       5800      ultra_deep     subsea20    producing
     buckskin         6800      ultra_deep     null        null
-    kaskida          5860      ultra_deep     subsea20    pre-FID
-    tiber            4130      deepwater      subsea20    pre-FID
+    kaskida          5860      ultra_deep     subsea20    non_producing
+    tiber            4130      deepwater      subsea20    non_producing
     north_platte     5840      ultra_deep     subsea20    non_producing
 """
 
@@ -207,7 +207,7 @@ class TestRanking:
         #   anchor       1.0    (all matched), dist 103.7 ft
         #   shenandoah   1.0    (all matched), dist 616.3 ft
         #   north_platte 0.90   (status non_producing missed), dist 656.3
-        #   kaskida      0.90   (status pre-FID missed), dist 676.3
+        #   kaskida      0.90   (status non_producing missed), dist 676.3
         #   jack_st_malo 0.875  (subsea15 = family near-miss), dist 2056.3
         #   cascade      0.875  dist 3016.3
         #   stones       0.875  dist 4341.3
@@ -432,3 +432,25 @@ class TestQueryValidation:
 
     def test_metric_conversion_constant_is_exact(self):
         assert FT_PER_M == pytest.approx(1 / 0.3048)
+
+
+@pytest.mark.parametrize("depth", [float("nan"), float("inf"), True])
+def test_invalid_depth_cannot_score(depth):
+    with pytest.raises(ValueError, match="water_depth_m"):
+        find_analogs(water_depth_m=depth)
+
+
+@pytest.mark.parametrize(
+    "field", ["region", "development_system", "status", "water_depth_class"]
+)
+@pytest.mark.parametrize("blank", ["", "  "])
+def test_blank_criterion_cannot_dilute_score(field, blank):
+    query = {"region": "gulf_of_mexico", "status": "producing", field: blank}
+    with pytest.raises(ValueError, match=field):
+        find_analogs(**query)
+
+
+@pytest.mark.parametrize("limit", [True, 2.0])
+def test_limit_requires_integer(limit):
+    with pytest.raises(ValueError, match="limit"):
+        find_analogs(region="gulf_of_mexico", limit=limit)

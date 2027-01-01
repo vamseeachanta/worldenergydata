@@ -1,0 +1,32 @@
+# Australia, Commonwealth offshore areas outside the North West Shelf (#824).
+#
+# No Commonwealth royalty is modelled: the Offshore Petroleum (Royalty) Act 2006
+# imposes a royalty on petroleum recovered from the North West Shelf only (long
+# title). State take is through the Petroleum Resource Rent Tax (PRRT) and
+# company income tax, recorded here as declarative tax metadata (income-tax
+# seam #716). The Australian gas marker hub and averaging basis are an owner
+# decision, so this deck names no gas_price_marker.
+schema_version: 1
+country: australia
+currency: USD                 # declarative (engine is USD-denominated)
+price_marker: brent           # engine oil marker (modelling choice, not a cited AU marker)
+
+royalty:
+  model: none
+
+income_tax:
+  prrt: 0.40                  # declarative - not consumed in v1
+  company_tax: 0.30           # non-base-rate entity; not consumed in v1
+
+source_url: https://www.legislation.gov.au/C2012A00021/asmade/2012-03-29/text/original/pdf
+source_ref: "Federal Register of Legislation: PRRT 40% of taxable profit of a petroleum project (Petroleum Resource Rent Tax (Imposition-General) Act 2012, C2012A00021, as made, s 5); company tax 30% (Income Tax Rates Act 1986, C2004A03348, Compilation No. 66 of 1 July 2026, s 23(2)(b)); no Commonwealth royalty outside the North West Shelf (Offshore Petroleum (Royalty) Act 2006, C2006A00018, long title)"
+revision: "1"
+effective_date: "2026-07-01"
+notes: >
+  Scope: Commonwealth offshore petroleum projects outside the North West Shelf.
+  Not modelled: the North West Shelf royalty; any Commonwealth excise; State
+  and Territory regimes (coastal waters and onshore); the 25% base rate entity company rate (s 23(2)(a)); PRRT
+  deductibility for company tax, augmentation rates and transferable
+  exploration credits. PRRT and company tax are declarative in v1; after-tax
+  wiring is #716. The gas marker is an owner decision (#824). Sources were read
+  on 25 Dec 2026; later amendments are not evaluated.

@@ -136,7 +136,4 @@ Available export options:
 
 ## Related Documents
 
-- [OGOR Reports](ogor-reports.md) - Detailed OGOR documentation
-- [FMP Fields](fmp-fields.md) - Facility Measurement Points
 - [Lease Fields](../leasing/lease-fields.md) - Lease information
-- [Planning Area](planning-area.md) - Production by planning area

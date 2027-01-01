@@ -445,7 +445,7 @@ Added offline YAML workflow and portable issue references; source data unchanged
 </td></tr></tbody>
 <tbody><tr><td>Cohort basis</td><td>2026-11-12</td><td>
 Excluded supplemental derived calibration rows from cohort statistics and outlier observations
-because their amounts and years are manufactured.</td></tr></tbody>
+because their amounts are generated from parent project costs.</td></tr></tbody>
 <tbody><tr><td>Presentation</td><td>2026-11-13</td><td>
 Added tabular notebook views and pending qualification badges; source data unchanged.
 </td></tr></tbody>

@@ -7,8 +7,8 @@ datasets:
   distributed: false
   availability: Not distributed; a user-supplied licensed copy is required.
   citation: >-
-    API RP 2MET, Derivation of Metocean Design and Operating Conditions;
-    edition and table titles: to be completed from the licensed copy
+    API RP 2MET, Derivation of Metocean Design and Operating Conditions (workbook
+    attribution only, edition and table unconfirmed). Pending maintainer review.
   supply:
     loader: worldenergydata.metocean.licensed_tables.load_licensed_table
     argument: copy_path
@@ -52,8 +52,8 @@ datasets:
   distributed: false
   availability: Not distributed; a user-supplied licensed copy is required.
   citation: >-
-    API RP 2MET, Derivation of Metocean Design and Operating Conditions;
-    edition and table titles: to be completed from the licensed copy
+    API RP 2MET, Derivation of Metocean Design and Operating Conditions (workbook
+    attribution only, edition and table unconfirmed). Pending maintainer review.
   supply:
     loader: worldenergydata.metocean.licensed_tables.load_licensed_table
     argument: copy_path
@@ -105,8 +105,7 @@ datasets:
   distributed: false
   availability: Not distributed; a user-supplied licensed copy is required.
   citation: >-
-    API RP 2MET, Derivation of Metocean Design and Operating Conditions;
-    edition and table titles: to be completed from the licensed copy
+    ISO 19901-1:2005, Annex C, Table C.1. Pending maintainer review.
   supply:
     loader: worldenergydata.metocean.licensed_tables.load_licensed_table
     argument: copy_path
@@ -134,8 +133,8 @@ datasets:
   distributed: false
   availability: Not distributed; a user-supplied licensed copy is required.
   citation: >-
-    API RP 2MET, Derivation of Metocean Design and Operating Conditions;
-    edition and table titles: to be completed from the licensed copy
+    API RP 2MET, Derivation of Metocean Design and Operating Conditions (workbook
+    attribution only, edition and table unconfirmed). Pending maintainer review.
   supply:
     loader: worldenergydata.metocean.licensed_tables.load_licensed_table
     argument: copy_path
@@ -158,8 +157,9 @@ datasets:
   distributed: false
   availability: Not distributed; a user-supplied licensed copy is required.
   citation: >-
-    API RP 2MET, Derivation of Metocean Design and Operating Conditions;
-    edition and table titles: to be completed from the licensed copy
+    ISO 19901-1:2005, Annex C, Tables C.5 to C.11 (European waters), C.13 to C.16
+    (West Africa), C.30 (Newfoundland) and C.31 (Nova Scotia). Pending maintainer
+    review.
   supply:
     loader: worldenergydata.metocean.licensed_tables.load_licensed_table
     argument: copy_path
@@ -182,8 +182,8 @@ datasets:
   distributed: false
   availability: Not distributed; a user-supplied licensed copy is required.
   citation: >-
-    API RP 2MET, Derivation of Metocean Design and Operating Conditions;
-    edition and table titles: to be completed from the licensed copy
+    ISO 19901-1:2005, Annex C, Tables C.18 (Nigeria), C.19 (Angola) and C.25
+    (deep-water Gulf of Mexico). Pending maintainer review.
   supply:
     loader: worldenergydata.metocean.licensed_tables.load_licensed_table
     argument: copy_path
@@ -201,8 +201,7 @@ datasets:
   distributed: false
   availability: Not distributed; a user-supplied licensed copy is required.
   citation: >-
-    API RP 2MET, Derivation of Metocean Design and Operating Conditions;
-    edition and table titles: to be completed from the licensed copy
+    ISO 19901-1:2005, Annex C, Table C.12. Pending maintainer review.
   supply:
     loader: worldenergydata.metocean.licensed_tables.load_licensed_table
     argument: copy_path
@@ -220,8 +219,8 @@ datasets:
   distributed: false
   availability: Not distributed; a user-supplied licensed copy is required.
   citation: >-
-    API RP 2MET, Derivation of Metocean Design and Operating Conditions;
-    edition and table titles: to be completed from the licensed copy
+    API RP 2MET, Derivation of Metocean Design and Operating Conditions (workbook
+    attribution only, edition and table unconfirmed). Pending maintainer review.
   supply:
     loader: worldenergydata.metocean.licensed_tables.load_licensed_table
     argument: copy_path

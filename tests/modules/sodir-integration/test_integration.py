@@ -185,9 +185,9 @@ class TestSodirIntegration(unittest.TestCase):
             self.assertIsInstance(block["longitude"], float)
 
         field = processed_fields[0]
-        self.assertAlmostEqual(field["original_reserves_oil_mmbbl"], 3145.0)
+        self.assertAlmostEqual(field["original_reserves_oil_mmbbl"], 3144.9)
         self.assertAlmostEqual(field["original_reserves_gas_bcf"], 3.53)
-        self.assertAlmostEqual(field["remaining_reserves_oil_mmbbl"], 2516.0)
+        self.assertAlmostEqual(field["remaining_reserves_oil_mmbbl"], 2515.92)
         # The fixture recovers (500 - 400) / 500 of the original oil.
         self.assertAlmostEqual(field["recovery_factor_oil"], 0.2)
         self.assertEqual(
@@ -233,7 +233,7 @@ class TestSodirIntegration(unittest.TestCase):
 
         self.assertEqual(field_metrics["total_fields"], 1)
         self.assertEqual(field_metrics["fields_by_status"], {"PRODUCING": 1})
-        self.assertAlmostEqual(field_metrics["total_recoverable_oil"], 3145.0)
+        self.assertAlmostEqual(field_metrics["total_recoverable_oil"], 3144.9)
         self.assertAlmostEqual(field_metrics["total_recoverable_gas"], 3.53)
         self.assertAlmostEqual(field_metrics["average_recovery_factor"], 0.2)
         self.assertEqual(

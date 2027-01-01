@@ -15,7 +15,9 @@ https://openstax.org/books/principles-finance/pages/16-2-net-present-value-npv-m
 
 import importlib.util
 import json
+import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import pandas as pd
 import pytest
@@ -28,6 +30,41 @@ spec.loader.exec_module(export)
 
 LEVELS = ("npv_mm", "breakeven_wti", "sens_mm_per_dollar")
 BASIS = "life_to_date_pretax_npv_at_10pct"
+
+
+@pytest.mark.parametrize("args", [[], ["--dry-run"]])
+@pytest.mark.parametrize(
+    "bundle",
+    [
+        None,  # The committed notice and withdrawn Atlas feed.
+        '{"status":"withheld","fields":{"stale":{}}}',
+        "{}",
+        '{"fields":{}}',
+        '{"fields":true}',
+        '{"fields":{"stale":{}},"status":"withheld","status":"ready"}',
+        '{"fields":{"stale":{"npv_mm":NaN}}}',
+    ],
+    ids=["feed", "withheld", "missing", "empty", "boolean", "duplicate", "nan"],
+)
+def test_refresh_refuses_withheld_sources_before_hub_access(
+    tmp_path, monkeypatch, args, bundle
+):
+    hub = Mock()
+    hub.HfApi.side_effect = AssertionError("Refresh reached the Hub client")
+    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), *args])
+    if bundle is None:
+        with pytest.raises(RuntimeError, match="redistribution-terms review"):
+            export.main()
+    else:
+        # Exercise the bundle check independently of the bundled feed's hold.
+        monkeypatch.setattr(export, "REPO_ROOT", tmp_path)
+        path = tmp_path / "bundle.json"
+        path.write_text(bundle, encoding="utf-8")
+        monkeypatch.setattr(export, "BUNDLE", path)
+        with pytest.raises(ValueError, match="bundle|duplicate JSON|non-finite"):
+            export.main()
+    assert not hub.mock_calls
 
 
 def record(**changes):
@@ -108,6 +145,7 @@ def grid_input(tmp_path, monkeypatch, status="surfaced"):
     path.write_text(
         json.dumps(
             {
+                "provenance": {"economics_basis": "life_to_date_pretax_npv"},
                 "fields": {
                     "mature": {
                         "economics_status": status,
@@ -122,7 +160,7 @@ def grid_input(tmp_path, monkeypatch, status="surfaced"):
                         # Reference price is 40: 50/40 = 1.25 at breakeven.
                         "breakeven_multiplier_by_rate": {"0": 1.25},
                     }
-                }
+                },
             }
         ),
         encoding="utf-8",
@@ -228,3 +266,31 @@ def test_retained_economics_propagate_without_reinterpreting_npv(tmp_path):
             )
         ]
         assert baseline["npv_musd"].tolist() == [perf[field]["npv_mm"]]
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("economics_basis", "full_cycle"),
+        ("economics_basis", None),
+        ("npv_musd", None),
+        ("npv_musd", float("nan")),
+        ("wti_price_multiplier", True),
+        ("discount_rate", False),
+        ("breakeven_multiplier", float("inf")),
+    ],
+)
+def test_invalid_surfaced_grid_stops_refresh(tmp_path, monkeypatch, key, value):
+    inputs(tmp_path, monkeypatch, {"mature": record()})
+    grid_input(tmp_path, monkeypatch)
+    grid = json.loads(export.PARAMETRIC_JSON.read_text(encoding="utf-8"))
+    field = grid["fields"]["mature"]
+    if key == "economics_basis":
+        grid["provenance"][key] = value
+    elif key == "breakeven_multiplier":
+        field["breakeven_multiplier_by_rate"]["0"] = value
+    else:
+        field["grid"][0][key] = value
+    export.PARAMETRIC_JSON.write_text(json.dumps(grid), encoding="utf-8", newline="\n")
+    with pytest.raises(ValueError, match=key):
+        export.build_parametric()

@@ -14,6 +14,9 @@ Defines all available API endpoints for Canadian oil and gas data sources:
 # Alberta Energy Regulator (AER) Endpoints
 # =============================================================================
 
+# Checked 18 Dec 2026 (issue 2340): all five report pages below (st37, st3,
+# st102, st1, st50) return 404. They are kept as recorded until the reports'
+# current addresses are confirmed.
 AER_ENDPOINTS = {
     "wells": {
         "id": "aer_wells",
@@ -120,6 +123,9 @@ AER_PETRINEX_ENDPOINTS = {
 # BC Energy Regulator (BCER) ArcGIS REST Endpoints
 # =============================================================================
 
+# Checked 18 Dec 2026 (issue 2340): maps.bcer.gov.bc.ca gave no connection from
+# the network tested. That may be specific to that network; the services are
+# kept until a retest from another network and the current service are found.
 BCER_ENDPOINTS = {
     "wells": {
         "id": "bcer_wells",

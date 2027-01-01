@@ -13,8 +13,10 @@ import copy
 import json
 import subprocess
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from worldenergydata.modules.state_regulators.indiana_dnr.inventory import (
@@ -193,3 +195,66 @@ def test_cli_worked_example(tmp_path):
         check=True,
     )
     assert json.loads(output.read_text())["coverage"]["matched_wells"] == 2
+
+
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), True])
+def test_invalid_id_cannot_link_completion(snapshot, invalid):
+    well = snapshot["wells"][0]["attributes"]
+    well.pop("igs_int")
+    well["igs_id"] = invalid
+    snapshot["completions"][0]["attributes"]["igs_id"] = invalid
+    with pytest.raises(ValueError, match="igs_id"):
+        inventory(snapshot)
+
+
+INVALID_KEYS = [
+    True,
+    np.bool_(True),
+    float("nan"),
+    float("inf"),
+    np.float64("nan"),
+    42.5,
+    np.timedelta64(42, "D"),
+    timedelta(days=42),
+    datetime(2020, 1, 1),
+    complex(42, 0),
+    np.ma.masked,
+    "4 2",
+    "42abc",
+]
+
+
+@pytest.mark.parametrize("invalid", INVALID_KEYS, ids=repr)
+@pytest.mark.parametrize("field", ["igs_int", "permit_int"])
+def test_invalid_supplied_relationship_key_rejected(snapshot, field, invalid):
+    # Official schema, layer 0: igs_int and permit_int are nullable integers.
+    snapshot["wells"][0]["attributes"][field] = invalid
+    with pytest.raises(ValueError, match=field):
+        inventory(snapshot)
+
+
+@pytest.mark.parametrize("absent", [None, "", "  "], ids=repr)
+@pytest.mark.parametrize("field", ["igs_int", "permit_int"])
+def test_absent_relationship_key_accepted(snapshot, field, absent):
+    snapshot["wells"][0]["attributes"][field] = absent
+    coverage = inventory(snapshot)["coverage"]
+    assert coverage["with_completions"] == 1
+    assert coverage["with_image_catalogue"] == (field != "permit_int")
+
+
+@pytest.mark.parametrize(
+    "value", [np.int64(42), np.int32(42), 42.0, np.float64(42.0), " 0042 "], ids=repr
+)
+def test_numpy_and_integral_relationship_keys_join(snapshot, value):
+    snapshot["wells"][0]["attributes"]["igs_int"] = value
+    snapshot["completions"][0]["attributes"]["igs_id"] = value
+    well = inventory(snapshot)["wells"][0]
+    assert [d["driller"] for d in well["total_depth"]] == [1200]
+
+
+def test_missing_relationship_columns_accepted(snapshot):
+    for well in snapshot["wells"]:
+        del well["attributes"]["igs_int"], well["attributes"]["permit_int"]
+    coverage = inventory(snapshot)["coverage"]
+    assert coverage["with_completions"] == 1
+    assert coverage["with_image_catalogue"] == 0

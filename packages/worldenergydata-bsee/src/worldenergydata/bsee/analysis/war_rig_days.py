@@ -70,6 +70,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from worldenergydata.common.observation_dates import has_calendar_date
+
 __all__ = [
     "BASIS_DRL_COM",
     "BASIS_DRL_COM_PND",
@@ -332,6 +334,8 @@ def _parse_war_date(values) -> pd.Series:
     s = pd.Series(values)
     if pd.api.types.is_numeric_dtype(s):
         s = s.astype("Int64").astype(str).replace({"<NA>": None})
+    if not pd.api.types.is_datetime64_any_dtype(s):
+        s = s.where(s.astype(object).map(has_calendar_date))
     return pd.to_datetime(s, errors="coerce", format="mixed")
 
 

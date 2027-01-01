@@ -1,0 +1,1 @@
+- economics.field_valuation: an array input given as None, a NaN scalar or a 0-d array now raises `ValueError` naming the input, not `IndexError`; a missing entry of a 2-D array is reported by its flat index and value (#2757).

@@ -86,12 +86,12 @@ Mean over stations 42001, 42002, 42003, 42040 of each buoy's monthly significant
 | Jun | 0.71 | 1.39 | 4 |
 | Jul | 0.54 | 1.04 | 4 |
 | Aug | 0.52 | 1.13 | 4 |
-| Sep | 0.70 | 1.67 | 4 |
+| Sep | 0.70 | 1.68 | 4 |
 | Oct | 1.06 | 2.19 | 4 |
 | Nov | 1.19 | 2.29 | 4 |
 | Dec | 1.22 | 2.38 | 4 |
 
-Mean monthly p50 Hs: 0.78 m in hurricane season, 1.14 m off season.
+Mean monthly p50 Hs: 0.78 m in hurricane season, 1.14 m off season. Figures are rounded ROUND_HALF_UP to 0.01 m from the exact decimal mean.
 
 ## Lower-risk operating windows (read-through)
 
@@ -126,4 +126,4 @@ PYTHONPATH=src python3 reports/gtm/seasonal_intervention_risk_windows.py
 ```
 Deterministic: emits the `.json` sidecar (all figures), this `.md`, and the `.html`. Every number above is in the JSON.
 
-*Generated 2026-12-24T22:53:38Z · data as of 2026-07-05 · aggregate-only.*
+*Generated 2026-12-25T12:22:06Z · data as of 2026-07-05 · aggregate-only.*

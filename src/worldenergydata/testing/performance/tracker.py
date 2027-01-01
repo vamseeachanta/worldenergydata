@@ -2,8 +2,9 @@
 Test performance tracker using pytest hooks.
 """
 
+import math
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -30,7 +31,9 @@ class TestPerformanceTracker:
         self.db = PerformanceDatabase(db_path)
         self.test_start_times: Dict[str, float] = {}
         self.test_memory_start: Dict[str, float] = {}
-        self.test_cpu_start: Dict[str, float] = {}
+        self._reports = {}
+        self._total = self._passed = self._failed = 0
+        self._duration = 0.0
         self.process = psutil.Process()
 
     def start_test(self, nodeid: str):
@@ -47,9 +50,23 @@ class TestPerformanceTracker:
             self.test_memory_start[nodeid] = (
                 self.process.memory_info().rss / 1024 / 1024
             )  # MB
-            self.test_cpu_start[nodeid] = self.process.cpu_percent()
+            self.process.cpu_percent()  # Prime the interval measurement.
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             pass
+
+    def record_phase(self, report: pytest.TestReport):
+        """Keep one outcome per test, giving fixture failures precedence."""
+        previous = self._reports.get(report.nodeid)
+        if previous and previous[0].failed:
+            return
+        if report.when == "call" or report.failed or report.skipped:
+            self._reports[report.nodeid] = (report, time.perf_counter())
+
+    def finish_test(self, nodeid: str):
+        """Write after teardown, once any test timeout has been disarmed."""
+        result = self._reports.pop(nodeid, None)
+        if result:
+            self.end_test(nodeid, *result)
 
     def end_test(
         self,
@@ -72,7 +89,17 @@ class TestPerformanceTracker:
         # Calculate duration
         if end_time is None:
             end_time = time.perf_counter()
-        duration = end_time - self.test_start_times[nodeid]
+        start_time = self.test_start_times[nodeid]
+        if not all(
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+            for value in (start_time, end_time)
+        ):
+            raise ValueError("Expected finite numeric performance timestamps")
+        duration = end_time - start_time
+        if not math.isfinite(duration) or duration < 0:
+            raise ValueError("Duration must be finite and nonnegative")
 
         # Calculate resource usage
         memory_usage = None
@@ -83,7 +110,7 @@ class TestPerformanceTracker:
             memory_usage = current_memory - self.test_memory_start.get(
                 nodeid, current_memory
             )
-            cpu_usage = self.process.cpu_percent() - self.test_cpu_start.get(nodeid, 0)
+            cpu_usage = self.process.cpu_percent()
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             pass
 
@@ -125,21 +152,24 @@ class TestPerformanceTracker:
             module=module,
             duration=duration,
             status=status,
-            timestamp=datetime.now(),
+            timestamp=datetime.now(timezone.utc),
             memory_usage=memory_usage,
             cpu_usage=cpu_usage,
             error_message=error_message,
             test_size=test_size,
-            tags=report.keywords if hasattr(report, "keywords") else None,
+            tags=list(getattr(report, "keywords", ())) or None,
         )
 
         # Save to database
         self.db.record_execution(record)
+        self._total += 1
+        self._duration += duration
+        self._passed += status == "passed"
+        self._failed += status == "failed"
 
         # Clean up
         self.test_start_times.pop(nodeid, None)
         self.test_memory_start.pop(nodeid, None)
-        self.test_cpu_start.pop(nodeid, None)
 
     def get_session_summary(self) -> Dict[str, Any]:
         """
@@ -148,32 +178,13 @@ class TestPerformanceTracker:
         Returns:
             Dictionary with session metrics
         """
-        # Get recent executions from this session
-        datetime.now()
-
-        # This would typically filter by session ID
-        # For now, get tests from last hour
-        recent_tests = self.db.get_performance_trends(days=1)
-
-        if recent_tests.empty:
-            return {
-                "total_tests": 0,
-                "total_duration": 0,
-                "avg_duration": 0,
-                "passed_tests": 0,
-                "failed_tests": 0,
-                "success_rate": 0,
-            }
-
-        latest = recent_tests.iloc[0]
-
         return {
-            "total_tests": int(latest["total_tests"]),
-            "total_duration": float(latest["total_duration"]),
-            "avg_duration": float(latest["avg_duration"]),
-            "passed_tests": int(latest["passed_tests"]),
-            "failed_tests": int(latest["failed_tests"]),
-            "success_rate": float(latest.get("success_rate", 0)),
+            "total_tests": self._total,
+            "total_duration": self._duration,
+            "avg_duration": self._duration / self._total if self._total else 0,
+            "passed_tests": self._passed,
+            "failed_tests": self._failed,
+            "success_rate": 100 * self._passed / self._total if self._total else 0,
         }
 
 
@@ -199,11 +210,12 @@ class PytestPerformancePlugin:
     def pytest_runtest_makereport(self, item, call):
         """Called to create test report."""
         outcome = yield
-        report = outcome.get_result()
+        self.tracker.record_phase(outcome.get_result())
 
-        # Only record on test call (not setup/teardown)
-        if report.when == "call":
-            self.tracker.end_test(item.nodeid, report)
+    @pytest.hookimpl(hookwrapper=True, tryfirst=True)
+    def pytest_runtest_protocol(self, item, nextitem):
+        yield
+        self.tracker.finish_test(item.nodeid)
 
     @pytest.hookimpl(trylast=True)
     def pytest_sessionfinish(self, session, exitstatus):

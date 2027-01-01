@@ -54,6 +54,10 @@ The loader accepts common PDQ aliases such as `OPERATOR_NO`, `OG_OPER_NO`,
 `LEASE_NO`, `DISTRICT_NO`, `LEASE_OIL_PROD_VOL` and `CYCLE_YEAR_MONTH`.
 It accepts the calendar month as `YYYY-MM` or compact `YYYYMM` in files.
 Separate `CYCLE_YEAR` and `CYCLE_MONTH` columns are also supported.
+Each file is read once and its bytes are frozen before parsing. The tables and the
+`sha256` recorded in the manifest come from those bytes. If a file changes before
+parsing ends, the loader raises `InputIntegrityError` (a `ValueError`) with reason
+`changed`. A missing or unreadable file raises it with reason `unreadable`.
 
 | Input | Required columns | Optional columns |
 | --- | --- | --- |

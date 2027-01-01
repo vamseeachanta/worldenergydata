@@ -14,52 +14,52 @@ Documentation for all energy data sources integrated into WorldEnergyData
 ### BSEE Data
 
 **_Legacy:**
-- [Data For Analysis Legacy](bsee\_legacy\data_for_analysis_legacy.md)
+- [Data For Analysis Legacy](bsee/_legacy/data_for_analysis_legacy.md)
 
 **Analysis:**
 - [Well-identifier grain for D&C metrics](bsee/analysis/well-identifier-grain.md)
-- [Intro](bsee\analysis\economics\intro.md)
-- [Jstm Production](bsee\analysis\economics\JStM_production.md)
-- [Lng](bsee\analysis\economics\lng.md)
-- [NPV Calculation Methodology Comparison](bsee\analysis\economics\NPV\Methodology_Comparison.md)
-- [Npv](bsee\analysis\economics\NPV\npv.md)
-- [NPV Analysis Refactoring Summary](bsee\analysis\economics\NPV\NPV_REFACTORING_SUMMARY.md)
-- [Power Markets](bsee\analysis\economics\power_markets.md)
-- [Revenues](bsee\analysis\economics\revenues.md)
-- [Julia Api12 Resolution](bsee\analysis\julia_api12_resolution.md)
-- [Cummulative Production](bsee\analysis\production\cummulative_production.md)
-- [Normalization For Laterals](bsee\analysis\production\normalization_for_laterals.md)
-- [Rig Days By Milestone](bsee\analysis\rig_days\rig_days_by_milestone.md)
-- [Rig Days By War](bsee\analysis\rig_days\rig_days_by_WAR.md)
-- [Rig Days Summary](bsee\analysis\rig_days\rig_days_summary.md)
-- [Survey](bsee\analysis\survey\survey.md)
+- [Intro](bsee/analysis/economics/intro.md)
+- [Jstm Production](bsee/analysis/economics/JStM_production.md)
+- [Lng](bsee/analysis/economics/lng.md)
+- [NPV Calculation Methodology Comparison](bsee/analysis/economics/NPV/Methodology_Comparison.md)
+- [Npv](bsee/analysis/economics/NPV/npv.md)
+- [NPV Analysis Refactoring Summary](bsee/analysis/economics/NPV/NPV_REFACTORING_SUMMARY.md)
+- [Power Markets](bsee/analysis/economics/power_markets.md)
+- [Revenues](bsee/analysis/economics/revenues.md)
+- [Julia Api12 Resolution](bsee/analysis/julia_api12_resolution.md)
+- [Cummulative Production](bsee/analysis/production/cummulative_production.md)
+- [Normalization For Laterals](bsee/analysis/production/normalization_for_laterals.md)
+- [Rig Days By Milestone](bsee/analysis/rig_days/rig_days_by_milestone.md)
+- [Rig Days By War](bsee/analysis/rig_days/rig_days_by_WAR.md)
+- [Rig Days Summary](bsee/analysis/rig_days/rig_days_summary.md)
+- [Survey](bsee/analysis/survey/survey.md)
 
 **Data:**
-- [BoreHole COdes](bsee\data\analysis_data.md)
-- [Summary](bsee\data\clean_up\data_explaination.md)
-- [Data For Analysis](bsee\data\clean_up\data_for_analysis.md)
-- [ANCHOR Field Data Filtering Solution](bsee\data\field_anchor\ANCHOR_Field_Data_Filtering.md)
-- [Notes](bsee\data\production\notes.md)
-- [Horizontal Reach](bsee\data\survey\horizontal_reach.md)
-- [Well Activity Cd Description](bsee\data\WELL_ACTIVITY_CD\well_activity_cd_description.md)
-- [Well Api Number](bsee\data\well_api_number.md)
+- [BoreHole COdes](bsee/data/analysis_data.md)
+- [Summary](bsee/data/clean_up/data_explaination.md)
+- [Data For Analysis](bsee/data/clean_up/data_for_analysis.md)
+- [ANCHOR Field Data Filtering Solution](bsee/data/field_anchor/ANCHOR_Field_Data_Filtering.md)
+- [Notes](bsee/data/production/notes.md)
+- [Horizontal Reach](bsee/data/survey/horizontal_reach.md)
+- [Well Activity Cd Description](bsee/data/WELL_ACTIVITY_CD/well_activity_cd_description.md)
+- [Well Api Number](bsee/data/well_api_number.md)
 
 ### SODIR Data
 
-- [Sodir](sodir\sodir.md)
+- [Sodir](sodir/sodir.md)
 
 ### EQUIPMENT Data
 
 **Anchor:**
-- [Calculation](equipment\anchor\calculation.md)
+- [Calculation](equipment/anchor/calculation.md)
 
 **X_Tree:**
-- [X Tree](equipment\x_tree\x_tree.md)
+- [X Tree](equipment/x_tree/x_tree.md)
 
 ### ONSHORE Data
 
 **Wyoming:**
-- [Data](onshore\wyoming\data.md)
+- [Data](onshore/wyoming/data.md)
 
 ### General Documentation
 

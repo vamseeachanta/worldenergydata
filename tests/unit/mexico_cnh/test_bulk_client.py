@@ -1,7 +1,9 @@
 """HTTP boundaries use synthetic responses; no test contacts a public server."""
 
+import datetime
 from io import BytesIO
 
+import numpy as np
 import pytest
 
 from worldenergydata.mexico_cnh.bulk_client import BulkProductionClient
@@ -233,3 +235,125 @@ def test_repeated_digest_retains_each_retrieval_receipt(tmp_path):
     receipts = [json.loads(path.read_text()) for path in directory.glob("*.json")]
     assert len(receipts) == 2
     assert first.receipt in receipts and second.receipt in receipts
+
+
+LISTING = b'<a href="/media/99/produccion-nacional.xlsx">Excel</a>'
+
+
+def _recording_opener(source, calls):
+    """Serve the listing or the workbook and record each requested read size."""
+
+    class Recorded(Response):
+        def read1(self, size=-1):
+            calls.append((self.url, size))
+            return super().read1(size)
+
+    def get(url, *, timeout):
+        return Recorded(source if url.endswith(".xlsx") else LISTING, url)
+
+    return get
+
+
+def test_total_budget_covers_discovery_and_workbook(tmp_path):
+    """The workbook may read only what the listing left of the total budget."""
+    source = workbook(tmp_path / "source.xlsx").read_bytes()
+    calls = []
+    client = BulkProductionClient(
+        timeout=5,
+        max_bytes=len(source) + 1000,
+        max_total_bytes=len(LISTING) + len(source) - 1,
+        opener=_recording_opener(source, calls),
+    )
+    with pytest.raises(ValueError, match="total size budget"):
+        client.download(tmp_path / "retained")
+    assert not (tmp_path / "retained").exists()
+    # No workbook read asks for more than one byte past the remaining budget.
+    workbook_reads = [size for url, size in calls if url.endswith(".xlsx")]
+    assert workbook_reads and max(workbook_reads) <= len(source)
+
+
+def test_total_budget_exactly_met_is_accepted(tmp_path):
+    source = workbook(tmp_path / "source.xlsx").read_bytes()
+    client = BulkProductionClient(
+        timeout=5,
+        max_bytes=len(source),
+        max_total_bytes=len(LISTING) + len(source),
+        opener=_recording_opener(source, []),
+    )
+    download = client.download(tmp_path / "retained")
+    assert download.path.read_bytes() == source
+
+
+def test_spent_total_budget_starts_no_workbook_request(tmp_path):
+    requested = []
+
+    def get(url, *, timeout):
+        requested.append(url)
+        return Response(LISTING, url)
+
+    client = BulkProductionClient(
+        timeout=5, max_bytes=10000, max_total_bytes=len(LISTING), opener=get
+    )
+    with pytest.raises(ValueError, match="total size budget"):
+        client.download(tmp_path / "retained")
+    assert len(requested) == 1
+
+
+def test_total_budget_caps_discovery_below_request_budget():
+    client = BulkProductionClient(
+        timeout=5,
+        max_bytes=10000,
+        max_total_bytes=len(LISTING) - 1,
+        opener=lambda url, **kw: Response(LISTING, url),
+    )
+    with pytest.raises(ValueError, match="total size budget"):
+        client.discover()
+
+
+def test_explicit_url_counts_only_workbook(tmp_path):
+    source = workbook(tmp_path / "source.xlsx").read_bytes()
+    client = BulkProductionClient(
+        timeout=5,
+        max_bytes=10 * len(source),
+        max_total_bytes=len(source),
+        opener=lambda url, **kw: Response(source, url),
+    )
+    download = client.download(
+        tmp_path, url="https://hidrocarburos.energia.gob.mx/media/a.xlsx"
+    )
+    assert download.path.read_bytes() == source
+
+
+def test_total_budget_is_per_download(tmp_path):
+    source = workbook(tmp_path / "source.xlsx").read_bytes()
+    client = BulkProductionClient(
+        timeout=5,
+        max_bytes=len(source),
+        max_total_bytes=len(source),
+        opener=lambda url, **kw: Response(source, url),
+    )
+    url = "https://hidrocarburos.energia.gob.mx/media/a.xlsx"
+    client.download(tmp_path, url=url)
+    assert client.download(tmp_path, url=url).path.read_bytes() == source
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        0,
+        -1,
+        True,
+        np.True_,
+        np.int32(100),
+        1.0,
+        float("nan"),
+        "100",
+        1 + 0j,
+        np.ma.masked,
+        datetime.timedelta(seconds=1),
+        datetime.datetime(2026, 1, 1),
+    ],
+)
+def test_total_budget_rejects_non_positive_integer(value):
+    with pytest.raises(ValueError, match="max_total_bytes"):
+        BulkProductionClient(timeout=5, max_bytes=100, max_total_bytes=value)

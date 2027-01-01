@@ -262,3 +262,77 @@ def test_absent_field_links_do_not_compare_equal(meta, fields_meta):
 
     with pytest.raises(ValueError, match="field name"):
         ukcs_field_to_concept_with_metadata(meta, fields_meta)
+
+
+# Current licensees and equity (CURRLIC/EQUITY, CURRLIC2/EQUITY2 ... 20).
+# Slot 1 has no suffix in the layer schema. The values are synthetic.
+
+
+def test_licensees_keep_raw_equity_text_in_slot_order():
+    raw = _bytes(
+        _feature(
+            1,
+            "FORTIES",
+            CURRLIC="Synthetic Licensee A",
+            EQUITY="60.5",
+            CURRLIC2="Synthetic Licensee B",
+            EQUITY2="39.50",
+            CURRLIC20="Synthetic Licensee Z",
+            EQUITY20=" 0 ",
+        )
+    )
+    meta = _read(raw)
+
+    # Raw text only: no number is parsed and no total is formed.
+    assert meta["licensees"] == [
+        {"slot": 1, "licensee": "Synthetic Licensee A", "equity_raw": "60.5"},
+        {"slot": 2, "licensee": "Synthetic Licensee B", "equity_raw": "39.50"},
+        {"slot": 20, "licensee": "Synthetic Licensee Z", "equity_raw": "0"},
+    ]
+    assert "equity_total" not in meta
+    # The four existing attributes keep their coverage count.
+    assert meta["coverage"]["total"] == 4
+
+
+def test_unpaired_licensee_or_equity_is_kept_with_a_null_partner():
+    raw = _bytes(
+        _feature(1, "FORTIES", CURRLIC="Synthetic Licensee A", EQUITY="  "),
+        _feature(2, "BRENT", EQUITY7="12.5"),
+    )
+    assert _read(raw)["licensees"] == [
+        {"slot": 1, "licensee": "Synthetic Licensee A", "equity_raw": None},
+    ]
+    assert _read(raw, "BRENT")["licensees"] == [
+        {"slot": 7, "licensee": None, "equity_raw": "12.5"},
+    ]
+
+
+def test_no_match_and_sparse_records_have_no_licensees():
+    raw = _bytes(_feature(1, "FORTIES", STATUS="PRODUCING"))
+    assert _read(raw)["licensees"] == []
+    assert _read(raw, "NOWHERE")["licensees"] == []
+
+
+def test_records_that_differ_only_in_equity_are_refused():
+    raw = _bytes(
+        _feature(1, "FORTIES", CURRLIC="Synthetic Licensee A", EQUITY="60"),
+        _feature(2, "FORTIES", CURRLIC="Synthetic Licensee A", EQUITY="61"),
+    )
+    with pytest.raises(ValueError, match="conflicting"):
+        _read(raw)
+
+
+@pytest.mark.parametrize(
+    "attrs",
+    [
+        {"EQUITY": 60.5},
+        {"EQUITY2": 60},
+        {"EQUITY": True},
+        {"EQUITY20": ["60"]},
+        {"CURRLIC": {"name": "x"}},
+        {"CURRLIC3": False},
+    ],
+)
+def test_non_text_licensee_or_equity_is_refused(attrs):
+    with pytest.raises(ValueError, match="unsupported value type"):
+        _read(_bytes(_feature(1, "FORTIES", **attrs)))

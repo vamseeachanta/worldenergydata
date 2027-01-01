@@ -179,8 +179,8 @@ def test_dropped_named_rigs_matches_normalised_names(tmp_path):
     ],
 )
 def test_dropped_named_rigs_ignores_non_text_names(tmp_path, value):
-    # #407: hull enrichment turns a missing VESSEL_NAME into NaN; the guard
-    # must not crash, and a non-text value never counts as a kept rig.
+    # #407: the drilling frame turns a contractor row's missing RIG_NAME into
+    # NaN; the guard must not crash, and a non-text value is never a kept rig.
     fuse = load_script("fuse_and_deduplicate")
     path = _write_curated(tmp_path, ["Kept Rig", "Lost Rig"])
     records = [
@@ -191,19 +191,44 @@ def test_dropped_named_rigs_ignores_non_text_names(tmp_path, value):
     assert fuse.dropped_named_rigs(path, records) == ["Lost Rig"]
 
 
-def test_fuse_guard_reads_rows_without_vessel_name(tmp_path, monkeypatch):
-    # A raw row with only RIG_NAME (as in raw/bsee_war) reaches the guard as NaN.
+def test_fuse_guard_reads_contractor_rows_without_rig_name(tmp_path, monkeypatch):
+    # Packaged raw/bsee_war rows carry VESSEL_NAME and RIG_NAME, both set and
+    # equal. Contractor spec rows carry only VESSEL_NAME, so the drilling
+    # frame turns their RIG_NAME into NaN (130 packaged rows, first Arabia I).
     fuse = load_script("fuse_and_deduplicate")
     _write_raw_rig(tmp_path, "Rig")
     ParquetStore(tmp_path / "raw/bsee_war").save(
-        [{"RIG_NAME": "War Rig", "VESSEL_CATEGORY": "drilling_rig"}], "war.parquet"
+        [
+            {
+                "VESSEL_NAME": "War Rig",
+                "RIG_NAME": "War Rig",
+                "VESSEL_CATEGORY": "drilling_rig",
+                "DATA_SOURCE": "bsee_war",
+            }
+        ],
+        "war.parquet",
     )
-    path = _write_curated(tmp_path, ["Rig", "Lost Rig"])
+    path = _write_curated(tmp_path, ["Rig", "War Rig", "Lost Rig"])
     before = path.read_bytes()
+    seen = []
+    row_names = fuse._row_names
+
+    def spy(row):
+        seen.append(row)
+        return row_names(row)
+
+    monkeypatch.setattr(fuse, "_row_names", spy)
     monkeypatch.setattr(sys, "argv", ["fuse", "--data-dir", str(tmp_path)])
 
     assert fuse.main() == 1
     assert path.read_bytes() == before
+    fused_rows = [row for row in seen if "DATA_SOURCE_URL" in row]
+    assert all(isinstance(row["VESSEL_NAME"], str) for row in fused_rows)
+    fused = {row["VESSEL_NAME"]: row for row in fused_rows}
+    assert sorted(fused) == ["Rig", "War Rig"]
+    assert pd.isna(fused["Rig"]["RIG_NAME"])
+    assert fused["War Rig"]["RIG_NAME"] == "War Rig"
+    assert fuse.dropped_named_rigs(path, list(fused.values())) == ["Lost Rig"]
 
 
 _HULL_COLUMNS = (
@@ -263,3 +288,52 @@ def test_fuse_keeps_rigs_listed_only_in_hull_table(tmp_path, monkeypatch):
     assert by_name["Hull Only Rig"]["DATA_SOURCE"] == "rig_hulls"
     assert by_name["Hull Only Rig"]["OWNER"] == "Owner Co"
     assert by_name["Rig"]["HULL_NAME"] == "Rig"
+
+
+def test_fuse_puts_hull_facts_on_spec_sheet_rows_in_a_mixed_raw_set(
+    tmp_path, monkeypatch
+):
+    # After-merge read of #2722: spec-sheet raw rows carry only VESSEL_NAME;
+    # next to BSEE rows (RIG_NAME) they reach the hull match with RIG_NAME
+    # None, so each listed spec-sheet rig was added a second time.
+    from worldenergydata.vessel_fleet.exporters.war_export import (
+        export_war_to_vessel_fleet,
+    )
+
+    fuse = load_script("fuse_and_deduplicate")
+    _write_raw_rig(tmp_path, "Spec Ship")
+    war = export_war_to_vessel_fleet(
+        pd.DataFrame(
+            {"RIG_NAME": ["Other Rig"], "DATA_SOURCE_URL": ["https://www.bsee.gov"]}
+        )
+    )
+    ParquetStore(tmp_path / "raw/bsee_war").save(war, "war_fleet.parquet")
+    _write_hull_tables(tmp_path, ["Spec Ship"])
+    monkeypatch.setattr(sys, "argv", ["fuse", "--data-dir", str(tmp_path)])
+
+    assert fuse.main() == 0
+
+    rows = ParquetStore(tmp_path / "curated").load("drilling_rigs.parquet")
+    names = sorted(row.get("RIG_NAME") or row["VESSEL_NAME"] for row in rows)
+    assert names == ["Other Rig", "Spec Ship"]
+    spec = next(row for row in rows if row["VESSEL_NAME"] == "Spec Ship")
+    assert spec["DATA_SOURCE"] == "contractor_spec_pdf"
+    assert spec["DRAFT_M"] == 6.1
+    assert spec["HULL_NAME"] == "Spec Ship"
+    assert spec["OWNER"] == "Owner Co"
+    assert spec["RIG_STATUS"] == "active_fleet"
+
+
+def test_fuse_preserves_parquet_without_csv(tmp_path, monkeypatch):
+    fuse = load_script("fuse_and_deduplicate")
+    _write_raw_rig(tmp_path, "Rig")
+    curated = tmp_path / "curated"
+    curated.mkdir()
+    path = curated / "drilling_rigs.parquet"
+    pd.DataFrame({"RIG_NAME": ["Rig", "Lost Rig"]}).to_parquet(path)
+    before = path.read_bytes()
+    monkeypatch.setattr(sys, "argv", ["fuse", "--data-dir", str(tmp_path)])
+
+    assert fuse.main() == 1
+    assert path.read_bytes() == before
+    assert not path.with_suffix(".csv").exists()

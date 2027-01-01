@@ -18,6 +18,7 @@ import pandas as pd
 from worldenergydata.fdas.adapters.contract import to_fdas_production
 from worldenergydata.fdas.adapters.field_concept_normalizer import (
     dev_system_from_water_depth_m,
+    number_from,
 )
 from worldenergydata.fdas.analysis.cashflow import CashflowEngine
 from worldenergydata.fdas.core.config import AssumptionsManager
@@ -40,6 +41,7 @@ def run_ukcs_reference_chain(
     end: Optional[str] = None,
     oil_price_usd_bbl: float = 75.0,
     fields_metadata: Optional[Dict[str, Any]] = None,
+    wells_depth: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Run the UKCS chain with a flat assumed Brent price in USD/BBL.
 
@@ -51,6 +53,13 @@ def run_ukcs_reference_chain(
     Its operator enters the concept; the whole record is returned under
     ``field_metadata`` and labelled ``metadata_screening_only``. Economics and
     the production query do not change.
+
+    ``wells_depth`` (optional, #795) is a wells-theme record from
+    :func:`worldenergydata.ukcs.field_metadata.read_wells_theme_water_depth`.
+    Its median depth fills ``water_depth_m`` only when ``field_meta`` has no
+    finite depth, so it can set the development system that the economics use
+    instead of the ``subsea15`` fallback. The record is returned under
+    ``wells_depth``, labelled ``metadata_screening_only``.
     """
     _validate_drilling_timeline(drilling_timeline)
     unified = adapter.fetch(
@@ -63,10 +72,18 @@ def run_ukcs_reference_chain(
     )
     fdas_production = to_fdas_production(unified)
     first_oil = _first_oil_date(fdas_production)
-    if fields_metadata is None:
+    if fields_metadata is None and wells_depth is None:
         field_concept = build_uk_field_concept(field_meta)
     else:
-        field_concept = ukcs_field_to_concept_with_metadata(field_meta, fields_metadata)
+        field_concept = ukcs_field_to_concept_with_metadata(
+            field_meta, fields_metadata, wells_depth=wells_depth
+        )
+    field_depth = number_from(field_meta.get("water_depth_m"))
+    depth_from_wells = (
+        wells_depth is not None
+        and (field_depth is None or not math.isfinite(field_depth))
+        and field_concept.water_depth_m is not None
+    )
     ranked_concepts = recommend(field_concept)
 
     price_deck = dict.fromkeys(fdas_production["YEAR_MONTH"], oil_price_usd_bbl)
@@ -103,13 +120,22 @@ def run_ukcs_reference_chain(
             if fields_metadata is None
             else {**fields_metadata, "label": "metadata_screening_only"}
         ),
+        "wells_depth": (
+            None
+            if wells_depth is None
+            else {**wells_depth, "label": "metadata_screening_only"}
+        ),
         "pre_tax_metrics": _pre_tax_metrics(cashflows),
         "cashflow_basis": {
             "development_system": dev_system,
             "development_system_basis": (
                 "fallback: water depth unknown"
                 if fallback
-                else "classified from water_depth_m"
+                else (
+                    "classified from wells-theme median water depth"
+                    if depth_from_wells
+                    else "classified from water_depth_m"
+                )
             ),
             "assumptions_source": "FDAS DEFAULT_ASSUMPTIONS",
             "oil_price_usd_bbl": oil_price_usd_bbl,

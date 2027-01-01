@@ -1,11 +1,11 @@
 {
-  "base_commit": "3d3a04cc83f784530ed35084d80a4352be1eda87",
+  "base_commit": "dd94ed0441216776565ce2112a1a87775f428ba8",
   "generator_command": "uv run --no-sync python scripts/reporting/assemble_lt_comprehensive.py --output-dir reports/lower_tertiary",
   "inputs": [
     {
       "path": "config/analysis/lower_tertiary/comprehensive_revision.yml",
-      "sha256": "7dff1102a32faf43b292ae1f40885eaa04ffbb086092eadb23fe4370544db68d",
-      "size_bytes": 1032
+      "sha256": "d7c2e1413776e8f1ee18158dfe48ea3b29b50cd56716351988e4ea52de24a3fd",
+      "size_bytes": 1203
     },
     {
       "path": "config/analysis/lower_tertiary/fields/anchor.yml",
@@ -59,8 +59,8 @@
     },
     {
       "path": "packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/comprehensive_report.py",
-      "sha256": "8c2a7eabdb3522843285776d819afe5c1c491693be0f3ca123b34d2efc99a50d",
-      "size_bytes": 38795
+      "sha256": "5e8aab875d0aa7a4cbd2c7afdb7553274a654ab97ae506502f6357ecdc8cc8a4",
+      "size_bytes": 40256
     },
     {
       "path": "packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio.py",
@@ -69,12 +69,12 @@
     },
     {
       "path": "packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_analytics.py",
-      "sha256": "504c1161557ae4147dd24d0b235515017a86754e3e9928879f51ff984062f165",
-      "size_bytes": 20660
+      "sha256": "9611a7b1cbac42a66c5d74c75c040370edc6424d2c99908d41da627107a72808",
+      "size_bytes": 20599
     },
     {
       "path": "packages/worldenergydata-bsee/src/worldenergydata/lower_tertiary/portfolio_economics.py",
-      "sha256": "1611e9fcd6fd3a60580e0bcdf24f2352127299fdafef606dd7d68bd234075d32",
+      "sha256": "0539351c6cd38645549e90a8cab849a99bfaf831b0a382b591fba553279f3dcd",
       "size_bytes": 19173
     },
     {
@@ -84,13 +84,13 @@
     },
     {
       "path": "packages/worldenergydata-fdas/src/worldenergydata/fdas/core/financial.py",
-      "sha256": "c00a6b575772c385891788ba05906ffb06d22de8bfc7f5ba908bdab4fdb0f0fb",
-      "size_bytes": 12612
+      "sha256": "01ae60a76e9f16b2c16e3106d7bf461324e90a5c9aec902d6e1aa2a56566e6c9",
+      "size_bytes": 21562
     },
     {
       "path": "pyproject.toml",
-      "sha256": "7ce244a6ec2a3b50c7a62e3633d6b87e0abfb3ad2d3e912f040394c197dfe874",
-      "size_bytes": 23194
+      "sha256": "e7a993f50a37146c48e303c2eacf8b835a00f4849a596e07c1db9df97ae42a9f",
+      "size_bytes": 24699
     },
     {
       "path": "reports/lower_tertiary_field_summary.md",
@@ -99,42 +99,42 @@
     },
     {
       "path": "scripts/reporting/assemble_lt_comprehensive.py",
-      "sha256": "da6116ff666b74e14c1e848eab7a5653ac2648864e11507141514708cc52ed4d",
-      "size_bytes": 3197
+      "sha256": "2a26a88c0162ec78e52f1de6ccbd932e031494d255f29593337f5c62073c7e18",
+      "size_bytes": 3410
     },
     {
       "path": "uv.lock",
-      "sha256": "2d71563be46ca241b3e6b5d1f7dd3e0aec5df864f48ed519c6428f2168f4fb2a",
-      "size_bytes": 1758867
+      "sha256": "228111fa02caec3d3b4c82fc0ba51bb30b50f3fe9ae31f7415dc8b0f0ec5d536",
+      "size_bytes": 1896944
     }
   ],
   "limits": {
-    "anchor": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).",
-    "big_foot": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).",
-    "cascade_chinook": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).",
-    "jack_st_malo": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).",
-    "julia": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).",
-    "kaskida": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).",
-    "north_platte": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).",
-    "shenandoah": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).",
-    "stones": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373).",
-    "tiber": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2025-09-29; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check. Annual MIRR: not established; the monthly-period rate routine is applied to annual cashflows (#373)."
+    "anchor": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.",
+    "big_foot": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.",
+    "cascade_chinook": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.",
+    "jack_st_malo": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.",
+    "julia": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.",
+    "kaskida": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.",
+    "north_platte": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.",
+    "shenandoah": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.",
+    "stones": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2024-12-31; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check.",
+    "tiber": "Economic basis: oil-price deck $70.0/bbl; cost basis: configuration capex and opex, assumed (unsourced configuration value, #651); data_through: 2025-09-29; nominal cost base year: not established. Production history: not established in this assembly; the plateau is a scenario input, and the cashflow is a decline-curve projection, not observed BSEE production (#367). HSE: not established; the upstream placeholder is not an observed zero (#366). Comparable disclosed cost and escalation basis: not established (#343, #344). Field status and first-oil schedule are configuration values, not a current operating-status check."
   },
   "outputs": [
     {
       "path": "reports/lower_tertiary/comprehensive_2026.html",
-      "sha256": "9504acb35176ec6a6be2bb77003570cc4298cd1f4d4376c8a15cb76eede555e3",
-      "size_bytes": 165375
+      "sha256": "deed1fbe78caff628db34c2de08dada9a9441daf90914f127ab63b6415d9245f",
+      "size_bytes": 164380
     },
     {
       "path": "reports/lower_tertiary/comprehensive_2026.md",
-      "sha256": "f6f7ab7ffe9ee7f2403c80a4945b71c03d0fd9e5dbedf5268b22b70fb71f511e",
-      "size_bytes": 113923
+      "sha256": "25d7d5a8171d1051e88ad8cfff94f49a34e816e4d4a5386a6775a3c491a551e1",
+      "size_bytes": 112872
     }
   ],
   "pdf_metadata": "Not rendered; no PDF artifact is claimed.",
-  "report_date": "2026-12-17",
-  "revision": "D",
+  "report_date": "2026-12-27",
+  "revision": "E",
   "schema_version": 1,
   "source_state": "Input digests identify the executed source bytes, including uncommitted changes."
 }

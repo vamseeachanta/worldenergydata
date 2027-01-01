@@ -68,7 +68,7 @@ Reliable porosity, permeability, and compressibility data underpin:
 ## In this repository
 
 Reservoir-characterisation and resource-estimation code lives under
-[`src/worldenergydata/reservoir/`](../../../src/worldenergydata/reservoir/).
+[`packages/worldenergydata-reservoir/src/worldenergydata/reservoir/`](../../../packages/worldenergydata-reservoir/src/worldenergydata/reservoir/).
 A petrophysics workflow reference is linked from
 [`../../petrophysics.md`](../../petrophysics.md).
 

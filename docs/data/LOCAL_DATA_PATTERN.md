@@ -73,7 +73,7 @@ Apply to any module where:
 - Data is publicly and freely re-downloadable
 - A deterministic script can regenerate the local copy
 
-Reference: [Data Residence Policy](../../docs/DATA_RESIDENCE_POLICY.md) — Tier 1 (Collection Data)
+Reference: Data Residence Policy (not held in this repository) — Tier 1 (Collection Data)
 
 ## What Happens Without Data
 

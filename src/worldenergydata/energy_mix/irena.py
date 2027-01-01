@@ -157,7 +157,11 @@ def generation_gwh_to_mwh(generation_gwh: float | None) -> float | None:
     if generation_gwh is None:
         return None
     # docs/data/irena_offshore_wind.md, "Input contract": finite and nonnegative.
-    if not math.isfinite(generation_gwh) or generation_gwh < 0:
+    if (
+        isinstance(generation_gwh, bool)
+        or not math.isfinite(generation_gwh)
+        or generation_gwh < 0
+    ):
         raise ValueError("Generation must be finite and nonnegative")
     # NIST SP 330 (2019), section 3, table 7: giga = 10**9; mega = 10**6.
     # https://www.nist.gov/pml/special-publication-330/sp-330-section-3
@@ -184,6 +188,8 @@ def _validate_provenance(
     terms_quote: str | None,
     terms_url: str | None,
 ) -> None:
+    if not isinstance(synthetic, bool):
+        raise ValueError("synthetic must be a boolean")
     if not synthetic and not all(
         value and value.strip() for value in (retrieved_at_utc, terms_quote, terms_url)
     ):

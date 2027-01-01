@@ -31,6 +31,7 @@ import yaml
 from .terms import (
     DEV_SYSTEMS,
     RESERVED_ROYALTY_MODELS,
+    SUPPORTED_GAS_PRICE_MARKERS,
     SUPPORTED_PRICE_MARKERS,
     SUPPORTED_ROYALTY_MODELS,
     FiscalTerms,
@@ -52,6 +53,7 @@ _ALLOWED_TOP = {
     "royalty",
     "currency",
     "price_marker",
+    "gas_price_marker",
     "discount_rate",
     "income_tax",
     "notes",
@@ -167,6 +169,7 @@ def _validate_royalty(raw: Any) -> RoyaltyTerms:
 def validate_deck(raw: Any) -> FiscalTerms:
     """Strictly validate a parsed deck mapping into a :class:`FiscalTerms`.
 
+    Omit gas_price_marker or supply a supported gas marker string.
     Raises :class:`FiscalTermsValidationError` on any deviation from the
     contract. Pure (no I/O) so it is unit-testable without shipping a file.
     """
@@ -197,6 +200,14 @@ def validate_deck(raw: Any) -> FiscalTerms:
         price_marker in SUPPORTED_PRICE_MARKERS,
         f"price_marker {price_marker!r} not in {SUPPORTED_PRICE_MARKERS}",
     )
+    gas_price_marker = raw.get("gas_price_marker")
+    if "gas_price_marker" in raw:
+        _require(
+            isinstance(gas_price_marker, str)
+            and gas_price_marker in SUPPORTED_GAS_PRICE_MARKERS,
+            f"gas_price_marker {gas_price_marker!r} not in "
+            f"{SUPPORTED_GAS_PRICE_MARKERS}",
+        )
     currency = raw.get("currency", "USD")
     _require(
         isinstance(currency, str) and currency.strip(), "currency: non-empty string"
@@ -228,6 +239,7 @@ def validate_deck(raw: Any) -> FiscalTerms:
         schema_version=int(sv),
         currency=currency,
         price_marker=price_marker,
+        gas_price_marker=gas_price_marker,
         discount_rate=discount_rate,
         income_tax=income_tax,
         notes=notes,

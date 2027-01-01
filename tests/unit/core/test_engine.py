@@ -89,10 +89,9 @@ class TestEngine:
             exc_info.value
         )
 
-    def test_engine_with_missing_basename(self):
+    @pytest.mark.parametrize("cfg", [{"data": "test"}, {"meta": None}, {"meta": {}}])
+    def test_engine_with_missing_basename(self, cfg):
         """Test engine raises ValueError when basename is missing."""
-        cfg = {"data": "test"}  # No basename
-
         with pytest.raises(ValueError) as exc_info:
             engine(cfg=cfg, config_flag=False)
 

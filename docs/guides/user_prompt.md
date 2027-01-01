@@ -231,7 +231,7 @@ reports/complete_analysis_20251022_140530/
 This implementation follows the SPARC development workflow with AI Agent Orchestration for systematic development:
 
 1. **Specification** - This user prompt defines requirements
-2. **Pseudocode** - Algorithm design in `docs/pseudocode/`
+2. **Pseudocode** - Algorithm design
 3. **Architecture** - Module organization and bash script structure
 4. **Refinement** - TDD implementation with pytest
 5. **Completion** - Bash-based execution

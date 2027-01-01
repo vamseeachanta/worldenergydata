@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import zipfile
 from dataclasses import asdict, dataclass
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from worldenergydata.common.input_snapshot import freeze_inputs
 from worldenergydata.texas_rrc.operators.registry import RegistryPolicy, RegistryResult
 from worldenergydata.texas_rrc.source_catalog import SOURCE_CATALOG_ROOT
 
@@ -79,11 +81,12 @@ def _read_csv(handle) -> pd.DataFrame:
     )
 
 
-def _read_table(path: Path, production: bool) -> pd.DataFrame:
+def _read_table(path: Path, raw: bytes, production: bool) -> pd.DataFrame:
+    """Parse frozen bytes; ``path`` gives only the file type, never content."""
     if path.suffix.lower() == ".parquet":
-        return pd.read_parquet(path)
+        return pd.read_parquet(io.BytesIO(raw))
     if path.suffix.lower() == ".zip":
-        with zipfile.ZipFile(path) as archive:
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             names = [
                 name
                 for name in archive.namelist()
@@ -105,7 +108,8 @@ def _read_table(path: Path, production: bool) -> pd.DataFrame:
         raise ValueError(
             "Inputs must be local CSV, DSV, Parquet or selected ZIP tables"
         )
-    with path.open(encoding="utf-8-sig") as handle:
+    # Same decoding and newline handling as opening the file in text mode.
+    with io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8-sig") as handle:
         return _read_csv(handle)
 
 
@@ -162,15 +166,35 @@ def normalize_input_columns(frame: pd.DataFrame) -> pd.DataFrame:
 def load_operator_inputs(
     production_path: Path | str, wells_path: Path | str
 ) -> OperatorInputs:
-    """Read selected landed files; never download or combine snapshot revisions."""
-    paths = [Path(production_path), Path(wells_path)]
-    frames = [
-        normalize_input_columns(_read_table(path, index == 0))
-        for index, path in enumerate(paths)
-    ]
+    """Read selected landed files; never download or combine snapshot revisions.
+
+    Both files are read once and frozen before parsing; tables and recorded
+    SHA-256 digests come from those bytes. Each file is rehashed after parsing,
+    and ``InputIntegrityError`` (a ``ValueError``) is raised with reason
+    ``changed`` if one differs, or ``unreadable`` if one cannot be read. Inputs
+    must be path-like (``str`` or ``os.PathLike``); other types raise TypeError.
+    """
+    paths = {
+        "production": Path(production_path),
+        "wells": Path(wells_path),
+    }
+    with freeze_inputs(paths) as frozen:
+        frames = [
+            normalize_input_columns(
+                _read_table(path, frozen.bytes[identity], identity == "production")
+            )
+            for identity, path in paths.items()
+        ]
     provenance = [
-        {"source_id": source, "input_name": path.name, "sha256": _digest(path)}
-        for source, path in zip(("production_pdq", "wellbore_query"), paths)
+        {
+            "source_id": source,
+            "input_name": paths[identity].name,
+            "sha256": frozen.sha256[identity],
+        }
+        for source, identity in (
+            ("production_pdq", "production"),
+            ("wellbore_query", "wells"),
+        )
     ]
     return OperatorInputs(*frames, provenance)
 
