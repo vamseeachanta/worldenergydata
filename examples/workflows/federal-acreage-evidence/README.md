@@ -24,8 +24,11 @@ explicit offset. Both `Z` and `z` mean UTC. Offset minutes must be 00–59
 ([RFC 3339 §5.6](https://www.rfc-editor.org/rfc/rfc3339.html#section-5.6)).
 The router rejects numeric epochs, missing zones and invalid offsets before
 writing either output. It checks leases on their source date and on the
-earliest retrieval date across all sources. A conflicting lease status leaves
-the geometric coverage intact and both lease totals ambiguous.
+earliest calendar date any source states, each read in its own offset. Source
+identifiers never choose that date: `2026-01-02T00:00:00Z` and
+`2026-01-01T17:00:00-07:00` are one instant, and the screening date is
+1 January. `data_as_of` keeps that earliest instant. A conflicting lease status
+leaves the geometric coverage intact and both lease totals ambiguous.
 
 Supply record areas as finite, nonnegative numbers in acres or hectares.
 The Python model accepts real numeric scalars, including NumPy integers.

@@ -194,3 +194,52 @@ def test_hectares_just_outside_pilot_tolerance():
     assert result.records[0].area_acres.status == "ambiguous"
     assert result.acreage.leased_acres.status == "ambiguous"
     assert result.exceptions[0].kind == "unit_ambiguous"
+
+
+@pytest.mark.parametrize("ids", [("a", "b"), ("b", "a")])
+def test_same_instant_sources_use_earliest_calendar_date(ids):
+    """Both stamps are 2026-01-02T00:00Z; source B's stated date is 1 January.
+
+    The earliest stated retrieval date is 2026-01-01, so a lease effective on
+    2026-01-02 is not yet active: 2 cells x 40 = 80 acres covered, split
+    ambiguous, whichever identifier sorts first.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    tract, sources = inputs()
+    tract.aliquots = ["NE-NE", "NW-NE"]
+    tract.gross_area_acres = 80
+    first, second = ids
+    utc_stamp = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    mountain = utc_stamp.astimezone(timezone(timedelta(hours=-7)))
+    base = sources[0]
+    sources = [
+        base.model_copy(update={"source_id": first, "retrieved_at": utc_stamp}),
+        base.model_copy(update={"source_id": second, "retrieved_at": mountain}),
+    ]
+    records = [
+        lease(
+            "NEW",
+            ["NE-NE"],
+            source_id=first,
+            effective_date="2026-01-02",
+            expiration_date="2029-01-01",
+        ),
+        lease(
+            "OLD",
+            ["NW-NE"],
+            source_id=second,
+            effective_date="2019-06-01",
+            expiration_date="2029-01-01",
+        ),
+    ]
+    result = evaluate(tract, records, sources)
+    assert result.data_as_of == utc_stamp
+    assert result.data_as_of.utcoffset() == timedelta(hours=-7)
+    assert result.acreage.federal_record_coverage_acres.value == 80
+    assert result.acreage.leased_acres.status == "ambiguous"
+    assert result.acreage.expired_or_nonleased_acres.status == "ambiguous"
+    assert [(e.kind, e.record_serials) for e in result.exceptions] == [
+        ("stale_status", ["NEW"])
+    ]
+    assert result.screening_status == "evidence_partial"

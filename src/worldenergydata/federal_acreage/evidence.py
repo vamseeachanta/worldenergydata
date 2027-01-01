@@ -143,7 +143,13 @@ def _inspect_record(
 
 def _provenance(
     tract: TractOfInterest, sources: list[SourceRef]
-) -> tuple[list[SourceRef], datetime, str]:
+) -> tuple[list[SourceRef], datetime, date, str]:
+    """Return references, the earliest instant, the screening date and rollup id.
+
+    The screening date is the earliest calendar date any source states, each in
+    its own offset, so source identifiers never choose it. Equal instants tie
+    on that stated date, then on offset.
+    """
     if not sources or len({s.source_id for s in sources}) != len(sources):
         raise ValueError("Unique source references are required")
     if any(
@@ -152,7 +158,11 @@ def _provenance(
     ):
         raise ValueError("Reserved source reference")
     sources = sorted(sources, key=lambda s: s.source_id)
-    as_of = min(s.retrieved_at for s in sources)
+    as_of = min(
+        (s.retrieved_at for s in sources),
+        key=lambda t: (t, t.date(), t.utcoffset()),
+    )
+    as_of_date = min(s.retrieved_at.date() for s in sources)
     kind: Literal["fixture", "live"] = (
         "fixture" if any(s.kind == "fixture" for s in sources) else "live"
     )
@@ -177,7 +187,7 @@ def _provenance(
                 license_note="Derived from listed source references.",
             )
         )
-    return refs, as_of, rollup_source
+    return refs, as_of, as_of_date, rollup_source
 
 
 def _rollup(
@@ -273,9 +283,9 @@ def evaluate(
     tract: TractOfInterest, records: list[FederalLandRecord], sources: list[SourceRef]
 ) -> AcreageEvidenceResult:
     """Screen validated tract records without I/O or a wall-clock dependency."""
-    refs, as_of, rollup_source = _provenance(tract, sources)
+    refs, as_of, as_of_date, rollup_source = _provenance(tract, sources)
     evidence, exceptions, coverage, leased, nonleased, uncertain = _summarize_records(
-        tract, records, sources, as_of.date()
+        tract, records, sources, as_of_date
     )
     acreage = _rollup(tract, coverage, leased, nonleased, uncertain, rollup_source)
     if acreage.no_record_acres.value is not None:
