@@ -24,7 +24,15 @@ from hashlib import sha256
 from json import dumps
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, StrictInt, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    StrictInt,
+    ValidationError,
+    model_validator,
+)
 
 from worldenergydata.cost.data_collection.fx_policy_v1 import (
     BASELINE_FX_TABLE,
@@ -55,7 +63,9 @@ class DisclosureMoney(BaseModel):
     Frozen fields prevent reassignment; nested provenance remains mutable.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid", allow_inf_nan=False)
+    model_config = ConfigDict(
+        frozen=True, extra="forbid", allow_inf_nan=False, revalidate_instances="always"
+    )
 
     amount: Decimal | None = None
     currency: str | None = None
@@ -142,7 +152,9 @@ class NormalizedDisclosureMoney(BaseModel):
     is performed. The comparison key is opaque and includes the entire policy.
     """
 
-    model_config = ConfigDict(frozen=True, extra="forbid", allow_inf_nan=False)
+    model_config = ConfigDict(
+        frozen=True, extra="forbid", allow_inf_nan=False, revalidate_instances="always"
+    )
 
     as_reported: DisclosureMoney
     normalization_status: Literal["NORMALIZED", "NOT_EVALUATED"]
@@ -152,14 +164,14 @@ class NormalizedDisclosureMoney(BaseModel):
     normalized_currency: Literal["USD"] | None = None
     normalized_unit: Literal["USD"] | None = None
     normalized_magnitude_scale: Literal["units"] | None = None
-    normalized_base_year: int | None = None
+    normalized_base_year: StrictInt | None = Field(default=None, gt=0)
     normalization_method: str = _METHOD
-    policy_id: str
-    policy_fingerprint: str
-    fx_table_version: str
-    fx_rate: Decimal | None = None
+    policy_id: str = Field(min_length=1)
+    policy_fingerprint: str = Field(min_length=1)
+    fx_table_version: str = Field(min_length=1)
+    fx_rate: Decimal | None = Field(default=None, gt=0)
     fx_source: str | None = None
-    annual_escalation_rate: Decimal | None
+    annual_escalation_rate: Decimal | None = Field(gt=Decimal(-1), lt=Decimal(1))
     escalation_source: str | None
     comparison_key: tuple[str, ...] | None = None
 
@@ -186,6 +198,24 @@ class NormalizedDisclosureMoney(BaseModel):
                 )
             if self.comparison_key != self._derived_comparison_key():
                 raise ValueError("comparison key does not match normalized metadata")
+            if (
+                _eligibility_reasons(
+                    self.as_reported,
+                    self.annual_escalation_rate,
+                    self.escalation_source,
+                )
+                or _blank(self.fx_source)
+                or (self.as_reported.currency == "USD" and self.fx_rate != 1)
+                or self.normalization_method != _METHOD
+            ):
+                raise ValueError("ineligible normalization inputs")
+            if self.normalized_amount != _normalized_amount(
+                self.as_reported,
+                self.fx_rate,
+                self.annual_escalation_rate,
+                self.normalized_base_year,
+            ):
+                raise ValueError("normalized amount does not match recorded inputs")
         elif (
             self.comparability_status != "not_comparable"
             or not self.reasons
@@ -210,26 +240,9 @@ def _blank(value: str | None) -> bool:
     return value is None or not value.strip()
 
 
-def normalize_disclosure_money(
-    record: DisclosureMoney,
-    policy: NormalizationPolicy,
-) -> NormalizedDisclosureMoney:
-    """Normalize one row or preserve it with explicit reasons for ineligibility.
-
-    C_base = amount * magnitude * USD_per_currency * (1+r)^(base_year-year).
-    FX direction: Federal Reserve G.5A (2021 revision), starred currency note.
-    Price adjustment: NIST HB 135 (2020), section 3.3.3.1, equation 3-13,
-    https://doi.org/10.6028/NIST.HB.135-2020 . This is price escalation,
-    not investment discounting or purchasing-power-parity conversion.
-    """
-    metadata = {
-        "as_reported": record.model_copy(deep=True),
-        "policy_id": policy.policy_id,
-        "policy_fingerprint": policy.fingerprint,
-        "fx_table_version": policy.fx_table.version,
-        "annual_escalation_rate": policy.annual_escalation_rate,
-        "escalation_source": policy.escalation_source,
-    }
+def _eligibility_reasons(
+    record: DisclosureMoney, rate: Decimal | None, source: str | None
+) -> list[str]:
     reasons: list[str] = []
     if record.amount is None:
         reasons.append("missing_amount")
@@ -269,8 +282,62 @@ def normalize_disclosure_money(
         reasons.append("missing_price_basis")
     elif record.price_basis != "nominal":
         reasons.append("unsupported_price_basis")
-    if policy.annual_escalation_rate is None or _blank(policy.escalation_source):
+    if rate is None or _blank(source):
         reasons.append("missing_escalation_evidence")
+    return reasons
+
+
+def _normalized_amount(
+    record: DisclosureMoney, fx_rate: Decimal, rate: Decimal, base_year: int
+) -> Decimal | None:
+    try:
+        # Python decimal.Context default precision/rounding (Library Reference,
+        # decimal, Python 3.10): 28 significant digits, ROUND_HALF_EVEN.
+        # https://docs.python.org/3.10/library/decimal.html#decimal.Context
+        # Specify every parameter: omitted values inherit mutable DefaultContext.
+        # Underflow is trapped to avoid silently losing a nonzero amount.
+        context = Context(
+            prec=28,
+            rounding=ROUND_HALF_EVEN,
+            Emin=-999999,
+            Emax=999999,
+            capitals=1,
+            clamp=0,
+            flags=[],
+            traps=[InvalidOperation, DivisionByZero, Overflow, Underflow],
+        )
+        with localcontext(context):
+            nominal_usd = record.amount * _SCALES[record.magnitude_scale] * fx_rate
+            return nominal_usd * (
+                (Decimal(1) + rate) ** (base_year - record.fiscal_year)
+            )
+    except DecimalException:
+        return None
+
+
+def normalize_disclosure_money(
+    record: DisclosureMoney,
+    policy: NormalizationPolicy,
+) -> NormalizedDisclosureMoney:
+    """Normalize one row or preserve it with explicit reasons for ineligibility.
+
+    C_base = amount * magnitude * USD_per_currency * (1+r)^(base_year-year).
+    FX direction: Federal Reserve G.5A (2021 revision), starred currency note.
+    Price adjustment: NIST HB 135 (2020), section 3.3.3.1, equation 3-13,
+    https://doi.org/10.6028/NIST.HB.135-2020 . This is price escalation,
+    not investment discounting or purchasing-power-parity conversion.
+    """
+    metadata = {
+        "as_reported": record.model_copy(deep=True),
+        "policy_id": policy.policy_id,
+        "policy_fingerprint": policy.fingerprint,
+        "fx_table_version": policy.fx_table.version,
+        "annual_escalation_rate": policy.annual_escalation_rate,
+        "escalation_source": policy.escalation_source,
+    }
+    reasons = _eligibility_reasons(
+        record, policy.annual_escalation_rate, policy.escalation_source
+    )
 
     def unevaluated() -> NormalizedDisclosureMoney:
         return NormalizedDisclosureMoney(
@@ -301,29 +368,10 @@ def normalize_disclosure_money(
             return unevaluated()
         fx_rate, fx_source = observation.usd_per_currency, observation.source
 
-    try:
-        # Python decimal.Context default precision/rounding (Library Reference,
-        # decimal, Python 3.10): 28 significant digits, ROUND_HALF_EVEN.
-        # https://docs.python.org/3.10/library/decimal.html#decimal.Context
-        # Specify every parameter: omitted values inherit mutable DefaultContext.
-        # Underflow is trapped to avoid silently losing a nonzero amount.
-        context = Context(
-            prec=28,
-            rounding=ROUND_HALF_EVEN,
-            Emin=-999999,
-            Emax=999999,
-            capitals=1,
-            clamp=0,
-            flags=[],
-            traps=[InvalidOperation, DivisionByZero, Overflow, Underflow],
-        )
-        with localcontext(context):
-            nominal_usd = record.amount * _SCALES[record.magnitude_scale] * fx_rate
-            normalized = nominal_usd * (
-                (Decimal(1) + policy.annual_escalation_rate)
-                ** (policy.base_year - record.fiscal_year)
-            )
-    except DecimalException:
+    normalized = _normalized_amount(
+        record, fx_rate, policy.annual_escalation_rate, policy.base_year
+    )
+    if normalized is None:
         reasons.append("decimal_calculation_failed")
         return unevaluated()
 
@@ -362,16 +410,17 @@ def money_values_are_comparable(
     right: NormalizedDisclosureMoney,
 ) -> bool:
     """Require successful normalization and an identical declared economic basis."""
+    # model_copy(update=...) bypasses validation, including on nested records.
+    try:
+        left = NormalizedDisclosureMoney.model_validate(left, strict=True)
+        right = NormalizedDisclosureMoney.model_validate(right, strict=True)
+    except ValidationError:
+        return False
     return (
         left.normalization_status == right.normalization_status == "NORMALIZED"
-        and left.comparability_status == right.comparability_status == "comparable"
         and left.annual_escalation_rate == right.annual_escalation_rate
         and left.escalation_source == right.escalation_source
         and left.fx_table_version == right.fx_table_version
         and left.policy_id == right.policy_id
-        and left.comparison_key is not None
-        and left.comparison_key
-        == left._derived_comparison_key()
-        == right._derived_comparison_key()
-        == right.comparison_key
+        and left.comparison_key == right.comparison_key
     )

@@ -16,6 +16,10 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+# Only paired emphasis outside words, so underscores in identifiers stay intact.
+_EMPHASIS = re.compile(
+    r"(?<!\w)(_{1,3}|\*{1,3})(?=\S)(.+?)(?<!\s)\1(?!\w)", re.DOTALL
+)
 
 
 class UniqueKeyLoader(yaml.SafeLoader):
@@ -130,16 +134,25 @@ def scan_reports(reports, rules):
         lines = text.split("\n")
         if path.suffix.lower() in (".html", ".htm"):
             lines = [unescape(line) for line in lines]
-        # Entity-encoded newlines retain the original physical source location.
-        line_starts = [0]
-        for line in lines[:-1]:
-            line_starts.append(line_starts[-1] + len(line) + 1)
-        text = "\n".join(lines)
+        # Keep raw policy matches too, including literal Markdown punctuation.
+        variants = [lines]
+        if path.suffix.lower() in (".md", ".markdown"):
+            plain = "\n\n".join(
+                _EMPHASIS.sub(r"\2", paragraph) for paragraph in text.split("\n\n")
+            )
+            if plain != text:
+                variants.append(plain.split("\n"))
         findings = {}
-        for pattern, severity in rules:
-            for match in pattern.finditer(text):
-                number = bisect_right(line_starts, match.start())
-                findings.setdefault(number, set()).add(severity)
+        for variant in variants:
+            # Entity-encoded newlines retain the original physical source location.
+            line_starts = [0]
+            for line in variant[:-1]:
+                line_starts.append(line_starts[-1] + len(line) + 1)
+            text = "\n".join(variant)
+            for pattern, severity in rules:
+                for match in pattern.finditer(text):
+                    number = bisect_right(line_starts, match.start())
+                    findings.setdefault(number, set()).add(severity)
         for number, severities in sorted(findings.items()):
             severity = "block" if "block" in severities else "warn"
             print(f"{severity.upper()} {path.relative_to(reports).as_posix()}:{number}")

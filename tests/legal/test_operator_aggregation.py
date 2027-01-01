@@ -173,6 +173,22 @@ def test_alternate_operator_forms_block(tmp_path, text):
     assert "BLOCK memo.md:1" in result.stdout
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "_Hess Corporation_",
+        "_Shell Offshore Inc._",
+        "_BP America_",
+        "__Hess__",
+        "_BP\nAmerica_",
+    ],
+)
+def test_markdown_emphasis_keeps_operator_block_and_line(tmp_path, text):
+    result = run_check(tmp_path, f"Aggregate.\n{text}")
+    assert result.returncode == 1
+    assert "BLOCK memo.md:2" in result.stdout
+
+
 def test_aggregate_language_and_word_boundaries_pass(tmp_path):
     result = run_check(
         tmp_path, "Peer aggregate; oxygen; company analysis; operators overall."
@@ -188,6 +204,9 @@ def test_aggregate_language_and_word_boundaries_pass(tmp_path):
         ("A BP was set above the perforations.", True),
         ("the company a contractor hired", False),
         ("Operator x", False),
+        ("field_Hess_code, _Shell_id, prefix_BP America_", False),
+        ("_Operator x_ and **Company** - 12A", False),
+        ("_BP_", True),
     ],
 )
 def test_routine_narratives_do_not_block(tmp_path, text, warning):
@@ -855,6 +874,10 @@ def test_placeholder_split_across_lines_blocks(tmp_path):
         "Operators A and B",
         "Companies X",
         "Operator **X**",
+        "**Operator** X",
+        "_Operator X_",
+        "Operator - X",
+        "_Company_ : **12**",
         "Company _A_",
         "Operator 'X'",
         'Company "A"',
