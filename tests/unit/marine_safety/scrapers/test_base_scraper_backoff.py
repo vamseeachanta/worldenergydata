@@ -107,3 +107,25 @@ def test_server_errors_stop_after_max_retries():
             scraper._make_request("")
     assert scraper.client.request.call_count == 4
     assert [c.args[0] for c in sleep.call_args_list] == [5.0, 10.0, 20.0]
+
+
+def test_rate_limit_warning_logs_then_retries(caplog):
+    """HTTP 429 logs its warning and sleeps Retry-After (#2739).
+
+    The scraper logger comes from get_module_logger, whose "module" context
+    key used to make every log call raise KeyError before the sleep.
+    """
+    limited = httpx.Response(
+        429, headers={"Retry-After": "7"}, request=httpx.Request("GET", URL)
+    )
+    ok = httpx.Response(200, request=httpx.Request("GET", URL))
+    scraper = _scraper([limited, ok])
+    with (
+        caplog.at_level("WARNING", logger="worldenergydata"),
+        patch.object(base_scraper.time, "sleep") as sleep,
+    ):
+        assert scraper._make_request("").status_code == 200
+
+    assert [c.args[0] for c in sleep.call_args_list] == [7]
+    assert "Rate limited, waiting 7s before retry" in caplog.text
+    assert caplog.records[-1].wed_module == "marine_safety"
