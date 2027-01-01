@@ -721,6 +721,9 @@ U.S. mineral ownership, lease records, and BLM claims.
 # Safety: bounded-safe
 worldenergydata landman --help
 
+# Safety: bounded-safe
+worldenergydata landman status
+
 # Safety: fixture-only
 worldenergydata landman search -s TX -c MIDLAND -p fixture --type leases --township T-1-S
 
@@ -728,10 +731,14 @@ worldenergydata landman search -s TX -c MIDLAND -p fixture --type leases --towns
 worldenergydata landman county-info --county "Midland" --state TX
 ```
 
+Omit `--data-path` to check the default cache at `./data/landman`. To scan the
+current directory explicitly, use `--data-path .`. An empty shell variable
+passed as `--data-path "$LANDMAN_DIR"` is rejected.
+
 With `--provider fixture`, use `--type leases` for leases. Both `--type ownership`
 and the default `--type all` search ownership. Omit the location filters for a
-county search. The fixture accepts a section
-number or a description such as `--section "12, Block 42, T-1-S"`. Township and
+county search. The fixture accepts a section number or a description such as
+`--section "12, Block 42, T-1-S"`. Township and
 range accept one to three digits followed by N or S and E or W, respectively.
 On separate township and range options, prefixes and hyphens are optional.
 Leading zeros do not affect matching. For example, `--township " 1S "`,
