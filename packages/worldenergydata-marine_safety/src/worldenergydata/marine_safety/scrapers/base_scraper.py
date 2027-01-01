@@ -4,6 +4,7 @@ Base Scraper for Marine Safety Module
 Abstract base class for all web scrapers with common functionality.
 """
 
+import math
 import random
 import time
 from abc import ABC, abstractmethod
@@ -14,6 +15,7 @@ from urllib.parse import urljoin
 import httpx
 from bs4 import BeautifulSoup
 
+from worldenergydata.common.retry_after import retry_after_seconds
 from worldenergydata.marine_safety.config import get_config
 from worldenergydata.marine_safety.constants import (
     RETRYABLE_HTTP_CODES,
@@ -135,13 +137,17 @@ class BaseScraper(ABC):
 
                 # Handle rate limiting
                 if status_code == 429:
-                    retry_after = int(e.response.headers.get("Retry-After", 60))
+                    # Seconds or an HTTP-date (RFC 9110, section 10.2.3).
+                    retry_after = retry_after_seconds(
+                        e.response.headers.get("Retry-After"), default=60.0
+                    )
                     if retries >= self.config.max_retries:
                         raise RateLimitError(
-                            source=self.source.value, retry_after=retry_after
+                            source=self.source.value,
+                            retry_after=math.ceil(retry_after),
                         )
                     self.logger.warning(
-                        f"Rate limited, waiting {retry_after}s before retry"
+                        f"Rate limited, waiting {retry_after:.0f}s before retry"
                     )
                     time.sleep(retry_after)
                     retries += 1
