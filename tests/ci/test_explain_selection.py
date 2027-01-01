@@ -178,9 +178,12 @@ def test_non_utf8_git_path_preserves_mixed_selection(tree, capsys, monkeypatch):
 
 @pytest.mark.parametrize("source", ["stdin", "file"])
 @pytest.mark.parametrize("reader", ["select_test_targets", "explain_selection"])
-def test_mixed_raw_byte_and_escaped_quote(tree, reader, source):
+def test_mixed_git_quoted_paths(tree, reader, source):
     """With core.quotePath=false Git still escapes the quote in the data path."""
-    data = b'tests/unit/alpha/test_a.py\n"data/qu\xe9bec_6\\".csv"\n'
+    data = (
+        b'tests/unit/alpha/test_a.py\n"data/qu\xe9bec_6\\".csv"\r\n'
+        + '"data/6\\" line\u0085next\u2028survey\u2029end.csv"\n'.encode("utf-8")
+    )
     path = tree / "changes.txt"
     if source == "file":
         path.write_bytes(data)
@@ -211,8 +214,80 @@ def test_mixed_raw_byte_and_escaped_quote(tree, reader, source):
         assert [s["name"] for s in matrix["include"]] == ["_always", "unit-alpha"]
     else:
         assert r'M "data/qu\udce9bec_6\".csv" -> ignored' in output
+        assert 'M data/6" line\u0085next\u2028survey\u2029end.csv -> ignored' in output
         assert "  _always [xdist]: tests/contracts\n" in output
         assert "  unit-alpha [xdist]: tests/unit/alpha\n" in output
+
+
+@pytest.mark.parametrize(
+    "quoted,expected",
+    [(rb"qu\303\251bec", "québec"), (rb"\346\265\267", "海")],
+)
+def test_redirected_explanation_is_utf8(tree, quoted, expected):
+    path = tree / "changes.txt"
+    path.write_bytes(b'"tests/unit/beta/test_' + quoted + b'.py"\n')
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(REPO / "scripts/ci/explain_selection.py"),
+            "--root",
+            str(tree),
+            "--files-from",
+            str(path),
+        ],
+        capture_output=True,
+        env={**os.environ, "PYTHONUTF8": "0", "PYTHONIOENCODING": "cp1252"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert f"M tests/unit/beta/test_{expected}.py".encode("utf-8") in result.stdout
+    assert b"unit-beta [xdist]: tests/unit/beta" in result.stdout
+
+
+def test_git_readers_preserve_unquoted_whitespace(tree):
+    import argparse
+
+    name = "\u2028 data/notes.csv \u0085"
+    paths = tree / "changes.txt"
+    paths.write_bytes(f"{name}\r\n".encode("utf-8"))
+    script = load()
+    args = argparse.Namespace(files_from=str(paths))
+    assert script._selector()._read_changed(args) == [name]
+    assert script.parse_lines(f"M\t{name}\r\n") == [{"status": "M", "paths": [name]}]
+
+
+def test_change_readers_require_text_and_a_boolean_json_flag():
+    import argparse
+    from datetime import datetime, timedelta
+
+    import numpy as np
+
+    script = load()
+    selector = script._selector()
+    for value in (
+        True,
+        np.bool_(True),
+        np.int32(1),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        timedelta(days=1),
+        datetime(2026, 1, 1),
+        1j,
+    ):
+        with pytest.raises(TypeError):
+            script.parse_lines(value)
+        if not isinstance(value, bool):
+            with pytest.raises(TypeError):
+                script.parse_lines("[]", json_input=value)
+        with pytest.raises(TypeError):
+            selector._read_changed(argparse.Namespace(files_from=None, files=[value]))
+        with pytest.raises(TypeError):
+            script.main(["--files-from", value])
+        if value is not None:
+            with pytest.raises(TypeError):
+                selector._read_changed(argparse.Namespace(files_from=value))
 
 
 @pytest.mark.skipif(os.name != "posix", reason="requires byte filenames")

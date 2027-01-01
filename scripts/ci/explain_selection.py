@@ -45,11 +45,15 @@ def _validate(changes: list[dict]) -> list[dict]:
 
 
 def parse_lines(text: str, *, json_input: bool = False) -> list[dict]:
+    """Parse Git name-only or name-status text, or a JSON list if explicitly enabled."""
+    if not isinstance(text, str) or not isinstance(json_input, bool):
+        raise TypeError("expected change text and a boolean JSON flag")
     if json_input:
         return _validate(json.loads(text))
     decode = _selector().decode_git_path
     changes = []
-    for line in text.splitlines():
+    # Git separates records with LF. Unicode line separators belong to the path.
+    for line in re.split(r"\r?\n", text):
         if not line:
             continue
         fields = line.split("\t")
@@ -197,7 +201,11 @@ def render(result: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Parse CLI strings from argv or the process, then explain a diff or change list."""
+    """Take a list of CLI strings (default sys.argv) and write a UTF-8 report."""
+    if argv is not None and (
+        not isinstance(argv, list) or not all(isinstance(arg, str) for arg in argv)
+    ):
+        raise TypeError("expected a list of CLI strings")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=REPO)
     parser.add_argument("--base")
@@ -239,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"input or Git executable unavailable: {error.strerror}")
     except (ValueError, TypeError, UnicodeError) as error:
         parser.error(str(error))
-    print(render(result), end="")
+    sys.stdout.buffer.write(render(result).encode("utf-8"))
     return 0
 
 

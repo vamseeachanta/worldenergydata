@@ -128,13 +128,16 @@ by the selector. It reads NUL-separated name-status output and preserves spaces,
 tabs and newlines in paths. File mode accepts name-only lines or tab-separated
 name-status records. Both forms decode Git’s quoted paths. The selector and
 explainer read Git paths from files and stdin as UTF-8 with `surrogateescape`.
+They split records at LF (also accepting CRLF), so Unicode line separators
+and spaces in a filename survive decoding.
 The explainer also uses this decoding for the output of a diff between refs.
 By default Git writes a lone `0xe9` byte as `\351`. With
 [`core.quotePath`](https://git-scm.com/docs/git-config#Documentation/git-config.txt-corequotePath)
 set to false, Git can leave that byte raw while escaping a double quote in
 the same name. The selector matches the original bytes in either form.
 The explainer displays the lone byte as `\udce9` in paths, target lists and
-shard names so the entire report is valid UTF-8.
+shard names. The CLI writes UTF-8 bytes with LF line endings, including when
+output is redirected to a file or pipe. Names such as Québec and 海 stay readable.
 Add `--json` to parse a UTF-8 JSON list such as
 `[{"status":"D","paths":["src/worldenergydata/testing/old.py"]}]` instead.
 Use explicit JSON mode for filenames containing tabs or newlines; a leading

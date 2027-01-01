@@ -840,16 +840,25 @@ def decode_git_path(path: str) -> str:
 
 
 def _read_changed(args: argparse.Namespace) -> list[str]:
-    """Read parsed literal arguments or Git name-only lines from a file or stdin."""
+    """Read argparse's literal path list or Git name-only records from FILE or -."""
+    if not isinstance(args, argparse.Namespace):
+        raise TypeError("expected parsed selector arguments")
     if args.files_from is None:
+        if not isinstance(args.files, list) or not all(
+            isinstance(path, str) and path and "\0" not in path for path in args.files
+        ):
+            raise TypeError("expected a list of nonempty, NUL-free literal paths")
         return list(args.files)
+    if not isinstance(args.files_from, str) or not args.files_from:
+        raise TypeError("expected a filename or -")
     data = (
         sys.stdin.buffer.read()
         if args.files_from == "-"
         else Path(args.files_from).read_bytes()
     )
     text = data.decode("utf-8", errors="surrogateescape")
-    return [decode_git_path(ln.strip()) for ln in text.splitlines() if ln.strip()]
+    # Unicode line separators and surrounding spaces are filename data.
+    return [decode_git_path(line) for line in re.split(r"\r?\n", text) if line]
 
 
 def main(argv: list[str] | None = None) -> int:
