@@ -239,14 +239,26 @@ artifact pinned by digest. No row grants permission to upload.
   workbook. Reproduce those spans from public records before mapping them
   to any existing drilling and completion config. Pin the shared Julia
   geometry by digest so both well-path renderers use the same release.
-- **Economics.** Use the field slug between `field_economics_` and `.md`
-  in `reports/lower_tertiary/` as the key for one table and one page with
-  a field selector. Route old links to their fields. The evidence column
-  records `economics_status` from `reports/lower_tertiary/lifecycle/_performance.json`.
-  An absent field has no entry there. Keep its economic values and those of
-  early-life fields withheld, including in the portfolio. For surfaced fields
-  apply the basis and value checks in `scripts/hf_export/publish_explorer_refresh_to_hf.py`
-  and reconcile against source before release.
+- **Economics.** The evidence column records `economics_status` from
+  `reports/lower_tertiary/lifecycle/_performance.json`. Buckskin has no entry.
+  - **Current Pages output.** The field pages (`economics-*.html`) and the
+    landing table in `index.html` still publish terminal NPV for early-life
+    fields and Buckskin. `portfolio.html` shows no NPV figures. Changes to
+    the existing field pages and landing table need a separate review.
+  - **Proposed table and page.** Combine the reports into one table and one
+    page with a field selector. Use the slug in
+    `reports/lower_tertiary/field_economics_<slug>.md` as the key and route
+    old links to their fields. Withhold economic values for early-life and
+    absent fields from the table, the page and any portfolio roll-up.
+  - **Explorer publication hold.** Under the
+    [economics release decision](../data-sources/economics-release.md),
+    withhold NPV and breakeven WTI from the Explorer refresh pending Atlas
+    redistribution clearance and the
+    [publishing review in #978](https://github.com/vamseeachanta/worldenergydata/issues/978).
+    The Atlas hold stops the refresh and dry runs before any Hub access.
+    A `surfaced` field qualifies for offline preparation only. Apply the
+    basis and value checks in `scripts/hf_export/publish_explorer_refresh_to_hf.py`
+    and reconcile those values with the source records offline.
 - **Field development.** All four cards carry a redistribution hold. Showcase
   and BSEE matched serve notices. Playbook and portfolio still have report
   content. Keep all four on hold pending source rights review.
@@ -259,9 +271,10 @@ artifact pinned by digest. No row grants permission to upload.
 
 Review each group independently for source rights, identifiers and accuracy.
 Record source addresses, retrieval dates, coverage limits and regeneration
-steps. Publish approved public tables under `aceengineer/` with `cc-by-4.0`
-and `--no-deploy-hook`. Verify config names and columns against
-the website registry before switching report builds to fetch the same tables.
+steps. Publish approved public tables under `aceengineer/` with `cc-by-4.0`.
+When using `scripts/hf/save_results_to_hf.py`, pass `--no-deploy-hook`.
+Verify config names and columns against the website registry before
+switching report builds to fetch the same tables.
 Check rendered values against the approved snapshot and rebuild once after
 registration. Keep bulk inputs out of Git and LFS.
 

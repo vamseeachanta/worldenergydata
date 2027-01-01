@@ -202,15 +202,20 @@ def test_capabilities_overview_is_a_redirect_stub_to_the_hub(bp):
 
 
 def test_capability_publication_scope_matches_built_reports(bp):
-    """Check every work card and every generated field page, including unpaired ones."""
-    from scripts.capabilities.build_onepagers import SPECS
+    """Use the isolated Pages builder fixture to check the published cards and map."""
+    from bs4 import BeautifulSoup
+
+    from scripts.capabilities.build_onepagers import _SITE, SPECS
 
     bp.build()
     routes = {s["id"]: s["path"] for s in SPECS if s["kind"] == "work"}
-    for key in routes:
+    for key, path in routes.items():
         card = bp.PUBLIC / "capabilities/pdf" / f"{key}.html"
-        withheld = "<title>Data unavailable" in card.read_text(encoding="utf-8")
+        content = BeautifulSoup(card.read_text(encoding="utf-8"), "html.parser")
+        withheld = content.title.get_text().startswith("Data unavailable")
         assert withheld == key.startswith("fd-"), key
+        links = [a.get("href") for a in content.select("a.live")]
+        assert links == ([] if withheld else [f"{_SITE}/{path}"]), key
     for page in bp.PUBLIC.glob("economics-*.html"):
         assert routes.setdefault(page.stem, page.name) == page.name
 
@@ -218,6 +223,9 @@ def test_capability_publication_scope_matches_built_reports(bp):
         encoding="utf-8"
     )
     section = doc.partition("## Capability publication scope\n")[2].split("\n## ")[0]
+    economics = section.partition("- **Economics.**")[2].partition("\n- **")[0]
+    assert "](../data-sources/economics-release.md)" in economics
+    assert "#978" in economics
     rows = {}
     for line in section.splitlines():
         if line.startswith("| `"):
@@ -244,6 +252,8 @@ def test_capability_publication_scope_matches_built_reports(bp):
         assert backing == ("release" if key in {"well-path", "ms-exec"} else "table")
         assert (evidence == "unverified") == ('<p class="unverified">' in html), key
         assert (evidence == "unavailable") == ("<title>Data unavailable" in html), key
+        if key == "benchmark":
+            assert '<h1 id="lower-tertiary-well-benchmarking">' in html
         if key.startswith("economics-"):
             assert group == "economics"
             slug = key.removeprefix("economics-")
