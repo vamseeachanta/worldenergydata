@@ -20,23 +20,91 @@ input_contract = common.input_contract
 record_id = common.record_id
 row_fingerprint = common.row_fingerprint
 read_csv = common.read_csv
+require = common.validation.require
+nonblank = common.validation.nonblank
+validation = common.validation.evidence
 
 
 def build_links(dataset, evidence, entities, parent_csv):
-    parents = parent_csv if isinstance(parent_csv, tuple) else read_csv(parent_csv)
+    """Link a dataset slug, evidence row lists, registry and parent CSV path or pair.
+
+    Check link inputs here. The import and publication gates validate dates
+    and agreement between parent identities independently of the links.
+    """
+    require(
+        nonblank(dataset) and input_contract.DATASET_ID.fullmatch(dataset),
+        "invalid dataset identity",
+    )
+    require(
+        isinstance(evidence, dict)
+        and all(
+            isinstance(evidence.get(t), list)
+            and all(isinstance(r, dict) for r in evidence[t])
+            for t in TABLES
+        ),
+        "missing or invalid evidence table",
+    )
+    require(isinstance(entities, list), "invalid registry")
+    keys = ("entity_id", "primary_name", "entity_type", "evidence_record_id")
+    for entity in entities:
+        require(
+            isinstance(entity, dict)
+            and all(nonblank(entity.get(k)) for k in keys)
+            and entity["entity_type"] in common.TYPES,
+            "invalid registry",
+        )
+    if isinstance(parent_csv, tuple):
+        require(
+            len(parent_csv) == 2
+            and isinstance(parent_csv[0], list)
+            and all(nonblank(k) for k in parent_csv[0])
+            and isinstance(parent_csv[1], list)
+            and all(
+                isinstance(r, dict)
+                and all(isinstance(r.get(k), str) for k in parent_csv[0])
+                for r in parent_csv[1]
+            ),
+            "invalid parent CSV",
+        )
+        parents = parent_csv
+    else:
+        require(
+            (isinstance(parent_csv, Path) or nonblank(parent_csv))
+            and Path(parent_csv).is_file(),
+            "invalid parent CSV path",
+        )
+        parents = read_csv(parent_csv)
     by_id = {e["entity_id"]: e for e in entities}
+    developments = validation._development_ids(evidence["field_observations"])
+    parent_forms = {}
     records, parent_records = [], {}
     for table in TABLES:
         for row in evidence[table]:
+            if table != "inherited_cost_records":
+                require(nonblank(row.get("source_ref")), "invalid source reference")
+            if table == "cost_observations":
+                validation.validate_cost(row)
+            elif table == "inherited_cost_records":
+                validation.validate_inherited_parent(row)
+            elif table == "milestone_observations":
+                require(nonblank(row.get("scope")), "invalid milestone scope")
+                require(nonblank(row.get("subject")), "invalid milestone subject")
             rid = record_id(dataset, table, row)
             name, entity = _linked_entity(dataset, table, row, entities, by_id)
             link = _record_link(dataset, table, row, rid, name, entity)
-            if table == "milestone_observations":
-                link["dependencies"].extend(
-                    _parent_match_dependencies(
-                        dataset, row, evidence["field_observations"]
-                    )
-                )
+            # Fields precede milestones. Without an assigned registered parent,
+            # the first assigned milestone supplies the form that can stand alone.
+            if entity and entity["entity_type"] in {"phase", "well"}:
+                parent = input_contract.parent_scope(row)
+                if (
+                    parent
+                    and parent_forms.setdefault(entity["entity_id"], parent) != parent
+                ):
+                    key, value = validation._parent_identity(row, developments)
+                    if key == "parent_entity_id":
+                        link["dependencies"].append(
+                            by_id[f"{dataset}:{value}"]["evidence_record_id"]
+                        )
             if table == "inherited_cost_records":
                 parent = input_contract.parent_link(row, parents, row_fingerprint)
                 pid = parent["record_id"]
@@ -83,37 +151,6 @@ def _linked_entity(dataset, table, row, entities, by_id):
         if row["scope"] in {"field", "well", "phase", "development"}:
             entity = input_contract.name_candidate(entities, row["scope"], name)
     return name, entity
-
-
-def _parent_match_dependencies(dataset, row, fields):
-    """Return development records that make a milestone parent match its subject.
-
-    A phase or well milestone may name its parent by ID while the registered
-    field row names it by development name, or the reverse. Validation accepts
-    the pair only through a uniquely named development observation, so the
-    milestone depends on that observation and is withheld with it.
-    """
-    own = input_contract.parent_scope(row)
-    if row["scope"] not in {"phase", "well"} or own is None:
-        return []
-    developments = [
-        f for f in fields if common.TYPE_MAP.get(f["entity_type"]) == "development"
-    ]
-    needed = set()
-    for field in fields:
-        scope = common.TYPE_MAP.get(field["entity_type"], field["entity_type"])
-        theirs = input_contract.parent_scope(field)
-        if scope != row["scope"] or field["name"] != row["subject"]:
-            continue
-        if theirs is None or theirs == own:
-            continue
-        for key, text in (own, theirs):
-            named = [d for d in developments if d["name"] == text]
-            if key != "parent_entity_id" and len({d["entity_id"] for d in named}) == 1:
-                needed.update(
-                    record_id(dataset, "field_observations", d) for d in named
-                )
-    return sorted(needed)
 
 
 def _record_link(dataset, table, row, rid, name, entity):

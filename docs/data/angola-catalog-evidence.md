@@ -62,12 +62,15 @@ An in-memory draft can also be queried locally after building it.
   or project name matches a parent ID only when the field observations map
   that name to a unique development ID. An ID of `K1` and a development named
   `K1` may identify different developments.
-- When a phase or well milestone and its registered subject state the same
-  parent in different forms, one by ID and one by name, the milestone depends
-  on the development observation that links the two. Deferring or prohibiting
-  that observation withholds the milestone from the public export. The phase or
-  well itself remains. A milestone that states the parent in the same form as
-  its subject keeps no such dependency.
+- For each phase or well, the registered subject supplies the parent form
+  (ID, development name or project name). If the subject is supplemental or
+  has no assigned parent, the first milestone with an assigned parent supplies
+  that form. A different form depends on the unique development observation
+  that proves the match. Both `development` and `development_system` count.
+  For example, if a supplemental phase first uses a development name and then
+  uses the same project name, deferring that development withholds the second
+  milestone. Otherwise eligible subjects and milestones using the original
+  form or no parent remain publishable.
 - Parent values must be text or null. Missing keys, nulls, blank values and
   `Unassigned` with surrounding whitespace count as missing. An unassigned
   development creates no membership. An unassigned project cost keeps its

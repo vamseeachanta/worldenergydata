@@ -702,8 +702,9 @@ def test_registry_columns_match_observations(api, inputs, tmp_path, key):
 @pytest.mark.parametrize("scope", ["development_phase", "well"])
 @pytest.mark.parametrize("parent", ["parent_entity_id", "development"])
 @pytest.mark.parametrize("by_id", [False, True])
+@pytest.mark.parametrize("kind", ["development_system", "development"])
 def test_deferred_development_withholds_dependent_milestone(
-    api, inputs, tmp_path, scope, parent, by_id
+    api, inputs, tmp_path, scope, parent, by_id, kind
 ):
     """A prohibited development drops the milestones whose parent it identifies."""
     phase = dict(support.field_rows()[-1], entity_type=scope, development="Mafumeira")
@@ -713,7 +714,7 @@ def test_deferred_development_withholds_dependent_milestone(
         phase,
         dict(
             phase,
-            entity_type="development_system",
+            entity_type=kind,
             entity_id="ao-mafumeira",
             name="Mafumeira",
             development=None,
@@ -747,3 +748,60 @@ def test_deferred_development_withholds_dependent_milestone(
     assert ("milestone_observations" in tables) == (
         (parent == "parent_entity_id") == by_id
     )
+
+
+@pytest.mark.parametrize("scope", ["phase", "well"])
+@pytest.mark.parametrize("registered", [False, True])
+@pytest.mark.parametrize("kind", ["development_system", "development"])
+def test_deferred_development_between_milestones(
+    api, inputs, tmp_path, scope, registered, kind
+):
+    """Keep the first assigned parent when only development evidence unifies forms."""
+    subject = dict(support.field_rows()[-1], entity_type=scope)
+    development = dict(
+        subject, entity_type=kind, entity_id="ao-mafumeira", name="Mafumeira"
+    )
+    fields = [development, subject] if registered else [development]
+    first = dict(
+        support.evidence_tables([])["milestone_observations"][1],
+        scope=scope,
+        subject=subject["name"],
+        development="Mafumeira",
+    )
+    later = dict(first, event_date="2030-H2", development=None, project="Mafumeira")
+    replace_table(inputs, "field_observations", fields)
+    replace_table(inputs, "milestone_observations", [first, later])
+    bundle = read_public(api, inputs, tmp_path)
+    assert bundle["evidence"]["milestone_observations"] == [first, later]
+
+    matrix = support.reviewed_matrix(api.build_integration(*inputs))
+    for decision in matrix:
+        if decision["record_id"].endswith(":ao-mafumeira"):
+            decision.update(decision="prohibited")
+    export = api.public_export(api.build_integration(*inputs, eligibility=matrix))
+    out = tmp_path / "partial"
+    api.write_bundle(export, out)
+    public = api.read_bundle(out, public_only=True)
+    assert public["evidence"]["milestone_observations"] == [first]
+    assert public["evidence"]["field_observations"] == fields[1:]
+
+
+def test_link_inputs_require_typed_rows_and_identifiers(api, inputs):
+    bundle = api.build_integration(*inputs)
+    evidence, entities = bundle["evidence"], bundle["entities"]
+    args = [bundle["manifest"]["dataset_id"], evidence, entities, inputs[2]]
+    for invalid in (*NON_TEXT, None, "  ", "bad input"):
+        for index in range(len(args)):
+            with pytest.raises(ValueError):
+                api.build_links(*args[:index], invalid, *args[index + 1 :])
+        with pytest.raises(ValueError, match="registry"):
+            api.build_links("synthetic", evidence, [invalid], inputs[2])
+    for table in api.TABLES:
+        incomplete = evidence.copy()
+        del incomplete[table]
+        with pytest.raises(ValueError, match="evidence"):
+            api.build_links("synthetic", incomplete, entities, inputs[2])
+    for milestone in evidence["milestone_observations"]:
+        del milestone["subject"]
+    with pytest.raises(ValueError, match="subject"):
+        api.build_links(*args)
