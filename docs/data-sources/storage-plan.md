@@ -45,23 +45,31 @@ against the shipped reload jobs. It cannot establish that a publisher returned e
 
 - BSEE needs all five catalog datasets. The adapter records counts only for entries matching the
   shipped dataset identity, URL, archive member patterns and output filename.
-- EIA needs both weekly feeds. Each successful conversion records the cumulative Parquet row
-  count. The audit compares each count with the saved table and its JSONL input. A run with
-  zero new records can still qualify. A conversion error fails the job before publication.
+- EIA needs both weekly feeds. Before appending, the job compares each previously recorded
+  JSONL feed with the start of its live file, byte for byte. Missing, shortened or altered
+  history stops the refresh before it advances the feed cursor. Restore the affected feed
+  from the last completed snapshot before retrying. The audit compares each cumulative
+  Parquet row count with the saved table and its JSONL input. A run with zero new records
+  can still qualify. A conversion error fails the job before publication.
 - UKCS refreshes one production year per run. Trials use a separate download cache. Unrestricted
-  runs always fetch fresh data, bypassing older caches. The audit checks the current monthly
-  table against the manifest and counts other retained monthly years only when their Parquet
-  metadata records their unrestricted filename and row count.
+  runs always fetch fresh data, bypassing older caches. An empty reply or a row outside
+  the requested year fails the job, leaving the last successful snapshot in place. This
+  includes a new calendar year with no production yet. The audit checks the current monthly
+  table against the manifest. Each counted table must have the year in its filename on every
+  row and carry its unrestricted filename and row count in Parquet metadata.
 - Sodir needs blocks, wellbores and fields. Both Sodir and UKCS must explicitly record
   `row_limit_applied: false`. A trial or a legacy manifest without coverage evidence cannot qualify.
-- Open-Meteo needs the GOM and NCS forecast tables.
+- Open-Meteo needs both GOM and NCS forecast tables from the current run. Locations that
+  resolve to the same output filename fail before the first fetch.
 
-The manifest's `table_rows` lists the tables completed by BSEE, EIA or UKCS in that run.
+The manifest's `table_rows` lists the tables completed by BSEE, EIA, UKCS or Open-Meteo in that run.
 `records_updated` counts new EIA records or the requested UKCS year's records. For the other
 jobs the positive update count must match the sum of the designated tables.
 
 A repository table needs at least one populated record. The audit skips headers and blank records in CSV files,
 including ZIP members. Quoted fields spanning multiple lines belong to one record.
+An unreadable ZIP, malformed CSV or invalid Parquet table disqualifies that measurement.
+The inventory continues with the remaining sources.
 
 For offshore safety, both `raw/bsee/IncInvRawData` and `raw/bsee/INCSRawData` must contain
 populated tab-delimited TXT tables. The audit reads both saved ZIPs, verifies each member
@@ -80,21 +88,24 @@ at run time and records no repository business date for Oklahoma, Kansas or Colo
 `scripts/reusable/second_copy.py` takes a tab-separated list of data sets (name, source folder or file) that each user keeps
 outside this repository. Each row must contain exactly two fields, a unique set name and a nonblank source path.
 Before any transfer, the script rejects an empty list, a blank destination root (including
-`--dest-root=`) or a single-file symlink with exit 2. List the actual file to back up its contents.
+`--dest-root=`), a single-file symlink or a source directory containing no regular file with
+exit 2. Zero-byte regular files count. List actual files and directories. Links inside a
+source tree, including broken links and links to directories, fail preflight.
 It also exits 2 if any resolved destination equals, contains or lies within any source or another
 destination. Both commands require a separate record outside the sources and copies.
 The list must be a separate file outside every destination. The script checks both its
 given path and resolved location and refuses multiple hard links to the list or record.
 Even a filtered check protects all sets recorded for the selected machine. Copy preflight
-also compares source files with their corresponding payloads, including nested files.
-A shared file identity fails even when checksums match. Copy repeats this check after transfer.
+compares source file identities with the entire destination tree. A shared file fails
+even under a different name or in a different subdirectory. Copy repeats this check after transfer.
 
 - `copy` uses rsync at low priority on POSIX. It adds and updates files and leaves extra files in place.
   It records resolved absolute paths and the checksum comparison result. Before each transfer it measures
   free space at the resolved set destination, using the nearest existing parent for a new directory.
   It stops with exit 3 if subtracting the set size leaves less than `--min-free-gb` (default 500 GB).
 - `check` compares the latest recorded destinations with their sources by checksum. It exits 1 on differences
-  or missing files, when a copy shares a file with its source or when a single-file source is a symlink.
+  or missing files, when a copy shares a file with its source, when a source directory has
+  no regular files or when a source file or an entry inside the source tree is a symlink.
   It exits 2 for a missing record, no matching sets, an unknown requested name or a selected record
   with relative paths. Rerun `copy` from the original working directory to replace a relative record.
   Each `--only` must name at least one set. Scheduling is up to the operator.

@@ -1,6 +1,7 @@
 """Shared scheduler output paths and timestamped copies (issue #271)."""
 
 import os
+import re
 import shutil
 from collections.abc import Iterator
 from datetime import datetime, timezone
@@ -188,6 +189,33 @@ def current_output_files(output_dir: Path) -> Iterator[Path]:
             path = parent / name
             if not is_link(path):
                 yield path
+
+
+def completed_snapshot(folder: Path) -> Path | None:
+    """Find the published run for a local scheduler output Path, ignoring links."""
+    validate_output_dir(folder)
+    if is_link(folder):
+        return None
+    manifest = folder / "manifest.json"
+    if not manifest.is_file() or is_link(manifest):
+        return None
+    payload = manifest.read_bytes()
+    runs = folder / "runs"
+    if is_link(runs) or not runs.is_dir():
+        return None
+    for snapshot in runs.iterdir():
+        if is_link(snapshot) or not re.fullmatch(
+            r"[0-9]{8}T[0-9]{6}\.[0-9]{6}-[0-9a-f]{32}Z", snapshot.name
+        ):
+            continue
+        receipt = snapshot / "manifest.json"
+        if (
+            not is_link(receipt)
+            and receipt.is_file()
+            and receipt.read_bytes() == payload
+        ):
+            return snapshot
+    return None
 
 
 def snapshot_outputs(output_dir: Path) -> Path:

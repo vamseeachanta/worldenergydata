@@ -949,3 +949,182 @@ def test_adapter_inputs_refuse_non_path_scalars(tmp_path):
         if bad is not None:
             with pytest.raises(ValueError):
                 eia.run({"api_key": bad, "output_dir": tmp_path})
+
+
+@pytest.mark.parametrize("case", ["mixed", "empty"])
+def test_ukcs_rejects_wrong_year_without_replacing_snapshot(
+    tmp_path, monkeypatch, case
+):
+    from unittest.mock import Mock
+
+    from worldenergydata.scheduler.jobs.ukcs_refresh import UkcsRefreshJob
+    from worldenergydata.ukcs.production import nsta_client
+
+    job = UkcsRefreshJob()
+    folder = tmp_path / "modules/ukcs/loaded"
+    header = b"FieldName,Year,Month\n"
+    old = b"A,2025,1\nA,2025,2\n"
+    new = b"A,2026,1\nA,2026,2\n"
+    response = Mock(content=header + old)
+    monkeypatch.setattr(nsta_client.requests, "get", Mock(return_value=response))
+    options = {"download_url": "https://example.test/data.csv"}
+    first = _run_refresh(job, folder, year=np.int32(2025), **options)
+    assert first.status == "success"
+    audit = _module()
+    previous = audit.measure_loaded(folder)
+    assert previous["records"] == 2
+    response.content = header + (old + new if case == "mixed" else b"")
+    result = _run_refresh(job, folder, year=2026, **options)
+    assert result.status == "failure"
+    assert "2026" in result.error_msg
+    assert audit.measure_loaded(folder) == previous
+    assert not (folder / "ukcs_production_2026_monthly.parquet").exists()
+
+
+@pytest.mark.parametrize("damage", ["lost", "short", "replaced"])
+def test_eia_history_loss_blocks_publication(tmp_path, monkeypatch, damage):
+    from unittest.mock import Mock
+
+    from worldenergydata.eia import ingestion
+    from worldenergydata.scheduler.jobs.eia_us_refresh import EiaUsRefreshJob
+
+    job = EiaUsRefreshJob()
+    folder = tmp_path / "modules/eia/loaded"
+    rows = []
+    client = Mock()
+    monkeypatch.setattr(ingestion, "EIAFeedClient", lambda **kw: client)
+    client.fetch_petroleum_weekly.return_value = rows
+    client.fetch_gas_storage_weekly.return_value = rows
+    audit = _module()
+    for day in ("02", "09"):
+        rows.append({"period": f"2026-01-{day}", "value": 1})
+        assert _run_refresh(job, folder, api_key="fixture").status == "success"
+        assert audit.measure_loaded(folder)["records"] == 2 * len(rows)
+    previous = audit.measure_loaded(folder)
+    gas = folder / "eia_gas_storage_weekly.jsonl"
+    original = gas.read_bytes()
+    if damage == "lost":
+        gas.rename(folder / "displaced")
+    elif damage == "short":
+        gas.write_bytes(original.splitlines(keepends=True)[1])
+    else:
+        gas.write_bytes(original.replace(b"01-02", b"01-01"))
+    rows.append({"period": "2026-01-16", "value": 1})
+    result = _run_refresh(job, folder, api_key="fixture")
+    assert result.status == "failure"
+    assert gas.name in result.error_msg
+    assert audit.measure_loaded(folder) == previous
+    gas.write_bytes(original)
+    assert _run_refresh(job, folder, api_key="fixture").status == "success"
+    assert audit.measure_loaded(folder)["records"] == 6
+
+
+@pytest.mark.parametrize("case", ["duplicate", "stale"])
+def test_metocean_requires_current_locations(tmp_path, monkeypatch, case):
+    from unittest.mock import Mock
+
+    from worldenergydata.scheduler.jobs.metocean_refresh import MetoceanRefreshJob
+
+    folder = tmp_path / "modules/metocean/loaded"
+    job = MetoceanRefreshJob()
+    fetch = Mock(return_value=[{"wave": None}] * 24)
+    monkeypatch.setattr(job, "_fetch_location", fetch)
+    locations = [
+        {"name": "GOM", "lat": np.int32(28), "lon": -88.5},
+        {"name": "NCS", "lat": 60.0, "lon": 2.0},
+    ]
+    result = _run_refresh(job, folder, locations=locations, forecast_days=np.int32(1))
+    assert result.status == "success"
+    audit = _module()
+    previous = audit.measure_loaded(folder)
+    assert previous["records"] == 48
+    if case == "duplicate":
+        locations[1]["name"] = "gom"
+        result = _run_refresh(job, folder, locations=locations)
+        assert result.status == "failure"
+        assert fetch.call_count == 2
+        assert audit.measure_loaded(folder) == previous
+    else:
+        manifest = json.loads((folder / "manifest.json").read_text())
+        manifest["table_rows"] = {"open_meteo_gom.parquet": 48}
+        _publish(folder, manifest)
+        assert audit.measure_loaded(folder) is None
+
+
+@pytest.mark.parametrize(
+    "field", ["name", "lat", "lon", "forecast_days", "output_dir", "locations"]
+)
+def test_metocean_invalid_inputs(tmp_path, monkeypatch, field):
+    from unittest.mock import Mock
+
+    from worldenergydata.scheduler.jobs.metocean_refresh import MetoceanRefreshJob
+
+    job = MetoceanRefreshJob()
+    fetch = Mock(return_value=[])
+    monkeypatch.setattr(job, "_fetch_location", fetch)
+    for bad in (
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        1j,
+        np.timedelta64(1, "s"),
+        np.datetime64("2026-12-31"),
+        datetime.now(),
+        timedelta(days=1),
+        "bad\0input",
+        "  ",
+    ):
+        location = {"name": "GOM", "lat": 28.5, "lon": -88.5}
+        config = {"output_dir": tmp_path, "locations": [location]}
+        (location if field in location else config)[field] = bad
+        with pytest.raises(ValueError):
+            job.run(config)
+    fetch.assert_not_called()
+
+
+@pytest.mark.parametrize("broken", ["zip", "parquet", "csv"])
+def test_damaged_table_does_not_stop_inventory(tmp_path, monkeypatch, broken):
+    module = _module()
+    specs = _specs()
+    data, repo = _fixture(tmp_path)
+    if broken == "parquet":
+        folder = data / specs[0]["loaded"]
+        snapshot = folder / "runs" / module.measure_loaded(folder)["snapshot"]
+        (snapshot / "t.parquet").write_bytes(b"")
+        assert module.measure_loaded(folder) is None
+        source = "a"
+    else:
+        path = f"data/bad.{broken}"
+        (repo / path).write_bytes(
+            b"PK" if broken == "zip" else b'header\n"unterminated'
+        )
+        specs.insert(0, {"id": "bad", "name": "Bad", "repo": [path], "repo_full": True})
+        source = "bad"
+    monkeypatch.setattr(module, "SOURCES", specs)
+    report = module.build(data, repo, "2027-01-01")
+    states = {row["id"]: row["state"] for row in report["sources"]}
+    assert states[source] != "loaded"
+    assert states["e"] == "loaded"
+
+
+def test_ukcs_old_mixed_table_is_not_a_complete_year(tmp_path):
+    folder = tmp_path / "modules/ukcs/loaded"
+    folder.mkdir(parents=True)
+    name = "ukcs_production_2025_monthly.parquet"
+    frame = pd.DataFrame({"year": [2025, 2026]})
+    frame.attrs["unrestricted_table"] = {name: 2}
+    frame.to_parquet(folder / name)
+    _publish(
+        folder,
+        {
+            "job_name": "ukcs_refresh",
+            "status": "success",
+            "records_updated": 2,
+            "table_rows": {name: 2},
+            "last_success_ts": "2026-12-31T00:00:00Z",
+            "row_limit_applied": False,
+        },
+    )
+    assert _module().measure_loaded(folder) is None

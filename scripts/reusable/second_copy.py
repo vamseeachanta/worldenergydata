@@ -12,7 +12,8 @@ Usage:
   python -I scripts/reusable/second_copy.py check --record R.tsv --machine M [--only NAME ...]
 
 copy   copies each listed set and checks it. It refuses (exit 2), before copying,
-       an empty list, a single-file symlink, or a destination overlapping any
+       an empty list, a source without regular files, links in a source tree,
+       a single-file symlink, or a destination overlapping any
        source or other destination. It records resolved absolute paths.
        Before each set it stops (exit 3) when the free space at that destination
        minus the set's size would fall under --min-free-gb (default 500).
@@ -34,8 +35,10 @@ import datetime as dt
 import math
 import os
 import shutil
+import stat
 import subprocess
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 LOW = ["nice", "-n", "19", "ionice", "-c3"]
@@ -45,19 +48,20 @@ def utc():
     return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def size_bytes(path: Path) -> int:
-    if path.is_file():
-        return path.stat().st_size
-    total = 0
-    for root, _dirs, files in os.walk(path):
-        for f in files:
-            p = Path(root, f)
-            if not p.is_symlink():
-                try:
-                    total += p.stat().st_size
-                except OSError:
-                    pass
-    return total
+def payload_stats(path: Path) -> Iterator[os.stat_result]:
+    """Yield lstat results for a local file or directory tree, without following links."""
+    if not isinstance(path, Path) or "\0" in str(path):
+        raise ValueError("expected a local Path")
+    pending = [path]
+    while pending:
+        entry = pending.pop()
+        info = entry.lstat()
+        if stat.S_ISDIR(info.st_mode):
+            pending.extend(entry.iterdir())
+        elif stat.S_ISREG(info.st_mode):
+            yield info
+        else:
+            raise ValueError(f"link or special file in backup set: {entry}")
 
 
 def free_bytes(path: Path) -> int:
@@ -69,31 +73,23 @@ def free_bytes(path: Path) -> int:
 
 
 def overlaps(src: Path, dst: Path) -> bool:
-    """Compare two local Paths, including rsync's corresponding payload files."""
+    """Compare two local Paths, including hard links anywhere in either tree."""
     if any(not isinstance(p, Path) or "\0" in str(p) for p in (src, dst)):
         raise ValueError("expected source and destination Paths")
     s, d = src.resolve(), dst.resolve()
     if s.is_relative_to(d) or d.is_relative_to(s):
         return True
-    if not s.exists() or not d.exists():
+    if not s.exists():
         return False
-    if s.samefile(d):
+    if d.exists() and s.samefile(d):
         return True
-    if not d.is_dir():
+    # A single-link record or list file cannot also exist inside a set.
+    if s.is_file() and s.stat().st_nlink == 1:
         return False
-    # rsync leaves unchanged files in place. A matching checksum cannot
-    # distinguish an independent copy from another name for the same inode.
-    if s.is_file():
-        payload = d / s.name
-        return payload.exists() and s.samefile(payload)
-    for root, _, files in os.walk(s):
-        relative = Path(root).relative_to(s)
-        for name in files:
-            original = Path(root, name)
-            payload = d / relative / name
-            if not original.is_symlink() and payload.exists() and original.samefile(payload):
-                return True
-    return False
+    identities = {(f.st_dev, f.st_ino) for f in payload_stats(s)}
+    if not identities:
+        raise ValueError("source contains no regular files")
+    return d.exists() and any((f.st_dev, f.st_ino) in identities for f in payload_stats(d))
 
 
 def _src_arg(src: Path) -> str:
@@ -168,10 +164,14 @@ def cmd_copy(a: argparse.Namespace) -> int:
             print(f"{name}: supply the original file instead of a link; nothing copied")
             return 2
         src, dst = src.resolve(), (dest_root / name).resolve()
-        if (
-            any(path.is_relative_to(dst) or dst.is_relative_to(path)
-                for path in (*occupied, listing, resolved_list))
-            or overlaps(src, dst)
+        try:
+            conflict = overlaps(src, dst)
+        except (OSError, ValueError) as exc:
+            print(f"{name}: {exc}; nothing copied")
+            return 2
+        if conflict or any(
+            path.is_relative_to(dst) or dst.is_relative_to(path)
+            for path in (*occupied, listing, resolved_list)
         ):
             print(f"{name}: destination overlaps a source, the list or another copy; nothing copied")
             return 2
@@ -191,7 +191,7 @@ def cmd_copy(a: argparse.Namespace) -> int:
             print(f"{name}: source missing, skipped")
             bad += 1
             continue
-        need = size_bytes(src)
+        need = sum(f.st_size for f in payload_stats(src))
         free = free_bytes(dst)
         if free - need < floor:
             print(f"STOP before {name}: {need / 1e9:.2f} GB would leave {(free - need) / 1e9:.0f} GB free, "
@@ -203,8 +203,11 @@ def cmd_copy(a: argparse.Namespace) -> int:
         rc = rsync_copy(src, dst)
         vrc, diff = differences(src, dst)
         st = state_of(rc, vrc, diff)
-        if st == "ok" and overlaps(src, dst):
-            st = "FAILED copy is the source"
+        try:
+            if st == "ok" and overlaps(src, dst):
+                st = "FAILED copy is the source"
+        except (ValueError, OSError) as exc:
+            st = "FAILED " + " ".join(str(exc).split())
         record(rec, name, a.machine, src, dst, st)
         bad += st != "ok"
         print(f"{name}: {need / 1e9:.2f} GB {st}")
@@ -222,6 +225,8 @@ def newest(rec: Path, machine: str) -> dict[str, tuple[Path, Path]]:
 
 def cmd_check(a: argparse.Namespace) -> int:
     """Check main's validated selection against absolute paths in the latest records."""
+    if not isinstance(a, argparse.Namespace):
+        raise ValueError("expected parsed check options")
     rec = Path(a.record).resolve()
     if not rec.is_file():
         print(f"no record file {rec}")
@@ -255,11 +260,15 @@ def cmd_check(a: argparse.Namespace) -> int:
             st = "FAILED " + ("source missing" if not src.exists() else "copy missing")
         elif src.is_symlink() and not src.is_dir():
             st = "FAILED source is a file link"
-        elif overlaps(src, dst):
-            st = "FAILED copy is the source"
         else:
-            vrc, diff = differences(src, dst)
-            st = state_of(0, vrc, diff)
+            try:
+                if overlaps(src, dst):
+                    st = "FAILED copy is the source"
+                else:
+                    vrc, diff = differences(src, dst)
+                    st = state_of(0, vrc, diff)
+            except (ValueError, OSError) as exc:
+                st = "FAILED " + " ".join(str(exc).split())
         record(rec, name, a.machine, src, dst, st)
         bad += st != "ok"
         print(f"{name}: {st}")

@@ -4,6 +4,7 @@ Wires the scheduler adapter to EIAIngestionSync for incremental JSONL
 ingestion, then produces Parquet snapshots of each feed output.
 """
 
+import json
 import logging
 import os
 from datetime import datetime
@@ -20,7 +21,7 @@ from worldenergydata.scheduler.jobs.base import (
     JobResult,
     write_refresh_metadata,
 )
-from worldenergydata.scheduler.output import validate_output_dir
+from worldenergydata.scheduler.output import completed_snapshot, validate_output_dir
 from worldenergydata.scheduler.parquet_output import write_parquet
 
 logger = logging.getLogger(__name__)
@@ -82,6 +83,30 @@ class EiaUsRefreshJob(AbstractJob):
                     retryable=False,
                 )
             output_dir = Path(config.get("output_dir", self.default_output_dir))
+
+            # The sync appends to JSONL and advances its period cursor. Check
+            # the committed prefix before either operation. Extra rows from
+            # an interrupted conversion may still need to be published.
+            receipt = output_dir / "manifest.json"
+            if receipt.is_file():
+                counts = json.loads(receipt.read_bytes()).get("table_rows", {})
+                if counts:
+                    snapshot = completed_snapshot(output_dir)
+                    if snapshot is None:
+                        raise ValueError("Missing previous EIA snapshot")
+                    for filename in _FEED_FILENAMES.values():
+                        name = Path(filename).with_suffix(".parquet").name
+                        if name not in counts:
+                            continue
+                        with (
+                            (snapshot / filename).open("rb") as saved,
+                            (output_dir / filename).open("rb") as live,
+                        ):
+                            while block := saved.read(1024 * 1024):
+                                if live.read(len(block)) != block:
+                                    raise ValueError(
+                                        f"EIA history changed in {filename}"
+                                    )
 
             if use_bulk:
                 logger.info("EIA_API_KEY not set; reading the EIA bulk files")

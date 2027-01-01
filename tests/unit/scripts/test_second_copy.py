@@ -499,3 +499,41 @@ def test_backup_paths_reject_non_path_scalars(tmp_path):
             sc.overlaps(tmp_path, bad)
         with pytest.raises(ValueError):
             sc.cmd_copy(bad)
+
+
+@needs_rsync
+@pytest.mark.parametrize("command", ["copy", "check"])
+@pytest.mark.parametrize(
+    "case", ["empty", "file-link", "dir-link", "dangling", "renamed"]
+)
+def test_unsafe_backup_tree(sets, command, case):
+    src, one, lst, dest, rec = sets
+    target = dest / "alpha"
+    if case == "empty":
+        src = src / "sub/mount"
+        (src / "empty").mkdir(parents=True)
+    elif case == "renamed":
+        # Make the rsync quick check pass while sharing a different source file.
+        shutil.copy2(src / "a.csv", src / "sub/old.csv")
+    else:
+        other = one.parent / "other" if case == "dir-link" else one
+        if case == "dir-link":
+            other.mkdir()
+            (other / "data").touch()
+        if case == "dangling":
+            other = one.parent / "missing"
+        (src / "sub/link").symlink_to(other)
+    lst.write_text(f"alpha\t{src}\n")
+    if case == "renamed":
+        target.mkdir()
+        (target / "a.csv").hardlink_to(src / "sub/old.csv")
+        shutil.copytree(src / "sub", target / "sub")
+    elif command == "check":
+        shutil.copytree(src, target, symlinks=True)
+    if command == "copy":
+        assert run_copy(lst, dest, rec) == 2
+        assert not rec.exists()
+    else:
+        sc.record(rec, "alpha", "m1", src, target, "ok")
+        assert _check(rec) == 1
+        assert "FAILED" in rec.read_text().splitlines()[-1]

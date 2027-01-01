@@ -39,6 +39,7 @@ from typing import Any
 from worldenergydata.common.paths import is_link
 from worldenergydata.scheduler.output import (
     DATA_DIR_VARIABLE,
+    completed_snapshot,
     current_output_files,
     validate_output_dir,
 )
@@ -156,13 +157,12 @@ def measure_loaded(folder: Path) -> dict[str, Any] | None:
         return None
     source = folder.parent.name
     expected = "eia_us_refresh" if source == "eia" else f"{source}_refresh"
-    manifest_path = folder / "manifest.json"
-    if not manifest_path.is_file() or is_link(manifest_path):
-        return None
     try:
-        payload = manifest_path.read_bytes()
-        manifest = json.loads(payload)
-    except ValueError:
+        snapshot = completed_snapshot(folder)
+        if snapshot is None:
+            return None
+        manifest = json.loads((snapshot / "manifest.json").read_bytes())
+    except (OSError, ValueError):
         return None
     if (
         not isinstance(manifest, dict)
@@ -186,25 +186,9 @@ def measure_loaded(folder: Path) -> dict[str, Any] | None:
     if success is None:
         return None
 
-    # The scheduler publishes identical manifests in the snapshot and the
-    # live folder, in that order. Never fall back to measuring live files.
-    runs = folder / "runs"
-    if is_link(runs) or not runs.is_dir():
-        return None
-    for snapshot in runs.iterdir():
-        if is_link(snapshot) or not re.fullmatch(
-            r"[0-9]{8}T[0-9]{6}\.[0-9]{6}-[0-9a-f]{32}Z", snapshot.name
-        ):
-            continue
-        receipt = snapshot / "manifest.json"
-        if not is_link(receipt) and receipt.is_file() and receipt.read_bytes() == payload:
-            break
-    else:
-        return None
-
     files = set(current_output_files(snapshot))
     completed = manifest.get("table_rows")
-    if source in {"bsee", "eia", "ukcs"} and (
+    if source in {"bsee", "eia", "ukcs", "metocean"} and (
         not isinstance(completed, dict) or not completed
         or any(type(n) is not int or n <= 0 for n in completed.values())
     ):
@@ -255,17 +239,25 @@ def measure_loaded(folder: Path) -> dict[str, Any] | None:
             return None
         tables = []
         for path in files:
-            if path.parent != snapshot or not re.fullmatch(
-                r"ukcs_production_[1-9][0-9]*_monthly[.]parquet", path.name
-            ):
+            match = re.fullmatch(r"ukcs_production_([1-9][0-9]*)_monthly[.]parquet", path.name)
+            if path.parent != snapshot or not match:
                 continue
-            attrs = pd.read_parquet(path, columns=[]).attrs
-            evidence = attrs.get("unrestricted_table")
+            try:
+                frame = pd.read_parquet(path, columns=["year"])
+            except (OSError, ValueError, KeyError):
+                return None
+            evidence = frame.attrs.get("unrestricted_table")
             if evidence is None:
                 continue
             if not isinstance(evidence, dict) or type(evidence.get(path.name)) is not int:
                 return None
-            if evidence[path.name] != table_rows(path):
+            years = frame["year"]
+            if (
+                evidence[path.name] != len(years)
+                or not pd.api.types.is_integer_dtype(years)
+                or years.isna().any()
+                or not years.eq(int(match[1])).all()
+            ):
                 return None
             tables.append(path)
         if not set(completed) <= {p.name for p in tables}:
@@ -293,13 +285,16 @@ def measure_loaded(folder: Path) -> dict[str, Any] | None:
             names = None
         if names is not None and set(tables) != {snapshot / name for name in names}:
             return None
-    counts = {p: table_rows(p) for p in tables}
+    try:
+        counts = {p: table_rows(p) for p in tables}
+    except (OSError, ValueError, EOFError, csv.Error):
+        return None
     records = sum(counts.values())
     if not counts or not all(counts.values()) or updated > records:
         return None
     if source not in {"ukcs", "eia"} and records != updated:
         return None
-    if source in {"bsee", "eia"} and completed != {p.name: n for p, n in counts.items()}:
+    if source in {"bsee", "eia", "metocean"} and completed != {p.name: n for p, n in counts.items()}:
         return None
     if source == "ukcs" and any(counts[snapshot / name] != n for name, n in completed.items()):
         return None
@@ -352,9 +347,19 @@ def git_date(repo_root: Path, paths: list[str]) -> str | None:
 
 
 def measure_repo(repo_root: Path, paths: list[str]) -> dict[str, Any] | None:
-    """Measure repository tables; None when none is present or they hold no rows."""
+    """Count readable tables given a local root Path and repository-relative names."""
+    validate_output_dir(repo_root)
+    if not isinstance(repo_root, Path) or not isinstance(paths, list):
+        raise ValueError("expected a repository Path and a list of filenames")
+    for name in paths:
+        validate_output_dir(name)
+        if not isinstance(name, str) or Path(name).is_absolute() or ".." in Path(name).parts:
+            raise ValueError("expected a repository-relative filename")
     present = [p for p in paths if (repo_root / p).is_file()]
-    records = sum(table_rows(repo_root / p) for p in present)
+    try:
+        records = sum(table_rows(repo_root / p) for p in present)
+    except (OSError, ValueError, EOFError, RuntimeError, csv.Error, zipfile.BadZipFile, zlib.error):
+        return None
     if not present or records <= 0:
         # A header-only table is not a loaded (or sample) table.
         return None

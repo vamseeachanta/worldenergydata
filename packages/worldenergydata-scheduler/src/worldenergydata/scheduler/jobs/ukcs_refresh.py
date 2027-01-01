@@ -106,6 +106,11 @@ class UkcsRefreshJob(AbstractJob):
             )
             if max_records is not None:
                 raw_df = raw_df.head(max_records)
+            normalized = UKCSFieldProductionLoader().load(raw_df)
+            if normalized.empty:
+                raise ValueError(f"No UKCS production rows for {year}")
+            if not normalized["year"].eq(year).all():
+                raise ValueError(f"UKCS response contains years other than {year}")
             raw_records = len(raw_df)
             raw_dir = output_dir / "raw"
             raw_dir.mkdir(parents=True, exist_ok=True)
@@ -116,7 +121,6 @@ class UkcsRefreshJob(AbstractJob):
                 compression="snappy",
             )
 
-            normalized = UKCSFieldProductionLoader().load(raw_df)
             name = f"ukcs_production_{year}_{dataset}.parquet"
             if max_records is None:
                 # This evidence travels with the table across year boundaries.
@@ -129,7 +133,7 @@ class UkcsRefreshJob(AbstractJob):
                 end_time=datetime.now(),
                 status="success",
                 row_limit_applied=max_records is not None,
-                table_rows={name: len(normalized)} if len(normalized) else {},
+                table_rows={name: len(normalized)},
                 records_updated=raw_records,
                 error_msg=None,
             )
