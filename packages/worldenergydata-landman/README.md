@@ -40,9 +40,15 @@ The catalog performs no record acquisition and makes no title-completeness claim
 | Configured only | `blm`, `state_gis` | Listed in `config/landman.yml`; `search` cannot route to them |
 
 The `fixture` leases are reached through the Python API (`Landman.get_lease_records`),
-the router (`data_types` `leases`) and `worldenergydata landman search --type leases`,
-which filters on `--owner` (the lessor), `--lessee` and the section, township and
-range. `search --type all` means ownership; `--type title` and `--type deeds` refuse.
+the router (`data_types` `leases`) and `worldenergydata landman search --type leases`.
+The CLI accepts `--owner` (the lessor), `--lessee`, `--section`, `--township` and
+`--range` in any combination. Use positive whole numbers without leading zeros.
+Append N or S for township and E or W for range. Every supplied filter must
+match the same lease. The Midland example has a section and township but no
+range, so adding a range excludes it. The Python API's `legal_description`
+still matches the complete description, ignoring case and spacing.
+
+`search --type all` means ownership. `--type title` and `--type deeds` refuse.
 The `fixture` deed is reached through `Landman.get_title_records` and the router
 (`data_types` `title`), filtered on owner name (the grantor or the grantee), grantor,
 grantee, legal description and document number (the document id or instrument

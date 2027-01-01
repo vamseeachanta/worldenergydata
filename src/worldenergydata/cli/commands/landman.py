@@ -20,6 +20,7 @@ Examples:
 """
 
 import json
+import re
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
@@ -111,14 +112,14 @@ def search(
     """
     Search for mineral/lease records by location.
 
-    No record provider is implemented yet, so this command reports that and
-    fails. Use county-info to find the county clerk's own search. The
-    "fixture" provider searches packaged synthetic records offline, for
-    ownership and (with --type leases) leases; they are examples, not county
-    records. "all" means ownership; title and deeds are refused.
+    Supply a state code and county name. Use --provider fixture for offline
+    synthetic ownership or lease records. Live search is unavailable.
+    The default type "all" means ownership. Title and deeds are unsupported.
 
-    Searches county records for mineral ownership, leases, and title documents
-    based on location criteria (state, county, section-township-range).
+    For leases, enter a positive section number, a township number followed
+    by N or S, or a range number followed by E or W. Owner (lessor) and
+    lessee take name fragments. All supplied filters must match the same
+    lease. Omit a filter to leave it unrestricted.
 
     Examples:
         worldenergydata landman search --state TX --county MIDLAND
@@ -161,8 +162,6 @@ def search(
             )
 
             try:
-                from worldenergydata.landman.landman import Landman
-
                 progress.update(
                     task, advance=10, description="[cyan]Loading Landman module..."
                 )
@@ -192,11 +191,28 @@ def search(
                         "--lessee needs --type leases", param_hint="--lessee"
                     )
 
-                landman = Landman()
+                progress.update(
+                    task, advance=20, description="[cyan]Querying provider..."
+                )
 
-                # Build legal description if components provided
-                legal_description = None
-                if section or township or range_:
+                # Perform search
+                if record_type == RecordType.leases:
+                    filters = {
+                        "section": section,
+                        "township": township,
+                        "range": range_,
+                        "owner": owner,
+                        "lessee": lessee,
+                    }
+                    result = _search_leases(
+                        state,
+                        county,
+                        provider,
+                        **{k: v for k, v in filters.items() if v is not None},
+                    )
+                else:
+                    from worldenergydata.landman.landman import Landman
+
                     parts = []
                     if section:
                         parts.append(f"Section {section}")
@@ -204,28 +220,10 @@ def search(
                         parts.append(f"T{township}")
                     if range_:
                         parts.append(f"R{range_}")
-                    legal_description = ", ".join(parts)
-
-                progress.update(
-                    task, advance=20, description="[cyan]Querying provider..."
-                )
-
-                # Perform search
-                if record_type == RecordType.leases:
-                    result = _search_leases(
-                        landman,
-                        state,
-                        county,
-                        legal_description,
-                        owner,
-                        lessee,
-                        provider,
-                    )
-                else:
-                    result = landman.search_ownership(
+                    result = Landman().search_ownership(
                         state=state.upper(),
                         county=county.upper(),
-                        legal_description=legal_description,
+                        legal_description=", ".join(parts) or None,
                         owner_name=owner,
                         provider=provider,
                     )
@@ -934,46 +932,90 @@ def callback() -> None:
     pass
 
 
-def _search_leases(landman, state, county, legal, owner, lessee, provider):
-    """Search leases and return them in an OwnerSearchResult (lease_records).
+# Each CLI value is a single designation. The corresponding record pattern
+# captures its number and, where present, its direction in the fixture text.
+_LEASE_COMPONENTS = {
+    "section": (r"[1-9][0-9]*\Z", r"\bSEC(?:TION)?\.?\s*([0-9]+)\b"),
+    "township": (
+        r"[1-9][0-9]*[NS]\Z",
+        r"\b(?:TOWNSHIP|TWP\.?|T)[\s-]*([0-9]+)[\s-]*(NORTH|SOUTH|N|S)\b",
+    ),
+    "range": (
+        r"[1-9][0-9]*[EW]\Z",
+        r"\b(?:RANGE|RNG\.?|R)[\s-]*([0-9]+)[\s-]*(EAST|WEST|E|W)\b",
+    ),
+}
 
-    owner (the lessor) and lessee are None or a name the validator accepts;
-    an empty or malformed name is refused, not dropped as "not given".
+
+def _search_leases(state: str, county: str, provider: str, **filters: str):
+    """Search by validated state code, county name and registered provider.
+
+    Supply text only. Optional owner (lessor) and lessee follow the Landman
+    name rules. Section, township and range take positive integers without
+    leading zeros. Township requires an N/S suffix and range requires E/W.
+    Omit unused keys. Nulls and textual missing values are invalid.
     """
     import uuid
 
+    from worldenergydata.common.validation import PatternRule
+    from worldenergydata.landman.landman import Landman
     from worldenergydata.landman.models import OwnerSearchResult
-    from worldenergydata.landman.validators import LandmanDataValidator
 
-    for hint, name in (("--owner", owner), ("--lessee", lessee)):
-        if name is not None:
-            ok, why = LandmanDataValidator().validate_owner_name(name)
+    landman = Landman()
+    checks = {
+        "state": landman.validator.validate_state_code,
+        "county": landman.validator.validate_county_name,
+        "owner": landman.validator.validate_owner_name,
+        "lessee": landman.validator.validate_owner_name,
+    }
+    if not isinstance(provider, str) or provider not in landman.VALID_PROVIDERS:
+        raise typer.BadParameter("Unknown --provider", param_hint="--provider")
+    criteria = {}
+    components = {}
+    for key, value in {"state": state, "county": county, **filters}.items():
+        hint = f"--{key}"
+        if not isinstance(value, str) or value.strip().lower() in {
+            "nan",
+            "none",
+            "null",
+        }:
+            raise typer.BadParameter(f"{hint} requires text", param_hint=hint)
+        if key in _LEASE_COMPONENTS:
+            value = value.strip().upper()
+            pattern, _ = _LEASE_COMPONENTS[key]
+            if not PatternRule(key, pattern).validate(value).is_valid:
+                raise typer.BadParameter(f"Invalid {hint} designation", param_hint=hint)
+            components[key] = value
+        elif key in checks:
+            ok, reason = checks[key](value)
             if not ok:
-                raise typer.BadParameter(why, param_hint=hint)
+                raise typer.BadParameter(f"{hint}: {reason}", param_hint=hint)
+            if key in ("state", "county"):
+                value = value.strip().upper()
+            criteria["owner_name" if key == "owner" else key] = value
+        else:
+            raise typer.BadParameter(f"Unknown lease filter {hint}", param_hint=hint)
+
     start = datetime.now()
-    criteria = {"state": state.upper(), "county": county.upper()}
-    for key, value in (
-        ("legal_description", legal),
-        ("owner_name", owner),
-        ("lessee", lessee),
-    ):
-        if value is not None:
-            criteria[key] = value
-    leases = landman.get_lease_records(
-        state=state.upper(),
-        county=county.upper(),
-        owner_name=owner,
-        legal_description=legal,
-        lessee=lessee,
-        provider=provider,
-    )
+    leases = landman.get_lease_records(provider=provider, **criteria)
+    # The API's legal_description means exact equality. Narrow the returned
+    # leases by each requested component before the result counts its rows.
+    for key, value in components.items():
+        pattern = re.compile(_LEASE_COMPONENTS[key][1])
+        leases = [
+            lease
+            for lease in leases
+            if any(
+                match[1] + (match[2][0] if key != "section" else "") == value
+                for match in pattern.finditer(lease.legal_description.upper())
+            )
+        ]
     return OwnerSearchResult(
         search_id=str(uuid.uuid4()),
-        search_criteria=criteria,
-        state=state.upper(),
-        county=county.upper(),
-        owner_name=owner,
-        legal_description=legal,
+        search_criteria={**criteria, **components},
+        state=criteria["state"],
+        county=criteria["county"],
+        owner_name=criteria.get("owner_name"),
         lease_records=leases,
         provider=provider,
         search_duration_ms=int((datetime.now() - start).total_seconds() * 1000),
