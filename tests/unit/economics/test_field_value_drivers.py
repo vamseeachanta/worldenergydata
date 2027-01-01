@@ -5,12 +5,16 @@ The base case is the tool example of the Deckhand tool ``after_tax_field_value``
 at 10 % and IRR 40.04038605261441 %.
 """
 
+import datetime as dt
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
 from worldenergydata.economics.field_value_drivers import (
     DRIVERS,
     FieldCase,
+    discount_rate_roots,
     field_npv,
     value_drivers,
 )
@@ -160,3 +164,144 @@ def test_refuses_profiles_of_unequal_length():
 def test_refuses_a_missing_price_year():
     with pytest.raises(ValueError, match="price_usd_per_bbl"):
         field_npv(_case(price_usd_per_bbl=[70, 70, np.nan, 70, 70]))
+
+
+# --- Round 2: empty horizon, several discount-rate roots, missing inputs ---
+
+# The #872 regression case: net flows -10, 87, -230, 168. With x = 1/(1 + r)
+# the NPV is x**0.5 * 168 (x - 1/1.2)(x - 1/3.5)(x - 1/4): zero at 20 %,
+# 250 % and 300 %.
+_THREE_ROOTS = dict(
+    production_mmbbl=(0, 1, 0, 2),
+    price_usd_per_bbl=(100, 100, 100, 100),
+    opex_usd_million=(0, 13, 0, 22),
+    capex_usd_million=(10, 0, 230, 0),
+    abandonment_usd_million=(0, 0, 0, 10),
+    tax_rate=0,
+    expensed_fraction=1,
+    amortisation_years=1,
+)
+
+
+def test_refuses_an_empty_horizon_by_name():
+    with pytest.raises(ValueError, match="production_mmbbl.*at least one year"):
+        field_npv(FieldCase((), (), (), (), (), 0.21, 0.85, 5, 0.10))
+    with pytest.raises(ValueError, match="at least one year"):
+        value_drivers(FieldCase((), (), (), (), (), 0.21, 0.85, 5, 0.10))
+
+
+def test_several_discount_rate_roots_give_no_single_break_even():
+    case = _case(**_THREE_ROOTS)
+    for rate in (0.2, 2.5, 3.0):
+        assert field_npv(replace(case, discount_rate=rate)) == pytest.approx(
+            0.0, abs=1e-9
+        )
+    result = value_drivers(case)
+    assert result.discount_rate_roots == pytest.approx((0.2, 2.5, 3.0), rel=1e-9)
+    assert result.break_even["discount_rate"] is None
+
+
+def test_two_root_flow_lists_both_and_a_unique_root_is_the_break_even():
+    # -100 + 230 x - 132 x**2 = -132 (x - 1/1.1)(x - 1/1.2): 10 % and 20 %.
+    assert discount_rate_roots([-100, 230, -132]) == pytest.approx((0.1, 0.2), rel=1e-9)
+    result = value_drivers(_case())
+    assert result.discount_rate_roots == pytest.approx((0.4004038605261441,))
+    assert result.break_even["discount_rate"] == result.discount_rate_roots[0]
+    # No root on 0 % to 500 %, and no root for an all-zero flow.
+    assert value_drivers(_case(price_usd_per_bbl=[30] * 5)).discount_rate_roots == ()
+    assert discount_rate_roots([0, 0, 0]) == ()
+    # Ends of the interval: 0 % for (-1, 1) and 500 % for (-1, 6).
+    assert discount_rate_roots([-1, 1]) == pytest.approx((0.0,), abs=1e-12)
+    assert discount_rate_roots([-1, 6]) == pytest.approx((5.0,), rel=1e-12)
+    assert discount_rate_roots([-1, 6.1]) == ()
+
+
+@pytest.mark.parametrize(
+    "kwargs, match",
+    [
+        (dict(step=None), "step is missing"),
+        (dict(step=np.nan), "step"),
+        (dict(ranges={"price": (None, 1.2)}), "price low is missing"),
+        (dict(ranges={"price": (0.8, None)}), "price high is missing"),
+        (dict(ranges={"price": None}), "price range is missing"),
+        (dict(ranges={"price": (0.8,)}), "price range must be a"),
+        (dict(ranges={"price": (0.8, np.nan)}), "price high"),
+        (dict(ranges={"price": (0.8, np.ma.masked)}), "price high is missing"),
+        (dict(ranges={None: (0.8, 1.2)}), "not a driver"),
+    ],
+)
+def test_refuses_missing_step_and_range_inputs_by_name(kwargs, match):
+    with pytest.raises(ValueError, match=match):
+        value_drivers(_case(), **kwargs)
+
+
+_NOT_REAL = [
+    True,
+    np.bool_(True),
+    np.timedelta64(1, "D"),
+    dt.timedelta(days=1),
+    dt.datetime(2026, 1, 1),
+    np.datetime64("2026-01-01"),
+    0.2 + 0j,
+    np.complex128(0.2),
+    "0.2",
+    "abc",
+]
+
+
+@pytest.mark.parametrize("value", _NOT_REAL, ids=repr)
+def test_refuses_a_non_real_step_range_end_or_scalar_by_name(value):
+    with pytest.raises(TypeError, match="step"):
+        value_drivers(_case(), step=value)
+    with pytest.raises(TypeError, match="price low"):
+        value_drivers(_case(), ranges={"price": (value, 1.2)})
+    with pytest.raises(TypeError, match="tax_rate"):
+        field_npv(_case(tax_rate=value))
+    with pytest.raises(TypeError, match="discount_rate"):
+        value_drivers(_case(discount_rate=value))
+
+
+@pytest.mark.parametrize("value", _NOT_REAL, ids=repr)
+def test_refuses_a_non_real_profile_entry_by_name(value):
+    with pytest.raises(TypeError, match=r"price_usd_per_bbl\[2\]"):
+        field_npv(_case(price_usd_per_bbl=[70, 70, value, 70, 70]))
+
+
+def test_refuses_missing_scalars_profiles_and_a_float_year_count():
+    with pytest.raises(ValueError, match="tax_rate is missing"):
+        field_npv(_case(tax_rate=None))
+    with pytest.raises(ValueError, match=r"opex_usd_million\[1\] is missing"):
+        field_npv(_case(opex_usd_million=[0, None, 18, 16, 14]))
+    with pytest.raises(ValueError, match="capex_usd_million"):
+        field_npv(_case(capex_usd_million=None))
+    masked = np.ma.masked_array([70.0] * 5, mask=[0, 0, 1, 0, 0])
+    with pytest.raises(ValueError, match="masked"):
+        field_npv(_case(price_usd_per_bbl=masked))
+    with pytest.raises(TypeError, match="amortisation_years must be an integer"):
+        field_npv(_case(amortisation_years=5.0))
+
+
+def test_numpy_integer_and_float_inputs_match_python_ones():
+    case = _case(
+        production_mmbbl=np.array([0, 2, 1.5, 1, 0.5], dtype=np.float32),
+        price_usd_per_bbl=np.full(5, 70, dtype=np.int32),
+        amortisation_years=np.int32(5),
+        discount_rate=np.float64(0.10),
+    )
+    assert field_npv(case) == pytest.approx(58.81478818793923, rel=1e-9)
+    result = value_drivers(
+        case, step=np.float32(0.2), ranges={"price": (np.int32(0), 1)}
+    )
+    assert result.base_npv_usd_million == pytest.approx(58.81478818793923, rel=1e-9)
+
+
+@pytest.mark.parametrize("tax_rate", [0.9, 1.0])
+def test_equal_step_tax_end_is_capped_at_one(tax_rate):
+    # Round 1 (automated review): 0.9 x 1.2 = 1.08 refused the whole call.
+    result = value_drivers(_case(tax_rate=tax_rate), ranges={"price": (0.8, 1.2)})
+    row = {r.driver: r for r in result.equal_step}["tax_rate"]
+    assert row.low_input == pytest.approx(tax_rate * 0.8)
+    assert row.high_input == 1.0
+    assert row.npv_high_usd_million == pytest.approx(
+        field_npv(_case(tax_rate=1.0)), rel=1e-12
+    )
