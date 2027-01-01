@@ -27,7 +27,7 @@ The always-on set always runs, so the xdist target list is never empty.
 Usage::
 
     python3 scripts/ci/select_test_targets.py --files-from changed.txt
-    git diff --name-only BASE...HEAD | python3 scripts/ci/select_test_targets.py -
+    git diff --no-renames --name-only BASE...HEAD | python3 scripts/ci/select_test_targets.py --files-from -
 
 Emits ``scope=`` / ``xdist_targets=`` / ``seq_targets=`` lines (GitHub Actions
 ``$GITHUB_OUTPUT`` format).
@@ -823,27 +823,32 @@ def to_matrix(changed: list[str], root: Path, fast: bool = False) -> dict:
 
 
 def decode_git_path(path: str) -> str:
-    """Read one nonempty, NUL-free path, literal or C-quoted by Git."""
+    """Decode a nonempty, NUL-free Git path in UTF-8 with surrogateescape."""
     if not isinstance(path, str):
         raise TypeError("Git path must be a string")
     if path.startswith('"'):
         # escape_decode alone accepts unknown escapes and overflowing octals.
         if not re.fullmatch(r'"(?:[^"\\]|\\(?:[abfnrtv"\\]|[0-3][0-7]{2}))*"', path):
             raise ValueError("invalid Git path quoting")
-        raw, _ = codecs.escape_decode(path[1:-1].encode("utf-8"))
+        # With core.quotePath=false a quoted name can still contain raw bytes.
+        payload = path[1:-1].encode("utf-8", errors="surrogateescape")
+        raw, _ = codecs.escape_decode(payload)
         path = raw.decode("utf-8", errors="surrogateescape")
     if not path or "\0" in path:
         raise ValueError("Git path must be nonempty and contain no NUL")
     return path
 
 
-def _read_changed(args) -> list[str]:
-    if args.files_from == "-":
-        text = sys.stdin.read()
-    elif args.files_from:
-        text = Path(args.files_from).read_text(encoding="utf-8")
-    else:
+def _read_changed(args: argparse.Namespace) -> list[str]:
+    """Read parsed literal arguments or Git name-only lines from a file or stdin."""
+    if args.files_from is None:
         return list(args.files)
+    data = (
+        sys.stdin.buffer.read()
+        if args.files_from == "-"
+        else Path(args.files_from).read_bytes()
+    )
+    text = data.decode("utf-8", errors="surrogateescape")
     return [decode_git_path(ln.strip()) for ln in text.splitlines() if ln.strip()]
 
 

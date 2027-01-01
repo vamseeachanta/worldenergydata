@@ -197,6 +197,7 @@ def render(result: dict) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse CLI strings from argv or the process, then explain a diff or change list."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=REPO)
     parser.add_argument("--base")
@@ -218,10 +219,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.files_from is not None:
             if args.base or args.head:
                 parser.error("choose --files-from or --base with --head")
-            text = (
-                sys.stdin.read()
+            data = (
+                sys.stdin.buffer.read()
                 if args.files_from == "-"
-                else Path(args.files_from).read_text(encoding="utf-8")
+                else Path(args.files_from).read_bytes()
+            )
+            text = data.decode(
+                "utf-8", errors="strict" if args.json else "surrogateescape"
             )
             changes = parse_lines(text, json_input=args.json)
         elif args.base and args.head:

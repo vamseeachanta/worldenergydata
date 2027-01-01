@@ -84,7 +84,7 @@ Run the audit tests manually:
 uv run --no-project --with pytest python -m pytest tests/ci/test_audit_selector_reach.py --noconftest -o addopts='' -q -p no:cacheprovider --basetemp="$TMPDIR/reach-tests"
 ```
 
-No workflow or existing selector file changes here. Audit tests live in
+The audit reads the selector without changing it. Audit tests live in
 `tests/ci/`, enrolled through the existing full-run target set and the fast gate's
 CI-tool route. Test-only changes beneath `tests/ci/` still have no self route.
 The real-tree test exercises report generation without enforcing the snapshot;
@@ -126,12 +126,16 @@ python scripts/ci/explain_selection.py --mode full --base origin/main --head HEA
 Ref mode uses `git diff --no-renames BASE...HEAD`, matching the merge-base input documented
 by the selector. It reads NUL-separated name-status output and preserves spaces,
 tabs and newlines in paths. File mode accepts name-only lines or tab-separated
-name-status records. Both forms decode Git’s quoted paths. Ref mode and
-Git-quoted file input use UTF-8 with `surrogateescape` to preserve undecodable
-bytes. For example, Git quotes a lone `0xe9` byte as `\351`. The selector uses
-the original byte for matching. The explainer displays it as `\udce9` in
-paths, target lists and shard names so the entire report is valid UTF-8.
-Add `--json` to parse a JSON list such as
+name-status records. Both forms decode Git’s quoted paths. The selector and
+explainer read Git paths from files and stdin as UTF-8 with `surrogateescape`.
+The explainer also uses this decoding for the output of a diff between refs.
+By default Git writes a lone `0xe9` byte as `\351`. With
+[`core.quotePath`](https://git-scm.com/docs/git-config#Documentation/git-config.txt-corequotePath)
+set to false, Git can leave that byte raw while escaping a double quote in
+the same name. The selector matches the original bytes in either form.
+The explainer displays the lone byte as `\udce9` in paths, target lists and
+shard names so the entire report is valid UTF-8.
+Add `--json` to parse a UTF-8 JSON list such as
 `[{"status":"D","paths":["src/worldenergydata/testing/old.py"]}]` instead.
 Use explicit JSON mode for filenames containing tabs or newlines; a leading
 bracket in ordinary file mode remains part of the path. `--files-from -` reads
@@ -206,3 +210,8 @@ equations in these routing tools.
 - [Python 3.11 AST reference](https://docs.python.org/3.11/library/ast.html): `Import` and `ImportFrom` nodes.
 - [Python 3.11 import statement reference](https://docs.python.org/3.11/reference/simple_stmts.html#the-import-statement): relative import semantics.
 - [Git diff documentation](https://git-scm.com/docs/git-diff): merge-base diffs, `--name-status`, rename records and `-z` output.
+
+## Continual improvement
+
+Read NUL-separated ref diffs as bytes in a future update. Ref mode currently
+reads Git output as text, which can convert a carriage return to a line feed.

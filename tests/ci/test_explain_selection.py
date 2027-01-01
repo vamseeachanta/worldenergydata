@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -173,6 +174,45 @@ def test_non_utf8_git_path_preserves_mixed_selection(tree, capsys, monkeypatch):
     assert script.explain(changes, tree)["matrix"]["include"] == matrix["include"]
     assert script.main(args) == 0
     assert r'"data/qu\udce9bec.csv"' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("source", ["stdin", "file"])
+@pytest.mark.parametrize("reader", ["select_test_targets", "explain_selection"])
+def test_mixed_raw_byte_and_escaped_quote(tree, reader, source):
+    """With core.quotePath=false Git still escapes the quote in the data path."""
+    data = b'tests/unit/alpha/test_a.py\n"data/qu\xe9bec_6\\".csv"\n'
+    path = tree / "changes.txt"
+    if source == "file":
+        path.write_bytes(data)
+    command = [
+        sys.executable,
+        str(REPO / f"scripts/ci/{reader}.py"),
+        "--root",
+        str(tree),
+        "--files-from",
+        str(path) if source == "file" else "-",
+    ]
+    if reader == "select_test_targets":
+        command.append("--emit-matrix")
+    result = subprocess.run(
+        command,
+        input=data if source == "stdin" else b"",
+        capture_output=True,
+        env={
+            **os.environ,
+            "GITHUB_EVENT_NAME": "pull_request",
+            "PYTHONIOENCODING": "utf-8:surrogateescape",
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    output = result.stdout.decode("utf-8")
+    if reader == "select_test_targets":
+        matrix = json.loads(output.split("matrix=")[1])
+        assert [s["name"] for s in matrix["include"]] == ["_always", "unit-alpha"]
+    else:
+        assert r'M "data/qu\udce9bec_6\".csv" -> ignored' in output
+        assert "  _always [xdist]: tests/contracts\n" in output
+        assert "  unit-alpha [xdist]: tests/unit/alpha\n" in output
 
 
 @pytest.mark.skipif(os.name != "posix", reason="requires byte filenames")
