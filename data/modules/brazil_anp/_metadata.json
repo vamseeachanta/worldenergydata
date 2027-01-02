@@ -1,0 +1,55 @@
+{
+  "module": "brazil_anp",
+  "source_authority": "Agência Nacional do Petróleo, Gás Natural e Biocombustíveis (ANP)",
+  "source_url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/fase-de-desenvolvimento-e-producao",
+  "licence": "Site footer: Creative Commons Attribution-NoDerivatives 3.0 Unported; no dataset-specific licence found",
+  "record_count": 83918,
+  "record_unit": "well-month rows (per-well monthly production)",
+  "field_month_rows": 2526,
+  "first_period": "2026-01",
+  "latest_period": "2026-10",
+  "latest_period_by_environment": {
+    "MAR": "2026-10",
+    "TERRA": "2026-09"
+  },
+  "units": {
+    "liquids": "m3 and bbl per month",
+    "gas": "m3 and Mcf per month",
+    "water": "m3 per month"
+  },
+  "normalised_sha256": "395498443ea450f4642e325821171fb0f6f7e452fbef108a4ad87b9071f4c4c2",
+  "committed_tables": [],
+  "stored_outside_git": [
+    "brazil_anp/normalised/well_monthly_production.csv",
+    "brazil_anp/normalised/field_monthly_production.csv"
+  ],
+  "check": {
+    "month": "2026-09",
+    "source": "https://www.gov.br/anp/pt-br/canais_atendimento/imprensa/noticias-comunicados/producao-de-petroleo-e-gas-natural-bate-novo-recorde-em-setembro",
+    "published": "2026-11-03",
+    "items": {
+      "oil_bbl_per_day": {
+        "checked": true,
+        "computed": 4708278.7,
+        "published": 4711000,
+        "relative_difference": -0.00058
+      },
+      "gas_m3_per_day": {
+        "checked": true,
+        "computed": 223879506.5,
+        "published": 223980000,
+        "relative_difference": -0.00045
+      },
+      "producing_wells": {
+        "checked": false,
+        "computed": 7306,
+        "published": 6759,
+        "relative_difference": 0.08093
+      }
+    },
+    "status": "pass"
+  },
+  "last_refresh": "2027-01-02T02:10:11.752705+00:00",
+  "refresh_command": "python scripts/country_production/refresh_country_production.py --store-dir DIR",
+  "raw_files_note": "Raw files are kept as received under --store-dir with a receipt each; not in git"
+}

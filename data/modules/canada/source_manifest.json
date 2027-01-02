@@ -1,0 +1,25 @@
+{
+  "module": "canada",
+  "files": [
+    {
+      "url": "https://www150.statcan.gc.ca/n1/tbl/csv/25100063-eng.zip",
+      "retrieved_at_utc": "2027-01-02T02:07:41.099104+00:00",
+      "http_status": 200,
+      "sha256": "c5e498a6572b6982b31d439bbf83d0483b9c71dfb2efa6b65364604c803d6dcb",
+      "size_bytes": 854744,
+      "content_type": "application/zip",
+      "last_modified": "Thu, 24 Dec 2026 13:30:50 GMT",
+      "stored_as": "canada/raw/2027-01-02/25100063-eng.zip"
+    },
+    {
+      "url": "https://www.cer-rec.gc.ca/open/energy/estimated-monthly-production-of-crude-oil-by-province.csv",
+      "retrieved_at_utc": "2027-01-02T02:07:43.930018+00:00",
+      "http_status": 200,
+      "sha256": "7cf2ab882843f8922eb12c7f945fc8f69fee7411eeb215f55fa2cdc8801cadb5",
+      "size_bytes": 605124,
+      "content_type": "application/octet-stream",
+      "last_modified": "Wed, 14 Jan 2026 22:09:34 GMT",
+      "stored_as": "canada/raw/2027-01-02/estimated-monthly-production-of-crude-oil-by-province.csv"
+    }
+  ]
+}

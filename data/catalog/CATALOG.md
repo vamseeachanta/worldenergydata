@@ -1,4 +1,4 @@
-# Dataset catalog, 2026-12-30
+# Dataset catalog, 2027-01-01
 
 See [curation records](curation.yml) for sources, licences, owners and gaps.
 Run `python scripts/curation_report.py --json` for all fields and past entries.
@@ -71,6 +71,7 @@ Historical counts come from earlier inventories.
 | `bsee/war/20261113_mv_war_open_hole_tools.csv` | 83,927 | draft / external | current 2026-11-14 |
 | `bsee/war/20261113_mv_war_tubular_summaries.csv` | 389,840 | draft / external | current 2026-11-14 |
 | `bsee/war/20261113_mv_war_tubular_summaries_prop.csv` | 389,840 | draft / external | current 2026-11-14 |
+| `canada/crude_production_by_province_monthly.csv` | 7,540 | draft | current 2027-01-01 |
 | `cost/curated/abex_observations.csv` | 2,200 | draft | current 2026-12-14 |
 | `cost/curated/ai_campus_economics_inputs.csv` | 25 | draft | current 2026-12-17 |
 | `cost/curated/ai_campus_economics_sources.csv` | 9 | draft | current 2026-12-17 |

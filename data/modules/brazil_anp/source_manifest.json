@@ -1,0 +1,45 @@
+{
+  "module": "brazil_anp",
+  "files": [
+    {
+      "url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/arquivos-fase-de-desenvolvimento-e-producao/arquivos-producao-de-petroleo-e-gas-natural-nacional/pm/producao-mar-2026.csv",
+      "retrieved_at_utc": "2027-01-02T02:09:47.452029+00:00",
+      "http_status": 200,
+      "sha256": "64f11fa9b2f246d9b0a53cc563a07c1dae095713a74183b51420dda68b034d30",
+      "size_bytes": 2152361,
+      "content_type": "text/csv",
+      "last_modified": "",
+      "stored_as": "brazil_anp/raw/2027-01-02/producao-mar-2026.csv"
+    },
+    {
+      "url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/arquivos-fase-de-desenvolvimento-e-producao/arquivos-producao-de-petroleo-e-gas-natural-nacional/pt/2026/producao_por_poco_terra_2026_1_trim.csv",
+      "retrieved_at_utc": "2027-01-02T02:09:52.595232+00:00",
+      "http_status": 200,
+      "sha256": "710624133eaf2e90179798c6267b82620674f104ccd03fbc855352eaa98959d3",
+      "size_bytes": 3297401,
+      "content_type": "text/csv",
+      "last_modified": "",
+      "stored_as": "brazil_anp/raw/2027-01-02/producao_por_poco_terra_2026_1_trim.csv"
+    },
+    {
+      "url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/arquivos-fase-de-desenvolvimento-e-producao/arquivos-producao-de-petroleo-e-gas-natural-nacional/pt/2026/producao_por_poco_terra_2026_2_trim.csv",
+      "retrieved_at_utc": "2027-01-02T02:09:59.028149+00:00",
+      "http_status": 200,
+      "sha256": "8c0e0f0c9f4809a91b0328162c7b2eceac00aa5a78ae7df567455cc9d64ab634",
+      "size_bytes": 3452469,
+      "content_type": "text/csv",
+      "last_modified": "",
+      "stored_as": "brazil_anp/raw/2027-01-02/producao_por_poco_terra_2026_2_trim.csv"
+    },
+    {
+      "url": "https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/arquivos/arquivos-fase-de-desenvolvimento-e-producao/arquivos-producao-de-petroleo-e-gas-natural-nacional/pt/2026/producao_por_poco_terra_2026_3_trim.csv",
+      "retrieved_at_utc": "2027-01-02T02:10:05.759230+00:00",
+      "http_status": 200,
+      "sha256": "a99d39713297ea1016e87221315230407848d9c8570b95ad767dd26419249454",
+      "size_bytes": 3683503,
+      "content_type": "text/csv",
+      "last_modified": "",
+      "stored_as": "brazil_anp/raw/2027-01-02/producao_por_poco_terra_2026_3_trim.csv"
+    }
+  ]
+}

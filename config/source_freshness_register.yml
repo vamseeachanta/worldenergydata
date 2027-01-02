@@ -150,12 +150,20 @@ sources:
     publisher: Agencia Nacional do Petroleo, Gas Natural e Biocombustiveis
     urls:
       - https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos
-    fetched: Monthly well and field production CSVs
-    newest_data: null
-    newest_data_basis: none in repo; refresh on 2026-12-18 could not connect (contract brazil_anp)
+      - https://www.gov.br/anp/pt-br/centrais-de-conteudo/dados-abertos/fase-de-desenvolvimento-e-producao
+    fetched: >-
+      Per-well monthly production CSVs (offshore by year, onshore by quarter);
+      only metadata, hashes and the national check are committed (site footer
+      CC BY-ND 3.0)
+    newest_data: "2026-10-31"
+    newest_data_basis: >-
+      dataset field, data/modules/brazil_anp/_metadata.json (offshore to
+      2026-10, onshore to 2026-09; loaded 2027-01-01)
     publisher_cadence: unknown
     repo_cadence: monthly
-    module: worldenergydata.brazil_anp.production.anp_client
+    module: >-
+      worldenergydata.brazil_anp.production.anp_client;
+      scripts/country_production/refresh_country_production.py
 
   - name: CORES statistics (Spain)
     publisher: CORES
@@ -175,12 +183,28 @@ sources:
     fetched: >-
       Bulk statistics workbooks from the SENER listing. The SIH dashboards
       (sih.hidrocarburos.gob.mx, HTTP 522/523) and the CNH datos.gob.mx page
-      (HTTP 404) did not answer on 2026-12-18 (issue #720)
+      (HTTP 404) did not answer on 2026-12-18 (issue #720). On 2027-01-01
+      the listing itself timed out (no TCP connection, four tries)
     newest_data: null
     newest_data_basis: none in repo (runtime fetched; scorecard mexico_cnh missing)
     publisher_cadence: unknown
     repo_cadence: monthly
     module: worldenergydata.mexico_cnh.bulk; config/mexico_cnh.yml (bulk_statistics)
+
+  - name: Statistics Canada crude oil supply and disposition (Canada)
+    publisher: Statistics Canada; Canada Energy Regulator (check)
+    urls:
+      - https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=2510006301
+      - https://www150.statcan.gc.ca/n1/tbl/csv/25100063-eng.zip
+      - https://www.cer-rec.gc.ca/open/energy/estimated-monthly-production-of-crude-oil-by-province.csv
+    fetched: >-
+      Table 25-10-0063-01, monthly crude oil and equivalent production by
+      province (Open Government Licence - Canada); CER open CSV for the check
+    newest_data: "2026-10-31"
+    newest_data_basis: dataset field, data/modules/canada/_metadata.json (loaded 2027-01-01)
+    publisher_cadence: unknown
+    repo_cadence: monthly
+    module: scripts/country_production/refresh_country_production.py
 
   - name: Alberta Energy Regulator and Petrinex
     publisher: Alberta Energy Regulator

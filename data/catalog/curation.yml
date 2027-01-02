@@ -1,8 +1,8 @@
 # Module defaults apply unless overridden by a dataset. See CURATION.md.
 version: 1.0.0
-report_date: '2026-12-30'
-total_modules: 21
-total_datasets: 236
+report_date: '2027-01-01'
+total_modules: 22
+total_datasets: 237
 modules:
   bsee:
     module: bsee
@@ -741,6 +741,23 @@ modules:
       known_gaps: Retained lease values only. See the source revision in the file.
       records_key: water_depth_ft
     legacy_source: https://www.data.bsee.gov/Main/RawData.aspx
+  canada:
+    module: canada
+    owner_job: Country production refresh
+    article_series: International production
+    update_frequency: monthly
+    license: Open Government Licence - Canada
+    datasets:
+    - name: crude_production_by_province_monthly
+      path: data/modules/canada/crude_production_by_province_monthly.csv
+      format: csv
+      description: Monthly crude oil and equivalent production by province, Statistics Canada table 25-10-0063-01
+      row_count: 7540
+      source: https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=2510006301
+      last_refreshed: '2027-01-01'
+      status: draft
+      availability: tracked
+      known_gaps: By province, not by field or well; suppressed values (x) are blank.
   cost:
     module: cost
     owner_job: Project cost review
