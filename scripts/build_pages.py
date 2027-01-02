@@ -1086,7 +1086,7 @@ def _insights_section() -> str:
             "seed” means unverified provenance. Rows with this badge may include "
             "regulatory records or synthetic data.</p></a>"
         )
-    if (PUBLIC / "all-regions-atlas.html").exists():
+    if (PUBLIC / "all-regions-atlas.html").is_file():
         cards.append(
             '<a class="card" href="all-regions-atlas.html">'
             "<h3>All-regions field atlas &rarr;</h3><p>Explore Gulf benchmark wellbores "

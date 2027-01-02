@@ -281,6 +281,20 @@ def test_insights_landing_only_promotes_available_comparisons(bp):
     assert 'href="capabilities/insights.html"' in index.read_text()
 
 
+def test_insights_cards_need_published_files(bp):
+    """A directory at a report URL is not a published page."""
+    bp.PUBLIC.mkdir(parents=True, exist_ok=True)
+    (bp.PUBLIC / "all-regions-atlas.html").mkdir()
+    (bp.PUBLIC / "field_benchmark" / "index.html").mkdir(parents=True)
+    assert bp._insights_section() == ""
+    (bp.PUBLIC / "all-regions-atlas.html").rmdir()
+    (bp.PUBLIC / "all-regions-atlas.html").write_text("", encoding="utf-8")
+    section = bp._insights_section()
+    assert 'href="all-regions-atlas.html"' in section
+    assert 'href="field_benchmark/index.html"' not in section
+    assert 'href="region-devtype-comparison.html"' not in section
+
+
 def test_calendar_insight_download_and_labels(bp):
     """Published report downloads must resolve beside their HTML page."""
     bp.build(domains=["lower_tertiary", "capabilities"])
