@@ -68,7 +68,10 @@ def test_imo_numbers(vessels):
     assert (vessels["IMO_SOURCE_URL"].notna() == vessels["IMO_NUMBER"].notna()).all()
 
 
-@pytest.mark.parametrize("number", ["9644147", "964414", "IMO9644146", "", "²²²²²²²"])
+@pytest.mark.parametrize(
+    "number",
+    ["9644147", "964414", "IMO9644146", "", "²²²²²²²", None, False, float("nan")],
+)
 def test_bad_imo_numbers_are_rejected(number):
     assert support_vessels.imo_is_valid("9644146")
     assert not support_vessels.imo_is_valid(number)
