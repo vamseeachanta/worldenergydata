@@ -1,0 +1,7 @@
+{
+  "job_name": "refresh_country_production:brazil_anp",
+  "status": "success",
+  "last_success_ts": "2027-01-02T02:10:11.752705+00:00",
+  "refresh_interval_days": 31,
+  "records_updated": 83918
+}

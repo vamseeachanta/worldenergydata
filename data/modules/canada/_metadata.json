@@ -1,0 +1,42 @@
+{
+  "module": "canada",
+  "source_authority": "Statistics Canada; Canada Energy Regulator (check)",
+  "source_url": "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=2510006301",
+  "licence": "Open Government Licence - Canada (https://open.canada.ca/en/open-government-licence-canada)",
+  "record_count": 7540,
+  "record_unit": "region-series-month rows (monthly production by province)",
+  "first_period": "2016-01",
+  "latest_period": "2026-10",
+  "units": {
+    "volume_m3": "m3 per month",
+    "rate_m3_per_day": "m3/d",
+    "rate_bbl_per_day": "bbl/d"
+  },
+  "suppressed_rows": 1324,
+  "committed_tables": [
+    "crude_production_by_province_monthly.csv"
+  ],
+  "sha256": "bb0f89bdf279200f4ea17609eb6d611749c55adee016fe573846e34251a5a070",
+  "granularity_note": "By province, not by field or well: no open-licence Canadian field or well table answered on 2027-01-02",
+  "check": {
+    "status": "pass",
+    "month": "2024-12",
+    "definition": "Statistics Canada crude oil production + equivalent products (condensate, pentanes plus), converted to bbl/d, against the CER Canada total",
+    "source": "https://open.canada.ca/data/en/dataset/f83f252c-bb16-439d-8441-5a4157b924fd",
+    "computed_bbl_per_day": 5493746.3,
+    "published_bbl_per_day": 5484640.088,
+    "relative_difference": 0.00166,
+    "province_sum": {
+      "month": "2026-10",
+      "sum_of_published_provinces_m3": 24804726.0,
+      "canada_row_m3": 24807209.0,
+      "suppressed_regions": [
+        "Northwest Territories",
+        "Ontario"
+      ]
+    }
+  },
+  "last_refresh": "2027-01-02T02:07:47.081591+00:00",
+  "refresh_command": "python scripts/country_production/refresh_country_production.py --store-dir DIR",
+  "raw_files_note": "Raw files are kept as received under --store-dir with a receipt each; not in git"
+}
