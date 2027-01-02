@@ -24,6 +24,8 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import numbers
+import re
 import sys
 from functools import cache
 from pathlib import Path
@@ -59,6 +61,9 @@ import site_nav  # noqa: E402  (nav-spine helper, issue #850)
 from field_atlas.build_leases_sidecar import build_lease_payload  # noqa: E402
 from lower_tertiary.lifecycle_reference_date import reference_marker  # noqa: E402
 
+from worldenergydata.bsee.analysis.annual_duration_summary import (  # noqa: E402
+    _not_number,
+)
 from worldenergydata.common.fields_registry import load_fields  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[2] / "reports/lower_tertiary/lifecycle"
@@ -163,15 +168,30 @@ STATUS = {  # status -> (pill label, CSS hue var for the status pill)
 }
 
 
+_GATE_DATE = re.compile(r"(\d{4})(?:-(0[1-9]|1[0-2]))?")
+
+
 def _year(v):
-    """Parse 'YYYY' or 'YYYY-MM' -> decimal year (mid-month), or None."""
+    """Parse a gate date -> decimal year (mid-month), or None.
+
+    Accepts None, an integer year (Python or NumPy integer, not bool) or the
+    text 'YYYY' / 'YYYY-MM' (month 01-12). Anything else -- bool, float, NaN,
+    complex, date/datetime/timedelta (np.datetime64 and np.timedelta64 too),
+    masked values, padded or malformed text -- raises ValueError rather than
+    placing a gate at a guessed year.
+    """
     if v is None:
         return None
-    s = str(v)
-    if "-" in s:
-        y, m = s.split("-")[:2]
-        return int(y) + (int(m) - 0.5) / 12.0
-    return float(s)
+    # _not_number refuses bool and NumPy time scalars: np.timedelta64
+    # subclasses np.signedinteger, so it passes numbers.Integral.
+    if isinstance(v, numbers.Integral) and not _not_number(v):
+        return float(int(v))
+    m = _GATE_DATE.fullmatch(v) if isinstance(v, str) else None
+    if m is None:
+        raise ValueError(f"gate date must be YYYY or YYYY-MM, got {v!r}")
+    if m.group(2) is None:
+        return float(m.group(1))
+    return int(m.group(1)) + (int(m.group(2)) - 0.5) / 12.0
 
 
 def _pretty(v):
@@ -201,6 +221,91 @@ def _pretty(v):
 def _span_txt(a, b, label, extra=""):
     yrs = round(b - a)
     return f"{label} ~{yrs} yr{extra}"
+
+
+# Timeline span labels (issue 770, second read): the template centres each
+# label on its span, so two short adjacent spans can overprint. Labels are
+# placed in rows at the narrowest track width the template allows (``.tl``
+# min-width 760px): a pair kept apart there stays apart on any wider screen,
+# because the label pixels are fixed while the gap between centres grows.
+# Width per label = 10px monospace at ~0.62em per character, plus the
+# template's 6px padding each side; GAP is the clear space kept between.
+TL_MIN_PX = 760
+SPAN_CHAR_PX = 6.2
+SPAN_PAD_PX = 12
+SPAN_GAP_PX = 8
+
+
+def _place_rows(boxes: list[tuple[float, float]], gap: float) -> list[int]:
+    """Greedy rows for labels given as (centre px, half-width px), in order.
+
+    Each label takes the lowest row whose labels it clears by ``gap``.
+    """
+    rows: list[list[tuple[float, float]]] = []
+    out = []
+    for centre, half in boxes:
+        for r, labels in enumerate(rows):
+            if all(abs(centre - c) >= half + h + gap for c, h in labels):
+                break
+        else:
+            r = len(rows)
+            rows.append([])
+        rows[r].append((centre, half))
+        out.append(r)
+    return out
+
+
+def _track_px(year: float, start: float, end: float) -> float:
+    """Pixel position of ``year`` on the narrowest track (template ``pos``)."""
+    return (3 + ((year - start) / (end - start)) * 94) / 100 * TL_MIN_PX
+
+
+def _assign_span_rows(spans: list[dict], start: float, end: float) -> list[dict]:
+    """Give each span a ``row`` (0 = on the axis, 1+ = below the year ticks).
+
+    Inputs are built by ``facts_to_field`` from values ``_year`` has already
+    accepted (finite floats), so no further domain check is made here. Greedy:
+    each label, left to right, takes the lowest row whose labels it clears.
+    """
+    boxes = [
+        (
+            _track_px((s["from"] + s["to"]) / 2, start, end),
+            (len(s["txt"]) * SPAN_CHAR_PX + SPAN_PAD_PX) / 2,
+        )
+        for s in spans
+    ]
+    rows = _place_rows(boxes, SPAN_GAP_PX)
+    return [{**s, "row": r} for s, r in zip(spans, rows)]
+
+
+# Gate flags (second read, round 3): each flag is a 128px box centred on its
+# gate, title in 12px bold sans over the date in 11px monospace, so close gates
+# overprint when a long axis packs them together. Flags get rows the same way
+# as span labels, at the 760px track; row 1+ is raised FLAG_LIFT_PX per row on
+# a longer stem. Title width ~0.6em per character (12px bold sans; measured
+# about 5.9px in Edge on Windows and 7.0px in Chromium on Linux), date width
+# 0.62em of 11px; a title wider than the box wraps, so the box caps the width.
+FLAG_BOX_PX = 128
+FLAG_CHAR_PX = 7.2
+FLAG_DT_CHAR_PX = 6.9
+FLAG_GAP_PX = 8
+
+
+def _assign_flag_rows(gates: list[dict], start: float, end: float) -> list[dict]:
+    """Give each gate flag a ``row`` (0 = just above the axis, 1+ = raised).
+
+    Gates are placed left to right by year (ties keep their order); the
+    returned list keeps the input order. Inputs are the gates ``facts_to_field``
+    builds, whose years ``_year`` has already accepted.
+    """
+    order = sorted(range(len(gates)), key=lambda i: gates[i]["year"])
+    boxes = []
+    for i in order:
+        g = gates[i]
+        width = max(len(g["lab"]) * FLAG_CHAR_PX, len(g["dt"]) * FLAG_DT_CHAR_PX)
+        boxes.append((_track_px(g["year"], start, end), min(width, FLAG_BOX_PX) / 2))
+    rows = dict(zip(order, _place_rows(boxes, FLAG_GAP_PX)))
+    return [{**g, "row": rows[i]} for i, g in enumerate(gates)]
 
 
 def facts_to_field(
@@ -296,6 +401,19 @@ def facts_to_field(
             }
         )
 
+    if cop is not None:
+        # Issue 770: the projected cessation of production is the Abandon
+        # stage's gate. It is the facts' projection, not a filed date.
+        gates.append(
+            {
+                "year": cop,
+                "phase": "abandon",
+                "lab": "Projected COP",
+                "dt": str(g["projected_cop_year"]),
+                "kind": "sec",
+            }
+        )
+
     spans = []
     if disc is not None and fid is not None:
         spans.append(
@@ -318,6 +436,9 @@ def facts_to_field(
                 "txt": _span_txt(first, cop, "Operating life", " proj."),
             }
         )
+
+    spans = _assign_span_rows(spans, start, end)
+    gates = _assign_flag_rows(gates, start, end)
 
     metrics = []
     if f.get("water_depth_ft") is not None:
@@ -513,6 +634,14 @@ def build_index(fields: list[dict]) -> str:
 """
 
 
+# Projected COP 2053 is derived (2018 + 35), not a date Chevron states.
+BIG_FOOT_COP_SOURCE = (
+    "Projected COP 2053: Chevron's Nov 2018 first-oil release gives a projected "
+    "production life of 35 years (as reported by Offshore, 21 Nov 2018, and OGJ, "
+    "26 Nov 2018); Chevron FY2025 Form 10-K: remaining production life of more "
+    "than 20 years"
+)
+
 BIG_FOOT_FACTS = {
     "id": "big_foot",
     "name": "Big Foot",
@@ -539,11 +668,18 @@ BIG_FOOT_FACTS = {
         "incident": {"year": 2015, "label": "Tendon incident"},
         "first_oil": "2018-11",
         "data_through": "2024-12",
-        "projected_cop_year": 2038,
+        "projected_cop_year": 2053,
     },
+    "sources": [
+        "config/analysis/lower_tertiary/fields/big_foot.yml",
+        "Chevron public disclosures",
+        "BSEE",
+        BIG_FOOT_COP_SOURCE,
+    ],
     "provenance": (
         "Data: big_foot.yml + Chevron public disclosures + BSEE "
-        "(dates to be reconciled in #375)"
+        "(dates to be reconciled in #375) · Projected COP 2053 = first oil "
+        "2018 + Chevron's projected production life of 35 years"
     ),
 }
 

@@ -21,6 +21,9 @@ def _markers(field):
 
 def test_legacy_reference_is_not_today(builder, facts):
     facts["status"] = "producing"
+    # Flag row on axis 2015-2045 at 760 px: 2026.5 sits at 296.65 px, 35.7 from
+    # First oil (row 0, 90.8 needed) and 107.2 from FID (row 1, 108.8 needed:
+    # 50.4 + 14 x 7.2 / 2 + 8), so it takes row 2.
     assert _markers(builder.facts_to_field(facts)) == [
         {
             "year": 2026.5,
@@ -28,21 +31,29 @@ def test_legacy_reference_is_not_today(builder, facts):
             "lab": "Reference year",
             "dt": "2026.5",
             "kind": "nowmark",
+            "row": 2,
         }
     ]
 
 
+# Flag row: "As of" over a 10-character date is 69 px wide, so it needs
+# 32.4 + 34.5 + 8 = 74.9 px from First oil (260.93 px, row 0). Clear by:
+# 2028-01-01 71.44 (row 1), 2028-02-29 75.28 (row 0), 2028-07-02 83.35 (row 0),
+# 2027-03-01 51.48 (row 1), 2027-12-31 71.37 (row 1); row 1 holds only FID,
+# at least 122.8 px away where 92.9 is needed.
 @pytest.mark.parametrize(
-    "reference_date, expected_year",
+    "reference_date, expected_year, expected_row",
     [
-        ("2028-01-01", 2028.0),
-        ("2028-02-29", 2028 + 59 / 366),
-        ("2028-07-02", 2028.5),
-        ("2027-03-01", 2027 + 59 / 365),
-        ("2027-12-31", 2027 + 364 / 365),
+        ("2028-01-01", 2028.0, 1),
+        ("2028-02-29", 2028 + 59 / 366, 0),
+        ("2028-07-02", 2028.5, 0),
+        ("2027-03-01", 2027 + 59 / 365, 1),
+        ("2027-12-31", 2027 + 364 / 365, 1),
     ],
 )
-def test_explicit_date_survives_render(builder, facts, reference_date, expected_year):
+def test_explicit_date_survives_render(
+    builder, facts, reference_date, expected_year, expected_row
+):
     facts["status"] = "producing"
     original = deepcopy(facts)
     field = builder.facts_to_field(facts, reference_date=reference_date)
@@ -56,6 +67,7 @@ def test_explicit_date_survives_render(builder, facts, reference_date, expected_
         "lab": "As of",
         "dt": reference_date,
         "kind": "nowmark",
+        "row": expected_row,
     }
     assert payload == field == before_render
     assert facts == original
