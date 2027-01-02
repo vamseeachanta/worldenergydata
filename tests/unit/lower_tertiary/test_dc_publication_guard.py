@@ -4,6 +4,7 @@ Synthetic, offline fixtures only. Intensity previews stay exempt: they write
 only to a separate output and are never published.
 """
 
+import csv
 import datetime as dt
 import sys
 
@@ -16,8 +17,10 @@ from tests.unit.lower_tertiary.test_dc_provenance import (  # noqa: F401
     load_script,
     offline,
     patch_inputs,
+    publisher,
     remove_source_labels,
     synthetic_inputs,
+    write_rows,
 )
 
 SCRIPTS = REPO / "scripts" / "lower_tertiary"
@@ -141,3 +144,71 @@ def test_dataset_publisher_refuses_unlabelled_tables_before_staging(monkeypatch)
     monkeypatch.setattr(mod.tempfile, "mkdtemp", staged)
     with pytest.raises(ValueError, match="basis"):
         mod.main(["--dry-run"])
+
+
+@pytest.mark.parametrize("consumer", ["listing", "drilldown", "dataset"])
+@pytest.mark.parametrize("index,side", [(0, "v30"), (-1, "wed")])
+def test_each_present_vintage_needs_its_own_basis(
+    monkeypatch, synthetic_inputs, consumer, index, side  # noqa: F811
+):
+    rows = list(csv.DictReader(LABELLED_VINTAGE.splitlines()))
+    rows[index][f"basis_{side}"] = ""
+    write_rows(synthetic_inputs[2], rows)
+    if consumer == "dataset":
+        load = publisher(monkeypatch, synthetic_inputs).build_tables
+    else:
+        script, loader = {
+            "listing": ("build_wo_per_well_dc.py", "load_vintage_diff"),
+            "drilldown": ("build_dc_drilldown.py", "load_payload"),
+        }[consumer]
+        module = load_script(SCRIPTS / script)
+        patch_inputs(monkeypatch, module, synthetic_inputs)
+        load = getattr(module, loader)
+    with pytest.raises(ValueError, match=f"basis_{side}"):
+        load()
+
+
+@pytest.mark.parametrize("present,absent", [("v30", "wed"), ("wed", "v30")])
+@pytest.mark.parametrize("metric", ["drill", "compl"])
+def test_only_absent_vintage_can_have_blank_basis(present, absent, metric):
+    validate = load_script(SCRIPTS / "dc_provenance.py").validate_vintage_row
+    row = next(csv.DictReader(LABELLED_VINTAGE.splitlines()))
+    row["category"] = f"{present}_only"
+    row[f"basis_{absent}"] = ""
+    row[f"{metric}_{present}"] = np.int32(1)
+    row[f"{metric}_{absent}"] = np.int32(0)
+    validate(row)
+    row[f"{metric}_{absent}"] = np.int32(1)
+    with pytest.raises(ValueError, match="absent"):
+        validate(row)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"category": "unknown"},
+        {"category": "wed_only"},
+        {"category": "v30_only"},
+        {"category": None},
+        {"category": np.bool_(False)},
+        {"category": np.ma.masked},
+        {"category": float("nan")},
+        {"days_status": ""},
+        {"pnd_days": "-1"},
+        {"pnd_days": True},
+        {"basis": " mixed ", "basis_v30": " mixed ", "basis_wed": " mixed "},
+    ],
+)
+def test_invalid_vintage_provenance_refused(changes):
+    validate = load_script(SCRIPTS / "dc_provenance.py").validate_vintage_row
+    row = next(csv.DictReader(LABELLED_VINTAGE.splitlines()))
+    with pytest.raises(ValueError):
+        validate({**row, **changes})
+
+
+@pytest.mark.parametrize("column", ["category", "drill_v30", "compl_wed"])
+def test_incomplete_labelled_vintage_schema_refused(column):
+    validate = load_script(SCRIPTS / "dc_provenance.py").validate_vintage_row
+    row = next(csv.DictReader(LABELLED_VINTAGE.splitlines()))
+    with pytest.raises(ValueError, match=column):
+        validate({key: value for key, value in row.items() if key != column})
