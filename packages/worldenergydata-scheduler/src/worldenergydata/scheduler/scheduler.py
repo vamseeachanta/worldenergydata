@@ -7,6 +7,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Dict, Optional
 
+from worldenergydata.common.paths import is_link
 from worldenergydata.scheduler.alerting import AlertSender
 from worldenergydata.scheduler.config import (
     SchedulerConfig,
@@ -109,7 +110,7 @@ class DataScheduler:
         """Manually trigger a single job execution.
 
         Args:
-            job_name: Name of the registered job to run.
+            job_name: A string naming a registered job.
 
         Returns:
             JobResult from the execution.
@@ -117,7 +118,7 @@ class DataScheduler:
         Raises:
             ValueError: If the job is not registered.
         """
-        if job_name not in self._jobs:
+        if not isinstance(job_name, str) or job_name not in self._jobs:
             raise ValueError(
                 f"Job '{job_name}' is not registered. "
                 f"Available jobs: {list(self._jobs.keys())}"
@@ -141,15 +142,28 @@ class DataScheduler:
 
         job_cfg = dict(self._config.get_job_config(job_name) or {})
         job_cfg["_scheduler_repo_root"] = str(self._repo_root)
-        job_cfg["output_dir"] = str(job.resolve_output_dir(job_cfg))
+        output_dir = job.resolve_output_dir(job_cfg)
+        job_cfg["output_dir"] = str(output_dir)
 
         def _run() -> JobResult:
+            # Reject roots the snapshot cannot use before an adapter can
+            # replace payloads or advance freshness, including on retries.
+            if is_link(output_dir) or is_link(output_dir / "runs"):
+                now = datetime.now()
+                return JobResult(
+                    job_name,
+                    now,
+                    now,
+                    "failure",
+                    0,
+                    "Output and runs directories must not be symlinks or junctions",
+                    retryable=False,
+                )
             return job.run(config=job_cfg)
 
         result = self._retry_manager.run_with_retry(_run)
         if result.status == "success":
             try:
-                output_dir = Path(job_cfg["output_dir"])
                 snapshot = snapshot_outputs(output_dir)
                 interval = job_cfg.get("interval", "weekly")
                 # Advance live health only after the retained run is complete.

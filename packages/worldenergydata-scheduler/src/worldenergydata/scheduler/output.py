@@ -34,26 +34,44 @@ def _is_manifest_stage(path: Path) -> bool:
 
 
 def validate_output_dir(value: object) -> None:
-    """Reject ambiguous destinations instead of writing into the working directory."""
-    if not isinstance(value, (str, Path)) or not str(value).strip():
-        raise ValueError("output_dir must be a non-empty path")
+    """Accept a nonblank str or local Path without embedded NULs."""
+    if (
+        not isinstance(value, (str, Path))
+        or not str(value).strip()
+        or "\x00" in str(value)
+    ):
+        raise ValueError("output_dir must be a non-empty path without NULs")
 
 
 def resolve_output_dir(job_name: str, config: dict) -> Path:
     """Resolve configured paths, data-root overrides, or the module convention.
+
+    Accept a single-component job name and a dict with optional output_dir
+    and _scheduler_repo_root paths (nonblank str or Path without NULs).
+    Return an absolute path without following links so the job can check them.
 
     The convention and environment override follow the repository plan for
     issue #271. WED_DATA_ROOT remains supported as the existing data-root name.
     Explicit absolute paths win. Relative paths beginning with ``data`` are
     relocated below the data-root override; other paths use the repository root.
     """
+    if (
+        not isinstance(job_name, str)
+        or not job_name.strip()
+        or job_name in {".", ".."}
+        or any(char in job_name for char in "/\\\x00")
+    ):
+        raise ValueError("job_name must be a single nonblank path component")
+    if not isinstance(config, dict):
+        raise ValueError("expected scheduler config dict")
     source = (
         "eia" if job_name == "eia_us_refresh" else job_name.removesuffix("_refresh")
     )
     value = config.get("output_dir", Path("data") / "modules" / source)
     validate_output_dir(value)
     path = Path(value)
-    repo_root = Path(config.get("_scheduler_repo_root", Path.cwd()))
+    repo_root = config.get("_scheduler_repo_root", Path.cwd())
+    validate_output_dir(repo_root)
     if path.is_absolute():
         return path
     data_root = os.environ.get("WORLDENERGYDATA_DATA_DIR") or os.environ.get(
@@ -61,7 +79,7 @@ def resolve_output_dir(job_name: str, config: dict) -> Path:
     )
     if data_root and path.parts and path.parts[0] == "data":
         path = Path(data_root) / Path(*path.parts[1:])
-    return (repo_root / path).resolve()
+    return (Path(repo_root) / path).absolute()
 
 
 def current_output_files(output_dir: Path) -> Iterator[Path]:
