@@ -1,0 +1,14 @@
+- id: anp_budget
+  call: worldenergydata.brazil_anp.production.anp_client:_byte_budget
+  baseline: {max_bytes: 10}
+  parameter: max_bytes
+  accepted: [int32, int64]
+  exception: TypeError
+  match: max_bytes must be an integer
+- id: arps_months
+  call: tests.unit.production.forecast.test_decline_simulate:_simulate
+  baseline: {months: 12}
+  parameter: months
+  accepted: [int32, int64]
+  exception: ValueError
+  match: months must be a positive integer

@@ -1,0 +1,17 @@
+# $key selects a dependency from the reviewed JSON document.
+- id: bsee_well_status
+  call: worldenergydata.bsee.borehole_status:mcp_tool
+  fixture: tests/fixtures/mcp/bsee_well_status.json
+  dependencies:
+    rows: tests.unit.bsee.data.test_borehole_well_status:rows
+    source: $source
+  rel: 0
+  abs_tol: 0
+- id: bsee_field_reserves
+  call: worldenergydata.bsee.fieldreserves_loader:mcp_tool
+  fixture: tests/fixtures/mcp/bsee_field_reserves.json
+  dependencies:
+    history: tests.fixtures.generated_tests.builders:reserves_history
+    source: $source
+  rel: 0
+  abs_tol: 0

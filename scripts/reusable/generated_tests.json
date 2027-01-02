@@ -1,0 +1,9 @@
+{
+  "name": "generated_tests",
+  "need": "Use when a new loader, generator, download client or MCP tool needs repeatable offline regression tests.",
+  "replaces": "Hand-writing mutation hooks, digest checks, MCP fixture replay, byte-budget transports and numeric refusal matrices.",
+  "input": "Reviewed frozen_inputs.yml, mcp_tools.yml, download_clients.yml, numeric_columns.yml or numeric_inputs.yml plus referenced fixtures.",
+  "output": "A parametrized pytest module in a new test_*.py file.",
+  "example": "uv run --extra test python scripts/reusable/generated_tests.py mcp-parity tests/fixtures/generated_tests/mcp_tools.yml -o tests/test_generated_mcp.py --dry",
+  "minutes_saved_per_use": 20
+}
