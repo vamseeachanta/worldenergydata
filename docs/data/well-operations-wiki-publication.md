@@ -1,7 +1,7 @@
 # Well-operations wiki publication contract
 
-This contract proposes a destination for a generated insight bundle without
-modifying another repository. It implements the routing boundary from issue
+The dry run proposes a destination without modifying another repository.
+The explicit local writer uses the same routing boundary from issue
 #453, including its tightened decisions of 2026-06-08. The first supported public
 scope is `all-public-bsee-available-data-summary`. Actual publication remains
 pending an upstream bundle, authenticated review and reviewed destination writes.
@@ -70,7 +70,19 @@ It is not a replacement for the upstream YAML run manifest or JSONL history.
 Both YAML mappings encode values as JSON, preventing frontmatter-key injection.
 Source records and URLs are sorted so input enumeration order does not alter the
 plan. Unchanged input yields identical proposed bytes. Repeated planning does
-not create history or ledger events; applying or superseding writes is deferred.
+not create history or ledger events.
+
+## Reviewed local publication
+
+After independent review of both proposed files, call
+`publish_reviewed(bundle, wiki_root=root, reviewed_manifest_sha256=pin)`.
+Use the approved lowercase SHA-256 digest of the exact UTF-8 manifest. It pins
+the page path and digest too. The caller must authenticate that approval and
+provide exclusive access to a trusted checkout named `worldenergydata-wiki`
+via an absolute, symlink-free `Path`. The writer repeats the public gate,
+checks the digest and stages both files with rollback on replacement failure.
+An identical pair is left untouched. A partial or different pair is refused.
+No commit or push occurs. The current WAR snapshot alone remains ineligible.
 
 ## Review and refresh gates
 
@@ -95,8 +107,10 @@ the governing standardization issue #2975. SHA-256 digest syntax follows the
 agent data handling contract, Descriptor v1, 2026-09-14. There are no engineering
 equations, coefficients or numerical acceptance limits in this contract.
 
+## Continual improvement
+
 Later work must supply the upstream adapters, authenticated review and content
-scans, private destination resolution, safe write application, immutable run
+scans, private destination resolution, reviewed supersession, immutable run
 history, routing/promotion ledgers, freshness criteria, link validation and
 scheduled refresh. Synthetic tests demonstrate contract behavior; they do not
 establish provenance or redistribution rights for an actual dataset.

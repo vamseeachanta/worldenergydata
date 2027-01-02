@@ -3,7 +3,7 @@
 This is a source inspection of the committed repository, not a live-data or deployment audit.
 Scope: [issue 1083](https://github.com/vamseeachanta/worldenergydata/issues/1083).
 Initial source inspection: `7f645ac5844b25a79374f62fb0230ef1dbb4b143` on 2026-10-12.
-The report inventory reflects revision `0e2ab70659680fcd9db9d2500350ca4aa63edd12` on 2026-11-25.
+The 2026-11-25 inventory at `0e2ab70659680fcd9db9d2500350ca4aa63edd12` was updated on 2027-01-01 to include the drilling safety assessment.
 Capability provenance reconciliation: `dbce39011b8fc2eb45d92238f4820cd56c47d9d7` on 2026-10-21.
 It extends the module-level drawings in [BSEE architecture](bsee/bsee_architecture.puml)
 and [BSEE refresh flow](bsee/data-refresh-architecture/data-flow-diagram.md).
@@ -12,7 +12,7 @@ Double-colon suffixes identify symbols, with work IDs selecting entries in `SPEC
 Source line ranges outside Tables 3 and 4 belong to the initial inspection; use the named
 files and symbols when reading newer revisions.
 
-The tree contains **311 report HTML files and zero API capability HTML pages**,
+The tree contains **312 report HTML files and zero API capability HTML pages**,
 enumerated in [report-inventory.csv](report-inventory.csv).
 The former API capability directory was intentionally removed by
 [PR 1141](https://github.com/vamseeachanta/worldenergydata/pull/1141).
@@ -261,7 +261,7 @@ are not counted. Re-evaluate the builder and its gates when the tree changes.
 
 | Classification | HTML files |
 | --- | --- |
-| current | 272 |
+| current | 273 |
 | superseded | 0 |
 | unverified | 5 |
 | one-off | 3 |

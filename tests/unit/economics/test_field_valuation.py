@@ -14,6 +14,7 @@ from worldenergydata.economics.field_valuation import (
     internal_rate_of_return,
     mid_year_npv,
     modified_hyperbolic_rate,
+    payback_years,
     programme_rate,
     ramp_plateau_decline,
     single_well_response,
@@ -255,3 +256,31 @@ def test_fraction_scalars_give_float_profiles_and_tax():
     assert cash.tax.tolist() == [3]
     assert well.tolist() == [1, 2]
     assert hub.sum() == pytest.approx(2)
+
+
+def test_payback_interpolates_inside_the_recovery_year():
+    # Cumulative -100, -40, +20: the 40 left after year 1 is recovered at
+    # 60 a year, so payback is 2 + 40/60 years from the start of year 0.
+    assert payback_years([-100, 60, 60]) == pytest.approx(2 + 40 / 60, abs=1e-12)
+    # Recovered exactly at the end of year 2 (t = 3).
+    assert payback_years([-100, 50, 50]) == pytest.approx(3.0, abs=1e-12)
+    # Two spend years: cumulative -50, -100, -20, +60 gives 3 + 20/80.
+    assert payback_years([-50, -50, 80, 80]) == pytest.approx(3.25, abs=1e-12)
+
+
+def test_payback_reports_the_first_recovery_and_none_when_never_recovered():
+    # Late abandonment turns the cumulative negative again after year 2;
+    # the first recovery is still the payback.
+    assert payback_years([-100, 60, 60, -50]) == pytest.approx(2 + 40 / 60)
+    assert payback_years([-100, 30, 30]) is None
+    # Nothing to recover: no cumulative below zero.
+    assert payback_years([10, 10]) == 0.0
+    assert payback_years([]) is None
+    assert payback_years([0.0, 0.0]) is None
+
+
+def test_payback_refuses_missing_years_and_a_table():
+    with pytest.raises(ValueError, match=r"cash_flow\[1\]"):
+        payback_years([-100, np.nan, 60])
+    with pytest.raises(ValueError, match="one year per entry"):
+        payback_years([[-100, 60], [60, 60]])

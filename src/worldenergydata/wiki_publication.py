@@ -1,10 +1,10 @@
 # ABOUTME: Fail-closed well-operations wiki routing and dry-run contract.
-"""Issue #453 publication boundary, independent of analysis and filesystem I/O.
+"""Issue #453 dry-run routing and explicit reviewed public wiki writes.
 
 Policy source: issue #453, tightened decisions dated 2026-06-08, items
 1–5 and 7. Reviews and safety outcomes here are caller-supplied evidence
 claims. This contract does not authenticate approvals or execute safety scans.
-Only a subsequent reviewed publisher may act on a proposed route.
+Only publish_reviewed performs filesystem writes.
 """
 
 from __future__ import annotations
@@ -15,7 +15,10 @@ import re
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 from enum import Enum
+from pathlib import Path
 from urllib.parse import urlsplit
+
+from worldenergydata.common.artifact_snapshot import build_artifacts, publish_artifacts
 
 
 class Target(str, Enum):
@@ -148,6 +151,7 @@ def _review(value: object, target: Target) -> bool:
 
 
 def _complete_bundle(bundle: Bundle) -> bool:
+    """Check a Bundle's scalar text, dates, limitations and source inventory."""
     if not all(
         _text(getattr(bundle, name))
         for name in (
@@ -158,6 +162,8 @@ def _complete_bundle(bundle: Bundle) -> bool:
             "title",
             "findings",
             "scope",
+            "content_kind",
+            "safety_status",
         )
     ):
         return False
@@ -367,3 +373,48 @@ def plan_publication(bundle: Bundle) -> PublicationPlan:
             ),
         ),
     )
+
+
+def publish_reviewed(
+    bundle: Bundle, *, wiki_root: Path, reviewed_manifest_sha256: str
+) -> None:
+    """Install a public Bundle in a trusted, exclusively held local checkout.
+
+    Supply an absolute, symlink-free Path named worldenergydata-wiki and the
+    lowercase SHA-256 hex digest of the independently reviewed UTF-8 sidecar.
+    The sidecar binds the page path and bytes. The caller authenticates review
+    and checkout identity. Identical pairs are a no-op. Conflicts require review.
+    """
+    plan = plan_publication(bundle)
+    if plan.decision.target is not Target.PUBLIC:
+        raise ValueError("Publication requires an eligible public bundle")
+    page, manifest = plan.writes
+    manifest_bytes = manifest.content.encode("utf-8")
+    digest = hashlib.sha256(manifest_bytes).hexdigest()
+    if not _text(reviewed_manifest_sha256) or reviewed_manifest_sha256 != digest:
+        raise ValueError("Publication differs from reviewed manifest")
+    if (
+        not isinstance(wiki_root, Path)
+        or not wiki_root.is_absolute()
+        or wiki_root.name != page.repository
+        or not wiki_root.is_dir()
+    ):
+        raise ValueError("Expected an existing absolute public wiki root")
+
+    targets = {"manifest": wiki_root / manifest.path, "page": wiki_root / page.path}
+    if any(path.resolve() != path for path in targets.values()):
+        raise ValueError("Wiki paths must not traverse links")
+    contents = {"manifest": manifest_bytes, "page": page.content.encode("utf-8")}
+    if any(path.exists() for path in targets.values()):
+        if all(
+            path.is_file() and path.read_bytes() == contents[key]
+            for key, path in targets.items()
+        ):
+            return
+        raise FileExistsError("Existing wiki pair is incomplete or differs")
+
+    def render(_inputs, stage):
+        for key, data in contents.items():
+            stage.write(key, data)
+
+    publish_artifacts(build_artifacts({}, targets, render), targets)

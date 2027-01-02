@@ -416,3 +416,35 @@ def internal_rate_of_return(
     if not np.any(np.asarray(cash_flow, dtype=float)):
         return None
     return float(brentq(lambda r: mid_year_npv(cash_flow, r), low, high))
+
+
+def payback_years(cash_flow) -> float | None:
+    """Undiscounted payback: years from the start of year 0 to recover the spend.
+
+    Each year's flow is taken as spread evenly over that year, so the
+    recovery year is interpolated linearly: payback is ``k + (-C[k-1]) /
+    cash_flow[k]`` where ``C`` is the cumulative flow and year ``k`` is the
+    first year whose end cumulative is not negative after a negative one.
+    This is the first recovery: late spend such as abandonment can turn the
+    cumulative negative again, which this figure does not show. No
+    discounting is applied.
+
+    Returns 0.0 when the cumulative is never negative, and None when the
+    stream is empty or all zero, or the spend is not recovered by its end.
+    """
+    flows = _require_finite_array("cash_flow", cash_flow)
+    if flows.ndim != 1:
+        raise ValueError(
+            f"cash_flow must hold one year per entry (1-D), got {flows.ndim}-D"
+        )
+    if not np.any(flows):
+        return None
+    cumulative = np.cumsum(flows)
+    if not np.any(cumulative < 0):
+        return 0.0
+    first_negative = int(np.flatnonzero(cumulative < 0)[0])
+    later = np.flatnonzero(cumulative[first_negative:] >= 0)
+    if not len(later):
+        return None
+    k = first_negative + int(later[0])
+    return float(k + (-cumulative[k - 1]) / flows[k])
