@@ -1,4 +1,4 @@
-"""Issue 420 acceptance item: the committed intervention HSE memos pass the checker.
+"""Issue 420 acceptance item: the committed HSE memos pass the checker.
 
 Each memo is copied alone into a temporary report directory and scanned with the
 operator list in ``data/modules/bsee/`` and this repository's
@@ -22,6 +22,7 @@ CHECKER = ROOT / "scripts/legal/check-operator-aggregation.sh"
 LOCAL_LIST = ROOT / ".legal-deny-list.yaml"
 
 MEMOS = {
+    "drilling": ROOT / "reports/hse/drilling-hse-patterns-2026-10-22.md",
     # Phase 0 exploration report; the Phase 1A pattern memo it defers is not written.
     "phase-0": ROOT / "reports/hse/intervention-hse-patterns-2026-05-18.md",
     "phase-1b": ROOT / "docs/analysis/bsee/intervention-hse-phase1b.md",
