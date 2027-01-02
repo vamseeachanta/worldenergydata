@@ -41,6 +41,24 @@ An unknown deduction keeps the previous subtotal in `value_after` and leaves
 `strict_scope_usd_per_kw` as `not established` on the final row. Only the
 final row reports the strict result. Round after all calculations.
 
+The strict result requires a named step for lease price, construction financing
+and decommissioning. IRENA also requires transmission evidence. The converter
+compares the figure identifier and every step name after Unicode NFKC
+normalization, ignoring case and keeping only letters and digits, so spaces,
+tabs, hyphens and underscores never make two names differ. It rejects names
+with unprintable characters or without any letter or digit. Omitting a step
+leaves the strict result unresolved. An unsourced step with a missing, null,
+NaN or blank label appears as `not established` and keeps the subtotal.
+Every other step needs a usable name. A name that starts with `lease`,
+`constructionfinanc`, `decommission` or `transmission` after that
+normalization counts as that scope category, because NREL names the same
+fixed-bottom costs "Construction financing" and "Decommissioning" on slide 37
+and "Construction finance" and "Decommissioning bond" on slide 65 (240 and
+145 USD/kW on both). The converter rejects a second step in the same category,
+such as `LeasePrice` after `Lease price` or `Construction finance` after
+`Construction financing`, before applying the adjustment, and stops before
+writing the CSV.
+
 ## 2. IRENA yearly series: `irena_offshore_installed_cost_2010_2025_usd2025.csv`
 
 IRENA published *Renewable power generation costs in 2025* in July 2026. Offshore
@@ -158,3 +176,8 @@ The same rule leaves less than 1 % in every year from 2014 to 2025.
 Rebuild `us_wind_capacity_gap_by_year.csv` and `us_wind_capacity_gap_projects.csv`
 with `python -m worldenergydata.wind.capacity_gap EIA_DIR data/modules/wind`, where `EIA_DIR`
 holds the EIA files named in the JSON record.
+
+## Continual improvement
+
+Revisit the unresolved costs when BVG publishes a lease breakdown or IRENA
+publishes separate scope amounts for the same group of projects.

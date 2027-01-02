@@ -15,8 +15,13 @@ standard library is used, and nothing is fetched.
 import csv
 import json
 import sys
-from math import isfinite
+from decimal import Decimal
+from math import isfinite, isnan
+from numbers import Integral, Real
 from pathlib import Path
+from unicodedata import normalize
+
+from worldenergydata.wiki_publication import _text as _valid_text
 
 INPUTS_FILE = "offshore_wind_cost_basis_inputs.json"
 OUTPUT_FILE = "offshore_wind_cost_basis_2024usd.csv"
@@ -41,18 +46,59 @@ class BasisError(ValueError):
 
 
 def _number(raw, label: str, *, allow_zero: bool = False) -> float:
-    try:
-        value = float(raw)
-    except (TypeError, ValueError) as exc:
-        raise BasisError(f"invalid {label}") from exc
+    """Accept finite positive reals, decimals or numeric text, plus zero if requested.
+
+    The label must be nonblank text and allow_zero a Python bool. NumPy integer
+    and float scalars are valid. Check the dtype before conversion because a
+    NumPy duration can also be an integer.
+    """
+    if not _valid_text(label) or not isinstance(allow_zero, bool):
+        raise BasisError("invalid number options")
     if (
         isinstance(raw, bool)
-        or not isfinite(value)
-        or value < 0
-        or (not allow_zero and value == 0)
+        or not isinstance(raw, (Real, Decimal, str))
+        or getattr(getattr(raw, "dtype", None), "kind", "f") not in "iuf"
     ):
         raise BasisError(f"invalid {label}")
+    try:
+        value = float(raw)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise BasisError(f"invalid {label}") from exc
+    if not isfinite(value) or value < 0 or (not allow_zero and value == 0):
+        raise BasisError(f"invalid {label}")
     return value
+
+
+def _key(text: str) -> str:
+    """Matching key for valid text: NFKC, casefolded, letters and digits only.
+
+    Spaces, tabs, hyphens and underscores therefore never make two names
+    differ. Return "" for unprintable text or text without letters or digits.
+    """
+    text = "".join(normalize("NFKC", text).split())
+    if not text.isprintable():
+        return ""
+    return "".join(c for c in text.casefold() if c.isalnum())
+
+
+# Strict-scope categories by key prefix. NREL's ATB slides name the same
+# fixed-bottom costs "Construction financing" and "Decommissioning" (slide 37)
+# and "Construction finance" and "Decommissioning bond" (slide 65), so a
+# category is matched by its stem, not by one spelling.
+SCOPE_STEMS = {
+    "lease": "leaseprice",
+    "constructionfinanc": "constructionfinancing",
+    "decommission": "decommissioning",
+    "transmission": "transmissionassets",
+}
+
+
+def _category(name: str) -> str:
+    """Strict-scope category of a ``_key`` name, or the name itself."""
+    for stem, category in SCOPE_STEMS.items():
+        if name.startswith(stem):
+            return category
+    return name
 
 
 def _row(fig, step, kind, item, input_value, factor, value, unit, source, note):
@@ -74,13 +120,51 @@ def _row(fig, step, kind, item, input_value, factor, value, unit, source, note):
 
 
 def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dict]:
-    """Return the rows (one per step) that carry one figure to the target basis."""
+    """Convert a per-kW or per-MW figure to USD/kW using the four input dictionaries.
+
+    Years are positive integers. Costs, indices and rates must be positive,
+    adjustments nonnegative (see ``_number``). Identifiers, labels and sources
+    are nonblank UTF-8 text; the identifier must be printable apart from
+    whitespace. Identifiers and scope names are compared with ``_key``, so case,
+    whitespace and punctuation never make them differ. A scope name that
+    starts with a ``SCOPE_STEMS`` stem counts as that category. Each scope
+    step needs a distinct category unless it reports missing evidence.
+    Unidentified unsourced steps retain the subtotal and never establish a
+    strict cost.
+    """
+    if not all(isinstance(arg, dict) for arg in (fig, target, indices, fx)):
+        raise BasisError("expected figure, target, price indices and exchange rates")
+    if not all(
+        _valid_text(fig.get(key)) for key in ("id", "label", "currency", "unit")
+    ):
+        raise BasisError("invalid figure identity or units")
+    # A variant spelling of the IRENA identifier must not skip its
+    # transmission evidence.
+    figure_key = _key(fig["id"])
+    if not figure_key:
+        raise BasisError("invalid figure identity or units")
+    if not isinstance(fig.get("scope_steps"), (list, tuple)):
+        raise BasisError("expected a list of scope steps")
+    for record in (fig, *fig["scope_steps"]):
+        if not isinstance(record, dict) or not _valid_text(record.get("source")):
+            raise BasisError(f"missing source in {fig['id']}")
+        note = record.get("note", "")
+        if not isinstance(note, str) or (note and not _valid_text(note)):
+            raise BasisError(f"invalid note in {fig['id']}")
     rows = []
     value = _number(fig["value"], "cost")
     unit = fig["unit"]
     currency = fig["currency"]
-    if target["currency"] != "USD" or unit not in (f"{currency}/kW", f"{currency}/MW"):
+    if (
+        not _valid_text(target.get("currency"))
+        or target["currency"] != "USD"
+        or unit not in (f"{currency}/kW", f"{currency}/MW")
+    ):
         raise BasisError(f"unsupported basis for {fig['id']}")
+    for year in (fig["price_year"], target["price_year"]):
+        if not isinstance(year, Integral):
+            raise BasisError("invalid price year")
+        _number(year, "price year")
     step = 0
     rows.append(
         _row(
@@ -96,9 +180,36 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
             fig.get("note", ""),
         )
     )
+    required = {"leaseprice", "constructionfinancing", "decommissioning"}
+    if figure_key == "irenaglobal2024":
+        required.add("transmissionassets")
+    seen = set()
     for item in fig["scope_steps"]:
+        action = item.get("action")
+        if not _valid_text(action):
+            raise BasisError(f"invalid scope action in {fig['id']}")
+        label = item.get("item")
+        if _valid_text(label):
+            name = _key(label)
+            if not name or name == _key(UNKNOWN):
+                raise BasisError(f"invalid scope item in {fig['id']}")
+            name = _category(name)
+            if name in seen:
+                raise BasisError(f"duplicate scope item {name!r} in {fig['id']}")
+            seen.add(name)
+        elif action == "unsourced" and (
+            label is None
+            or (isinstance(label, str) and not label.strip())
+            or (
+                isinstance(label, Real)
+                and not isinstance(label, Integral)
+                and isnan(label)
+            )
+        ):
+            label = UNKNOWN
+        else:
+            raise BasisError(f"missing or invalid scope item in {fig['id']}")
         step += 1
-        action = item["action"]
         if action in ("remove", "add"):
             before = value
             amount = _number(item["value"], "scope amount", allow_zero=True)
@@ -119,7 +230,7 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
                 fig,
                 step,
                 f"scope_{action}",
-                item["item"],
+                label,
                 amount,
                 factor,
                 value,
@@ -148,7 +259,12 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
         )
     if fig["price_year"] != target["price_year"]:
         index = indices.get(currency)
-        if not index:
+        if (
+            not isinstance(index, dict)
+            or not isinstance(index.get("values"), dict)
+            or not _valid_text(index.get("name"))
+            or not _valid_text(index.get("source"))
+        ):
             raise BasisError(
                 f"no price index for {currency}; {fig['id']} stays unconverted"
             )
@@ -192,7 +308,12 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
         )
     if currency != target["currency"]:
         rate = fx.get(currency)
-        if not rate or rate["year"] != target["price_year"]:
+        if (
+            not isinstance(rate, dict)
+            or not _valid_text(rate.get("source"))
+            or not isinstance(rate.get("year"), Integral)
+            or _number(rate["year"], "exchange rate year") != target["price_year"]
+        ):
             raise BasisError(f"no {target['price_year']} exchange rate for {currency}")
         units_per_usd = _number(rate["units_per_usd"], "exchange rate")
         step += 1
@@ -212,7 +333,9 @@ def convert_figure(fig: dict, target: dict, indices: dict, fx: dict) -> list[dic
                 "divide by units of currency per USD",
             )
         )
-    unresolved = any(r["kind"] == "scope_unsourced" for r in rows)
+    unresolved = not required.issubset(seen) or any(
+        r["kind"] == "scope_unsourced" for r in rows
+    )
     rows[-1]["strict_scope_usd_per_kw"] = UNKNOWN if unresolved else value
     return rows
 
