@@ -10542,6 +10542,7 @@ dependencies = [
     { name = "numpy", version = "2.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "scipy", version = "1.15.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "scipy", version = "1.17.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "sympy" },
     { name = "worldenergydata-core" },
 ]
 
@@ -10549,6 +10550,7 @@ dependencies = [
 requires-dist = [
     { name = "numpy", specifier = ">=2.2.6,<3.0" },
     { name = "scipy", specifier = ">=1.11.0,<2.0" },
+    { name = "sympy", specifier = ">=1.14,<2" },
     { name = "worldenergydata-core", editable = "packages/worldenergydata-core" },
 ]
 
