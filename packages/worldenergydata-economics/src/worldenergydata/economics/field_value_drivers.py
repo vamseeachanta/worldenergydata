@@ -24,6 +24,10 @@ Limits
   on the other's value. Pairs containing a driver that alone turns the NPV
   negative at either end are left out. These tests do not search for an
   interior minimum of NPV between the discount-rate ends.
+* Whether an end or a pair of ends turns the NPV negative is decided in
+  exact rational arithmetic from the decimal inputs, so an end that lands
+  exactly on its break-even (NPV 0) is not negative. The NPV reported for a
+  pair is the floating-point one.
 * Scaling production keeps opex, capex and abandonment fixed: no cost per
   barrel is implied.
 * The NPV is affine in each profile factor and in the tax rate. Using the
@@ -290,20 +294,26 @@ def discount_rate_roots(cash_flow) -> tuple[float, ...]:
     return _distinct_rates([Rational(str(value)) for value in cash_flow])
 
 
-def _case_break_evens(
-    case: FieldCase,
-) -> tuple[dict[str, float | None], tuple[float, ...]]:
-    """Solve all drivers for a FieldCase already validated by field_npv.
+def _exact(value) -> Rational:
+    """Exact rational of a validated real input, from its decimal text."""
+    return Rational(str(value))
 
-    Even rounding a single revenue or deduction to float can remove a
-    repeated root, introduce a slope or move a tax root outside [0, 1].
+
+def _exact_flows(case: FieldCase, settings: Mapping | None = None) -> dict:
+    """Exact cash-flow parts of a FieldCase already validated by field_npv.
+
+    *settings* maps drivers to the inputs already checked by value_drivers:
+    a profile factor or a tax or discount rate. Each decimal input is exact,
+    so the NPV sign at an end does not depend on float rounding.
     """
+    settings = settings or {}
+    factors = {d: _exact(settings.get(d, 1)) for d in PROFILE_DRIVERS}
     profiles = {
-        name: [Rational(str(value)) for value in getattr(case, field)]
+        name: [factors[name] * _exact(value) for value in getattr(case, field)]
         for name, field in _FIELD.items()
     }
-    tax = Rational(str(case.tax_rate))
-    expensed = Rational(str(case.expensed_fraction))
+    tax = _exact(settings.get("tax_rate", case.tax_rate))
+    expensed = _exact(case.expensed_fraction)
     years = int(case.amortisation_years)
     capex = profiles["capex"]
     # Straight-line deductions start in the spend year. Deduct any remaining
@@ -320,17 +330,49 @@ def _case_break_evens(
         margin = revenue[i] - profiles["opex"][i] - profiles["abandonment"][i]
         taxable.append(margin - deductions[i])
         net.append(margin - cost - tax * taxable[i])
+    y = 1 + _exact(settings.get("discount_rate", case.discount_rate))
+    return dict(
+        profiles=profiles,
+        tax=tax,
+        deductions=deductions,
+        revenue=revenue,
+        taxable=taxable,
+        net=net,
+        y=y,
+    )
+
+
+def _numerator(flows: list[Rational], y: Rational) -> Rational:
+    """Mid-year NPV times the positive y**(n - 0.5 + offset), by Horner's rule."""
+    total = Rational(0)
+    for flow in flows:
+        total = total * y + flow
+    return total
+
+
+def _is_negative(case: FieldCase, settings: Mapping) -> bool:
+    """Whether the exact NPV at *settings* is below zero (zero is not)."""
+    parts = _exact_flows(case, settings)
+    return _numerator(parts["net"], parts["y"]) < 0
+
+
+def _case_break_evens(
+    case: FieldCase,
+) -> tuple[dict[str, float | None], tuple[float, ...]]:
+    """Solve all drivers for a FieldCase already validated by field_npv.
+
+    Even rounding a single revenue or deduction to float can remove a
+    repeated root, introduce a slope or move a tax root outside [0, 1].
+    """
+    parts = _exact_flows(case)
+    profiles, tax, y = parts["profiles"], parts["tax"], parts["y"]
+    capex, deductions = profiles["capex"], parts["deductions"]
+    revenue, taxable, net = parts["revenue"], parts["taxable"], parts["net"]
 
     # At fixed discount rate, the positive mid-year and offset multiplier
-    # cancels in the ratio of the NPV to its slope. Use the same polynomial
-    # as _distinct_rates, evaluated by Horner's rule.
-    y = 1 + Rational(str(case.discount_rate))
-
+    # cancels in the ratio of the NPV to its slope.
     def numerator(flows: list[Rational]) -> Rational:
-        total = Rational(0)
-        for flow in flows:
-            total = total * y + flow
-        return total
+        return _numerator(flows, y)
 
     base = numerator(net)
     revenue_slope = (1 - tax) * numerator(revenue)
@@ -423,12 +465,13 @@ def value_drivers(
         return sorted(rows, key=lambda row: row.swing_usd_million, reverse=True)
 
     swings = {row.driver: row for row in (user if ranges else equal)}
-    ends, worst = {}, {}
-    for driver, row in swings.items():
-        ends[driver] = (row.low_input, row.high_input)
-        worst[driver] = min(row.npv_low_usd_million, row.npv_high_usd_million)
+    ends = {d: (row.low_input, row.high_input) for d, row in swings.items()}
     candidates = [d for d in DRIVERS if d in ends]
-    single_negative = [d for d in candidates if worst[d] < 0]
+    # Signs come from exact arithmetic: an end on its break-even has NPV 0,
+    # not the float rounding of it, and is not negative.
+    single_negative = [
+        d for d in candidates if any(_is_negative(case, {d: end}) for end in ends[d])
+    ]
 
     pairs = []
     for first, second in combinations(candidates, 2):
@@ -439,8 +482,10 @@ def value_drivers(
         lowest = None
         for a in ends[first]:
             for b in ends[second]:
+                if not _is_negative(case, {first: a, second: b}):
+                    continue
                 npv = field_npv(_with(_with(case, first, a), second, b))
-                if npv < 0 and (lowest is None or npv < lowest[2]):
+                if lowest is None or npv < lowest[2]:
                     lowest = (a, b, npv)
         if lowest is not None:
             pairs.append(NegativePair(first, second, *lowest))

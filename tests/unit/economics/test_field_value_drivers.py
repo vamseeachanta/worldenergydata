@@ -529,3 +529,55 @@ def test_missing_case_is_refused_by_name(evaluate):
 def test_scalar_array_is_not_a_range():
     with pytest.raises(ValueError, match="price range"):
         value_drivers(_case(), ranges={"price": np.array(0.8)})
+
+
+def _zero_at_price_end_case():
+    # 21 % tax, all capex expensed: at price factor 0.8 the net flows are
+    # -15.8 and 17.38 = 1.1 x 15.8, so the NPV at 10 % is exactly 0.
+    return FieldCase([0, 1], [0, 27.5], [0, 0], [20, 0], [0, 0], 0.21, 1, 1, 0.10)
+
+
+def test_end_exactly_on_break_even_is_not_negative_and_keeps_its_pairs():
+    case = _zero_at_price_end_case()
+    result = value_drivers(
+        case, ranges={"price": (0.8, 1.2), "discount_rate": (0.08, 0.12)}
+    )
+    assert result.break_even["price"] == pytest.approx(0.8, rel=1e-12)
+    assert result.single_negative == []
+    # By hand at 12 %: (-15.8 + 17.38 / 1.12) / 1.12 ** 0.5 = -0.266600.
+    expected = (-15.8 + 17.38 / 1.12) / 1.12**0.5
+    assert expected == pytest.approx(-0.266600, abs=5e-7)
+    [pair] = result.negative_pairs
+    assert (pair.first, pair.second) == ("price", "discount_rate")
+    assert (pair.first_value, pair.second_value) == (0.8, 0.12)
+    assert pair.npv_usd_million == pytest.approx(expected, rel=1e-12)
+
+
+def test_full_tax_at_zero_discount_is_zero_not_negative_for_every_driver():
+    # At 100 % tax net = deductions - capex, which sums to exactly 0
+    # undiscounted for every profile factor; the float NPVs are about 1e-14.
+    result = value_drivers(_case(tax_rate=1.0, discount_rate=0.0))
+    assert result.base_npv_usd_million == pytest.approx(0.0, abs=1e-12)
+    assert result.single_negative == []
+    assert result.negative_pairs == []
+
+
+def test_exact_zero_end_with_numpy_int32_and_float32_inputs():
+    case = FieldCase(
+        np.array([0, 1], dtype=np.int32),
+        [np.int32(0), np.float64(27.5)],
+        [0, 0],
+        np.array([20, 0], dtype=np.int32),
+        [0, 0],
+        np.float64(0.21),
+        np.int32(1),
+        np.int32(1),
+        np.float64(0.10),
+    )
+    result = value_drivers(
+        case, ranges={"price": (0.8, 1.2), "discount_rate": (0.08, 0.12)}
+    )
+    assert result.single_negative == []
+    assert [(p.first, p.second) for p in result.negative_pairs] == [
+        ("price", "discount_rate")
+    ]
