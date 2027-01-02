@@ -46,6 +46,9 @@ STRUCTURE_CONCEPT = {
 
 # BSEE platform field dictionary, including codes outside the tree crosswalk.
 _STRUCTURE_CODES = set(STRUCTURE_CONCEPT) | {"MOPU", "SSANC", "SSMNF", "SSTMP", "UCOMP"}
+# The field dictionary gives 01-JAN-1947 as the earliest install and removal date, but the
+# published file holds an earlier install (WC 45 A, FIXED, 1/1/1942, removed 8/5/2013), so
+# only the cutoff is held to 1947; row dates may be earlier.
 _FIRST_INSTALL = date(1947, 1, 1)
 
 _INCIDENT_COLUMNS = ("DATE_OCCURRED", "AREA_BLOCK")
@@ -174,8 +177,10 @@ def facility_years_by_type(structures: pd.DataFrame, through: str) -> pd.DataFra
     """Sum standing days from January 1 through the supplied date, inclusive.
 
     Supply one row per structure with a BSEE STRUC_TYPE_CODE and text
-    INSTALL_DATE and REMOVAL_DATE. Dates including through are M/D/YYYY
-    from 1/1/1947 through today. Preserve blank fields as empty strings.
+    INSTALL_DATE and REMOVAL_DATE. All dates are M/D/YYYY text no later than
+    today; through must also be on or after 1/1/1947, while install and
+    removal dates may be earlier (the file holds a 1942 install). Preserve
+    blank fields as empty strings.
     Blank installation dates count only toward missing_install across the
     input. Blank removals assume the structure stands through the cutoff.
 
@@ -214,8 +219,8 @@ def facility_years_by_type(structures: pd.DataFrame, through: str) -> pd.DataFra
                 day = datetime.strptime(value.strip(), fmt).date()
             except ValueError as exc:
                 raise ValueError(f"invalid {column}") from exc
-            if not _FIRST_INSTALL <= day <= today:
-                raise ValueError(f"{column} outside the BSEE date range")
+            if day > today:
+                raise ValueError(f"{column} is after today")
             dates.append(day)
         start, end = dates
         if start is None:

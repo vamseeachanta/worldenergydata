@@ -66,7 +66,15 @@ Unknown reasons: 440 no standing structure on the block, 4 mixed types, 3 no blo
 Pass one row per structure from the platform file above to
 `facility_years_by_type(structures, through)`. Read the three required columns
 as text with `keep_default_na=False` to preserve blanks. Use an M/D/YYYY
-cutoff within the snapshot's coverage. For a complete year use December 31.
+cutoff from 1/1/1947 through today. For a complete year use December 31.
+
+The BSEE field dictionary gives 01-JAN-1947 as the earliest `INSTALL_DATE` and
+`REMOVAL_DATE`, but the published file holds one earlier install: WC 45,
+structure A, `FIXED`, installed 1/1/1942 and removed 8/5/2013 (file of
+2 Jan 2027, SHA-256 beginning `58e1c863`). Install and removal dates are
+therefore accepted before 1947; only dates after today are refused. On that
+file the function gives 1,271,509 dry days for 2010 and, for 2025, 498,240 dry,
+6,613 wet and 730 other days, with no missing install date.
 
 For each `STRUC_TYPE_CODE`, the calculation uses the same inferred tree type
 as the join. It counts both `INSTALL_DATE` and `REMOVAL_DATE` within the window
