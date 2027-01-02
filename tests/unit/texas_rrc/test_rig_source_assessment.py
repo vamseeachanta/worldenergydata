@@ -37,7 +37,11 @@ PERMITTED_CONTRACTOR_FIELDS = {
 # pass as the contractor. OPERATOR_NO is the filing operator (Packet Data,
 # PDF page 5); FRMR_OPERATOR_NAME is on PDF page 6.
 REQUIRED_OPERATOR_FIELDS = {
-    "drilling_permits": {"DA-OPERATOR-NUMBER", "DA-OPERATOR-NAME"},
+    "drilling_permits": {
+        "DA-OPERATOR-NUMBER",
+        "DA-OPERATOR-NAME",
+        "DA-PERMIT-OPERATOR-NUMBER",
+    },
     "completion_data": {"OPERATOR_NO", "FRMR_OPERATOR_NAME"},
 }
 CATALOG = (
@@ -237,3 +241,19 @@ def test_html_matches_record(record):
             assert name in page
     for item in record["still_open"]:
         assert item in page
+
+
+def test_permit_operator_numbers_are_distinct(record):
+    permits = next(
+        s for s in record["sources"] if s["source_family"] == "drilling_permits"
+    )
+    evidence = permits["rig_identity"]["evidence"]
+    assert (
+        "DA-OPERATOR-NUMBER and DA-OPERATOR-NAME are reported on Form W-1 "
+        "(OGA049M, PDF page 14)" in evidence
+    )
+    assert (
+        "DA-PERMIT-OPERATOR-NUMBER is approved by the RRC for the permit "
+        "and can differ from the reported number (OGA049M, PDF page 29)" in evidence
+    )
+    assert evidence in html.unescape(PAGE.read_text(encoding="utf-8"))

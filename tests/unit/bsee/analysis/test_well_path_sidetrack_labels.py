@@ -56,8 +56,7 @@ def test_missing_row_never_borrows_a_sibling_suffix(pipe):
     pipe.output_data_api12_df = pipe.output_data_api12_df[
         pipe.output_data_api12_df.API12 != API12_ST01
     ]
-    # No API12 row: the shared well name comes from API10, the suffix stays unknown.
-    assert pipe._well_path_label(API12_ST01) == "JU102-608124003301"
+    assert pipe._well_path_label(API12_ST01) == "608124003301"
     assert pipe._well_path_label(177134000100) == "177134000100"
 
 
@@ -73,7 +72,7 @@ def test_export_with_a_missing_row_keeps_the_api12(pipe):
     pipe.output_data_api12_df = df[df.API12 != API12_ST01]
     assert _exported_labels(pipe) == {
         "608124003300": "JU102-ST00BP00",
-        "608124003301": "JU102-608124003301",
+        "608124003301": "608124003301",
     }
 
 
@@ -83,3 +82,21 @@ def test_export_without_metadata_falls_back_to_api12(pipe):
         "608124003300": "608124003300",
         "608124003301": "608124003301",
     }
+
+
+def test_export_missing_borehole_never_borrows_a_well_name(pipe):
+    # BSEE well_data.csv has different well names under this API10.
+    key = "177000002801"
+    pipe.output_data_well_path = {key: pipe.output_data_well_path[API12_ST01]}
+    rows = pd.DataFrame(
+        {
+            "API12": ["177000002800", key],
+            "API10": ["1770000028", "1770000028"],
+            "Well Name": ["A002", "A010"],
+            "Sidetrack and Bypass": ["ST00BP00", "ST01BP00"],
+        }
+    )
+    pipe.output_data_api12_df = rows
+    assert _exported_labels(pipe) == {key: "A010-ST01BP00"}
+    pipe.output_data_api12_df = rows.iloc[:1]
+    assert _exported_labels(pipe) == {key: key}

@@ -17,8 +17,11 @@ from the split sub-modules for backward compatibility.
 """
 
 import csv
+import hashlib
+import json
 import logging
 import re
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Dict, Generator, List, Optional
@@ -111,6 +114,28 @@ __all__ = [
 ]
 
 
+# Fields whose cleaned value, not their spelling, identifies a casualty.
+_CLEANED_FIELDS = {
+    "incident_date": date,
+    "incident_time": datetime,
+    "fatalities": int,
+    "injuries": int,
+    "missing_persons": int,
+    "latitude": Decimal,
+    "longitude": Decimal,
+}
+
+_COORD_SCALE = Decimal("1E-7")  # scale of Location.latitude and longitude
+
+
+def _stored(value: Any) -> str:
+    """Text of a cleaned date, count or coordinate at its stored scale."""
+    if isinstance(value, Decimal):
+        # Stored as Numeric(10, 7); the cleaner clamps to a bare limit.
+        value = value.quantize(_COORD_SCALE)
+    return str(abs(value) if value == 0 else value)
+
+
 class IMOGISISImporter(BaseImporter):
     """
     Imports IMO GISIS Marine Casualties and Incidents (MCI) data.
@@ -191,7 +216,7 @@ class IMOGISISImporter(BaseImporter):
             raise NotImplementedError(f"Format '{self.file_format}' not yet supported")
 
     def _read_csv(self) -> Generator[Dict[str, Any], None, None]:
-        """Read records from CSV file exported from GISIS."""
+        """Read UTF-8 GISIS CSV rows, treating omitted trailing cells as empty."""
         try:
             with open(self.source_path, "r", encoding="utf-8-sig") as f:
                 # Detect delimiter (GISIS exports may use comma, semicolon, or tab)
@@ -203,7 +228,7 @@ class IMOGISISImporter(BaseImporter):
                 delimiter_counts = {d: sample.count(d) for d in delimiters}
                 delimiter = max(delimiter_counts, key=delimiter_counts.get)
 
-                reader = csv.DictReader(f, delimiter=delimiter)
+                reader = csv.DictReader(f, delimiter=delimiter, restval="")
 
                 for row in reader:
                     # Normalize keys - handle various header formats
@@ -230,36 +255,80 @@ class IMOGISISImporter(BaseImporter):
         Parse raw IMO GISIS record into standardized format.
 
         Args:
-            raw_record: Raw record from GISIS file
+            raw_record: GISIS CSV dictionary with nonempty text headers, text
+                cells and a valid incident date. Blank cells are absent.
+                Counts, coordinates, dates and timestamps must pass DataCleaner.
+                A clock without a date uses the incident date. Without a
+                reference, the ID uses cleaned values for these fields and
+                stripped text for other details, including unparsed positions.
+                A parsed position fills missing coordinates only when all
+                supplied coordinates agree at stored precision. Conflicting
+                positions and distinct alias values count toward the ID.
+                Unmapped details keep their original headers.
 
         Returns:
             Parsed record dictionary or None if invalid
+
+        Raises:
+            ValueError: A nonblank date cannot be parsed. Roll back the batch.
         """
-        try:
-            parsed: Dict[str, Any] = {}
-
-            # Map fields using field mappings
-            for gisis_field, our_field in FIELD_MAPPINGS.items():
-                if gisis_field in raw_record:
-                    value = raw_record[gisis_field]
-                    if value and str(value).strip():
-                        parsed[our_field] = value
-
-            # Must have incident date
-            if "incident_date" not in parsed:
-                logger.warning("Record missing incident date, skipping")
+        if not isinstance(raw_record, dict):
+            return None
+        populated = {}
+        for field, value in raw_record.items():
+            if (
+                not isinstance(field, str)
+                or not field.strip()
+                or not isinstance(value, str)
+                or "\x00" in field
+                or "\x00" in value
+            ):
                 return None
+            if value.strip():
+                populated[field] = value
 
-            # Generate source_incident_id if not present
+        # Select each winning header once, in mapping order. What remains
+        # is either a shadowed alias or a source detail outside the mapping.
+        headers = {
+            target: field
+            for field, target in FIELD_MAPPINGS.items()
+            if field in populated
+        }
+        if "incident_date" not in headers:
+            logger.warning("Record missing incident date, skipping")
+            return None
+        incident_date = self.cleaner.clean_date(populated[headers["incident_date"]])
+        if incident_date is None:
+            raise ValueError("Invalid IMO incident date")
+        # DataCleaner accepts full timestamps. Supply the row date for
+        # clock-only values, including those under alternate time headers.
+        for field, value in populated.items():
+            if (
+                FIELD_MAPPINGS.get(field) == "incident_time"
+                and " " not in value.strip()
+            ):
+                populated[field] = f"{incident_date} {value.strip()}"
+        parsed: Dict[str, Any] = {
+            target: populated.pop(field) for target, field in headers.items()
+        }
+        if parsed.get("source_incident_id", "").strip().casefold() == "nan":
+            return None
+
+        try:
+            # Capture text before the lossy vessel and category mappings.
+            mapped: Dict[str, Any] = {
+                key: value.strip() for key, value in parsed.items()
+            }
             if "source_incident_id" not in parsed:
-                # Create ID from date + IMO number or vessel name
+                # Date and vessel can describe several different casualties.
                 date_part = str(parsed.get("incident_date", "")).replace("-", "")[:8]
                 vessel_part = parsed.get("imo_number") or parsed.get(
                     "vessel_name", "UNKNOWN"
                 )
-                parsed["source_incident_id"] = f"IMO-{date_part}-{vessel_part}"
+                parsed["legacy_id"] = f"IMO-{date_part}-{vessel_part}"
 
-            # Set source agency
+            # Keep the source spelling above for legacy ID reconciliation.
+            parsed["incident_date"] = incident_date
             parsed["source_agency"] = DataSource.IMO.value
 
             # Validate and normalize IMO number
@@ -300,14 +369,6 @@ class IMOGISISImporter(BaseImporter):
             else:
                 parsed["status"] = IncidentStatus.REPORTED.value
 
-            # Parse position if provided in single field
-            if "position" in parsed and "latitude" not in parsed:
-                lat, lon = parse_position(parsed["position"])
-                if lat is not None:
-                    parsed["latitude"] = lat
-                if lon is not None:
-                    parsed["longitude"] = lon
-
             # Build location description if not present
             if "location_description" not in parsed:
                 parsed["location_description"] = build_location_description(parsed)
@@ -326,8 +387,56 @@ class IMOGISISImporter(BaseImporter):
             if "title" not in parsed:
                 parsed["title"] = generate_title(parsed)
 
-            # Clean the data
             parsed = self.cleaner.process(parsed)
+            for field, kind in _CLEANED_FIELDS.items():
+                if field in parsed:
+                    if not isinstance(parsed[field], kind):
+                        return None
+                    mapped[field] = _stored(parsed[field])
+
+            # Never combine coordinates from disagreeing locations.
+            if "position" in parsed:
+                lat, lon = parse_position(parsed["position"])
+                if lat is not None and lon is not None:
+                    position = self.cleaner.process({"latitude": lat, "longitude": lon})
+                    if None in position.values():
+                        return None
+                    pair = {key: _stored(value) for key, value in position.items()}
+                    if all(
+                        mapped.get(key, value) == value for key, value in pair.items()
+                    ):
+                        parsed.update(position)
+                        mapped.update(pair)
+                        mapped.pop("position")
+                    else:
+                        mapped["position"] = pair
+
+            if "legacy_id" in parsed:
+                # Keep the winning value separate from distinct alternatives.
+                # Neither column order nor an alias spelling identifies a conflict.
+                other = {}
+                conflicts = set()
+                for field, value in populated.items():
+                    target = FIELD_MAPPINGS.get(field)
+                    value = value.strip()
+                    if target is None:
+                        other[field] = value
+                        continue
+                    if target in _CLEANED_FIELDS:
+                        cleaned = self.cleaner.process({target: value})[target]
+                        if not isinstance(cleaned, _CLEANED_FIELDS[target]):
+                            return None
+                        value = _stored(cleaned)
+                    if mapped[target] != value:
+                        conflicts.add((target, value))
+
+                row: Dict[str, Any] = {"mapped": mapped, "other": other}
+                if conflicts:
+                    row["conflicts"] = sorted(conflicts)
+                digest = hashlib.sha256(
+                    json.dumps(row, sort_keys=True).encode()
+                ).hexdigest()
+                parsed["source_incident_id"] = f"IMO-{digest}"
 
             # Normalize the data
             parsed = self.normalizer.process(parsed)
@@ -495,8 +604,16 @@ class IMOGISISImporter(BaseImporter):
         self._vessel_cache[cache_key] = vessel.vessel_id
         return vessel.vessel_id
 
-    # is_duplicate comes from BaseImporter: it also rejects an incident ID
-    # repeated within one file, which the database cannot see before commit.
+    def is_duplicate_parsed(self, parsed_record: Dict[str, Any]) -> bool:
+        if super().is_duplicate_parsed(parsed_record):
+            return True
+        # An older import may already contain this row under its date/vessel ID.
+        legacy_id = parsed_record.get("legacy_id")
+        if legacy_id and super().is_duplicate_parsed(
+            {**parsed_record, "source_incident_id": legacy_id}
+        ):
+            raise ValueError(f"Cannot reconcile ambiguous IMO identifier {legacy_id}")
+        return False
 
     def create_incident_causes(
         self,
