@@ -4,12 +4,20 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
-from datetime import datetime, timezone
+import os
+import re
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+# Omitted options use the environment and UTC clock. A supplied value must
+# satisfy the reader's input contract, including when it is falsey.
+_DEFAULT: Any = object()
+UKCS_TABLE = re.compile(r"ukcs_production_([1-9][0-9]{3})_monthly[.]parquet")
 
 
 def _load_yaml(path: Path) -> dict[str, Any]:
@@ -25,7 +33,7 @@ def _load_json(path: Path) -> dict[str, Any]:
 
 
 def _parse_datetime(value: str | None) -> datetime | None:
-    if not value:
+    if not isinstance(value, str) or not value:
         return None
     normalized = value.replace("Z", "+00:00")
     try:
@@ -51,26 +59,28 @@ def _catalog_modules(catalog: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return modules if isinstance(modules, dict) else {}
 
 
-def _freshness_status(
+def _report_instant(day: str | None) -> datetime:
+    if day is None:
+        return datetime.now(timezone.utc)
+    return datetime.combine(date.fromisoformat(day), time.max, timezone.utc)
+
+
+def _age_status(timestamp: str | None, days: int, now: datetime) -> str:
+    """A successful check is current up to and including its deadline."""
+    if not timestamp:
+        return "missing"
+    checked = _parse_datetime(timestamp)
+    if checked is None or checked > now or type(days) is not int or days <= 0:
+        return "unknown"
+    return "stale" if now - checked > timedelta(days=days) else "fresh"
+
+
+def _catalog_status(
     catalog_status: str,
     dataset_count: int,
     metadata: dict[str, Any],
-    scheduler_manifest: dict[str, Any],
-    report_date: str,
-    has_local_data: bool = False,
+    has_local_data: bool,
 ) -> str:
-    if scheduler_manifest:
-        scheduler_status = scheduler_manifest.get("status", "success")
-        if scheduler_status != "success":
-            return "stale"
-        last_success = _parse_datetime(scheduler_manifest.get("last_success_ts"))
-        interval_days = int(scheduler_manifest.get("refresh_interval_days") or 7)
-        report_dt = _parse_datetime(f"{report_date}T00:00:00+00:00")
-        if last_success and report_dt:
-            age_days = (report_dt - last_success).days
-            return "fresh" if age_days <= interval_days else "stale"
-        return "unknown"
-
     if catalog_status == "empty":
         return "empty"
     if catalog_status == "sample":
@@ -151,46 +161,224 @@ def _output_directories(project_root: Path) -> dict[str, str]:
 
 
 def _refresh_record(
-    project_root: Path, module_id: str, data_root: Path | None, output: str | None
+    project_root: Path, module_id: str, data_root: Path, output: str
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Return (metadata, manifest), preferring a run stored in ``data_root``.
+    """Read one run given two root Paths, a module ID and a relative output path.
 
-    The pair always comes from one folder, so counts and dates describe one run.
+    The module ID must be an identifier. Prefer the command's independent
+    inventory even when a scheduler has since replaced the live manifest.
+    An explicit cost or EIA inventory must cover the complete source.
     """
-    if data_root is not None:
-        external = data_root / (output or f"modules/{module_id}")
-        manifest = _load_json(external / "manifest.json")
-        if manifest:
-            return _load_json(external / "_metadata.json"), manifest
-    local = project_root / "data" / "modules" / module_id
-    return _load_json(local / "_metadata.json"), _load_json(local / "manifest.json")
+    from worldenergydata.scheduler.output import validate_output_dir
+
+    if not isinstance(project_root, Path) or not isinstance(data_root, Path):
+        raise TypeError("expected project and data root Paths")
+    if not isinstance(module_id, str) or not module_id.isidentifier():
+        raise ValueError("invalid module ID")
+    validate_output_dir(output)
+    relative = Path(output)
+    if relative.anchor or ".." in relative.parts or not relative.parts:
+        raise ValueError("expected a relative module output path")
+
+    folder = data_root / relative
+    manifest = _load_json(folder / "_accepted.json") or _load_json(
+        folder / "manifest.json"
+    )
+    if not manifest:
+        folder = project_root / "data" / "modules" / module_id
+        manifest = _load_json(folder / "manifest.json")
+    warning = manifest.get("error_msg") or ""
+    if warning.lstrip().lower().startswith(("partial ", "[partial:")):
+        return {}, {}
+    # A reference-only job or one EIA feed cannot establish a new total,
+    # date or header set for the complete source.
+    if "tables" in manifest and module_id in {"cost", "eia_us"}:
+        if module_id == "cost":
+            from worldenergydata.cost.timeseries.dataset import TIMESERIES_CSV
+
+            expected = {f"curated/{TIMESERIES_CSV}"}
+        else:
+            from worldenergydata.eia.bulk import BULK_FEEDS
+
+            expected = {f"eia_{feed}.parquet" for feed in BULK_FEEDS}
+        tables = manifest["tables"]
+        if not isinstance(tables, dict) or tables.keys() != expected:
+            return {}, {}
+    # Scheduler metadata repeats the write count. Even an initial catalogue
+    # build must not use it to seed a source total.
+    if "records_updated" in manifest or manifest.get("tables"):
+        return {}, manifest
+    return _load_json(folder / "_metadata.json"), manifest
+
+
+def _apply_run(
+    name: str, row: dict, metadata: dict, manifest: dict, now: datetime
+) -> None:
+    """Age a module's scorecard row at a timezone-aware datetime.
+
+    The module name must be an identifier and the row, metadata and manifest
+    must be dictionaries. Inventory counts and standalone wind or oil price
+    totals must be positive Python or NumPy integers to replace saved counts.
+    UKCS tables use dated production filenames. Count the latest year only.
+    """
+    from worldenergydata.bsee.analysis.annual_duration_summary import _integer, _label
+
+    if not _label(name, "module").isidentifier():
+        raise ValueError("invalid module ID")
+    if not all(isinstance(item, dict) for item in (row, metadata, manifest)):
+        raise TypeError("expected a scorecard row, metadata and manifest")
+    if not isinstance(now, datetime) or now.utcoffset() is None:
+        raise ValueError("expected a timezone-aware check time")
+
+    days = row.get("refresh_interval_days")
+    stamp = row.get("scheduler_last_success_ts") or row.get("last_refresh")
+    tables = manifest.get("tables")
+    # A first catalogue build can discover a schedule. Once timed, only the
+    # incremental jobs can advance the clock without a table inventory.
+    if manifest and (tables or days is None or name in {"cost", "eia_us"}):
+        stamp = manifest.get("last_success_ts")
+        if days is None:
+            days = manifest.get("refresh_interval_days")
+        row.update(
+            last_refresh=stamp,
+            scheduler_last_success_ts=stamp,
+            refresh_interval_days=days,
+        )
+        if manifest.get("status", "success") != "success":
+            row["freshness_status"] = "stale"
+            return
+        if tables:
+            counts = {
+                _label(key, "table"): _integer(table["rows"], "rows")
+                for key, table in tables.items()
+            }
+            if any(count <= 0 for count in counts.values()):
+                raise ValueError(f"{name} invalid table count")
+            if name == "ukcs":
+                if not all(UKCS_TABLE.fullmatch(key) for key in counts):
+                    raise ValueError("invalid UKCS production filename")
+                row["record_count"] = counts[max(counts)]
+            else:
+                row["record_count"] = sum(counts.values())
+    elif not manifest and name in {"wind", "oil_price"}:
+        # These checkout releases have their own metadata and no scheduler.
+        checked = _parse_datetime(metadata.get("last_refresh"))
+        saved = _parse_datetime(stamp)
+        if (
+            checked
+            and (saved is None or checked >= saved)
+            and "record_count" in metadata
+        ):
+            total = _integer(metadata["record_count"], "record_count")
+            # generate_metadata writes zero and a file modification date.
+            if total > 0:
+                stamp = metadata["last_refresh"]
+                row.update(last_refresh=stamp, record_count=total)
+                if checked != saved:
+                    row["scheduler_last_success_ts"] = None
+    if days is not None or manifest:
+        row["freshness_status"] = _age_status(stamp, days, now)
+
+
+def default_data_root(project_root: Path) -> Path:
+    return Path(
+        os.getenv("WORLDENERGYDATA_DATA_DIR")
+        or os.getenv("WED_DATA_ROOT")
+        or project_root / ".cache/public-sources"
+    )
+
+
+def column_signature(columns: list[str]) -> str:
+    """Keep the ordered header check portable without committing the tables."""
+    return hashlib.sha256(
+        json.dumps(columns, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
+def _remember_columns(card, name, manifest):
+    if manifest.get("status") == "success" and manifest.get("tables"):
+        card.setdefault("column_signatures", {})[name] = {
+            key: column_signature(table["columns"])
+            for key, table in manifest["tables"].items()
+        }
+
+
+def read_scorecard(
+    project_root: Path, data_root: Path = _DEFAULT, now: datetime = _DEFAULT
+) -> dict[str, Any]:
+    """Age published rows using project and data Paths and an aware datetime.
+
+    Omit the data root or instant to use the configured folder or UTC clock.
+    """
+    if now is _DEFAULT:
+        now = datetime.now(timezone.utc)
+    if not isinstance(now, datetime) or now.utcoffset() is None:
+        raise ValueError("expected a timezone-aware check time")
+    if data_root is _DEFAULT:
+        data_root = default_data_root(project_root)
+    if not isinstance(project_root, Path) or not isinstance(data_root, Path):
+        raise TypeError("expected project and data root Paths")
+    card = _load_json(project_root / "data/freshness-scorecard.json")
+    outputs = _output_directories(project_root)
+    for name, row in card["modules"].items():
+        if row.get("refresh_interval_days") is None:
+            continue
+        metadata, manifest = _refresh_record(
+            project_root, name, data_root, outputs.get(name, f"modules/{name}")
+        )
+        _apply_run(name, row, metadata, manifest, now)
+        _remember_columns(card, name, manifest)
+    card["generated_at"] = now.isoformat()
+    card["report_date"] = now.date().isoformat()
+    return card
 
 
 def build_scorecard(
     project_root: Path,
-    report_date: str | None = None,
-    data_root: Path | None = None,
+    report_date: str = _DEFAULT,
+    data_root: Path = _DEFAULT,
 ) -> dict[str, Any]:
     """Build a module-keyed freshness scorecard.
 
+    Supply project and data Paths and a YYYY-MM-DD report date. Omit the
+    data root or date to use the configured folder or current UTC instant.
     Refreshed data is kept outside git. ``data_root`` is the folder named by
-    WORLDENERGYDATA_DATA_DIR during the refresh; without it, only records inside
-    the checkout count.
+    WORLDENERGYDATA_DATA_DIR during the refresh. In a clean checkout retain
+    the published evidence for external runs, including their original dates.
     """
-    report_date = report_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    if report_date is not _DEFAULT and not isinstance(report_date, str):
+        raise TypeError("expected a YYYY-MM-DD report date")
+    now = _report_instant(None if report_date is _DEFAULT else report_date)
+    if report_date is not _DEFAULT and report_date != now.date().isoformat():
+        raise ValueError("expected a YYYY-MM-DD report date")
+    if data_root is _DEFAULT:
+        data_root = default_data_root(project_root)
+    if not isinstance(project_root, Path) or not isinstance(data_root, Path):
+        raise TypeError("expected project and data root Paths")
+    report_date = now.date().isoformat()
+    saved = _load_json(project_root / "data/freshness-scorecard.json")
+    timed = {
+        k: v
+        for k, v in saved.get("modules", {}).items()
+        if v.get("refresh_interval_days") is not None
+    }
     module_manifest = _module_records(_load_yaml(project_root / "module-manifest.yaml"))
     catalog_modules = _catalog_modules(
         _load_yaml(project_root / "data" / "catalog.yaml")
     )
-    module_ids = sorted(set(module_manifest) | set(catalog_modules))
+    module_ids = sorted(set(module_manifest) | set(catalog_modules) | set(timed))
 
     outputs = _output_directories(project_root)
     modules: dict[str, dict[str, Any]] = {}
     for module_id in module_ids:
-        manifest_entry = module_manifest.get(module_id, {})
+        previous = timed.get(module_id, {})
+        manifest_entry = module_manifest.get(module_id, previous)
         catalog_entry = catalog_modules.get(module_id, {})
         metadata, scheduler_manifest = _refresh_record(
-            project_root, module_id, data_root, outputs.get(module_id)
+            project_root,
+            module_id,
+            data_root,
+            outputs.get(module_id, f"modules/{module_id}"),
         )
         datasets = catalog_entry.get("datasets", []) or []
         dataset_count = len(datasets)
@@ -202,12 +390,10 @@ def build_scorecard(
         modules[module_id] = {
             "module": module_id,
             "catalog_status": catalog_status,
-            "freshness_status": _freshness_status(
+            "freshness_status": _catalog_status(
                 catalog_status,
                 dataset_count,
                 metadata,
-                scheduler_manifest,
-                report_date,
                 (project_root / "data" / "modules" / module_id).is_dir(),
             ),
             "fixture_readiness": _fixture_readiness(project_root, manifest_entry),
@@ -216,11 +402,22 @@ def build_scorecard(
             "dataset_count": dataset_count,
             "record_count": record_count,
             "last_refresh": metadata.get("last_refresh"),
-            "scheduler_last_success_ts": scheduler_manifest.get("last_success_ts"),
-            "refresh_interval_days": scheduler_manifest.get("refresh_interval_days"),
+            "scheduler_last_success_ts": None,
+            "refresh_interval_days": previous.get("refresh_interval_days"),
         }
+        row = modules[module_id]
+        if previous:
+            for key in ("last_refresh", "scheduler_last_success_ts", "record_count"):
+                row[key] = previous.get(key)
+        _apply_run(module_id, row, metadata, scheduler_manifest, now)
+        _remember_columns(saved, module_id, scheduler_manifest)
 
     return {
+        **{
+            k: saved[k]
+            for k in ("refresh_reasons", "fixed_references", "column_signatures")
+            if k in saved
+        },
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "report_date": report_date,
         "module_count": len(modules),
@@ -272,8 +469,9 @@ def _default_report_path(project_root: Path, report_date: str) -> Path:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-root", type=Path, default=Path.cwd())
+    parser.add_argument("--date", help="Evaluate at the end of YYYY-MM-DD UTC")
     parser.add_argument(
-        "--date", default=datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        "--read", action="store_true", help="Print live JSON without writing"
     )
     parser.add_argument(
         "--data-root",
@@ -288,12 +486,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Read CLI arguments from a list of strings or the process arguments."""
     args = parse_args(argv)
     project_root = args.project_root.resolve()
     if args.data_root is not None and not args.data_root.is_dir():
         raise SystemExit("--data-root is not a folder")
+    data_root = args.data_root or default_data_root(project_root)
+    if args.read:
+        now = _report_instant(args.date)
+        print(json.dumps(read_scorecard(project_root, data_root, now), indent=2))
+        return 0
     scorecard = build_scorecard(
-        project_root, report_date=args.date, data_root=args.data_root
+        project_root,
+        report_date=args.date if args.date is not None else _DEFAULT,
+        data_root=data_root,
     )
 
     json_output = args.json_output or project_root / "data" / "freshness-scorecard.json"
@@ -302,7 +508,9 @@ def main(argv: list[str] | None = None) -> int:
         json.dumps(scorecard, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
 
-    report_output = args.report_output or _default_report_path(project_root, args.date)
+    report_output = args.report_output or _default_report_path(
+        project_root, scorecard["report_date"]
+    )
     write_markdown(scorecard, report_output)
 
     if args.check:

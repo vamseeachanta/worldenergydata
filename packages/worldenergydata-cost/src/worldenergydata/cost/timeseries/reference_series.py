@@ -155,6 +155,11 @@ def fetch_fred_series(series_id: str, timeout: int = 60) -> list[tuple[date, flo
             raise RuntimeError(f"FRED returned HTTP {response.status} for {series_id}")
         payload = response.read().decode("utf-8")
 
+    return parse_fred_series(series_id, payload)
+
+
+def parse_fred_series(series_id: str, payload: str) -> list[tuple[date, float]]:
+    """Parse a downloaded FRED series, preserving missing observations as gaps."""
     reader = csv.DictReader(io.StringIO(payload))
     if reader.fieldnames is None or len(reader.fieldnames) < 2:
         raise RuntimeError(f"unexpected FRED CSV shape for {series_id}")
@@ -229,7 +234,9 @@ def build_reference_observations(
                     currency="USD",
                     # An index has no price basis; an oil price is money-of-the-day.
                     price_basis=PriceBasis.NOMINAL,
-                    figure_type=FigureType.INDEX if spec.is_index else FigureType.MARKET_AVERAGE,
+                    figure_type=(
+                        FigureType.INDEX if spec.is_index else FigureType.MARKET_AVERAGE
+                    ),
                     region="US" if spec.is_index else "global",
                     provenance=Provenance.SOURCED,
                     source_title=f"{spec.title} ({spec.series_id})",

@@ -12,6 +12,7 @@ import io
 import json
 import logging
 import operator
+from collections.abc import Callable
 from pathlib import Path
 from typing import Optional
 
@@ -73,8 +74,13 @@ class NSTAClient:
         encoding: str = "utf-8",
         max_records: int | None = None,
         max_total_bytes: int | None = None,
+        *,
+        get_json: Callable[[str, dict], dict] | None = None,
     ) -> pd.DataFrame:
         """Download NSTA production data for a given year/dataset.
+
+        For uncapped ArcGIS queries, get_json can supply a conditional HTTP
+        transport. Byte-limited reads always use the bounded downloader.
 
         Inputs: ``year`` a Python or NumPy integer >= 1; ``dataset`` non-blank
         text; ``encoding`` a known codec name; ``force_refresh`` a Python or NumPy
@@ -125,6 +131,7 @@ class NSTAClient:
                 dataset=dataset,
                 max_records=max_records,
                 max_total_bytes=max_total_bytes,
+                get_json=get_json,
             )
 
         if max_total_bytes is None:
@@ -149,6 +156,7 @@ class NSTAClient:
         dataset: str,
         max_records: int | None,
         max_total_bytes: int | None = None,
+        get_json: Callable[[str, dict], dict] | None = None,
     ) -> pd.DataFrame:
         rows = []
         bytes_read = 0
@@ -167,7 +175,9 @@ class NSTAClient:
                 "resultRecordCount": record_count,
                 "f": "json",
             }
-            if max_total_bytes is None:
+            if get_json is not None and max_total_bytes is None:
+                payload = get_json(url, params)
+            elif max_total_bytes is None:
                 response = requests.get(url, params=params, timeout=60)
                 response.raise_for_status()
                 payload = response.json()
