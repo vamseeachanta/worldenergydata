@@ -327,8 +327,9 @@ def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
     - ``title``, ``publication_date``, ``download_url`` and ``meta_url`` may
       be absent (returned as None). If present each is nonblank ``str``.
       ``publication_date`` is a calendar ``YYYY-MM-DD`` date. ``download_url``
-      passes :func:`_validate_product` for the staged catalog root and
-      ``meta_url`` is an HTTPS URL without whitespace or user information.
+      must equal the historical HEAD URL, which must be
+      ``<staged root>historical/<tile>/USGS_13_<tile>_<YYYYMMDD>.tif`` for the
+      row's tile. ``meta_url`` is an HTTPS URL without whitespace or user information.
       Its host must be a nonempty RFC 3986 registered name, IPv4 address
       or bracketed IP literal. An explicit port must be decimal (0–65535).
       The path, query and fragment must use RFC 3986 characters for each
@@ -396,20 +397,18 @@ def dem_tile_product_record(row: dict[str, Any]) -> dict[str, Any]:
             datetime.strptime(published, "%Y-%m-%d")
         except ValueError as exc:
             raise TerrainFetchError("TNM publication date is not YYYY-MM-DD") from exc
-    if fields["download_url"] is not None:
-        root = load_terrain_sources()[_SOURCE_ID]["endpoints"]["staged_download_root"]
-        try:
-            _validate_product(
-                {
-                    "sourceId": source_id,
-                    "format": "GeoTIFF",
-                    "sizeInBytes": size,
-                    "downloadURL": fields["download_url"],
-                },
-                root,
-            )
-        except ValueError as exc:
-            raise TerrainFetchError("TNM download URL is not a staged TIFF") from exc
+    root = load_terrain_sources()[_SOURCE_ID]["endpoints"]["staged_download_root"]
+    historical = match.get("historical_url")
+    tile = row.get("tile")
+    if not isinstance(tile, str) or not re.fullmatch(r"[ns]\d{2}[ew]\d{3}", tile):
+        raise TerrainFetchError("pinned tile identifier is not established")
+    prefix = f"{root}historical/{tile}/USGS_13_{tile}_"
+    if not isinstance(historical, str) or not re.fullmatch(
+        re.escape(prefix) + r"[0-9]{8}\.tif", historical
+    ):
+        raise TerrainFetchError("historical HEAD URL does not identify the pinned tile")
+    if fields["download_url"] is not None and fields["download_url"] != historical:
+        raise TerrainFetchError("TNM download URL does not match the historical HEAD")
     meta_url = fields["meta_url"]
     if meta_url is not None:
         try:

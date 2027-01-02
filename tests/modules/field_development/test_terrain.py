@@ -5,11 +5,15 @@
 from __future__ import annotations
 
 import os
+import tempfile
+from io import BytesIO
 from pathlib import Path
 
 import pytest
 import yaml
+from PIL import Image
 
+from tests.modules.field_development.terrain_test_support import tiff_bytes
 from worldenergydata.field_development.terrain import (
     REQUIRED_SOURCE_FIELDS,
     TERRAIN_SOURCES_PATH,
@@ -90,6 +94,7 @@ class FakeResponse:
     def __init__(self, content: bytes, status_code: int = 200):
         self.content = content
         self.status_code = status_code
+        self.headers = {}
 
     def raise_for_status(self) -> None:
         if self.status_code >= 400:
@@ -114,7 +119,7 @@ class FakeSession:
         raise AssertionError("fetch_dem must not HEAD")
 
 
-TIFF_BYTES = b"II*\x00" + b"\x00" * 64
+TIFF_BYTES = tiff_bytes(64)
 
 
 class TestFetchDem:
@@ -137,7 +142,7 @@ class TestFetchDem:
         assert params["f"] == "image"
 
     def test_default_out_path_lands_in_tmp(self, tmp_path: Path):
-        session = FakeSession(FakeResponse(TIFF_BYTES))
+        session = FakeSession(FakeResponse(tiff_bytes(32)))
         result = fetch_dem(HOUSTON_BBOX, size=(32, 32), session=session)
         try:
             assert result.is_file()
@@ -145,6 +150,80 @@ class TestFetchDem:
             assert "usgs_3dep_dem" in result.name
         finally:
             result.unlink(missing_ok=True)
+
+    def test_distinct_extents_keep_both_rasters(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
+        first = tiff_bytes(256, 10)
+        second = tiff_bytes(256, 12)
+        a = fetch_dem(
+            (-95.4, 29.7, -95.39, 29.71), session=FakeSession(FakeResponse(first))
+        )
+        b = fetch_dem(
+            (-95.4, 29.7004, -95.39, 29.7104), session=FakeSession(FakeResponse(second))
+        )
+        assert a != b
+        assert a.read_bytes() == first
+        assert b.read_bytes() == second
+
+    @pytest.mark.parametrize(
+        "status,headers,limit",
+        [
+            (206, {}, 1024),
+            (206, {}, None),
+            (200, {"Content-Range": "bytes 0-1023/262432"}, None),
+            (200, {"Content-Length": "262432"}, None),
+            (200, {}, 1024),
+        ],
+    )
+    def test_incomplete_response_preserves_raster(
+        self, tmp_path, status, headers, limit
+    ):
+        out = tmp_path / "dem.tif"
+        original = tiff_bytes(256)
+        out.write_bytes(original)
+        response = FakeResponse(tiff_bytes(256, 12)[:limit], status)
+        response.headers = headers
+        with pytest.raises(TerrainFetchError):
+            fetch_dem(HOUSTON_BBOX, out, session=FakeSession(response))
+        assert out.read_bytes() == original
+
+    def test_missing_last_float_preserves_decoded_dem(self, tmp_path: Path):
+        out = tmp_path / "dem.tif"
+        original = tiff_bytes(8, 12.5)
+        fetch_dem(
+            HOUSTON_BBOX, out, size=(8, 8), session=FakeSession(FakeResponse(original))
+        )
+        with Image.open(out) as raster:
+            assert raster.mode == "F"
+            assert raster.getpixel((7, 7)) == 12.5
+
+        # The TIFF header and dimensions still parse without the final float.
+        truncated = tiff_bytes(8, 20)[:-4]
+        with Image.open(BytesIO(truncated)) as raster:
+            assert raster.size == (8, 8)
+        with pytest.raises(TerrainFetchError, match="invalid or incomplete DEM raster"):
+            fetch_dem(
+                HOUSTON_BBOX,
+                out,
+                size=(8, 8),
+                session=FakeSession(FakeResponse(truncated)),
+            )
+        assert out.read_bytes() == original
+
+    def test_failed_replacement_leaves_original(self, tmp_path, monkeypatch):
+        out = tmp_path / "dem.tif"
+        out.write_bytes(TIFF_BYTES)
+
+        def fail_replace(self, target):
+            raise OSError("cannot replace")
+
+        monkeypatch.setattr(Path, "replace", fail_replace)
+        with pytest.raises(OSError, match="cannot replace"):
+            fetch_dem(
+                HOUSTON_BBOX, out, session=FakeSession(FakeResponse(tiff_bytes(256)))
+            )
+        assert list(tmp_path.iterdir()) == [out]
+        assert out.read_bytes() == TIFF_BYTES
 
     def test_non_tiff_response_raises(self, tmp_path: Path):
         session = FakeSession(FakeResponse(b'{"error": {"code": 400}}'))

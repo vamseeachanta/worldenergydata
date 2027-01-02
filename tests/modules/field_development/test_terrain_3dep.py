@@ -11,6 +11,7 @@ from unittest.mock import Mock
 import pytest
 import requests
 
+from tests.modules.field_development.terrain_test_support import tiff_bytes
 from worldenergydata.field_development import terrain
 
 # Synthetic ordered rectangle, in the existing catalog's documented coverage.
@@ -161,10 +162,11 @@ def test_dynamic_export_preserves_exact_extent(tmp_path):
 
     Synthetic span 0.00000002 degrees must not round to zero; unlike the
     square output, rectangle width/height = 2/1, so adjustment is observable.
-    Bytes are a transport stub, not a qualified GeoTIFF or elevation sample.
     """
     session = Mock()
-    session.get.return_value.content = b"II*\x00stub"
+    session.get.return_value.content = tiff_bytes()
+    session.get.return_value.status_code = 200
+    session.get.return_value.headers = {}
     terrain.fetch_dem(
         (-95.40000002, 29.7, -95.4, 29.70000001),
         tmp_path / "dem.tif",

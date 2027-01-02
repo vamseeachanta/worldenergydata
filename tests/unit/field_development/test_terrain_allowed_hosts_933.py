@@ -2,7 +2,7 @@
 
 Issue #933: ``allowed_hosts`` was added to the 3DEP catalog entries (#2798) but
 the helpers did not read it. Hosts and URLs below are synthetic test inputs;
-the stub bytes are TIFF transport signatures, not elevation data.
+the raster contains synthetic elevations.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
+from tests.modules.field_development.terrain_test_support import tiff_bytes
 from worldenergydata.field_development import terrain
 from worldenergydata.field_development.terrain import (
     TERRAIN_SOURCES_PATH,
@@ -20,12 +21,12 @@ from worldenergydata.field_development.terrain import (
 )
 
 BBOX = (-95.4, 29.7, -95.3, 29.8)
-TIFF_STUB = b"II*\x00stub"
 
 
 def tiff_session(status_code: int = 200) -> Mock:
     session = Mock()
-    session.get.return_value.content = TIFF_STUB
+    session.get.return_value.content = tiff_bytes()
+    session.get.return_value.headers = {}
     session.get.return_value.status_code = status_code
     return session
 

@@ -94,6 +94,7 @@
           "current_etag": "\"cd8d0744b7df64f523eb7017ed92dda4-94\"",
           "current_size_bytes": 487781914,
           "current_last_modified": "2026-06-24T22:03:17Z",
+          "historical_url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/historical/n30w096/USGS_13_n30w096_20260623.tif",
           "historical_etag": "\"cd8d0744b7df64f523eb7017ed92dda4-94\"",
           "historical_size_bytes": 487781914,
           "historical_last_modified": "2026-06-24T22:03:06Z"

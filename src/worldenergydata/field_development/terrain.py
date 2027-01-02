@@ -24,12 +24,14 @@ staged products and retains their source metadata without downloading rasters.
 from __future__ import annotations
 
 import tempfile
+from io import BytesIO
 from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urlsplit
 
 import requests
 import yaml
+from PIL import Image
 
 __all__ = [
     "TERRAIN_SOURCES_PATH",
@@ -249,11 +251,8 @@ def fetch_dem(
     _checked_endpoint(source_id, entry, export_url)
 
     if out_path is None:
-        min_lon, min_lat, max_lon, max_lat = bbox
-        stem = (
-            f"{source_id}_{min_lon:+08.3f}_{min_lat:+07.3f}"
-            f"_{max_lon:+08.3f}_{max_lat:+07.3f}_{width}x{height}"
-        ).replace(".", "p")
+        bounds = "_".join(str(v) for v in bbox).replace(".", "p")
+        stem = f"{source_id}_{bounds}_{width}x{height}"
         out_path = Path(tempfile.gettempdir()) / f"{stem}.tif"
     out_path = Path(out_path)
 
@@ -277,6 +276,13 @@ def fetch_dem(
     response.raise_for_status()
 
     content = response.content
+    if response.status_code != 200 or "Content-Range" in response.headers:
+        raise TerrainFetchError("incomplete DEM response")
+    length = response.headers.get("Content-Length")
+    encoding = response.headers.get("Content-Encoding", "identity")
+    if length is not None and encoding.lower() == "identity":
+        if str(length) != str(len(content)):
+            raise TerrainFetchError("DEM response length mismatch")
     if not content.startswith(_TIFF_MAGICS):
         excerpt = content[:200].decode("utf-8", errors="replace")
         raise TerrainFetchError(
@@ -284,8 +290,24 @@ def fetch_dem(
             f"(the service reports errors as HTTP-200 JSON): {excerpt}"
         )
 
+    # Decode the raster even when the server did not advertise a length.
+    try:
+        with Image.open(BytesIO(content), formats=["TIFF"]) as raster:
+            if raster.size != (width, height):
+                raise TerrainFetchError("unexpected DEM dimensions")
+            raster.load()
+    except (OSError, ValueError, SyntaxError) as exc:
+        raise TerrainFetchError("invalid or incomplete DEM raster") from exc
+
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_bytes(content)
+    stream = tempfile.NamedTemporaryFile(dir=out_path.parent, delete=False)
+    staged = Path(stream.name)
+    try:
+        with stream:
+            stream.write(content)
+        staged.replace(out_path)
+    finally:
+        staged.unlink(missing_ok=True)
     return out_path
 
 

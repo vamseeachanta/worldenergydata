@@ -20,9 +20,13 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 from dataclasses import dataclass, field
+from datetime import date
+from numbers import Real
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 from worldenergydata.bsee.analysis.cost.models import (
@@ -30,6 +34,7 @@ from worldenergydata.bsee.analysis.cost.models import (
     WaterDepthBand,
     classify_water_depth_band,
 )
+from worldenergydata.field_development.phase_norms import BASIS_DAYS, load_config
 
 SCHEMA_VERSION = "1.0"
 FT_TO_M = 0.3048
@@ -152,6 +157,38 @@ def _year_of(datestr) -> int | None:
         return None
 
 
+def _finite_number(value) -> bool:
+    """True for a finite real number.
+
+    Accepted: Python ``int`` and ``float``, NumPy integer and floating scalars
+    (``np.int32`` included) and other ``numbers.Real`` values. Refused:
+    booleans (NumPy included), ``np.timedelta64`` (NumPy registers it as an
+    integer), NaN, infinity, None, masked entries, ``Decimal``, complex,
+    date, time, timedelta and text values.
+    """
+    return (
+        isinstance(value, Real)
+        and not isinstance(value, (bool, np.bool_, np.timedelta64))
+        and math.isfinite(value)
+    )
+
+
+def _rig_days(well: dict, key: str) -> float | None:
+    """Rig-day count for one activity, or None when the count is unknown.
+
+    A missing key or None (``build_wells_facts.py`` writes None for blank,
+    NaN and infinite source cells) is unknown, not zero. An explicit 0 means
+    the activity did not happen. Any other value must pass
+    :func:`_finite_number` and be nonnegative, or ValueError is raised.
+    """
+    value = well.get(key)
+    if value is None:
+        return None
+    if not _finite_number(value) or value < 0:
+        raise ValueError(f"{key} must be a finite nonnegative number")
+    return value
+
+
 def load_revenue_map(csv_path: str | Path) -> dict[str, tuple[float, str]]:
     """api12 -> (est_revenue_mm, revenue_flag), string-keyed.
 
@@ -169,6 +206,8 @@ def load_revenue_map(csv_path: str | Path) -> dict[str, tuple[float, str]]:
         if missing:
             raise ValueError(f"{csv_path}: missing column(s) {sorted(missing)}")
         for line, r in enumerate(reader, 2):
+            if None in r:
+                raise ValueError(f"{csv_path} line {line}: surplus CSV fields")
             api = (r.get("api12") or "").strip().zfill(12)
             raw = (r.get("est_revenue_mm") or "").strip()
             if not raw:
@@ -182,6 +221,8 @@ def load_revenue_map(csv_path: str | Path) -> dict[str, tuple[float, str]]:
                     f"{csv_path} line {line}: est_revenue_mm {raw!r} is not a "
                     "number; text and thousands separators are not parsed"
                 ) from exc
+            if not math.isfinite(mm):
+                raise ValueError(f"{csv_path} line {line}: nonfinite est_revenue_mm")
             entry = (mm, (r.get("revenue_flag") or "").strip())
             if out.get(api, entry) != entry:
                 raise ValueError(
@@ -192,11 +233,28 @@ def load_revenue_map(csv_path: str | Path) -> dict[str, tuple[float, str]]:
     return out
 
 
+NORM_DURATION_SOURCE = "td_minus_spud"
+NORM_SUPPRESSED_REASON = (
+    "norm medians are not on a TD-minus-spud calendar basis: the V30 "
+    "DRILLING_DAYS column switches to WAR-union rig-days above 250 days (#1062)"
+)
+
+
 def norms_comparison(well: dict, field_id: str, norms_path: str | Path) -> dict:
-    """Well-vs-field/play drill-days comparison from the #848 norms contract.
+    """Show #848 field and play drill-day medians; compare only like with like.
+
+    The medians are always reported (``state`` ``ok``). A ``well_vs_*_pct``
+    is added only when that median declares ``duration_source`` equal to
+    :data:`NORM_DURATION_SOURCE`, the well's spud and TD dates are text that
+    ``date.fromisoformat`` reads as a calendar date, and the positive span
+    is at most the phase norm's ``max_days``. A median without that
+    declaration (every median the current V30 build writes, see #1062) gets
+    ``comparison_state`` ``suppressed`` and a reason instead of a percentage.
 
     Degrades to ``{"state": "pending"}`` on absent, malformed, or partial
-    contract — never crashes, never fabricates.
+    contract — never crashes, never fabricates. A median must pass
+    :func:`_finite_number` and be positive; ``n`` must be a built-in
+    positive ``int``.
     """
     p = Path(norms_path)
     if not p.exists():
@@ -210,25 +268,48 @@ def norms_comparison(well: dict, field_id: str, norms_path: str | Path) -> dict:
             and e["metric_id"] == "drill_days_median"
             and e.get("field")
         )
-    except (json.JSONDecodeError, KeyError, StopIteration):
+        play = entry.get("play", {})
+        metrics = {"field": entry["field"]}
+        if play.get("status") == "ok":
+            metrics["play"] = play["metric"]
+        max_days = load_config()["max_days"]
+        if not _finite_number(max_days) or max_days <= 0:
+            return {"state": "pending"}
+    except (
+        ValueError,
+        KeyError,
+        StopIteration,
+        TypeError,
+        AttributeError,
+        OSError,
+        yaml.YAMLError,
+    ):
         return {"state": "pending"}
-    days = well.get("drilling_rig_days")
-    field_median = entry["field"]["value"]
-    out = {
-        "state": "ok",
-        "field_median": field_median,
-        "field_n": entry["field"]["n"],
-    }
-    if days:
-        out["well_vs_field_pct"] = round((days - field_median) / field_median * 100, 1)
-    play = entry.get("play") or {}
-    if play.get("status") == "ok" and play.get("metric"):
-        out["play_median"] = play["metric"]["value"]
-        out["play_n"] = play["metric"]["n"]
-        if days:
-            out["well_vs_play_pct"] = round(
-                (days - out["play_median"]) / out["play_median"] * 100, 1
-            )
+    try:
+        spud = date.fromisoformat(well.get("spud_date"))
+        days = (date.fromisoformat(well.get("td_date")) - spud).days
+    except (TypeError, ValueError):
+        days = None
+
+    out = {"state": "ok"}
+    reason = None
+    for side, metric in metrics.items():
+        if not isinstance(metric, dict) or metric.get("basis") != BASIS_DAYS:
+            return {"state": "pending"}
+        median, n = metric.get("value"), metric.get("n")
+        if not _finite_number(median) or median <= 0 or type(n) is not int or n <= 0:
+            return {"state": "pending"}
+        out[f"{side}_median"] = median
+        out[f"{side}_n"] = n
+        if days is not None and days > max_days:
+            reason = f"well span exceeds the {max_days}-day phase norm limit"
+        elif metric.get("duration_source") != NORM_DURATION_SOURCE:
+            reason = NORM_SUPPRESSED_REASON
+        elif days is not None and days > 0:
+            out[f"well_vs_{side}_pct"] = round((days - median) / median * 100, 1)
+    if reason:
+        out["comparison_state"] = "suppressed"
+        out["comparison_reason"] = reason
     return out
 
 
@@ -278,6 +359,8 @@ def compute_well_economics(
     """
     if revenue is not None and not (isinstance(revenue, tuple) and len(revenue) == 2):
         raise TypeError("revenue must be a (est_revenue_mm, revenue_flag) tuple")
+    if revenue is not None and not _finite_number(revenue[0]):
+        raise ValueError("revenue must be a finite number")
 
     region = cfg["region"]
     hpht = bool(cfg.get("hpht_fields", {}).get(field_ctx["id"], False))
@@ -287,13 +370,14 @@ def compute_well_economics(
     notes = [NOMINAL_NOTE]
     rate_cells: list[RateCell] = []
 
-    drill_days = well.get("drilling_rig_days") or 0
-    compl_days = well.get("completion_rig_days") or 0
+    drill_days = _rig_days(well, "drilling_rig_days")
+    compl_days = _rig_days(well, "completion_rig_days")
 
+    known = [d for d in (drill_days, compl_days) if d is not None]
     drill_cost = compl_cost = total_cost = None
-    if drill_days > 0 or compl_days > 0:
+    if any(d > 0 for d in known):
         spud_year = _year_of(well.get("spud_date"))
-        if drill_days > 0 and spud_year:
+        if drill_days and spud_year:
             cell = _rate_cell(
                 loader,
                 year_range,
@@ -306,7 +390,7 @@ def compute_well_economics(
             )
             rate_cells.append(cell)
             drill_cost = drill_days * cell.usd_per_day
-        if compl_days > 0:
+        if compl_days:
             fo_year = _year_of(well.get("first_oil"))
             td_year = _year_of(well.get("td_date"))
             if fo_year:
@@ -328,8 +412,13 @@ def compute_well_economics(
                 )
                 rate_cells.append(cell)
                 compl_cost = compl_days * cell.usd_per_day
-        parts = [c for c in (drill_cost, compl_cost) if c is not None]
-        total_cost = sum(parts) if parts else None
+        # A total needs every activity known and, if it happened, priced.
+        if (
+            len(known) == 2
+            and (not drill_days or drill_cost is not None)
+            and (not compl_days or compl_cost is not None)
+        ):
+            total_cost = (drill_cost or 0) + (compl_cost or 0)
 
     rev_mm = rev_flag = None
     if revenue is not None:
@@ -344,7 +433,12 @@ def compute_well_economics(
     ratio = reason = None
     if total_cost is None:
         coverage = "suppressed"
-        reason = "insufficient day data — no proxy cost"
+        if not any(known):
+            reason = "insufficient day data — no proxy cost"
+        elif len(known) < 2:
+            reason = "unknown rig-day count — incomplete proxy cost"
+        else:
+            reason = "missing activity vintage — incomplete proxy cost"
     elif rev_mm is None:
         coverage = "suppressed"
         reason = "no benchmark revenue row"
