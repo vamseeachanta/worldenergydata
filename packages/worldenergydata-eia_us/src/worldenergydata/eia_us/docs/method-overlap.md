@@ -79,8 +79,10 @@ file digest. These bounded searches cannot establish algorithmic uniqueness.
   SciPy, raises `DeclineFitError` on optimizer failure and evaluates RMSE
   and R-squared before the forecast switch. The production rate selector,
   FDAS and the current dashboard call shared rates in `common.decline`.
-  The legacy dashboard and the UKCS, Brazil and SODIR fitters retain their
-  own expressions. Shared rates alone do not establish equivalent fits.
+  At the recorded revision the legacy dashboard and the UKCS, Brazil and
+  SODIR fitters used their own expressions. Both dashboard imports now
+  share one analyzer. It fits elapsed reporting months and integrates
+  hyperbolic recovery continuously through the harmonic case.
 - **Fiscal arithmetic.** Federal, Texas and North Dakota methods compute
   their own levies and net income. The Brazilian concession calculation
   uses different bands. Both lower-tertiary scripts only log a configured
@@ -160,3 +162,8 @@ pinned evidence, the counted search, independent addition and loader isolation.
 The [runnable production example](../../../../../worldenergydata-production/src/worldenergydata/production/docs/eia-us-synthetic-example.md)
 prints the routing key, row source and synthetic flag. Its smoke test blocks
 network access.
+
+## Continual improvement
+
+Refresh the map from main after the dashboard changes land. Review the
+legacy dashboard entries as re-exports when updating the outside symbols.

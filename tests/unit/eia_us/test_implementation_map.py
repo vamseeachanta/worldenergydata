@@ -2,6 +2,7 @@
 
 import ast
 import hashlib
+import inspect
 import json
 import re
 import subprocess
@@ -66,7 +67,20 @@ def test_enrollment_covers_every_method():
     for family in inventory["families"]:
         assert family["qualification"] == "NOT_EVALUATED"
     for row in entries + inventory["overlaps"]:
-        assert row["symbol"] in definitions((ROOT / row["path"]).read_bytes())
+        path = ROOT / row["path"]
+        # The historical map predates the dashboard re-export. Require the
+        # same class and check each recorded method in its live source.
+        if row["path"] == (
+            "src/worldenergydata/modules/well_production_dashboard/well_detail_views.py"
+        ):
+            from src.worldenergydata.modules.well_production_dashboard import (
+                well_detail_views as legacy,
+            )
+            from worldenergydata.well_production_dashboard import views_decline
+
+            assert legacy.DeclineCurveAnalyzer is views_decline.DeclineCurveAnalyzer
+            path = Path(inspect.getfile(legacy.DeclineCurveAnalyzer))
+        assert row["symbol"] in definitions(path.read_bytes())
         assert row["relation"] in {"independent", "delegates", "helper"}
         assert 0 < row["line"] <= row["end_line"]
         assert re.fullmatch(r"[0-9a-f]{64}", row["file_sha256"])

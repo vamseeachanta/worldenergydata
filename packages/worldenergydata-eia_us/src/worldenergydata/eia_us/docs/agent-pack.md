@@ -271,7 +271,7 @@ The production package's `EiaUsAdapter` expands its own table into synthetic row
 The [local map](implementation-map.json) and [method review](method-overlap.md) at
 `fcf774ded3c4e6e4f8083f365cf82dbf9b6180f2` supersede the historical empty
 inventory for this package. The review records the source comparison for
-#1608 and the current behaviour of the section 3 methods. Earlier pack examples
+#1608 and the behaviour of the section 3 methods at that revision. Earlier pack examples
 and failure sweeps retain their historical pins.
 
 | Family in rank order | Package methods | Counted | Package search hits |
@@ -293,9 +293,10 @@ package paths. Its counted search remains inapplicable.
 The regional loaders share checks but own their layouts and volume arithmetic.
 DPR delegates loading and independently repeats the basin net-change addition.
 The production rate selector, FDAS and the dashboard delegate to shared rate
-functions. The EIA US equation, legacy dashboard and country fitters compute
-their own rates. The [method review](method-overlap.md) links the regeneration
-command, classification evidence and limits.
+functions. At the recorded revision, the EIA US equation, legacy dashboard
+and country fitters computed their own rates. Both dashboard imports now
+use the same analyzer. The [method review](method-overlap.md) explains the
+historical classifications and how to reproduce them.
 
 ## 10. Coverage and open items
 
@@ -350,3 +351,7 @@ The maintainer coordinates the following open work; each item has an assigned is
 | Historical documentation / readiness | Reconcile the manifest's `stable` declaration with alpha packaging and source-evidence limits; older module paths and scheduler naming require current evidence, not copied readiness assertions. [module-manifest.yaml:L221-L237] [packages/worldenergydata-eia_us/pyproject.toml:L7-L19] [docs/reports/2026-04-26-worldenergydata-capability-readiness-matrix.yaml:L196-L219] | #349; historical #354 (closed); #462 |
 
 The calculation-citation contract was readable; no licensed standard was opened and no licensed clause text or tabulated standard value is reproduced. External fiscal verification, live data acquisition and wheel-content verification remain outside this offline record.
+
+### Continual improvement
+
+Refresh the inventory from a main revision after the dashboard changes land.

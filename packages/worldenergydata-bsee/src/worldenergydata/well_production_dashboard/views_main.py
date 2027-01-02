@@ -5,10 +5,11 @@ Orchestrates all view components to render complete well detail pages
 with production charts, economic metrics, and verification status.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from io import BytesIO
 from typing import Any, Dict, Optional
 
+import numpy as np
 import pandas as pd
 
 from worldenergydata.common.result_display import (
@@ -16,7 +17,10 @@ from worldenergydata.common.result_display import (
     format_amount,
     format_irr,
     format_payback,
+    is_missing,
 )
+from worldenergydata.common.validation.rules import CommonRules, PatternRule
+from worldenergydata.common.validation.validators import validate_date_format
 
 from .views_decline import DeclineCurveAnalyzer
 from .views_financial import (
@@ -30,6 +34,52 @@ from .views_financial import (
 from .views_production import ProductionChartBuilder
 from .views_utils import WellDetailConfig, logger
 from .views_verification import AuditTrailLink, VerificationStatusBadge
+
+_VERIFICATION_DATE = PatternRule(
+    "date",
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}"
+    r"(?:[T ]\d{2}(?::?\d{2}(?::?\d{2}(?:[.,]\d{1,9})?)?)?"
+    r"(?:Z|[+-]\d{2}(?::?\d{2})?)?)?$",
+)
+_STATUSES = {"failed", "indeterminate", "pending", "verified"}
+
+
+def _verification_times(dates: pd.Series | pd.DatetimeIndex) -> pd.DatetimeIndex:
+    """Instants in UTC of verification dates; NaT where a date is missing.
+
+    Supply a date column or DatetimeIndex. Accept date and datetime
+    objects with day or finer precision and YYYY-MM-DD text (1900–2100)
+    with optional ISO time and offset. Naive dates use UTC. None, NaN,
+    NA and NaT denote unknown dates and never establish a latest record.
+    Reject partial dates, durations, other numbers and malformed text.
+    """
+    if not isinstance(dates, (pd.Series, pd.DatetimeIndex)):
+        raise ValueError("Expected a verification date column or datetime index")
+    if pd.api.types.is_datetime64_any_dtype(dates.dtype):
+        return pd.DatetimeIndex(pd.to_datetime(dates, utc=True))
+    times = []
+    for value in dates:
+        if isinstance(value, (np.timedelta64, complex, np.complexfloating)):
+            raise ValueError(f"Invalid verification date: {value!r}")
+        if is_missing(value):
+            times.append(pd.NaT)
+        elif isinstance(value, (date, np.datetime64)):
+            if isinstance(value, np.datetime64):
+                unit, _ = np.datetime_data(value.dtype)
+                if unit in ("Y", "M", "W"):
+                    raise ValueError(f"Verification date needs a day: {value!r}")
+            times.append(pd.Timestamp(value))
+        elif isinstance(value, str):
+            text = value.strip()
+            calendar_ok, _ = validate_date_format(text[:10], "%Y-%m-%d")
+            if not calendar_ok or not _VERIFICATION_DATE.validate(text).is_valid:
+                raise ValueError(f"Invalid verification date: {value!r}")
+            times.append(pd.to_datetime(text, format="ISO8601", utc=True))
+        else:
+            raise ValueError(
+                f"Verification date must be a date or date text, got {value!r}"
+            )
+    return pd.DatetimeIndex(pd.to_datetime(pd.Series(times, dtype=object), utc=True))
 
 
 def _period_irr_text(irr: float, period: str = "month") -> str:
@@ -100,7 +150,15 @@ class WellDetailView:
     def create_production_section(
         self, production_data: pd.DataFrame, verification_data: pd.DataFrame
     ) -> Dict[str, Any]:
-        """Create production charts section."""
+        """Build charts from production and optional verification DataFrames.
+
+        Decline uses one finite oil rate per ordered reporting date or
+        elapsed month, supplied in the date column or the frame index.
+        """
+        if not isinstance(production_data, pd.DataFrame) or not isinstance(
+            verification_data, pd.DataFrame
+        ):
+            raise ValueError("production_data and verification_data must be DataFrames")
         section = {}
         well_name = "Well"
 
@@ -131,7 +189,7 @@ class WellDetailView:
                     else production_data.index
                 )
                 chart = self.decline_analyzer.create_decline_curve_chart(
-                    production_data[oil_col].values, dates.values, well_name
+                    production_data[oil_col].to_numpy(), dates, well_name
                 )
                 section["decline_curve"] = chart
 
@@ -255,36 +313,64 @@ class WellDetailView:
     def create_verification_section(
         self, verification_data: pd.DataFrame
     ) -> Dict[str, Any]:
-        """Create verification status section."""
-        section = {}
+        """Summarize a verification DataFrame with optional dates and scores.
 
+        Dates follow _verification_times. At the latest UTC instant, the last
+        input row supplies both status and score. Missing and unknown labels
+        count as pending. Recorded quality scores must be real fractions.
+        """
+        if (
+            not isinstance(verification_data, pd.DataFrame)
+            or not verification_data.columns.is_unique
+        ):
+            raise ValueError("Expected verification_data with unique columns")
+        section = {}
         if verification_data.empty:
             return section
 
-        # Current status
-        latest_verification = (
-            verification_data.iloc[-1] if not verification_data.empty else {}
-        )
-        if isinstance(latest_verification, pd.Series):
-            latest_verification = latest_verification.to_dict()
+        if "status" in verification_data:
+            # A categorical column may have no pending category. Normalize
+            # once for both the badge and the summary without changing it.
+            statuses = verification_data["status"].astype(object)
+            verification_data = verification_data.assign(
+                status=statuses.where(statuses.isin(_STATUSES), "pending")
+            )
+        if "quality_score" in verification_data:
+            scores = verification_data["quality_score"].dropna()
+            fraction = CommonRules.percentage("quality_score")
+            if len(scores) and (
+                pd.api.types.infer_dtype(scores, skipna=False)
+                not in ("integer", "floating", "mixed-integer-float")
+                or not all(fraction.validate(value).is_valid for value in scores)
+            ):
+                raise ValueError("quality_score must be a real fraction from 0 to 1")
 
-        status = latest_verification.get("status", "pending")
-        # No recorded score is not a zero score (PRO-123).
-        quality_score = latest_verification.get("quality_score")
-        timestamp = latest_verification.get("date", datetime.now())
+        dates = verification_data.get("date")
+        if dates is None and isinstance(verification_data.index, pd.DatetimeIndex):
+            dates = verification_data.index
+        status, quality_score, timestamp = "pending", None, None
+        if dates is not None:
+            times = _verification_times(dates)
+            if times.isna().all():
+                pass  # No dated record: nothing is established yet.
+            elif times.isna().any():
+                # An undated record may be the latest one: say so, never pass.
+                status = "indeterminate"
+            else:
+                timestamp = times.max()
+                latest = verification_data.loc[times == timestamp].iloc[-1]
+                status = latest.get("status", "pending")
+                score = latest.get("quality_score")
+                quality_score = None if is_missing(score) else score
 
         section["current_status"] = self.status_badge.create(
             status, quality_score, timestamp
         )
 
         # Quality timeline
-        if "quality_score" in verification_data.columns:
+        if dates is not None and "quality_score" in verification_data.columns:
             section["quality_timeline"] = {
-                "dates": (
-                    verification_data.index.tolist()
-                    if isinstance(verification_data.index, pd.DatetimeIndex)
-                    else verification_data["date"].tolist()
-                ),
+                "dates": dates.tolist(),
                 "scores": verification_data["quality_score"].tolist(),
                 "average": verification_data["quality_score"].mean(),
             }
@@ -405,31 +491,13 @@ class WellDetailView:
         self, well_id: str, verification_id: str
     ) -> Dict[str, Any]:
         """Get detailed verification information."""
-        # Placeholder for verification details retrieval
         return {
             "well_id": well_id,
             "verification_id": verification_id,
-            "audit_trail": [
-                {"timestamp": datetime.now().isoformat(), "action": "Data loaded"},
-                {
-                    "timestamp": datetime.now().isoformat(),
-                    "action": "Quality checks performed",
-                },
-                {
-                    "timestamp": datetime.now().isoformat(),
-                    "action": "Verification completed",
-                },
-            ],
-            "quality_checks": {
-                "completeness": 0.95,
-                "accuracy": 0.92,
-                "consistency": 0.88,
-            },
-            "validation_rules": [
-                {"rule": "Production > 0", "passed": True},
-                {"rule": "Date sequence valid", "passed": True},
-                {"rule": "No duplicate entries", "passed": True},
-            ],
+            "status": "unavailable",
+            "audit_trail": [],
+            "quality_checks": {},
+            "validation_rules": [],
         }
 
 

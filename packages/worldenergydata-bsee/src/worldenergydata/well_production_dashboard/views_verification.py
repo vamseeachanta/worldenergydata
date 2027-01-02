@@ -27,6 +27,8 @@ class VerificationStatusBadge:
             "verified": {"color": "green", "icon": "✓", "text": "Verified"},
             "pending": {"color": "yellow", "icon": "⚠", "text": "Pending"},
             "failed": {"color": "red", "icon": "✗", "text": "Failed"},
+            # Undated records: which one is latest cannot be established.
+            "indeterminate": {"color": "grey", "icon": "?", "text": "Indeterminate"},
         }
 
         config = badge_config.get(status, badge_config["pending"])
