@@ -17,7 +17,7 @@
     "crude_production_by_province_monthly.csv"
   ],
   "sha256": "bb0f89bdf279200f4ea17609eb6d611749c55adee016fe573846e34251a5a070",
-  "granularity_note": "By province, not by field or well: no open-licence Canadian field or well table answered on 2027-01-01",
+  "granularity_note": "By province, not by field or well: no open-licence Canadian field or well table answered on 2027-01-02",
   "check": {
     "status": "pass",
     "month": "2024-12",

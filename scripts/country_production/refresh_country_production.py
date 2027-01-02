@@ -10,7 +10,7 @@ scripts/audit/data_freshness_scorecard.py reads (data/modules/<module>/).
     python scripts/country_production/refresh_country_production.py \
         --store-dir DIR [--country brazil canada mexico]
 
-Sources (checked 2027-01-01):
+Sources (checked 2027-01-02):
 - Brazil: ANP, Fase de Desenvolvimento e Produção, per-well monthly CSVs
   (offshore by year, onshore by quarter). The site footer states CC BY-ND 3.0,
   so only metadata, hashes and check results are committed; the raw and
@@ -579,7 +579,7 @@ def load_canada(fetcher: Fetcher, store: Path, out: Path, day: str) -> dict[str,
         "sha256": hashlib.sha256(table).hexdigest(),
         "granularity_note": (
             "By province, not by field or well: no open-licence "
-            "Canadian field or well table answered on 2027-01-01"
+            "Canadian field or well table answered on 2027-01-02"
         ),
         "check": check,
     }

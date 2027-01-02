@@ -1,6 +1,6 @@
 # Module defaults apply unless overridden by a dataset. See CURATION.md.
 version: 1.0.0
-report_date: '2027-01-01'
+report_date: '2027-01-02'
 total_modules: 22
 total_datasets: 237
 modules:
@@ -754,7 +754,7 @@ modules:
       description: Monthly crude oil and equivalent production by province, Statistics Canada table 25-10-0063-01
       row_count: 7540
       source: https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=2510006301
-      last_refreshed: '2027-01-01'
+      last_refreshed: '2027-01-02'
       status: draft
       availability: tracked
       known_gaps: By province, not by field or well; suppressed values (x) are blank.

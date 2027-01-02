@@ -158,7 +158,7 @@ sources:
     newest_data: "2026-10-31"
     newest_data_basis: >-
       dataset field, data/modules/brazil_anp/_metadata.json (offshore to
-      2026-10, onshore to 2026-09; loaded 2027-01-01)
+      2026-10, onshore to 2026-09; loaded 2027-01-02)
     publisher_cadence: unknown
     repo_cadence: monthly
     module: >-
@@ -183,7 +183,7 @@ sources:
     fetched: >-
       Bulk statistics workbooks from the SENER listing. The SIH dashboards
       (sih.hidrocarburos.gob.mx, HTTP 522/523) and the CNH datos.gob.mx page
-      (HTTP 404) did not answer on 2026-12-18 (issue #720). On 2027-01-01
+      (HTTP 404) did not answer on 2026-12-18 (issue #720). On 2027-01-02
       the listing itself timed out (no TCP connection, four tries)
     newest_data: null
     newest_data_basis: none in repo (runtime fetched; scorecard mexico_cnh missing)
@@ -201,7 +201,7 @@ sources:
       Table 25-10-0063-01, monthly crude oil and equivalent production by
       province (Open Government Licence - Canada); CER open CSV for the check
     newest_data: "2026-10-31"
-    newest_data_basis: dataset field, data/modules/canada/_metadata.json (loaded 2027-01-01)
+    newest_data_basis: dataset field, data/modules/canada/_metadata.json (loaded 2027-01-02)
     publisher_cadence: unknown
     repo_cadence: monthly
     module: scripts/country_production/refresh_country_production.py
