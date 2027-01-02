@@ -767,13 +767,109 @@ def _severe_gate(wells):
     return run_validation_gate(apply_field_tier(ranking, TIERS), gate)
 
 
-def test_first_date_within_year_and_priority_decides_gate():
+@pytest.mark.parametrize(
+    "december,january",
+    [
+        ("2024-12-01", pd.Timestamp("2024-01-01")),
+        (20241201, "2024-01-01"),
+        ("2024-12-01", "Mon, 1 Jan 2024 10:00:00 -0600 (CST)"),
+        ("2024-12-01", np.int64(20240101)),
+    ],
+)
+def test_first_date_within_year_and_priority_decides_gate(december, january):
     wells = _selected(
-        _observation(test_date="2024-12-01"),
-        _observation(test_date=pd.Timestamp("2024-01-01"), pressure_psia=2500),
+        _observation(test_date=december),
+        _observation(test_date=january, pressure_psia=2500),
     )
     assert wells.loc[0, "bhp_gradient_psi_ft"] == 0.5
     assert not _severe_gate(wells)["passed"]
+
+
+def test_zone_comment_cannot_override_numeric_offset():
+    # 10:00 at -0600 is 16:00 UTC, after the 15:30 UTC test.
+    wells = _selected(
+        _observation(test_date="Mon, 1 Jul 2024 10:00:00 -0600 (UTC)"),
+        _observation(test_date="2024-07-01T15:30:00Z", pressure_psia=2500),
+    )
+    assert wells.loc[0, "bhp_gradient_psi_ft"] == 0.50
+    assert not _severe_gate(wells)["passed"]
+
+
+@pytest.mark.parametrize("missing", [None, np.nan])
+def test_missing_numeric_date_cannot_flip_severe_gate(missing):
+    wells = _selected(
+        _observation(test_date=20241201),
+        _observation(test_date=np.int32(20240101), pressure_psia=2500),
+        _observation(test_date=missing, pressure_psia=2500),
+    )
+    assert wells.loc[0, "bhp_gradient_psi_ft"] == 0.5
+    assert not _severe_gate(wells)["passed"]
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        None,
+        np.nan,
+        np.timedelta64(20240101, "D"),
+        complex(20240101, 0),
+        20240101.5,
+        20240230,
+        "2024",
+        "12:34",
+        "malformed",
+    ],
+    ids=repr,
+)
+def test_invalid_date_sorts_after_complete_date(invalid):
+    wells = _selected(
+        _observation(test_date=invalid),
+        _observation(test_date="2024-12-01", pressure_psia=2500),
+    )
+    assert wells.loc[0, "bhp_gradient_psi_ft"] == 0.5
+
+
+@pytest.mark.parametrize(
+    "offset",
+    [
+        "-05:60",
+        "-05:90",
+        "+0560",
+        "-05:060",
+        "+24:00",
+        "Z-06:00",
+        "+00:00-06:00",
+        "-05:60-06:00",
+    ],
+)
+def test_malformed_offset_cannot_pass_severe_gate(offset):
+    """Hand calculation: 1200 / 5000 = 0.24 and 2500 / 5000 = 0.50 psi/ft."""
+    wells = _selected(
+        _observation(test_date=f"2024-01-01T10:00:00{offset}"),
+        _observation(test_date=20241201, pressure_psia=2500),
+    )
+    assert wells.loc[0, "bhp_gradient_psi_ft"] == 0.5
+    assert not _severe_gate(wells)["passed"]
+
+
+@pytest.mark.parametrize("offset", ["-05", "-0500", "-05:59", "-06:00"])
+def test_valid_offset_keeps_january_first(offset):
+    wells = _selected(
+        _observation(test_date=f"2024-01-01T10:00:00{offset}"),
+        _observation(test_date=20241201, pressure_psia=2500),
+    )
+    assert wells.loc[0, "bhp_gradient_psi_ft"] == 0.24
+
+
+def test_all_missing_dates_keep_earliest_year():
+    wells = _selected(
+        _observation(test_date=None),
+        _observation(test_date=np.nan, test_year=np.int32(2023), pressure_psia=2500),
+    )
+    assert wells["test_year"].tolist() == [2023]
 
 
 def test_unmatched_observation_cannot_borrow_later_field():

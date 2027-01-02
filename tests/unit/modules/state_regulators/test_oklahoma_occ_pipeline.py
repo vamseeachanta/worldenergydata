@@ -5,15 +5,23 @@ import io
 import json
 from datetime import timedelta
 from unittest.mock import MagicMock
+from zipfile import ZipFile
 
 import numpy as np
+import pandas as pd
 import pytest
 import yaml
 from openpyxl import Workbook
 
+from worldenergydata.modules.state_regulators.oklahoma_occ.parsers import (
+    CORE_COLUMNS,
+    build_pressure_observations,
+    read_completion_workbook,
+)
 from worldenergydata.modules.state_regulators.oklahoma_occ.pipeline import (
     download_source,
     load_config,
+    run_pipeline,
     write_manifest,
 )
 
@@ -45,9 +53,14 @@ def test_load_config_reads_yaml(tmp_path):
     assert config["sources"]["completion_dictionary"]["raw_path"] == "dictionary.xlsx"
 
 
-def _workbook_bytes(title="dictionary"):
+def _workbook_bytes(*, completion=False):
     book = Workbook()
-    book.active.title = title
+    if completion:
+        book.active.append(sorted(CORE_COLUMNS))
+        book.active.append(["3500323456", "01", 1000, 1500, "2020-01-01"])
+    else:
+        book.active.append(["Test_Date"])
+        book.active.append(["2020-01-01"])
     buffer = io.BytesIO()
     book.save(buffer)
     return buffer.getvalue()
@@ -174,8 +187,66 @@ def _serve(monkeypatch, body, status=200, headers=None):
 @pytest.fixture
 def existing(tmp_path):
     destination = tmp_path / "existing.xlsx"
-    destination.write_bytes(_workbook_bytes("previous"))
+    book = Workbook()
+    book.active.append(sorted(CORE_COLUMNS) + ["True_Vertical_Depth"])
+    book.active.append(["3500323456", "01", 1000, 1500, "2020-01-01", 5000])
+    book.save(destination)
+    assert len(read_completion_workbook(destination)) == 1
     return destination
+
+
+@pytest.mark.parametrize("column", sorted(CORE_COLUMNS))
+@pytest.mark.parametrize("damage", ["missing", "duplicate"])
+def test_bad_completion_header_preserves_observation(
+    existing, monkeypatch, column, damage
+):
+    config = load_config("config/oklahoma_occ.yml")
+    url = config["sources"]["completion_workbook"]["url"]
+    original = existing.read_bytes()
+    incoming = read_completion_workbook(existing)
+    if damage == "missing":
+        incoming = incoming.drop(columns=column)
+    else:
+        incoming.insert(len(incoming.columns), column, None, allow_duplicates=True)
+    buffer = io.BytesIO()
+    incoming.to_excel(buffer, index=False)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    with pytest.raises(OSError, match=column):
+        download_source(url, existing)
+    assert existing.read_bytes() == original
+    observations = build_pressure_observations(
+        read_completion_workbook(existing), config["pressure_observations"]
+    )
+    assert observations["gradient_psi_ft"].tolist() == [pytest.approx(0.30294)]
+
+
+def test_pipeline_uses_source_keys_even_with_misleading_urls(tmp_path, monkeypatch):
+    config = load_config("config/oklahoma_occ.yml")
+    config["storage"]["base_dir"] = str(tmp_path)
+    sources = config["sources"]
+    sources["completion_dictionary"]["url"] = "https://example.test/data.xlsx"
+    sources["completion_workbook"]["url"] = "https://example.test/dictionary.xlsx"
+    config_path = tmp_path / "occ.yml"
+    # Sorted keys put the dictionary first so both responses are exercised.
+    config_path.write_text(yaml.safe_dump(config, sort_keys=True), encoding="utf-8")
+    # A dictionary may contain the field names alone. A completion may not.
+    dictionary = Workbook()
+    dictionary.active.append(sorted(CORE_COLUMNS))
+    buffer = io.BytesIO()
+    dictionary.save(buffer)
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.status = 200
+    response.headers = {}
+    response.read.side_effect = [buffer.getvalue(), b"", _workbook_bytes(), b""]
+    monkeypatch.setattr(URLOPEN, lambda url, timeout: response)
+    with pytest.raises(OSError, match="API_Number"):
+        run_pipeline(config_path)
+    raw = tmp_path / config["storage"]["raw_dir"]
+    saved = raw / sources["completion_dictionary"]["raw_path"]
+    assert saved.read_bytes() == buffer.getvalue()
+    assert not (raw / sources["completion_workbook"]["raw_path"]).exists()
 
 
 def _corrupt_member(workbook):
@@ -221,8 +292,118 @@ def test_unusable_download_preserves_workbook(existing, monkeypatch, case):
     assert list(existing.parent.iterdir()) == [existing]
 
 
+@pytest.mark.parametrize("damage", ["missing", "truncated", "empty"])
+def test_unreadable_worksheet_preserves_workbook(existing, monkeypatch, damage):
+    original = existing.read_bytes()
+    buffer = io.BytesIO()
+    with ZipFile(io.BytesIO(original)) as source, ZipFile(buffer, "w") as target:
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                if damage == "missing":
+                    continue
+                if damage == "truncated":
+                    data = data[: data.index(b"</sheetData>")]
+                else:
+                    start = data.index(b"<sheetData>")
+                    end = data.index(b"</sheetData>")
+                    data = data[:start] + b"<sheetData>" + data[end:]
+            target.writestr(name, data)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    with pytest.raises(OSError):
+        download_source("https://example.test/completions.xlsx", existing)
+    assert existing.read_bytes() == original
+
+
+@pytest.mark.parametrize("cell", [b"", b"  "])
+def test_blank_text_preserves_workbook(existing, monkeypatch, cell):
+    original = existing.read_bytes()
+    buffer = io.BytesIO()
+    # Force an actual inline text element even for the empty string.
+    with (
+        ZipFile(io.BytesIO(_workbook_bytes())) as source,
+        ZipFile(buffer, "w") as target,
+    ):
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                data = data.replace(b"Test_Date", cell).replace(b"2020-01-01", cell)
+            target.writestr(name, data)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    with pytest.raises(OSError, match="Empty active worksheet"):
+        download_source("https://example.test/dictionary.xlsx", existing)
+    assert existing.read_bytes() == original
+
+
+@pytest.mark.parametrize("extra", [[], [None], ["   "], [None] * 7 + ["Notes"]])
+def test_empty_completion_records_preserve_workbook(existing, monkeypatch, extra):
+    original = existing.read_bytes()
+    book = Workbook()
+    book.active.append(
+        sorted(CORE_COLUMNS) + ["True_Vertical_Depth", "Formation_Depth"]
+    )
+    if extra:
+        book.active.append(extra)
+    buffer = io.BytesIO()
+    book.save(buffer)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    with pytest.raises(OSError, match="completion record"):
+        download_source("https://example.test/completions.xlsx", existing)
+    assert existing.read_bytes() == original
+    assert len(read_completion_workbook(existing)) == 1
+
+
+def test_zero_in_last_active_sheet_is_data(existing, monkeypatch):
+    book = Workbook()
+    book.active.append(["Notes"])
+    book.active = book.create_sheet("Dictionary")
+    book.active.append(["  "])
+    book.active.append([0])
+    buffer = io.BytesIO()
+    book.save(buffer)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    download_source("https://example.test/dictionary.xlsx", existing)
+    assert existing.read_bytes() == payload
+
+
+@pytest.mark.parametrize(
+    "damage", ["missing_member", "wrong_relationship", "shared_target", "shared_id"]
+)
+def test_notes_cannot_replace_active_worksheet(existing, monkeypatch, damage):
+    original = existing.read_bytes()
+    book = Workbook()
+    book.active.title = "Completions"
+    book.active.append(["Test_Date"])
+    book.create_sheet("Notes").append(["Read me"])
+    complete = io.BytesIO()
+    book.save(complete)
+    buffer = io.BytesIO()
+    with ZipFile(complete) as source, ZipFile(buffer, "w") as target:
+        for name in source.namelist():
+            if damage != "wrong_relationship" and name == "xl/worksheets/sheet1.xml":
+                continue
+            data = source.read(name)
+            if damage == "wrong_relationship" and name == "xl/_rels/workbook.xml.rels":
+                data = data.replace(b'/worksheet"', b'/styles"', 1)
+            if damage == "shared_target" and name == "xl/_rels/workbook.xml.rels":
+                data = data.replace(b"sheet1.xml", b"sheet2.xml")
+            if damage == "shared_id" and name == "xl/workbook.xml":
+                data = data.replace(b'r:id="rId1"', b'r:id="rId2"')
+            target.writestr(name, data)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    with pytest.raises(OSError):
+        download_source("https://example.test/completions.xlsx", existing)
+    assert existing.read_bytes() == original
+    assert list(existing.parent.iterdir()) == [existing]
+
+
 def test_complete_workbook_without_length_replaces(existing, monkeypatch):
-    payload = _workbook_bytes("new")
+    payload = _workbook_bytes(completion=True)
     _serve(monkeypatch, payload)
     metadata = download_source("https://example.test/completions.xlsx", existing)
     assert existing.read_bytes() == payload
@@ -252,12 +433,23 @@ def test_complete_workbook_without_length_replaces(existing, monkeypatch):
         ("timeout", complex(120, 0)),
         ("timeout", "120"),
         ("timeout", None),
+        ("source_name", None),
+        ("source_name", "dictionary"),
+        ("source_name", True),
+        ("source_name", np.bool_(False)),
+        ("source_name", np.ma.masked),
+        ("source_name", np.nan),
+        ("source_name", np.int32(1)),
+        ("source_name", np.timedelta64(1, "D")),
+        ("source_name", timedelta(days=1)),
+        ("source_name", np.datetime64("2020-01-01")),
+        ("source_name", complex(1, 0)),
     ],
     ids=repr,
 )
 def test_download_input_domain_refused(existing, monkeypatch, argument, value):
     original = existing.read_bytes()
-    calls = _serve(monkeypatch, _workbook_bytes("new"))
+    calls = _serve(monkeypatch, _workbook_bytes(completion=True))
     arguments = {
         "url": "https://example.test/completions.xlsx",
         "destination": existing,
@@ -274,7 +466,144 @@ def test_download_input_domain_refused(existing, monkeypatch, argument, value):
 
 @pytest.mark.parametrize("timeout", [30, 30.5, np.float64(30.0)], ids=repr)
 def test_download_timeout_domain_accepted(existing, monkeypatch, timeout):
-    payload = _workbook_bytes("new")
+    payload = _workbook_bytes(completion=True)
     _serve(monkeypatch, payload)
     download_source("https://example.test/completions.xlsx", str(existing), timeout)
     assert existing.read_bytes() == payload
+
+
+def test_stale_dimensions_keep_every_downloaded_row(existing, monkeypatch, tmp_path):
+    """A stale <dimension ref="A1:G1"> must not hide the data row after download.
+
+    Hand calculation: (1500 + 14.7) / 5000 = 0.30294 psi/ft.
+    """
+    completion = pd.DataFrame(
+        {
+            "API_Number": ["3500323456"],
+            "Completion_No": ["01"],
+            "Test_Date": ["2020-01-01"],
+            "Shut_In_Pressure": [1500],
+            "Flow_Tubing_Pressure": [1000],
+            "True_Vertical_Depth": [5000],
+            "Formation_Depth": [4500],
+        }
+    )
+    source = tmp_path / "source.xlsx"
+    completion.to_excel(source, index=False)
+    buffer = io.BytesIO()
+    with ZipFile(source) as original, ZipFile(buffer, "w") as target:
+        for name in original.namelist():
+            data = original.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                assert b'ref="A1:G2"' in data
+                data = data.replace(b'ref="A1:G2"', b'ref="A1:G1"')
+            target.writestr(name, data)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    download_source("https://example.test/completions.xlsx", existing)
+    assert existing.read_bytes() == payload
+    settings = {
+        "atmospheric_psi": 14.7,
+        "test_type": "OCC Form 1002A initial completion test",
+        "gradient_method": "completion_pressure_over_reference_depth_screening_only",
+        "min_test_year": 2010,
+        "max_test_year": 2026,
+        "depth_priority": ["True_Vertical_Depth", "Formation_Depth"],
+    }
+    rows = read_completion_workbook(existing)
+    observations = build_pressure_observations(rows, settings)
+    assert observations["gradient_psi_ft"].tolist() == [pytest.approx(0.30294)]
+
+
+_DEPTH_SETTINGS = {
+    "atmospheric_psi": 14.7,
+    "test_type": "OCC Form 1002A initial completion test",
+    "gradient_method": "completion_pressure_over_reference_depth_screening_only",
+    "min_test_year": 2010,
+    "max_test_year": 2026,
+    "depth_priority": ["True_Vertical_Depth", "Formation_Depth"],
+}
+
+
+def _hide_last_column(frame, tmp_path):
+    """Write ``frame`` and shrink <dimension> by one column, as a stale ref."""
+    source = tmp_path / "incoming.xlsx"
+    frame.to_excel(source, index=False)
+    last = chr(ord("A") + len(frame.columns) - 1)
+    stale = chr(ord(last) - 1)
+    buffer = io.BytesIO()
+    with ZipFile(source) as original, ZipFile(buffer, "w") as target:
+        for name in original.namelist():
+            data = original.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                old = f'ref="A1:{last}2"'.encode()
+                assert old in data
+                data = data.replace(old, f'ref="A1:{stale}2"'.encode())
+            target.writestr(name, data)
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("duplicate", "keep_formation_depth"),
+    [(None, True), (7500, True), (None, False)],
+    ids=["blank", "7500ft", "blank-no-fallback"],
+)
+def test_duplicate_depth_header_preserves_workbook(
+    tmp_path, monkeypatch, duplicate, keep_formation_depth
+):
+    """A second True_Vertical_Depth header must not replace the workbook.
+
+    Without the check the reader keeps the last copy: 1514.7 / 4500 = 0.33660
+    (blank, Formation_Depth fallback), 1514.7 / 7500 = 0.20196, or no
+    observation at all. The kept workbook gives 1514.7 / 5000 = 0.30294 psi/ft.
+    """
+    completion = pd.DataFrame(
+        {
+            "API_Number": ["3500323456"],
+            "Completion_No": ["01"],
+            "Test_Date": ["2020-01-01"],
+            "Shut_In_Pressure": [1500],
+            "Flow_Tubing_Pressure": [1000],
+            "True_Vertical_Depth": [5000],
+            "Formation_Depth": [4500],
+        }
+    )
+    if not keep_formation_depth:
+        completion = completion.drop(columns="Formation_Depth")
+    destination = tmp_path / "completions.xlsx"
+    completion.to_excel(destination, index=False)
+    original = destination.read_bytes()
+    incoming = completion.copy()
+    incoming.insert(
+        len(incoming.columns),
+        "True_Vertical_Depth",
+        duplicate,
+        allow_duplicates=True,
+    )
+    payload = _hide_last_column(incoming, tmp_path)
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    with pytest.raises(OSError, match="True_Vertical_Depth"):
+        download_source("https://example.test/completions.xlsx", destination)
+    assert destination.read_bytes() == original
+    observations = build_pressure_observations(
+        read_completion_workbook(destination), _DEPTH_SETTINGS
+    )
+    assert observations["gradient_psi_ft"].tolist() == [pytest.approx(0.30294)]
+    # The reader refuses the same file if it arrives by another route.
+    (tmp_path / "copy.xlsx").write_bytes(payload)
+    with pytest.raises(ValueError, match="True_Vertical_Depth"):
+        read_completion_workbook(tmp_path / "copy.xlsx")
+
+
+def test_optional_depth_columns_stay_optional(existing, monkeypatch, tmp_path):
+    """No depth column at all is still a valid workbook; it yields no gradient."""
+    frame = read_completion_workbook(existing).drop(columns="True_Vertical_Depth")
+    buffer = io.BytesIO()
+    frame.to_excel(buffer, index=False)
+    payload = buffer.getvalue()
+    _serve(monkeypatch, payload, headers={"Content-Length": str(len(payload))})
+    download_source("https://example.test/completions.xlsx", existing)
+    assert existing.read_bytes() == payload
+    rows = read_completion_workbook(existing)
+    assert "True_Vertical_Depth" not in rows
+    assert build_pressure_observations(rows, _DEPTH_SETTINGS).empty

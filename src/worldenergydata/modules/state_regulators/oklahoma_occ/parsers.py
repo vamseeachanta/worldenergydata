@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from datetime import date as date_type
 from datetime import datetime, time, timedelta, timezone
 from numbers import Real
 from pathlib import Path
@@ -12,7 +11,9 @@ import numpy as np
 import pandas as pd
 from dateutil.parser import parse as parse_date
 from openpyxl import load_workbook
-from openpyxl.utils.datetime import WINDOWS_EPOCH
+from openpyxl.utils.datetime import MAC_EPOCH, WINDOWS_EPOCH
+
+from worldenergydata.common.observation_dates import has_calendar_date
 
 CORE_COLUMNS = {
     "API_Number",
@@ -128,19 +129,22 @@ def _measurements(values: pd.Series) -> pd.Series:
 
 
 def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series:
-    """Return naive test timestamps; a value outside the domain becomes NaT.
+    """Return wall-clock timestamps for a Series and a Windows or Mac epoch.
 
-    Accepted, element by element: a datetime, date, pandas or NumPy timestamp;
-    a finite real workbook serial day count from ``epoch`` (Python or NumPy
-    integer or float); and text stating a full calendar date, with or without
-    a time and an offset of less than a day. A stated offset is dropped and the reported wall-clock
-    date kept, so every value is compared on one naive scale.
-    Refused (NaT, so the row counts as missing its test date): None, NaN, NA,
-    NaT, masked entries, booleans (NumPy included), timedelta values
-    (``np.timedelta64`` included, although NumPy makes it an integer), time
-    values, complex numbers, infinite serials, time-only or partial-date text,
-    text with an offset of a day or more, and malformed text.
+    Accept dates, datetimes, pandas timestamps, NumPy timestamps with day
+    or finer precision, finite real Excel serials and full calendar date
+    text with optional time. Numeric offsets must be ±HH, ±HHMM or ±HH:MM,
+    with hours 00–23 and minutes 00–59 (``has_calendar_date``). Drop the
+    offset without shifting the time.
+
+    Missing or masked cells, booleans, durations (including np.timedelta64),
+    complex numbers, infinities, time-only values, incomplete or malformed
+    dates and timestamps outside the nanosecond range yield NaT.
     """
+    if not isinstance(values, pd.Series):
+        raise TypeError("Test dates must be a Series")
+    if not isinstance(epoch, datetime) or epoch not in (WINDOWS_EPOCH, MAC_EPOCH):
+        raise ValueError("Expected a Windows or Mac workbook epoch")
     if pd.api.types.is_datetime64_any_dtype(values):
         return values.dt.tz_localize(None) if values.dt.tz is not None else values
     parsed_text: dict[str, pd.Timestamp] = {}
@@ -152,25 +156,18 @@ def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series
         elif isinstance(value, str):
             text = value.strip()
             if text not in parsed_text:
-                # A component missing from the text is filled from ``default``:
-                # two different defaults disagree unless a full date is stated.
                 try:
-                    first, second = (
-                        parse_date(text, default=default)
-                        for default in (datetime(2000, 1, 1), datetime(2001, 2, 2))
-                    )
-                    # utcoffset() raises ValueError for an offset of a day or
-                    # more (``+99:00``), which Python's datetime cannot hold.
-                    first.utcoffset()
-                    parsed_text[text] = (
-                        pd.Timestamp(first.replace(tzinfo=None))
-                        if first.date() == second.date()
-                        else pd.NaT
-                    )
+                    # The shared check also refuses malformed offsets such as
+                    # -05:60 before dateutil can carry the minutes into hours.
+                    if not has_calendar_date(text):
+                        raise ValueError("Incomplete calendar date")
+                    parsed = parse_date(text)
+                    parsed.utcoffset()
+                    parsed_text[text] = pd.Timestamp(parsed.replace(tzinfo=None))
                 except (ValueError, OverflowError):
                     parsed_text[text] = pd.NaT
             date = parsed_text[text]
-        elif isinstance(value, (datetime, date_type, np.datetime64)):
+        elif has_calendar_date(value):
             try:
                 date = pd.Timestamp(value)
             except (ValueError, OverflowError):
@@ -183,13 +180,15 @@ def _test_dates(values: pd.Series, epoch: datetime = WINDOWS_EPOCH) -> pd.Series
             except (ValueError, OverflowError):
                 date = pd.NaT
         dates.append(date)
-    return pd.Series(pd.DatetimeIndex(dates), index=values.index, name=values.name)
+    # Some timestamps fit Python datetime but exceed pandas' nanosecond range.
+    return pd.Series(
+        pd.to_datetime(dates, errors="coerce"), index=values.index, name=values.name
+    )
 
 
 def read_completion_workbook(path: str | Path) -> pd.DataFrame:
-    """Read an OCC completion workbook into a typed DataFrame."""
+    """Read an .xlsx path with each required completion header exactly once."""
     frame = _read_selected_columns(Path(path), READ_COLUMNS)
-    _validate_columns(frame, CORE_COLUMNS, Path(path).name)
     for column in NUMERIC_COLUMNS:
         if column in frame:
             frame[column] = _measurements(frame[column])
@@ -204,14 +203,31 @@ def read_completion_workbook(path: str | Path) -> pd.DataFrame:
 
 
 def _read_selected_columns(path: Path, wanted_columns: list[str]) -> pd.DataFrame:
+    """Read an .xlsx Path and a list of nonblank column names, in sheet order."""
+    if not isinstance(path, Path) or path.suffix.lower() != ".xlsx":
+        raise ValueError("Expected an .xlsx workbook path")
+    if not isinstance(wanted_columns, list) or not all(
+        isinstance(name, str) and name.strip() for name in wanted_columns
+    ):
+        raise ValueError("Expected a list of column names")
     workbook = load_workbook(path, read_only=True, data_only=True)
     try:
         sheet = workbook.active
+        # A producing application can store a stale <dimension> ref. Read the
+        # rows actually present, as download_source does before replacement.
+        sheet.reset_dimensions()
         rows = sheet.iter_rows(values_only=True)
         try:
             header = next(rows)
         except StopIteration:
             return pd.DataFrame(columns=wanted_columns)
+        # Check before building the index map, which would hide a duplicate.
+        _validate_columns(
+            header,
+            CORE_COLUMNS.intersection(wanted_columns),
+            path.name,
+            set(wanted_columns),
+        )
         column_indexes = {
             name: index for index, name in enumerate(header) if name in wanted_columns
         }
@@ -236,7 +252,7 @@ def build_pressure_observations(
 ) -> pd.DataFrame:
     """Build curated pressure observations from structured OCC completions."""
     frame = completions.copy()
-    _validate_columns(frame, CORE_COLUMNS, "OCC completions")
+    _validate_columns(frame, CORE_COLUMNS, "OCC completions", set(READ_COLUMNS))
     for column in CONTEXT_COLUMNS + NUMERIC_COLUMNS:
         if column not in frame:
             frame[column] = pd.NA
@@ -426,13 +442,50 @@ def _api14(api_number: str | None, completion_no: str | None) -> str | None:
 
 
 def _validate_columns(
-    frame: pd.DataFrame, required: set[str], source_name: str
+    frame: pd.DataFrame | tuple[object, ...],
+    required: set[str],
+    source_name: str,
+    optional: set[str] | None = None,
 ) -> None:
-    missing = sorted(required - set(frame.columns))
-    if missing:
+    """Check a frame or raw Excel header for a named source.
+
+    Accepted inputs: ``frame`` is a DataFrame or a header tuple; ``required``
+    and ``optional`` are sets of nonblank text names (``optional`` may be
+    None); ``source_name`` is nonblank text. Every required name must appear
+    exactly once. An optional name may be absent but must not repeat: a
+    reader would otherwise silently keep one of the copies (for example a
+    second ``True_Vertical_Depth`` column would replace the reference depth).
+    Other types raise ``TypeError``; blank names raise ``ValueError``.
+    """
+    if isinstance(frame, pd.DataFrame):
+        frame = tuple(frame.columns)
+    if optional is None:
+        optional = set()
+    if (
+        not isinstance(frame, tuple)
+        or not isinstance(required, set)
+        or not isinstance(optional, set)
+    ):
+        raise TypeError("Expected a header tuple or DataFrame and sets of names")
+    if (
+        not isinstance(source_name, str)
+        or not source_name.strip()
+        or not all(
+            isinstance(name, str) and name.strip() for name in required | optional
+        )
+    ):
+        raise ValueError("Expected nonblank source and column names")
+    names = [name for name in frame if isinstance(name, str)]
+    invalid = sorted(name for name in required if names.count(name) != 1)
+    if invalid:
         raise ValueError(
-            f"{source_name} missing required OCC completion columns: "
-            + ", ".join(missing)
+            f"{source_name} must contain each required OCC completion column "
+            f"exactly once: {', '.join(invalid)}"
+        )
+    repeated = sorted(name for name in optional - required if names.count(name) > 1)
+    if repeated:
+        raise ValueError(
+            f"{source_name} repeats OCC completion column: {', '.join(repeated)}"
         )
 
 

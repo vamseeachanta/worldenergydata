@@ -10,10 +10,13 @@ from datetime import datetime, timezone
 from os import PathLike
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from zipfile import BadZipFile, ZipFile
+from urllib.parse import urlsplit
+from xml.etree.ElementTree import ParseError
+from zipfile import BadZipFile
 
 import yaml
-from openpyxl import load_workbook
+from openpyxl.reader.excel import ExcelReader
+from openpyxl.xml.constants import REL_NS
 
 from worldenergydata.modules.state_regulators.fetch.http import urlopen
 from worldenergydata.modules.state_regulators.fetch.policy import (
@@ -22,6 +25,9 @@ from worldenergydata.modules.state_regulators.fetch.policy import (
 )
 from worldenergydata.modules.state_regulators.fetch.storage import validate_response
 from worldenergydata.modules.state_regulators.oklahoma_occ.parsers import (
+    CORE_COLUMNS,
+    READ_COLUMNS,
+    _validate_columns,
     build_pressure_observations,
     build_quality_stats,
     read_completion_workbook,
@@ -33,7 +39,13 @@ def load_config(config_path: str | Path) -> dict:
         return yaml.safe_load(handle)
 
 
-def download_source(url: str, destination: str | Path, timeout: float = 120) -> dict:
+def download_source(
+    url: str,
+    destination: str | Path,
+    timeout: float = 120,
+    *,
+    source_name: str = "auto",
+) -> dict:
     """Download one OCC workbook and replace ``destination`` only when complete.
 
     Accepted inputs: ``url`` is HTTP(S) text without credentials or fragment
@@ -42,20 +54,40 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
     is a finite positive int or float, NumPy ``float64`` included as a float
     subclass (the fetch package's rule in ``FetchConfig``, which refuses
     booleans, NumPy integers, ``np.timedelta64``, NaN, infinity and other
-    types). Anything else is refused before any
-    request or file write.
+    types). Pass the configured source key, ``completion_workbook`` or
+    ``completion_dictionary``. Standalone calls default to ``auto``, which
+    requires a completion unless the URL names a known dictionary file.
+    Invalid arguments are refused before any request or file write.
 
     The staged file replaces the previous workbook only if the response is a
     200 (RFC 9110, section 15.3.7: the length of a 206 response counts only
     the part sent, so it cannot show the file is complete), carries no
     ``Content-Range``, matches any ``Content-Length``, passes
     ``validate_response`` and opens as a workbook whose every member passes
-    its ZIP CRC check. Otherwise ``OSError`` is raised and the previous file
-    is left unchanged.
+    its ZIP CRC check. The declared active tab must resolve to an internal
+    worksheet that no other tab targets. All rows must be readable. A completion
+    needs every core header exactly once, no other column the reader uses
+    (``READ_COLUMNS``, depths included) more than once, and a populated core
+    cell below them.
+    A dictionary needs one populated cell anywhere. Zero counts as data,
+    blank text does not. Otherwise ``OSError`` leaves the previous file unchanged.
     """
     if not isinstance(url, str):
         raise TypeError("url must be text")
     origin_of(url)
+    if not isinstance(source_name, str) or source_name not in (
+        "auto",
+        "completion_workbook",
+        "completion_dictionary",
+    ):
+        raise ValueError("Unknown OCC workbook source")
+    if source_name == "auto":
+        completion = Path(urlsplit(url).path).name.lower() not in {
+            "dictionary.xlsx",
+            "completions-wells-formations-data-dictionary.xlsx",
+        }
+    else:
+        completion = source_name == "completion_workbook"
     if not isinstance(destination, (str, PathLike)):
         raise TypeError("destination must be a str or path")
     path = Path(destination)
@@ -86,14 +118,71 @@ def download_source(url: str, destination: str | Path, timeout: float = 120) -> 
             )
         try:
             validate_response(url, pending.read_bytes(), dict(headers), status)
-            with ZipFile(pending) as archive:
+            reader = ExcelReader(pending, read_only=True, data_only=True)
+            with reader.archive as archive:
                 damaged = archive.testzip()
-            if damaged is not None:
-                raise BadZipFile(f"CRC check failed for {damaged}")
-            load_workbook(pending, read_only=True).close()
+                if damaged is not None:
+                    raise BadZipFile(f"CRC check failed for {damaged}")
+                reader.read()
+                book = reader.wb
+                # openpyxl skips missing ZIP members. Resolve the active tab
+                # against the original declarations before trusting book.active.
+                active = next(
+                    (v.activeTab for v in book.views if v.activeTab is not None), 0
+                )
+                if not 0 <= active < len(reader.parser.sheets):
+                    raise ValueError("Missing active worksheet")
+                declared = reader.parser.sheets[active]
+                relation = reader.parser.rels[declared.id]
+                if (
+                    relation.Type != f"{REL_NS}/worksheet"
+                    or relation.TargetMode not in (None, "Internal")
+                    or relation.Target not in archive.namelist()
+                ):
+                    raise ValueError("Invalid active worksheet relationship")
+                # openpyxl resolves relative targets against the workbook.
+                if any(
+                    reader.parser.rels[other.id].Target == relation.Target
+                    for other in reader.parser.sheets
+                    if other is not declared
+                ):
+                    raise ValueError("Shared active worksheet target")
+                sheet = book.active
+                if sheet not in book.worksheets or sheet.title != declared.name:
+                    raise ValueError("Missing active worksheet")
+                # Read-only mode defers worksheet parsing until row iteration.
+                sheet.reset_dimensions()
+                rows = sheet.iter_rows(values_only=True)
+                if completion:
+                    header = next(rows, ())
+                    # A repeated optional column (a second depth header, say)
+                    # would let the reader keep the wrong copy.
+                    _validate_columns(
+                        header, CORE_COLUMNS, path.name, set(READ_COLUMNS)
+                    )
+                has_data = False
+                for row in rows:
+                    # Keep reading through the end to detect truncated XML.
+                    if has_data:
+                        continue
+                    if completion:
+                        row = (
+                            v for name, v in zip(header, row) if name in CORE_COLUMNS
+                        )
+                    has_data = any(
+                        value is not None
+                        and (not isinstance(value, str) or value.strip())
+                        for value in row
+                    )
+                if not has_data:
+                    if completion:
+                        raise ValueError("Missing completion record")
+                    raise ValueError("Empty active worksheet")
         except (
             ValueError,
             BadZipFile,
+            ParseError,
+            IndexError,
             KeyError,
             OSError,
             EOFError,
@@ -142,14 +231,19 @@ def write_manifest(config: dict, base_dir: str | Path, downloads: list[dict]) ->
 
 
 def run_pipeline(config_path: str | Path) -> dict:
+    """Run the OCC sources named by a YAML configuration file path."""
     config = load_config(config_path)
     base_dir = Path(config["storage"]["base_dir"])
     raw_dir = base_dir / config["storage"]["raw_dir"]
     normalized_dir = base_dir / config["storage"]["normalized_dir"]
     curated_dir = base_dir / config["storage"]["curated_dir"]
     downloads = []
-    for source in config["sources"].values():
-        downloads.append(download_source(source["url"], raw_dir / source["raw_path"]))
+    for name, source in config["sources"].items():
+        downloads.append(
+            download_source(
+                source["url"], raw_dir / source["raw_path"], source_name=name
+            )
+        )
     manifest = write_manifest(config, base_dir, downloads)
 
     completions = read_completion_workbook(
