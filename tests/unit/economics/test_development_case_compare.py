@@ -4,6 +4,7 @@ Case A is the tool example of ``after_tax_field_value`` (aceengineer-website#819
 with its capex split over host, subsea and wells; all inputs are invented.
 """
 
+import math
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -294,3 +295,38 @@ def test_missing_case_is_refused_by_name():
         compare_cases(None, 70, 0.1, **TERMS)
     with pytest.raises(ValueError, match="case"):
         compare_cases([_case(), None], 70, 0.1, **TERMS)
+
+
+@pytest.mark.parametrize("expensed_fraction", [0.0, 1.0])
+@pytest.mark.parametrize("above", [math.nextafter(1.0, 2), 1 + 5e-10])
+def test_tax_rate_a_rounding_step_above_one_acts_as_one(above, expensed_fraction):
+    # field_valuation counts a fraction within a relative 1e-9 above 1 as 1;
+    # the break-even price must use that same capped rate, not the raw one,
+    # or (1 - rate) turns into a tiny negative denominator.
+    a = _case(
+        production_mmbbl=[0, 10, 10],
+        uptime=0.9,
+        host_capex_usd_million=[500, 0, 0],
+        subsea_capex_usd_million=[0, 0, 0],
+        wells_capex_usd_million=[0, 0, 0],
+        opex_usd_million=[0, 10, 10],
+        interventions_per_year=[0, 0, 0],
+        abandonment_usd_million=[0, 0, 0],
+    )
+    b = DevelopmentCase(
+        **{**a.__dict__, "name": "B", "host_capex_usd_million": [700, 0, 0]}
+    )
+    terms = dict(expensed_fraction=expensed_fraction, amortisation_years=3)
+    exact = compare_cases([a, b], 70.0, 0.1, tax_rate=1.0, **terms)
+    noisy = compare_cases([a, b], 70.0, 0.1, tax_rate=above, **terms)
+    assert noisy == exact
+    assert [c.break_even_price_usd_per_bbl for c in noisy.cases] == [None, None]
+    assert case_npv(a, 70.0, 0.1, above, **terms) == case_npv(
+        a, 70.0, 0.1, 1.0, **terms
+    )
+
+
+@pytest.mark.parametrize("rate", [1 + 2e-9, np.nan, None, True, np.timedelta64(1, "D")])
+def test_tax_rate_outside_the_fraction_range_is_still_refused(rate):
+    with pytest.raises(ValueError, match="tax_rate"):
+        compare_cases([_case(), _case("B")], 70.0, 0.1, rate)

@@ -28,8 +28,9 @@ Inputs for both valuations
 Each DevelopmentCase needs a nonblank text name and seven nonempty, equally
 long one-dimensional profiles of nonnegative annual values. Uptime is in
 (0, 1]. Intervention cost, price and discount rate are nonnegative. Tax and
-expensed fractions are in [0, 1]. Numbers must be finite Python or NumPy
-integers or floats. Amortisation years must be a positive integer. Missing
+expensed fractions are in [0, 1]; a value within a relative 1e-9 above 1
+counts as exactly 1, as in :mod:`field_valuation`. Numbers must be finite
+Python or NumPy integers or floats. Amortisation years must be a positive integer. Missing
 or masked values, booleans, text in numeric fields, dates, durations and
 complex numbers are refused.
 
@@ -43,6 +44,7 @@ Limits
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -125,7 +127,14 @@ def _lines(
         if not np.isscalar(value) or np.asarray(value).dtype.kind not in kinds:
             expected = "an integer" if kinds == "iu" else "a real number"
             raise ValueError(f"{case.name}: {name} must be {expected}")
-        _require(f"{case.name}: {name}", value)
+        fraction = name in ("tax_rate", "expensed_fraction")
+        checked = _require(
+            f"{case.name}: {name}", value, upper=1 if fraction else math.inf
+        )
+        if fraction:
+            # Use the capped value everywhere: a rate a rounding step above 1
+            # would make (1 - tax_rate) a tiny negative break-even denominator.
+            terms[name] = checked
     if not 0.0 < case.uptime <= 1.0:
         raise ValueError(f"{case.name}: uptime must be above 0 and at most 1")
 
@@ -233,7 +242,7 @@ def compare_cases(
             first_npv = npv
 
         volume = mid_year_npv(case.production_mmbbl, discount_rate)
-        unit_revenue = volume * case.uptime * (1.0 - tax_rate)
+        unit_revenue = volume * case.uptime * (1.0 - terms["tax_rate"])
         # "+ 0.0" turns -0.0 (no costs at all) into 0.0.
         price = -rest / unit_revenue + 0.0 if unit_revenue and rest <= 0 else None
         recovery = None
