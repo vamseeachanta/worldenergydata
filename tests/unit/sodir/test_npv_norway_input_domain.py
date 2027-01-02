@@ -92,7 +92,8 @@ def test_duplicate_column_is_refused(method):
 def test_int32_and_zero_edge_are_accepted_with_hand_values():
     # Zero is the lower edge and is accepted. Hand values, default params:
     # oil 10 MMbbl * 80 USD/bbl * 1e6 = 8.0e8 USD;
-    # gas 50 bcf * 0.0283 = 1.415 bn Sm3 * 2.5 NOK * 1e9 / 10 = 3.5375e8 USD.
+    # gas 50 bcf / 35.3147 scf per Sm3 = 1.415841 bn Sm3 * 2.5 NOK * 1e9 / 10
+    # = 353,960,248.85 USD; total 800,000,000 + 353,960,248.85.
     profile = pd.DataFrame(
         {
             "oil_production_mmbbl": np.array([0, 10], dtype=np.int32),
@@ -103,8 +104,8 @@ def test_int32_and_zero_edge_are_accepted_with_hand_values():
     revenue = _calc().calculate_revenue(profile)
     assert list(revenue.index) == [7, 8]
     assert revenue["oil_revenue"].tolist() == pytest.approx([0.0, 8.0e8])
-    assert revenue["gas_revenue"].tolist() == pytest.approx([0.0, 3.5375e8])
-    assert revenue["total_revenue"].tolist() == pytest.approx([0.0, 1.15375e9])
+    assert revenue["gas_revenue"].tolist() == pytest.approx([0.0, 353_960_248.85])
+    assert revenue["total_revenue"].tolist() == pytest.approx([0.0, 1_153_960_248.85])
 
 
 def test_decimal_built_volume_matches_hand_value():
