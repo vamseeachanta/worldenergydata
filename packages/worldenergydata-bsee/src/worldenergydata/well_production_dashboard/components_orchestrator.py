@@ -6,8 +6,10 @@ all component modules and manages layout, callbacks, and filter application.
 """
 
 import logging
+from numbers import Real
 from typing import Any, Dict, Optional
 
+import numpy as np
 import pandas as pd
 
 from .components_anomaly import AnomalyHighlighter
@@ -35,13 +37,29 @@ class InteractiveDashboardComponents:
         self.callbacks = []
 
     def initialize_components(self) -> Dict[str, Any]:
-        """Initialize all interactive components."""
+        """Initialize all interactive components.
+
+        ``anomaly_threshold`` is the z-score above which an observation is
+        flagged: a finite real number greater than zero (NumPy numbers allowed).
+        Missing, NaN, infinite, zero or negative values, booleans, timedelta,
+        complex values and text raise ValueError instead of hiding anomalies.
+        """
+        threshold = self.config.anomaly_threshold
+        if not (
+            isinstance(threshold, Real)
+            and not isinstance(threshold, (bool, np.bool_, np.timedelta64))
+            and np.isfinite(threshold)
+            and threshold > 0
+        ):
+            raise ValueError(
+                f"anomaly_threshold must be a finite number above zero: {threshold!r}"
+            )
         self.components = {
             "quality_filter": QualityFilter(self.config),
             "date_selector": DateRangeSelector(),
             "chart_library": WellChartLibrary(),
             "audit_drilldown": AuditTrailDrilldown(),
-            "anomaly_highlighter": AnomalyHighlighter(),
+            "anomaly_highlighter": AnomalyHighlighter(self.config.anomaly_threshold),
             "freshness_indicator": DataFreshnessIndicator(),
             "filter_chain": FilterChain(),
             "chart_interactions": ChartInteractions(),
@@ -80,7 +98,7 @@ class InteractiveDashboardComponents:
         filter_chain.clear()
 
         # Add quality filter
-        if "quality_min" in filters and filters["quality_min"]:
+        if filters.get("quality_min") not in (None, "all"):
             filter_chain.add_filter(
                 "quality",
                 lambda df: self.components["quality_filter"].filter_by_quality(
@@ -94,8 +112,8 @@ class InteractiveDashboardComponents:
                 "date",
                 lambda df: self.components["date_selector"].filter_by_date_range(
                     df,
-                    pd.to_datetime(filters["date_start"]),
-                    pd.to_datetime(filters["date_end"]),
+                    filters["date_start"],
+                    filters["date_end"],
                 ),
             )
 
@@ -106,7 +124,7 @@ class InteractiveDashboardComponents:
                 lambda df: (
                     df[df["well_name"].isin(filters["wells"])]
                     if "well_name" in df.columns
-                    else df
+                    else df.iloc[:0]
                 ),
             )
 
