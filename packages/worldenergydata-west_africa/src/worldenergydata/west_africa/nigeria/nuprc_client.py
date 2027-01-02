@@ -93,8 +93,9 @@ class NuprcClient:
     plus one probe byte to detect overflow. A spent budget starts no request.
     An over-budget reply raises :class:`NuprcDownloadBudgetExceeded` without
     being cached.
-    Cache hits and the bodies of retried error replies cost nothing. A reply
-    that breaks off partway is charged the bytes it took before the retry.
+    Cache hits and the bodies of retried error replies cost nothing. If a
+    read fails without a reliable count, bytes_read charges the remaining
+    budget plus the probe byte and no retry starts.
     """
 
     def __init__(
@@ -165,10 +166,6 @@ class NuprcClient:
         except NuprcDownloadBudgetExceeded:
             raise
         except BaseException:
-            # A reply that breaks off partway (IncompleteRead,
-            # ChunkedEncodingError) raises before yielding the bytes already
-            # received, and download_pdf retries it.  Charge those bytes, so
-            # the next attempt sees only what is truly left.
             self.bytes_read += self._unyielded_bytes(resp, len(payload), remaining)
             raise
         finally:
@@ -177,18 +174,25 @@ class NuprcClient:
 
     @classmethod
     def _unyielded_bytes(cls, resp: Any, yielded: int, remaining: int) -> int:
-        """Bytes a broken reply received but did not yield.
+        """Charge a broken reply without counting returned bytes twice.
 
-        ``resp.raw.tell()`` (urllib3) gives the bytes taken off the wire.
-        When it is missing or not a count >= 0, charge the whole rest of the
-        budget plus the probe byte (``remaining + 1 - yielded``): the bound is
-        conservative, so the cap still holds.
+        urllib3 updates tell() only after a successful underlying read. A
+        failed read can leave it at zero or at the last completed buffer.
+        Chunked reads can lose a partial chunk, and encoded byte counts
+        cannot be compared with the decoded payload length.
         """
         try:
             received = cls._count(resp.raw.tell(), "received bytes")
+            if (
+                received > yielded
+                and not resp.headers.get("Transfer-Encoding")
+                and not resp.headers.get("Content-Encoding")
+            ):
+                return received - yielded
         except Exception:
-            return max(0, remaining + 1 - yielded)
-        return max(0, received - yielded)
+            pass
+        # No reliable progress count. Spend the allowance and probe byte.
+        return max(0, remaining + 1 - yielded)
 
     def _cache_key(self, url: str) -> str:
         return hashlib.md5(url.encode()).hexdigest()

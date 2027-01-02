@@ -279,6 +279,7 @@ def test_broken_reply_with_numpy_tell_is_charged(mock_requests):
 @pytest.mark.parametrize(
     "told",
     [
+        0,
         None,
         math.nan,
         900.0,
@@ -298,6 +299,29 @@ def test_broken_reply_without_usable_tell_spends_the_budget(mock_requests, told)
     # 0 + 1000 + 1 = 1001, so no retry may start.
     mock_requests.get.side_effect = [BrokenResponse(900, told=told)]
     client = NuprcClient(max_total_bytes=1000, max_retries=2, cache_enabled=False)
+    with pytest.raises(NuprcDownloadBudgetExceeded):
+        client.download_pdf("https://example.com/a.pdf")
+    assert client.bytes_read == 1001
+    assert mock_requests.get.call_count == 1
+
+
+@pytest.mark.parametrize(
+    "told,headers",
+    [
+        (299, {}),
+        (300, {}),
+        (301, {"Transfer-Encoding": "chunked"}),
+        (301, {"Content-Encoding": "gzip"}),
+    ],
+)
+@patch(REQUESTS)
+def test_unreliable_count_after_a_partial_read_spends_budget(
+    mock_requests, told, headers
+):
+    broken = BrokenResponse(900, told=told, yielded=300)
+    broken.headers.update(headers)
+    mock_requests.get.side_effect = [broken]
+    client = NuprcClient(max_total_bytes=1000, max_retries=1)
     with pytest.raises(NuprcDownloadBudgetExceeded):
         client.download_pdf("https://example.com/a.pdf")
     assert client.bytes_read == 1001
@@ -351,3 +375,46 @@ def test_real_socket_reply_that_breaks_off_is_charged():
         srv.close()
     # 900 lost on the first attempt, then 100 left: 101 read and refused.
     assert client.bytes_read == 1001
+
+
+@pytest.mark.parametrize(
+    "budget,sent,retry,stall",
+    [(1000, 900, 1000, False), (1000, 900, 1000, True), (70000, 69000, 4000, False)],
+)
+def test_interrupted_chunk_cannot_fund_a_retry(budget, sent, retry, stall):
+    """The interrupted read can leave raw.tell() at zero or at 65,536."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    done = threading.Event()
+    requests_seen = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            requests_seen.append(self.path)
+            self.send_response(200)
+            if len(requests_seen) == 1:
+                self.send_header("Transfer-Encoding", "chunked")
+                self.end_headers()
+                self.wfile.write(f"{budget:x}\r\n".encode() + b"x" * sent)
+                if stall:
+                    done.wait(5)
+            else:
+                self.send_header("Content-Length", str(retry))
+                self.end_headers()
+                self.wfile.write(b"y" * retry)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, args=(0.01,))
+        thread.start()
+        client = NuprcClient(max_total_bytes=budget, max_retries=1, timeout=0.3)
+        try:
+            with pytest.raises(NuprcDownloadBudgetExceeded):
+                client.download_pdf(f"http://127.0.0.1:{server.server_port}/a.pdf")
+        finally:
+            done.set()
+            server.shutdown()
+            thread.join()
+    assert requests_seen == ["/a.pdf"]
+    assert client.bytes_read == budget + 1
+    assert not client._cache
