@@ -1,13 +1,21 @@
 # ABOUTME: Seeds the curated cost-basis CSVs from researched, individually-cited records.
-# ABOUTME: Issue #844 — every record here was read off a fetched page and carries its verbatim quote.
+# ABOUTME: Issue #844 — sourced observations carry a citation and a verbatim quote.
 """
 seed_cost_timeseries
 ====================
 
 Writes ``data/modules/cost/curated/cost_component_timeseries.csv`` and
-``sanctioned_projects.csv`` from the research records below, then appends the
+``sanctioned_projects.csv`` from the imported research records, then appends the
 FRED reference series (CPI / PPI / Brent / WTI) pulled live.
 On reruns, keep hand-curated records and add only missing seed entries.
+Within a series and source, a unique quote and page identify a seed even
+after a rate or segment correction. A quote and rate also survive a page
+edit. For remaining rows, within the same normalized segment, match a unique
+seed that agrees on two of rate, quote and page. A shared quote alone never
+matches (one table row can quote several quarterly rates), and a shared rate
+alone never matches (two fixtures can share a rate).
+Currency and figure type do not split a series here.
+Only real prices distinguish basis years. Unsourced rows never replace seeds.
 Only fetched FRED series-years replace existing observations.
 
 WHY THE RECORDS LIVE IN CODE
@@ -50,13 +58,18 @@ DELIBERATELY EXCLUDED
 
 from __future__ import annotations
 
+import math
 import sys
+from collections import defaultdict
 from datetime import date
 from pathlib import Path
+
+from pandas.api.types import is_float, is_integer
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
+from worldenergydata.common.fields_registry import normalize_name  # noqa: E402
 from worldenergydata.cost.timeseries.dataset import (  # noqa: E402
     SANCTIONED_CSV,
     TIMESERIES_CSV,
@@ -82,12 +95,41 @@ from worldenergydata.cost.timeseries.records import (  # noqa: E402
 from worldenergydata.cost.timeseries.reference_series import (  # noqa: E402
     build_reference_observations,
 )
+from worldenergydata.cost.timeseries.schema import (  # noqa: E402
+    CostObservation,
+    PriceBasis,
+    Provenance,
+)
 
 ACCESSED = date(2026, 7, 14)
 
 
-def _citation_key(row):
-    # One citation can cover multiple regions, bands or price series.
+def _observation_key(row: CostObservation) -> tuple:
+    """Group cost observations by series and source, before matching segments.
+
+    Currency and figure type stay out of the key: a curator may reclassify
+    them on a held row, and its quote or value still finds its seed.
+
+    Accept CostObservation records with integer years from 1970 through 2040
+    and finite real values, including NumPy scalars. Only TODO values and
+    optional fields may be blank. Real prices always require a basis year.
+    """
+    if not isinstance(row, CostObservation):
+        raise TypeError("expected a CostObservation")
+    # model_copy(update=...) bypasses validation. Check scalar types before
+    # float conversion can turn a NumPy boolean or complex into a rate.
+    if row.value is not None and (
+        not (is_integer(row.value) or is_float(row.value))
+        or not math.isfinite(row.value)
+    ):
+        raise ValueError(
+            f"{row.component} value for {row.year} must be finite and real"
+        )
+    fields = dict(row)
+    for name in ("year", "basis_year"):
+        if is_integer(fields[name]):
+            fields[name] = int(fields[name])
+    row = CostObservation.model_validate(fields, strict=True)
     return (
         row.component,
         row.year,
@@ -95,13 +137,19 @@ def _citation_key(row):
         row.band,
         row.unit,
         row.price_basis,
+        row.basis_year if row.price_basis is PriceBasis.REAL else None,
         row.source_url,
-        row.page_reference,
-        row.quoted_text,
     )
 
 
 def main() -> int:
+    """Reseed from validated cost records and CSVs with the required headers.
+
+    Takes no arguments. Validate held, research and reference observations
+    with _observation_key before writing. Segment labels are optional text.
+    Compare them without case or punctuation and keep the original spelling.
+    Empty files and a wholly blank segment column are accepted.
+    """
     curated = curated_dir(PROJECT_ROOT)
 
     research_rows = (
@@ -121,16 +169,53 @@ def main() -> int:
     print(f"reference rows (CPI/PPI/Brent/WTI): {len(reference_rows)}")
 
     series_path = curated / TIMESERIES_CSV
-    if series_path.exists():
-        existing = read_timeseries_csv(series_path)
-        replaced = {(r.component, r.source_url, r.year) for r in reference_rows}
-        held = [
-            r for r in existing if (r.component, r.source_url, r.year) not in replaced
+    existing = read_timeseries_csv(series_path) if series_path.exists() else []
+    replaced = set()
+    for row in reference_rows:
+        _observation_key(row)
+        replaced.add((row.component, row.source_url, row.year))
+    missing = defaultdict(list)
+    for row in research_rows:
+        missing[_observation_key(row)].append(row)
+
+    held = []
+    pending = []
+    for row in existing:
+        key = _observation_key(row)
+        if (row.component, row.source_url, row.year) in replaced:
+            continue
+        held.append(row)
+        group = missing.get(key)
+        if row.provenance is not Provenance.SOURCED or not group:
+            continue
+        # Resolve citations before a rate-only match can take their seed.
+        cited = [
+            r
+            for r in group
+            if r.quoted_text == row.quoted_text
+            and (r.page_reference == row.page_reference or r.value == row.value)
         ]
-        cited = {_citation_key(r) for r in held}
-        research_rows = held + [
-            r for r in research_rows if _citation_key(r) not in cited
+        if len(cited) == 1:
+            group.remove(cited[0])
+        else:
+            pending.append((row, group))
+
+    for row, group in pending:
+        segment = normalize_name(row.segment or "")
+        matches = [
+            r
+            for r in group
+            if normalize_name(r.segment or "") == segment
+            # Two of rate, quote and page must agree. A shared rate alone
+            # cannot tell a corrected row from another fixture at that rate.
+            and (r.value == row.value)
+            + (r.quoted_text == row.quoted_text)
+            + (r.page_reference == row.page_reference)
+            >= 2
         ]
+        if len(matches) == 1:
+            group.remove(matches[0])
+    research_rows = held + [r for group in missing.values() for r in group]
 
     project_path = curated / SANCTIONED_CSV
     projects = read_sanctioned_csv(project_path) if project_path.exists() else []

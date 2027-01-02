@@ -47,6 +47,18 @@ def test_fleet_matches_schema_and_counts():
     } == {"Seven Atlantic": "24", "BOKA Da Vinci": "18"}
 
 
+def test_rem_trader_deck_area():
+    row = next(r for r in load_support_fleet() if r["NAME_OR_CLASS"] == "Rem Trader")
+    assert (row["CAPACITY_METRIC"], row["CAPACITY"]) == ("deck_m2", "1000")
+    assert "Rem-Trader_Rem_Vessel-spec_-template_120925.pdf#page=2" in row["NOTES"]
+
+
+def test_rem_mira_build_year():
+    row = next(r for r in load_support_fleet() if r["NAME_OR_CLASS"] == "Rem Mira")
+    assert row["YEAR_BUILT"] == "2012"
+    assert "ESG-Report.pdf#page=7" in row["NOTES"]
+
+
 @pytest.mark.parametrize(
     "change",
     [

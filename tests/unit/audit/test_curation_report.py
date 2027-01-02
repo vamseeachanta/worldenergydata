@@ -197,3 +197,28 @@ def test_freshness_window():
     assert freshness(row | {"last_refreshed": None}, start) == "unknown"
     with pytest.raises(ValueError):
         freshness(row, start - timedelta(days=1))
+
+
+def test_table_keeps_historical_rows_from_generator(catalog):
+    assert list(table(iter(catalog.values()), REPORT_DATE)) == list(
+        table(catalog.values(), REPORT_DATE)
+    )
+
+
+def test_yaml_refresh_date_is_json_serializable(tmp_path, monkeypatch):
+    monkeypatch.setattr("scripts.curation_report.DATA", tmp_path)
+    (tmp_path / "catalog").mkdir()
+    (tmp_path / "catalog/curation.yml").write_text(
+        """modules:
+  example:
+    update_frequency: quarterly
+    datasets:
+      - path: sample.csv
+        last_refreshed: 2026-12-16
+"""
+    )
+    for path in ("catalog.yaml", "catalog/data-catalog.yml"):
+        (tmp_path / path).write_text("modules: {}")
+    [row] = json.loads(json.dumps(list(records(date(2026, 12, 21)))))
+    assert row["last_refreshed"] == "2026-12-16"
+    assert row["freshness_status"] == "current"

@@ -4,7 +4,7 @@
   "last_refresh": null,
   "record_count": null,
   "file_count": 20,
-  "total_size_bytes": 49999,
+  "total_size_bytes": 51046,
   "source_url": null,
   "format": ".csv,.md,.yaml",
   "has_external_data": false,
@@ -14,8 +14,8 @@
     {
       "name": "README.md",
       "path": "README.md",
-      "size_bytes": 4549,
-      "modified": "2026-12-16"
+      "size_bytes": 5343,
+      "modified": "2026-12-29"
     },
     {
       "name": "catalog_integration_schema.json",
@@ -122,8 +122,8 @@
     {
       "name": "support_fleet.csv",
       "path": "curated/support_fleet.csv",
-      "size_bytes": 5326,
-      "modified": "2026-12-16"
+      "size_bytes": 5579,
+      "modified": "2026-12-29"
     },
     {
       "name": "schema.yaml",

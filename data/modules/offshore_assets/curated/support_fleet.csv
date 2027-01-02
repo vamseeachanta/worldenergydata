@@ -1,8 +1,8 @@
 TYPE,NAME_OR_CLASS,OWNER_OR_OPERATOR,YEAR_BUILT,FLAG,CAPACITY_METRIC,CAPACITY,FLEET_COUNT,SOURCE_URL,ACCESS_DATE,NOTES
 PSV,Rem Fortress,Rem Service AS,2011,Cyprus,deck_m2,1100,1,https://remoffshore.no/rem-fortress/,2026-12-16,
-PSV,Rem Mira,Rem PSV AS,2013,Cyprus,deck_m2,901,1,https://remoffshore.no/rem-mira/,2026-12-16,
+PSV,Rem Mira,Rem PSV AS,2012,Cyprus,deck_m2,901,1,https://remoffshore.no/rem-mira/,2026-12-16,Build year from fleet inventory https://remoffshore.no/2024/wp-content/uploads/2025/08/ESG-Report.pdf#page=7
 PSV,Rem Supplier,Rem Service AS,2011,Norway,deck_m2,1000,1,https://remoffshore.no/rem-supplier/,2026-12-16,
-PSV,Rem Trader,Rem Service AS,2012,Norway (NIS),deck_m2,1062,1,https://remoffshore.no/rem-trader/,2026-12-16,
+PSV,Rem Trader,Rem Service AS,2012,Norway (NIS),deck_m2,1000,1,https://remoffshore.no/rem-trader/,2026-12-16,Deck area from vessel specification https://remoffshore.no/2024/wp-content/uploads/2025/09/Rem-Trader_Rem_Vessel-spec_-template_120925.pdf#page=2
 AHTS,Normand Drott,Solstad Maritime,2010,NOR,bollard_pull_t,339,1,https://www.solstad.com/vessel/normand-drott/,2026-12-16,
 AHTS,Normand Ranger,Solstad Maritime,2010,NOR,bollard_pull_t,280,1,https://www.solstad.com/vessel/normand-ranger/,2026-12-16,
 AHTS,Normand Sigma,Solstad Maritime,2014,NOR,bollard_pull_t,272,1,https://www.solstad.com/vessel/normand-sigma/,2026-12-16,
