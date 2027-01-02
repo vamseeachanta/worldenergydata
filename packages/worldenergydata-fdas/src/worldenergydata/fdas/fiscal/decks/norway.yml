@@ -1,8 +1,9 @@
 # Norway (Norwegian Continental Shelf) fiscal terms.
 #
 # Norway levies NO royalty on petroleum production; state take is realized
-# through the 78% marginal tax regime (22% ordinary CIT + 56% special
-# petroleum tax) and SDFI, NOT a royalty. v1 therefore models royalty as
+# through the 78% marginal tax regime (22% ordinary CIT + 71.8% special
+# petroleum tax on a base that deducts the ordinary tax, from income year
+# 2022) and SDFI, NOT a royalty. v1 therefore models royalty as
 # `none` (0.0) and records the tax regime as declarative metadata; the income
 # -tax/PSC seam that would consume it is reconciled with npv_norway.py in #716.
 schema_version: 1
@@ -15,14 +16,18 @@ royalty:
 
 income_tax:
   ordinary_cit: 0.22          # declarative — not consumed in v1
-  special_petroleum_tax: 0.56
-  marginal_rate: 0.78         # 22% + 56% marginal regime (#716)
+  special_petroleum_tax: 0.718  # cash-flow special tax from income year 2022
+  marginal_rate: 0.78         # 0.22 + 0.718 x (1 - 0.22) = 0.78004, stated as 78% (#716)
 
 source_url: https://www.norskpetroleum.no/en/economy/petroleum-tax/
-source_ref: "Norwegian Petroleum (Sodir/MPE): no production royalty on the NCS; 78% marginal regime (22% CIT + 56% special petroleum tax)"
-revision: "1"
+source_ref: "Norwegian Petroleum (Sodir/MPE), Petroleum tax, updated 08.10.2026, read 2 Jan 2027: no production royalty on the NCS (royalties are no longer part of the tax system); 78% marginal regime (22% CIT + 71.8% special petroleum tax, raised from 56% with the cash-flow special tax from income year 2022)"
+revision: "2"
 effective_date: "2026-07-03"
 notes: >
   Mirrors the 'Norway has no royalties' basis in
   lower_tertiary/../sodir/npv_norway.py. The 78% regime is declarative in v1 —
-  wiring it into after-tax cashflow is #716, not this slice.
+  wiring it into after-tax cashflow is #716, not this slice. Revision 2
+  (aceengineer-website#820) corrects the special tax from 0.56 to 0.718 after
+  the source was read again on 2 Jan 2027; the 71.8% rate applies to a base
+  that deducts the 22% ordinary tax, so 0.22 + 0.718 x 0.78 = 0.78004. The
+  original effective_date is retained, without inferring a legal date.

@@ -20,13 +20,18 @@ royalty:
 income_tax:
   ring_fence_cit: 0.30        # declarative — not consumed in v1
   supplementary_charge: 0.10
-  energy_profits_levy: 0.35   # EPL (temporary windfall levy)
+  energy_profits_levy: 0.38   # EPL from 1 Nov 2024 to 31 Mar 2030 (35% before)
 
-source_url: https://www.gov.uk/government/publications/oil-and-gas-taxation
-source_ref: "HM Treasury/HMRC: UKCS royalty abolished from 1 Jan 2003; state take via RFCT (30%) + Supplementary Charge (10%) + Energy Profits Levy (35%)"
-revision: "1"
+source_url: https://www.gov.uk/government/publications/july-statement-2024-changes-to-the-energy-oil-and-gas-profits-levy/changes-to-the-energy-oil-and-gas-profits-levy
+source_ref: "HM Treasury/HMRC: UKCS royalty abolished from 1 Jan 2003; state take via RFCT (30%) + Supplementary Charge (10%) + Energy Profits Levy (38%); HM Treasury, Changes to the Energy (Oil and Gas) Profits Levy, published 29 July 2024, section Energy Profits Levy Changes: EPL 35% to 38% from 1 November 2024, levy period to 31 March 2030, headline upstream rate 78%"
+revision: "2"
 effective_date: "2026-07-03"
 notes: >
   royalty is a genuine flat 0.0 (abolished), distinct from Norway's `none`
   model — this exercises the `flat`-with-zero path. EPL/RFCT/SC are declarative
-  in v1; after-tax wiring is #716.
+  in v1; after-tax wiring is #716. Revision 2 (aceengineer-website#820)
+  corrects the EPL from 0.35 to 0.38, the rate from 1 November 2024 to
+  31 March 2030 (source read 2 Jan 2027; the revision-1 source_url returned
+  404). The July 2024 statement does not state the RFCT and Supplementary
+  Charge rates separately; their 30% + 10% is consistent with its 78%
+  headline (30 + 10 + 38). The original effective_date is retained.
