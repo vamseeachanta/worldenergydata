@@ -83,3 +83,93 @@ def test_unwritable_log_preserves_cli_result(tmp_path, capsys, mode, status):
     else:
         assert "unknown failure_mode" in output.err
         assert not output.out
+
+
+@pytest.mark.parametrize("path", ["   ", "", "bad\x00path"])
+@pytest.mark.parametrize("mode, status", [("mooring_fatigue", 0), ("scour", 2)])
+def test_invalid_log_path_preserves_cli_result(
+    tmp_path, monkeypatch, capsys, path, mode, status
+):
+    from worldenergydata.hse import grounding_demand as demand
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(demand, "DEFAULT_LOG", tmp_path / "default.jsonl")
+    assert grounding._main(["--mode", mode, "--log", path]) == status
+    output = capsys.readouterr()
+    assert "Warning: cannot write demand log" in output.err
+    if status == 0:
+        assert output.out == grounding.ground(mode).render_card() + "\n"
+    else:
+        assert "unknown failure_mode" in output.err
+        assert not output.out
+
+    with pytest.raises(ValueError):
+        demand.record_demand(mode, covered=False, n_incidents=0, log_path=path)
+    assert not list(tmp_path.iterdir())
+
+
+def test_explicit_mode_requests_have_provenance(tmp_path):
+    log = tmp_path / "requests.jsonl"
+    for mode, status in [("mooring_fatigue", 0), ("subsea_landslide", 2)]:
+        assert grounding._main(["--mode", mode, "--log", str(log)]) == status
+    assert [r.get("source") for r in load_demand(log)] == [
+        "grounding_cli",
+        "grounding_cli",
+    ]
+
+
+def test_cli_only_ranks_explicit_requests_in_a_mixed_log(tmp_path, capsys):
+    from worldenergydata.hse import grounding_demand as demand
+
+    log = tmp_path / "requests.jsonl"
+    args = ["--log", str(log)]
+    log.write_text('{"failure_mode":"legacy_mode","n_incidents":0}\n')
+    demand.ground_and_log("riser_fatigue", log_path=log, bsee_path=FIXTURE)
+    assert grounding._main(args) == 0  # implicit demo mode
+    for mode in ["subsea_slide", "nan", "bad | mode", "scour", "scour"]:
+        assert grounding._main([*args, "--mode", mode]) == 2
+    assert grounding._main([*args, "--mode", "mooring_fatigue"]) == 0
+    capsys.readouterr()
+    assert demand._main([*args, "--rollup", "--cli-only"]) == 0
+    report = capsys.readouterr().out
+    assert "4 requests" in report
+    assert report.index("`scour` | 2") < report.index("`subsea_slide` | 1")
+    assert "`mooring_fatigue` — 1 request" in report
+    assert "riser_fatigue" not in report and "legacy_mode" not in report
+    assert demand._main([*args, "--rollup"]) == 0
+    assert "9 requests" in capsys.readouterr().out
+
+
+def test_cli_only_without_provenance_reports_no_requests(tmp_path, capsys):
+    from worldenergydata.hse import grounding_demand as demand
+
+    log = tmp_path / "old.jsonl"
+    log.write_text('{"failure_mode":"scour","n_incidents":0}\n')
+    assert demand._main(["--log", str(log), "--cli-only"]) == 0
+    assert "0 requests" in capsys.readouterr().out
+
+
+def test_cli_only_rejects_invalid_incident_counts(tmp_path, capsys):
+    from worldenergydata.hse import grounding_demand as demand
+
+    log = tmp_path / "requests.jsonl"
+    for count in [None, True, -1, float("nan"), "4", 3.5]:
+        row = {"source": "grounding_cli", "failure_mode": "scour", "n_incidents": count}
+        log.write_text(json.dumps(row) + "\n")
+        with pytest.raises(SystemExit) as error:
+            demand._main(["--log", str(log), "--cli-only"])
+        assert error.value.code == 2
+        assert "n_incidents" in capsys.readouterr().err
+
+
+def test_demand_writer_requires_integer_counts(tmp_path):
+    import numpy as np
+
+    from worldenergydata.hse.grounding_demand import record_demand
+
+    log = tmp_path / "requests.jsonl"
+    for bad in [True, np.bool_(True), np.ma.masked, np.timedelta64(1, "D"), "4", -1]:
+        with pytest.raises(ValueError, match="n_incidents"):
+            record_demand("scour", covered=False, n_incidents=bad, log_path=log)
+    record_demand("scour", covered=False, n_incidents=np.int32(0), log_path=log)
+    assert [r["n_incidents"] for r in load_demand(log)] == [0]
