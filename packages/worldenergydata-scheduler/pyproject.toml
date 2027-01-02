@@ -34,6 +34,7 @@ dependencies = [
     # (scheduler/jobs/*_refresh.py).
     "worldenergydata-brazil_anp",
     "worldenergydata-bsee",
+    "worldenergydata-canada",
     "worldenergydata-cost",
     "worldenergydata-eia",
     "worldenergydata-metocean",
