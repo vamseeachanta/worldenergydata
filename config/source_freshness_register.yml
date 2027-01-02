@@ -184,7 +184,7 @@ sources:
       Bulk statistics workbooks from the SENER listing. The SIH dashboards
       (sih.hidrocarburos.gob.mx, HTTP 522/523) and the CNH datos.gob.mx page
       (HTTP 404) did not answer on 2026-12-18 (issue #720). On 2027-01-02
-      the listing itself timed out (no TCP connection, four tries)
+      the listing itself timed out (no TCP connection, five tries)
     newest_data: null
     newest_data_basis: none in repo (runtime fetched; scorecard mexico_cnh missing)
     publisher_cadence: unknown

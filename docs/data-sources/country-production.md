@@ -60,7 +60,7 @@ The first run downloaded 14.4 MB.
 ## Mexico (SENER)
 
 Not loaded. Every request to `https://hidrocarburos.energia.gob.mx/estadisticas/` timed out on 2 January 2027 (UTC), with no TCP connection made.
-That was four tries of up to 60 to 90 s each, and the other `energia.gob.mx` hosts also timed out.
+That was five tries of up to 60 to 90 s each, and the other `energia.gob.mx` hosts also timed out.
 `sie.energia.gob.mx` answered with a web application firewall page ("This transfer is blocked"), and `datos.gob.mx` answered 403.
 The script tries again through the repository's bulk client (`worldenergydata.mexico_cnh.bulk_client`) on each run and writes nothing for Mexico until the workbook arrives.
 The scorecard therefore still reports `mexico_cnh` as missing.
