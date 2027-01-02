@@ -13,8 +13,10 @@ dataset, public domain US Government data).
 Pipelines compared:
 
 1. ``compute_abandon_context`` (src/worldenergydata/field_development/
-   phase_norms.py): the all-GoM PA/TA share published on the Lower
-   Tertiary abandon norms page. Ours streams the CSV with ``csv.DictReader``.
+   phase_norms.py) computes the multiregional PA/TA share across all
+   boreholes with a status code. The Lower Tertiary abandon norms page
+   labels its earlier result as Gulf-only. Ours streams the CSV with
+   ``csv.DictReader``.
 2. Borehole counts by status code (``BOREHOLE_STAT_CD``), the pandas
    ``value_counts`` pattern used across the BSEE well modules.
 
@@ -129,6 +131,8 @@ def main() -> None:
     ap.add_argument("--csv", type=Path, default=WELL_CSV)
     ap.add_argument("--repeat", type=int, default=3)
     args = ap.parse_args()
+    if args.repeat < 1:
+        ap.error("--repeat must be at least 1")
     print(json.dumps(run(args.csv, args.repeat), indent=2))
 
 

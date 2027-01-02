@@ -72,12 +72,12 @@ def test_rows_resolve_to_definitions_of_the_named_kind(inventory):
 def test_map_matches_the_curated_spec(inventory):
     """A row added to the spec but not written to the map, or the reverse, fails."""
     expected = [
-        (path, symbol, relation)
+        (path, symbol, relation, basis)
         for family in builder.FAMILIES
-        for path, symbol, relation, _, _ in family["rows"]
+        for path, symbol, relation, basis, _ in family["rows"]
     ]
     assert [
-        (r["path"], r["symbol"], r["relation"]) for r in rows(inventory)
+        (r["path"], r["symbol"], r["relation"], r["basis"]) for r in rows(inventory)
     ] == expected
 
 
@@ -119,6 +119,16 @@ def test_body_digest_ignores_docstrings_but_not_code():
 
 def test_severity_route_outputs_match_the_code(inventory):
     assert inventory["severity_routes"] == builder.severity_routes()
+
+
+def test_query_severity_documents_fatality_precedence(inventory):
+    from worldenergydata.marine_safety.cross_database import _calc_severity
+
+    basis = next(r["basis"] for r in rows(inventory) if r["symbol"] == "_calc_severity")
+    assert "positive fatality count gives fatal even when injuries are unknown" in basis
+    assert "Otherwise both counts must be known" in basis
+    assert _calc_severity(1, None) == "fatal"
+    assert _calc_severity(0, None) is None
 
 
 def test_severity_routes_disagree_where_the_map_says(inventory):
