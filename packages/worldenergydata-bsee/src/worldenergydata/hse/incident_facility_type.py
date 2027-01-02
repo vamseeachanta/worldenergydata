@@ -1,4 +1,4 @@
-"""Development type of the facility each BSEE investigated incident happened on (issue 2660, step 1).
+"""BSEE investigated incidents and facility exposure by development type (issue 2660).
 
 Join: an incident's area and block (``mv_acc_investigations.txt``) is matched to the BSEE
 platform structures standing on that block on the incident date (``mv_platstruc_structures.txt``:
@@ -20,9 +20,11 @@ No rate or comparison between types is made here.
 from __future__ import annotations
 
 import re
+from datetime import date, datetime
 
 import pandas as pd
 
+from worldenergydata.common.validation import validate_date_format
 from worldenergydata.field_development.enums import ConceptType
 from worldenergydata.field_development.recommendation import _DRY_TREE
 
@@ -41,6 +43,13 @@ STRUCTURE_CONCEPT = {
     "SEMI": ConceptType.SEMISUB_FPS,
     "FPSO": ConceptType.FPSO,
 }
+
+# BSEE platform field dictionary, including codes outside the tree crosswalk.
+_STRUCTURE_CODES = set(STRUCTURE_CONCEPT) | {"MOPU", "SSANC", "SSMNF", "SSTMP", "UCOMP"}
+# The field dictionary gives 01-JAN-1947 as the earliest install and removal date, but the
+# published file holds an earlier install (WC 45 A, FIXED, 1/1/1942, removed 8/5/2013), so
+# only the cutoff is held to 1947; row dates may be earlier.
+_FIRST_INSTALL = date(1947, 1, 1)
 
 _INCIDENT_COLUMNS = ("DATE_OCCURRED", "AREA_BLOCK")
 _STRUCTURE_COLUMNS = (
@@ -162,3 +171,73 @@ def coverage_by_year(typed: pd.DataFrame) -> pd.DataFrame:
     table["incidents"] = total
     table["typed_share"] = ((table["dry"] + table["wet"]) / total).round(4)
     return table.reset_index()
+
+
+def facility_years_by_type(structures: pd.DataFrame, through: str) -> pd.DataFrame:
+    """Sum standing days from January 1 through the supplied date, inclusive.
+
+    Supply one row per structure with a BSEE STRUC_TYPE_CODE and text
+    INSTALL_DATE and REMOVAL_DATE. All dates are M/D/YYYY text no later than
+    today; through must also be on or after 1/1/1947, while install and
+    removal dates may be earlier (the file holds a 1942 install). Preserve
+    blank fields as empty strings.
+    Blank installation dates count only toward missing_install across the
+    input. Blank removals assume the structure stands through the cutoff.
+
+    Each facility-year uses the full calendar year's length, even for a
+    partial year. The ISO through date identifies the cutoff in each row.
+    Exposure measures standing structures, including idle ones.
+    """
+    columns = ["STRUC_TYPE_CODE", "INSTALL_DATE", "REMOVAL_DATE"]
+    if not isinstance(structures, pd.DataFrame) or not structures.columns.is_unique:
+        raise ValueError("structures must be a DataFrame with unique columns")
+    _require(structures, columns, "structures")
+    fmt = "%m/%d/%Y"
+    if not isinstance(through, str) or not validate_date_format(through, fmt)[0]:
+        raise ValueError("through must be an M/D/YYYY date")
+    cutoff = datetime.strptime(through, fmt).date()
+    today = date.today()
+    if not _FIRST_INSTALL <= cutoff <= today:
+        raise ValueError("through outside the BSEE date range")
+    first = date(cutoff.year, 1, 1)
+    year_days = (date(cutoff.year, 12, 31) - first).days + 1
+    days = dict.fromkeys(("dry", "wet", "other"), 0)
+    missing = dict.fromkeys(days, 0)
+    rows = structures[columns].itertuples(index=False, name=None)
+    for code, install, removal in rows:
+        if not isinstance(code, str) or code.strip().upper() not in _STRUCTURE_CODES:
+            raise ValueError("invalid STRUC_TYPE_CODE")
+        kind = tree_type_of(code)
+        dates = []
+        for column, value in zip(columns[1:], (install, removal)):
+            if not isinstance(value, str):
+                raise ValueError(f"{column} must be text")
+            if not value.strip():
+                dates.append(None)
+                continue
+            try:
+                day = datetime.strptime(value.strip(), fmt).date()
+            except ValueError as exc:
+                raise ValueError(f"invalid {column}") from exc
+            if day > today:
+                raise ValueError(f"{column} is after today")
+            dates.append(day)
+        start, end = dates
+        if start is None:
+            missing[kind] += 1
+            continue
+        if end is not None and end < start:
+            raise ValueError("REMOVAL_DATE precedes INSTALL_DATE")
+        overlap = min(end or cutoff, cutoff) - max(start, first)
+        days[kind] += max(0, overlap.days + 1)
+
+    return pd.DataFrame(
+        {
+            "year": cutoff.year,
+            "through": cutoff.isoformat(),
+            "tree_type": list(days),
+            "facility_days": list(days.values()),
+            "facility_years": [n / year_days for n in days.values()],
+            "missing_install": list(missing.values()),
+        }
+    )
