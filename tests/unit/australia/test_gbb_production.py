@@ -1,14 +1,11 @@
-"""Synthetic AEMO schema tests; no publisher records or engineering inputs.
-
-All numbers are invented parser tokens. Expected values are literal readings of
-those tokens, not production estimates. There are no conversion coefficients,
-acceptance tolerances or economic equations in this slice.
-"""
+"""Synthetic AEMO CSV records and hand-calculated gas delivery totals."""
 
 import hashlib
-from datetime import date
-from decimal import Decimal
+from dataclasses import replace
+from datetime import date, datetime, timedelta
+from decimal import Decimal, localcontext
 
+import numpy as np
 import pytest
 
 from worldenergydata.australia.gbb_production import inspect_gbb_csv
@@ -66,7 +63,11 @@ def test_digest_covers_exact_source_bytes_and_readiness_is_explicit():
         "field_allocation",
         "gas_volume_conversion",
     }
-    assert all(check.status == "NOT_EVALUATED" for check in report.economics_checks)
+    checks = {check.name: check for check in report.economics_checks}
+    assert checks["source_units"].status == "PARTIAL"
+    assert "TJ/day" in checks["source_units"].reason
+    for name in ("reuse_rights", "field_allocation", "gas_volume_conversion"):
+        assert checks[name].status == "NOT_EVALUATED"
     assert all(check.reason for check in report.economics_checks)
 
 
@@ -193,3 +194,100 @@ def test_leading_zero_identifiers_are_preserved_as_source_text():
     record = _inspect(raw).records[0]
     assert record.facility_id == "00101"
     assert record.location_id == "00201"
+
+
+def test_monthly_supply_keeps_production_sites_separate_at_exact_budgets():
+    rows = []
+    for day in range(29, 0, -1):
+        row = ROW.replace("2026/01/31", f"2024/02/{day:02}")
+        rows.extend(
+            [
+                row.replace("12.345", "0.100"),
+                row.replace(",201,", ",202,").replace("12.345", "0"),
+                row.replace(",101,", ",102,").replace("12.345", "999999999999.999"),
+                row.replace(",101,PROD,", ",103,STOR,"),
+            ]
+        )
+    raw = _raw(*rows, ROW)
+    report = inspect_gbb_csv(raw, max_bytes=len(raw), max_rows=len(rows) + 1)
+    with localcontext() as ctx:
+        ctx.prec = 2
+        # 29 gas days at 0.1, zero and (10**12 - 0.001) TJ/day.
+        assert report.monthly_supply_tj() == {
+            ("101", "201", "2024-02"): Decimal("2.9"),
+            ("101", "202", "2024-02"): Decimal(0),
+            ("102", "201", "2024-02"): Decimal("28999999999999.971"),
+            ("101", "201", "2026-01"): None,
+        }
+
+
+@pytest.mark.parametrize("day", [1, 15, 31])
+@pytest.mark.parametrize("missing", [True, False])
+def test_monthly_supply_needs_every_day_and_value(day, missing):
+    rows = [ROW.replace("/01/31", f"/01/{i:02}") for i in range(1, 32)]
+    if missing:
+        rows.pop(day - 1)
+    else:
+        rows[day - 1] = rows[day - 1].replace("12.345", "")
+    raw = _raw(*rows)
+    report = inspect_gbb_csv(raw, max_bytes=len(raw), max_rows=31)
+    assert report.monthly_supply_tj() == {("101", "201", "2026-01"): None}
+
+
+def test_negative_production_supply_cannot_be_totalled():
+    rows = [ROW.replace("/01/31", f"/01/{day:02}") for day in range(1, 32)]
+    rows[14] = rows[14].replace("12.345", "-0.001")
+    raw = _raw(*rows)
+    report = inspect_gbb_csv(raw, max_bytes=len(raw), max_rows=len(rows))
+    assert report.monthly_supply_tj() == {("101", "201", "2026-01"): None}
+    assert report.records[14].supply == Decimal("-0.001")
+
+
+def test_negative_supply_only_affects_its_facility_location_and_month():
+    negative = ROW.replace("2026/01/31", "2019/01/31").replace("12.345", "-5.281")
+    rows = [negative]
+    for day in range(1, 32):
+        row = ROW.replace("/01/31", f"/01/{day:02}").replace("12.345", "1.000")
+        earlier = row.replace("2026/01", "2019/01")
+        rows.extend(
+            [row, earlier.replace(",101,", ",102,"), earlier.replace(",201,", ",202,")]
+        )
+    raw = _raw(*rows)
+    report = inspect_gbb_csv(raw, max_bytes=len(raw), max_rows=len(rows))
+    assert report.monthly_supply_tj() == {
+        ("101", "201", "2019-01"): None,
+        ("101", "201", "2026-01"): Decimal("31.000"),
+        ("102", "201", "2019-01"): Decimal("31.000"),
+        ("101", "202", "2019-01"): Decimal("31.000"),
+    }
+
+
+@pytest.mark.parametrize(
+    "supply",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.int32(1),
+        float("nan"),
+        Decimal("NaN"),
+        Decimal("Infinity"),
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        datetime(2026, 1, 1),
+        np.datetime64("2026-01-01"),
+        1 + 2j,
+        "bad",
+    ],
+)
+def test_monthly_supply_rejects_invalid_record_amounts_even_in_a_partial_month(supply):
+    report = _inspect(_raw(ROW))
+    record = replace(report.records[0], supply=supply)
+    with pytest.raises(ValueError, match="Supply"):
+        replace(report, records=(record,)).monthly_supply_tj()
+
+
+@pytest.mark.parametrize("token", ["1_2", "1e1", "0.0001", "1000000000000", "１"])
+def test_gbb_supply_requires_published_decimal_format(token):
+    with pytest.raises(ValueError, match="Supply"):
+        _inspect(_raw(ROW.replace("12.345", token)))

@@ -319,6 +319,9 @@ temporary_exceptions:
       - reports/hse/drilling-area-values.csv
       - reports/hse/drilling-hse-patterns-2026-07-05.html
       - reports/hse/drilling-hse-patterns-2026-07-05.json
+      - reports/hse/drilling-hse-patterns-2026-10-22-stats.json
+      - reports/hse/drilling-hse-patterns-2026-10-22.html
+      - reports/hse/drilling-hse-patterns-2026-10-22.md
       - reports/hse/drilling-phase-values.csv
       - reports/hse/drilling-severity-values.csv
       - reports/hse/drilling-year-values.csv

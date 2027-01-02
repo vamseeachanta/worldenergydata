@@ -33,10 +33,20 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[2]
+if str(_REPO / "src") not in sys.path:
+    sys.path.insert(0, str(_REPO / "src"))
+from worldenergydata.field_development import lens_availability as availability
+from worldenergydata.field_development.catalog_inputs import require
+
+_ECONOMICS_GATE = (
+    "https://github.com/vamseeachanta/worldenergydata/blob/main/"
+    "docs/data-sources/economics-release.md"
+)
 _EXPLORER = _REPO / "reports" / "lower_tertiary" / "lifecycle" / "_explorer.json"
 _OUT = _REPO / "reports" / "field-atlas" / "onepagers"
 _TOKENS = (
@@ -183,36 +193,49 @@ def _metrics(field: dict) -> str:
 
 
 def _perf(field: dict) -> str:
-    """Performance snapshot, or an issue-linked placeholder for pre-production
-    fields (performance is null) — the OWNER PRINCIPLE for #945."""
+    """Render a JSON field with a performance object or null for pre-production.
+
+    Show economics only for a surfaced record with the supported life-to-date
+    basis and all three finite JSON numbers. Field status must be absent or a
+    known lifecycle stage. An extra performance status blocks release.
+    """
+    require(isinstance(field, dict), "expected a field object")
     perf = field.get("performance")
-    if not perf:
+    if perf is None:
         return (
             '<div class="ph">Production &amp; performance figures are pending &mdash; this '
             "field is pre-production, so no oil has flowed yet. Rollout tracked in "
             f'<a href="{_ROLLOUT_ISSUE}">#948</a>.</div>'
         )
 
+    require(isinstance(perf, dict), "expected a performance object or null")
+
     def _num(v, suffix=""):
-        if v is None:
+        """Format a finite JSON number with a unit, or show a missing value."""
+        if not availability._finite(v):
             return "&mdash;"
         return html.escape(f"{v}{suffix}")
 
-    # Economics are life-to-date (#971): withhold early-life fields as a labeled
-    # "n/a", lead with the credible LTD breakeven, show NPV as a captioned
-    # detail. `perf` values are already gated null upstream for early_life.
-    _early = perf.get("economics_status") == "early_life"
-    _na = "n/a &mdash; early life"
-    _be = (
-        _na
-        if _early
-        else (
-            "$" + str(perf.get("breakeven_wti"))
-            if perf.get("breakeven_wti") is not None
-            else "&mdash;"
-        )
+    # Match the Explorer lens policy, including legacy fields without a status.
+    status = perf.get("economics_status")
+    field_ok = "status" not in field or (
+        isinstance(field["status"], str)
+        and field["status"] in availability._PAYLOAD_STATUSES
     )
-    _npv = _na if _early else _num(perf.get("npv_mm"), " $MM")
+    released = (
+        field_ok
+        and "status" not in perf
+        and isinstance(status, str)
+        and isinstance(perf.get("economics_basis"), str)
+        and availability._economics(perf)["status"] == "available"
+    )
+    if released:
+        _be = "$" + _num(perf["breakeven_wti"])
+        _npv = _num(perf["npv_mm"], " $MM")
+    else:
+        early = isinstance(status, str) and status == "early_life"
+        reason = "early life" if early else "economics withheld"
+        _be = _npv = f'<a href="{_ECONOMICS_GATE}">n/a &mdash; {reason}</a>'
     # EUR is curated recoverable reserves (#973); null = no public figure.
     _eur = (
         _num(perf.get("eur_mmbbl"))

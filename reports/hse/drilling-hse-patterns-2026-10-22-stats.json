@@ -1,0 +1,18 @@
+{
+  "source": "drilling-hse-patterns-2026-07-05.json",
+  "investigation_text_sha256": "d11cbe0f72b393a976c1e3d58838031c7ecb8060fff9cabd9a7b4f3d4c8e5016",
+  "downloaded_at": "2026-10-22T10:44:30.516928Z",
+  "incinv_records": 2027,
+  "drill_records": 85,
+  "observed_subactivities": {"well_control": 68, "drilling_operations": 6},
+  "selected_records": 74,
+  "war_join": "not_evaluated",
+  "minimum_cell": 5,
+  "p_threshold": 0.0125,
+  "patterns": {
+    "d1": {"status": "not_testable", "p_value": null, "reason": "Too few routine drilling records."},
+    "d2": {"status": "not_testable", "p_value": null, "reason": "Missing water depth and time at risk by phase."},
+    "d3": {"status": "not_testable", "p_value": null, "reason": "Missing equipment failure labels by phase."},
+    "d4": {"status": "not_testable", "p_value": null, "reason": "Too few investigations across all DRILL labels combined."}
+  }
+}

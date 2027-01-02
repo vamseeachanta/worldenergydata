@@ -82,6 +82,12 @@ jobs:
     # The crosswalk pins the curated inputs in this checkout.
     output_dir: data/modules/cost
 
+  - name: canada_offshore_refresh
+    interval: monthly
+    enabled: false
+    # Local only (#819). Requires pdftotext. Set year to override the current UTC year.
+    output_dir: data/modules/canada_offshore
+
   - name: ukcs_refresh
     interval: monthly
     day: 7

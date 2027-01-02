@@ -172,3 +172,140 @@ def test_refuses_a_page_without_rows_or_table():
         read_h10_daily_usd_per_aud("<html><body>nothing</body></html>")
     with pytest.raises(ValueError, match="page text"):
         read_h10_daily_usd_per_aud(None)
+
+
+INVERTED = "<span>(Rates in Australian dollars per U.S. dollar)</span>"
+
+
+@pytest.mark.parametrize(
+    "hide",
+    ['style="display:none"', 'style="visibility: hidden"', "hidden"],
+)
+def test_a_hidden_unit_cannot_authorize_a_visible_inverted_quote(hide):
+    # Displayed quote: 1.5 AUD per USD, i.e. 1 / 1.5 = 0.6667 USD per AUD.
+    html = page(rows=[("3-JAN-00", "1.5000")]).replace(
+        '<span class="tableunit">', f'<span class="tableunit" {hide}>'
+    )
+    html = html.replace("</span>", "</span>" + INVERTED, 1)
+    with pytest.raises(ValueError, match="unit"):
+        read_h10_daily_usd_per_aud(html)
+
+
+def test_a_visible_second_unit_after_the_correct_one_is_refused():
+    html = page().replace("</span>", "</span>" + INVERTED, 1)
+    with pytest.raises(ValueError, match="unit"):
+        read_h10_daily_usd_per_aud(html)
+
+
+def test_the_displayed_head_must_be_the_australian_dollar():
+    html = page().replace(TITLE, "Historical Rates for the Canadian Dollar", 1)
+    with pytest.raises(ValueError, match="head"):
+        read_h10_daily_usd_per_aud(html)
+    hidden = page().replace(
+        '<h5 class="tablehead">',
+        f'<h5 class="tablehead" hidden>{TITLE}</h5><h5 class="tablehead">'
+        "Historical Rates for the Canadian Dollar</h5><h5>",
+        1,
+    )
+    with pytest.raises(ValueError, match="head"):
+        read_h10_daily_usd_per_aud(hidden)
+    with pytest.raises(ValueError, match="head"):
+        read_h10_daily_usd_per_aud(page().replace('class="tablehead"', "", 1))
+
+
+@pytest.mark.parametrize(
+    "cell",
+    [
+        "0.600<span hidden>9</span>0",
+        '0.600<span style="display: none">9</span>0',
+        "0.600<script>9</script>0",
+    ],
+)
+def test_hidden_cell_text_cannot_change_a_rate(cell):
+    # Displayed 0.6000; the hidden digit would read 0.6009 (+0.0009).
+    with pytest.raises(ValueError, match="hidden"):
+        read_h10_daily_usd_per_aud(page().replace("0.6000", cell))
+
+
+def test_a_hidden_row_is_refused():
+    html = page().replace("<tr>", '<tr style="display:none">', 1)
+    with pytest.raises(ValueError, match="hidden"):
+        read_h10_daily_usd_per_aud(html)
+
+
+def test_a_comment_in_a_cell_is_not_displayed_and_not_read():
+    html = page().replace("0.6000", "0.60<!--9-->00")
+    assert read_h10_daily_usd_per_aud(html) == read_h10_daily_usd_per_aud(page())
+
+
+@pytest.mark.parametrize(
+    "decoy",
+    [
+        "<!-- Release Date: December 14, 2026 -->",
+        "<script>Release Date: December 14, 2026</script>",
+        "<div hidden>Release Date: December 14, 2026</div>",
+    ],
+)
+def test_the_release_date_is_read_from_displayed_text_only(decoy):
+    assert read_h10_daily_usd_per_aud(decoy + page()).release_date == "2026-12-21"
+
+
+@pytest.mark.parametrize(
+    "extra, match",
+    [
+        ("<div>Release Date: December 14, 2026</div>", "Conflicting"),
+        ("<p>Release Date: December 22, 2026</p>", "Conflicting"),
+    ],
+)
+def test_conflicting_displayed_release_dates_are_refused(extra, match):
+    with pytest.raises(ValueError, match=match):
+        read_h10_daily_usd_per_aud(extra + page())
+
+
+def test_a_release_date_before_the_last_row_or_with_a_wrong_weekday_is_refused():
+    early = page().replace("Monday, December 21", "Monday, December 14")
+    with pytest.raises(ValueError, match="precedes"):
+        read_h10_daily_usd_per_aud(early)
+    with pytest.raises(ValueError, match="not a Tuesday"):
+        read_h10_daily_usd_per_aud(page().replace("Monday,", "Tuesday,"))
+    with pytest.raises(ValueError, match="release date"):
+        read_h10_daily_usd_per_aud(page().replace("December 21", "February 30"))
+    same = "<p>Release Date: December 21, 2026</p>" + page()
+    assert read_h10_daily_usd_per_aud(same).release_date == "2026-12-21"
+
+
+def _domain_values():
+    from datetime import date, datetime, time, timedelta
+
+    import numpy as np
+
+    return [
+        None,
+        True,
+        np.bool_(True),
+        float("nan"),
+        np.float64("nan"),
+        0.6,
+        np.int64(1),
+        np.timedelta64(1, "D"),
+        timedelta(days=1),
+        datetime(2026, 12, 21),
+        date(2026, 12, 21),
+        time(12, 0),
+        1 + 2j,
+        page().encode(),
+        np.ma.masked,
+        [page()],
+    ]
+
+
+@pytest.mark.parametrize("value", _domain_values(), ids=repr)
+def test_refuses_every_value_that_is_not_page_text(value):
+    with pytest.raises(ValueError, match="page text"):
+        read_h10_daily_usd_per_aud(value)
+
+
+@pytest.mark.parametrize("text", ["", "nan", "None", "<table", "<<<>>>"])
+def test_malformed_text_fails_the_table_checks(text):
+    with pytest.raises(ValueError):
+        read_h10_daily_usd_per_aud(text)

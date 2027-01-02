@@ -1003,9 +1003,8 @@ def _field_development_section() -> str:
     if (fd / "bsee-matched" / "index.html").exists():
         cards.append(
             '<a class="card" href="field-development/bsee-matched/index.html">'
-            "<h3>BSEE-Matched Fields &rarr;</h3><p>Recommended vs as-built concept, "
-            "with schematics, across 115 BSEE-cross-referenced Gulf of Mexico "
-            "fields.</p></a>"
+            "<h3>BSEE-Matched Fields &rarr;</h3><p>Concept-matched Gulf pages are "
+            "withheld pending redistribution review. See the availability notice.</p></a>"
         )
     if (fd / "spain-cores.html").exists():
         cards.append(
@@ -1086,9 +1085,9 @@ def _insights_section() -> str:
     if (PUBLIC / "all-regions-atlas.html").exists():
         cards.append(
             '<a class="card" href="all-regions-atlas.html">'
-            "<h3>All-regions field atlas &rarr;</h3><p>205 countries at reference "
-            "depth, the Gulf of Mexico at full life-cycle depth &mdash; the honest "
-            "coverage map with RICH / SAMPLE / ROADMAP density badges.</p></a>"
+            "<h3>All-regions field atlas &rarr;</h3><p>Explore Gulf benchmark wellbores "
+            "and field economics. The global inventory is held privately pending "
+            "redistribution-terms review.</p></a>"
         )
     if (PUBLIC / "decommissioning" / "pa-liability-wave.html").exists():
         cards.append(

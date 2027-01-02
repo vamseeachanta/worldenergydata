@@ -47,6 +47,10 @@ _JOB_SPECS: tuple[tuple[str, str], ...] = (
         "brazil_anp_refresh",
         "worldenergydata.scheduler.jobs.brazil_anp_refresh.BrazilAnpRefreshJob",
     ),
+    (
+        "canada_offshore_refresh",
+        "worldenergydata.scheduler.jobs.canada_offshore_refresh.CanadaOffshoreRefreshJob",
+    ),
     ("ukcs_refresh", "worldenergydata.scheduler.jobs.ukcs_refresh.UkcsRefreshJob"),
     (
         "metocean_refresh",
