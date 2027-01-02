@@ -92,6 +92,7 @@ Historical counts come from earlier inventories.
 | `cost/curated/cost_revision_trails.csv` | 49 | draft | current 2026-11-12 |
 | `cost/curated/data_center_load_statements.csv` | 10 | draft | current 2026-12-19 |
 | `cost/curated/field_opex_observations.csv` | 8 | draft | unknown |
+| `cost/curated/fx_annual_rates.csv` | 50 | draft | current 2026-12-29 |
 | `cost/curated/lng_operating_plants.csv` | 54 | draft | current 2026-12-17 |
 | `cost/curated/lng_pre_fid_projects.csv` | 20 | draft | current 2026-12-17 |
 | `cost/curated/lng_trade_observations.csv` | 126 | draft | current 2026-12-17 |
@@ -113,6 +114,9 @@ Historical counts come from earlier inventories.
 | `cost/staging/americas-2016-2026.csv` | 33 | draft | current 2026-11-12 |
 | `cost/staging/asia-pacific-caspian-2016-2026.csv` | 43 | draft | current 2026-11-12 |
 | `cost/staging/europe-2016-2026.csv` | 66 | draft | current 2026-11-12 |
+| `cost/world/world_project_ids.csv` | 263 | draft | current 2026-12-29 |
+| `cost/world/world_project_joins.csv` | 41 | draft | current 2026-12-29 |
+| `cost/world/world_projects.csv` | 257 | draft | current 2026-12-29 |
 | `eia/weekly/gas_storage_weekly.csv` | 885 | draft | stale 2026-12-19 |
 | `eia/weekly/petroleum_weekly.csv` | 2,307 | draft | stale 2026-12-19 |
 | `facility_specs/curated/fpso_basic_info.csv` | not established | draft / withheld | unknown |

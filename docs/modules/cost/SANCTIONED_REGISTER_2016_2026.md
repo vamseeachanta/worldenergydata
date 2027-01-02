@@ -4,8 +4,9 @@ Issue: [#1897](https://github.com/vamseeachanta/worldenergydata/issues/1897).
 
 This register lists offshore field developments sanctioned from 2016 to 2026,
 one staging file per region tranche. Each row gives the cost as announced and
-the physical quantities that drive cost. A later job merges the tranches into
-the curated `sanctioned_projects.csv`.
+the physical quantities that drive cost. The generated world projects table
+([WORLD_PROJECTS.md](WORLD_PROJECTS.md)) merges the tranches with the curated
+`sanctioned_projects.csv`, which itself is left unchanged.
 
 | Tranche key | File | Rows | Rows with CAPEX |
 |---|---|---:|---:|
@@ -80,8 +81,10 @@ does not stop at the first one.
 | `SOURCE_PRIORITY` | `press_release`, `regulator_document`, `sec_filing`, `trade_press`, and so on. |
 | `NOTES` | Field-level sources (`FIELD=url`), scope caveats and second-source checks. |
 
-Table 2. `CAPEX_LOCAL` and `CURRENCY` are missing from the Americas file. The
-loader reads its USD column as `capex_announced` with currency `USD`.
+Table 2. `CAPEX_LOCAL` and `CURRENCY` are missing from the Americas file.
+In every tranche, a missing, blank or `not public` local amount makes the
+loader use any stated USD amount as `capex_announced` with currency `USD`,
+even when the local currency column is populated.
 
 ## Second-source checks
 
