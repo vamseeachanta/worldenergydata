@@ -16,7 +16,11 @@ are present and non-empty.
 from __future__ import annotations
 
 import importlib.util
+from datetime import datetime, timedelta
 from pathlib import Path
+
+import numpy as np
+import pytest
 
 SCRIPT = (
     Path(__file__).resolve().parent.parent
@@ -84,3 +88,90 @@ def test_committed_pdfs_present_when_built():
     assert got == set(mod.FIELD_ORDER), f"expected all 10 field PDFs, got {sorted(got)}"
     for p in pdfs:
         assert p.stat().st_size > 0, f"{p.name} is empty"
+
+
+def test_onepager_requires_explicit_release_for_both_economics_columns():
+    """Synthetic cash flow of -100 + 2p gives -20 at p=40 and zero at p=50."""
+    mod = _load_module()
+    performance = {
+        "economics_status": "surfaced",
+        "economics_basis": "life_to_date_pretax_npv_at_10pct",
+        "npv_mm": -20,
+        "breakeven_wti": 50,
+        "sens_mm_per_dollar": 2,
+        "wells": 3,
+    }
+
+    def render(record, **field):
+        return mod.render_field_html("sample", {"performance": record, **field})
+
+    for npv in (-20, 0, 20):
+        page = render(dict(performance, npv_mm=npv))
+        assert f">{npv} $MM<" in page and ">$50<" in page
+
+    def check_hidden(page):
+        assert "-20 $MM" not in page and ">$50<" not in page
+        assert (
+            'href="https://github.com/vamseeachanta/worldenergydata/blob/main/'
+            'docs/data-sources/economics-release.md"' in page
+        )
+        assert ">3<" in page  # The well count remains visible.
+
+    check_hidden(render(dict(performance, economics_status="withheld")))
+    check_hidden(render(performance, status="withheld"))
+    check_hidden(render(dict(performance, status="withheld")))
+    check_hidden(render(dict(performance, economics_status="future")))
+    check_hidden(render(dict(performance, economics_status="early_life")))
+    for key in (
+        "economics_status",
+        "economics_basis",
+        "npv_mm",
+        "breakeven_wti",
+        "sens_mm_per_dollar",
+    ):
+        check_hidden(render({k: v for k, v in performance.items() if k != key}))
+        for bad in (
+            True,
+            np.bool_(True),
+            np.ma.masked,
+            np.int32(2),  # Outside the JSON scalar contract.
+            float("nan"),
+            float("inf"),
+            None,
+            timedelta(days=1),
+            datetime(2020, 1, 1),
+            np.timedelta64(2, "D"),
+            np.datetime64("2020-01-01"),
+            2j,
+            "invalid",
+        ):
+            check_hidden(render(dict(performance, **{key: bad})))
+
+
+def test_onepager_rejects_malformed_performance_records():
+    mod = _load_module()
+    for value in (
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.int32(1),
+        float("nan"),
+        "bad",
+    ):
+        with pytest.raises(ValueError, match="performance"):
+            mod.render_field_html("sample", {"performance": value})
+
+
+def test_published_snapshots_follow_the_economics_gate():
+    """Frozen HTML must use the same performance panel as a fresh build."""
+    mod = _load_module()
+    fields = mod.load_explorer()["fields"]
+    for fid in mod.FIELD_ORDER:
+        page = (mod._OUT / f"field-{fid}.html").read_text(encoding="utf-8")
+        panel = mod._perf(fields[fid])
+        if (
+            fields[fid]["performance"]
+            and fields[fid]["performance"]["economics_status"] != "surfaced"
+        ):
+            assert "economics-release.md" in page, fid
+        assert panel in page, fid

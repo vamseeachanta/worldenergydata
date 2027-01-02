@@ -276,16 +276,28 @@ def test_benchmark_cards_explain_regional_provenance(public, page, target):
 def test_insights_names_withheld_reports(public):
     hub = (public / "capabilities/insights.html").read_text()
     assert "Atlas coverage" not in hub
+    assert "205 <small>countries" not in hub
+    head, withheld = hub.split("Withheld reports", 1)
+    withheld = withheld.split("</section>", 1)[0]
     for path, title in (
         ("region-devtype-comparison.html", "Region by development type"),
-        ("all-regions-atlas.html", "All-regions atlas"),
         ("decommissioning/regional-liability.html", "Regional liability"),
     ):
         link = f'href="../{path}"'
-        assert link in hub
-        notice = hub.split(link, 1)[1].split("</a>", 1)[0]
+        assert link in withheld
+        notice = withheld.split(link, 1)[1].split("</a>", 1)[0]
         assert title in notice
         assert "pending redistribution-terms review" in notice
+    # The atlas publishes Gulf coverage, so it is promoted beside the benchmark.
+    atlas = 'href="../all-regions-atlas.html"'
+    assert atlas not in withheld
+    comparisons = head.split("Cross-cutting comparisons", 1)[1]
+    assert comparisons.index('href="../field_benchmark/index.html#benchmark"') < (
+        comparisons.index(atlas)
+    )
+    card = comparisons.split(atlas, 1)[1].split("</a>", 1)[0]
+    assert "Gulf benchmark wellbores" in card
+    assert "Data unavailable" not in card
 
 
 def test_fixed_hrefs_regression(public):

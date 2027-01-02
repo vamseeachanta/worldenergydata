@@ -1003,9 +1003,8 @@ def _field_development_section() -> str:
     if (fd / "bsee-matched" / "index.html").exists():
         cards.append(
             '<a class="card" href="field-development/bsee-matched/index.html">'
-            "<h3>BSEE-Matched Fields &rarr;</h3><p>Recommended vs as-built concept, "
-            "with schematics, across 115 BSEE-cross-referenced Gulf of Mexico "
-            "fields.</p></a>"
+            "<h3>BSEE-Matched Fields &rarr;</h3><p>Concept-matched Gulf pages are "
+            "withheld pending redistribution review. See the availability notice.</p></a>"
         )
     if (fd / "spain-cores.html").exists():
         cards.append(
@@ -1077,7 +1076,7 @@ def _insights_section() -> str:
             "inventory, light and heavy intervention capability, and forward-looking "
             "access risk. Open the existing brief for sources and limitations.</p></a>"
         )
-    # The historical atlas and development-type URLs serve withholding notices.
+    # The region-by-development-type URL serves a withholding notice, so it gets no card.
     if (PUBLIC / "field_benchmark" / "index.html").is_file():
         cards.append(
             '<a class="card" href="field_benchmark/index.html">'
@@ -1086,6 +1085,13 @@ def _insights_section() -> str:
             "the benchmark recognizes all source tags in a region. “Illustrative "
             "seed” means unverified provenance. Rows with this badge may include "
             "regulatory records or synthetic data.</p></a>"
+        )
+    if (PUBLIC / "all-regions-atlas.html").exists():
+        cards.append(
+            '<a class="card" href="all-regions-atlas.html">'
+            "<h3>All-regions field atlas &rarr;</h3><p>Explore Gulf benchmark wellbores "
+            "and field economics. The global inventory is held privately pending "
+            "redistribution-terms review.</p></a>"
         )
     if (PUBLIC / "decommissioning" / "pa-liability-wave.html").exists():
         cards.append(

@@ -12,6 +12,7 @@ import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -134,6 +135,54 @@ def test_absolute_override_wins_over_data_root(root, monkeypatch):
     scheduler.run_once("example_refresh")
     assert (external / "observations.csv").exists()
     assert not (root / "unused").exists()
+
+
+@pytest.mark.parametrize("linked", [".", "runs"])
+def test_registered_ukcs_preserves_cache_on_linked_destination(root, linked):
+    from tests.unit.scheduler.test_ukcs_adapter import (
+        _raw_ukcs_df,
+        _two_row_raw_ukcs_df,
+    )
+    from worldenergydata.scheduler.cli import ALL_JOBS, DEFAULT_CONFIG
+    from worldenergydata.scheduler.config import load_config
+
+    job = next(job for job in ALL_JOBS if job.name == "ukcs_refresh")
+    config = load_config(str(Path(__file__).resolve().parents[3] / DEFAULT_CONFIG))
+    relative = config.get_job_config(job.name)["output_dir"]
+    assert relative == "data/modules/ukcs"
+    scheduler = make_scheduler(root, job, enabled=True, year=2026, output_dir=relative)
+    output = root / relative
+    with patch("worldenergydata.scheduler.jobs.ukcs_refresh.NSTAClient") as client:
+        download = client.return_value.download
+        download.return_value = _raw_ukcs_df()
+        first = scheduler.run_once(job.name)
+        assert first.status == "success", first.error_msg
+        raw = output / "raw/nsta_production_2026_monthly.parquet"
+        normalized = output / "ukcs_production_2026_monthly.parquet"
+        metadata = output / "_metadata.json"
+        previous = json.loads(metadata.read_bytes())
+        assert previous["record_count"] == 1
+        assert previous["file_count"] == 2  # raw + normalized
+        size = raw.stat().st_size + normalized.stat().st_size
+        assert previous["total_size_bytes"] == size
+        files = (raw, normalized, metadata, output / "manifest.json")
+        before = {path: path.read_bytes() for path in files}
+
+        destination = output / linked
+        cache = destination.rename(root / "existing")
+        try:
+            destination.symlink_to(cache, target_is_directory=True)
+        except OSError as exc:
+            pytest.skip(f"Cannot create test symlink: {exc}")
+
+        download.reset_mock()
+        download.return_value = _two_row_raw_ukcs_df()
+        result = scheduler.run_once(job.name)
+        assert result.status == "failure" and not result.retryable
+        for path, payload in before.items():
+            assert path.read_bytes() == payload, path.name
+        assert result.records_updated == 0
+        download.assert_not_called()
 
 
 @pytest.mark.parametrize("value", [None, "", "   ", False, 12, []])
@@ -668,10 +717,16 @@ def test_junction_never_scanned_or_published(root, monkeypatch, relative):
         assert not list((output / "runs").rglob("manifest.json"))
 
 
-def test_output_walks_require_path_objects():
-    from worldenergydata.scheduler.output import current_output_files, snapshot_outputs
+def test_invalid_output_routing_and_walk_inputs(root):
+    from worldenergydata.scheduler.output import (
+        current_output_files,
+        resolve_output_dir,
+        snapshot_outputs,
+    )
 
+    scheduler = make_scheduler(root, WritingJob())
     for bad in (
+        "bad\x00path",
         True,
         np.bool_(False),
         np.ma.masked,
@@ -685,6 +740,15 @@ def test_output_walks_require_path_objects():
         "  ",
         np.int32(1),
     ):
+        with pytest.raises(ValueError, match="not registered"):
+            scheduler.run_once(bad)
+        with pytest.raises(ValueError, match="job_name"):
+            resolve_output_dir(bad, {})
+        with pytest.raises(ValueError, match="config"):
+            resolve_output_dir(WritingJob.name, bad)
+        for key in ("output_dir", "_scheduler_repo_root"):
+            with pytest.raises(ValueError, match="output_dir"):
+                resolve_output_dir(WritingJob.name, {key: bad})
         with pytest.raises(ValueError, match="output_dir"):
             list(current_output_files(bad))
         with pytest.raises(ValueError, match="output_dir"):

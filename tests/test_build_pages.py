@@ -13,6 +13,7 @@ we redirect those to a tmp dir so tests never touch the working tree.
 
 from __future__ import annotations
 
+import csv
 import importlib.util
 import json
 from pathlib import Path
@@ -62,6 +63,66 @@ def test_field_atlas_withholds_global_feed(bp):
     assert not (bp.PUBLIC / "field-atlas/_atlas_feed.json").exists()
     page = (bp.PUBLIC / "field-atlas/index.html").read_text()
     assert "held privately pending redistribution-terms review" in page
+
+
+def test_all_regions_gulf_card_matches_public_reports(bp):
+    from catalog_badges import badge_for, load_scorecard
+
+    bp.build(domains=["field_development", "lower_tertiary"])
+    page = (bp.PUBLIC / "all-regions-atlas.html").read_text(encoding="utf-8")
+    source = (
+        bp.REPORTS / "lower_tertiary/lt_well_benchmark_lower_tertiary_2010_latest.csv"
+    )
+    with source.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    wellbores = {row["api12"] for row in rows}
+    groups = {row["field"] for row in rows}
+    assert len(wellbores) == len(rows)
+    assert wellbores and all(
+        w and w.isascii() and w.isdigit() and len(w) == 12 for w in wellbores
+    )
+    assert groups and all(f and f.strip() for f in groups)
+    wells = {w[:10] for w in wellbores}  # API10 well number; suffix is the wellbore
+    big_foot = sum(row["field"] == "Big Foot" for row in rows)
+    assert (len(rows), len(wells), len(groups), big_foot) == (56, 55, 7, 8)
+    assert (
+        f"{len(wellbores)} producing wellbores across {len(groups)} "
+        "benchmark development groups" in page
+    )
+    assert f"share {len(wells)} well numbers" in page
+    assert "the 7 groups cover 9 fields" in page
+    assert f"Big Foot ({big_foot} of {len(rows)} wellbores)" in page
+    assert "Miocene" in page
+    assert " fields</p>" not in page and "Lower Tertiary wells" not in page
+    assert "<h1>All-regions field atlas</h1>" in page
+    assert "held privately pending redistribution-terms review" in page
+    assert "<table" not in page and "<script" not in page
+    assert "bsee-matched/" not in page
+    statuses = load_scorecard(bp.ROOT / "data/freshness-scorecard.json")
+    badge, _, _ = badge_for("US", statuses)
+    assert f'<span class="badge">{badge}</span> US Gulf of Mexico' in page
+
+    posters = list((bp.PUBLIC / "lifecycle").glob("*_lifecycle.html"))
+    assert posters and f"{len(posters)} field life-cycle pages" in page
+    for target in ("benchmark.html", "lifecycle/index.html", "economics-julia.html"):
+        assert f'href="{target}"' in page
+        assert (bp.PUBLIC / target).is_file()
+
+
+def test_all_regions_entry_points_describe_available_coverage(bp):
+    bp.build(domains=["field_development", "capabilities"])
+    home = (bp.PUBLIC / "index.html").read_text(encoding="utf-8")
+    hub = (bp.PUBLIC / "capabilities/insights.html").read_text(encoding="utf-8")
+    for text, prefix in ((home, ""), (hub, "../")):
+        card = text.split(f'href="{prefix}all-regions-atlas.html"')[1].split("</a>")[0]
+        assert "Gulf benchmark wellbores" in card
+        assert "Lower Tertiary wells" not in card
+        assert "held privately pending redistribution-terms review" in card
+        assert "205 countries" not in card
+    matched = home.split('href="field-development/bsee-matched/index.html"')[1].split(
+        "</a>"
+    )[0]
+    assert "withheld" in matched and "115" not in matched
 
 
 def test_partial_build_only_touches_its_domain(bp):
@@ -207,9 +268,12 @@ def test_insights_landing_only_promotes_available_comparisons(bp):
     link = 'href="field_benchmark/index.html"'
     assert link not in index.read_text()
     assert 'href="region-devtype-comparison.html"' not in index.read_text()
-    assert 'href="all-regions-atlas.html"' not in index.read_text()
+    # The atlas publishes Gulf coverage; only the global inventory is withheld.
+    assert 'href="all-regions-atlas.html"' in index.read_text()
     bp.build(domains=["field_benchmark"])
     assert link in index.read_text()
+    home = index.read_text()
+    assert home.index(link) < home.index('href="all-regions-atlas.html"')
     assert "All figures trace to public BSEE filings" not in index.read_text()
     assert "illustrative" in index.read_text()
     bp.build(domains=["capabilities"])
