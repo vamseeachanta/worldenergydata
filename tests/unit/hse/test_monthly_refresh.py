@@ -7,16 +7,23 @@ import hashlib
 import io
 import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from zipfile import ZIP_DEFLATED, ZIP_LZMA, ZipFile, ZipInfo
 
 import httpx
+import numpy as np
 import pytest
 import yaml
 
-from worldenergydata.hse.monthly_refresh import load_config, main, run_refresh
+from worldenergydata.hse.monthly_refresh import (
+    _publication_lock,
+    load_config,
+    main,
+    run_refresh,
+)
+from worldenergydata.hse.monthly_refresh_fetch import check_content
 
 ROOT = Path(__file__).resolve().parents[3]
 NOW = datetime(2026, 11, 12, 9, 0, tzinfo=timezone.utc)
@@ -985,3 +992,628 @@ def test_robots_429_blocks_all_urls_on_origin(tmp_path: Path) -> None:
     assert all(
         record["status"] == "blocked" for record in result["sources"][0]["files"]
     )
+
+
+def _publish_later_runs(tmp_path, ready):
+    def handle(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        ready.set()
+        return httpx.Response(200, content=archive("second.csv"))
+
+    for month in ("2026-11", "2026-12"):
+        assert not refresh(tmp_path, handle, month=month)["required_failures"]
+
+
+@pytest.mark.slow
+def test_overlapping_refreshes_preserve_evidence(tmp_path, monkeypatch):
+    import multiprocessing
+
+    import worldenergydata.hse.monthly_refresh as module
+
+    context = multiprocessing.get_context("spawn")
+    ready = context.Event()
+    other = context.Process(target=_publish_later_runs, args=(tmp_path, ready))
+    commit = module._commit
+
+    def overlap(outputs):
+        other.start()
+        assert ready.wait(15)
+        # Give an unlocked writer time to publish both months before this commit.
+        other.join(0.5)
+        commit(outputs)
+
+    monkeypatch.setattr(module, "_commit", overlap)
+    first = refresh(tmp_path, response_handler(archive()))
+    other.join(15)
+    assert other.exitcode == 0
+    output = tmp_path / "output"
+    latest = json.loads((output / "synthetic/latest.json").read_text())
+    assert latest["month"] == "2026-12"
+    december = json.loads((output / "synthetic/2026-12/manifest.json").read_text())
+    for manifest in (first["sources"][0], december):
+        record = manifest["files"][0]
+        assert (
+            hashlib.sha256((output / record["path"]).read_bytes()).hexdigest()
+            == record["sha256"]
+        )
+
+
+@pytest.mark.parametrize(
+    "rules,allowed",
+    [
+        ("Disallow: /*.zip$", False),
+        ("Allow: /\nDisallow: /Other/Files/", False),
+        ("Disallow: /Other/\nAllow: /Other/Files/", True),
+        ("Disallow: /*.zi$", True),
+    ],
+)
+def test_robots_specificity_and_wildcards(tmp_path, rules, allowed):
+    requested = []
+
+    def handle(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\n" + rules)
+        requested.append(request.url.path)
+        return httpx.Response(200, content=archive())
+
+    url = "https://www.data.bsee.gov/Other/Files/IncInvRawData.zip"
+    result = refresh(tmp_path, handle, source(urls=[url]))
+    assert bool(requested) is allowed
+    assert result["counts"] == {("success" if allowed else "disallowed_by_robots"): 1}
+
+
+def test_robots_index_permission_does_not_allow_directory(tmp_path):
+    directory = "/investigations/completed-investigations/"
+    listing = "https://www.csb.gov" + directory
+    requested = []
+
+    def handle(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(
+                200,
+                text=f"User-agent: *\nDisallow: {directory}\nAllow: {directory}index.html",
+            )
+        requested.append(request.url.path)
+        return httpx.Response(200, text='<a href="/report.pdf">Report</a>')
+
+    row = source(kind="listing_page", expect="html", urls=[listing])
+    result = refresh(
+        tmp_path, handle, row, row | {"id": "index", "urls": [listing + "index.html"]}
+    )
+    assert requested == [directory + "index.html"]
+    assert result["counts"] == {"disallowed_by_robots": 1, "success": 1}
+    assert result["required_failures"] == ["synthetic"]
+
+
+@pytest.mark.parametrize("redirect", [False, True])
+def test_robots_ignore_fragment_but_keep_query(tmp_path, redirect):
+    origin = "https://www.hse.gov.uk"
+    path = "/offshore/assets/docs/hsr2025.pdf"
+    requested = []
+
+    def handle(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /*.pdf$")
+        if request.url.path == "/start":
+            return httpx.Response(302, headers={"Location": path + "#page=3"})
+        requested.append(request.url.raw_path)
+        return httpx.Response(200, content=b"%PDF-1.7")
+
+    target = "/start" if redirect else path + "#page=3"
+    result = refresh(
+        tmp_path,
+        handle,
+        source(expect="pdf", urls=[origin + target]),
+        source(id="query", expect="pdf", urls=[origin + path + "?v=1#page=3"]),
+    )
+    assert requested == [(path + "?v=1").encode()]
+    assert result["counts"] == {"disallowed_by_robots": 1, "success": 1}
+    assert result["required_failures"] == ["synthetic"]
+
+
+@pytest.mark.parametrize(
+    "member,body",
+    [
+        (None, ""),
+        ("error.html", "<html>error</html>"),
+        ("other.csv", "id,value\n1,alpha\n"),
+        ("mv_acc_investigations.txt", "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n\n"),
+        ("mv_acc_investigations.txt", "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n,,\n"),
+    ],
+)
+def test_investigations_require_data_before_advancing_latest(tmp_path, member, body):
+    def zipped(name, text):
+        stream = io.BytesIO()
+        with ZipFile(stream, "w") as z:
+            if name:
+                z.writestr("IncInvRawData/" + name, text)
+        return response_handler(stream.getvalue())
+
+    row = source(id="bsee_incident_investigations")
+    valid = zipped(
+        "mv_acc_investigations.txt",
+        "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n1/2/2024,MC 1,PANEL\n1/3/2024,MC 2,DISTRICT\n",
+    )
+    first = refresh(tmp_path, valid, row)
+    assert first["sources"][0]["rows"] == 2
+    latest = tmp_path / "output" / row["id"] / "latest.json"
+    before = latest.read_bytes()
+    result = refresh(tmp_path, zipped(member, body), row, month="2026-12")
+    assert result["required_failures"] == [row["id"]]
+    assert result["counts"] == {"unexpected_content": 1}
+    assert latest.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "partial,code", [("/robots.txt", 206), ("/panel", 206), ("/panel", 200)]
+)
+def test_partial_response_cannot_publish_links(tmp_path, partial, code):
+    def handle(request):
+        if request.url.path == partial:
+            return httpx.Response(
+                code,
+                headers={"Content-Range": "bytes 0-35/20000"},
+                content=b"<html><a href=/report.pdf>report</a>",
+            )
+        return httpx.Response(
+            404 if request.url.path == "/robots.txt" else 200,
+            text="<html><a href=/report.pdf>report</a>",
+        )
+
+    row = source(kind="listing_page", expect="html", urls=["https://example.org/panel"])
+    result = refresh(tmp_path, handle, row)
+    assert result["required_failures"] == ["synthetic"]
+    assert not list(tmp_path.rglob("links.json"))
+
+
+def test_cli_rejects_empty_output_root(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("WED_HSE_SOURCES_ROOT", str(tmp_path / "fallback"))
+    real_client = httpx.Client
+    transport = httpx.MockTransport(response_handler(archive()))
+    monkeypatch.setattr(
+        httpx, "Client", lambda **kwargs: real_client(transport=transport)
+    )
+    assert main(["--config", str(config_file(tmp_path)), "--output-root", ""]) == 2
+    assert not (tmp_path / "synthetic").exists()
+    assert not (tmp_path / "fallback").exists()
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_json_rejects_nonfinite_constants(tmp_path, constant):
+    body = ('{"total":' + constant + ',"results":[]}').encode()
+    result = refresh(tmp_path, response_handler(body), source(expect="json"))
+    assert result["counts"] == {"unexpected_content": 1}
+    assert not list(tmp_path.rglob("latest.json"))
+
+
+@pytest.mark.parametrize("drop_dir", ["synthetic", "synthetic/"])
+def test_publisher_lock_is_not_a_manual_download(tmp_path, drop_dir):
+    row = source(kind="manual", manual_drop_dir=drop_dir)
+    for _ in range(2):
+        summary = refresh(tmp_path, _no_network, row)
+        assert summary["sources"][0]["status"] == "manual_pending"
+        assert summary["sources"][0]["files"] == []
+        assert summary["required_failures"] == ["synthetic"]
+        assert [s["source_id"] for s in summary["stale_manual_sources"]] == [
+            "synthetic"
+        ]
+    assert (tmp_path / "output/.synthetic.refresh.lock").is_file()
+    (tmp_path / "output/synthetic/manual.zip").write_bytes(archive())
+    summary = refresh(tmp_path, _no_network, row)
+    assert summary["sources"][0]["status"] == "manual_present"
+    assert [f["name"] for f in summary["sources"][0]["files"]] == ["manual.zip"]
+
+
+def test_other_source_lock_is_not_a_manual_download(tmp_path):
+    old = source(
+        id="phmsa",
+        enabled=False,
+        required=False,
+        kind="manual",
+        manual_drop_dir="phmsa/manual",
+    )
+    new = source(id="phmsa_pipeline_incidents", kind="manual", manual_drop_dir="phmsa")
+    for _ in range(2):
+        summary = refresh(tmp_path, _no_network, old, new)
+        assert summary["sources"][1]["status"] == "manual_pending"
+        assert summary["sources"][1]["files"] == []
+        assert summary["required_failures"] == ["phmsa_pipeline_incidents"]
+        assert [s["source_id"] for s in summary["stale_manual_sources"]] == [
+            "phmsa_pipeline_incidents"
+        ]
+    assert (tmp_path / "output/.phmsa.refresh.lock").is_file()
+    config = config_file(tmp_path, old, new)
+    assert (
+        main(["--config", str(config), "--output-root", str(tmp_path / "output")]) == 1
+    )
+
+
+def test_removed_source_lock_is_not_a_manual_download(tmp_path):
+    old = source(
+        id="phmsa",
+        enabled=False,
+        required=False,
+        kind="manual",
+        manual_drop_dir="phmsa/manual",
+    )
+    new = source(id="phmsa_pipeline_incidents", kind="manual", manual_drop_dir="phmsa")
+    refresh(tmp_path, _no_network, old)
+    output = tmp_path / "output"
+    assert (output / ".phmsa.refresh.lock").is_file()
+
+    summary = refresh(tmp_path, _no_network, new)
+    assert summary["sources"][0]["status"] == "manual_pending"
+    assert summary["sources"][0]["files"] == []
+    assert summary["required_failures"] == [new["id"]]
+    assert summary["stale_manual_sources"] == [
+        {"source_id": new["id"], "newest_file_utc": None, "age_days": None}
+    ]
+    args = ["--config", str(tmp_path / "sources.yml"), "--output-root", str(output)]
+    assert main(args) == 1
+
+    (output / "phmsa/manual.zip").write_bytes(archive())
+    summary = refresh(tmp_path, _no_network, new)
+    assert summary["sources"][0]["status"] == "manual_present"
+    assert [f["name"] for f in summary["sources"][0]["files"]] == ["manual.zip"]
+    assert summary["required_failures"] == []
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        np.int32(1),
+        None,
+        timedelta(days=1),
+        np.timedelta64(1, "D"),
+        NOW,
+        np.datetime64("2024-01-01"),
+        1j,
+        "",
+        "../escape",
+        "bad-id",
+    ],
+)
+def test_publication_lock_rejects_invalid_source_ids(tmp_path, invalid):
+    with pytest.raises(ValueError):
+        with _publication_lock(tmp_path, invalid):
+            pass
+    assert not list(tmp_path.iterdir())
+
+
+def test_interrupted_publication_leaves_no_lock_in_drop_folder(tmp_path):
+    # Stop after creating the lock, before the first manifest is written.
+    with _publication_lock(tmp_path / "output", "phmsa"):
+        pass
+    new = source(id="phmsa_pipeline_incidents", kind="manual", manual_drop_dir="phmsa")
+    summary = refresh(tmp_path, _no_network, new)
+    assert summary["sources"][0]["files"] == []
+    assert summary["required_failures"] == [new["id"]]
+
+
+def test_manual_drop_cannot_alias_output_root(tmp_path):
+    output = tmp_path / "output"
+    output.mkdir()
+    (output / ".phmsa.refresh.lock").touch()
+    try:
+        (output / "inbox").symlink_to(output, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks are unavailable")
+    row = source(kind="manual", manual_drop_dir="inbox")
+    summary = refresh(tmp_path, _no_network, row)
+    assert summary["sources"][0]["status"] == "failed"
+    assert summary["sources"][0]["files"] == []
+
+
+@pytest.mark.parametrize("removed", [False, True])
+def test_other_source_latest_is_not_a_manual_download(tmp_path, removed):
+    other = source(id="feed")
+    manual = source(id="drop", kind="manual", manual_drop_dir="feed")
+    refresh(tmp_path, response_handler(archive()), other)
+    assert (tmp_path / "output/feed/latest.json").is_file()
+    # Older refreshes kept the lock alongside latest.json.
+    (tmp_path / "output/feed/.refresh.lock").touch()
+    rows = (manual,) if removed else (other, manual)
+    summary = refresh(tmp_path, response_handler(archive()), *rows)
+    assert summary["sources"][-1]["status"] == "manual_pending"
+    assert summary["sources"][-1]["files"] == []
+    assert summary["required_failures"] == ["drop"]
+
+
+@pytest.mark.parametrize("folder", ["synthetic/manual", "inbox"])
+def test_genuine_latest_json_in_a_separate_drop_folder_counts(tmp_path, folder):
+    row = source(kind="manual", manual_drop_dir=folder)
+    drop = tmp_path / "output" / folder
+    drop.mkdir(parents=True)
+    # This is not a publisher month.
+    (drop / "2026-13").mkdir()
+    (drop / "2026-13/manifest.json").write_text("{}")
+    (drop / "latest.json").write_text("{}")
+    (drop / ".refresh.lock").write_bytes(b"")
+    summary = refresh(tmp_path, _no_network, row)
+    assert summary["sources"][0]["status"] == "manual_present"
+    assert [f["name"] for f in summary["sources"][0]["files"]] == [
+        ".refresh.lock",
+        "latest.json",
+    ]
+
+
+def _investigations_zip(text: str) -> bytes:
+    stream = io.BytesIO()
+    with ZipFile(stream, "w") as z:
+        z.writestr("IncInvRawData/mv_acc_investigations.txt", text)
+    return stream.getvalue()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\r1/2/2024,MC 1,PANEL\r",
+        "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n"
+        + '1/2/2024,MC 1,"PANEL\n'
+        + "1/3/2024,MC 2,DISTRICT\n" * 20000,
+        "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n"
+        + '1/2/2024,MC 1,"PANEL\n'
+        + "1/3/2024,MC 2,DISTRICT\n" * 3,
+        'DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n1/2/2024,MC 1,"PANEL',
+        "DATE_OCCURRED\tAREA_BLOCK\tPANEL_DISTRICT\n"
+        + '1/2/2024\tMC 1\t"PANEL\n'
+        + "1/3/2024\tMC 2\tDISTRICT\n" * 3,
+    ],
+    ids=[
+        "bare-carriage-return",
+        "unterminated-quote-past-field-limit",
+        "unterminated-quote-under-field-limit",
+        "unterminated-quote-at-eof",
+        "unterminated-quote-tab-delimited",
+    ],
+)
+def test_malformed_investigation_csv_is_unexpected_content(tmp_path, body):
+    valid = _investigations_zip(
+        "DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n1/2/2024,MC 1,PANEL\n"
+    )
+    bad = _investigations_zip(body)
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if request.url.path == "/inv.zip":
+            return httpx.Response(200, content=state["inv"])
+        return httpx.Response(200, content=archive())
+
+    inv = source(
+        id="bsee_incident_investigations", urls=["https://example.org/inv.zip"]
+    )
+    other = source(id="other", urls=["https://example.org/other.zip"])
+    state = {"inv": valid}
+    refresh(tmp_path, handle, inv, other)
+    latest = tmp_path / "output/bsee_incident_investigations/latest.json"
+    before = latest.read_bytes()
+    state["inv"] = bad
+    result = refresh(tmp_path, handle, inv, other, month="2026-12")
+    by_id = {s["source_id"]: s for s in result["sources"]}
+    assert by_id["bsee_incident_investigations"]["status"] == "unexpected_content"
+    assert "malformed investigation records" in (
+        by_id["bsee_incident_investigations"]["files"][0]["reason"]
+    )
+    assert by_id["other"]["status"] == "unchanged"
+    assert result["required_failures"] == ["bsee_incident_investigations"]
+    assert latest.read_bytes() == before
+    assert (tmp_path / "output/other/2026-12/manifest.json").is_file()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        'DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n1/2/2024,MC 1,"PANEL\nA"\n',
+        'DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n1/2/2024,MC 1,12" PANEL\n',
+        'DATE_OCCURRED,AREA_BLOCK,PANEL_DISTRICT\n1/2/2024,MC 1,"A ""B"""\n',
+        'DATE_OCCURRED\tAREA_BLOCK\tPANEL_DISTRICT\n1/2/2024\tMC 1\t"PANEL"\n',
+    ],
+    ids=["quoted-multiline", "quote-in-bare-field", "doubled-quotes", "tab-quoted"],
+)
+def test_well_formed_quoting_passes_investigation_check(body):
+    members = check_content(
+        _investigations_zip(body), "zip", require_investigations=True
+    )
+    assert len(members) == 1
+
+
+MAIB = (
+    "https://www.gov.uk/api/search.json?filter_format=maib_report&count=1500"
+    "&order=-public_timestamp&fields=title,link,public_timestamp,description"
+)
+SHIPPED_UA = (
+    "worldenergydata-hse-refresh/1 (+https://github.com/vamseeachanta/worldenergydata)"
+)
+
+
+def _robots_case(tmp_path, rules, url=MAIB, agent=UA, *, redirect_to=None):
+    requested = []
+
+    def handle(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text=rules)
+        requested.append(str(request.url))
+        if redirect_to and request.url == url:
+            return httpx.Response(302, headers={"Location": redirect_to})
+        return httpx.Response(200, json={"results": []})
+
+    path = config_file(
+        tmp_path, source(id="uk_maib_reports", expect="json", urls=[url])
+    )
+    text = path.read_text(encoding="utf-8").replace(UA, agent)
+    path.write_text(text, encoding="utf-8")
+    with httpx.Client(transport=httpx.MockTransport(handle)) as client:
+        result = run_refresh(
+            load_config(path),
+            tmp_path / "output",
+            client=client,
+            now=NOW,
+            sleep=lambda _: None,
+        )
+    published = (tmp_path / "output/uk_maib_reports/latest.json").exists()
+    return requested, result, published
+
+
+@pytest.mark.parametrize(
+    "rule,allowed",
+    [
+        ("Disallow: /api/search.json?filter_format=maib_report*$", False),
+        ("Disallow: " + MAIB.removeprefix("https://www.gov.uk") + "$", False),
+        ("Disallow: /api/search.json?filter_format=maib_report$", True),
+        ("Disallow: /api/search.json?count=1500*$", True),
+    ],
+)
+def test_robots_end_anchor_after_query(tmp_path, rule, allowed):
+    rules = f"User-agent: *\nDisallow: /api/\nAllow: /api/search.json\n{rule}\n"
+    requested, result, published = _robots_case(tmp_path, rules)
+    assert (len(requested), published) == ((1, True) if allowed else (0, False))
+    assert result["required_failures"] == ([] if allowed else ["uk_maib_reports"])
+
+
+@pytest.mark.parametrize(
+    "url_text,rule_text",
+    [
+        ("maib%5Freport", "maib_report"),
+        ("maib_report", "maib%5Freport"),
+        ("maib%5freport", "maib%5Freport"),
+        ("%6Daib_report", "maib_report"),
+    ],
+)
+def test_robots_decode_unreserved_query_characters(tmp_path, url_text, rule_text):
+    url = MAIB.replace("maib_report", url_text)
+    rules = f"User-agent: *\nDisallow: /api/search.json?filter_format={rule_text}\n"
+    requested, result, published = _robots_case(tmp_path, rules, url)
+    assert (requested, published) == ([], False)
+    assert result["counts"] == {"disallowed_by_robots": 1}
+
+
+@pytest.mark.parametrize(
+    "target,pattern,redirect",
+    [
+        # RFC 9309, Figure 6. A literal star is unsafe as a local filename,
+        # so reach that path via a redirect from a safe filename.
+        ("/path/foo-$", "/path/foo-%24", False),
+        ("/path/file-with-a-*.html", "/path/file-with-a-%2A.html", True),
+        ("/api/search.json?q=*", "/api/search.json?q=%2A", False),
+        ("/api/reports?$select=id", "/api/reports?%24select=", False),
+        ("/api/search.json?q=*$", "/api/*?q=%2a%24$", True),
+    ],
+)
+def test_robots_encoded_literals_block_publication(tmp_path, target, pattern, redirect):
+    url = "https://example.org" + ("/start.json" if redirect else target)
+    rules = f"User-agent: *\nDisallow: {pattern}\n"
+    requested, result, published = _robots_case(
+        tmp_path, rules, url, SHIPPED_UA, redirect_to=target if redirect else None
+    )
+    assert requested == ([url] if redirect else [])
+    assert result["counts"] == {"disallowed_by_robots": 1}
+    assert result["required_failures"] == ["uk_maib_reports"]
+    assert not published
+
+
+@pytest.mark.parametrize("literal,suffix", [("*", "A"), ("$", "4")])
+def test_robots_wildcard_cannot_split_an_encoded_literal(literal, suffix):
+    from worldenergydata.hse.monthly_refresh_fetch import robots_allowed
+
+    rules = f"User-agent: *\nDisallow: /\nAllow: /*{suffix}$\n".encode()
+    for value in (literal, f"%{ord(literal):02X}"):
+        assert not robots_allowed(rules, SHIPPED_UA, f"https://example.org/{value}")
+
+
+def test_robots_reserved_encoding_stays_distinct(tmp_path):
+    # %26 is a reserved "&", so it must not match a literal "&" rule.
+    rules = "User-agent: *\nDisallow: /api/search.json?filter_format=maib_report%26\n"
+    requested, _, published = _robots_case(tmp_path, rules)
+    assert (len(requested), published) == (1, True)
+
+
+@pytest.mark.parametrize(
+    "group,allowed",
+    [
+        ("User-agent: GitHub\nAllow: /", False),
+        ("User-agent: OtherBot\nAllow: /", False),
+        ("User-agent: vamseeachanta\nAllow: /", False),
+        ("User-agent: WorldEnergyData-HSE-Refresh\nAllow: /", True),
+        ("User-agent: worldenergydata-hse-refresh/2.0\nAllow: /", True),
+        ("User-agent: worldenergydata\nAllow: /", False),
+    ],
+)
+def test_robots_group_matches_product_token_only(tmp_path, group, allowed):
+    rules = f"User-agent: *\nDisallow: /api/\n\n{group}\n"
+    requested, result, published = _robots_case(tmp_path, rules, agent=SHIPPED_UA)
+    assert (len(requested), published) == ((1, True) if allowed else (0, False))
+    assert result["counts"] == {("success" if allowed else "disallowed_by_robots"): 1}
+
+
+def test_robots_merges_groups_for_one_token(tmp_path):
+    rules = (
+        "User-agent: worldenergydata-hse-refresh\nAllow: /\n\n"
+        "User-agent: *\nAllow: /api/\n\n"
+        "User-agent: worldenergydata-hse-refresh\nDisallow: /api/search.json\n"
+    )
+    requested, _, published = _robots_case(tmp_path, rules, agent=SHIPPED_UA)
+    assert (requested, published) == ([], False)
+
+
+@pytest.mark.parametrize(
+    "agent",
+    ["/1 (+https://example.org)", "bot2/1", "(bot)", "bot.name/1"],
+)
+def test_user_agent_needs_product_token(tmp_path, agent):
+    path = config_file(tmp_path)
+    path.write_text(path.read_text().replace(UA, agent), encoding="utf-8")
+    with pytest.raises(ValueError, match="user_agent"):
+        load_config(path)
+
+
+BAD_INPUTS = [
+    None,
+    True,
+    np.bool_(True),
+    np.int32(1),
+    float("nan"),
+    1 + 2j,
+    timedelta(1),
+    np.timedelta64(1, "D"),
+    datetime(2026, 1, 1),
+    np.ma.masked,
+    "",
+    "not a url",
+    "http://example.org/x",
+]
+
+
+@pytest.mark.parametrize("bad", BAD_INPUTS)
+@pytest.mark.parametrize("position", [0, 1, 2])
+def test_robots_allowed_refuses_malformed_inputs(bad, position):
+    from worldenergydata.hse.monthly_refresh_fetch import robots_allowed
+
+    args = [b"User-agent: *\nAllow: /\n", UA, "https://example.org/x"]
+    if position == 0 and bad == "":
+        bad = "text"  # robots rules must be bytes, so any text is refused
+    if position == 1 and bad == "not a url":
+        bad = "9bot/1"  # "not a url" starts with the valid token "not"
+    args[position] = bad
+    with pytest.raises(ValueError):
+        robots_allowed(*args)
+
+
+def test_robots_allowed_rules_without_a_group_and_other_records():
+    from worldenergydata.hse.monthly_refresh_fetch import robots_allowed
+
+    url = "https://example.org/a/b.zip?x=1#frag"
+    assert robots_allowed(b"Disallow: /\n", UA, url)
+    policy = b"User-agent: *\nCrawl-delay: 5\nUser-agent: other\nDisallow: /a/\n"
+    assert not robots_allowed(policy, UA, url)
+    assert robots_allowed(b"User-agent: *\nDisallow:\n", UA, url)
+    assert not robots_allowed(b"User-agent: *\nDisallow: /a/b.zip?x=1$\n", UA, url)
+    assert robots_allowed(b"User-agent: *\nDisallow: /a/b.zip$\n", UA, url)
+    cafe = "https://example.org/caf\u00e9"
+    assert not robots_allowed(b"User-agent: *\nDisallow: /caf%C3%A9\n", UA, cafe)

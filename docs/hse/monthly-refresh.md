@@ -42,7 +42,7 @@ below are required. Boolean fields require YAML booleans.
 | `required` | Source | Whether an enabled source failure fails the run |
 | `enabled` | Source | Whether collection is enabled |
 | `urls` | Source | Non-empty unique HTTPS URLs without credentials |
-| `manual_drop_dir` | Manual source | Required relative directory under the output root |
+| `manual_drop_dir` | Manual source | Nonempty relative path that resolves strictly below the output root, without traversal |
 | `link_patterns` | Listing source | Optional list of regular expressions searched against absolute URLs |
 | `link_classes` | Listing source | Optional list of single anchor class tokens |
 
@@ -55,8 +55,26 @@ class entries contain one token each.
 ## Access rules
 
 Before a data request to an origin, the runner reads its HTTPS `robots.txt`
-with the configured identity and applies `urllib.robotparser`. A disallow rule
-prevents the data request. HTTP 401, 403 or 429 on robots blocks that origin. Other
+with the configured identity and applies [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html)
+itself, before each request and after each redirect:
+
+- The group is chosen by the identity's product token, the leading run of
+  letters, `_` and `-` (`worldenergydata-hse-refresh`), compared without case.
+  Words in the contact URL never select a group. Groups naming the same token
+  are merged; without one, the `*` groups apply. The loader refuses an identity
+  that does not start with a product token.
+- Rules are compared with the path and query, without the fragment. `*`
+  matches any characters and a final `$` anchors the end of the query too.
+- Both the request and each rule decode percent-encoded unreserved characters
+  (`%5F` is `_`) and encode non-ASCII ones as UTF-8. In a rule, `%2A` and
+  `%24` match literal `*` and `$` in the path or query, whether sent raw or
+  encoded, as in [RFC 9309, Figure 6](https://www.rfc-editor.org/rfc/rfc9309.html#figure-6).
+  Other reserved escapes such as `%26` stay distinct from `&`.
+- The longest matching rule wins and Allow wins a tie. Permission for
+  `index.html` does not grant its parent directory. A matching prohibition
+  prevents the request.
+
+HTTP 401, 403 or 429 on robots blocks that origin. Other
 4xx robots responses allow collection. Network errors and 5xx responses prevent
 collection with `robots_unavailable`.
 
@@ -73,8 +91,17 @@ different identity, adds browser-like headers or retries HTTP 401, 403 or 429.
 Blocked access requires a manual download permitted by the source terms or a
 decision by the data owner. It does not authorise bypassing an access control.
 
-Content is checked before retention. ZIP archives are opened and checked for
-integrity; members are never extracted. `.csv` and `.txt` member rows are counted
+The runner rejects partial responses for both robots and data requests.
+It checks ZIP integrity without extracting files. The BSEE investigations
+archive must contain one `mv_acc_investigations.txt` with at least one dated
+record readable by the report index. That member is also re-read with Python's
+strict CSV reader, using the delimiter the report index picks. CSV that either
+read refuses is `unexpected_content`: for example a bare carriage return inside
+a record, a field past Python's CSV field limit (131,072 characters by default),
+a quote that is never closed (even one under the limit, which the report index
+alone would read as one long field), or text after a closing quote. A quote
+inside an unquoted field, such as `12" PANEL`, still passes. The previous latest
+pointer stays and the other sources still run. `.csv` and `.txt` member rows are counted
 as lines minus one header, bounded below by zero. This count does not establish
 record validity. Other formats receive a light signature or syntax check.
 
@@ -97,7 +124,17 @@ record validity. Other formats receive a light signature or syntax check.
 
 A failure of any URL fails that source. Required `manual_pending` and `no_links`
 also fail the run. Disabled sources and dry runs do not count as required failures.
-Manual presence records received files; it does not validate their contents.
+Manual presence records received files without validating their contents.
+The runner scans only direct files in the drop directory. It rejects symlink
+entries and any drop directory that resolves to the output root itself.
+Publisher locks live directly in the root, outside all manual drop directories.
+Renaming or removing a source therefore leaves its lock out of the inventory.
+
+In a configured source directory (including a disabled source) the runner
+ignores `latest.json` and the old `.refresh.lock` file. It applies the same rule
+to a top-level directory containing a `YYYY-MM/manifest.json` from a prior run.
+Other files in those directories count. In a separate inbox or a nested folder
+such as `<id>/manual/`, both names can be genuine downloads.
 
 Freshness is reported separately. `refresh-summary.json` lists
 `stale_manual_sources`: each enabled manual source whose newest dropped file is
@@ -127,6 +164,7 @@ the collection scope described in [the source registry](source-registry.md).
       manifest.json
       links.json          # listing pages only
     latest.json
+  .<source_id>.refresh.lock  # shared by publishers for this source
   refresh-summary.json
   refresh.log             # cron wrapper only
 ```
@@ -137,6 +175,11 @@ ZIP member records include names, sizes and text row counts. Failures carry a
 reason. Retained file paths are relative to the output root.
 Listing page records have `retained: links_only` and no `path`; their digest and
 byte count describe the fetched page held in memory, not a retained HTML file.
+
+Downloads can overlap. Each publisher locks the source on disk before checking
+retained files and holds the lock through the manifest and latest updates.
+Keep the lock file in place between runs. Finish any refresh using the older
+in-directory lock before running this version on the same output root.
 
 Bulk payload files are write-once. Identical bytes reuse an existing path. If a
 month's basename already contains different bytes, the new file uses the first

@@ -174,8 +174,9 @@ sources:
     group: US marine
     authority: US Coast Guard
     what: Recreational boating accident reports (BARD), 1995 to 2012
-    url: https://www.uscgboating.org/statistics/accident_statistics.php
-    terms: US federal government data
+    url: https://github.com/data-liberation-project/boating-accident-reports-1995-2012-muckrock
+    checked: "2026-12-30"
+    terms: Original US Coast Guard records are in the public domain. The Data Liberation Project released the converted CSVs and conversion script under CC0 and requests attribution.
     format: CSV
     access: public_bulk
     held: "yes"

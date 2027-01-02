@@ -16,7 +16,6 @@ from collections.abc import Callable
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import unquote, urljoin, urlsplit
-from urllib.robotparser import RobotFileParser
 
 import httpx
 
@@ -83,6 +82,95 @@ def url_filename(url: str, expect: str) -> str:
     return name
 
 
+# RFC 9309 robots matching. A product token has only letters, "_" and "-"
+# (section 2.2.1); the loader requires the configured identity to start with one.
+PRODUCT_TOKEN = re.compile(r"[A-Za-z_-]+(?=/|\s|$)")
+_UNRESERVED = frozenset(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
+)
+
+
+def _normalize_octets(text: str) -> str:
+    """Decode percent-encoded unreserved characters and encode non-ASCII ones.
+
+    RFC 3986 section 6.2.2 equivalence: other escapes keep their meaning, with
+    upper-case hex, so an encoded reserved character stays distinct.
+    """
+    out, i = [], 0
+    while i < len(text):
+        c = text[i]
+        if c == "%" and re.fullmatch(r"[0-9A-Fa-f]{2}", text[i + 1 : i + 3]):
+            decoded = chr(int(text[i + 1 : i + 3], 16))
+            out.append(decoded if decoded in _UNRESERVED else text[i : i + 3].upper())
+            i += 3
+            continue
+        if ord(c) > 126 or ord(c) < 33:
+            out.extend(f"%{b:02X}" for b in c.encode("utf-8"))
+        else:
+            out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _robots_groups(policy: bytes, token: str) -> list[tuple[bool, str]]:
+    """Return (allow, pattern) rules of the groups naming token, else of "*"."""
+    groups: list[tuple[set[str], list[tuple[bool, str]]]] = []
+    agents: set[str] | None = None
+    for line in policy.decode("utf-8-sig", errors="replace").splitlines():
+        key, sep, value = line.partition("#")[0].partition(":")
+        key, value = key.strip().lower(), value.strip()
+        if not sep:
+            continue
+        if key == "user-agent":
+            if agents is None:
+                agents = set()
+                groups.append((agents, []))
+            name = PRODUCT_TOKEN.match(value)
+            agents.add("*" if value == "*" else name.group().lower() if name else "")
+        elif key in {"allow", "disallow"} and groups:
+            agents = None
+            if value:
+                groups[-1][1].append((key == "allow", value))
+    for name in (token.lower(), "*"):
+        rules = [rule for names, group in groups if name in names for rule in group]
+        if any(name in names for names, _ in groups):
+            return rules
+    return []
+
+
+def robots_allowed(policy: bytes, user_agent: str, url: str) -> bool:
+    """Apply RFC 9309: the longest matching rule wins and Allow wins a tie.
+
+    Accepts fetched robots bytes, a configured identity beginning with a
+    product token, and a URL accepted by validate_url. The path and query are
+    compared after the fragment is dropped; "*" matches any octets and a final
+    "$" anchors the end, after any query. Encoded stars and dollars are literals.
+    """
+    validate_url(url)
+    token = PRODUCT_TOKEN.match(user_agent) if isinstance(user_agent, str) else None
+    if not isinstance(policy, bytes) or token is None:
+        raise ValueError("expected robots bytes and a product token")
+    url = url.partition("#")[0]
+    parts = urlsplit(url)
+    target = parts.path or "/"
+    if "?" in url:
+        target += "?" + parts.query
+    target = _normalize_octets(target).replace("%2A", "*").replace("%24", "$")
+    best: tuple[int, bool] = (-1, True)
+    for allow, raw in _robots_groups(policy, token.group()):
+        anchored = raw.endswith("$")
+        pattern = _normalize_octets(raw.removesuffix("$"))
+        # Split off operators before decoding the literals in RFC 9309 Figure 6.
+        # Escape each piece so a decoded star or dollar can only match itself.
+        regex = ".*".join(
+            re.escape(piece.replace("%2A", "*").replace("%24", "$"))
+            for piece in pattern.split("*")
+        )
+        if re.match(regex + (r"\Z" if anchored else ""), target):
+            best = max(best, (len(pattern) + anchored, allow))
+    return best[1]
+
+
 class FetchError(Exception):
     """A terminal access or transport failure; no automatic retry is permitted."""
 
@@ -116,7 +204,7 @@ class CitizenFetcher:
         self.client, self.user_agent = client, user_agent
         self.sleep, self.clock = sleep, clock
         self.last_request: dict[str, float] = {}
-        self.policies: dict[str, RobotFileParser | FetchError | None] = {}
+        self.policies: dict[str, bytes | FetchError | None] = {}
 
     def _get(self, url: str) -> httpx.Response:
         host = urlsplit(url).hostname or ""
@@ -162,23 +250,34 @@ class CitizenFetcher:
                     ) from exc
                 url = target
                 continue
+            if response.status_code == 206 or "Content-Range" in response.headers:
+                raise FetchError(
+                    "failed", "unsolicited partial response", url, response
+                )
             return response
         raise FetchError("failed", "redirect limit exceeded", url)
 
     def _check_robots(self, url: str) -> None:
-        parsed = urlsplit(url)
-        origin = f"https://{parsed.netloc}"
+        """Check a credential-free HTTPS data URL, including each redirect target."""
+        target = httpx.URL(validate_url(url)).copy_with(fragment=None)
+        origin = f"https://{target.netloc.decode('ascii')}"
         if origin not in self.policies:
             self.policies[origin] = self._robots_policy(origin)
         policy = self.policies[origin]
         if isinstance(policy, FetchError):
             raise FetchError(policy.status, str(policy), url)
-        if policy is not None and not policy.can_fetch(self.user_agent, url):
+        if policy is None:
+            return
+
+        if not robots_allowed(policy, self.user_agent, str(target)):
             raise FetchError(
                 "disallowed_by_robots", f"disallowed by {origin}/robots.txt", url
             )
 
-    def _robots_policy(self, origin: str) -> RobotFileParser | FetchError | None:
+    def _robots_policy(self, origin: str) -> bytes | FetchError | None:
+        """Fetch rules for an HTTPS origin with no credentials, path, query or fragment."""
+        if validate_url(origin) != f"https://{urlsplit(origin).netloc}":
+            raise ValueError("expected an HTTPS origin")
         url = origin + "/robots.txt"
         try:
             response = self._request(url, robots=True)
@@ -195,9 +294,7 @@ class CitizenFetcher:
             return FetchError(
                 "robots_unavailable", f"robots.txt returned HTTP {code}", url, response
             )
-        parser = RobotFileParser(url)
-        parser.parse(response.text.splitlines())
-        return parser
+        return response.content
 
     def fetch(self, url: str) -> httpx.Response:
         response = self._request(url)
@@ -213,8 +310,43 @@ class CitizenFetcher:
         return response
 
 
+def _check_investigations(zipped: zipfile.ZipFile) -> None:
+    from worldenergydata.hse.report_index import parse_incidents
+
+    names = [
+        name
+        for name in zipped.namelist()
+        if name.rsplit("/", 1)[-1].lower() == "mv_acc_investigations.txt"
+    ]
+    if len(names) != 1:
+        raise ValueError("expected one mv_acc_investigations.txt member")
+    data = zipped.read(names[0])
+    try:
+        incidents = parse_incidents(data, names[0])
+        # parse_incidents reads non-strict, so an unbalanced quote under the
+        # field limit swallows the later records into one field silently.
+        # Re-read strictly, with the same decoding and delimiter rule.
+        raw = data.decode("utf-8-sig", errors="replace")
+        header = raw.splitlines()[0] if raw else ""
+        delimiter = max(("\t", ",", "|"), key=header.count)
+        for _ in csv.reader(io.StringIO(raw), delimiter=delimiter, strict=True):
+            pass
+    except csv.Error as exc:
+        raise ValueError(f"malformed investigation records: {exc}") from exc
+    if not any(incident.date for incident in incidents):
+        raise ValueError("no dated investigation records")
+
+
+def _reject_constant(value: str) -> None:
+    raise ValueError(f"invalid JSON constant: {value}")
+
+
 def check_content(
-    payload: bytes, expect: str, encoding: str = "utf-8-sig"
+    payload: bytes,
+    expect: str,
+    encoding: str = "utf-8-sig",
+    *,
+    require_investigations: bool = False,
 ) -> list[dict[str, Any]]:
     """Light format checks, including ZIP integrity and header-excluded row counts."""
     if expect in {"zip", "xlsx"}:
@@ -231,6 +363,8 @@ def check_content(
                 "xl/workbook.xml",
             } <= set(zipped.namelist()):
                 raise ValueError("expected an XLSX workbook")
+            if require_investigations:
+                _check_investigations(zipped)
             members = []
             for member in zipped.infolist():
                 record: dict[str, Any] = {
@@ -256,7 +390,7 @@ def check_content(
     if expect == "html" and not html:
         raise ValueError("expected HTML markup")
     if expect == "json":
-        json.loads(text)
+        json.loads(text, parse_constant=_reject_constant)
     if expect == "csv":
         if not text or html or "\0" in text:
             raise ValueError("expected delimited text")

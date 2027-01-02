@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -14,7 +15,7 @@ import time
 import zipfile
 from collections import Counter
 from collections.abc import Callable, Iterable
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
@@ -24,6 +25,7 @@ import httpx
 import yaml
 
 from worldenergydata.hse.monthly_refresh_fetch import (
+    PRODUCT_TOKEN,
     CitizenFetcher,
     FetchError,
     ListingParser,
@@ -42,6 +44,9 @@ REQUEST_TIMEOUT_S = 300
 # A manual source is stale when its newest dropped file is older than this
 # many days (monthly cadence plus a few days of slack).
 MANUAL_STALE_DAYS = 35
+
+_SOURCE_ID = re.compile(r"[a-z][a-z0-9_]*")
+_MONTH = re.compile(r"(?!0000)\d{4}-(0[1-9]|1[0-2])")
 
 
 @dataclass(frozen=True)
@@ -152,7 +157,7 @@ def _source(value: Any) -> SourceConfig:
     for field in ("id", "authority", "description", "licence", "kind", "expect"):
         if not isinstance(value[field], str) or not value[field].strip():
             raise ValueError(f"{field} must be a non-empty string")
-    if not re.fullmatch(r"[a-z][a-z0-9_]*", value["id"]):
+    if not _SOURCE_ID.fullmatch(value["id"]):
         raise ValueError("id must match [a-z][a-z0-9_]*")
     if value["kind"] not in {"bulk_file", "listing_page", "manual"}:
         raise ValueError("invalid kind")
@@ -195,8 +200,11 @@ def load_config(path: str | Path) -> RefreshConfig:
         not isinstance(agent, str)
         or not agent.strip()
         or any(ord(c) < 32 or ord(c) > 126 for c in agent)
+        or not PRODUCT_TOKEN.match(agent)
     ):
-        raise ValueError("user_agent must be non-empty printable ASCII")
+        raise ValueError(
+            "user_agent must be printable ASCII starting with a product token"
+        )
     if not isinstance(value["sources"], list) or not value["sources"]:
         raise ValueError("sources must be a non-empty list")
     sources = tuple(_source(row) for row in value["sources"])
@@ -281,11 +289,31 @@ def _latest(root: Path, source_id: str) -> dict:
     return value
 
 
-def _manual(source: SourceConfig, root: Path, manifest: dict) -> None:
-    drop = _contained(root, source.manual_drop_dir or "")
-    for path in sorted(drop.iterdir()) if drop.is_dir() else []:
+def _manual(
+    source: SourceConfig, root: Path, manifest: dict, source_dirs: set[Path]
+) -> None:
+    """Inventory a validated manual source's relative drop directory under root."""
+    drop = _contained(root, _relative_path(source.manual_drop_dir))
+    directory = drop.resolve()
+    if directory == root:
+        raise ValueError("manual_drop_dir must be below output_root")
+    entries = sorted(drop.iterdir()) if drop.is_dir() else []
+    # Even disabled sources leave monthly manifests behind after an ID change.
+    # Earlier publishers kept their lock beside latest.json.
+    published = directory in source_dirs or (
+        directory.parent == root
+        and any(
+            _MONTH.fullmatch(entry.name)
+            and not entry.is_symlink()
+            and (entry / "manifest.json").is_file()
+            for entry in entries
+        )
+    )
+    for path in entries:
         if path.is_symlink():
             raise ValueError("manual files must not be symlinks")
+        if published and path.name in {".refresh.lock", "latest.json"}:
+            continue
         if path.is_file():
             manifest["files"].append(
                 {
@@ -341,14 +369,24 @@ def _downloads(
             record = file_record(url, timestamp or _utc(), response)
             record["encoding"] = response.encoding or "utf-8-sig"
             record["members"] = check_content(
-                response.content, source.expect, record["encoding"]
+                response.content,
+                source.expect,
+                record["encoding"],
+                require_investigations=source.id == "bsee_incident_investigations",
             )
             record["status"] = "success"
             payloads[url] = response.content
         except FetchError as exc:
             record = file_record(url, timestamp or _utc(), exc.response)
             record.update(status=exc.status, reason=str(exc), effective_url=exc.url)
-        except (ValueError, zipfile.BadZipFile, RuntimeError, OSError, EOFError) as exc:
+        except (
+            ValueError,
+            csv.Error,
+            zipfile.BadZipFile,
+            RuntimeError,
+            OSError,
+            EOFError,
+        ) as exc:
             record = file_record(url, timestamp or _utc(), response)
             record.update(status="unexpected_content", reason=str(exc))
         if source.kind == "listing_page":
@@ -442,6 +480,27 @@ def _store(
     return outputs
 
 
+@contextmanager
+def _publication_lock(root: Path, source_id: str):
+    """Lock a validated source ID directly under the resolved output root."""
+    if not isinstance(source_id, str) or not _SOURCE_ID.fullmatch(source_id):
+        raise ValueError("invalid source id")
+    # No manual drop can scan the root, even if the source is later renamed.
+    path = _contained(root, f".{source_id}.refresh.lock")
+    root.mkdir(parents=True, exist_ok=True)
+    with path.open("a+b") as lock:
+        if os.name == "nt":
+            import msvcrt
+
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def _run_source(
     source: SourceConfig,
     root: Path,
@@ -449,6 +508,7 @@ def _run_source(
     dry_run: bool,
     fetcher: CitizenFetcher,
     timestamp: str | None,
+    source_dirs: set[Path],
 ) -> dict:
     manifest: dict[str, Any] = {
         "source_id": source.id,
@@ -462,18 +522,16 @@ def _run_source(
         "terms_url": source.terms_url,
         "urls": list(source.urls),
     }
-    outputs: dict[Path, bytes] = {}
+    payloads: dict[str, bytes] = {}
     try:
         if not source.enabled:
             manifest["status"] = "skipped_disabled"
         elif dry_run:
             manifest["status"] = "dry_run"
         elif source.kind == "manual":
-            _manual(source, root, manifest)
+            _manual(source, root, manifest, source_dirs)
         else:
             payloads = _downloads(source, fetcher, manifest, timestamp)
-            if manifest["status"] == "success":
-                outputs = _store(source, root, manifest, payloads)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         manifest.update(status="failed", reason=str(exc))
         for record in manifest["files"]:
@@ -482,9 +540,14 @@ def _run_source(
     manifest["rows"] = sum(
         m.get("rows", 0) for r in manifest["files"] for m in r.get("members", [])
     )
-    if not dry_run:
+    if dry_run:
+        return manifest
+    with _publication_lock(root, source.id):
         path = _contained(root, f"{source.id}/{month}/manifest.json")
         try:
+            outputs = {}
+            if manifest["status"] == "success":
+                outputs = _store(source, root, manifest, payloads)
             outputs[path] = _json_bytes(manifest)
             if manifest["status"] in {"success", "unchanged"}:
                 if month >= _latest(root, source.id).get("month", ""):
@@ -492,7 +555,7 @@ def _run_source(
                         manifest
                     )
             _commit(outputs)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, KeyError, TypeError) as exc:
             manifest.update(status="failed", reason=str(exc))
             for record in manifest["files"]:
                 record.pop("path", None)
@@ -515,7 +578,7 @@ def run_refresh(
     """Collect configured sources; dry runs return a summary without IO or requests."""
     started = _utc(now)
     month = month if month is not None else started[:7]
-    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month) or month.startswith("0000"):
+    if not _MONTH.fullmatch(month):
         raise ValueError("month must be YYYY-MM")
     destination = (
         output_root
@@ -536,9 +599,16 @@ def run_refresh(
                 httpx.Client(timeout=REQUEST_TIMEOUT_S, trust_env=False)
             )
         fetcher = CitizenFetcher(client, config.user_agent, sleep, clock)
+        source_dirs = {_contained(root, s.id).resolve() for s in config.sources}
         sources = [
             _run_source(
-                s, root, month, dry_run, fetcher, started if now is not None else None
+                s,
+                root,
+                month,
+                dry_run,
+                fetcher,
+                started if now is not None else None,
+                source_dirs,
             )
             for s in config.sources
             if selected is None or s.id in selected
@@ -570,7 +640,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--config", type=Path, default=Path("config/hse/monthly_sources.yml")
     )
-    parser.add_argument("--output-root", type=Path)
+    parser.add_argument("--output-root")
     parser.add_argument("--source", action="extend", nargs="+", dest="only")
     parser.add_argument("--month")
     parser.add_argument("--dry-run", action="store_true")
