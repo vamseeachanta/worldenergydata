@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from worldenergydata.common.artifact_snapshot import build_artifacts, publish_artifacts
+from worldenergydata.common.run_manifest import RunManifest
 
 
 class Target(str, Enum):
@@ -373,6 +374,51 @@ def plan_publication(bundle: Bundle) -> PublicationPlan:
             ),
         ),
     )
+
+
+def plan_manifest_publication(manifest: RunManifest, bundle: Bundle) -> PublicationPlan:
+    """Propose public writes for a matching v1 RunManifest and reviewed Bundle.
+
+    Require declared BSEE eligibility and exact source evidence by dataset ID.
+    The catalog reference is ID:version:sha256. Generation may coincide with
+    or follow run creation. The caller still verifies the upstream output bytes,
+    freshness, coverage and review before approving the proposed manifest.
+    """
+    blocked = PublicationPlan(RoutingDecision(Target.NO_PUBLISH, "unmatched-run"))
+    if type(manifest) is not RunManifest or manifest.readiness() != "declared-eligible":
+        return blocked
+    if route_bundle(bundle).target is not Target.PUBLIC:
+        return blocked
+
+    catalog = manifest.catalog_ref
+    if (
+        bundle.run_id != manifest.run_id
+        or bundle.attempt_id != manifest.attempt_id
+        or bundle.code_ref != manifest.code_ref
+        or bundle.catalog_ref.split(":")
+        != [catalog.catalog_id, catalog.catalog_version, catalog.content_sha256]
+        or _timestamp(bundle.generated_at) < _timestamp(manifest.created_at)
+        or not set(manifest.limitations).issubset(bundle.limitations)
+        or len(bundle.sources) != len(manifest.datasets)
+    ):
+        return blocked
+
+    # The two gates above restrict both classifications to their BSEE spellings.
+    # Both reject duplicate IDs, so equal counts and a match for each suffice.
+    sources = {source.source_id: source for source in bundle.sources}
+    for dataset in manifest.datasets:
+        source = sources.get(dataset.dataset_id)
+        if (
+            source is None
+            or source.dataset_version != dataset.dataset_version
+            or source.source_url != dataset.source_url
+            or source.retrieved_at != dataset.retrieved_at
+            or source.data_as_of != dataset.data_as_of
+            or source.content_sha256 != dataset.content_sha256
+            or source.derivation_path != dataset.derivation_path
+        ):
+            return blocked
+    return plan_publication(bundle)
 
 
 def publish_reviewed(

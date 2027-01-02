@@ -532,3 +532,133 @@ def test_publish_reviewed_refuses_linked_folder(bundle, reviewed_pair, tmp_path)
     with pytest.raises(ValueError):
         wiki.publish_reviewed(bundle, wiki_root=root, reviewed_manifest_sha256=pin)
     assert not (tmp_path / "bsee").exists()
+
+
+@pytest.fixture
+def manifest_pair(bundle, source):
+    from worldenergydata.common.run_manifest import (
+        CatalogRef,
+        OutputRef,
+        RunManifest,
+        SourceDatasetRef,
+    )
+
+    sources = tuple(
+        replace(source, source_id=name) for name in ("first", "mid", "last")
+    )
+    catalog = CatalogRef("inventory", "v1", source.retrieved_at, "b" * 64, None)
+    manifest = RunManifest(
+        schema_version=1,
+        run_id=bundle.run_id,
+        attempt_id=bundle.attempt_id,
+        created_at=bundle.generated_at,
+        code_ref=bundle.code_ref,
+        scope="bsee-well-operations",
+        catalog_ref=catalog,
+        probe_set=("summary",),
+        datasets=tuple(
+            SourceDatasetRef(
+                dataset_id=item.source_id,
+                dataset_version=item.dataset_version,
+                state="real",
+                domain=item.domain,
+                source_authority="BSEE",
+                source_url=item.source_url,
+                license=item.terms_class,
+                source_class="public-federal-bsee",
+                retrieved_at=item.retrieved_at,
+                data_as_of=item.data_as_of,
+                content_sha256=item.content_sha256,
+                derivation_path=item.derivation_path,
+                freshness_criteria="reviewed",
+                unavailable_reason=None,
+            )
+            for item in sources
+        ),
+        outputs=(OutputRef("summary.json", "c" * 64, None),),
+        limitations=bundle.limitations,
+        rerun_of_attempt_id=None,
+        supersedes_run_id=None,
+    )
+    return manifest, replace(
+        bundle,
+        sources=sources[::-1],
+        catalog_ref="inventory:v1:" + catalog.content_sha256,
+    )
+
+
+def test_manifest_plan_preserves_reviewed_bytes(manifest_pair):
+    manifest, bundle = manifest_pair
+    plan = wiki.plan_manifest_publication(manifest, bundle)
+    assert plan.decision.target is Target.PUBLIC
+    assert plan == wiki.plan_publication(bundle)
+
+
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_manifest_plan_checks_every_dataset(manifest_pair, index):
+    manifest, bundle = manifest_pair
+    datasets = list(manifest.datasets)
+    original = datasets[index]
+    for changes in (
+        dict(state="stale"),
+        dict(source_class="unknown"),
+        dict(dataset_id="unreported"),
+        dict(dataset_version="other"),
+        dict(content_sha256="d" * 64),
+        dict(derivation_path=("other",)),
+        dict(source_url=original.source_url + "other"),
+        dict(retrieved_at=manifest.created_at),
+        dict(data_as_of="2026-10-02"),
+    ):
+        datasets[index] = replace(original, **changes)
+        changed = replace(manifest, datasets=tuple(datasets))
+        plan = wiki.plan_manifest_publication(changed, bundle)
+        assert plan.decision.target is Target.NO_PUBLISH
+        assert not plan.writes
+
+
+def test_manifest_plan_blocks_missing_extra_or_unreviewed_inputs(manifest_pair):
+    manifest, bundle = manifest_pair
+    for changed in (
+        replace(manifest, datasets=manifest.datasets[:-1]),
+        replace(manifest, limitations=("Missing caveat",)),
+        replace(manifest, created_at="2026-10-11T12:00:01Z"),
+        replace(manifest, attempt_id="other"),
+        replace(manifest, run_id="other"),
+        replace(manifest, code_ref="other"),
+        replace(
+            manifest, catalog_ref=replace(manifest.catalog_ref, catalog_version="v2")
+        ),
+    ):
+        assert not wiki.plan_manifest_publication(changed, bundle).writes
+    for changed in (
+        replace(bundle, sources=bundle.sources[1:]),
+        replace(bundle, sources=()),
+        replace(bundle, safety_status="failed"),
+        replace(bundle, content_kind="raw-data"),
+    ):
+        assert not wiki.plan_manifest_publication(manifest, changed).writes
+
+
+def test_manifest_plan_refuses_invalid_inputs(manifest_pair):
+    from datetime import datetime, timedelta
+
+    manifest, bundle = manifest_pair
+    for bad in (
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.int32(1),
+        1j,
+        "bad",
+        datetime.min,
+        timedelta(),
+        np.datetime64("NaT"),
+        np.timedelta64(1),
+    ):
+        for args in ((bad, bundle), (manifest, bad)):
+            plan = wiki.plan_manifest_publication(*args)
+            assert plan.decision.target is Target.NO_PUBLISH
+            assert not plan.writes
