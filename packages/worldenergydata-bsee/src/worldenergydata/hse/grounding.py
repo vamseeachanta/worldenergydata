@@ -375,13 +375,16 @@ def ground(failure_mode: str, *, bsee_path: Optional[Path] = None) -> Grounding:
 def _main(argv: Optional[list[str]] = None) -> int:
     """CLI: ``--mode MODE [--json] [--log FILE | --no-log]``.
 
-    Accepts any string ``--mode``. Each request is recorded in the demand log
-    via :func:`worldenergydata.hse.grounding_demand.ground_and_log` unless
-    ``--no-log`` is given. An unknown or malformed mode (empty, whitespace,
-    ``"nan"``) is logged as a gap, reported on stderr and exits 2. A log write
-    failure warns on stderr and leaves the result and exit code unchanged.
+    Pass a list of CLI strings or omit argv for the process command line.
+    Only explicit ``--mode`` requests are tagged as grounding CLI demand.
+    Unless ``--no-log`` is given, log requests to the default file or the
+    supplied nonblank, NUL-free path. Invalid paths and write failures warn
+    on stderr without changing the result or exit code. Unknown or malformed
+    modes are reported on stderr, logged as gaps when possible and exit 2.
     """
     import sys
+
+    from worldenergydata.common.validation import RequiredRule
 
     ap = argparse.ArgumentParser(
         description="HSE incident grounding for a failure mode"
@@ -389,23 +392,35 @@ def _main(argv: Optional[list[str]] = None) -> int:
     # No argparse ``choices``: an unknown mode is demand for coverage we lack,
     # so it is logged as a gap (#491) and refused with exit code 2.
     ap.add_argument(
-        "--mode", default="mooring_fatigue", help=f"one of {sorted(FAILURE_MODES)}"
+        "--mode", help=f"one of {sorted(FAILURE_MODES)} (default: mooring_fatigue)"
     )
     ap.add_argument(
         "--json", action="store_true", help="emit JSON sidecar instead of card"
     )
     ap.add_argument("--log", help="demand log (JSONL); default: the package log")
     ap.add_argument("--no-log", action="store_true", help="do not record this request")
+    if argv is not None and (
+        not isinstance(argv, list) or not all(isinstance(arg, str) for arg in argv)
+    ):
+        ap.error("expected a list of command-line strings")
     a = ap.parse_args(argv)
+    mode = "mooring_fatigue" if a.mode is None else a.mode
+    if not a.no_log and a.log is not None:
+        if not RequiredRule("--log").validate(a.log).is_valid or "\x00" in a.log:
+            print("Warning: cannot write demand log: invalid path", file=sys.stderr)
+            a.no_log = True
     try:
         if a.no_log:
-            g = ground(a.mode)
+            g = ground(mode)
         else:
             # Imported here: grounding_demand imports this module.
             from worldenergydata.hse.grounding_demand import DEFAULT_LOG, ground_and_log
 
             g = ground_and_log(
-                a.mode, log_path=a.log or DEFAULT_LOG, warn_on_log_error=True
+                mode,
+                log_path=DEFAULT_LOG if a.log is None else a.log,
+                warn_on_log_error=True,
+                source="default" if a.mode is None else "grounding_cli",
             )
     except KeyError as exc:
         print(exc.args[0], file=sys.stderr)
