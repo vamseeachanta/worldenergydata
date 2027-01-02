@@ -2,7 +2,7 @@
 version: 1.0.0
 report_date: '2026-12-30'
 total_modules: 21
-total_datasets: 236
+total_datasets: 238
 modules:
   bsee:
     module: bsee
@@ -1928,6 +1928,28 @@ modules:
       status: draft
       availability: tracked
       known_gaps: Four stations through 2025. Alternative reductions.
+    - name: ndbc_tabs_current_monthly
+      path: data/modules/metocean/ndbc_tabs_current_monthly.csv
+      format: csv
+      description: Monthly 2 m current speed percentiles, TABS buoys
+      row_count: 36
+      source: ndbc_tabs_current_manifest.csv
+      license: Permission to publish derived percentiles is assumed. NDBC file terms unconfirmed.
+      last_refreshed: '2026-12-24'
+      status: draft
+      availability: tracked
+      known_gaps: Three Texas-Louisiana shelf buoys, 2010-2021. No deepwater currents.
+    - name: ndbc_tabs_current_manifest
+      path: data/modules/metocean/ndbc_tabs_current_manifest.csv
+      format: csv
+      description: Source files, URLs and sha256 for the TABS current percentiles
+      row_count: 33
+      source: https://www.ndbc.noaa.gov/data/historical/adcp/
+      license: File metadata only. NDBC file terms unconfirmed.
+      last_refreshed: '2026-12-24'
+      status: draft
+      availability: tracked
+      known_gaps: Raw archives are not retained; refetch by URL and check sha256.
     - name: first_set_unique_timestamp_percentiles
       path: data/modules/metocean/first_set_unique_timestamp_percentiles.csv
       format: csv
