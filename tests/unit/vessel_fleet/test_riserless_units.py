@@ -1,8 +1,9 @@
 """Named riserless (RLWI) units across the seed and the vendor roster (#591).
 
 The expected hulls are counted by hand from the two committed YAML files:
-the seed types 4 units ``rlwi_monohull``, the roster types 7, and two
-(Island Constructor, Island Wellserver) share an IMO number: 4 + 7 - 2 = 9.
+the seed types 6 units ``rlwi_monohull``, the roster types 9, and six
+(Seawell, Well Enhancer, Island Performer, Island Wellserver, Island
+Constructor, Skandi Constructor) share an IMO number: 6 + 9 - 6 = 9.
 """
 
 import datetime
@@ -34,16 +35,22 @@ def test_packaged_sources_give_nine_named_hulls():
     }
 
 
-def test_packaged_sources_flag_the_four_type_disagreements():
-    conflicts = {
-        u["name"]: u["vessel_types"] for u in named_rlwi_units() if u["conflict"]
-    }
-    assert conflicts == {
-        "Seawell": {"seed": "heavy_intervention_semi", "roster": "rlwi_monohull"},
-        "Well Enhancer": {"seed": "heavy_intervention_semi", "roster": "rlwi_monohull"},
-        "Island Performer": {"seed": "rlwi_monohull", "roster": "mpsv"},
-        "Skandi Constructor": {"seed": "rlwi_monohull", "roster": "mpsv"},
-    }
+@pytest.mark.parametrize(
+    "name", ["Seawell", "Well Enhancer", "Island Performer", "Skandi Constructor"]
+)
+def test_settled_types_agree_as_rlwi_monohull(name):
+    # Settled from the owners' pages: Seawell is a DP2 light well-intervention
+    # vessel deploying a subsea lubricator (helixesg.com); Well Enhancer is a
+    # mono-hull with a subsea lubricator (helixesg.com); Island Performer does
+    # RLWI (ulstein.com); Skandi Constructor is class "Ship-shaped Well
+    # Intervention" (dof.com).
+    (unit,) = [u for u in named_rlwi_units() if u["name"] == name]
+    assert unit["vessel_types"] == {"seed": "rlwi_monohull", "roster": "rlwi_monohull"}
+    assert unit["conflict"] is False
+
+
+def test_packaged_sources_have_no_type_disagreements():
+    assert [u["name"] for u in named_rlwi_units() if u["conflict"]] == []
 
 
 def test_same_imo_in_both_sources_is_one_hull_and_seed_name_wins():

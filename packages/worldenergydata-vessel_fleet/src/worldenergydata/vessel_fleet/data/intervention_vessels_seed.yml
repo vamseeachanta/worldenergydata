@@ -69,6 +69,9 @@ vessels:
     confidence: vendor_spec
     source: "Helix Q7000 vessel specification (helixesg.com)"
 
+  # --- LIGHT intervention (RLWI monohull) -------------------------------
+  # Seawell and Well Enhancer: Helix monohulls that deploy a subsea
+  # lubricator (owner pages, settled #591).
   - name: Seawell
     imo: 8324567
     mmsi: 232159000
@@ -76,13 +79,13 @@ vessels:
     identity_source: https://www.vesselfinder.com/vessels/details/8324567
     identity_confidence: high
     operator: Helix Well Ops (North Sea)
-    intervention_class: heavy
-    vessel_type: heavy_intervention_semi
+    intervention_class: light
+    vessel_type: rlwi_monohull
     riser_capable: true
     water_depth_rating_m: 365
     gom_resident: false
     confidence: vendor_spec
-    source: "Helix Seawell monohull well-intervention spec"
+    source: "https://helixesg.com/our-assets/seawell/ (DP2 light well intervention vessel)"
 
   - name: Well Enhancer
     imo: 9421996
@@ -91,15 +94,14 @@ vessels:
     identity_source: https://www.vesselfinder.com/vessels/details/9421996
     identity_confidence: high
     operator: Helix Well Ops (North Sea)
-    intervention_class: heavy
-    vessel_type: heavy_intervention_semi
+    intervention_class: light
+    vessel_type: rlwi_monohull
     riser_capable: true
     water_depth_rating_m: 600
     gom_resident: false
     confidence: vendor_spec
-    source: "Helix Well Enhancer monohull well-intervention spec"
+    source: "https://helixesg.com/our-assets/well-enhancer/ (mono-hull, subsea lubricator)"
 
-  # --- LIGHT intervention (RLWI monohull) -------------------------------
   - name: Island Performer
     imo: 9682045
     mmsi: 577305000
