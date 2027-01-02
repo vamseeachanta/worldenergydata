@@ -2,6 +2,10 @@
 
 import importlib.util
 import json
+import os
+import subprocess
+import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -99,8 +103,461 @@ def test_golden_diffs(tree, diff, expected):
     )
 
 
-def test_git_rename_and_deletion_protocol(tree, monkeypatch):
-    """Git -z output places status and paths in separate tokens; both rename ends survive."""
+@pytest.fixture
+def git(tree):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+    def git(*args):
+        return subprocess.run(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+            cwd=tree,
+            env=env,
+            check=True,
+            capture_output=True,
+        ).stdout
+
+    git("init", "--template=")
+    git("add", ".")
+    git("commit", "-m", "base")
+    return git
+
+
+def test_pr_rename_selects_both_modules(tree, git):
+    git("mv", "tests/unit/alpha/test_a.py", "tests/unit/beta/test_moved.py")
+    git("commit", "-m", "move")
+    script = load()
+    for changes in (
+        script.git_changes(tree, "HEAD^", "HEAD"),
+        script.parse_lines(
+            "R100\ttests/unit/alpha/test_a.py\ttests/unit/beta/test_moved.py"
+        ),
+    ):
+        result = script.explain(changes, tree)
+        assert [row["name"] for row in result["matrix"]["include"]] == [
+            "_always",
+            "unit-alpha",
+            "unit-beta",
+        ]
+
+
+def test_git_quoted_name_status_routes_module(tree):
+    script = load()
+    changes = script.parse_lines('M\t"tests/unit/beta/test_qu\\303\\251bec.py"\n')
+    result = script.explain(changes, tree)
+    assert result["paths"][0]["path"] == "tests/unit/beta/test_québec.py"
+    assert result["selection"]["scope"] == "modules"
+    assert "tests/unit/beta" in result["selection"]["xdist"]
+
+
+def test_git_quoted_gate_input_routes_module(tree, capsys, monkeypatch):
+    paths = tree / "changed.txt"
+    paths.write_text('"tests/unit/beta/test_qu\\303\\251bec.py"\n', encoding="utf-8")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    selector = load()._selector()
+    selector.main(["--root", str(tree), "--files-from", str(paths), "--emit-matrix"])
+    assert "unit-beta" in capsys.readouterr().out
+
+
+def test_non_utf8_git_path_preserves_mixed_selection(tree, capsys, monkeypatch):
+    text = 'tests/unit/alpha/test_a.py\n"data/qu\\351bec.csv"\n'
+    paths = tree / "changed.txt"
+    paths.write_text(text, encoding="ascii")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    script = load()
+    args = ["--root", str(tree), "--files-from", str(paths)]
+    assert script._selector().main([*args, "--emit-matrix"]) == 0
+    matrix = json.loads(capsys.readouterr().out.split("matrix=")[1])
+    assert [row["name"] for row in matrix["include"]] == ["_always", "unit-alpha"]
+
+    changes = script.parse_lines(text)
+    path = changes[1]["paths"][0]
+    assert path.encode("utf-8", "surrogateescape") == b"data/qu\xe9bec.csv"
+    assert script.explain(changes, tree)["matrix"]["include"] == matrix["include"]
+    assert script.main(args) == 0
+    assert r'"data/qu\udce9bec.csv"' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("source", ["stdin", "file"])
+@pytest.mark.parametrize("reader", ["select_test_targets", "explain_selection"])
+def test_mixed_git_quoted_paths(tree, reader, source):
+    """With core.quotePath=false Git still escapes the quote in the data path."""
+    data = (
+        b'tests/unit/alpha/test_a.py\n"data/qu\xe9bec_6\\".csv"\r\n'
+        + '"data/6\\" line\u0085next\u2028survey\u2029end.csv"\n'.encode("utf-8")
+    )
+    path = tree / "changes.txt"
+    if source == "file":
+        path.write_bytes(data)
+    command = [
+        sys.executable,
+        str(REPO / f"scripts/ci/{reader}.py"),
+        "--root",
+        str(tree),
+        "--files-from",
+        str(path) if source == "file" else "-",
+    ]
+    if reader == "select_test_targets":
+        command.append("--emit-matrix")
+    result = subprocess.run(
+        command,
+        input=data if source == "stdin" else b"",
+        capture_output=True,
+        env={
+            **os.environ,
+            "GITHUB_EVENT_NAME": "pull_request",
+            "PYTHONIOENCODING": "utf-8:surrogateescape",
+        },
+    )
+    assert result.returncode == 0, result.stderr
+    output = result.stdout.decode("utf-8")
+    if reader == "select_test_targets":
+        matrix = json.loads(output.split("matrix=")[1])
+        assert [s["name"] for s in matrix["include"]] == ["_always", "unit-alpha"]
+    else:
+        assert r'M "data/qu\udce9bec_6\".csv" -> ignored' in output
+        assert 'M data/6" line\u0085next\u2028survey\u2029end.csv -> ignored' in output
+        assert "  _always [xdist]: tests/contracts\n" in output
+        assert "  unit-alpha [xdist]: tests/unit/alpha\n" in output
+
+
+@pytest.mark.parametrize(
+    "quoted,expected",
+    [(rb"qu\303\251bec", "québec"), (rb"\346\265\267", "海")],
+)
+def test_redirected_explanation_is_utf8(tree, quoted, expected):
+    path = tree / "changes.txt"
+    path.write_bytes(b'"tests/unit/beta/test_' + quoted + b'.py"\n')
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(REPO / "scripts/ci/explain_selection.py"),
+            "--root",
+            str(tree),
+            "--files-from",
+            str(path),
+        ],
+        capture_output=True,
+        env={**os.environ, "PYTHONUTF8": "0", "PYTHONIOENCODING": "cp1252"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert f"M tests/unit/beta/test_{expected}.py".encode("utf-8") in result.stdout
+    assert b"unit-beta [xdist]: tests/unit/beta" in result.stdout
+
+
+def test_redirected_flat_targets_are_utf8(tree):
+    catalog = "tests/modules/field_development/test_catalog_海.py"
+    integration = "tests/integration/modules/Québec"
+    (tree / catalog).parent.mkdir(parents=True)
+    (tree / catalog).touch()
+    (tree / integration).mkdir(parents=True)
+    changes = tree / "changed.txt"
+    changes.write_bytes(
+        b'"tests/modules/field_development/test_catalog_\\346\\265\\267.py"\n'
+        b'"tests/integration/modules/Qu\\303\\251bec/test_a.py"\n'
+    )
+    output = tree / "targets.txt"
+    with output.open("wb") as stdout:
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(REPO / "scripts/ci/select_test_targets.py"),
+                "--root",
+                str(tree),
+                "--files-from",
+                str(changes),
+            ],
+            stdout=stdout,
+            stderr=subprocess.PIPE,
+            env={**os.environ, "PYTHONUTF8": "0", "PYTHONIOENCODING": "cp1252"},
+        )
+    assert result.returncode == 0, result.stderr
+    expected = (
+        "scope=modules\n"
+        f"xdist_targets=tests/contracts {catalog}\n"
+        f"seq_targets={integration}\n"
+    )
+    assert output.read_bytes() == expected.encode("utf-8")
+
+
+@pytest.mark.parametrize(
+    "record,target,mode",
+    [
+        (
+            r'"tests/modules/field_development/test_catalog_\346\265\267.py"',
+            "tests/modules/field_development/test_catalog_海.py",
+            "xdist",
+        ),
+        (
+            r'"tests/integration/modules/Qu\303\251bec/test_a.py"',
+            "tests/integration/modules/Québec",
+            "seq",
+        ),
+        (
+            r'"tests/integration/modules/Qu\303\251bec Nord/test_a.py"',
+            "tests/integration/modules",
+            "seq",
+        ),
+    ],
+)
+def test_pr_shards_pass_workflow_validator(
+    tree, monkeypatch, capsys, record, target, mode
+):
+    selector = load()._selector()
+    changed = tree / "changed.txt"
+    changed.write_text(record + "\n", encoding="ascii")
+    path = tree / selector.decode_git_path(record)
+    path.parent.mkdir(parents=True)
+    path.touch()
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    selector.main(["--root", str(tree), "--files-from", str(changed), "--emit-matrix"])
+    output = capsys.readouterr().out
+
+    # Exercise the hosted contract, including advisory failures reporting size zero.
+    workflow = (REPO / ".github/workflows/domain-matrix.yml").read_text(
+        encoding="utf-8"
+    )
+    validator = workflow.split(
+        "validate_selector_output.py\" <<'DOMAIN_MATRIX_SCRIPT'\n", 1
+    )[1]
+    validator = textwrap.dedent(validator.split("DOMAIN_MATRIX_SCRIPT", 1)[0])
+    results = tree / "output"
+    results.write_text(output, encoding="utf-8")
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            validator,
+            str(results),
+            "--github-output",
+            str(results),
+            "--advisory",
+        ],
+        check=True,
+    )
+    assert results.read_text(encoding="utf-8").splitlines()[-1] == "matrix-size=2"
+    always, selected = json.loads(output.split("matrix=")[1])["include"]
+    assert always["name"] == "_always"
+    assert (selected["targets"], selected["mode"]) == (target, mode)
+
+
+def test_matrix_reserves_valid_names_before_replacing_collisions(tree):
+    # The unit directory and a top-level suite both produce "unit-alpha".
+    for directory in ("unit-alpha", "shard-1", "海"):
+        suite = tree / "tests" / directory
+        suite.mkdir()
+        (suite / "test_a.py").touch()
+    matrix = load()._selector().to_matrix(["pyproject.toml"], tree)
+    names = {s["targets"]: s["name"] for s in matrix["include"]}
+    assert names["tests/unit/alpha"] == "unit-alpha"
+    assert names["tests/shard-1"] == "shard-1"
+    assert names["tests/unit-alpha"] == "shard-2"
+    assert names["tests/海"] == "shard-3"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="requires POSIX filenames")
+@pytest.mark.parametrize("matrix", [False, True], ids=["flat", "matrix"])
+def test_runner_collects_quoted_targets(tree, git, monkeypatch, capsys, matrix):
+    catalog = "tests/modules/field_development"
+    integration = "tests/integration/modules"
+    names = (
+        f"{catalog}/test_catalog_Québec Nord.py",
+        f"{catalog}/test_catalog_qu\nbec.py",
+        f"{catalog}/test_catalog_regular.py",
+        f"{integration}/a\tb/test_tab.py",
+        "tests/unit/north\u2028sea/test_unit.py",
+    )
+    for name in names:
+        path = tree / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("def test_ok(): pass\n", encoding="utf-8")
+    changes = tree / "changes.txt"
+    changes.write_bytes(
+        git("-c", "core.quotePath=true", "ls-files", "--others", "tests")
+    )
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    args = ["--root", str(tree), "--files-from", str(changes)]
+    load()._selector().main(args + (["--emit-matrix"] if matrix else []))
+    output = capsys.readouterr().out
+    if not matrix:
+        assert output == (
+            "scope=modules\n"
+            f"xdist_targets=tests/contracts tests/unit {catalog}\n"
+            f"seq_targets={integration}\n"
+        )
+        return
+
+    shards = json.loads(output.split("matrix=")[1])["include"]
+    # scripts/test_changed.sh splits each shard before invoking pytest.
+    targets = [arg for shard in shards for arg in shard["targets"].split()]
+    run = subprocess.run(
+        [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "-q", *targets],
+        cwd=tree,
+        env={**os.environ, "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1", "PYTEST_ADDOPTS": ""},
+        capture_output=True,
+    )
+    assert run.returncode == 0, run.stderr
+    assert f"{len(names)} passed".encode() in run.stdout
+
+
+def test_target_inputs_require_relative_paths_and_directory(tree):
+    from datetime import datetime, timedelta
+
+    import numpy as np
+
+    existing = load()._selector()._existing_unique
+    for value in (
+        True,
+        np.bool_(False),
+        np.int32(1),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        timedelta(days=1),
+        datetime(2026, 1, 1),
+        1j,
+        "",
+        "tests/../tests",
+        "tests//unit",
+        "/tests",
+        "tests/\0",
+    ):
+        with pytest.raises((TypeError, ValueError)):
+            existing([value], tree)
+        with pytest.raises((TypeError, ValueError)):
+            existing(value, tree)
+        with pytest.raises((TypeError, ValueError)):
+            existing([], value)
+    with pytest.raises(ValueError):
+        existing([], tree / "missing")
+
+
+def test_git_readers_preserve_unquoted_whitespace(tree):
+    import argparse
+
+    name = "\u2028 data/notes.csv \u0085"
+    paths = tree / "changes.txt"
+    paths.write_bytes(f"{name}\r\n".encode("utf-8"))
+    script = load()
+    args = argparse.Namespace(files_from=str(paths))
+    assert script._selector()._read_changed(args) == [name]
+    assert script.parse_lines(f"M\t{name}\r\n") == [{"status": "M", "paths": [name]}]
+
+
+def test_change_readers_require_text_and_a_boolean_json_flag():
+    import argparse
+    from datetime import datetime, timedelta
+
+    import numpy as np
+
+    script = load()
+    selector = script._selector()
+    for value in (
+        True,
+        np.bool_(True),
+        np.int32(1),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        timedelta(days=1),
+        datetime(2026, 1, 1),
+        1j,
+    ):
+        with pytest.raises(TypeError):
+            script.parse_lines(value)
+        if not isinstance(value, bool):
+            with pytest.raises(TypeError):
+                script.parse_lines("[]", json_input=value)
+        with pytest.raises(TypeError):
+            selector._read_changed(argparse.Namespace(files_from=None, files=[value]))
+        with pytest.raises(TypeError):
+            script.main(["--files-from", value])
+        if value is not None:
+            with pytest.raises(TypeError):
+                selector._read_changed(argparse.Namespace(files_from=value))
+
+
+@pytest.mark.skipif(os.name != "posix", reason="requires byte filenames")
+@pytest.mark.parametrize(
+    "path,target",
+    [
+        (
+            b"tests/modules/field_development/test_catalog_qu\xe9bec.py",
+            r"tests/modules/field_development/test_catalog_qu\udce9bec.py",
+        ),
+        (
+            b"tests/unit/qu\xe9bec/test_a.py",
+            r"tests/unit/qu\udce9bec",
+        ),
+    ],
+)
+def test_non_utf8_selected_target_renders_as_utf8(tree, path, target):
+    file = tree / os.fsdecode(path)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.touch()
+    script = load()
+    quoted = '"' + path.replace(b"\xe9", b"\\351").decode("ascii") + '"'
+    result = script.explain(script.parse_lines(quoted), tree)
+
+    rendered = script.render(result)
+    rendered.encode("utf-8")
+    assert f"targets=tests/contracts {target}\n" in rendered
+    assert f"xdist=tests/contracts {target}\n" in rendered
+    assert f"  shard-1 [xdist]: {target}\n" in rendered
+
+
+def test_render_requires_explanation_dict():
+    import numpy as np
+
+    script = load()
+    for value in (
+        np.int32(1),
+        True,
+        np.bool_(True),
+        np.ma.masked,
+        np.nan,
+        None,
+        np.timedelta64(1, "D"),
+        np.datetime64("2026-01-01"),
+        1j,
+        "invalid",
+    ):
+        with pytest.raises(TypeError):
+            script.render(value)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="requires byte filenames")
+def test_non_utf8_git_refs_match_quoted_diff(tree, git):
+    path = b"tests/unit/beta/test_qu\xe9bec.py"
+    (tree / os.fsdecode(path)).touch()
+    git("add", ".")
+    git("commit", "-m", "add byte filename")
+    script = load()
+    quoted = git("-c", "core.quotePath=true", "diff", "--name-status", "HEAD^", "HEAD")
+    changes = script.git_changes(tree, "HEAD^", "HEAD")
+    assert changes == script.parse_lines(quoted.decode("ascii"))
+    assert changes[0]["paths"][0].encode("utf-8", "surrogateescape") == path
+
+
+@pytest.mark.parametrize("path", ["", '""', '"bad', r'"bad\q"', r'"a\400"', r'"\000"'])
+def test_invalid_git_path_is_rejected(path):
+    with pytest.raises(ValueError):
+        load()._selector().decode_git_path(path)
+
+
+@pytest.mark.parametrize("field", ["root", "base", "head"])
+def test_git_changes_rejects_missing_arguments(tree, field):
+    args = {"root": tree, "base": "HEAD", "head": "HEAD"}
+    args[field] = None if field == "root" else ""
+    with pytest.raises((ValueError, TypeError)):
+        load().git_changes(**args)
+
+
+def test_git_no_renames_protocol(tree, monkeypatch):
+    """Git -z output places status and paths in separate tokens; a move yields D and A."""
     from types import SimpleNamespace
 
     script = load()
@@ -108,11 +565,12 @@ def test_git_rename_and_deletion_protocol(tree, monkeypatch):
 
     def run(command, **kwargs):
         calls.append((command, kwargs))
-        return SimpleNamespace(stdout="R100\0old name.py\0new name.py\0D\0gone.py\0")
+        return SimpleNamespace(stdout="D\0old name.py\0A\0new name.py\0D\0gone.py\0")
 
     monkeypatch.setattr(script.subprocess, "run", run)
     assert script.git_changes(tree, "base", "head") == [
-        {"status": "R100", "paths": ["old name.py", "new name.py"]},
+        {"status": "D", "paths": ["old name.py"]},
+        {"status": "A", "paths": ["new name.py"]},
         {"status": "D", "paths": ["gone.py"]},
     ]
     assert calls[0][0] == [
@@ -120,7 +578,7 @@ def test_git_rename_and_deletion_protocol(tree, monkeypatch):
         "diff",
         "--name-status",
         "-z",
-        "--find-renames",
+        "--no-renames",
         "--end-of-options",
         "base...head",
         "--",
@@ -367,8 +825,6 @@ def test_unavailable_input_reports_usage_error(tree, capsys):
 
 def test_git_failure_retains_its_reason(tree, capsys, monkeypatch):
     """A failed ref query retains Git's captured diagnostic."""
-    import subprocess
-
     script = load()
 
     def fail(*args, **kwargs):

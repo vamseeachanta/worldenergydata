@@ -26,21 +26,24 @@ The always-on set always runs, so the xdist target list is never empty.
 
 Usage::
 
-    python3 scripts/ci/select_test_targets.py --files-from changed.txt
-    git diff --name-only BASE...HEAD | python3 scripts/ci/select_test_targets.py -
+    python3 scripts/ci/select_test_targets.py --files-from changed.txt > targets.txt
+    git diff --no-renames --name-only BASE...HEAD |
+        python3 scripts/ci/select_test_targets.py --files-from -
 
-Emits ``scope=`` / ``xdist_targets=`` / ``seq_targets=`` lines (GitHub Actions
-``$GITHUB_OUTPUT`` format).
+Emits ``scope=`` / ``xdist_targets=`` / ``seq_targets=`` as UTF-8 lines
+(GitHub Actions ``$GITHUB_OUTPUT`` format).
 """
 
 from __future__ import annotations
 
 import argparse
 import ast
+import codecs
 import json
 import os
 import re
 import sys
+from itertools import count
 from pathlib import Path
 
 # Always-on cross-cutting set: engine contract, assetutilities contracts, the
@@ -668,15 +671,35 @@ def is_fast_gate(environ=os.environ) -> bool:
 
 
 def _existing_unique(targets: list[str], root: Path) -> list[str]:
+    """Filter a list of relative POSIX target paths under an existing root Path."""
+    if not isinstance(root, Path) or not root.is_dir():
+        raise ValueError("Expected a root directory")
+    if not isinstance(targets, list):
+        raise TypeError("Expected a list of test targets")
     seen, out = set(), []
     for t in targets:
+        if (
+            not isinstance(t, str)
+            or "\0" in t
+            or any(part in ("", ".", "..") for part in t.split("/"))
+        ):
+            raise ValueError("Expected a relative target path")
         target = root / t
         is_test_file = (
             target.is_file()
             and target.name.startswith("test_")
             and target.suffix == ".py"
         )
-        if t not in seen and (target.is_dir() or is_test_file):
+        if not (target.is_dir() or is_test_file):
+            continue
+        # Both runners split on whitespace and the shell expands globs.
+        # Collect from the directory above the first unsafe component.
+        unsafe = re.search(r"[\s*?\[]", t)
+        if unsafe:
+            t = t[: unsafe.start()].rpartition("/")[0]
+            if not t:
+                raise ValueError("No safe enclosing test directory")
+        if t not in seen:
             seen.add(t)
             out.append(t)
     # A direct page route and its owning suite may both be touched.
@@ -818,17 +841,57 @@ def to_matrix(changed: list[str], root: Path, fast: bool = False) -> dict:
             name = tgt.replace("tests/integration/modules/", "seq-")
             shards.append({"name": name, "targets": tgt, "mode": "seq"})
 
+    # Only the job labels must satisfy domain-matrix.yml's ASCII contract.
+    # Reserve even later names so a fallback never displaces a real suite.
+    reserved = {shard["name"] for shard in shards}
+    fallbacks = (f"shard-{i}" for i in count(1))
+    seen = set()
+    for shard in shards:
+        name = shard["name"]
+        if name in seen or not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+            shard["name"] = next(label for label in fallbacks if label not in reserved)
+        seen.add(shard["name"])
+
     return {"scope": scope, "include": shards}
 
 
-def _read_changed(args) -> list[str]:
-    if args.files_from == "-":
-        text = sys.stdin.read()
-    elif args.files_from:
-        text = Path(args.files_from).read_text(encoding="utf-8")
-    else:
+def decode_git_path(path: str) -> str:
+    """Decode a nonempty, NUL-free Git path in UTF-8 with surrogateescape."""
+    if not isinstance(path, str):
+        raise TypeError("Git path must be a string")
+    if path.startswith('"'):
+        # escape_decode alone accepts unknown escapes and overflowing octals.
+        if not re.fullmatch(r'"(?:[^"\\]|\\(?:[abfnrtv"\\]|[0-3][0-7]{2}))*"', path):
+            raise ValueError("invalid Git path quoting")
+        # With core.quotePath=false a quoted name can still contain raw bytes.
+        payload = path[1:-1].encode("utf-8", errors="surrogateescape")
+        raw, _ = codecs.escape_decode(payload)
+        path = raw.decode("utf-8", errors="surrogateescape")
+    if not path or "\0" in path:
+        raise ValueError("Git path must be nonempty and contain no NUL")
+    return path
+
+
+def _read_changed(args: argparse.Namespace) -> list[str]:
+    """Read argparse's literal path list or Git name-only records from FILE or -."""
+    if not isinstance(args, argparse.Namespace):
+        raise TypeError("expected parsed selector arguments")
+    if args.files_from is None:
+        if not isinstance(args.files, list) or not all(
+            isinstance(path, str) and path and "\0" not in path for path in args.files
+        ):
+            raise TypeError("expected a list of nonempty, NUL-free literal paths")
         return list(args.files)
-    return [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if not isinstance(args.files_from, str) or not args.files_from:
+        raise TypeError("expected a filename or -")
+    data = (
+        sys.stdin.buffer.read()
+        if args.files_from == "-"
+        else Path(args.files_from).read_bytes()
+    )
+    text = data.decode("utf-8", errors="surrogateescape")
+    # Unicode line separators and surrounding spaces are filename data.
+    return [decode_git_path(line) for line in re.split(r"\r?\n", text) if line]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -860,4 +923,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    # Redirected stdout can use a legacy code page even when the console uses UTF-8.
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace", newline="\n")
     raise SystemExit(main())

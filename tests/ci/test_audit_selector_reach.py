@@ -272,19 +272,18 @@ def test_namespace_cache_and_links_are_not_test_homes(audit, tmp_path):
     assert audit.audit(tmp_path)["sources"] == before["sources"]
 
 
-def test_reparse_points_are_links_without_junction_api(audit, tmp_path, monkeypatch):
-    """Windows reparse metadata remains decisive without Path.is_junction."""
+def test_fallback_tags_are_documented(audit, tmp_path, monkeypatch):
+    """The fallback covers two tags even though other link tags exist."""
     from types import SimpleNamespace
 
-    put(tmp_path, "junction/api.py")
     monkeypatch.setattr(Path, "is_symlink", lambda p: False)
     monkeypatch.setattr(Path, "is_junction", lambda p: False, raising=False)
-    monkeypatch.setattr(
-        Path,
-        "lstat",
-        lambda p: SimpleNamespace(st_reparse_tag=0xA0000003),
-    )
-    assert audit._linked(tmp_path / "junction")
+    for tag, expected in [(0xA000000C, True), (0xA0000003, True), (0xA000001D, False)]:
+        monkeypatch.setattr(
+            Path, "lstat", lambda p: SimpleNamespace(st_reparse_tag=tag)
+        )
+        assert audit._linked(tmp_path) is expected
+    assert "IO_REPARSE_TAG_LX_SYMLINK" in (audit._linked.__doc__ or "")
 
 
 def test_nonlink_reparse_files_remain_in_inventory(audit, tmp_path, monkeypatch):

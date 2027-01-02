@@ -37,9 +37,13 @@ def contains(path: str, targets: list[str]) -> bool:
 
 
 def _linked(path: Path) -> bool:
+    """Check Python link predicates, then Windows symlink and mount-point tags.
+
+    The fallback does not handle IO_REPARSE_TAG_LX_SYMLINK.
+    """
     if path.is_symlink() or getattr(path, "is_junction", lambda: False)():
         return True
-    # MS-FSCC, section 2.1.2.1: only symlink and mount-point tags identify links.
+    # Reparse tag values are listed in MS-FSCC, section 2.1.2.1.
     # https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-fscc/c8e77b37-3909-4fe6-a4ea-2b9d423b1ee4
     return path.exists() and getattr(path.lstat(), "st_reparse_tag", 0) in {
         getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C),

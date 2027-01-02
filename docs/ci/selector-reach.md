@@ -84,7 +84,7 @@ Run the audit tests manually:
 uv run --no-project --with pytest python -m pytest tests/ci/test_audit_selector_reach.py --noconftest -o addopts='' -q -p no:cacheprovider --basetemp="$TMPDIR/reach-tests"
 ```
 
-No workflow or existing selector file changes here. Audit tests live in
+The audit reads the selector without changing it. Audit tests live in
 `tests/ci/`, enrolled through the existing full-run target set and the fast gate's
 CI-tool route. Test-only changes beneath `tests/ci/` still have no self route.
 The real-tree test exercises report generation without enforcing the snapshot;
@@ -111,25 +111,53 @@ root-distribution imports, metadata dependencies and non-Python dependencies
 are outside this static inventory. Parse failures are listed as
 `not_evaluated` by path, line and error kind; resulting closure is incomplete.
 
-The tests record the current missing dependent-selection behavior as
-`xfail(strict=True)`, both for a hand-built chain and for the real workspace.
-An eventual selector fix makes these tests unexpectedly pass and requires
-removing the corresponding expected-failure marker. Ordinary audit, graph and
-explanation assertions remain normal failures.
+The full-mode tests check dependent selection on a hand-built chain and
+the workspace graph. See `tests/ci/test_package_closure.py`.
 
 ## Explain a diff
 
 ```sh
 python scripts/ci/explain_selection.py --base origin/main --head HEAD
-git diff --name-status --find-renames origin/main...HEAD > "$TMPDIR/changes.txt"
+git diff --no-renames --name-status origin/main...HEAD > "$TMPDIR/changes.txt"
 python scripts/ci/explain_selection.py --files-from "$TMPDIR/changes.txt"
 python scripts/ci/explain_selection.py --mode full --base origin/main --head HEAD
 ```
 
-Ref mode uses `git diff BASE...HEAD`, matching the merge-base input documented
+Ref mode uses `git diff --no-renames BASE...HEAD`, matching the merge-base input documented
 by the selector. It reads NUL-separated name-status output and preserves spaces,
 tabs and newlines in paths. File mode accepts name-only lines or tab-separated
-name-status records. Add `--json` to parse a JSON list such as
+name-status records. Both forms decode Git’s quoted paths. The selector and
+explainer read Git paths from files and stdin as UTF-8 with `surrogateescape`.
+They split records at LF (also accepting CRLF), so Unicode line separators
+and spaces in a filename survive decoding.
+The explainer also uses this decoding for the output of a diff between refs.
+By default Git writes a lone `0xe9` byte as `\351`. With
+[`core.quotePath`](https://git-scm.com/docs/git-config#Documentation/git-config.txt-corequotePath)
+set to false, Git can leave that byte raw while escaping a double quote in
+the same name. The selector matches the original bytes in either form.
+The explainer displays the lone byte as `\udce9` in paths and target lists.
+The selector uses the same escape in its flat `xdist_targets`
+and `seq_targets` lists. Both commands write UTF-8 with LF line endings,
+so Québec and 海 stay readable when output goes to a file or pipe.
+
+The PR gate passes space-separated targets to pytest. When an existing
+target contains whitespace or a shell glob character (`*`, `?` or `[`), the
+selector uses the directory above the first such path component. For example,
+`tests/modules/field_development/test_catalog_Québec Nord.py` selects
+`tests/modules/field_development`. This can run sibling tests too. The matrix
+and flat lists use the same directory, and a newline in a filename cannot
+add a fourth line to the PR gate's flat output. The explainer still shows
+the original changed path.
+
+The matrix keeps the selected pytest paths and gives each job a unique
+ASCII name. After packing, the selector keeps the first occurrence of each
+name matching `[A-Za-z0-9_.-]+`. It replaces other names with `shard-1`,
+`shard-2` and so on, skipping names already reserved by suites. For example,
+an integration change under `Québec` keeps `tests/integration/modules/Québec`
+as its target. A change under `Québec Nord` selects `tests/integration/modules`.
+Both cases use a numbered job name. The explainer shows the same names.
+
+Add `--json` to the explainer to parse a UTF-8 JSON list such as
 `[{"status":"D","paths":["src/worldenergydata/testing/old.py"]}]` instead.
 Use explicit JSON mode for filenames containing tabs or newlines; a leading
 bracket in ordinary file mode remains part of the path. `--files-from -` reads
@@ -149,7 +177,12 @@ command in the same checkout with the same `BASE_SHA`, then pass the result
 explicitly:
 
 ```sh
-git diff --name-only "$BASE_SHA"...HEAD > "$TMPDIR/gate-files.txt"
+if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+  git fetch --no-tags --quiet --depth=1 origin "$BASE_SHA"
+  git diff --no-renames --name-only "$BASE_SHA" HEAD > "$TMPDIR/gate-files.txt"
+else
+  git diff --no-renames --name-only "$BASE_SHA"...HEAD > "$TMPDIR/gate-files.txt"
+fi
 python scripts/ci/explain_selection.py --mode pr --files-from "$TMPDIR/gate-files.txt"
 ```
 
@@ -163,9 +196,10 @@ Labels derive from public selector results;
 private regexes and routing tables are not mirrored. The combined block shows
 the scope, targets and shards returned by the same selector mode. A full-mode
 core edit can dominate combined scope; the fast gate retains its bounded core
-selection. Rename/copy sources are labelled **context only** and excluded from
-combined selection, matching name-only diff input. Destinations and deleted
-paths determine combined selection. A route may fire without an existing target,
+selection. The gate and ref mode see a move as a deletion and an addition.
+For explicit rename records, PR mode also selects both paths. Full mode treats
+an explicit rename source as **context only**, as both modes do for copy sources.
+A route may fire without an existing target,
 so inspect the targets as well as the label. Successful explanations exit zero.
 
 ## Reproduce the worked example
@@ -198,3 +232,8 @@ equations in these routing tools.
 - [Python 3.11 AST reference](https://docs.python.org/3.11/library/ast.html): `Import` and `ImportFrom` nodes.
 - [Python 3.11 import statement reference](https://docs.python.org/3.11/reference/simple_stmts.html#the-import-statement): relative import semantics.
 - [Git diff documentation](https://git-scm.com/docs/git-diff): merge-base diffs, `--name-status`, rename records and `-z` output.
+
+## Continual improvement
+
+Read NUL-separated ref diffs as bytes in a future update. Ref mode currently
+reads Git output as text, which can convert a carriage return to a line feed.

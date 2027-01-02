@@ -2,9 +2,8 @@
 """Explain individual path rules, combined test selection and emitted matrix shards.
 
 Accept name-only lines, tab-separated git --name-status lines, or a JSON list of
-{status, paths} records. Rename sources are context only; destinations and deleted
-paths determine selection even when they no longer exist. No tests or workflow
-jobs are executed.
+{status, paths} records. PR mode selects both sides of a rename, matching
+the gate's deletion and addition. No tests or workflow jobs are executed.
 """
 
 from __future__ import annotations
@@ -46,29 +45,36 @@ def _validate(changes: list[dict]) -> list[dict]:
 
 
 def parse_lines(text: str, *, json_input: bool = False) -> list[dict]:
+    """Parse Git name-only or name-status text, or a JSON list if explicitly enabled."""
+    if not isinstance(text, str) or not isinstance(json_input, bool):
+        raise TypeError("expected change text and a boolean JSON flag")
     if json_input:
         return _validate(json.loads(text))
+    decode = _selector().decode_git_path
     changes = []
-    for line in text.splitlines():
+    # Git separates records with LF. Unicode line separators belong to the path.
+    for line in re.split(r"\r?\n", text):
         if not line:
             continue
         fields = line.split("\t")
-        if len(fields) == 1:
-            changes.append({"status": "M", "paths": fields})
-        else:
-            changes.append({"status": fields[0], "paths": fields[1:]})
+        status = fields.pop(0) if len(fields) > 1 else "M"
+        changes.append({"status": status, "paths": [decode(p) for p in fields]})
     return _validate(changes)
 
 
 def git_changes(root: Path, base: str, head: str) -> list[dict]:
-    """Read the merge-base diff with NUL separation; leave the index untouched."""
+    """Read a NUL-separated diff for two nonempty Git revisions in a repo Path."""
+    if not isinstance(root, Path):
+        raise TypeError("root must be a repository Path")
+    if not all(isinstance(ref, str) and ref for ref in (base, head)):
+        raise ValueError("base and head must be nonempty revision strings")
     result = subprocess.run(
         [
             "git",
             "diff",
             "--name-status",
             "-z",
-            "--find-renames",
+            "--no-renames",
             "--end-of-options",
             f"{base}...{head}",
             "--",
@@ -76,6 +82,7 @@ def git_changes(root: Path, base: str, head: str) -> list[dict]:
         cwd=root,
         text=True,
         encoding="utf-8",
+        errors="surrogateescape",
         env={
             k: v
             for k, v in os.environ.items()
@@ -132,7 +139,10 @@ def explain(changes: list[dict], root: Path, *, mode: str = "pr") -> dict:
     rows, paths = [], []
     for change in _validate(changes):
         for index, path in enumerate(change["paths"]):
-            context_only = change["status"].startswith(("R", "C")) and index == 0
+            context_only = index == 0 and (
+                change["status"].startswith("C")
+                or (not fast and change["status"].startswith("R"))
+            )
             selection = select([path], root)
             rows.append(
                 {
@@ -160,10 +170,13 @@ def explain(changes: list[dict], root: Path, *, mode: str = "pr") -> dict:
 
 
 def render(result: dict) -> str:
+    """Format the result dictionary from explain() as UTF-8-safe text."""
+    if not isinstance(result, dict):
+        raise TypeError("result must be an explain() dictionary")
     lines = [f"mode={result['mode']}"]
     for row in result["paths"]:
         path = row["path"]
-        if any(c in path for c in "\t\r\n"):
+        if re.search(r"[\t\r\n\udc80-\udcff]", path):
             path = json.dumps(path)
         selected = row["selection"]
         context = " (context only)" if row["context_only"] else ""
@@ -182,10 +195,17 @@ def render(result: dict) -> str:
     )
     for shard in result["matrix"]["include"]:
         lines.append(f"  {shard['name']} [{shard['mode']}]: {shard['targets']}")
-    return "\n".join(lines) + "\n"
+    # A byte from a filename can also appear in a target or a shard name.
+    report = "\n".join(lines) + "\n"
+    return report.encode("utf-8", errors="backslashreplace").decode("utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Take a list of CLI strings (default sys.argv) and write a UTF-8 report."""
+    if argv is not None and (
+        not isinstance(argv, list) or not all(isinstance(arg, str) for arg in argv)
+    ):
+        raise TypeError("expected a list of CLI strings")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=REPO)
     parser.add_argument("--base")
@@ -207,10 +227,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.files_from is not None:
             if args.base or args.head:
                 parser.error("choose --files-from or --base with --head")
-            text = (
-                sys.stdin.read()
+            data = (
+                sys.stdin.buffer.read()
                 if args.files_from == "-"
-                else Path(args.files_from).read_text(encoding="utf-8")
+                else Path(args.files_from).read_bytes()
+            )
+            text = data.decode(
+                "utf-8", errors="strict" if args.json else "surrogateescape"
             )
             changes = parse_lines(text, json_input=args.json)
         elif args.base and args.head:
@@ -224,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"input or Git executable unavailable: {error.strerror}")
     except (ValueError, TypeError, UnicodeError) as error:
         parser.error(str(error))
-    print(render(result), end="")
+    sys.stdout.buffer.write(render(result).encode("utf-8"))
     return 0
 
 

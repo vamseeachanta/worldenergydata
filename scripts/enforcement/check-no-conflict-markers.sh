@@ -110,6 +110,7 @@ snapshot_contains() {
   esac
 }
 
+has_conflicts=0
 violations=()
 processed_paths=0
 
@@ -186,6 +187,8 @@ while IFS= read -r -d '' file; do
     snapshot_read_error
   fi
   if [[ -n "$matches" ]]; then
+    # The diagnostic here-string can exceed the file limit even when the blob fits.
+    has_conflicts=1
     while IFS= read -r line; do
       violations+=("${display_file}:${line}")
     done <<< "$matches"
@@ -203,7 +206,7 @@ if ! expected_paths="$(tr -cd '\0' < "$staged_paths" | wc -c)" ||
   exit 1
 fi
 
-if [[ ${#violations[@]} -eq 0 ]]; then
+if [[ "$has_conflicts" -eq 0 ]]; then
   exit 0
 fi
 
