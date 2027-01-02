@@ -82,7 +82,7 @@
             "retrieval_date": "2027-01-01",
             "source_licence": "unknown",
             "scope": "site instrument guide",
-            "finding": "The RENAQUA guide (15 January 2020, pp. 5–6) describes the BiMEP WAVESCAN buoy and coastal anemometer in the TRL Plus nowcast and a separate hindcast. The guide predates Diane and cannot confirm which instruments supplied the DemoSATH readings or whether the hindcast covers the storm."
+            "finding": "Assumed, not read: the guide PDF exceeds the reader's fetch limit, so its date (taken as 15 January 2020), its pages (taken as pp. 5–6) and its description of the BiMEP WAVESCAN buoy and coastal anemometer in the TRL Plus nowcast and a separate hindcast are unconfirmed. Confirmed from readable sources: the RENAQUA home page lists this guide and says the service uses in-situ data from BiMEP (buoy and anemometer); the RENAQUA User Requirements (15th January 2020, p. 9) describe a TRL Plus DSS for the BiMEP platform with hindcast, nowcast and forecast. The guide predates Diane and cannot confirm which instruments supplied the DemoSATH readings or whether the hindcast covers the storm."
           },
           {
             "publisher": "Copernicus Marine Service",

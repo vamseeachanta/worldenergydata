@@ -111,6 +111,8 @@ def test_diane_site_and_model_sources_remain_separate_from_measurements(data):
     assert "WAVESCAN buoy" in guide["finding"]
     assert "coastal anemometer" in guide["finding"]
     assert "predates Diane" in guide["finding"]
+    assert guide["finding"].startswith("Assumed, not read:")
+    assert "User Requirements (15th January 2020, p. 9)" in guide["finding"]
     assert model["scope"] == "regional wave analysis"
     assert model["dataset_id"] == "cmems_mod_ibi_wav_anfc_0.027deg_PT1H-i"
     assert (
