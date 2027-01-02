@@ -21,11 +21,20 @@ class OffshoreTower:
     accessed: date
 
 
+def _unique_fields(pairs):
+    row = {}
+    for field, value in pairs:
+        if field in row:
+            raise ValueError(f"duplicate tower field: {field}")
+        row[field] = value
+    return row
+
+
 def load_offshore_towers(
     source: bytes, foundations: OffshoreFoundationData
 ) -> tuple[OffshoreTower, ...]:
     """Read a sparse tower supplement. Missing tower height stays unknown."""
-    rows = json.loads(source)
+    rows = json.loads(source, object_pairs_hook=_unique_fields)
     if not isinstance(rows, list) or not rows:
         raise ValueError("Expected a nonempty list of tower records")
     farms = {farm.farm_id for farm in foundations.farms}

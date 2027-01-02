@@ -30,11 +30,14 @@ public-domain BSEE extract (``publication.is_real_extract: true`` in the config)
 
 from __future__ import annotations
 
+import calendar
 import copy
 import csv
 import hashlib
 import io
+import math
 import os
+import re
 import shutil
 import tempfile
 from pathlib import Path, PurePosixPath
@@ -104,6 +107,26 @@ def environment_digest(env: dict) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _is_real_extract(record: dict) -> bool:
+    flag = record.get("is_real_extract")
+    if not isinstance(flag, bool):
+        raise PilotError("is_real_extract must be a boolean")
+    return flag
+
+
+def _normalize_api12(api12: list) -> list[str]:
+    """Accept a nonempty list of 12 ASCII digits per ID, as text or integers."""
+    if not isinstance(api12, list) or not api12:
+        raise ValueError("API12 selection requires a nonempty list")
+    # Check types before conversion. A NumPy date can look like a 12-digit ID.
+    if any(not (isinstance(v, str) or pd.api.types.is_integer(v)) for v in api12):
+        raise ValueError("API12 identifiers must be text or integers")
+    wells = [str(value) for value in api12]
+    if any(not re.fullmatch(r"[0-9]{12}", well) for well in wells):
+        raise ValueError("API12 selection requires 12-digit well identifiers")
+    return wells
+
+
 def build_snapshot_descriptor(config: dict, snapshot_key: str, api12: list) -> dict:
     """Build the pinned BSEE source-snapshot descriptor for a variant.
 
@@ -114,7 +137,7 @@ def build_snapshot_descriptor(config: dict, snapshot_key: str, api12: list) -> d
     """
     snap = config["snapshots"][snapshot_key]
     pub = config["publication"]
-    is_real = bool(pub["is_real_extract"])
+    is_real = _is_real_extract(pub)
     fixture_bytes = read_fixture_bytes(snap["fixture"])
     sha256 = hashlib.sha256(fixture_bytes).hexdigest()
 
@@ -132,7 +155,7 @@ def build_snapshot_descriptor(config: dict, snapshot_key: str, api12: list) -> d
     selection = {
         "area": snap["query"]["area"],
         "block": snap["query"]["block"],
-        "api12": list(api12),
+        "api12": _normalize_api12(api12),
         # RELATIVIZED file reference (basename only) — never an absolute path.
         "fixture_ref": os.path.basename(snap["fixture"]),
     }
@@ -169,7 +192,7 @@ def assert_federal_claim_allowed(descriptor: dict) -> None:
         or descriptor.get("redistribution_rights") == "public-domain"
         or descriptor.get("license") == "cc-by-4.0"
     )
-    if claims_federal and not descriptor.get("is_real_extract"):
+    if claims_federal and not _is_real_extract(descriptor):
         raise PilotError(
             "federal BSEE / public-domain / cc-by-4.0 claim requires a committed REAL "
             "public-domain BSEE extract as the pinned snapshot; the synthetic fixture "
@@ -180,7 +203,7 @@ def assert_federal_claim_allowed(descriptor: dict) -> None:
 def resolve_visibility(config: dict) -> dict:
     """Derive HF visibility + license from the MAJOR-1 gate (never hardcoded)."""
     pub = config["publication"]
-    is_real = bool(pub["is_real_extract"])
+    is_real = _is_real_extract(pub)
     return {
         "private": not is_real,  # synthetic -> PRIVATE HF repo
         "public": is_real,
@@ -272,31 +295,29 @@ def execute_variant(
     Reuses the shared runner's cfg builders + container-hash normalization; the
     only divergence is that this adapter runs the engine under a root IT controls
     so the deterministic output bytes can be captured (the shared runner rmtree's
-    them). Param-injected relative files are RE-absolutized against the example
-    dir (the shared runner absolutizes before the param merge).
+    them). Resolve the pinned fixture relative to the repository, as for the
+    descriptor and metrics.
     """
     row = R._resolve_wed_registry_row(workflow_id)
-    example_dir = (repo_root() / row["input"]).parent
     snap = config["snapshots"][snapshot_key]
-    fixture_name = os.path.basename(snap["fixture"])
+    fixture = str((repo_root() / snap["fixture"]).resolve())
     params = {
         "data": {
             "groups": [
                 {
                     "label": group_label,
-                    "api12": list(api12),
+                    "api12": _normalize_api12(api12),
                     "bottom_block": {
                         "area": snap["query"]["area"],
                         "number": snap["query"]["block"],
                     },
                     "bottom_lease": None,
-                    "production": {"files": [fixture_name]},
+                    "production": {"files": [fixture]},
                 }
             ]
         }
     }
     cfg = R._build_wed_cfg(row, params)
-    cfg = R._absolutize_input_paths(cfg, example_dir)  # re-absolutize param files
     locator = ResultLocator.from_row(row)
     root = tempfile.mkdtemp(prefix="wed927_pilot_")
     try:
@@ -327,38 +348,97 @@ def execute_variant(
 # ---------------------------------------------------------------------------
 
 
-def compute_metrics(fixture_bytes: bytes, api12: list) -> dict:
-    """Algorithm-scoped metric VALUES over the selected wells (from snapshot bytes).
+_VOLUME_COLUMNS = ("OIL_PRODUCTION", "GAS_PRODUCTION", "WATER_PRODUCTION")
 
-    PRO-140: an exact copy of a snapshot row is dropped (logged) before the
-    sums; the same OGOR-A record key with different values raises.
+
+def compute_metrics(fixture_bytes: bytes, api12: list) -> dict:
+    """Compute metrics for a nonempty list of 12-digit ASCII text or integer API12s.
+
+    Accept UTF-8 CSV bytes with unique headers, OGOR-A keys, oil, days and
+    at least one selected row. Integer IDs may be Python or NumPy integers.
+    Selected volumes and days must be finite and nonnegative when present.
+    Oil is required. Positive oil needs positive days within its YYYYMM month.
+    Absent gas or water columns, blanks and NaN cells leave those volumes
+    unknown. A well with any unknown volume needs a known positive oil, gas
+    or water volume in at least one of its selected rows.
+
+    PRO-140 drops exact copies and rejects conflicting records for one key.
     """
-    reader = csv.DictReader(io.StringIO(fixture_bytes.decode("utf-8")))
-    rows = list(reader)
+    if not isinstance(fixture_bytes, bytes):
+        raise ValueError("BSEE pilot snapshot requires UTF-8 CSV bytes")
+    sel = set(_normalize_api12(api12))
+    reader = csv.DictReader(io.StringIO(fixture_bytes.decode("utf-8")), strict=True)
+    try:
+        # DictReader keeps only the last value for a repeated column.
+        fields = pd.Index(reader.fieldnames or [])
+        duplicates = fields[fields.duplicated()]
+        if len(duplicates):
+            raise ValueError(f"duplicate CSV header: {duplicates[0]}")
+        rows = list(reader)
+    except csv.Error as exc:
+        raise ValueError(f"invalid BSEE pilot CSV: {exc}") from exc
     if rows:
+        if any(None in row or None in row.values() for row in rows):
+            raise ValueError("BSEE pilot CSV row width differs from header")
+        for column in ("OIL_PRODUCTION", "DAYS_ON_PROD"):
+            if column not in fields:
+                raise ValueError(f"missing {column} column")
         key = ["PROD_DATE" if c == "PRODUCTION_DATE" else c for c in OGOR_RECORD_KEY]
         checked = check_production_duplicates(
-            pd.DataFrame(rows, columns=reader.fieldnames),
+            pd.DataFrame(rows, columns=fields),
             key,
             source="BSEE pilot snapshot",
         )
         rows = [rows[i] for i in checked.index]
-    sel = set(api12)
+    selected = [row for row in rows if row["API_WELL_NUMBER"] in sel]
+    if not selected:
+        raise ValueError("BSEE pilot snapshot has no selected production rows")
+    # Only blanks and NaN denote missing cells in the pilot CSV.
+    volumes = {}
+    for column in _VOLUME_COLUMNS + ("DAYS_ON_PROD",):
+        text = pd.Series(
+            [row.get(column, "") for row in selected], dtype=object
+        ).str.strip()
+        missing = text.eq("") | text.str.lower().eq("nan")
+        values = pd.to_numeric(text.mask(missing), errors="coerce")
+        bad = (values.isna() & ~missing) | values.isin([math.inf, -math.inf])
+        bad |= values.lt(0)
+        if bad.any():
+            raise ValueError(f"{column} has invalid value(s): {list(text[bad][:3])}")
+        if column == "OIL_PRODUCTION" and missing.any():
+            raise ValueError("missing OIL_PRODUCTION: oil total not established")
+        volumes[column] = values.astype(float).tolist()
     total_oil = 0.0
-    wells = set()
+    producers = set()
+    missing_volume = set()
     peak_rate = 0.0
-    for row in rows:
-        if row["API_WELL_NUMBER"] not in sel:
-            continue
-        oil = float(row["OIL_PRODUCTION"])
-        days = float(row["DAYS_ON_PROD"])
+    for i, row in enumerate(selected):
+        oil = volumes["OIL_PRODUCTION"][i]
         total_oil += oil
-        wells.add(row["API_WELL_NUMBER"])
-        if days > 0:
+        row_volumes = [volumes[c][i] for c in _VOLUME_COLUMNS]
+        if any(v > 0 for v in row_volumes):
+            producers.add(row["API_WELL_NUMBER"])
+        elif any(math.isnan(v) for v in row_volumes):
+            missing_volume.add(row["API_WELL_NUMBER"])
+        if oil > 0:
+            month = row["PROD_DATE"]
+            if not re.fullmatch(r"[0-9]{6}", month):
+                raise ValueError("Expected YYYYMM for PROD_DATE")
+            _, limit = calendar.monthrange(int(month[:4]), int(month[4:]))
+            days = volumes["DAYS_ON_PROD"][i]
+            if not 0 < days <= limit:
+                raise ValueError(f"Invalid DAYS_ON_PROD for {month}")
             peak_rate = max(peak_rate, oil / days)
+    # A shut-in month cannot rule out production in another month or interval.
+    indeterminate = missing_volume - producers
+    if indeterminate:
+        raise ValueError(
+            f"producer status indeterminate for {min(indeterminate)}: "
+            "missing volume and no known positive volume"
+        )
     return {
         "total_oil_bbl": total_oil,
-        "producing_well_count": len(wells),
+        "producing_well_count": len(producers),
         "cumulative_oil_mmbbl": total_oil / 1e6,
         "peak_oil_rate_bopd": peak_rate,
     }
@@ -448,7 +528,7 @@ def build_outputs(out_bytes: dict, config: dict):
         name = PurePosixPath(key).name
         if name.endswith(".xlsx"):
             # canonical (timestamp-independent) digest for provenance only.
-            xlsx_digest = hashlib.sha256(blob).hexdigest()
+            xlsx_digest = R._canonical_zip_digest(io.BytesIO(blob))
             continue
         if not name.endswith(_TEXT_SUFFIXES):
             continue
@@ -574,12 +654,19 @@ def promote(projection, *, hf_port, ledger, egress):
 # ---------------------------------------------------------------------------
 
 
-def _run_view(entry, revision):
+def _run_view(entry, revision, simulated=False):
     d = entry["descriptor"]
+    optional = {
+        "Metrics": ", ".join(f"{k}={v}" for k, v in entry["metrics"].items()),
+        "Native xlsx (canonical digest, not projected)": entry["xlsx_digest"],
+    }
+    if simulated:
+        optional[_SIMULATED_REVISION_LABEL] = revision
     return {
         "run_id": entry["run_id"],
         "status": "succeeded",
-        "hf_revision": revision,
+        # A simulated revision is not retrievable, so it is never linked.
+        "hf_revision": None if simulated else revision,
         "inputs": [
             {"name": "source_authority", "value": d["source_authority"]},
             {"name": "public_locator", "value": d["public_locator"]["uri"]},
@@ -599,24 +686,54 @@ def _run_view(entry, revision):
             {"name": o["role"], "value": o["curated_label"]}
             for o in entry["projection"].outputs
         ],
-        "optional": {
-            "Metrics": ", ".join(f"{k}={v}" for k, v in entry["metrics"].items()),
-            "Native xlsx (canonical digest, not projected)": entry["xlsx_digest"],
-        },
+        "optional": optional,
     }
 
 
-def render_rolling_report(config: dict, accepted: list, ledger) -> str:
-    """Render the ONE rolling HTML report across all accepted variant runs."""
-    algorithm_id = config["algorithm"]["algorithm_id"]
+_SIMULATED_REVISION_LABEL = "Simulated revision (in-memory port, not retrievable)"
+_SIMULATION_NOTICE = (
+    "<p class='offline-simulation'><strong>OFFLINE SIMULATION</strong> &mdash; "
+    "no dataset was published. The in-memory port created the simulated revision "
+    "IDs locally. They cannot be retrieved from Hugging Face.</p>"
+)
+
+
+def render_rolling_report(
+    config: dict, accepted: list, ledger, *, simulated: bool = True
+) -> str:
+    """Render the ONE rolling HTML report across all accepted variant runs.
+
+    Pass a pilot config dict, a list of (projection entry, exact 40-hex
+    revision) pairs and a ledger exposing records(). The Python boolean
+    ``simulated`` marks revisions created by ``InMemoryHfPort``:
+    the report is then a DRAFT with an offline-simulation notice, and each
+    revision is shown as unlinked text. Only a real port's revisions are
+    linked and pinned.
+    """
+    if not isinstance(simulated, bool):
+        raise PilotError("simulated must be a boolean")
+    if not isinstance(config, dict):
+        raise PilotError("config must be a pilot configuration dictionary")
+    if not isinstance(accepted, list):
+        raise PilotError("accepted must be a list of entry and revision pairs")
+    if not callable(getattr(ledger, "records", None)):
+        raise PilotError("ledger must provide records()")
     visibility = resolve_visibility(config)
-    run_views = [_run_view(e, rev) for e, rev in accepted]
+    algorithm_id = config["algorithm"]["algorithm_id"]
+    title = "BSEE production-summary run ledger"
+    if simulated:
+        title = f"Offline simulation of the {title}"
+    run_views = []
+    for entry, revision in accepted:
+        if not report_mod.is_exact_revision(revision):
+            raise PilotError("expected an exact revision ID")
+        run_views.append(_run_view(entry, revision, simulated))
     fragment = report_mod.render_report(
         algorithm=algorithm_id,
         runs=run_views,
         ledger=ledger.records(),
-        pinned=True,
-        title=f"BSEE production-summary run ledger ({algorithm_id})",
+        pinned=not simulated,
+        title=f"{title} ({algorithm_id})",
     )
     provenance_rows = "".join(
         f"<tr><td>{e['variant']['id']}</td><td>{e['descriptor']['source_authority']}</td>"
@@ -640,9 +757,10 @@ def render_rolling_report(config: dict, accepted: list, ledger) -> str:
         attribution_html = (
             "<p><strong>Attribution (CC-BY-4.0):</strong> "
             f"&ldquo;{attribution}&rdquo;. Public-domain U.S. federal data "
-            "redistributed under CC-BY-4.0 with attribution."
+            "with attribution under CC-BY-4.0."
             + (
-                f" <strong>Parent file sha256:</strong> <code>{parent_zip}</code>."
+                " <strong>Recorded parent SHA-256 (unconfirmed)</strong> "
+                f"<code>{parent_zip}</code>."
                 if parent_zip
                 else ""
             )
@@ -656,10 +774,10 @@ def render_rolling_report(config: dict, accepted: list, ledger) -> str:
         attribution_html = ""
     return (
         "<!doctype html><html><head><meta charset='utf-8'>"
-        f"<title>BSEE production-summary run ledger</title></head><body>"
-        f"<h1>BSEE production-summary run ledger</h1>"
-        f"<p><strong>HF dataset:</strong> {config['publication']['hf_repo']} "
-        f"&mdash; <strong>visibility:</strong> {banner}</p>"
+        f"<title>{title}</title></head><body><h1>{title}</h1>"
+        f"{_SIMULATION_NOTICE if simulated else ''}"
+        f"<p><strong>HF dataset target</strong> {pub['hf_repo']} "
+        f"&mdash; <strong>configured visibility</strong> {banner}</p>"
         f"{attribution_html}"
         "<h2>Source snapshot provenance</h2>"
         "<table border='1'><thead><tr><th>variant</th><th>source_authority</th>"
@@ -667,6 +785,9 @@ def render_rolling_report(config: dict, accepted: list, ledger) -> str:
         "<th>snapshot_identity</th><th>license</th><th>extract</th></tr></thead>"
         f"<tbody>{provenance_rows}</tbody></table>"
         f"{fragment}"
+        "<h2>Continual improvement</h2>"
+        "<p>Verify each published revision by retrieving its files from Hugging Face "
+        "and comparing their digests with the run ledger.</p>"
         "</body></html>"
     )
 
@@ -707,7 +828,9 @@ def run_pilot(config: dict | None = None, *, hf_port=None, write_report: bool = 
         )
         accepted.append((entry, revision))
 
-    report_html = render_rolling_report(config, accepted, ledger)
+    report_html = render_rolling_report(
+        config, accepted, ledger, simulated=isinstance(hf_port, InMemoryHfPort)
+    )
     report_path = repo_root() / config["report_path"]
     if write_report:
         report_path.parent.mkdir(parents=True, exist_ok=True)

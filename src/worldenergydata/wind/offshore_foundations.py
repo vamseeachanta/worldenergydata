@@ -235,6 +235,9 @@ def load_offshore_foundations(
         if fid in seen:
             raise ValueError(f"farms line {line}: duplicate farm_id")
         seen.add(fid)
+        optional_text = ("soil_summary", "installation_method", "anchor_type", "notes")
+        for field in ("country", *optional_text):
+            row[field] = row[field].strip()
         for field in ("farm", "country", "commissioning_year", "foundation_type"):
             if not row[field].strip():
                 raise ValueError(f"farms line {line}: {field} required")
@@ -244,6 +247,14 @@ def load_offshore_foundations(
         if method and method not in INSTALLATION_METHODS:
             raise ValueError(f"farms line {line}: invalid installation_method")
         floating = row["foundation_type"].startswith("floating_")
+        if (
+            method == "anchored_floating"
+            and not floating
+            and row["foundation_type"] != "mixed"
+        ):
+            raise ValueError(
+                f"farms line {line}: anchored_floating on fixed foundation"
+            )
         if row["anchor_type"] and not floating:
             raise ValueError(f"farms line {line}: anchor_type is for floating only")
         values = {field: _number(row[field], field, line) for field in RANGES}
@@ -259,15 +270,7 @@ def load_offshore_foundations(
                 raise ValueError(f"farms line {line}: {field} has no source")
             if field in cited and not row[field]:
                 raise ValueError(f"farms line {line}: source cited for empty {field}")
-        text = {
-            field: row[field] or None
-            for field in (
-                "soil_summary",
-                "installation_method",
-                "anchor_type",
-                "notes",
-            )
-        }
+        text = {field: row[field] or None for field in optional_text}
         farms.append(
             OffshoreWindFarm(
                 farm_id=fid,

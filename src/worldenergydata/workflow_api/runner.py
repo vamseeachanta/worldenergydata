@@ -54,16 +54,21 @@ def _canonical_content_digest(path: str) -> str:
     into the hash (content-sensitive) while the per-run timestamps do not.
     """
     if path.lower().endswith(_ZIP_CONTAINER_SUFFIXES) and zipfile.is_zipfile(path):
-        h = hashlib.sha256()
-        with zipfile.ZipFile(path) as zf:
-            for name in sorted(zf.namelist()):
-                if name in _VOLATILE_ZIP_MEMBERS:
-                    continue
-                h.update(name.encode("utf-8"))
-                h.update(hashlib.sha256(zf.read(name)).digest())
-        return h.hexdigest()
+        return _canonical_zip_digest(path)
     with open(path, "rb") as fh:
         return hashlib.sha256(fh.read()).hexdigest()
+
+
+def _canonical_zip_digest(source) -> str:
+    """Hash stable ZIP members from a file path or an in-memory stream."""
+    h = hashlib.sha256()
+    with zipfile.ZipFile(source) as zf:
+        for name in sorted(zf.namelist()):
+            if name in _VOLATILE_ZIP_MEMBERS:
+                continue
+            h.update(name.encode("utf-8"))
+            h.update(hashlib.sha256(zf.read(name)).digest())
+    return h.hexdigest()
 
 
 def _output_key(out: dict) -> str:
