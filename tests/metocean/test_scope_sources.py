@@ -7,6 +7,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -356,6 +357,29 @@ def test_checked_in_report_is_blocked_and_regenerates(tmp_path):
         assert (tmp_path / report.name).read_bytes() == report.read_text(
             encoding="utf-8"
         ).encode("utf-8")
+
+
+def test_inventory_declaration_matches_domain_manifest():
+    """The frozen inventory sentence must name the extras the manifest declares."""
+    root = SCRIPT.parents[2]
+    document = json.loads(
+        (root / "docs/research/metocean-adapter-scope.json").read_text(encoding="utf-8")
+    )
+    manifest = tomllib.loads(
+        (root / "packages/worldenergydata-metocean/pyproject.toml").read_text(
+            encoding="utf-8"
+        )
+    )
+    sentence = document["inventory"]["current_declaration"]
+    extras = manifest["project"]["optional-dependencies"]
+    assert "metocean-stats==1.1.9" in manifest["project"]["dependencies"]
+    assert "metocean-stats==1.1.9" in sentence
+    if "metocean-api" in extras:
+        assert "declares no metocean-api extra" not in sentence
+        for requirement in extras["metocean-api"]:
+            assert requirement in sentence
+    else:
+        assert "declares no metocean-api extra" in sentence
 
 
 @pytest.mark.parametrize("line_ending", ["\n", "\r\n"])
