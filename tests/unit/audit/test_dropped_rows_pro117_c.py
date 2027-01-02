@@ -157,6 +157,64 @@ def test_package_stats_source_filter_scopes_casualty_totals(monkeypatch, marine_
     assert "NTSB" not in result.output
 
 
+def _package_stats_with_url(monkeypatch, marine_db, *args):
+    """Run package ``stats``: the configured database is empty, the URL one holds 4."""
+    from click.testing import CliRunner
+    from sqlalchemy import create_engine
+    from sqlalchemy.pool import StaticPool
+
+    import worldenergydata.marine_safety.database.db_manager as dbm
+    from worldenergydata.marine_safety import cli_stats
+    from worldenergydata.marine_safety.database import models as m
+
+    empty = create_engine("sqlite://", poolclass=StaticPool)
+    m.Base.metadata.create_all(empty)
+    opened: list = []
+
+    class _UrlManager(_Manager):
+        def __init__(self, db_url=None):
+            opened.append(db_url)
+            super().__init__(marine_db)
+
+        def close(self):
+            opened.append("closed")
+
+    monkeypatch.setattr(dbm, "get_db_manager", lambda: _Manager(empty))
+    monkeypatch.setattr(dbm, "DatabaseManager", _UrlManager)
+    monkeypatch.setattr(cli_stats.console, "width", 200)
+    result = CliRunner().invoke(cli_stats.stats, list(args))
+    empty.dispose()
+    return result, opened
+
+
+def test_package_stats_reads_the_database_named_by_db_url(monkeypatch, marine_db):
+    # main: --db-url was accepted and ignored; the configured database was
+    # read, so the 4 incidents in the named database were reported as none.
+    result, opened = _package_stats_with_url(
+        monkeypatch, marine_db, "--db-url", "sqlite:///named.db"
+    )
+    assert result.exit_code == 0, result.output
+    assert opened == ["sqlite:///named.db", "closed"]
+    assert _row(result.output, "Total Incidents").endswith(" 4")
+
+
+@pytest.mark.parametrize("blank", ["", "   ", "\t"])
+def test_package_stats_refuses_a_blank_db_url(monkeypatch, marine_db, blank):
+    # main: a blank --db-url fell back to the configured database without a word.
+    result, opened = _package_stats_with_url(monkeypatch, marine_db, "--db-url", blank)
+    assert result.exit_code == 2, result.output
+    assert "--db-url" in result.output
+    assert opened == []
+
+
+def test_package_stats_without_db_url_uses_the_configured_database(
+    monkeypatch, marine_db
+):
+    result, opened = _package_stats_with_url(monkeypatch, marine_db)
+    assert opened == []
+    assert "No incident data found" in result.output
+
+
 # ---------------------------------------------------------------------------
 # 3. marine_incident_query MCP: a repeated or missing snapshot row is refused
 # ---------------------------------------------------------------------------

@@ -163,6 +163,13 @@ def _show_source_breakdown(session) -> None:
     console.print(gps_table)
 
 
+def _db_url_option(ctx, param, value: Optional[str]) -> Optional[str]:
+    """A given --db-url must name a database; a blank one is refused."""
+    if value is not None and not value.strip():
+        raise click.BadParameter("is blank; give a database URL or leave it out")
+    return value
+
+
 @click.command()
 @click.option(
     "--source",
@@ -176,7 +183,9 @@ def _show_source_breakdown(session) -> None:
 @click.option("--by-year", is_flag=True, help="Show breakdown by year")
 @click.option("--by-source", is_flag=True, help="Show detailed breakdown by source")
 @click.option(
-    "--db-url", help="Database connection URL (defaults to configured database)"
+    "--db-url",
+    callback=_db_url_option,
+    help="Database connection URL (defaults to configured database)",
 )
 @click.option("--verbose", is_flag=True, help="Show detailed statistics")
 def stats(
@@ -194,16 +203,15 @@ def stats(
     try:
         from sqlalchemy.exc import OperationalError
 
-        from worldenergydata.marine_safety.database.db_manager import (
-            get_db_manager,
-        )
+        from worldenergydata.marine_safety.database import db_manager as dbm
         from worldenergydata.marine_safety.database.models import (
             Incident,
             Location,
         )
 
-        # Get database session
-        db_manager = get_db_manager()
+        # --db-url names the database to read; it used to be accepted and
+        # ignored, so the configured database was counted instead (#2511).
+        db_manager = dbm.DatabaseManager(db_url) if db_url else dbm.get_db_manager()
 
         try:
             with db_manager.session() as session:
@@ -412,6 +420,9 @@ def stats(
                 )
             )
             sys.exit(1)
+        finally:
+            if db_url:
+                db_manager.close()
 
     except ImportError as e:
         console.print(f"[red]x Import Error:[/red] {str(e)}", style="bold")
