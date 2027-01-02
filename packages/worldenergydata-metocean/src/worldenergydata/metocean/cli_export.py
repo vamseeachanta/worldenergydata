@@ -8,7 +8,6 @@ Commands for exporting metocean data to various file formats.
 """
 
 import csv
-from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
@@ -20,10 +19,54 @@ from worldenergydata.metocean.cli_fetch import (
     export_water_level_to_file,
 )
 from worldenergydata.metocean.cli_utils import SourceChoice, console, parse_date
-from worldenergydata.metocean.clients import COOPSClient, NDBCClient
+from worldenergydata.metocean.clients import COOPSClient, FetchResult, NDBCClient
+from worldenergydata.metocean.constants import DataSource
+from worldenergydata.metocean.exceptions import ValidationError
+from worldenergydata.metocean.utils import validate_datetime_range, validate_station_id
 
 # Export commands group
 export_app = typer.Typer(help="Export data to files")
+
+
+def _fetch_for_export(
+    station: str, source: SourceChoice, start: Optional[str], end: Optional[str]
+) -> FetchResult:
+    """Fetch an NDBC or CO-OPS station for paired YYYY-MM-DD dates or live data."""
+    if not isinstance(source, str) or source not in (
+        SourceChoice.ndbc,
+        SourceChoice.coops,
+    ):
+        raise typer.BadParameter("--source must be ndbc or coops")
+    if not isinstance(station, str):
+        raise typer.BadParameter("--station must be a station ID")
+    try:
+        station = validate_station_id(station, DataSource(source))
+    except ValidationError as exc:
+        raise typer.BadParameter(
+            f"--station: {exc.details.get('reason', exc.message)}"
+        ) from exc
+
+    dates = None
+    if start is not None or end is not None:
+        message = "Supply both --start and --end as YYYY-MM-DD, or omit both"
+        if not isinstance(start, str) or not isinstance(end, str):
+            raise typer.BadParameter(message)
+        try:
+            first, last = parse_date(start), parse_date(end)
+        except typer.Exit as exc:
+            raise typer.BadParameter(message) from exc
+        if (first.date().isoformat(), last.date().isoformat()) != (start, end):
+            raise typer.BadParameter(message)
+        try:
+            dates = validate_datetime_range(first, last)
+        except ValidationError as exc:
+            raise typer.BadParameter("--start must be on or before --end") from exc
+
+    client_type = NDBCClient if source == SourceChoice.ndbc else COOPSClient
+    with client_type() as client:
+        if dates is None:
+            return client.fetch_realtime(station)
+        return client.fetch_historical(station, *dates)
 
 
 @export_app.command("csv")
@@ -38,28 +81,24 @@ def export_csv(
     ),
     end: Optional[str] = typer.Option(None, "--end", help="End date (YYYY-MM-DD)"),
 ) -> None:
-    """Export data to CSV."""
-    start_dt = (
-        parse_date(start)
-        if start
-        else datetime.now().replace(hour=0, minute=0, second=0)
-    )
-    end_dt = parse_date(end) if end else datetime.now()
-
+    """Export CSV to a file. Give both --start and --end or neither for live data."""
+    if (
+        not isinstance(output, Path)
+        or not output.name.strip()
+        or "\0" in str(output)
+        or output.is_dir()
+    ):
+        raise typer.BadParameter("--output must name a file")
     with Progress(
         SpinnerColumn(),
-        TextColumn(f"[cyan]Fetching data for {station}..."),
+        TextColumn("[cyan]Preparing station export..."),
         console=console,
     ) as progress:
         progress.add_task("fetch", total=None)
 
         try:
+            result = _fetch_for_export(station, source, start, end)
             if source == SourceChoice.ndbc:
-                with NDBCClient() as client:
-                    if start and end:
-                        result = client.fetch_historical(station, start_dt, end_dt)
-                    else:
-                        result = client.fetch_realtime(station)
                 headers = [
                     "station_id",
                     "observation_time",
@@ -70,12 +109,7 @@ def export_csv(
                     "sea_surface_temp_c",
                     "pressure_hpa",
                 ]
-            elif source == SourceChoice.coops:
-                with COOPSClient() as client:
-                    if start and end:
-                        result = client.fetch_historical(station, start_dt, end_dt)
-                    else:
-                        result = client.fetch_realtime(station)
+            else:
                 headers = [
                     "station_id",
                     "observation_time",
@@ -84,9 +118,8 @@ def export_csv(
                     "quality_flag",
                     "datum",
                 ]
-            else:
-                console.print("[red]CSV export not supported for this source[/red]")
-                raise typer.Exit(1)
+        except typer.BadParameter:
+            raise
         except Exception as e:
             console.print(f"[red]Error fetching data: {e}[/red]")
             raise typer.Exit(1)
@@ -137,35 +170,29 @@ def export_json(
     ),
     end: Optional[str] = typer.Option(None, "--end", help="End date (YYYY-MM-DD)"),
 ) -> None:
-    """Export data to JSON."""
-    start_dt = parse_date(start) if start else None
-    end_dt = parse_date(end) if end else None
-
+    """Export JSON to a file. Give both --start and --end or neither for live data."""
+    if (
+        not isinstance(output, Path)
+        or not output.name.strip()
+        or "\0" in str(output)
+        or output.is_dir()
+    ):
+        raise typer.BadParameter("--output must name a file")
     with Progress(
         SpinnerColumn(),
-        TextColumn(f"[cyan]Fetching data for {station}..."),
+        TextColumn("[cyan]Preparing station export..."),
         console=console,
     ) as progress:
         progress.add_task("fetch", total=None)
 
         try:
+            result = _fetch_for_export(station, source, start, end)
             if source == SourceChoice.ndbc:
-                with NDBCClient() as client:
-                    if start_dt and end_dt:
-                        result = client.fetch_historical(station, start_dt, end_dt)
-                    else:
-                        result = client.fetch_realtime(station)
                 export_observations_to_file(result.data, output)
-            elif source == SourceChoice.coops:
-                with COOPSClient() as client:
-                    if start_dt and end_dt:
-                        result = client.fetch_historical(station, start_dt, end_dt)
-                    else:
-                        result = client.fetch_realtime(station)
-                export_water_level_to_file(result.data, output)
             else:
-                console.print("[red]JSON export not supported for this source[/red]")
-                raise typer.Exit(1)
+                export_water_level_to_file(result.data, output)
+        except typer.BadParameter:
+            raise
         except Exception as e:
             console.print(f"[red]Error fetching data: {e}[/red]")
             raise typer.Exit(1)
