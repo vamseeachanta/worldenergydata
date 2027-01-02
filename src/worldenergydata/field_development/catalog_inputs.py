@@ -8,6 +8,8 @@ import math
 import re
 from pathlib import Path
 
+ALL_DEVELOPMENTS = object()
+DATASET_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 TABLES = (
     "sources",
     "field_observations",
@@ -65,10 +67,11 @@ def csv_input(raw):
 
 
 def snapshot_pins(manifest):
+    """Index a manifest dictionary with a dataset slug and unique file pins."""
     require(isinstance(manifest, dict), "invalid snapshot manifest type")
     require(
         isinstance(manifest.get("dataset_id"), str)
-        and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", manifest["dataset_id"]),
+        and DATASET_ID.fullmatch(manifest["dataset_id"]),
         "invalid dataset identity",
     )
     entries = manifest.get("files")
@@ -130,9 +133,10 @@ def pinned_inputs(snapshot, legacy_csv, parent_csv, validate):
         inherited_cost_parent=hashlib.sha256(parent_raw).hexdigest(),
         original_manifest=hashlib.sha256(manifest_raw).hexdigest(),
     )
+    parent = manifest.get("inherited_cost_input")
+    require(isinstance(parent, dict), "invalid inherited cost parent pin")
     require(
-        hashes["inherited_cost_parent"]
-        == manifest.get("inherited_cost_input", {}).get("sha256"),
+        hashes["inherited_cost_parent"] == parent.get("sha256"),
         "parent cost input digest mismatch",
     )
     validate(tables)
@@ -147,22 +151,79 @@ def name_candidate(entities, scope, name):
     return matches[0] if matches else None
 
 
-def scope_claims(evidence):
+def parent_scope(row, keys=("parent_entity_id", "development", "project")):
+    """Return the first assigned (column, text) pair in a row dict, or None.
+
+    Keys must be a nonempty tuple of nonblank strings. Keep the column because
+    a parent ID can spell another development's name. Skip absent, null, blank
+    and padded Unassigned values. Validate lower-priority values too so an
+    explicit parent cannot hide a malformed project.
+    """
+    require(isinstance(row, dict), "invalid parent row")
+    require(
+        isinstance(keys, tuple)
+        and keys
+        and all(isinstance(key, str) and key.strip() for key in keys),
+        "invalid parent keys",
+    )
+    parent = None
+    for key in keys:
+        value = row.get(key)
+        if value is None:
+            continue
+        require(isinstance(value, str), f"invalid parent {key}")
+        if parent is None and value.strip() not in {"", "Unassigned"}:
+            parent = (key, value)
+    return parent
+
+
+def cost_scope(row):
+    """Map a validated cost row to a registry type or an unresolved project."""
+    if (
+        row["scope_type"] == "project"
+        and parent_scope(row, ("entity_or_scope",)) is None
+    ):
+        return None
+    return {
+        "project": "development",
+        "block": "block",
+        "contract_bundle": "contract_bundle",
+    }.get(row["scope_type"])
+
+
+def scope_claims(evidence, *, field_developments=ALL_DEVELOPMENTS):
+    """Yield claims from validated field, cost and milestone row lists.
+
+    If supplied, field_developments is a set of nonblank exact names.
+    """
+    require(
+        field_developments is ALL_DEVELOPMENTS
+        or (
+            isinstance(field_developments, set)
+            and all(isinstance(n, str) and n.strip() for n in field_developments)
+        ),
+        "invalid field development names",
+    )
+    require(isinstance(evidence, dict), "invalid evidence")
+    for table in ("field_observations", "cost_observations", "milestone_observations"):
+        require(
+            isinstance(evidence.get(table), list)
+            and all(isinstance(row, dict) for row in evidence[table]),
+            f"missing or invalid evidence table {table}",
+        )
     for row in evidence["field_observations"]:
-        if row.get("development") not in {None, "", "Unassigned"}:
-            yield "development", row["development"], "field_observations", row
+        parent = parent_scope(row, ("development",))
+        if parent and (
+            field_developments is ALL_DEVELOPMENTS or parent[1] in field_developments
+        ):
+            yield "development", parent[1], "field_observations", row
     for row in evidence["cost_observations"]:
-        scope = {
-            "project": "development",
-            "block": "block",
-            "contract_bundle": "contract_bundle",
-        }.get(row["scope_type"])
+        scope = cost_scope(row)
         if scope:
             yield scope, row["entity_or_scope"], "cost_observations", row
     for row in evidence["milestone_observations"]:
-        scope = next((s for s in ("well", "phase") if row["scope"].startswith(s)), None)
-        if scope:
-            yield scope, row["subject"], "milestone_observations", row
+        if row["scope"] in {"well", "phase"}:
+            yield row["scope"], row["subject"], "milestone_observations", row
 
 
 def parent_link(row, cached_parent, fingerprint):

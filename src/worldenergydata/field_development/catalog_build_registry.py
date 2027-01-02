@@ -20,6 +20,8 @@ TYPE_MAP = common.TYPE_MAP
 record_id = common.record_id
 row_fingerprint = common.row_fingerprint
 read_csv = common.read_csv
+require = common.validation.require
+nonblank = common.validation.nonblank
 
 
 def legacy_groups(legacy_csv):
@@ -67,18 +69,35 @@ def build_registry(dataset, observations):
     return sorted(entities, key=lambda row: row["entity_id"])
 
 
-def supplement_registry(dataset, evidence, entities):
-    """Retain typed scopes; ambiguous names or parent scopes never merge silently."""
-    parent_scopes = {}
-    for scope, name, table, row in input_contract.scope_claims(evidence):
-        parent = row.get("parent_entity_id", row.get("development", row.get("project")))
-        key = scope, name
-        if scope in {"well", "phase"}:
-            if key in parent_scopes and parent_scopes[key] != parent:
-                raise ValueError("supplemental parent scope identity collision")
-            parent_scopes[key] = parent
-        existing = input_contract.name_candidate(entities, scope, name)
-        if existing:
+def supplement_registry(
+    dataset, evidence, entities, *, field_developments=input_contract.ALL_DEVELOPMENTS
+):
+    """Extend typed rows for a dataset slug and evidence table dictionary.
+
+    Partial exports may limit field claims to a set of nonblank development names.
+    """
+    require(
+        nonblank(dataset) and input_contract.DATASET_ID.fullmatch(dataset),
+        "invalid dataset identity",
+    )
+    require(
+        isinstance(entities, list)
+        and all(
+            isinstance(e, dict)
+            and nonblank(e.get("entity_id"))
+            and nonblank(e.get("primary_name"))
+            and nonblank(e.get("entity_type"))
+            and e["entity_type"] in common.TYPES
+            for e in entities
+        ),
+        "invalid registry",
+    )
+    common.validate_evidence(evidence)
+    claims = input_contract.scope_claims(
+        evidence, field_developments=field_developments
+    )
+    for scope, name, table, row in claims:
+        if input_contract.name_candidate(entities, scope, name):
             continue
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
         entity = dict(
@@ -102,22 +121,37 @@ def supplement_registry(dataset, evidence, entities):
 
 
 def build_relationships(dataset, evidence, entities):
+    """Link field observations for a dataset slug, evidence dict and typed registry."""
+    require(
+        nonblank(dataset) and input_contract.DATASET_ID.fullmatch(dataset),
+        "invalid dataset identity",
+    )
+    common.validate_evidence(evidence)
+    require("field_observations" in evidence, "missing field evidence")
+    require(isinstance(entities, list), "invalid registry")
+    keys = ("entity_id", "primary_name", "entity_type", "evidence_record_id")
+    for entity in entities:
+        require(
+            isinstance(entity, dict)
+            and all(nonblank(entity.get(key)) for key in keys)
+            and entity["entity_type"] in common.TYPES,
+            "invalid registry",
+        )
     output = []
     for row in evidence["field_observations"]:
+        if input_contract.parent_scope(row, ("development",)) is None:
+            continue
         target = input_contract.name_candidate(
-            entities, "development", row.get("development")
+            entities, "development", row["development"]
         )
         subject = f"{dataset}:{row['entity_id']}"
         if not target or subject == target["entity_id"]:
             continue
+        scope = TYPE_MAP.get(row["entity_type"], row["entity_type"])
         relation = dict(
             subject_entity_id=subject,
             object_entity_id=target["entity_id"],
-            predicate=(
-                "phase_of"
-                if TYPE_MAP.get(row["entity_type"], row["entity_type"]) == "phase"
-                else "part_of"
-            ),
+            predicate="phase_of" if scope == "phase" else "part_of",
             source_refs=[row["source_ref"]],
             source_vintage=row.get("source_vintage"),
             effective_date=None,

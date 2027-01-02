@@ -38,6 +38,10 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
+def nonblank(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
 def unique(rows, key):
     identifiers = [row[key] for row in rows]
     require(

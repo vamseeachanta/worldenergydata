@@ -59,7 +59,7 @@ class CatalogEvidence:
     def entity(self, entity_id):
         """Return direct evidence only; relationships do not allocate evidence."""
         entity = self.entities[entity_id]
-        record_ids = self.by_entity[entity_id] | {entity["evidence_record_id"]}
+        record_ids = self.by_entity[entity_id]
         records = [self.record(key) for key in sorted(record_ids)]
         relationships = [
             row

@@ -22,9 +22,12 @@ else:
 TABLES = common.TABLES
 input_contract = common.input_contract
 validation = common.validation
+nonblank = validation.nonblank
 canonical = common.canonical
 digest_bytes = common.digest_bytes
 validate_evidence = common.validate_evidence
+registry = common.load_peer("catalog_build_registry")
+link_builder = common.load_peer("catalog_build_links")
 
 
 def csv_bytes(rows):
@@ -209,7 +212,76 @@ def read_bundle(out_dir, public_only=False):
         relationships=read_optional_csv("entity_relationships.csv"),
     )
     validation.validate_bundle(bundle)
+    _validate_scope_bindings(bundle)
     return bundle
+
+
+def _registry_from_evidence(bundle):
+    """Reconstruct identities for a decoded, validated catalog bundle dictionary."""
+    validation.require(isinstance(bundle, dict), "invalid catalog bundle")
+    dataset, evidence = bundle["manifest"]["dataset_id"], bundle["evidence"]
+    originals = registry.build_registry(dataset, evidence["field_observations"])
+    if not bundle["manifest"].get("deferred_counts", {}).get("field_observations"):
+        return registry.supplement_registry(dataset, evidence, originals)
+
+    # A field can still name a withheld development. Select claims by exact
+    # name before slugging, but derive every identity from observations.
+    names = {
+        e["primary_name"]
+        for e in bundle["entities"]
+        if nonblank(e.get("entity_type"))
+        and e["entity_type"] == "development"
+        and nonblank(e.get("primary_name"))
+    }
+    return registry.supplement_registry(
+        dataset, evidence, originals, field_developments=names
+    )
+
+
+def _validate_scope_bindings(bundle):
+    """Check a decoded catalog bundle after evidence and foreign-key validation."""
+    expected = _registry_from_evidence(bundle)
+    dataset, evidence = bundle["manifest"]["dataset_id"], bundle["evidence"]
+    links = {r["record_id"]: r for r in bundle["links"]["records"]}
+    by_id = {e["entity_id"]: e for e in expected}
+    for table in ("cost_observations", "milestone_observations"):
+        for row in evidence[table]:
+            link = links[common.record_id(dataset, table, row)]
+            name, target = link_builder._linked_entity(
+                dataset, table, row, expected, by_id
+            )
+            entity_id = link.get("entity_id")
+            validation.require(
+                link.get("table") == table
+                and nonblank(link.get("subject"))
+                and link["subject"] == name
+                and nonblank(link.get("link_status"))
+                and link["link_status"] == ("candidate" if target else "unresolved")
+                and "entity_id" in link
+                and (entity_id is None or nonblank(entity_id))
+                and entity_id == (target["entity_id"] if target else None),
+                f"{table} link does not match observation scope",
+            )
+
+    # Deferred entities may be absent. Check each exported identity by ID.
+    identity = ("entity_type", "primary_name", "evidence_record_id", "source_ref")
+    for entity in bundle["entities"]:
+        validation.require(nonblank(entity.get("entity_id")), "invalid registry ID")
+        original = by_id.get(entity["entity_id"], {})
+        for key in identity:
+            validation.require(
+                nonblank(entity.get(key)) and entity[key] == original.get(key),
+                f"registry {key} does not match evidence",
+            )
+    # Rebuild native IDs before CSV turns null dates and vintages into empty cells.
+    relationships = registry.build_relationships(dataset, evidence, expected)
+    supported = {
+        r["relationship_id"]: r for r in validation.parsed_csv(csv_bytes(relationships))
+    }
+    for row in bundle["relationships"]:
+        if row["status"] == "supported" and row["predicate"] in {"part_of", "phase_of"}:
+            if supported.get(row["relationship_id"]) != row:
+                raise ValueError("relationship does not match membership evidence")
 
 
 def _read_pinned_artifacts(out, manifest):

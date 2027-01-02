@@ -12,7 +12,7 @@ bounds and uncertainty. They do not establish current engineering suitability.
 
 ## Contract and method
 
-The [extension overview for issue 1144](../../data/modules/offshore_assets/README.md#angola-evidence-extension)
+The [catalog integration interface](../../data/modules/offshore_assets/README.md#catalog-integration-interface)
 and the [artifact contract](../../data/modules/offshore_assets/schema.yaml)
 define the method. The issue's final dispositions (2026) require exact evidence
 identities, separate field/development/phase scopes, and preservation of upper
@@ -49,6 +49,47 @@ An in-memory draft can also be queried locally after building it.
 - Same-name fields, phases and developments remain separate. Relationship
   evidence does not allocate costs, depths or milestones across scopes.
   Only accepted `same_entity` crosswalk groups contribute legacy attributes.
+- The writer and reader rebuild the registry from the exported observations.
+  Each milestone link must retain its subject and match the unique field,
+  development, phase or well of that type and name. A match requires the
+  exact entity ID and `candidate` status. Wells and phases without an original
+  match receive supplemental IDs. Unmatched fields and developments and other
+  scopes such as `wellhead` require a null ID and `unresolved` status.
+- Phase and well milestones use the parent ID first, then the development,
+  then the project. A missing parent leaves the other evidence unchanged.
+  For the same type and name, the builder, writer and reader reject conflicting
+  known parents, including those on registered wells and phases. A development
+  or project name matches a parent ID only when the field observations map
+  that name to a unique development ID. An ID of `K1` and a development named
+  `K1` may identify different developments.
+- For each phase or well, the registered subject supplies the parent form
+  (ID, development name or project name). If the subject is supplemental or
+  has no assigned parent, the first milestone with an assigned parent supplies
+  that form. A different form depends on the unique development observation
+  that proves the match. Both `development` and `development_system` count.
+  For example, if a supplemental phase first uses a development name and then
+  uses the same project name, deferring that development withholds the second
+  milestone. Otherwise eligible subjects and milestones using the original
+  form or no parent remain publishable.
+- Parent values must be text or null. Missing keys, nulls, blank values and
+  `Unassigned` with surrounding whitespace count as missing. An unassigned
+  development creates no membership. An unassigned project cost keeps its
+  original subject and remains unresolved.
+- The writer and reader check each field link against the original field ID.
+  For each exported registry ID they check the type, primary name, evidence
+  record ID and source reference against the observations. They rebuild
+  supported `part_of` and `phase_of` memberships from that independent registry.
+  A development can have field memberships without any direct observations.
+  If a development is withheld, eligible fields keep its name without a
+  membership. In a partial export, only exact development names in the
+  registry can establish supplemental identities from field memberships.
+  For example, withholding `Mafumeira Sul` leaves a separate `Mafumeira-Sul`
+  publishable even though the names produce the same slug.
+- Each bound of a date range can be a year, half-year (`YYYY-H1` or `YYYY-H2`),
+  month or calendar day, with ASCII digits. For ordering, the first day of
+  the starting period must be on or before the last day of the ending period.
+  The original text, such as `2016-10/2017`, retains both precisions.
+  An unknown date is null or empty.
 
 The [atlas adapter](../../scripts/field_atlas/catalog_extension.py) adds optional
 `research_evidence` to extension field entries. Nonfield entries appear under
