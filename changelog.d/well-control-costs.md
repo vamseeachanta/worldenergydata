@@ -1,0 +1,1 @@
+- cost.well_control_costs: new table of published costs of offshore blowouts and losses of well control (`data/modules/hse/well_control_costs/`): 53 events, 66 costs from company filings, courts, regulators and investigation reports, each with its quote, and a derived 2026 USD value from the repository escalation code.
