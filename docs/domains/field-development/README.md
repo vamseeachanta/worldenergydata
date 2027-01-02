@@ -53,17 +53,29 @@ diagram-as-code pipeline. ~70 sourced references + an uncertainty-flags section.
 
 - BSEE asset data (`data/modules/bsee/`), vessel fleet (`vessel_fleet/`), subsea
   hardware catalogs (`subsea/`), public FDP costs (`cost/`).
-- **SubseaIQ-derived field catalog** (`data/modules/offshore_assets/curated/fields.csv`,
-  ~2014 vintage) — held privately pending redistribution-terms review.
-  The catalog can be crosswalked to BSEE on the **BOEM block key** (area+block, e.g. `GC254`), since
-  BSEE codes deepwater fields by lease block, not name.
+- **World field list of 2014** (`data/modules/offshore_assets/curated/world_fields_2014.csv`)
+  covers 2,149 fields in 82 countries with 1,715 usable water depths.
+  Fluid, discovery year and first production year are withheld: reviews
+  found oil fields labelled gas and production dates in both year columns.
+  AceEngineer compiled the 7 August 2014 snapshot from public web pages.
+  Each row cites its historical subseaiq.com address. See
+  [the notes](../../../data/modules/offshore_assets/curated/WORLD_FIELDS_2014.md)
+  for its origin, the check against public lists and the depth check against
+  Sodir and BOEM. The Gulf crosswalk selects 318 rows by explicit flag
+  or US Gulf block area. A block key such as `GC254` gives a candidate match.
 
 ### Loading the field catalog
 
-Set `WORLDENERGYDATA_OFFSHORE_ASSETS_DIR=/path/to/private/offshore_assets`
+`subseaiq.load_subseaiq_fields()` reads the public 2014 table with no setting.
+It returns `None` for missing or quarantined depths. The installed wheel
+includes the field list and depth check. Production facilities remain withheld.
+To add concepts and operators, pass `enrich_facilities=True` and a separate
+`facilities_csv`, or configure a private catalog with a companion file.
+To read a private catalog instead, set
+`WORLDENERGYDATA_OFFSHORE_ASSETS_DIR=/path/to/private/offshore_assets`
 or set its parent with `WORLDENERGYDATA_PRIVATE_DATA_DIR=/path/to/private`.
-The first setting takes precedence. With neither setting, the loader checks the
-repository copy. The selected folder must contain a real `curated/fields.csv`.
+The first setting takes precedence. The selected folder must contain a real
+`curated/fields.csv`.
 
 ## Roadmap
 
@@ -73,7 +85,12 @@ interop, #579 layout optimization, #580 equipment-3D.
 
 ### SubseaIQ ↔ BSEE crosswalk (#569)
 
-The join key is the **BOEM block**, not the field name. SubseaIQ `BLOCK`
+The crosswalk uses the **BOEM block**. SubseaIQ `BLOCK`
 ("Green Canyon 254") parses to `(GC, 254)` → BSEE OGOR-A field code `GC254`.
-The historical crosswalk and its measured match rates are withheld with the
-source catalog. See `subseaiq.build_bsee_crosswalk`.
+`subseaiq.build_bsee_crosswalk` runs on the public 2014 table by default
+(US Gulf rows). The historical crosswalk file and its measured match rates stay
+withheld.
+
+## Continual improvement
+
+Verify candidate field identities against regulator lease histories as coverage grows.

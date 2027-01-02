@@ -45,7 +45,8 @@ def test_repository_fallback(tmp_path, monkeypatch):
         private_data, "__file__", tmp_path / "src/worldenergydata/private_data.py"
     )
     assert private_data.offshore_assets_dir() == folder
-    assert load_subseaiq_fields()[0].name == "Synthetic field"
+    # With no setting the field loader reads the public 2014 table, not the fallback.
+    assert load_subseaiq_fields()[0].name == "Aasta Hansteen (Luva)"
 
 
 @pytest.mark.parametrize(

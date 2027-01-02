@@ -63,7 +63,11 @@ def resolve_input(root: str | Path, relative: str | Path) -> Path:
 
 
 def offshore_assets_dir() -> Path:
-    """Return the selected dataset directory after checking the fields CSV."""
+    """Return the selected private catalog directory after checking its fields CSV.
+
+    The public 2014 field list is read by ``field_development.subseaiq`` without
+    this function when no setting is made.
+    """
     direct = os.environ.get("WORLDENERGYDATA_OFFSHORE_ASSETS_DIR")
     root = os.environ.get("WORLDENERGYDATA_PRIVATE_DATA_DIR")
     if direct:
@@ -94,7 +98,9 @@ def offshore_assets_dir() -> Path:
         except (FileNotFoundError, UnicodeDecodeError, csv.Error):
             pass
     raise PrivateDataMissing(
-        "Offshore asset data is held privately. A valid curated/fields.csv is required. "
-        "Set WORLDENERGYDATA_OFFSHORE_ASSETS_DIR to the dataset directory or "
-        "WORLDENERGYDATA_PRIVATE_DATA_DIR to its parent."
+        "The historical offshore asset catalog is held privately. A valid "
+        "curated/fields.csv is required. Set WORLDENERGYDATA_OFFSHORE_ASSETS_DIR "
+        "to the dataset directory or WORLDENERGYDATA_PRIVATE_DATA_DIR to its "
+        "parent. The public 2014 field list needs no setting: "
+        "data/modules/offshore_assets/curated/world_fields_2014.csv."
     )

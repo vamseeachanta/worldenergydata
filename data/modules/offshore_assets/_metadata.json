@@ -1,21 +1,21 @@
 {
   "module": "offshore_assets",
-  "generated_at": "2026-12-27T17:19:20.693054+00:00",
+  "generated_at": "2026-12-31T00:00:00+00:00",
   "last_refresh": null,
   "record_count": null,
-  "file_count": 20,
-  "total_size_bytes": 49999,
+  "file_count": 23,
+  "total_size_bytes": 493482,
   "source_url": null,
   "format": ".csv,.md,.yaml",
   "has_external_data": false,
   "external_data_root": null,
-  "provenance": "Historical offshore scrape and unverified jackup replacement withheld from public distribution. Independent regulator datasets retain their own source records. Independent support fleet facts cite operator sources per row.",
+  "provenance": "2014 world field list compiled by AceEngineer from public web pages. Each row cites its historical subseaiq.com address. See curated/WORLD_FIELDS_2014.md for the publication decision of 30 Dec 2026, corrections, omitted depths and later regulator checks. Production facilities, other historical scrape payloads and the unverified jackup replacement are withheld from public distribution. Independent regulator datasets retain their own source records. Independent support fleet facts cite operator sources per row.",
   "files": [
     {
       "name": "README.md",
       "path": "README.md",
-      "size_bytes": 4549,
-      "modified": "2026-12-16"
+      "size_bytes": 5623,
+      "modified": "2026-12-30"
     },
     {
       "name": "catalog_integration_schema.json",
@@ -46,6 +46,12 @@
       "path": "curated/SUBSEAIQ_HOSTS.md",
       "size_bytes": 261,
       "modified": "2026-10-29"
+    },
+    {
+      "name": "WORLD_FIELDS_2014.md",
+      "path": "curated/WORLD_FIELDS_2014.md",
+      "size_bytes": 19557,
+      "modified": "2026-12-31"
     },
     {
       "name": "bsee_field_crosswalk.csv.md",
@@ -126,10 +132,22 @@
       "modified": "2026-12-16"
     },
     {
+      "name": "world_fields_2014.csv",
+      "path": "curated/world_fields_2014.csv",
+      "size_bytes": 373450,
+      "modified": "2026-12-31"
+    },
+    {
+      "name": "world_fields_2014_depth_check.csv",
+      "path": "curated/world_fields_2014_depth_check.csv",
+      "size_bytes": 44161,
+      "modified": "2026-12-31"
+    },
+    {
       "name": "schema.yaml",
       "path": "schema.yaml",
-      "size_bytes": 27481,
-      "modified": "2026-12-27"
+      "size_bytes": 32722,
+      "modified": "2026-12-30"
     }
   ],
   "files_truncated": false,
