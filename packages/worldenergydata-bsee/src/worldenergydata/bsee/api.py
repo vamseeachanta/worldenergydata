@@ -379,7 +379,7 @@ __all__ = [  # noqa: F822 (the three query names resolve via __getattr__)
 def __getattr__(name: str) -> Any:
     """Build a lazy query object; accepted domain: exactly one of the three
     query names as text. Any other value (non-text, masked, NaN, case or
-    whitespace variants) raises AttributeError, as PEP 562 requires."""
+    whitespace variants) raises AttributeError."""
     if not isinstance(name, str) or name not in _LAZY_QUERIES:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     with _LAZY_LOCK:
