@@ -1,5 +1,7 @@
 """Field valuation building blocks against hand-checkable results."""
 
+from fractions import Fraction
+
 import numpy as np
 import pytest
 
@@ -195,6 +197,65 @@ def test_a_masked_year_is_refused_not_taken_as_its_stored_value():
     # An unmasked masked array is still taken.
     plain = np.ma.array([1.0, 2.0, 3.0], mask=False)
     np.testing.assert_allclose(tax_deductions(plain, 1.0, 2), [1.0, 2.0, 3.0])
+
+
+@pytest.mark.parametrize(
+    "flow, rate, offset, name",
+    [
+        ([-1, 2], 0.1, -10000, "first_year_offset"),
+        ([1] * 30, -1 + 1e-12, 0, "rate"),
+        ([1], Fraction(1, 10**400) - 1, 0, "rate"),
+        ([1, 2, 10**400], 0, 0, r"cash_flow\[2\]"),
+        ([1e308, 1e308], 0, 0, "cash_flow"),
+        ([np.nan] * 3, 0, 0, r"cash_flow\[0\]"),
+    ],
+)
+def test_npv_names_unrepresentable_inputs(flow, rate, offset, name):
+    with pytest.raises(ValueError, match=name):
+        mid_year_npv(flow, rate, offset)
+
+
+def test_npv_zero_rate_with_largest_float_as_integer_offset():
+    assert mid_year_npv([np.int32(4), -2, 1], 0, 2**1024 - 2**971) == 3
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        True,
+        np.bool_(False),
+        np.ma.array(1, mask=True),
+        None,
+        np.nan,
+        np.timedelta64(1, "D"),
+        np.datetime64("2000"),
+        1j,
+        "oops",
+    ],
+)
+def test_valuation_rejects_non_amounts_before_conversion(bad):
+    with pytest.raises(ValueError, match="cash_flow"):
+        mid_year_npv([1, bad, 2], 0)
+    with pytest.raises(ValueError, match="rate"):
+        mid_year_npv([1], bad)
+    with pytest.raises(ValueError, match="first_year_offset"):
+        mid_year_npv([1], 0, bad)
+    with pytest.raises(ValueError, match="expensed_fraction"):
+        tax_deductions([1], bad, 1)
+
+
+def test_fraction_scalars_give_float_profiles_and_tax():
+    half, two = Fraction(1, 2), Fraction(2)
+    deductions = tax_deductions([8, 0], half, two)
+    cash = after_tax_cash_flow([8], [2], [0], [0], half)
+    well = single_well_response(two, Fraction(0), half, two)
+    hub = ramp_plateau_decline(Fraction(730), two, half, half, half, Fraction(3))
+    for values in (deductions, cash.tax, well, hub):
+        assert values.dtype == float
+    assert deductions.tolist() == [6, 2]
+    assert cash.tax.tolist() == [3]
+    assert well.tolist() == [1, 2]
+    assert hub.sum() == pytest.approx(2)
 
 
 def test_payback_interpolates_inside_the_recovery_year():

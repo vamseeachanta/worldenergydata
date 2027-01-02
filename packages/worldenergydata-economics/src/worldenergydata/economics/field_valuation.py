@@ -11,7 +11,9 @@ Conventions
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
+from numbers import Real
 
 import numpy as np
 from scipy.optimize import brentq, least_squares
@@ -21,25 +23,58 @@ from worldenergydata.common.decline import hyperbolic_rate
 DAYS_PER_YEAR = 365.0
 
 
-def _require(name: str, value: float, minimum: float = 0.0) -> None:
-    """Refuse a missing (NaN) or infinite value, or one below *minimum*."""
-    if not (np.isfinite(value) and value >= minimum):
-        raise ValueError(f"{name} must be finite and at least {minimum}, got {value}")
+def _require(
+    name: str, value: float, minimum=0.0, *, upper=math.inf, whole=False
+) -> float | int:
+    """Return a finite real as a float, or an exact integer for whole years."""
+    if isinstance(value, np.ndarray) and value.ndim == 0 and value.dtype.kind in "iuf":
+        value = value[()]
+    if not isinstance(value, Real) or isinstance(value, (bool, np.timedelta64)):
+        raise ValueError(f"{name} must be a real number")
+    try:
+        number = float(value)
+    except OverflowError:
+        raise ValueError(f"{name} is too large for a float") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{name} must be finite, got {number}")
+    if number < minimum:
+        raise ValueError(f"{name} must be at least {minimum}")
+    if whole:
+        if value != int(number):
+            raise ValueError(f"{name} must be a whole number of years")
+        return int(number)
+    if not math.isclose(number, upper, rel_tol=1e-9) and number > upper:
+        raise ValueError(f"{name} must be at most {upper}")
+    return min(number, float(upper))
 
 
-def _require_finite_array(name: str, values) -> np.ndarray:
+def _require_finite_array(name: str, values, *, annual=False) -> np.ndarray:
+    """Return finite real entries as floats, one per year for annual inputs."""
     # np.asarray drops a mask, so a masked year would count as its stored data.
     if np.ma.is_masked(values):
         index = int(np.flatnonzero(np.ma.getmaskarray(values))[0])
         where = name if np.ndim(values) == 0 else f"{name}[{index}]"
         raise ValueError(f"{where} is masked (missing)")
-    array = np.asarray(values, dtype=float)
+    # Preserve mixed-list types until checked: [True, 2] would become [1, 2].
+    raw = values if isinstance(values, np.ndarray) else np.asarray(values, dtype=object)
+    if raw.dtype.kind == "O":
+        array = np.empty(raw.shape)
+        for index, entry in enumerate(raw.flat):
+            where = name if raw.ndim == 0 else f"{name}[{index}]"
+            value = np.nan if entry is None else entry
+            array.flat[index] = _require(where, value, -math.inf)
+    elif raw.dtype.kind in "iuf":
+        array = np.asarray(raw, dtype=float)
+    else:
+        raise ValueError(f"{name} must contain real numbers")
     if not np.all(np.isfinite(array)):
         index = int(np.flatnonzero(~np.isfinite(array))[0])
         # The flat index: a 0-d input (None, a NaN) or a 2-D one has no
         # entry at array[index].
         where = name if array.ndim == 0 else f"{name}[{index}]"
         raise ValueError(f"{where} must be finite, got {array.flat[index]}")
+    if annual and array.ndim != 1:
+        raise ValueError(f"{name} must have one entry per year")
     return array
 
 
@@ -109,14 +144,14 @@ def modified_hyperbolic_rate(
     The switch keeps long b > 0 tails from adding volume no data supports. If
     the initial decline is already below the terminal value, it is kept.
     """
-    time = np.asarray(time, dtype=float)
+    time = _require_finite_array("time", time)
     # Arps exponents and declines are not signed; a negative b reaches zero
     # rate in finite time, and a NaN terminal decline would skip the switch.
-    _require("initial_rate", initial_rate)
-    _require("nominal_decline", nominal_decline)
-    _require("b", b)
-    _require("terminal_decline", terminal_decline)
-    if b <= 0 or terminal_decline <= 0:
+    initial_rate = _require("initial_rate", initial_rate)
+    nominal_decline = _require("nominal_decline", nominal_decline)
+    b = _require("b", b)
+    terminal_decline = _require("terminal_decline", terminal_decline)
+    if b <= 0 or terminal_decline <= 0 or nominal_decline == 0:
         return hyperbolic_rate(time, initial_rate, nominal_decline, b)
     floor = min(terminal_decline, nominal_decline)
     switch = (nominal_decline / floor - 1.0) / (b * nominal_decline)
@@ -139,8 +174,8 @@ def annual_average_rates(
 ) -> np.ndarray:
     """Average rate in each of *n_years*, the first beginning at time *start*."""
     # A start before the first production is outside the decline curve.
-    _require("start", start)
-    _require("n_years", n_years, minimum=1)
+    start = _require("start", start)
+    n_years = _require("n_years", n_years, minimum=1, whole=True)
     steps = 24
     offsets = (np.arange(steps) + 0.5) / steps
     times = start + np.arange(n_years)[:, None] + offsets[None, :]
@@ -161,7 +196,7 @@ def single_well_response(
     *first_year_rate* is the average over the well's first twelve months, half
     of which falls in the calendar year it starts.
     """
-    _require("first_year_rate", first_year_rate)
+    first_year_rate = _require("first_year_rate", first_year_rate)
     raw = annual_average_rates(1.0, decline, b, 0.0, n_years, terminal_decline)
     well = first_year_rate * raw / raw[0]
     return 0.5 * (well + np.concatenate([[0.0], well[:-1]]))
@@ -230,17 +265,14 @@ def ramp_plateau_decline(
     the volume allows and is followed by exponential decline. If the volume is
     too small for any plateau, the whole profile is scaled down.
     """
-    _require("recoverable", recoverable)
-    _require("plateau_rate", plateau_rate)
-    _require("decline", decline)
-    _require("n_years", n_years, minimum=2)
-    for name, value in (
-        ("first_year_fraction", first_year_fraction),
-        ("ramp_fraction", ramp_fraction),
-    ):
-        _require(name, value)
-        if value > 1.0:
-            raise ValueError(f"{name} must be at most 1, got {value}")
+    recoverable = _require("recoverable", recoverable)
+    plateau_rate = _require("plateau_rate", plateau_rate)
+    decline = _require("decline", decline)
+    n_years = _require("n_years", n_years, minimum=2, whole=True)
+    first_year_fraction = _require("first_year_fraction", first_year_fraction, upper=1)
+    ramp_fraction = _require("ramp_fraction", ramp_fraction, upper=1)
+    if recoverable == 0:
+        return np.zeros(n_years)
 
     def profile(plateau_years: float) -> np.ndarray:
         head = [first_year_fraction * ramp_fraction, 0.5 * (ramp_fraction + 1.0)]
@@ -260,7 +292,10 @@ def ramp_plateau_decline(
 
     if volume(0.0) >= recoverable:
         return profile(0.0) * recoverable / volume(0.0)
-    if volume(float(n_years)) < recoverable:
+    capacity = volume(float(n_years))
+    if capacity < recoverable:
+        if math.isclose(capacity, recoverable, rel_tol=1e-9):
+            return profile(float(n_years))
         raise ValueError("recoverable volume cannot be produced within n_years")
     return profile(
         brentq(lambda years: volume(years) - recoverable, 0.0, float(n_years))
@@ -274,14 +309,11 @@ def tax_deductions(
 
     Balances still open at the end of the horizon are deducted in the last year.
     """
-    capex = _require_finite_array("capex", capex)
-    _require("expensed_fraction", expensed_fraction)
-    if expensed_fraction > 1.0:
-        raise ValueError(
-            f"expensed_fraction must be at most 1, got {expensed_fraction}"
-        )
-    # Fewer than one year would deduct nothing of the capitalised part.
-    _require("amortisation_years", amortisation_years, minimum=1)
+    capex = _require_finite_array("capex", capex, annual=True)
+    expensed_fraction = _require("expensed_fraction", expensed_fraction, upper=1)
+    amortisation_years = _require(
+        "amortisation_years", amortisation_years, minimum=1, whole=True
+    )
     out = capex * expensed_fraction
     for i, value in enumerate(capex * (1.0 - expensed_fraction)):
         for k in range(amortisation_years):
@@ -321,7 +353,7 @@ def after_tax_cash_flow(
     # A missing year must not be taxed as a zero; a rate outside 0 to 1
     # reverses or exceeds the taxable amount.
     revenue, opex, capex, abandonment = (
-        _require_finite_array(name, x)
+        _require_finite_array(name, x, annual=True)
         for name, x in (
             ("revenue", revenue),
             ("opex", opex),
@@ -329,9 +361,7 @@ def after_tax_cash_flow(
             ("abandonment", abandonment),
         )
     )
-    _require("tax_rate", tax_rate)
-    if tax_rate > 1.0:
-        raise ValueError(f"tax_rate must be at most 1, got {tax_rate}")
+    tax_rate = _require("tax_rate", tax_rate, upper=1)
     taxable = (
         revenue
         - opex
@@ -353,16 +383,23 @@ def economic_life(revenue, opex) -> int:
 
 
 def mid_year_npv(cash_flow, rate: float, first_year_offset: float = 0.0) -> float:
-    """Present value with flow *i* received at ``first_year_offset + i + 0.5``."""
+    """Discount finite flows at first_year_offset + i + 0.5, with rate > -1.
+
+    The finite offset may be negative. Discount or sum overflow raises ValueError.
+    """
+    cash_flow = _require_finite_array("cash_flow", cash_flow, annual=True)
+    rate = _require("rate", rate, -math.inf)
+    offset = _require("first_year_offset", first_year_offset, -math.inf)
     if rate <= -1.0:
         raise ValueError("rate must be greater than -1")
-    cash_flow = np.asarray(cash_flow, dtype=float)
-    return float(
-        np.sum(
-            cash_flow
-            / (1.0 + rate) ** (first_year_offset + np.arange(len(cash_flow)) + 0.5)
-        )
-    )
+    years = offset + np.arange(len(cash_flow), dtype=float) + 0.5
+    try:
+        with np.errstate(over="raise", divide="raise", invalid="raise"):
+            return float(np.sum(cash_flow / (1.0 + rate) ** years))
+    except FloatingPointError:
+        raise ValueError(
+            "cash_flow cannot be discounted at this rate and first_year_offset"
+        ) from None
 
 
 def internal_rate_of_return(
