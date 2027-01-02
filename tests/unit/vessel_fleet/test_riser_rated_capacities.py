@@ -1,8 +1,7 @@
 """Rated-capacity contract from issue #742 (2026).
 
-Numeric fixtures are synthetic parser inputs, not equipment ratings or operating
-limits. No calculation is performed: each expected result is the literal input
-in the same units. Missing source evidence is represented by None, never zero.
+Parser inputs are synthetic. The curated data checks use Pacific Bora's published
+lower flex-joint deflection from centre in degrees. Unknown ratings stay blank.
 """
 
 import csv
@@ -13,9 +12,14 @@ import pytest
 from pydantic import ValidationError
 
 from worldenergydata.vessel_fleet.models.drilling_rig import DrillingRigEntry
+from worldenergydata.vessel_fleet.quality import rig_consistency
 from worldenergydata.vessel_fleet.schemas.drilling_rig import DrillingRigSchema
 
 FIELDS = ("CONDUCTOR_MOMENT_CAPACITY_KN_M", "FLEXJOINT_ANGLE_RATING_DEG")
+BORA_SPEC = (
+    "https://www.sec.gov/Archives/edgar/data/937136/000110465917013824/"
+    "a16-23818_1ex10d1.htm"
+)
 CURATED = (
     Path(__file__).resolve().parents[3]
     / "packages/worldenergydata-vessel_fleet/src/worldenergydata/vessel_fleet"
@@ -58,15 +62,20 @@ def test_invalid_rating_is_rejected(field, value):
         DrillingRigSchema(VESSEL_NAME="T", **{field: value})
 
 
-def test_curated_csv_has_explicit_unknown_ratings():
+def test_curated_csv_has_only_sourced_ratings():
     with (CURATED / "drilling_rigs.csv").open(newline="", encoding="utf-8") as stream:
         rows = list(csv.reader(stream))
     header, *records = rows
     assert all(header.count(field) == 1 for field in FIELDS)
     assert records
     assert all(len(row) == len(header) for row in records)
-    for field in FIELDS:
-        assert all(row[header.index(field)] == "" for row in records)
+    name, moment, angle = map(header.index, ("RIG_NAME", *FIELDS))
+    assert all(row[moment] == "" for row in records)
+    assert [(row[name], row[angle]) for row in records if row[angle]] == [
+        ("Pacific Bora", "10.0")
+    ]
+    (bora,) = (row for row in records if row[name] == "Pacific Bora")
+    assert bora[header.index("DATA_SOURCE_URL")] == BORA_SPEC
 
 
 def test_curated_parquet_agrees_with_csv_ratings():
@@ -81,8 +90,40 @@ def test_curated_parquet_agrees_with_csv_ratings():
     for field in FIELDS:
         assert field in parquet.columns
         assert str(parquet[field].dtype) == "float64"
-        assert parquet[field].isna().all()
-        assert csv_frame[field].eq("").all()
+        pd.testing.assert_series_equal(parquet[field], pd.to_numeric(csv_frame[field]))
+    assert parquet.loc[parquet[FIELDS[1]].notna(), "DATA_SOURCE_URL"].tolist() == [
+        BORA_SPEC
+    ]
+
+
+def test_rebuild_restores_only_the_documented_lower_flex_joint():
+    import numpy as np
+    import pandas as pd
+
+    # Rebuild from a table with no angle column. Keep the neighbouring rigs unknown.
+    rigs = pd.DataFrame(
+        {
+            "RIG_NAME": ["Pacific Mistral", "Pacific Bora", "Pacific Scirocco"],
+            "RIG_TYPE": "drillship",
+            "LOA_M": np.int32(228),
+            FIELDS[0]: np.nan,
+        }
+    )
+    ratings = [
+        entry
+        for entry in rig_consistency.load_corrections()
+        if "Pacific Bora" in entry["rigs"] and FIELDS[1] in entry["set"]
+    ]
+    rebuilt = rig_consistency.apply_corrections(rigs, ratings)
+    assert FIELDS[1] in rebuilt
+    assert rebuilt.set_index("RIG_NAME")[FIELDS[1]].dropna().to_dict() == {
+        "Pacific Bora": 10.0
+    }
+    assert rebuilt[FIELDS[0]].isna().all()
+    (rating,) = ratings
+    assert rating["source_url"] == BORA_SPEC
+    assert rating["retrieved"] == "2027-01-01"
+    assert "E.3.3" in rating["reason"] and "E.5.3" in rating["reason"]
 
 
 def test_legacy_positional_moonpool_argument_keeps_its_meaning():

@@ -1,8 +1,8 @@
-# Corrections to curated/drilling_rigs (issue 2298), read against the owner's
-# own page. Applied by quality/rig_consistency.py and
-# scripts/vessel_fleet/apply_rig_corrections.py; run it after any rebuild of the
-# table. `set` holds the new values; null means unknown, because no source was
-# found. HULL_FORM_TYPE and HULL_LIBRARY_REF follow from the type and length.
+# Corrections to curated/drilling_rigs from public rig specifications and records.
+# The retrieval date below applies unless an entry gives its own date.
+# After each rebuild run scripts/vessel_fleet/apply_rig_corrections.py.
+# `set` holds the new values. Null means unknown. The rig type and length
+# determine HULL_FORM_TYPE and HULL_LIBRARY_REF.
 # Lengths in metres, drafts in metres, displacement in tonnes, water depth in feet.
 schema_version: 1
 retrieved: '2026-12-19'
@@ -98,3 +98,16 @@ corrections:
       DATA_SOURCE_URL: https://www.havtil.no/en/supervision/acknowledgements-of-compliance/granted/scarabeo-8-saipem/
     source_url: https://www.havtil.no/en/supervision/acknowledgements-of-compliance/granted/scarabeo-8-saipem/
     reason: The Norwegian regulator gives 70 to 3,050 m (10,007 ft). The old 1,969 ft was the moored depth only.
+
+  - rigs: [Pacific Bora]
+    set:
+      FLEXJOINT_ANGLE_RATING_DEG: 10.0
+      DATA_SOURCE_URL: &bora_spec https://www.sec.gov/Archives/edgar/data/937136/000110465917013824/a16-23818_1ex10d1.htm
+    source_url: *bora_spec
+    retrieved: '2027-01-01'
+    licence: Public SEC filing, factual value only. No document licence assumed.
+    reason: >-
+      Pacific Bora rig specifications, attachment A1 dated 28 Nov 2016,
+      E.3.3 and E.5.3. Both lower marine riser packages list a maximum
+      flex-joint deflection of 10 degrees from centre. This historical hardware
+      rating establishes neither an operating limit nor a wellhead moment capacity.
