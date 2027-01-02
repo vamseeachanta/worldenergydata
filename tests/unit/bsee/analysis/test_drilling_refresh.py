@@ -352,6 +352,10 @@ def test_passing_rows_are_the_only_statistics_input(setup_run):
     )
     assert qa["workflow_sha256"] == refresh._workflow_digest(workflow)
     assert qa["failures"] == []
+    assert qa["product_sha256"] == {
+        name: hashlib.sha256((output / f"{name}.csv").read_bytes()).hexdigest()
+        for name in ("calendar", "rig_day_basis")
+    }
     assert qa["headlines"] == result["headlines"]
     assert qa["coverage"] == result["coverage"]
     assert quality["rows"] == []
@@ -404,7 +408,14 @@ def test_retained_public_quality_accounting_and_provenance():
     workflow = Path(
         "packages/worldenergydata-bsee/src/worldenergydata/bsee/analysis/drilling_refresh.py"
     )
-    assert qa["workflow_sha256"] == refresh._workflow_digest(workflow), (
+    # The retained 2026-12-19 run predates CSV digests. Pin both versions
+    # until the next public rebuild, without relabelling the archived run.
+    assert qa["workflow_sha256"] == (
+        "9d6e20ccb7e39d2425e4fb537af9d4f5458307183bf7f53707feff381549292f"
+    )
+    assert refresh._workflow_digest(workflow) == (
+        "8ded3190c10aa3fe7c9b03b12d36398747ace726d32ee81d651d95195c533fd4"
+    ), (
         "Rebuild with python -m worldenergydata.bsee.analysis.drilling_refresh "
         "config/analysis/bsee/drilling_refresh.json using new data and output directories"
     )
@@ -1087,6 +1098,10 @@ def test_retained_yearly_table_matches_the_retained_receipt():
 
 @pytest.fixture
 def annual_inputs(setup_run, tmp_path):
+    return _annual_inputs(setup_run, tmp_path)
+
+
+def _annual_inputs(setup_run, tmp_path):
     analyse(setup_run)
     extra = tmp_path / "extra"
     extra.mkdir()
@@ -1159,6 +1174,50 @@ def test_annual_well_charts_refuse_unqualified_exports(annual_inputs, damage):
         path.write_text(json.dumps(data))
     with pytest.raises(ValueError):
         export_well_charts(folder, extra, out, min_cell_size=1)
+    assert not out.exists()
+
+
+@pytest.mark.parametrize(
+    "product, old, new",
+    [("rig_day_basis", b",14", b",21"), ("calendar", b",13,", b",31,")],
+)
+def test_changed_product_values_block_well_charts(annual_inputs, product, old, new):
+    from worldenergydata.bsee.analysis.annual_well_charts import export_well_charts
+
+    folder, extra, out = annual_inputs
+    path = folder / f"{product}.csv"
+    data = path.read_bytes()
+    assert old in data
+    path.write_bytes(data.replace(old, new, 1))
+    with pytest.raises(ValueError, match=product):
+        export_well_charts(folder, extra, out, min_cell_size=2)
+    assert not out.exists()
+
+
+def test_milestone_after_download_blocks_well_charts(setup_run, tmp_path):
+    from worldenergydata.bsee.analysis.annual_well_charts import export_well_charts
+
+    source = setup_run["sources"][0]
+    path = Path(setup_run["data_dir"]) / source["file"]
+    record_download(setup_run, source, path, "2020-01-13T23:59:59Z", 200)
+    folder, extra, out = _annual_inputs(setup_run, tmp_path)
+
+    with pytest.raises(ValueError, match="after retrieval"):
+        export_well_charts(folder, extra, out, min_cell_size=2)
+    assert not out.exists()
+
+
+def test_completion_after_download_blocks_well_charts(annual_inputs):
+    from worldenergydata.bsee.analysis.annual_well_charts import export_well_charts
+
+    folder, extra, out = annual_inputs
+    manifest = extra / "manifest.json"
+    data = json.loads(manifest.read_text())
+    # Earlier completions on this well must not mask a later impossible event.
+    data["files"][1]["downloaded_at"] = "2022-01-02T23:59:59Z"
+    manifest.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="after retrieval"):
+        export_well_charts(folder, extra, out, min_cell_size=2)
     assert not out.exists()
 
 

@@ -8,6 +8,7 @@ from collections import defaultdict
 from typing import Any
 
 import pandas as pd
+from pandas.api.types import is_float, is_integer
 
 _COMPONENT_COLUMNS = (
     "segment_number",
@@ -62,17 +63,37 @@ def _fields(row: dict[str, Any], columns: tuple[str, ...]) -> str:
     )
 
 
-def segment_anchor_ids(pipeline_segments: pd.DataFrame) -> dict[str, str]:
-    """Anchor id of each keyed segment group, as `render_component_details` emits it."""
-    keys = dict.fromkeys(
-        key
-        for key in (
-            _key(row.get("segment_number"))
-            for row in pipeline_segments.to_dict("records")
-        )
-        if key
-    )
-    return {key: f"pipeline-segment-{n}" for n, key in enumerate(keys, start=1)}
+def segment_anchor_ids(
+    pipeline_segments: pd.DataFrame, *, require_keys: bool = False
+) -> dict[str, str]:
+    """Index segment groups in input order using the component renderer's keys.
+
+    For a published count, require a segment_number column of whole numbers
+    or alphanumeric codes such as ABC-7. Detail views can also show unresolved
+    source rows without assigning them a segment.
+    """
+    if (
+        not isinstance(pipeline_segments, pd.DataFrame)
+        or type(require_keys) is not bool
+    ):
+        raise ValueError("Expected a pipeline DataFrame and a boolean require_keys")
+    if require_keys and "segment_number" not in pipeline_segments:
+        raise ValueError("Missing segment_number in pipeline inventory")
+    anchors = {}
+    for value in pipeline_segments.get("segment_number", ()):
+        if require_keys and not (
+            isinstance(value, str) or is_integer(value) or is_float(value)
+        ):
+            raise ValueError("Invalid segment_number in pipeline inventory")
+        key = _key(value)
+        if require_keys and (
+            not re.fullmatch(r"[0-9]+|[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*", key)
+            or key.casefold() in {"true", "false", "nan", "none", "nat", "inf"}
+        ):
+            raise ValueError("Invalid segment_number in pipeline inventory")
+        if key and key not in anchors:
+            anchors[key] = f"pipeline-segment-{len(anchors) + 1}"
+    return anchors
 
 
 def render_component_details(

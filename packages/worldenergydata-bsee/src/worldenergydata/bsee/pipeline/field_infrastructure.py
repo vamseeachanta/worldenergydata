@@ -9,6 +9,8 @@ from typing import Any
 
 import pandas as pd
 
+from worldenergydata.bsee.pipeline.field_component_details import segment_anchor_ids
+
 ACE_BSEE_BIN_ROOT = Path("/mnt/ace/worldenergydata/data/modules/bsee/bin")
 
 
@@ -692,6 +694,24 @@ def _engineering_summary(
     appurtenances: pd.DataFrame,
     documents: pd.DataFrame,
 ) -> dict[str, Any]:
+    """Summarize a resolved field context and its five inventory DataFrames.
+
+    Count keyed segment groups as in the register, retaining every source
+    record in the bundle. The other inventories use row counts.
+    """
+    inventories = (
+        structures,
+        pipeline_segments,
+        pipeline_locations,
+        appurtenances,
+        documents,
+    )
+    if not isinstance(context, dict) or not all(
+        isinstance(table, pd.DataFrame) for table in inventories
+    ):
+        raise FieldInfrastructureError(
+            "Expected a field context and inventory DataFrames"
+        )
     appurtenance_types = []
     if not appurtenances.empty:
         appurtenance_types = sorted(
@@ -717,10 +737,8 @@ def _engineering_summary(
             else 0
         ),
         "infrastructure_record_count": len(structures),
-        "pipeline_segment_count": (
-            pipeline_segments["segment_number"].nunique()
-            if not pipeline_segments.empty
-            else 0
+        "pipeline_segment_count": len(
+            segment_anchor_ids(pipeline_segments, require_keys=True)
         ),
         "pipeline_location_row_count": len(pipeline_locations),
         "appurtenance_count": len(appurtenances),

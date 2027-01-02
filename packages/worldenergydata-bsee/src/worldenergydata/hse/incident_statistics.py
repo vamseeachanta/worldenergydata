@@ -21,6 +21,7 @@ from typing import Any
 from urllib.parse import urljoin
 
 import openpyxl
+from pandas.api.types import is_float, is_integer
 
 from worldenergydata.hse.importers.input_quality import (
     QualityRow,
@@ -295,13 +296,25 @@ def inspect_workbook(content: bytes, period: Period) -> WorkbookReview:
 
 
 def _count_rows(rows: Any, period: Period) -> WorkbookReview:
+    """Review an iterable of list or tuple rows for an inclusive reporting Period.
+
+    SN_EV_MASTERS accepts integer and integral float cells or decimal text
+    with an optional minus sign, leading zeros and a zero-only fraction.
+    Negative zero equals zero. Unusable identifiers are missing keys.
+    Sheets without this column retain exact-row checks.
+    """
+    if not isinstance(period, Period):
+        raise ValueError("Expected a reporting period")
     header: list[str] = []
     columns: dict[str, list[int]] = {}
     by_column: dict[int, int] = {}
     records = []
+    totals = []
     workbook_faults = {"invalid_count": [], "totals_mismatch": []}
     blank = 0
     for number, row in enumerate(rows, start=1):
+        if not isinstance(row, (tuple, list)):
+            raise ValueError("Expected a worksheet row")
         filled = [value for value in row if _clean(value)]
         if not filled:
             blank += 1
@@ -323,11 +336,22 @@ def _count_rows(rows: Any, period: Period) -> WorkbookReview:
         if when is None and len(filled) == 1 and len(_clean(filled[0])) > 40:
             continue  # Single-cell text note.
         if not _clean(date_cell) and _is_totals_row(cells, by_column):
-            if any(_number(cells[i], header[i]) != n for i, n in by_column.items()):
-                workbook_faults["totals_mismatch"].append(number)
+            totals.append(
+                (number, {i: _number(cells[i], header[i]) for i in by_column})
+            )
             continue
         if "SN_EV_MASTERS" in header:
-            key = _clean(cells[header.index("SN_EV_MASTERS")])
+            value = cells[header.index("SN_EV_MASTERS")]
+            # Check the scalar before stringifying it. Even a date can look numeric.
+            if is_integer(value) or (is_float(value) and value.is_integer()):
+                value = str(int(value))
+            # Never round decimal text through float.
+            text = _clean(value) if isinstance(value, str) else ""
+            match = re.fullmatch(r"(-?)([0-9]+)(?:\.0+)?", text)
+            key = ""
+            if match:
+                digits = match[2].lstrip("0")
+                key = match[1] + digits if digits else "0"
         else:
             # Compare complete rows in memory only. Never export identities or text.
             key = json.dumps(cells, default=str)
@@ -355,6 +379,9 @@ def _count_rows(rows: Any, period: Period) -> WorkbookReview:
         )
     if not records:
         raise ValueError("workbook holds no incidents")
+    for number, reported in totals:
+        if reported != by_column:
+            workbook_faults["totals_mismatch"].append(number)
     key_basis = "SN_EV_MASTERS" if "SN_EV_MASTERS" in header else "exact_row"
     defects = _quality_table(records, period, key_basis, workbook_faults)
     counts = None

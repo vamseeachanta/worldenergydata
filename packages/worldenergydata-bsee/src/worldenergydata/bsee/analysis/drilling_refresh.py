@@ -1035,6 +1035,10 @@ def analyse(config: dict) -> dict:
         for key in ("headlines", "coverage", "phase_status_counts", "overlap"):
             qa[key] = result[key]
         _json(output / "data_quality.json", quality)
+        qa["product_sha256"] = {
+            name: _digest(output / f"{name}.csv")
+            for name in ("calendar", "rig_day_basis")
+        }
         qa["status"] = "pass"
         _json(output / "qa.json", qa)
     except Exception as exc:

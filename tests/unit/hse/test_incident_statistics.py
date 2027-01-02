@@ -7,10 +7,12 @@ import hashlib
 import importlib.util
 import io
 import json
-from datetime import date, datetime
+import zipfile
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import httpx
+import numpy as np
 import openpyxl
 import pytest
 
@@ -141,6 +143,81 @@ def test_workbook_recount_skips_notes_blanks_and_the_totals_row():
     note = ["Synthetic note that is long enough to be read as a sentence."]
     rows = [note, ROWS[0], [], ROWS[1], [], TOTALS]
     assert stats.count_workbook(_workbook(rows), YEAR) == EXPECTED
+
+
+def test_distinct_negative_event_keys_allow_workbook_recount():
+    rows = [[-25897, *ROWS[0]], [-25878, *ROWS[1]]]
+    review = stats.inspect_workbook(_workbook(rows, ["SN_EV_MASTERS", *HEADER]), YEAR)
+    assert review.counts == EXPECTED
+    assert review.defects == []
+
+
+def test_opposite_event_key_signs_are_distinct():
+    rows = [["SN_EV_MASTERS", *HEADER], [np.int32(-85), *ROWS[0]], [85, *ROWS[1]]]
+    assert stats._count_rows(rows, YEAR).counts == EXPECTED
+
+
+@pytest.mark.parametrize(
+    "key,alias", [(-85, "-85.0"), (-85.0, " -0085.00 "), (0, "-000.0")]
+)
+def test_signed_event_key_aliases_block_recount(key, alias):
+    rows = [["SN_EV_MASTERS", *HEADER], [key, *ROWS[0]], [alias, *ROWS[1]]]
+    review = stats._count_rows(rows, YEAR)
+    assert review.counts is None
+    assert [(d["defect"], d["count"]) for d in review.defects] == [("duplicate_key", 2)]
+
+
+@pytest.mark.parametrize("other", [85, "85.0", " 0085.00 "])
+def test_equivalent_numeric_event_keys_block_recount(other):
+    rows = [[85, *ROWS[0]], [other, *(ROWS[1] if other == 85 else ROWS[0])]]
+    original = _workbook(rows, ["SN_EV_MASTERS", *HEADER])
+    # openpyxl writes integral floats as integers. Preserve both spellings.
+    output = io.BytesIO()
+    with (
+        zipfile.ZipFile(io.BytesIO(original)) as src,
+        zipfile.ZipFile(output, "w") as dst,
+    ):
+        for name in src.namelist():
+            data = src.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                assert data.count(b"<v>85</v>") == (2 if other == 85 else 1)
+                data = data.replace(b"<v>85</v>", b"<v>85.0</v>", 1)
+            dst.writestr(name, data)
+
+    review = stats.inspect_workbook(output.getvalue(), YEAR)
+    assert review.counts is None
+    assert [(d["defect"], d["count"]) for d in review.defects] == [("duplicate_key", 2)]
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        True,
+        np.bool_(False),
+        np.ma.masked,
+        np.nan,
+        None,
+        timedelta(days=1),
+        np.timedelta64(85, "D"),
+        datetime(2024, 1, 1),
+        np.datetime64("2024"),
+        85 + 0j,
+        "85.1",
+        "85..0",
+        "NaN",
+    ],
+)
+def test_unusable_event_key_withholds_recount(key):
+    rows = [["SN_EV_MASTERS", *HEADER], [key, *ROWS[0]], [np.int32(86), *ROWS[1]]]
+    review = stats._count_rows(rows, YEAR)
+    assert review.counts is None
+    assert [(d["defect"], d["count"]) for d in review.defects] == [("missing_key", 1)]
+
+
+def test_stale_totals_block_recount():
+    late = _row("20-Dec-2024", (1, 0, 0, 0, 0, 0), "c")
+    with pytest.raises(ValueError, match="totals row differs"):
+        stats.count_workbook(_workbook([*ROWS, TOTALS, late]), YEAR)
 
 
 def test_web_page_served_in_place_of_a_workbook_is_refused():

@@ -1,6 +1,8 @@
 """Annual API10 event cohorts and durations from a passing drilling refresh."""
 
 import csv
+import hashlib
+import io
 import json
 from collections import defaultdict
 from datetime import date, timedelta
@@ -23,8 +25,10 @@ def _index(rows, column, expected):
 
 def _product(folder, name, qa, kind, column, expected):
     meta = json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))
+    data = (folder / f"{name}.csv").read_bytes()
     if (
-        meta["synthetic"] != (kind == "synthetic")
+        qa.get("product_sha256", {}).get(name) != hashlib.sha256(data).hexdigest()
+        or meta["synthetic"] != (kind == "synthetic")
         or meta["basis"] != BASIS_DRL_COM.describe()
         or any(
             meta[key] != qa[key]
@@ -32,8 +36,8 @@ def _product(folder, name, qa, kind, column, expected):
         )
     ):
         raise ValueError(f"{name} does not match the drilling receipt")
-    with (folder / f"{name}.csv").open(encoding="utf-8", newline="") as stream:
-        return _index(list(csv.DictReader(stream)), column, expected)
+    stream = io.StringIO(data.decode("utf-8"), newline="")
+    return _index(list(csv.DictReader(stream, strict=True)), column, expected)
 
 
 def refresh_inputs(folder: Path, extra: Path):
@@ -44,6 +48,13 @@ def refresh_inputs(folder: Path, extra: Path):
     kind, tables = read_tables(extra, "boreholes.csv", "completions.csv")
     bores = set(qa["per_bore"])
     calendar = _product(folder, "calendar", qa, kind, "api12 [identifier]", bores)
+    [archive] = qa["sources"]
+    retrieved = date.fromisoformat(archive["downloaded_at"][:10])
+    for row in calendar.values():
+        if row["status [category]"] == "evaluated":
+            start = date.fromisoformat(row["spud_date [date]"])
+            if start + timedelta(days=int(row["calendar_days [day]"])) > retrieved:
+                raise ValueError("Well milestone after retrieval")
     bore_source, rows = tables["boreholes.csv"]
     attributes = _index(rows, "api12", bores)
     completion_source, events = tables["completions.csv"]
@@ -58,7 +69,6 @@ def refresh_inputs(folder: Path, extra: Path):
         ):
             raise ValueError("Invalid completion identity or unselected bore")
         seen.add(key)
-        date.fromisoformat(event["completion_date"])
     receipt = {
         "source_kind": kind,
         "population_sha256": qa["population_sha256"],

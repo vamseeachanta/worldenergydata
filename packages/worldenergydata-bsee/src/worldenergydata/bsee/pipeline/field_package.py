@@ -11,6 +11,7 @@ import pandas as pd
 
 from worldenergydata.bsee.pipeline.field_component_details import (
     render_component_details,
+    segment_anchor_ids,
 )
 from worldenergydata.bsee.pipeline.field_facility_details import (
     render_facility_details,
@@ -64,14 +65,40 @@ def build_field_package(
 
 
 def render_lifecycle_register(bundle_dir: Path, field: str) -> str:
-    """Bind the package to its field overview before exposing component links."""
-    if not field.replace("_", "").isalnum():
+    """Check a bundle directory and its alphanumeric field slug before linking.
+
+    The JSON counts must be integers matching keyed segment groups and all
+    appurtenance rows, including unmatched components.
+    """
+    if not isinstance(bundle_dir, Path):
+        raise FieldPackageError("Invalid bundle directory")
+    if not isinstance(field, str) or not field.replace("_", "").isalnum():
         raise FieldPackageError("Invalid field name")
     bundle = _load_bundle(bundle_dir)
     for record in (bundle["context"], bundle["summary"]):
         name = "_".join(_text(record.get("field_name")).casefold().split())
         if not name or name != field:
             raise FieldPackageError("Bundle field name does not match asset overview")
+    summary = bundle["summary"]
+    code = bundle["context"].get("field_code")
+    if (
+        not isinstance(code, str)
+        or not code.strip()
+        or code != summary.get("field_code")
+    ):
+        raise FieldPackageError("Bundle field_code mismatch")
+    segments = bundle["pipeline_segments"]
+    try:
+        anchors = segment_anchor_ids(segments, require_keys=True)
+    except ValueError as exc:
+        raise FieldPackageError(str(exc)) from exc
+    counts = {
+        "pipeline_segment_count": len(anchors),
+        "appurtenance_count": len(bundle["appurtenances"]),
+    }
+    for key, count in counts.items():
+        if type(summary.get(key)) is not int or summary[key] != count:
+            raise FieldPackageError(f"Bundle {key} does not match inventory")
     return render_field_package_html(bundle, overview_href=f"{field}_assets.html")
 
 
