@@ -1,5 +1,6 @@
 """Tests for economic_charts EconomicMetrics and EconomicChart."""
 
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import pytest
@@ -183,3 +184,76 @@ class TestCreateCostBreakdown:
         costs = {"Labor": 500000, "Materials": 300000, "Equipment": 200000}
         fig = chart.create_cost_breakdown(costs, chart_type="sunburst")
         assert isinstance(fig, go.Figure)
+
+
+class TestInvestmentComparison:
+    def test_absent_metrics_have_no_scores(self):
+        fig = EconomicChart().create_investment_comparison(
+            {"Empty": {}, "Zero": {"npv": 0}, "Unknown": {"irr": np.nan}}
+        )
+        empty, zero = fig.data[:2]
+        assert empty.r == (None,) * 5
+        assert fig.data[2].r == (None,) * 5
+        assert zero.r == (0, None, None, None, None)
+        assert zero.fill == "none" and zero.connectgaps is False
+        assert "markers" in zero.mode
+        assert fig.data[-1].cells.values[1] == ["not evaluated", 0, "not evaluated"]
+        assert fig.data[-1].cells.values[-1] == ["not established"] * 3
+
+    def test_undefined_results_and_loss_are_visible(self):
+        case = dict(
+            npv=-2_000_000, irr=np.nan, roi=None, risk_score=pd.NA, payback=np.inf
+        )
+        fig = EconomicChart(currency="NOK").create_investment_comparison({"Loss": case})
+        assert fig.data[0].r == (-2, None, None, None, None)
+        assert fig.layout.polar.radialaxis.range[0] <= -2
+        table = fig.data[-1]
+        assert table.header.values[1] == "NPV (NOK)"
+        assert [column[0] for column in table.cells.values] == [
+            "Loss",
+            -2_000_000,
+            "IRR not established",
+            "not evaluated",
+            "not evaluated",
+            "not reached",
+        ]
+
+    def test_scores_at_limits_and_unrounded_inputs(self):
+        case = dict(
+            npv=np.int32(100_000_000),
+            irr=50,
+            roi=51,
+            risk_score=100,
+            payback=np.cumsum([0.1] * 100)[-1],
+        )
+        fig = EconomicChart().create_investment_comparison({"Full": case})
+        assert fig.data[0].r == (100, 100, 100, 0, 0)
+        assert fig.data[0].fill == "toself"
+        assert fig.data[-1].cells.values[3] == [51]
+
+    def test_invalid_metrics_are_refused(self):
+        chart = EconomicChart()
+        for key in ("npv", "irr", "roi", "risk_score", "payback"):
+            for bad in (
+                True,
+                np.bool_(False),
+                np.ma.masked,
+                np.timedelta64(1, "D"),
+                np.datetime64("2020-01-01"),
+                1j,
+                "12oops",
+            ):
+                with pytest.raises(ValueError, match=key):
+                    chart.create_investment_comparison({"A": {key: bad}})
+
+        for key, bad in (("risk_score", 101), ("risk_score", -1), ("payback", -1)):
+            with pytest.raises(ValueError, match=key):
+                chart.create_investment_comparison({"A": {key: bad}})
+
+    def test_invalid_names_and_title_are_refused(self):
+        chart = EconomicChart()
+        for bad in (" ", True, np.bool_(True), np.nan, 1j):
+            with pytest.raises(ValueError, match="title"):
+                chart.create_investment_comparison({"A": {}}, title=bad)
+            with pytest.raises(ValueError, match="name"):
+                chart.create_investment_comparison({bad: {}})

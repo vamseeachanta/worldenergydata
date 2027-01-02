@@ -4,6 +4,7 @@ Economic visualizations for comprehensive reports.
 Provides waterfall charts, ROI analysis, cashflow visualizations.
 """
 
+import math
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
@@ -12,7 +13,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from worldenergydata.bsee.reports._verdicts import undefined_label
+from worldenergydata.bsee.reports._verdicts import is_missing, undefined_label
 
 
 @dataclass
@@ -553,55 +554,108 @@ class EconomicChart:
         return fig
 
     def create_investment_comparison(
-        self, investments: Dict[str, Dict[str, float]], title: str = None
+        self,
+        investments: Dict[str, Dict[str, Optional[float]]],
+        title: Optional[str] = None,
     ) -> go.Figure:
-        """
-        Create comparison chart for multiple investment options.
+        """Compare named investments with radar scores and a table of inputs.
 
-        Args:
-            investments: Dictionary of investment names to metrics
-            title: Chart title
-
-        Returns:
-            Plotly figure with investment comparison
+        Supply a nonempty dictionary of nonblank names to metric dictionaries
+        and an optional nonblank title. Metrics are integer or floating-point
+        scalars in currency units (npv), percent (irr, roi), points (risk_score
+        from 0 to 100) and years (nonnegative payback). Absent or nonfinite
+        results, None and pandas NA get labels only. Positive infinite payback
+        means the investment never pays back.
         """
-        # Create radar chart for comparison
+        if not isinstance(investments, dict) or not investments:
+            raise ValueError("investments must be a nonempty dictionary")
+        if title is not None and (not isinstance(title, str) or is_missing(title)):
+            raise ValueError("title must be nonblank text")
+
+        scales = {"npv": 1e-6, "irr": 2, "roi": 2, "risk_score": 1, "payback": 10}
         categories = ["NPV", "IRR", "ROI", "Risk Score", "Payback"]
-
+        headers = [
+            "Investment",
+            f"NPV ({self.currency})",
+            "IRR (%)",
+            "ROI (%)",
+            "Risk Score",
+            "Payback (years)",
+        ]
+        rows = []
+        floor = 0.0
         fig = go.Figure()
-
-        for inv_name, metrics in investments.items():
-            # Normalize metrics to 0-100 scale for comparison
-            values = [
-                min(100, metrics.get("npv", 0) / 1_000_000),  # NPV in millions
-                min(100, metrics.get("irr", 0) * 2),  # IRR scaled
-                min(100, metrics.get("roi", 0) * 2),  # ROI scaled
-                100 - metrics.get("risk_score", 50),  # Risk inverted
-                100 - min(100, metrics.get("payback", 5) * 10),  # Payback inverted
-            ]
-
+        for name, metrics in investments.items():
+            if not isinstance(name, str) or is_missing(name):
+                raise ValueError("investment name must be nonblank text")
+            if not isinstance(metrics, dict):
+                raise ValueError("metrics must be a dictionary")
+            row = [name]
+            scores = []
+            for key, scale in scales.items():
+                value = metrics.get(key)
+                if (
+                    value is not None
+                    and value is not pd.NA
+                    and not (
+                        pd.api.types.is_integer(value) or pd.api.types.is_float(value)
+                    )
+                ):
+                    raise ValueError(f"{key} must be a real number or missing")
+                label = undefined_label(key, value)
+                if label:
+                    scores.append(None)
+                    row.append(label)
+                    continue
+                row.append(value)
+                scaled = float(value) * scale
+                if not math.isfinite(scaled):
+                    raise ValueError(f"{key} exceeds the chart range")
+                if math.isclose(scaled, 100, rel_tol=1e-9):
+                    scaled = 100
+                if key in ("risk_score", "payback") and (
+                    scaled < 0 or (key == "risk_score" and scaled > 100)
+                ):
+                    raise ValueError(f"{key} is out of range")
+                score = min(100, scaled)
+                if key in ("risk_score", "payback"):
+                    score = 100 - score
+                scores.append(score)
+                floor = min(floor, score)
+            rows.append(row)
             fig.add_trace(
                 go.Scatterpolar(
-                    r=values,
+                    r=scores,
                     theta=categories,
-                    fill="toself",
-                    name=inv_name,
-                    hovertemplate="<b>%{text}</b><br>"
-                    + "%{theta}: %{r:.1f}<br>"
-                    + "<extra></extra>",
-                    text=inv_name,
+                    mode="lines+markers",
+                    connectgaps=False,
+                    fill="none" if None in scores else "toself",
+                    name=name,
+                    hovertemplate="%{theta} score: %{r}<extra>%{fullData.name}</extra>",
                 )
             )
 
+        # Reserve space below the radar for every investment, including empty rows.
+        table_height = 30 * (len(rows) + 1)
+        height = 460 + table_height
+        fig.add_trace(
+            go.Table(
+                domain=dict(y=[0, table_height / height]),
+                header=dict(values=headers),
+                cells=dict(values=list(zip(*rows))),
+            )
+        )
         fig.update_layout(
-            polar=dict(radialaxis=dict(visible=True, range=[0, 100])),
+            polar=dict(
+                domain=dict(y=[(table_height + 40) / height, 1]),
+                radialaxis=dict(visible=True, range=[floor, 100]),
+            ),
             title=title or "Investment Options Comparison",
-            height=600,
-            width=600,
+            height=height + 160,
+            width=960,
             template=self.theme,
             showlegend=True,
         )
-
         return fig
 
     def create_breakeven_analysis(
