@@ -28,11 +28,13 @@ ProductionDataAdapter); other source schemas require their own mappings.
 from __future__ import annotations
 
 import csv
+import math
 from collections.abc import Mapping
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from worldenergydata.common.catalog import DatasetEntry
+from worldenergydata.common.run_manifest import SourceDatasetRef, _instant
 
 # Entity vocabulary from issue 451, acceptance criteria (not inferred joins).
 _ENTITIES = {
@@ -211,3 +213,96 @@ def probe_source(
             "No script execution or workflow-manifest integration is established.",
         ],
     }
+
+
+_EVIDENCE_KEYS = frozenset(
+    {
+        "dataset", "source", "as_of", "data_as_of", "max_age_seconds",
+        "availability", "freshness", "row_count", "entities", "missing_columns",
+        "unpopulated_columns", "sampled", "local_only", "blocked_by", "reasons",
+        "usable", "publication_eligibility", "limitations",
+    }
+)  # fmt: skip
+
+
+def manifest_dataset_ref(
+    evidence: dict,
+    *,
+    dataset_version: str | None,
+    source_authority: str | None,
+    source_url: str | None,
+    license: str | None,
+    source_class: str | None,
+    retrieved_at: str | None,
+    content_sha256: str | None,
+    derivation_path: tuple[str, ...] | None,
+) -> SourceDatasetRef:
+    """Translate one ``probe_source`` result into a run-manifest source record.
+
+    Accepted ``evidence``: the unmodified dict from ``probe_source``; any missing
+    or extra key, non-builtin type, NaN age, naive or date-only timestamp, or a
+    ``usable`` flag inconsistent with ``reasons`` raises ``ValueError``.
+    Provenance arguments are caller declarations validated by
+    ``SourceDatasetRef`` (opaque IDs, uncredentialed HTTPS URL, lowercase
+    SHA-256, quoted ISO timestamp, tuple derivation). Probe outcomes ``missing``,
+    ``invalid``, ``unreadable`` and ``unsupported`` have no manifest state and
+    are refused. Every probe reason, plus ``provenance_not_supplied`` when a
+    declaration is ``None``, becomes ``unavailable_reason``, so the manifest's
+    ``readiness()`` stays blocked. ``data_as_of`` keeps the calendar date as
+    written in the probe timestamp. Entity mappings are not carried: manifest v1
+    has no entity field.
+    """
+    if type(evidence) is not dict or set(evidence) != _EVIDENCE_KEYS:
+        raise ValueError("evidence must be an unmodified probe_source result")
+    reasons, seconds = evidence["reasons"], evidence["max_age_seconds"]
+    if (
+        type(reasons) is not list
+        or any(type(r) is not str for r in reasons)
+        or type(evidence["usable"]) is not bool
+        or evidence["usable"] is bool(reasons)
+        or type(evidence["local_only"]) is not bool
+        or type(seconds) is not float
+        or not math.isfinite(seconds)
+        or seconds < 0
+        or type(evidence["as_of"]) is not str
+        or type(evidence["data_as_of"]) not in (str, type(None))
+    ):
+        raise ValueError("evidence fields are malformed")
+    _instant(evidence["as_of"])
+    vintage = evidence["data_as_of"]
+    if vintage is not None:
+        vintage = _instant(vintage).date().isoformat()
+    availability = evidence["availability"]
+    if availability in ("lfs_stub", "empty"):
+        state = availability
+    elif availability != "available":
+        raise ValueError(f"probe outcome {availability!r} has no manifest state")
+    elif evidence["local_only"]:
+        state = "external_only"
+    elif evidence["freshness"] == "stale":
+        state = "stale"
+    else:
+        state = "real"
+    declared = (
+        dataset_version, source_authority, source_url, license,
+        source_class, retrieved_at, content_sha256, derivation_path,
+    )  # fmt: skip
+    if any(value is None for value in declared):
+        reasons = [*reasons, "provenance_not_supplied"]
+    limit = format(seconds, "f").rstrip("0").rstrip(".")
+    return SourceDatasetRef(
+        dataset_id=evidence["dataset"],
+        dataset_version=dataset_version,
+        state=state,
+        domain=evidence["source"],
+        source_authority=source_authority,
+        source_url=source_url,
+        license=license,
+        source_class=source_class,
+        retrieved_at=retrieved_at,
+        data_as_of=vintage,
+        content_sha256=content_sha256,
+        derivation_path=derivation_path,
+        freshness_criteria=f"age <= {limit} s at {evidence['as_of']}",
+        unavailable_reason="; ".join(reasons) or None,
+    )
